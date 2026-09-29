@@ -1,0 +1,42 @@
+import type { Metadata } from "next";
+import { notFound } from "next/navigation";
+import { PageHeader } from "@/components/page-header";
+import { listCustomersForPicker } from "@/lib/data/customers";
+import { getAllMenus } from "@/lib/data/menus";
+import { getReservation } from "@/lib/data/reservations";
+import { minToHm } from "@/lib/domain/time";
+import { getSettings } from "@/lib/settings";
+import { ReservationForm } from "../../reservation-form";
+
+export const metadata: Metadata = { title: "予約変更" };
+
+export default async function EditReservationPage({ params }: PageProps<"/reservations/[id]/edit">) {
+  const { id } = await params;
+  const r = await getReservation(Number(id));
+  if (!r) notFound();
+  const [customers, allMenus, s] = await Promise.all([listCustomersForPicker(), getAllMenus(), getSettings()]);
+  // 休止中のメニューでも、この予約で選択済みのものは表示する
+  const selectedIds = new Set(r.menus.map((m) => m.menuId));
+  const menus = allMenus.filter((m) => m.active || selectedIds.has(m.id));
+
+  return (
+    <>
+      <PageHeader title="予約変更" back={`/reservations/${r.id}`} />
+      <ReservationForm
+        customers={customers}
+        menus={menus}
+        slotStepMin={s.slotStepMin}
+        initial={{
+          id: r.id,
+          date: r.date,
+          start: minToHm(r.startMin),
+          durationMin: r.endMin - r.startMin,
+          customerId: r.customerId,
+          menuIds: r.menus.map((m) => m.menuId).filter((x): x is number => x != null),
+          channel: r.channel,
+          note: r.note,
+        }}
+      />
+    </>
+  );
+}

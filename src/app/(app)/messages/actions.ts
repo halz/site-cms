@@ -1,0 +1,50 @@
+"use server";
+
+import { eq } from "drizzle-orm";
+import { revalidatePath } from "next/cache";
+import { db } from "@/db/client";
+import { messageTasks } from "@/db/schema";
+import { requireAuth } from "@/lib/auth";
+import { MESSAGE_KIND_LABELS } from "@/lib/data/messages";
+import { getChannels } from "@/lib/notify";
+import { getSettings } from "@/lib/settings";
+
+async function setStatus(id: number, status: "pending" | "sent" | "skipped", channel: string | null) {
+  await db
+    .update(messageTasks)
+    .set({ status, channel, sentAt: status === "pending" ? null : new Date().toISOString() })
+    .where(eq(messageTasks.id, id));
+  revalidatePath("/", "layout");
+}
+
+export async function markSent(id: number, channel: string) {
+  await requireAuth();
+  await setStatus(id, "sent", channel);
+}
+
+export async function skipTask(id: number) {
+  await requireAuth();
+  await setStatus(id, "skipped", null);
+}
+
+export async function reopenTask(id: number) {
+  await requireAuth();
+  await setStatus(id, "pending", null);
+}
+
+/** メールの自動送信(RESEND_API_KEY / MAIL_FROM 設定時) */
+export async function sendEmail(id: number): Promise<{ error?: string }> {
+  await requireAuth();
+  const task = await db.query.messageTasks.findFirst({ where: eq(messageTasks.id, id), with: { customer: true } });
+  if (!task || task.status !== "pending") return { error: "送信対象が見つかりません" };
+  const email = getChannels().find((c) => c.id === "email");
+  if (!email?.autoSend || !email.available(task.customer)) return { error: "メール送信は設定されていません" };
+  const s = await getSettings();
+  try {
+    await email.autoSend(task.customer, task.body, `【${s.shopName}】${MESSAGE_KIND_LABELS[task.kind]}`);
+  } catch (e) {
+    return { error: e instanceof Error ? e.message : "送信に失敗しました" };
+  }
+  await setStatus(id, "sent", "email");
+  return {};
+}

@@ -1,0 +1,71 @@
+"use server";
+
+import { eq } from "drizzle-orm";
+import { revalidatePath } from "next/cache";
+import { z } from "zod";
+import { db } from "@/db/client";
+import { menus } from "@/db/schema";
+import { requireAuth } from "@/lib/auth";
+import { hmToMin } from "@/lib/domain/time";
+import { saveSettings, type ShopSettings } from "@/lib/settings";
+
+export type SettingsState = { error?: string; ok?: boolean } | null;
+
+export async function saveShopSettings(_: SettingsState, fd: FormData): Promise<SettingsState> {
+  await requireAuth();
+  const openMin = hmToMin(String(fd.get("open") ?? ""));
+  const closeMin = hmToMin(String(fd.get("close") ?? ""));
+  if (openMin == null || closeMin == null || openMin >= closeMin) return { error: "営業時間を正しく入力してください" };
+
+  const num = z.coerce.number().int();
+  const step = num.min(5).max(60).safeParse(fd.get("slotStepMin"));
+  const cycle = num.min(7).max(365).safeParse(fd.get("defaultCycleDays"));
+  if (!step.success) return { error: "予約の刻みは5〜60分で入力してください" };
+  if (!cycle.success) return { error: "再来店の目安は7〜365日で入力してください" };
+
+  const text = (k: string) => String(fd.get(k) ?? "").trim();
+  const value: ShopSettings = {
+    shopName: text("shopName") || "Reta",
+    shopPhone: text("shopPhone"),
+    openMin,
+    closeMin,
+    closedWeekdays: fd.getAll("closedWeekdays").map(Number).filter((n) => n >= 0 && n <= 6),
+    slotStepMin: step.data,
+    defaultCycleDays: cycle.data,
+    templates: {
+      reminder: text("tpl_reminder"),
+      thanks: text("tpl_thanks"),
+      revisit: text("tpl_revisit"),
+      birthday: text("tpl_birthday"),
+    },
+  };
+  if (Object.values(value.templates).some((t) => !t)) return { error: "文面テンプレートを空にはできません" };
+  await saveSettings(value);
+  revalidatePath("/", "layout");
+  return { ok: true };
+}
+
+const MenuInput = z.object({
+  name: z.string().trim().min(1, "メニュー名を入力してください"),
+  category: z.enum(["cut", "color", "perm", "treatment", "other"]),
+  price: z.coerce.number().int().min(0, "料金を入力してください"),
+  durationMin: z.coerce.number().int().min(5, "所要時間は5分以上にしてください"),
+  cycleDays: z.preprocess((v) => (v === "" || v == null ? null : v), z.coerce.number().int().min(1).nullable()),
+  sortOrder: z.coerce.number().int().default(0),
+});
+
+export async function saveMenu(id: number | null, _: SettingsState, fd: FormData): Promise<SettingsState> {
+  await requireAuth();
+  const parsed = MenuInput.safeParse(Object.fromEntries(fd.entries()));
+  if (!parsed.success) return { error: parsed.error.issues[0].message };
+  if (id) await db.update(menus).set(parsed.data).where(eq(menus.id, id));
+  else await db.insert(menus).values(parsed.data);
+  revalidatePath("/settings/menus");
+  return { ok: true };
+}
+
+export async function toggleMenu(id: number, active: boolean) {
+  await requireAuth();
+  await db.update(menus).set({ active }).where(eq(menus.id, id));
+  revalidatePath("/settings/menus");
+}
