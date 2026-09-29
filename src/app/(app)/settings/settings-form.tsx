@@ -68,7 +68,13 @@ export function SettingsForm({ settings }: { settings: ShopSettings }) {
             <input id="defaultCycleDays" name="defaultCycleDays" type="number" className="field" defaultValue={settings.defaultCycleDays} />
           </div>
         </div>
-        <p className="text-xs text-muted">再来店の目安はメニューごとに設定できます。未設定のメニューにはこの日数を使います。</p>
+        <div>
+          <label className="label" htmlFor="maxParallel">同時に施術できる人数</label>
+          <input id="maxParallel" name="maxParallel" type="number" min={1} max={5} className="field" defaultValue={settings.maxParallel} />
+        </div>
+        <p className="text-xs text-muted">
+          放置時間中の並行作業を考え、この人数までは予約の重なりを自動で許可します。超える場合は確認してから登録できます。再来店の目安はメニューごとにも設定でき、未設定のメニューにはこの日数を使います。
+        </p>
       </section>
 
       <section className="card space-y-3">

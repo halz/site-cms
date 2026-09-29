@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, eq, gte, inArray, lt, ne } from "drizzle-orm";
+import { and, asc, eq, gte, inArray, lt, ne, or } from "drizzle-orm";
 import { db } from "@/db/client";
 import { reservations } from "@/db/schema";
 
@@ -70,4 +70,28 @@ export function toTimelineItems(list: DayReservation[], firstVisit: Set<number>)
     note: r.note,
     firstVisit: firstVisit.has(r.customerId),
   }));
+}
+
+/** 会計待ち: 施術中、または前日以前の予約のまま会計されていないもの */
+function awaitingWhere(today: string) {
+  return or(
+    eq(reservations.status, "in_service"),
+    and(eq(reservations.status, "booked"), lt(reservations.date, today)),
+  );
+}
+
+export async function getAwaitingCheckout(today: string) {
+  return db.query.reservations.findMany({
+    where: awaitingWhere(today),
+    orderBy: (r, { asc, desc }) => [desc(r.status), asc(r.date), asc(r.startMin)],
+    with: { customer: true, menus: true },
+  });
+}
+
+export async function countAwaitingCheckout(today: string) {
+  const rows = await db
+    .select({ id: reservations.id })
+    .from(reservations)
+    .where(awaitingWhere(today));
+  return rows.length;
 }

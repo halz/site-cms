@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { PageHeader } from "@/components/page-header";
 import { listCustomersForPicker } from "@/lib/data/customers";
+import { getPromoRules } from "@/lib/data/promotions";
 import { getAllMenus } from "@/lib/data/menus";
 import { getReservation } from "@/lib/data/reservations";
 import { minToHm } from "@/lib/domain/time";
@@ -14,7 +15,12 @@ export default async function EditReservationPage({ params }: PageProps<"/reserv
   const { id } = await params;
   const r = await getReservation(Number(id));
   if (!r) notFound();
-  const [customers, allMenus, s] = await Promise.all([listCustomersForPicker(), getAllMenus(), getSettings()]);
+  const [customers, allMenus, s, rules] = await Promise.all([
+    listCustomersForPicker(),
+    getAllMenus(),
+    getSettings(),
+    getPromoRules(),
+  ]);
   // 休止中のメニューでも、この予約で選択済みのものは表示する
   const selectedIds = new Set(r.menus.map((m) => m.menuId));
   const menus = allMenus.filter((m) => m.active || selectedIds.has(m.id));
@@ -26,6 +32,7 @@ export default async function EditReservationPage({ params }: PageProps<"/reserv
         customers={customers}
         menus={menus}
         slotStepMin={s.slotStepMin}
+        rules={rules}
         initial={{
           id: r.id,
           date: r.date,

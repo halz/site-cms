@@ -59,3 +59,21 @@ export function freeRanges(busy: Slot[], openMin: number, closeMin: number): Slo
   if (cursor < closeMin) free.push({ startMin: cursor, endMin: closeMin });
   return free.filter((f) => f.endMin > f.startMin);
 }
+
+/**
+ * 候補枠の時間帯で、候補を含めて同時に進行する予約の最大数。
+ * ワンオペでもカラーの放置時間などで最大2名まで並行できるため、上限チェックに使う。
+ */
+export function peakConcurrency(existing: Slot[], candidate: Slot, excludeId?: number): number {
+  const others = existing.filter((e) => e.id !== excludeId && overlaps(e, candidate));
+  // 区間の開始点でのみ同時数が増えるので、候補の開始と各予約の開始時点を調べれば十分
+  const points = [candidate.startMin, ...others.map((o) => o.startMin)].filter(
+    (t) => t >= candidate.startMin && t < candidate.endMin,
+  );
+  let peak = 1;
+  for (const t of points) {
+    const n = 1 + others.filter((o) => o.startMin <= t && t < o.endMin).length;
+    peak = Math.max(peak, n);
+  }
+  return peak;
+}

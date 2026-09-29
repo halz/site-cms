@@ -1,6 +1,6 @@
 // 動作確認用のデモデータ(ローカル専用)。本番DBでは実行しないでください。
 import { db } from "./client";
-import { customers, kartes, menus, reservationMenus, reservations, saleItems, sales } from "./schema";
+import { customers, kartes, menus, promotionItems, promotions, reservationMenus, reservations, saleItems, sales } from "./schema";
 import { addDays, jstDate } from "../lib/domain/time";
 
 if (process.env.TURSO_DATABASE_URL?.startsWith("libsql://")) {
@@ -39,10 +39,24 @@ async function book(customerId: number, date: string, start: string, names: stri
   if (status === "done") {
     const total = ms.reduce((a, x) => a + x.price, 0);
     const [s] = await db.insert(sales).values({ reservationId: r.id, customerId, date, paymentMethod: "card", total }).returning({ id: sales.id });
-    await db.insert(saleItems).values(ms.map((x) => ({ saleId: s.id, kind: "service" as const, name: x.name, amount: x.price })));
+    await db.insert(saleItems).values(ms.map((x) => ({ saleId: s.id, kind: "service" as const, name: x.name, amount: x.price, menuId: x.id })));
   }
   if (karte) await db.insert(kartes).values({ reservationId: r.id, customerId, ...karte });
 }
+
+// プロモーション(セット価格・mix & match)
+const [promo] = await db.insert(promotions).values({ name: "カット＋カラー セット", setPrice: 10500, note: "オープン記念" }).returning({ id: promotions.id });
+await db.insert(promotionItems).values([
+  { promotionId: promo.id, slot: 0, menuId: menu("カット").id },
+  { promotionId: promo.id, slot: 1, menuId: menu("カラー").id },
+  { promotionId: promo.id, slot: 1, menuId: menu("リタッチカラー").id },
+]);
+const [promo2] = await db.insert(promotions).values({ name: "癒しセット（カット＋トリートメント＋スパ）", setPrice: 11000 }).returning({ id: promotions.id });
+await db.insert(promotionItems).values([
+  { promotionId: promo2.id, slot: 0, menuId: menu("カット").id },
+  { promotionId: promo2.id, slot: 1, menuId: menu("トリートメント").id },
+  { promotionId: promo2.id, slot: 2, menuId: menu("ヘッドスパ").id },
+]);
 
 // 過去の来店(再来店フォロー・前回カルテの確認用)
 await book(ids[0], addDays(today, -50), "11:00", ["カット", "カラー"], "done", { treatment: "全体-3cm、顔まわりレイヤー", recipe: "8Lv アッシュベージュ 6%:3% 1:1 放置20分", memo: "次回はハイライト検討" });
@@ -52,6 +66,7 @@ await book(ids[3], addDays(today, -1), "15:00", ["カット", "トリートメ�
 // 今日
 await book(ids[1], today, "10:00", ["カット"], "done");
 await book(ids[0], today, "11:30", ["カット", "カラー"], "in_service");
+await book(ids[3], today, "12:30", ["前髪カット"]); // 佐藤様のカラー放置中に並行
 await book(ids[4], today, "15:00", ["パーマ"]);
 await book(ids[2], today, "17:30", ["前髪カット"], "cancelled");
 

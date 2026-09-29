@@ -5,6 +5,7 @@ import { KeepForm } from "@/components/keep-form";
 import { FormError } from "@/components/page-header";
 import { SubmitButton } from "@/components/submit-button";
 import type { ReservationChannel } from "@/db/schema";
+import { applyPromotions, type PromoRule } from "@/lib/domain/promotions";
 import { yen } from "@/lib/domain/report";
 import { hmToMin, minToHm } from "@/lib/domain/time";
 import { CHANNEL_LABELS, MENU_CATEGORY_LABELS } from "@/lib/labels";
@@ -29,11 +30,13 @@ export function ReservationForm({
   menus,
   initial,
   slotStepMin,
+  rules,
 }: {
   customers: PickerCustomer[];
   menus: MenuOption[];
   initial: ReservationFormValues;
   slotStepMin: number;
+  rules: PromoRule[];
 }) {
   const [state, action] = useActionState(saveReservation, null);
   const [menuIds, setMenuIds] = useState<number[]>(initial.menuIds);
@@ -45,6 +48,12 @@ export function ReservationForm({
   const duration = manualDuration ?? autoDuration;
   const startMin = hmToMin(start);
   const price = selected.reduce((a, m) => a + m.price, 0);
+  const promos = applyPromotions(
+    selected.map((m) => ({ key: m.id, menuId: m.id, amount: m.price })),
+    rules,
+    initial.date,
+  );
+  const promoSaving = promos.reduce((a, p) => a + p.saving, 0);
 
   const grouped = useMemo(() => {
     const g = new Map<string, MenuOption[]>();
@@ -135,7 +144,15 @@ export function ReservationForm({
                 終了 <b className="tabular-nums">{minToHm(startMin + duration)}</b>
               </p>
             )}
-            <p className="text-muted">目安 {yen(price)}</p>
+            {promoSaving > 0 ? (
+              <p>
+                <span className="text-muted line-through">{yen(price)}</span>{" "}
+                <b className="text-accent">{yen(price - promoSaving)}</b>
+                <span className="block text-xs text-accent">セット割: {promos.map((p) => p.name).join("・")}</span>
+              </p>
+            ) : (
+              <p className="text-muted">目安 {yen(price)}</p>
+            )}
           </div>
         </div>
       </section>
@@ -159,7 +176,7 @@ export function ReservationForm({
         {state?.conflict && (
           <label className="flex items-center gap-2 text-sm">
             <input type="checkbox" name="allowOverlap" className="size-4 accent-[var(--accent)]" />
-            重複を許可して保存する
+            上限を超えて登録する
           </label>
         )}
       </section>

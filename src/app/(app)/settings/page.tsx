@@ -20,6 +20,10 @@ export default async function SettingsPage() {
         <span className="font-semibold">メニュー・料金・所要時間</span>
         <ChevronRight />
       </Link>
+      <Link href="/promotions" className="card flex items-center justify-between">
+        <span className="font-semibold">プロモーション（セット価格）</span>
+        <ChevronRight />
+      </Link>
       <SettingsForm settings={s} />
       <form action={logout}>
         <button className="btn-ghost w-full">ログアウト</button>

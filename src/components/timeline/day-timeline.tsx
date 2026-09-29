@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import type { ReservationStatus } from "@/db/schema";
-import { freeRanges, layoutLanes } from "@/lib/domain/schedule";
+import { freeRanges, layoutLanes, peakConcurrency } from "@/lib/domain/schedule";
 import { jstDate, jstMinutes, minToHm } from "@/lib/domain/time";
 import { STATUS_LABELS, statusStyle } from "@/lib/labels";
 
@@ -29,12 +29,14 @@ type Props = {
   prevHref?: string;
   nextHref?: string;
   closedDay?: boolean;
+  /** 同時施術の上限。超えた予約は赤枠で警告 */
+  maxParallel?: number;
 };
 
 const PX_PER_MIN = 1.15;
 const MIN_GAP_TO_SHOW = 30;
 
-export function DayTimeline({ date, items, openMin, closeMin, slotStepMin, prevHref, nextHref, closedDay }: Props) {
+export function DayTimeline({ date, items, openMin, closeMin, slotStepMin, prevHref, nextHref, closedDay, maxParallel = 2 }: Props) {
   const router = useRouter();
   const [now, setNow] = useState<{ date: string; min: number } | null>(null);
   const touch = useRef<{ x: number; y: number } | null>(null);
@@ -122,11 +124,16 @@ export function DayTimeline({ date, items, openMin, closeMin, slotStepMin, prevH
             const h = Math.max(y(r.endMin) - top, 26);
             const width = 100 / r.lanes;
             const compact = h < 48;
+            const oneLine = h < 40;
+            // 横に並んで幅が狭いときは、状態ラベルやメニュー名を省いて名前を優先する(上限超過は赤枠で分かる)
+            const narrow = r.lanes > 1;
+            // その予約の時間内で、同時進行が上限を超える瞬間があるか
+            const over = r.lanes > maxParallel && peakConcurrency(active, r, r.id) > maxParallel;
             return (
               <Link
                 key={r.id}
                 href={`/reservations/${r.id}`}
-                className="absolute overflow-hidden rounded-lg border-l-4 px-2 py-1 text-left shadow-sm"
+                className={`absolute overflow-hidden rounded-lg border-l-4 px-2 ${oneLine ? "py-0" : "py-1"} text-left shadow-sm ${over ? "ring-2 ring-danger" : ""}`}
                 style={{
                   ...statusStyle(r.status),
                   top: top + 1,
@@ -135,16 +142,29 @@ export function DayTimeline({ date, items, openMin, closeMin, slotStepMin, prevH
                   width: `calc(${width}% - 4px)`,
                 }}
               >
-                <div className="flex items-center gap-1 text-[11px] font-semibold tabular-nums">
-                  <span>
-                    {minToHm(r.startMin)}–{minToHm(r.endMin)}
-                  </span>
-                  <span className="ml-auto shrink-0 opacity-80">{STATUS_LABELS[r.status]}</span>
-                </div>
-                <div className={`truncate text-sm font-bold text-ink ${compact ? "-mt-0.5" : ""}`}>
-                  {r.customerName} 様{r.firstVisit && <span className="ml-1 text-[10px] text-accent">新規</span>}
-                </div>
-                {!compact && <div className="truncate text-xs text-muted">{r.menu}</div>}
+                {oneLine ? (
+                  <div className="flex items-center gap-1.5 truncate text-[11px] leading-5">
+                    <span className="font-semibold tabular-nums">{minToHm(r.startMin)}</span>
+                    <span className="truncate font-bold text-ink">{r.customerName} 様</span>
+                    {!narrow && <span className="truncate text-muted">{r.menu}</span>}
+                    {over && !narrow && <span className="ml-auto shrink-0 font-semibold text-danger">上限超過</span>}
+                  </div>
+                ) : (
+                  <>
+                    <div className="flex items-center gap-1 text-[11px] font-semibold tabular-nums">
+                      <span>
+                        {minToHm(r.startMin)}–{minToHm(r.endMin)}
+                      </span>
+                      {!(narrow && r.lanes > 2) && (
+                        <span className={`ml-auto shrink-0 ${over ? "text-danger" : "opacity-80"}`}>{over ? "上限超過" : STATUS_LABELS[r.status]}</span>
+                      )}
+                    </div>
+                    <div className={`truncate text-sm font-bold text-ink ${compact ? "-mt-0.5" : ""}`}>
+                      {r.customerName} 様{r.firstVisit && <span className="ml-1 text-[10px] text-accent">新規</span>}
+                    </div>
+                    {!compact && <div className="truncate text-xs text-muted">{r.menu}</div>}
+                  </>
+                )}
               </Link>
             );
           })}

@@ -77,6 +77,7 @@ export default async function ReservationsPage({ searchParams }: PageProps<"/res
           prevHref={dateHref("/reservations", addDays(date, -1), today)}
           nextHref={dateHref("/reservations", addDays(date, 1), today)}
           closedDay={s.closedWeekdays.includes(weekday(date))}
+          maxParallel={s.maxParallel}
         />
       </section>
 

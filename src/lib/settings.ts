@@ -9,6 +9,7 @@ export type ShopSettings = {
   closeMin: number; // 閉店
   closedWeekdays: number[]; // 0=日 ... 6=土
   slotStepMin: number; // 予約時刻の刻み
+  maxParallel: number; // 同時に施術できる人数(放置時間中の並行作業)
   defaultCycleDays: number; // メニューにサイクル未設定時の再来店目安
   templates: {
     reminder: string;
@@ -25,6 +26,7 @@ export const DEFAULT_SETTINGS: ShopSettings = {
   closeMin: 19 * 60,
   closedWeekdays: [], // 設定画面で指定
   slotStepMin: 15,
+  maxParallel: 2,
   defaultCycleDays: 60,
   templates: {
     reminder:

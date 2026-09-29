@@ -119,7 +119,38 @@ export const saleItems = sqliteTable("sale_items", {
   kind: text("kind", { enum: SALE_ITEM_KINDS }).notNull(),
   name: text("name").notNull(),
   amount: integer("amount").notNull(), // 割引はマイナス
+  menuId: integer("menu_id").references(() => menus.id), // 施術行の元メニュー
+  promotionId: integer("promotion_id").references(() => promotions.id), // セット割の割引行
 });
+
+// セット価格のプロモーション (mix & match)
+// 各スロットのいずれかのメニューを1つずつ選ぶと、対象メニューの合計がセット価格になる
+// 例: スロット1 = [カット], スロット2 = [カラー, リタッチカラー] → ¥11,000
+export const promotions = sqliteTable("promotions", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  name: text("name").notNull(),
+  setPrice: integer("set_price").notNull(),
+  startDate: text("start_date"), // YYYY-MM-DD (null = 制限なし)
+  endDate: text("end_date"),
+  active: integer("active", { mode: "boolean" }).notNull().default(true),
+  note: text("note"),
+  createdAt: createdAt(),
+});
+
+export const promotionItems = sqliteTable(
+  "promotion_items",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    promotionId: integer("promotion_id")
+      .notNull()
+      .references(() => promotions.id, { onDelete: "cascade" }),
+    slot: integer("slot").notNull(), // 0, 1, 2...
+    menuId: integer("menu_id")
+      .notNull()
+      .references(() => menus.id),
+  },
+  (t) => [uniqueIndex("promotion_items_uq").on(t.promotionId, t.slot, t.menuId)],
+);
 
 export const dailyReports = sqliteTable("daily_reports", {
   date: text("date").primaryKey(),
@@ -196,4 +227,13 @@ export const saleItemsRelations = relations(saleItems, ({ one }) => ({
 export const messageTasksRelations = relations(messageTasks, ({ one }) => ({
   customer: one(customers, { fields: [messageTasks.customerId], references: [customers.id] }),
   reservation: one(reservations, { fields: [messageTasks.reservationId], references: [reservations.id] }),
+}));
+
+export const promotionsRelations = relations(promotions, ({ many }) => ({
+  items: many(promotionItems),
+}));
+
+export const promotionItemsRelations = relations(promotionItems, ({ one }) => ({
+  promotion: one(promotions, { fields: [promotionItems.promotionId], references: [promotions.id] }),
+  menu: one(menus, { fields: [promotionItems.menuId], references: [menus.id] }),
 }));

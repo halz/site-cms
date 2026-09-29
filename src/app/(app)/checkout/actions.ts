@@ -7,6 +7,8 @@ import { z } from "zod";
 import { db } from "@/db/client";
 import { PAYMENT_METHODS, reservations, saleItems, sales, SALE_ITEM_KINDS } from "@/db/schema";
 import { requireAuth } from "@/lib/auth";
+import { getPromoRules } from "@/lib/data/promotions";
+import { applyPromotions } from "@/lib/domain/promotions";
 
 export type CheckoutState = { error?: string } | null;
 
@@ -16,6 +18,7 @@ const Items = z
       kind: z.enum(SALE_ITEM_KINDS),
       name: z.string().trim().min(1, "品目名を入力してください"),
       amount: z.number().int(),
+      menuId: z.number().int().positive().nullable().optional(),
     }),
   )
   .min(1, "明細がありません");
@@ -39,10 +42,29 @@ export async function checkout(reservationId: number, _: CheckoutState, fd: Form
   if (!items.success) return { error: items.error.issues[0].message };
 
   // 割引は必ずマイナス、施術・物販はプラスで保存
-  const normalized = items.data.map((i) => ({
-    ...i,
+  const normalized: Omit<typeof saleItems.$inferInsert, "saleId" | "id">[] = items.data.map((i) => ({
+    kind: i.kind,
+    name: i.name,
     amount: i.kind === "discount" ? -Math.abs(i.amount) : Math.abs(i.amount),
+    menuId: i.kind === "service" ? (i.menuId ?? null) : null,
   }));
+
+  // セット割はサーバー側で再計算して割引行を追加する(画面の表示と同じロジック)
+  let excluded: number[] = [];
+  try {
+    excluded = z.array(z.number().int()).parse(JSON.parse(String(fd.get("excludedPromotions") ?? "[]")));
+  } catch {
+    excluded = [];
+  }
+  const applied = applyPromotions(
+    normalized.map((i, key) => ({ key, menuId: i.kind === "service" ? (i.menuId ?? null) : null, amount: i.amount })),
+    await getPromoRules(),
+    r.date,
+    excluded,
+  );
+  for (const a of applied) {
+    normalized.push({ kind: "discount", name: `セット割: ${a.name}`, amount: -a.saving, menuId: null, promotionId: a.promotionId });
+  }
   const total = normalized.reduce((a, i) => a + i.amount, 0);
   if (total < 0) return { error: "合計がマイナスになっています" };
 

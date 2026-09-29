@@ -22,6 +22,8 @@ export async function saveShopSettings(_: SettingsState, fd: FormData): Promise<
   const cycle = num.min(7).max(365).safeParse(fd.get("defaultCycleDays"));
   if (!step.success) return { error: "予約の刻みは5〜60分で入力してください" };
   if (!cycle.success) return { error: "再来店の目安は7〜365日で入力してください" };
+  const parallel = num.min(1).max(5).safeParse(fd.get("maxParallel"));
+  if (!parallel.success) return { error: "同時施術の上限は1〜5名で入力してください" };
 
   const text = (k: string) => String(fd.get(k) ?? "").trim();
   const value: ShopSettings = {
@@ -31,6 +33,7 @@ export async function saveShopSettings(_: SettingsState, fd: FormData): Promise<
     closeMin,
     closedWeekdays: fd.getAll("closedWeekdays").map(Number).filter((n) => n >= 0 && n <= 6),
     slotStepMin: step.data,
+    maxParallel: parallel.data,
     defaultCycleDays: cycle.data,
     templates: {
       reminder: text("tpl_reminder"),

@@ -9,8 +9,9 @@ import { customers, kartes, menus, messageTasks, RESERVATION_CHANNELS, reservati
 import { requireAuth } from "@/lib/auth";
 import { discardPendingReminder } from "@/lib/data/messages";
 import { getActiveSlots } from "@/lib/data/reservations";
-import { findConflicts } from "@/lib/domain/schedule";
+import { findConflicts, peakConcurrency } from "@/lib/domain/schedule";
 import { hmToMin, isValidDate, minToHm } from "@/lib/domain/time";
+import { getSettings } from "@/lib/settings";
 
 export type FormState = { error?: string; conflict?: boolean } | null;
 
@@ -48,12 +49,18 @@ export async function saveReservation(_: FormState, fd: FormData): Promise<FormS
   if (endMin > 24 * 60) return { error: "終了時刻が日付をまたいでいます" };
 
   if (!input.allowOverlap) {
-    const conflicts = findConflicts(await getActiveSlots(input.date), { startMin, endMin }, input.id);
-    if (conflicts.length) {
-      const c = conflicts[0];
+    // 放置時間中などの並行作業を考慮し、同時 maxParallel 名までは自動で許可する
+    const { maxParallel } = await getSettings();
+    const slots = await getActiveSlots(input.date);
+    const candidate = { startMin, endMin };
+    if (peakConcurrency(slots, candidate, input.id) > maxParallel) {
+      const times = findConflicts(slots, candidate, input.id)
+        .sort((a, b) => a.startMin - b.startMin)
+        .map((c) => `${minToHm(c.startMin)}–${minToHm(c.endMin)}`)
+        .join("、");
       return {
         conflict: true,
-        error: `${minToHm(c.startMin)}–${minToHm(c.endMin)} の予約と重なっています。放置時間中などで重ねて入れる場合は「重複を許可」にチェックしてください。`,
+        error: `この時間帯はすでに${maxParallel}名が重なっています（${times}）。それでも入れる場合は「上限を超えて登録」にチェックしてください。`,
       };
     }
   }
