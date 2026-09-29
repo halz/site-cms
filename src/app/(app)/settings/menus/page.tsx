@@ -1,0 +1,26 @@
+import { connection } from "next/server";
+import type { Metadata } from "next";
+import { PageHeader } from "@/components/page-header";
+import { getAllMenus } from "@/lib/data/menus";
+import { MenuForm } from "./menu-form";
+
+export const metadata: Metadata = { title: "メニュー設定" };
+
+export default async function MenusPage() {
+  // DB の最新状態を毎回表示する(ビルド時に静的生成させない)
+  await connection();
+  const list = await getAllMenus();
+  return (
+    <div className="space-y-3">
+      <PageHeader title="メニュー設定" back="/settings" />
+      <p className="text-xs text-muted">
+        所要時間は予約時の終了時刻に、再来店(日)は再来店フォローのタイミングに使われます。料金を変えても過去の売上は変わりません。
+      </p>
+      {list.map((m) => (
+        <MenuForm key={m.id} menu={m} />
+      ))}
+      <h2 className="section-title pt-2">メニューを追加</h2>
+      <MenuForm nextSortOrder={list.length} />
+    </div>
+  );
+}
