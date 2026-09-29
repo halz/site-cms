@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState } from "react";
+import { KeepForm } from "@/components/keep-form";
 import { FormError } from "@/components/page-header";
 import { SubmitButton } from "@/components/submit-button";
 import { saveKarte, type FormState } from "../actions";
@@ -10,7 +11,7 @@ type Karte = { treatment: string | null; recipe: string | null; memo: string | n
 export function KarteForm({ reservationId, karte }: { reservationId: number; karte: Karte | null }) {
   const [state, action] = useActionState<FormState, FormData>(saveKarte.bind(null, reservationId), null);
   return (
-    <form action={action} className="space-y-3">
+    <KeepForm action={action} className="space-y-3">
       <div>
         <label className="label" htmlFor="treatment">施術内容</label>
         <textarea id="treatment" name="treatment" rows={2} className="field" defaultValue={karte?.treatment ?? ""} placeholder="例: 全体-3cm、顔まわりレイヤー" />
@@ -26,6 +27,6 @@ export function KarteForm({ reservationId, karte }: { reservationId: number; kar
       <FormError message={state?.error} />
       {state && !state.error && <p className="text-sm text-[var(--st-done)]">保存しました</p>}
       <SubmitButton className="btn-secondary w-full">カルテを保存</SubmitButton>
-    </form>
+    </KeepForm>
   );
 }

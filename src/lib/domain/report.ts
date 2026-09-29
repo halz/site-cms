@@ -93,5 +93,5 @@ export const PAYMENT_LABELS: Record<PaymentMethod, string> = {
 };
 
 export function yen(n: number): string {
-  return `¥${n.toLocaleString("ja-JP")}`;
+  return `${n < 0 ? "-" : ""}¥${Math.abs(n).toLocaleString("ja-JP")}`;
 }

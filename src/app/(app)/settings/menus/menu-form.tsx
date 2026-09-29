@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState } from "react";
+import { KeepForm } from "@/components/keep-form";
 import { FormError } from "@/components/page-header";
 import { SubmitButton } from "@/components/submit-button";
 import { MENU_CATEGORY_LABELS } from "@/lib/labels";
@@ -20,7 +21,7 @@ type Menu = {
 export function MenuForm({ menu, nextSortOrder }: { menu?: Menu; nextSortOrder?: number }) {
   const [state, action] = useActionState<SettingsState, FormData>(saveMenu.bind(null, menu?.id ?? null), null);
   return (
-    <form action={action} className={`card space-y-2 ${menu && !menu.active ? "opacity-60" : ""}`}>
+    <KeepForm action={action} className={`card space-y-2 ${menu && !menu.active ? "opacity-60" : ""}`}>
       <input type="hidden" name="sortOrder" value={menu?.sortOrder ?? nextSortOrder ?? 0} />
       <div className="grid grid-cols-[1fr_8rem] gap-2">
         <input name="name" className="field" defaultValue={menu?.name} placeholder="メニュー名" aria-label="メニュー名" required />
@@ -58,6 +59,6 @@ export function MenuForm({ menu, nextSortOrder }: { menu?: Menu; nextSortOrder?:
         )}
         <SubmitButton className="btn-secondary ml-auto min-h-9 px-4">{menu ? "保存" : "追加"}</SubmitButton>
       </div>
-    </form>
+    </KeepForm>
   );
 }

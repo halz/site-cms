@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState, useMemo, useState } from "react";
+import { KeepForm } from "@/components/keep-form";
 import { FormError } from "@/components/page-header";
 import { SubmitButton } from "@/components/submit-button";
 import type { ReservationChannel } from "@/db/schema";
@@ -52,7 +53,7 @@ export function ReservationForm({
   }, [menus]);
 
   return (
-    <form action={action} className="space-y-5">
+    <KeepForm action={action} className="space-y-5">
       {initial.id && <input type="hidden" name="id" value={initial.id} />}
 
       <CustomerPicker customers={customers} initialId={initial.customerId} />
@@ -165,7 +166,7 @@ export function ReservationForm({
 
       <FormError message={state?.error} />
       <SubmitButton className="btn-primary w-full">{initial.id ? "予約を更新" : "予約を登録"}</SubmitButton>
-    </form>
+    </KeepForm>
   );
 }
 

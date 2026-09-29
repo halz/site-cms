@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState } from "react";
+import { KeepForm } from "@/components/keep-form";
 import { FormError } from "@/components/page-header";
 import { SubmitButton } from "@/components/submit-button";
 import { TEMPLATE_VARIABLES } from "@/lib/domain/template";
@@ -19,7 +20,7 @@ const TEMPLATE_LABELS = {
 export function SettingsForm({ settings }: { settings: ShopSettings }) {
   const [state, action] = useActionState<SettingsState, FormData>(saveShopSettings, null);
   return (
-    <form action={action} className="space-y-4">
+    <KeepForm action={action} className="space-y-4">
       <section className="card space-y-3">
         <h2 className="section-title">店舗情報</h2>
         <div className="grid grid-cols-2 gap-3">
@@ -91,6 +92,6 @@ export function SettingsForm({ settings }: { settings: ShopSettings }) {
       <FormError message={state?.error} />
       {state?.ok && <p className="text-sm text-[var(--st-done)]">保存しました</p>}
       <SubmitButton className="btn-primary w-full">設定を保存</SubmitButton>
-    </form>
+    </KeepForm>
   );
 }

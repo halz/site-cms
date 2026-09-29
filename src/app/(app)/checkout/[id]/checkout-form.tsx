@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState, useState } from "react";
+import { KeepForm } from "@/components/keep-form";
 import { FormError } from "@/components/page-header";
 import { SubmitButton } from "@/components/submit-button";
 import type { PaymentMethod, SaleItemKind } from "@/db/schema";
@@ -33,7 +34,7 @@ export function CheckoutForm({
     setItems((list) => list.map((i) => (i.key === key ? { ...i, ...patch } : i)));
 
   return (
-    <form action={action} className="space-y-4">
+    <KeepForm action={action} className="space-y-4">
       <input
         type="hidden"
         name="items"
@@ -100,6 +101,6 @@ export function CheckoutForm({
       <SubmitButton className="btn-primary w-full" pendingText="記録中…">
         会計を確定する
       </SubmitButton>
-    </form>
+    </KeepForm>
   );
 }

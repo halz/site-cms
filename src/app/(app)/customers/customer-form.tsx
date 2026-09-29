@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState } from "react";
+import { KeepForm } from "@/components/keep-form";
 import { FormError } from "@/components/page-header";
 import { SubmitButton } from "@/components/submit-button";
 import { saveCustomer, type CustomerFormState } from "./actions";
@@ -20,7 +21,7 @@ type Customer = {
 export function CustomerForm({ customer }: { customer?: Customer }) {
   const [state, action] = useActionState<CustomerFormState, FormData>(saveCustomer.bind(null, customer?.id ?? null), null);
   return (
-    <form action={action} className="card space-y-3">
+    <KeepForm action={action} className="card space-y-3">
       <div className="grid grid-cols-2 gap-3">
         <Field name="name" label="お名前 *" defaultValue={customer?.name} required />
         <Field name="kana" label="ふりがな" defaultValue={customer?.kana} />
@@ -41,7 +42,7 @@ export function CustomerForm({ customer }: { customer?: Customer }) {
       </label>
       <FormError message={state?.error} />
       <SubmitButton className="btn-primary w-full">保存</SubmitButton>
-    </form>
+    </KeepForm>
   );
 }
 

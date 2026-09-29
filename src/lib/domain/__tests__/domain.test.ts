@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { toSalesCsv } from "../csv";
 import { findRevisitCandidates, isBirthdayMonth, type VisitInfo } from "../followup";
-import { summarizeDay, summarizeMonth } from "../report";
+import { summarizeDay, summarizeMonth, yen } from "../report";
 import { findConflicts, freeRanges, layoutLanes } from "../schedule";
 import { renderTemplate } from "../template";
 import { addDays, diffDays, formatDateJa, hmToMin, isValidDate, jstDate, jstMinutes, minToHm, monthRange } from "../time";
@@ -79,6 +79,10 @@ describe("report", () => {
     expect([s.serviceTotal, s.productTotal, s.discountTotal]).toEqual([13200, 1000, -500]);
     expect([s.newCustomers, s.repeatCustomers]).toEqual([1, 1]);
     expect([s.reservations, s.cancelled, s.noShow]).toEqual([3, 1, 1]);
+  });
+  it("金額表示", () => {
+    expect(yen(15500)).toBe("¥15,500");
+    expect(yen(-1000)).toBe("-¥1,000");
   });
   it("月次集計", () => {
     const m = summarizeMonth([
