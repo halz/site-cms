@@ -1,7 +1,7 @@
 // オーナー1名向けのシンプルなセッション。
 // Cookie には「有効期限.署名(HMAC-SHA256)」だけを入れる。proxy(Node.js runtime) とサーバー両方で使える Web Crypto を利用。
 
-export const SESSION_COOKIE = "reta_session";
+export const SESSION_COOKIE = "rota_session";
 export const SESSION_TTL_SEC = 60 * 60 * 24 * 30; // 30日
 
 function secret(): string {

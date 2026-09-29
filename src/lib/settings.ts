@@ -1,6 +1,7 @@
 import { eq } from "drizzle-orm";
 import { db } from "@/db/client";
 import { settings } from "@/db/schema";
+import { INITIAL_GUARD, type GuardState } from "@/lib/domain/login-guard";
 
 export type ShopSettings = {
   shopName: string;
@@ -20,7 +21,7 @@ export type ShopSettings = {
 };
 
 export const DEFAULT_SETTINGS: ShopSettings = {
-  shopName: "Reta",
+  shopName: "Rota Hair",
   shopPhone: "",
   openMin: 10 * 60,
   closeMin: 19 * 60,
@@ -56,5 +57,20 @@ export async function saveSettings(value: ShopSettings): Promise<void> {
   await db
     .insert(settings)
     .values({ key: KEY, value })
+    .onConflictDoUpdate({ target: settings.key, set: { value } });
+}
+
+// ---- ログイン失敗の記録(総当たり対策) ----
+const LOGIN_GUARD_KEY = "login_guard";
+
+export async function getLoginGuard(): Promise<GuardState> {
+  const row = await db.query.settings.findFirst({ where: eq(settings.key, LOGIN_GUARD_KEY) });
+  return (row?.value as GuardState | undefined) ?? INITIAL_GUARD;
+}
+
+export async function saveLoginGuard(value: GuardState): Promise<void> {
+  await db
+    .insert(settings)
+    .values({ key: LOGIN_GUARD_KEY, value })
     .onConflictDoUpdate({ target: settings.key, set: { value } });
 }

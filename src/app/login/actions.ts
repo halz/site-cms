@@ -2,11 +2,28 @@
 
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
+import { LOCK_MS, lockRemaining, MAX_FAILURES, recordFailure, recordSuccess } from "@/lib/domain/login-guard";
+import { getLoginGuard, saveLoginGuard } from "@/lib/settings";
 import { checkPassword, createSessionToken, SESSION_COOKIE, SESSION_TTL_SEC } from "@/lib/session";
 
 export async function login(_: string | null, formData: FormData): Promise<string | null> {
+  const now = Date.now();
+  const guard = await getLoginGuard();
+  const remaining = lockRemaining(guard, now);
+  if (remaining) {
+    return `ログインを続けて失敗したため一時的にロックしています。約${Math.ceil(remaining / 60000)}分後にお試しください`;
+  }
+
   const password = String(formData.get("password") ?? "");
-  if (!(await checkPassword(password))) return "パスワードが違います";
+  if (!(await checkPassword(password))) {
+    const next = recordFailure(guard, now);
+    await saveLoginGuard(next);
+    await new Promise((r) => setTimeout(r, 1000)); // 総当たりを遅くする
+    return lockRemaining(next, now)
+      ? `パスワードを${MAX_FAILURES}回間違えたため、${LOCK_MS / 60000}分間ロックしました`
+      : "パスワードが違います";
+  }
+  if (guard.failures || guard.lockedUntil) await saveLoginGuard(recordSuccess());
 
   const store = await cookies();
   store.set(SESSION_COOKIE, await createSessionToken(), {

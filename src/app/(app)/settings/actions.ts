@@ -27,7 +27,7 @@ export async function saveShopSettings(_: SettingsState, fd: FormData): Promise<
 
   const text = (k: string) => String(fd.get(k) ?? "").trim();
   const value: ShopSettings = {
-    shopName: text("shopName") || "Reta",
+    shopName: text("shopName") || "Rota Hair",
     shopPhone: text("shopPhone"),
     openMin,
     closeMin,

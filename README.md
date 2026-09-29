@@ -1,4 +1,4 @@
-# Reta Hairsalon 管理システム
+# Rota Hair 管理システム
 
 ワンオペ美容室のバックオフィス業務を「入力は1回、あとは自動」で回すための Web アプリです。スマホでは下部タブ、PC では業務カテゴリ別の左メニューで操作します。
 
@@ -33,24 +33,48 @@ npm run db:seed-demo         # （任意）デモ用の顧客・予約
 npm run dev                  # http://localhost:3000
 ```
 
-## 本番デプロイ（Vercel + Turso）
+## 本番公開（Vercel + Turso）
 
-1. Turso で DB を作成
-   ```bash
-   turso db create reta
-   turso db show reta --url        # → TURSO_DATABASE_URL
-   turso db tokens create reta     # → TURSO_AUTH_TOKEN
-   ```
-2. マイグレーションと初期メニューを本番 DB に適用
-   ```bash
-   TURSO_DATABASE_URL=... TURSO_AUTH_TOKEN=... npm run db:migrate
-   TURSO_DATABASE_URL=... TURSO_AUTH_TOKEN=... npm run db:seed
-   ```
-3. Vercel にリポジトリをインポートし、環境変数を設定
-   `ADMIN_PASSWORD` / `SESSION_SECRET` / `TURSO_DATABASE_URL` / `TURSO_AUTH_TOKEN` / `CRON_SECRET`（任意で `RESEND_API_KEY` / `MAIL_FROM`）
-4. `vercel.json` の Cron が毎朝自動実行されます（`CRON_SECRET` を設定すると Vercel が認証ヘッダーを付与）
+### 1. 用意するもの
 
-スキーマを変更したら `npm run db:generate` でマイグレーションを作成し、`npm run db:migrate` で適用します。
+| 項目 | 内容 |
+|---|---|
+| Vercel | 既存アカウントを利用。店舗の業務利用なので **Pro プラン**を推奨（Hobby は個人・非商用向け） |
+| Turso | turso.tech に GitHub でサインアップし、DB を **Tokyo リージョン**で作成（例: `rota`） |
+| 環境変数 | 下表の 5 つ（+ 任意 2 つ） |
+
+| 変数 | 入れる値 | 取得方法 |
+|---|---|---|
+| `TURSO_DATABASE_URL` | `libsql://rota-xxxx.turso.io` | Turso の DB 画面 → Connect |
+| `TURSO_AUTH_TOKEN` | 長いトークン文字列 | Turso の DB 画面 → Connect → Create Token |
+| `ADMIN_PASSWORD` | ログインパスワード（12 文字以上・使い回し禁止） | 自分で決める |
+| `SESSION_SECRET` | 32 文字以上のランダム文字列 | パスワード生成ツール / `openssl rand -base64 32` |
+| `CRON_SECRET` | 32 文字以上のランダム文字列（上とは別の値） | 同上 |
+| `RESEND_API_KEY`（任意） | Resend の API キー | メール自動送信を使う場合。送信ドメインの DNS 認証が必要 |
+| `MAIL_FROM`（任意） | 例: `Rota Hair <info@example.jp>` | 同上 |
+
+> パスワードやトークンはチャットや Git に書かず、Vercel の
+> **Project → Settings → Environment Variables（Production）** に直接入力してください。
+
+### 2. 公開手順
+
+1. Vercel で **Add New → Project** から GitHub リポジトリをインポート（main ブランチ）
+2. 上記の環境変数を **Production** に入力して **Deploy**
+   - ビルド時に `vercel-build` が DB のテーブル作成（マイグレーション）と初期メニューの投入を自動で行います
+   - プレビュー環境（PR ごとのデプロイ）では本番 DB を変更しません
+3. 発行された URL にログインし、**設定**から店舗情報・営業時間・定休日・メニューを入力
+4. Vercel の **Settings → Cron Jobs** に `/api/cron/daily`（毎朝 7:00 JST）が登録されていることを確認
+5. スマホのブラウザで「ホーム画面に追加」するとアプリのように起動できます
+
+サーバーは東京リージョン（`hnd1`）で動作します（`vercel.json`）。
+ログインは 5 回連続で失敗すると 15 分間ロックされます。
+
+### 3. 運用メモ
+
+- 顧客の個人情報（氏名・電話・誕生日・カルテ）を扱います。来店時に「予約確認・ご案内の連絡に使用します」等の
+  利用目的を伝え、店頭などに掲示してください（個人情報保護法）。
+- 月に 1 回「月次 → CSV」で売上データを保存しておくと安心です。
+- スキーマを変更したら `npm run db:generate` でマイグレーションを作成してコミットします（次回デプロイ時に自動適用）。
 
 ## 開発コマンド
 

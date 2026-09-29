@@ -2,8 +2,8 @@ import type { Metadata, Viewport } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: { default: "Reta 管理", template: "%s | Reta 管理" },
-  description: "Reta Hairsalon バックオフィス",
+  title: { default: "Rota Hair 管理", template: "%s | Rota Hair 管理" },
+  description: "Rota Hair バックオフィス",
   robots: { index: false, follow: false },
 };
 
