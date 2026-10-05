@@ -11,9 +11,9 @@ export default async function EditCustomerPage({ params }: PageProps<"/customers
   const customer = await getCustomer(Number(id));
   if (!customer) notFound();
   return (
-    <>
+    <div className="mx-auto max-w-3xl">
       <PageHeader title="顧客情報の編集" back={`/customers/${customer.id}`} />
       <CustomerForm customer={customer} />
-    </>
+    </div>
   );
 }

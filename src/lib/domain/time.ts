@@ -84,3 +84,8 @@ export function monthRange(month: string): { from: string; to: string } {
   const last = new Date(Date.UTC(y, m, 0)).getUTCDate();
   return { from: `${month}-01`, to: `${month}-${String(last).padStart(2, "0")}` };
 }
+
+/** 誕生日(YYYY-MM-DD)の月が today と同じか */
+export function isBirthdayMonthOf(birthday: string | null, today: string): boolean {
+  return !!birthday && birthday.slice(5, 7) === today.slice(5, 7);
+}

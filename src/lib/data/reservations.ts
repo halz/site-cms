@@ -95,3 +95,20 @@ export async function countAwaitingCheckout(today: string) {
     .where(awaitingWhere(today));
   return rows.length;
 }
+
+/** 検索メニュー用: 期間内の予約(予約中・施術中) */
+export async function getUpcomingReservations(from: string, to: string) {
+  const list = await db.query.reservations.findMany({
+    where: (r, { and, gte, lte }) => and(gte(r.date, from), lte(r.date, to), inArray(r.status, ["booked", "in_service"])),
+    orderBy: [asc(reservations.date), asc(reservations.startMin)],
+    with: { customer: { columns: { name: true } }, menus: { columns: { name: true } } },
+  });
+  return list.map((r) => ({
+    id: r.id,
+    date: r.date,
+    startMin: r.startMin,
+    status: r.status,
+    customerName: r.customer.name,
+    menu: menuLabel(r.menus),
+  }));
+}

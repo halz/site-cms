@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { DateNav } from "@/components/date-nav";
-import { Empty } from "@/components/page-header";
+import { ArrowRightIcon, ScissorsIcon, TagIcon, UsersIcon, YenIcon } from "@/components/icons";
+import { Toolbar } from "@/components/page-header";
+import { Panel, PanelSection, Section, SegmentBar, Stat, Tag } from "@/components/ui";
 import type { PaymentMethod } from "@/db/schema";
 import { computeDailySummary, getClosedReport } from "@/lib/data/reports";
 import { getReservationsForDate, menuLabel } from "@/lib/data/reservations";
@@ -24,95 +26,86 @@ export default async function ReportsPage({ searchParams }: PageProps<"/reports"
   const paid = dayRes.filter((r) => r.sale);
   const changedSinceClose = closed && closed.snapshot.total !== summary.total;
 
-  return (
-    <div className="space-y-5">
-      {/* 日報 */}
-      <section className="space-y-3">
-        <div className="flex items-center justify-between">
-          <h1 className="text-xl font-bold">日報</h1>
-          <DateNav date={date} today={today} basePath="/reports" />
-        </div>
+  const payments = (Object.keys(PAYMENT_LABELS) as PaymentMethod[]).map((p) => ({ p, amount: summary.byPayment[p] }));
+  const maxPay = Math.max(1, ...payments.map((x) => x.amount));
 
-        <div className="card">
-          <div className="flex items-baseline justify-between">
-            <span className="text-sm text-muted">売上合計</span>
-            <span className="text-3xl font-bold tabular-nums text-accent">{yen(summary.total)}</span>
-          </div>
-          <dl className="mt-3 grid grid-cols-3 gap-2 text-center text-sm">
-            <Mini label="客数" value={`${summary.salesCount}人`} />
-            <Mini label="客単価" value={yen(summary.averagePerCustomer)} />
-            <Mini label="新規 / 再来" value={`${summary.newCustomers} / ${summary.repeatCustomers}`} />
-            <Mini label="施術" value={yen(summary.serviceTotal)} />
-            <Mini label="物販" value={yen(summary.productTotal)} />
-            <Mini label="割引" value={yen(summary.discountTotal)} />
-          </dl>
-          <div className="mt-3 border-t border-line pt-3">
-            <p className="mb-1 text-xs font-semibold text-muted">支払方法別</p>
-            <div className="grid grid-cols-4 gap-2 text-center text-xs">
-              {(Object.keys(PAYMENT_LABELS) as PaymentMethod[]).map((p) => (
-                <div key={p}>
-                  <p className="text-muted">{PAYMENT_LABELS[p]}</p>
-                  <p className="font-semibold tabular-nums">{yen(summary.byPayment[p])}</p>
-                </div>
-              ))}
-            </div>
-          </div>
+  return (
+    <div className="space-y-6">
+      <Toolbar
+        action={
+          <>
+            {date <= today && (
+              <form action={closeDayAction.bind(null, date)}>
+                <button className="btn-secondary">{closed ? "締め直す" : "日報を締める"}</button>
+              </form>
+            )}
+            <Link href={`/reports/monthly?month=${monthOf(date)}`} className="btn-ghost">
+              月次・CSV
+              <ArrowRightIcon className="size-3" />
+            </Link>
+          </>
+        }
+      >
+        <DateNav date={date} today={today} basePath="/reports" />
+        {closed ? (
+          <Tag tone={changedSinceClose ? "amber" : "green"}>{changedSinceClose ? "締め後に変更あり" : "締め済み"}</Tag>
+        ) : (
+          <Tag>未締め・翌朝に自動で締まります</Tag>
+        )}
+      </Toolbar>
+
+      <Panel>
+        <PanelSection>
+          <p className="text-[12px] text-soft">売上合計</p>
+          <p className="mt-2 text-[28px] leading-none font-semibold tracking-[-0.01em] tabular-nums">{yen(summary.total)}</p>
           {(summary.cancelled > 0 || summary.noShow > 0) && (
-            <p className="mt-3 text-xs text-muted">
+            <p className="mt-2 text-[12px] text-subtle">
               キャンセル {summary.cancelled}件（うち無断 {summary.noShow}件）
             </p>
           )}
-          <div className="mt-4 flex items-center gap-2">
-            {closed ? (
-              <p className="flex-1 text-xs text-[var(--st-done)]">
-                ✓ 締め済み
-                {changedSinceClose && <span className="ml-1 text-danger">（締め後に変更があります）</span>}
-              </p>
-            ) : (
-              <p className="flex-1 text-xs text-muted">未締め（翌朝に自動で締まります）</p>
-            )}
-            {date <= today && (
-              <form action={closeDayAction.bind(null, date)}>
-                <button className="btn-secondary min-h-9 px-3">{closed ? "締め直す" : "日報を締める"}</button>
-              </form>
-            )}
+        </PanelSection>
+        <PanelSection>
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
+            <Stat label="客数" icon={<UsersIcon className="size-3" />} value={`${summary.salesCount}人`} />
+            <Stat label="客単価" icon={<YenIcon className="size-3" />} value={yen(summary.averagePerCustomer)} />
+            <Stat label="新規 / 再来" value={`${summary.newCustomers} / ${summary.repeatCustomers}`} />
+            <Stat label="施術" icon={<ScissorsIcon className="size-3" />} value={yen(summary.serviceTotal)} />
+            <Stat label="物販" value={yen(summary.productTotal)} />
+            <Stat label="割引" icon={<TagIcon className="size-3" />} value={yen(summary.discountTotal)} />
           </div>
-        </div>
+        </PanelSection>
+        <PanelSection title="支払方法別">
+          <ul className="space-y-2.5">
+            {payments.map(({ p, amount }) => (
+              <li key={p} className="flex items-center gap-3 text-[13px]">
+                <span className="w-16 shrink-0 text-soft">{PAYMENT_LABELS[p]}</span>
+                <SegmentBar value={amount / maxPay} segments={32} className="flex-1" />
+                <span className="w-20 shrink-0 text-right tabular-nums">{yen(amount)}</span>
+              </li>
+            ))}
+          </ul>
+        </PanelSection>
+      </Panel>
 
-        <div>
-          <h2 className="section-title">会計一覧</h2>
-          {paid.length === 0 ? (
-            <Empty>この日の会計はありません</Empty>
-          ) : (
-            <ul className="divide-y divide-line rounded-2xl border border-line bg-surface text-sm">
-              {paid.map((r) => (
-                <li key={r.id}>
-                  <Link href={`/reservations/${r.id}`} className="flex items-center gap-2 px-4 py-2.5">
-                    <span className="flex-1 truncate">
-                      {r.customer.name} 様 <span className="text-xs text-muted">{menuLabel(r.menus)}</span>
-                    </span>
-                    <span className="text-xs text-muted">{PAYMENT_LABELS[r.sale!.paymentMethod]}</span>
-                    <span className="w-20 text-right font-semibold tabular-nums">{yen(r.sale!.total)}</span>
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
-      </section>
-
-      <Link href={`/reports/monthly?month=${monthOf(date)}`} className="btn-secondary w-full">
-        月次集計・CSV 出力 →
-      </Link>
-    </div>
-  );
-}
-
-function Mini({ label, value }: { label: string; value: string }) {
-  return (
-    <div>
-      <dt className="text-[11px] text-muted">{label}</dt>
-      <dd className="font-semibold tabular-nums">{value}</dd>
+      <Section title="会計一覧">
+        {paid.length === 0 ? (
+          <p className="rounded-xl border border-dashed border-border px-4 py-8 text-center text-[13px] text-subtle">この日の会計はありません</p>
+        ) : (
+          <ul className="list">
+            {paid.map((r) => (
+              <li key={r.id}>
+                <Link href={`/reservations/${r.id}`} className="flex h-11 items-center gap-3 px-4 text-[14px] transition-colors hover:bg-hover">
+                  <span className="min-w-0 flex-1 truncate">
+                    {r.customer.name} 様 <span className="text-[12px] text-subtle">{menuLabel(r.menus)}</span>
+                  </span>
+                  <Tag>{PAYMENT_LABELS[r.sale!.paymentMethod]}</Tag>
+                  <span className="w-20 text-right font-medium tabular-nums">{yen(r.sale!.total)}</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Section>
     </div>
   );
 }

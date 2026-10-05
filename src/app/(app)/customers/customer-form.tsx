@@ -37,11 +37,11 @@ export function CustomerForm({ customer }: { customer?: Customer }) {
         <textarea id="notes" name="notes" rows={3} className="field" defaultValue={customer?.notes ?? ""} />
       </div>
       <label className="flex items-center gap-2 text-sm">
-        <input type="checkbox" name="allowContact" defaultChecked={customer?.allowContact ?? true} className="size-4 accent-[var(--accent)]" />
+        <input type="checkbox" name="allowContact" defaultChecked={customer?.allowContact ?? true} className="checkbox" />
         リマインド・お知らせの連絡をしてよい
       </label>
       <FormError message={state?.error} />
-      <SubmitButton className="btn-primary w-full">保存</SubmitButton>
+      <SubmitButton className="btn-primary w-full sm:ml-auto sm:flex sm:w-fit sm:px-5">保存</SubmitButton>
     </KeepForm>
   );
 }

@@ -51,7 +51,7 @@ export function SettingsForm({ settings }: { settings: ShopSettings }) {
           <span className="label">定休日</span>
           <div className="flex flex-wrap gap-2">
             {WEEKDAYS.map((w, i) => (
-              <label key={i} className="flex size-10 cursor-pointer items-center justify-center rounded-xl border border-line text-sm has-checked:border-accent has-checked:bg-accent-soft has-checked:font-bold has-checked:text-accent">
+              <label key={i} className="choice size-10 px-0">
                 <input type="checkbox" name="closedWeekdays" value={i} defaultChecked={settings.closedWeekdays.includes(i)} className="sr-only" />
                 {w}
               </label>
@@ -72,14 +72,14 @@ export function SettingsForm({ settings }: { settings: ShopSettings }) {
           <label className="label" htmlFor="maxParallel">同時に施術できる人数</label>
           <input id="maxParallel" name="maxParallel" type="number" min={1} max={5} className="field" defaultValue={settings.maxParallel} />
         </div>
-        <p className="text-xs text-muted">
+        <p className="text-xs text-muted-foreground">
           放置時間中の並行作業を考え、この人数までは予約の重なりを自動で許可します。超える場合は確認してから登録できます。再来店の目安はメニューごとにも設定でき、未設定のメニューにはこの日数を使います。
         </p>
       </section>
 
       <section className="card space-y-3">
         <h2 className="section-title">連絡文面テンプレート</h2>
-        <p className="text-xs text-muted">
+        <p className="text-xs text-muted-foreground">
           使える差し込み：
           {Object.entries(TEMPLATE_VARIABLES).map(([k, v]) => (
             <span key={k} className="mr-2 inline-block">
@@ -90,14 +90,14 @@ export function SettingsForm({ settings }: { settings: ShopSettings }) {
         {(Object.keys(TEMPLATE_LABELS) as (keyof typeof TEMPLATE_LABELS)[]).map((k) => (
           <div key={k}>
             <label className="label" htmlFor={`tpl_${k}`}>{TEMPLATE_LABELS[k]}</label>
-            <textarea id={`tpl_${k}`} name={`tpl_${k}`} rows={4} className="field text-sm" defaultValue={settings.templates[k]} />
+            <textarea id={`tpl_${k}`} name={`tpl_${k}`} rows={4} className="field text-[13px] leading-relaxed" defaultValue={settings.templates[k]} />
           </div>
         ))}
       </section>
 
       <FormError message={state?.error} />
-      {state?.ok && <p className="text-sm text-[var(--st-done)]">保存しました</p>}
-      <SubmitButton className="btn-primary w-full">設定を保存</SubmitButton>
+      {state?.ok && <p className="text-sm text-success">保存しました</p>}
+      <SubmitButton className="btn-primary w-full sm:ml-auto sm:flex sm:w-fit sm:px-5">設定を保存</SubmitButton>
     </KeepForm>
   );
 }

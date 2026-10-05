@@ -1,6 +1,6 @@
 import { connection } from "next/server";
 import type { Metadata } from "next";
-import { Empty } from "@/components/page-header";
+import { Section, Tag } from "@/components/ui";
 import type { MessageKind } from "@/db/schema";
 import {
   generateMessageTasks,
@@ -43,26 +43,25 @@ export default async function MessagesPage() {
     t.reservation ? `${formatDateJa(t.reservation.date)} ${minToHm(t.reservation.startMin)}` : formatDateJa(t.dueDate);
 
   return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="text-xl font-bold">連絡</h1>
-        <p className="mt-1 text-xs text-muted">
-          送る相手と文面は自動で用意されます。内容を確認してボタンを押すだけで送れます。文面は設定から変更できます。
-        </p>
-      </div>
+    <div className="mx-auto max-w-4xl space-y-7">
+      <p className="text-[13px] leading-relaxed text-soft">
+        送る相手と文面は自動で用意されます。内容を確認してボタンを押すだけで送れます。文面は「店舗・テンプレート」から変更できます。
+      </p>
 
-      {pending.length === 0 && <Empty>今日送る連絡はありません 🎉</Empty>}
+      {pending.length === 0 && (
+        <p className="rounded-xl border border-dashed border-border px-4 py-10 text-center text-[13px] text-subtle">今日送る連絡はありません</p>
+      )}
 
       {groups
         .filter((g) => g.tasks.length > 0)
         .map((g) => (
-          <section key={g.kind} id={g.kind} className="scroll-mt-16">
-            <h2 className="text-base font-bold">
-              {MESSAGE_KIND_LABELS[g.kind]}
-              <span className="chip ml-2 bg-accent-soft text-accent">{g.tasks.length}件</span>
-            </h2>
-            <p className="mb-2 text-xs text-muted">{KIND_HINTS[g.kind]}</p>
-            <ul className="space-y-3">
+          <section key={g.kind} id={g.kind} className="scroll-mt-4">
+            <div className="mb-2.5 flex items-center gap-2">
+              <h2 className="text-[14px] leading-none font-medium">{MESSAGE_KIND_LABELS[g.kind]}</h2>
+              <span className="count-badge">{g.tasks.length}</span>
+              <span className="ml-1 truncate text-[12px] text-subtle">{KIND_HINTS[g.kind]}</span>
+            </div>
+            <ul className="list">
               {g.tasks.map((t) => {
                 const subject = `【${s.shopName}】${MESSAGE_KIND_LABELS[t.kind]}`;
                 return (
@@ -84,22 +83,21 @@ export default async function MessagesPage() {
         ))}
 
       {done.length > 0 && (
-        <section>
-          <h2 className="section-title">最近の送信履歴</h2>
-          <ul className="divide-y divide-line rounded-2xl border border-line bg-surface text-sm">
+        <Section title="最近の送信履歴">
+          <ul className="list">
             {done.map((t) => (
-              <li key={t.id} className="flex items-center gap-2 px-4 py-2">
-                <span className="flex-1 truncate">
-                  {t.customer.name} 様 <span className="text-xs text-muted">{MESSAGE_KIND_LABELS[t.kind]}</span>
+              <li key={t.id} className="flex h-11 items-center gap-3 px-4 text-[14px]">
+                <span className="min-w-0 flex-1 truncate">
+                  {t.customer.name} 様 <span className="text-[12px] text-subtle">{MESSAGE_KIND_LABELS[t.kind]}</span>
                 </span>
-                <span className="text-xs text-muted">{t.status === "sent" ? `送信済(${t.channel})` : "スキップ"}</span>
+                {t.status === "sent" ? <Tag tone="green">送信済 {t.channel}</Tag> : <Tag>スキップ</Tag>}
                 <form action={reopenTask.bind(null, t.id)}>
-                  <button className="text-xs text-accent underline">戻す</button>
+                  <button className="btn-ghost h-7 px-2.5 sm:h-6">戻す</button>
                 </form>
               </li>
             ))}
           </ul>
-        </section>
+        </Section>
       )}
     </div>
   );

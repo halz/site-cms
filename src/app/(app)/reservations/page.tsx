@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { DateNav, dateHref } from "@/components/date-nav";
 import { PlusIcon } from "@/components/icons";
-import { Empty } from "@/components/page-header";
+import { Toolbar } from "@/components/page-header";
+import { Section } from "@/components/ui";
 import { DayTimeline } from "@/components/timeline/day-timeline";
 import {
   findFirstVisitCustomerIds,
@@ -36,17 +37,20 @@ export default async function ReservationsPage({ searchParams }: PageProps<"/res
   for (const r of weekRes) if (r.status !== "no_show") countByDate.set(r.date, (countByDate.get(r.date) ?? 0) + 1);
 
   return (
-    <div className="space-y-4">
-      <div className="flex items-center justify-between">
+    <div>
+      <Toolbar
+        action={
+          <Link href={`/reservations/new?date=${date}`} className="btn-primary">
+            <PlusIcon className="size-3" />
+            予約を追加
+          </Link>
+        }
+      >
         <DateNav date={date} today={today} basePath="/reservations" />
-        <Link href={`/reservations/new?date=${date}`} className="btn-primary min-h-9 px-3">
-          <PlusIcon className="size-4" />
-          予約
-        </Link>
-      </div>
+      </Toolbar>
 
-      {/* 週ストリップ */}
-      <div className="grid grid-cols-7 gap-1">
+      {/* 週の下線タブ */}
+      <nav className="mb-5 grid grid-cols-7 border-b border-border">
         {weekDays.map((d) => {
           const closed = s.closedWeekdays.includes(weekday(d));
           const n = countByDate.get(d) ?? 0;
@@ -55,57 +59,65 @@ export default async function ReservationsPage({ searchParams }: PageProps<"/res
             <Link
               key={d}
               href={dateHref("/reservations", d, today)}
-              className={`rounded-xl py-1.5 text-center ${selected ? "bg-accent text-accent-ink" : "bg-surface"} ${closed && !selected ? "opacity-50" : ""}`}
+              aria-current={selected ? "date" : undefined}
+              className={`-mb-px flex flex-col items-center gap-1.5 border-b py-2.5 transition-colors ${
+                selected ? "border-foreground text-foreground" : "border-transparent text-subtle hover:text-soft"
+              } ${closed && !selected ? "opacity-50" : ""}`}
             >
-              <div className="text-[10px]">{weekdayJa(d)}</div>
-              <div className={`text-sm font-bold tabular-nums ${d === today && !selected ? "text-accent" : ""}`}>
+              <span className="text-[11px] leading-none">{weekdayJa(d)}</span>
+              <span
+                className={`text-[15px] leading-none tabular-nums ${selected ? "font-medium" : ""} ${d === today && !selected ? "text-accent" : ""}`}
+              >
                 {Number(d.slice(8))}
-              </div>
-              <div className="h-3 text-[10px] tabular-nums">{closed ? "休" : n ? `${n}件` : ""}</div>
+              </span>
+              <span className="h-4 text-[11px] leading-4">
+                {closed ? "休" : n ? <span className="count-badge min-w-5">{n}</span> : ""}
+              </span>
             </Link>
           );
         })}
+      </nav>
+
+      <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_380px]">
+        <section className="card">
+          <DayTimeline
+            date={date}
+            items={toTimelineItems(list, firstVisit)}
+            openMin={s.openMin}
+            closeMin={s.closeMin}
+            slotStepMin={s.slotStepMin}
+            prevHref={dateHref("/reservations", addDays(date, -1), today)}
+            nextHref={dateHref("/reservations", addDays(date, 1), today)}
+            closedDay={s.closedWeekdays.includes(weekday(date))}
+            maxParallel={s.maxParallel}
+          />
+        </section>
+
+        <Section title={`予約一覧 ${list.length}件`}>
+          {list.length === 0 ? (
+            <p className="rounded-xl border border-dashed border-border px-4 py-8 text-center text-[13px] text-subtle">この日の予約はありません</p>
+          ) : (
+            <ul className="list">
+              {list.map((r) => (
+                <li key={r.id}>
+                  <Link href={`/reservations/${r.id}`} className="flex items-center gap-3 px-4 py-3 transition-colors hover:bg-hover">
+                    <span className="w-11 shrink-0 text-[14px] font-medium tabular-nums">{minToHm(r.startMin)}</span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-[14px] leading-tight">{r.customer.name} 様</span>
+                      <span className="mt-1 block truncate text-[12px] leading-tight text-subtle">
+                        {menuLabel(r.menus)}・{CHANNEL_LABELS[r.channel]}
+                      </span>
+                    </span>
+                    <span className="chip border" style={statusStyle(r.status)}>
+                      {STATUS_LABELS[r.status]}
+                    </span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Section>
       </div>
-
-      <section className="card">
-        <DayTimeline
-          date={date}
-          items={toTimelineItems(list, firstVisit)}
-          openMin={s.openMin}
-          closeMin={s.closeMin}
-          slotStepMin={s.slotStepMin}
-          prevHref={dateHref("/reservations", addDays(date, -1), today)}
-          nextHref={dateHref("/reservations", addDays(date, 1), today)}
-          closedDay={s.closedWeekdays.includes(weekday(date))}
-          maxParallel={s.maxParallel}
-        />
-      </section>
-
-      <section>
-        <h2 className="section-title">予約一覧</h2>
-        {list.length === 0 ? (
-          <Empty>この日の予約はありません</Empty>
-        ) : (
-          <ul className="space-y-2">
-            {list.map((r) => (
-              <li key={r.id}>
-                <Link href={`/reservations/${r.id}`} className="card flex items-center gap-3 p-3">
-                  <div className="w-12 text-sm font-bold tabular-nums">{minToHm(r.startMin)}</div>
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate font-semibold">{r.customer.name} 様</p>
-                    <p className="truncate text-xs text-muted">
-                      {menuLabel(r.menus)}・{CHANNEL_LABELS[r.channel]}
-                    </p>
-                  </div>
-                  <span className="chip border" style={statusStyle(r.status)}>
-                    {STATUS_LABELS[r.status]}
-                  </span>
-                </Link>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
     </div>
   );
 }

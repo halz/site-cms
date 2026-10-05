@@ -16,17 +16,18 @@ export default async function CheckoutPage({ params }: PageProps<"/checkout/[id]
   const rules = await getPromoRules();
 
   return (
-    <>
-      <PageHeader title="会計" back={`/reservations/${r.id}`} />
-      <p className="mb-3 text-sm text-muted">
-        {formatDateJa(r.date)} {minToHm(r.startMin)}〜 <b className="text-ink">{r.customer.name} 様</b>
-      </p>
+    <div className="mx-auto max-w-3xl">
+      <PageHeader
+        title={`会計 ・ ${r.customer.name} 様`}
+        back={`/reservations/${r.id}`}
+        meta={<span className="text-[12px] text-subtle tabular-nums">{formatDateJa(r.date)} {minToHm(r.startMin)}〜</span>}
+      />
       <CheckoutForm
         reservationId={r.id}
         date={r.date}
         rules={rules}
         initialItems={r.menus.map((m) => ({ kind: "service" as const, name: m.name, amount: m.price, menuId: m.menuId }))}
       />
-    </>
+    </div>
   );
 }

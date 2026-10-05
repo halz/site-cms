@@ -15,7 +15,7 @@ export default async function EditPromotionPage({ params }: PageProps<"/promotio
   const selected = new Set(promotion.items.map((i) => i.menuId));
   const menus = (await getAllMenus()).filter((m) => m.active || selected.has(m.id));
   return (
-    <div className="space-y-4">
+    <div className="mx-auto max-w-3xl space-y-4">
       <PageHeader title="プロモーション編集" back="/promotions" />
       <PromotionForm menus={menus} promotion={promotion} />
       <form action={deletePromotion.bind(null, promotion.id)}>

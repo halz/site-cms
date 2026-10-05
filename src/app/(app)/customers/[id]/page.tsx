@@ -1,12 +1,13 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { PlusIcon } from "@/components/icons";
+import { CalendarIcon, ChatIcon, ChevronRight, PhoneIcon, PlusIcon, TagIcon } from "@/components/icons";
+import { InfoRow, Monogram, Panel, PanelSection, Section, Stat, Tag } from "@/components/ui";
 import { Empty, PageHeader } from "@/components/page-header";
 import { getCustomer, getCustomerHistory, getCustomerStats } from "@/lib/data/customers";
 import { menuLabel } from "@/lib/data/reservations";
 import { yen } from "@/lib/domain/report";
-import { diffDays, formatDateJa, jstDate, minToHm } from "@/lib/domain/time";
+import { diffDays, formatDateJa, isBirthdayMonthOf, jstDate, minToHm } from "@/lib/domain/time";
 import { STATUS_LABELS, statusStyle } from "@/lib/labels";
 
 export const metadata: Metadata = { title: "顧客カルテ" };
@@ -20,107 +21,134 @@ export default async function CustomerPage({ params }: PageProps<"/customers/[id
   const upcoming = history.filter((h) => h.date >= today && h.status === "booked").reverse();
   const past = history.filter((h) => !(h.date >= today && h.status === "booked"));
 
+  const daysSince = stats.lastVisitDate ? diffDays(stats.lastVisitDate, today) : null;
+
   return (
-    <div className="space-y-4">
+    <div>
       <PageHeader
-        title={`${customer.name} 様`}
+        title="顧客カルテ"
         back="/customers"
         action={
-          <Link href={`/customers/${customer.id}/edit`} className="btn-secondary min-h-9 px-3">
-            編集
-          </Link>
+          <>
+            <Link href={`/reservations/new?customer=${customer.id}`} className="btn-primary">
+              <PlusIcon className="size-3" />
+              予約を入れる
+            </Link>
+            <Link href={`/customers/${customer.id}/edit`} className="btn-secondary">
+              編集
+            </Link>
+          </>
         }
       />
 
-      <section className="card space-y-1 text-sm">
-        {customer.kana && <p className="text-muted">{customer.kana}</p>}
-        {customer.phone && (
-          <p>
-            📞 <a href={`tel:${customer.phone}`} className="text-accent">{customer.phone}</a>
-          </p>
-        )}
-        {customer.email && <p>✉️ {customer.email}</p>}
-        {customer.birthday && <p>🎂 {customer.birthday.slice(5).replace("-", "/")}</p>}
-        {customer.source && <p className="text-muted">きっかけ：{customer.source}</p>}
-        {customer.notes && <p className="mt-2 whitespace-pre-wrap rounded-xl bg-surface-2 p-3">{customer.notes}</p>}
-        {!customer.allowContact && <p className="text-xs text-danger">連絡不可（リマインド等は作成されません）</p>}
-      </section>
+      <div className="grid items-start gap-5 lg:grid-cols-[360px_minmax(0,1fr)]">
+        <Panel>
+          <PanelSection>
+            <div className="flex items-start gap-3.5">
+              <Monogram name={customer.name} size="lg" />
+              <div className="min-w-0 flex-1">
+                <h2 className="truncate text-[17px] leading-tight font-semibold">{customer.name} 様</h2>
+                {customer.kana && <p className="mt-1 text-[12px] text-subtle">{customer.kana}</p>}
+                <div className="mt-2 flex flex-wrap gap-[3px]">
+                  {stats.visitCount === 0 && <Tag tone="purple">新規</Tag>}
+                  {stats.visitCount >= 5 && <Tag tone="green">常連</Tag>}
+                  {isBirthdayMonthOf(customer.birthday, today) && <Tag tone="orange">誕生月</Tag>}
+                  {!customer.allowContact && <Tag tone="red">連絡不可</Tag>}
+                </div>
+              </div>
+            </div>
+          </PanelSection>
+          <PanelSection>
+            <div className="grid grid-cols-2 gap-2">
+              <Stat label="来店回数" value={`${stats.visitCount}回`} />
+              <Stat label="最終来店" value={daysSince == null ? "—" : `${daysSince}日前`} />
+              <Stat label="累計" value={yen(stats.totalSpent)} />
+              <Stat label="平均単価" value={stats.visitCount ? yen(stats.averageSpent) : "—"} />
+            </div>
+          </PanelSection>
+          <PanelSection title="基本情報">
+            <InfoRow icon={<PhoneIcon className="size-3" />} label="電話">
+              {customer.phone ? (
+                <a href={`tel:${customer.phone}`} className="text-accent tabular-nums hover:underline">
+                  {customer.phone}
+                </a>
+              ) : (
+                <span className="text-subtle">—</span>
+              )}
+            </InfoRow>
+            <InfoRow icon={<ChatIcon className="size-3" />} label="メール">
+              {customer.email ?? <span className="text-subtle">—</span>}
+            </InfoRow>
+            <InfoRow icon={<CalendarIcon className="size-3" />} label="誕生日">
+              {customer.birthday ? customer.birthday.slice(5).replace("-", "/") : <span className="text-subtle">—</span>}
+            </InfoRow>
+            <InfoRow icon={<TagIcon className="size-3" />} label="きっかけ">
+              {customer.source ?? <span className="text-subtle">—</span>}
+            </InfoRow>
+            {customer.notes && (
+              <p className="mt-3 rounded-lg border border-border bg-hover px-3 py-2.5 text-[13px] leading-relaxed whitespace-pre-wrap">
+                {customer.notes}
+              </p>
+            )}
+          </PanelSection>
+        </Panel>
 
-      <section className="grid grid-cols-3 gap-2">
-        <Stat label="来店回数" value={`${stats.visitCount}回`} />
-        <Stat label="平均単価" value={yen(stats.averageSpent)} />
-        <Stat
-          label="最終来店"
-          value={stats.lastVisitDate ? `${diffDays(stats.lastVisitDate, today)}日前` : "—"}
-        />
-      </section>
+        <div className="space-y-6">
+          <Section title="今後の予約">
+            {upcoming.length === 0 ? (
+              <p className="rounded-xl border border-dashed border-border px-4 py-5 text-center text-[13px] text-subtle">予約はありません</p>
+            ) : (
+              <ul className="list">
+                {upcoming.map((r) => (
+                  <li key={r.id}>
+                    <Link href={`/reservations/${r.id}`} className="flex h-11 items-center gap-3 px-4 text-[14px] transition-colors hover:bg-hover">
+                      <CalendarIcon className="size-3.5 text-subtle" />
+                      <span className="w-28 tabular-nums">
+                        {formatDateJa(r.date)} {minToHm(r.startMin)}
+                      </span>
+                      <span className="flex-1 truncate text-soft">{menuLabel(r.menus)}</span>
+                      <ChevronRight className="size-3 text-subtle" />
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Section>
 
-      <section>
-        <div className="mb-2 flex items-center justify-between">
-          <h2 className="section-title mb-0">今後の予約</h2>
-          <Link href={`/reservations/new?customer=${customer.id}`} className="btn-ghost min-h-8 px-2">
-            <PlusIcon className="size-4" />
-            予約を入れる
-          </Link>
+          <Section title="来店履歴・カルテ">
+            {past.length === 0 ? (
+              <Empty>履歴はまだありません</Empty>
+            ) : (
+              <ul className="list">
+                {past.map((r) => (
+                  <li key={r.id}>
+                    <Link href={`/reservations/${r.id}`} className="block px-4 py-3 transition-colors hover:bg-hover">
+                      <div className="flex items-center gap-3 text-[14px]">
+                        <span className="w-24 shrink-0 tabular-nums">{formatDateJa(r.date)}</span>
+                        <span className="min-w-0 flex-1 truncate">{menuLabel(r.menus)}</span>
+                        {r.status === "done" ? (
+                          <span className="tabular-nums">{r.sale ? yen(r.sale.total) : ""}</span>
+                        ) : (
+                          <span className="chip border" style={statusStyle(r.status)}>
+                            {STATUS_LABELS[r.status]}
+                          </span>
+                        )}
+                      </div>
+                      {r.karte && (
+                        <div className="mt-1.5 space-y-0.5 pl-[108px] text-[12px] leading-relaxed text-soft max-sm:pl-0">
+                          {r.karte.treatment && <p>施術：{r.karte.treatment}</p>}
+                          {r.karte.recipe && <p>薬剤：{r.karte.recipe}</p>}
+                          {r.karte.memo && <p>メモ：{r.karte.memo}</p>}
+                        </div>
+                      )}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Section>
         </div>
-        {upcoming.length === 0 ? (
-          <p className="text-sm text-muted">予約はありません</p>
-        ) : (
-          <ul className="space-y-2">
-            {upcoming.map((r) => (
-              <li key={r.id}>
-                <Link href={`/reservations/${r.id}`} className="card block p-3 text-sm">
-                  <b className="tabular-nums">
-                    {formatDateJa(r.date)} {minToHm(r.startMin)}
-                  </b>
-                  <span className="ml-2">{menuLabel(r.menus)}</span>
-                </Link>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
-
-      <section>
-        <h2 className="section-title">来店履歴・カルテ</h2>
-        {past.length === 0 ? (
-          <Empty>履歴はまだありません</Empty>
-        ) : (
-          <ul className="space-y-2">
-            {past.map((r) => (
-              <li key={r.id}>
-                <Link href={`/reservations/${r.id}`} className="card block p-3 text-sm">
-                  <div className="flex items-center gap-2">
-                    <b className="tabular-nums">{formatDateJa(r.date)}</b>
-                    <span className="flex-1 truncate">{menuLabel(r.menus)}</span>
-                    {r.status === "done" ? (
-                      <span className="tabular-nums">{r.sale ? yen(r.sale.total) : ""}</span>
-                    ) : (
-                      <span className="chip border" style={statusStyle(r.status)}>{STATUS_LABELS[r.status]}</span>
-                    )}
-                  </div>
-                  {r.karte && (
-                    <div className="mt-2 space-y-0.5 text-xs text-muted">
-                      {r.karte.treatment && <p>施術：{r.karte.treatment}</p>}
-                      {r.karte.recipe && <p>薬剤：{r.karte.recipe}</p>}
-                      {r.karte.memo && <p>メモ：{r.karte.memo}</p>}
-                    </div>
-                  )}
-                </Link>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
-    </div>
-  );
-}
-
-function Stat({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="card p-3 text-center">
-      <p className="text-[11px] text-muted">{label}</p>
-      <p className="font-bold tabular-nums">{value}</p>
+      </div>
     </div>
   );
 }

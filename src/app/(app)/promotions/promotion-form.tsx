@@ -64,19 +64,19 @@ export function PromotionForm({ menus, promotion }: { menus: MenuOption[]; promo
       <section className="space-y-3">
         <div>
           <h2 className="section-title mb-0">組み合わせ条件</h2>
-          <p className="text-xs text-muted">
+          <p className="text-xs text-muted-foreground">
             各枠から1つずつ選ばれるとセット成立です。1つの枠に複数メニューを入れると「どれでもOK」（mix &amp; match）になります。
           </p>
         </div>
         {slots.map((slot, i) => (
           <div key={i} className="card">
             <div className="mb-2 flex items-center">
-              <span className="chip bg-accent text-accent-ink">{String.fromCharCode(65 + i)}</span>
-              <span className="ml-2 text-sm font-semibold">
+              <span className="flex size-6 items-center justify-center rounded-md bg-muted text-[12px] font-medium shadow-raised">{String.fromCharCode(65 + i)}</span>
+              <span className="ml-2 text-[14px] font-medium">
                 {slot.length ? slot.map((id) => menus.find((m) => m.id === id)?.name).join(" / ") : "メニューを選択"}
               </span>
               {slots.length > 2 && (
-                <button type="button" className="ml-auto text-xs text-muted underline" onClick={() => setSlots((all) => all.filter((_, j) => j !== i))}>
+                <button type="button" className="btn-ghost ml-auto h-7 px-2.5 sm:h-6" onClick={() => setSlots((all) => all.filter((_, j) => j !== i))}>
                   枠を削除
                 </button>
               )}
@@ -84,7 +84,7 @@ export function PromotionForm({ menus, promotion }: { menus: MenuOption[]; promo
             <div className="space-y-2">
               {byCategory.map((cat) => (
                 <div key={cat} className="flex flex-wrap items-center gap-1.5">
-                  <span className="w-20 shrink-0 text-[11px] text-muted">{MENU_CATEGORY_LABELS[cat] ?? cat}</span>
+                  <span className="w-20 shrink-0 text-[11px] text-muted-foreground">{MENU_CATEGORY_LABELS[cat] ?? cat}</span>
                   {menus
                     .filter((m) => m.category === cat)
                     .map((m) => {
@@ -92,10 +92,10 @@ export function PromotionForm({ menus, promotion }: { menus: MenuOption[]; promo
                       return (
                         <label
                           key={m.id}
-                          className={`cursor-pointer rounded-lg border px-2.5 py-1 text-xs ${on ? "border-accent bg-accent-soft font-semibold text-accent" : "border-line"}`}
+                          className="choice px-2.5 py-1.5 text-[12px]"
                         >
                           <input type="checkbox" name={`slot_${i}`} value={m.id} checked={on} onChange={() => toggle(i, m.id)} className="sr-only" />
-                          {m.name} <span className="font-normal text-muted">{yen(m.price)}</span>
+                          {m.name} <span className="font-normal text-muted-foreground">{yen(m.price)}</span>
                         </label>
                       );
                     })}
@@ -128,7 +128,7 @@ export function PromotionForm({ menus, promotion }: { menus: MenuOption[]; promo
           </div>
           {filled.length >= 2 && (
             <div className="pb-1 text-sm">
-              <p className="text-muted">
+              <p className="text-muted-foreground">
                 通常 {regularMin === regularMax ? yen(regularMin) : `${yen(regularMin)}〜${yen(regularMax)}`}
               </p>
               {setPrice !== "" &&
@@ -147,13 +147,13 @@ export function PromotionForm({ menus, promotion }: { menus: MenuOption[]; promo
           <input id="note" name="note" className="field" defaultValue={promotion?.note ?? ""} placeholder="例: 秋のキャンペーン" />
         </div>
         <label className="flex items-center gap-2 text-sm">
-          <input type="checkbox" name="active" defaultChecked={promotion?.active ?? true} className="size-4 accent-[var(--accent)]" />
+          <input type="checkbox" name="active" defaultChecked={promotion?.active ?? true} className="checkbox" />
           有効にする（会計時に自動で適用）
         </label>
       </section>
 
       <FormError message={state?.error} />
-      <SubmitButton className="btn-primary w-full">{promotion ? "保存" : "プロモーションを作成"}</SubmitButton>
+      <SubmitButton className="btn-primary w-full sm:ml-auto sm:flex sm:w-fit sm:px-5">{promotion ? "保存" : "プロモーションを作成"}</SubmitButton>
     </KeepForm>
   );
 }

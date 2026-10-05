@@ -26,7 +26,7 @@ export default async function EditReservationPage({ params }: PageProps<"/reserv
   const menus = allMenus.filter((m) => m.active || selectedIds.has(m.id));
 
   return (
-    <>
+    <div className="mx-auto max-w-3xl">
       <PageHeader title="予約変更" back={`/reservations/${r.id}`} />
       <ReservationForm
         customers={customers}
@@ -44,6 +44,6 @@ export default async function EditReservationPage({ params }: PageProps<"/reserv
           note: r.note,
         }}
       />
-    </>
+    </div>
   );
 }

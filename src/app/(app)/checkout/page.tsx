@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Empty, PageHeader } from "@/components/page-header";
 import { getAwaitingCheckout, menuLabel } from "@/lib/data/reservations";
 import { yen } from "@/lib/domain/report";
 import { formatDateJa, jstDate, minToHm } from "@/lib/domain/time";
@@ -12,29 +11,30 @@ export default async function AwaitingCheckoutPage() {
   const today = jstDate();
   const list = await getAwaitingCheckout(today);
   return (
-    <div className="space-y-4">
-      <PageHeader title="会計待ち" />
-      <p className="text-xs text-muted">施術中のお客様と、前日以前の予約で会計がまだのものです。過去日のものは会計するか、予約詳細から無断キャンセルにしてください。</p>
+    <div className="mx-auto max-w-4xl space-y-4">
+      <p className="text-[13px] leading-relaxed text-soft">
+        施術中のお客様と、前日以前の予約で会計がまだのものです。過去日のものは会計するか、予約詳細から無断キャンセルにしてください。
+      </p>
       {list.length === 0 ? (
-        <Empty>会計待ちはありません</Empty>
+        <p className="rounded-xl border border-dashed border-border px-4 py-10 text-center text-[13px] text-subtle">会計待ちはありません</p>
       ) : (
-        <ul className="space-y-2">
+        <ul className="list">
           {list.map((r) => (
-            <li key={r.id} className="card flex items-center gap-3 p-3">
-              <div className="w-20 text-sm tabular-nums">
-                {r.date !== today && <p className="text-xs text-danger">{formatDateJa(r.date)}</p>}
-                <p className="font-bold">{minToHm(r.startMin)}</p>
-              </div>
+            <li key={r.id} className="flex items-center gap-3 px-4 py-3">
+              <span className="w-16 shrink-0 tabular-nums">
+                {r.date !== today && <span className="block text-[11px] text-danger">{formatDateJa(r.date)}</span>}
+                <span className="text-[14px] font-medium">{minToHm(r.startMin)}</span>
+              </span>
               <Link href={`/reservations/${r.id}`} className="min-w-0 flex-1">
-                <p className="truncate font-semibold">{r.customer.name} 様</p>
-                <p className="truncate text-xs text-muted">
+                <span className="block truncate text-[14px] leading-tight hover:underline">{r.customer.name} 様</span>
+                <span className="mt-1 block truncate text-[12px] leading-tight text-subtle">
                   {menuLabel(r.menus)}・{yen(r.menus.reduce((a, m) => a + m.price, 0))}
-                </p>
+                </span>
               </Link>
               <span className="chip border" style={statusStyle(r.status)}>
                 {STATUS_LABELS[r.status]}
               </span>
-              <Link href={`/checkout/${r.id}`} className="btn-primary min-h-9 px-3">
+              <Link href={`/checkout/${r.id}`} className="btn-primary">
                 会計
               </Link>
             </li>

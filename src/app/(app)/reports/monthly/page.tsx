@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ChevronLeft, ChevronRight } from "@/components/icons";
-import { Empty } from "@/components/page-header";
+import { CalendarIcon, ChevronLeft, ChevronRight, TableIcon, UsersIcon, YenIcon } from "@/components/icons";
+import { Empty, Toolbar } from "@/components/page-header";
+import { Section, SegmentBar, Stat } from "@/components/ui";
 import { getMonthlySummary } from "@/lib/data/reports";
 import { yen } from "@/lib/domain/report";
 import { formatDateJa, jstDate, monthOf } from "@/lib/domain/time";
@@ -20,59 +21,56 @@ export default async function MonthlyPage({ searchParams }: PageProps<"/reports/
   const monthly = await getMonthlySummary(month);
   const maxDay = Math.max(1, ...monthly.days.map((d) => d.total));
 
-  return (
-    <div className="space-y-4">
-            <section className="space-y-3">
-        <div className="flex items-center justify-between">
-          <h1 className="text-xl font-bold">月次</h1>
-          <div className="flex items-center gap-1">
-            <Link href={`/reports/monthly?month=${shiftMonth(month, -1)}`} className="rounded-lg p-2 text-muted" aria-label="前月">
-              <ChevronLeft />
-            </Link>
-            <span className="font-bold tabular-nums">{month.replace("-", "年")}月</span>
-            <Link href={`/reports/monthly?month=${shiftMonth(month, 1)}`} className="rounded-lg p-2 text-muted" aria-label="翌月">
-              <ChevronRight />
-            </Link>
-          </div>
-        </div>
-        <div className="card">
-          <dl className="grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
-            <Mini label="月間売上" value={yen(monthly.summary.total)} />
-            <Mini label="客数" value={`${monthly.summary.salesCount}人`} />
-            <Mini label="客単価" value={yen(monthly.summary.averagePerCustomer)} />
-            <Mini label="1日平均" value={yen(monthly.summary.averagePerDay)} />
-          </dl>
-          {monthly.days.length > 0 && (
-            <ul className="mt-4 space-y-1">
-              {monthly.days.map((d) => (
-                <li key={d.date}>
-                  <Link href={`/reports?date=${d.date}`} className="flex items-center gap-2 text-xs">
-                    <span className="w-16 shrink-0 tabular-nums text-muted">{formatDateJa(d.date)}</span>
-                    <span className="h-3 rounded-full bg-accent" style={{ width: `${(d.total / maxDay) * 60}%` }} />
-                    <span className="ml-auto tabular-nums">{yen(d.total)}</span>
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          )}
-          <a href={`/api/export/sales?month=${month}`} className="btn-secondary mt-4 w-full">
-            CSV をダウンロード（会計ソフト・確定申告用）
-          </a>
-        </div>
-      </section>
-      {monthly.days.length === 0 && <Empty>この月の売上はまだありません</Empty>}
-      <Link href="/reports" className="btn-ghost w-full">
-        ← 日報へ
-      </Link>
-    </div>
-  );
-}
+  const label = `${month.slice(0, 4)}年${Number(month.slice(5))}月`;
 
-function Mini({ label, value }: { label: string; value: string }) {
   return (
-    <div>
-      <dt className="text-[11px] text-muted">{label}</dt>
-      <dd className="font-semibold tabular-nums">{value}</dd>
+    <div className="space-y-6">
+      <Toolbar
+        action={
+          <a href={`/api/export/sales?month=${month}`} className="btn-secondary">
+            <TableIcon className="size-3" />
+            CSV をダウンロード
+          </a>
+        }
+      >
+        <div className="flex h-9 items-center overflow-hidden rounded-full bg-secondary shadow-raised sm:h-[30px]">
+          <Link href={`/reports/monthly?month=${shiftMonth(month, -1)}`} className="flex h-full items-center px-2 text-subtle hover:text-icon" aria-label="前月">
+            <ChevronLeft />
+          </Link>
+          <span className="h-full w-px bg-border" />
+          <span className="min-w-[96px] px-2 text-center text-[13px] leading-none font-medium tabular-nums sm:text-[12px]">{label}</span>
+          <span className="h-full w-px bg-border" />
+          <Link href={`/reports/monthly?month=${shiftMonth(month, 1)}`} className="flex h-full items-center px-2 text-subtle hover:text-icon" aria-label="翌月">
+            <ChevronRight />
+          </Link>
+        </div>
+      </Toolbar>
+
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+        <Stat label="月間売上" icon={<YenIcon className="size-3" />} value={yen(monthly.summary.total)} accent />
+        <Stat label="客数" icon={<UsersIcon className="size-3" />} value={`${monthly.summary.salesCount}人`} />
+        <Stat label="客単価" value={yen(monthly.summary.averagePerCustomer)} />
+        <Stat label="1日平均" icon={<CalendarIcon className="size-3" />} value={yen(monthly.summary.averagePerDay)} />
+      </div>
+
+      <Section title="日別の売上">
+        {monthly.days.length === 0 ? (
+          <Empty>この月の売上はまだありません</Empty>
+        ) : (
+          <ul className="list">
+            {monthly.days.map((d) => (
+              <li key={d.date}>
+                <Link href={`/reports?date=${d.date}`} className="flex h-11 items-center gap-3 px-4 text-[13px] transition-colors hover:bg-hover">
+                  <span className="w-20 shrink-0 tabular-nums">{formatDateJa(d.date)}</span>
+                  <SegmentBar value={d.total / maxDay} segments={40} className="flex-1" />
+                  <span className="w-10 shrink-0 text-right text-subtle tabular-nums">{d.salesCount}人</span>
+                  <span className="w-20 shrink-0 text-right font-medium tabular-nums">{yen(d.total)}</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Section>
     </div>
   );
 }
