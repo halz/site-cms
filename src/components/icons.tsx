@@ -1,7 +1,9 @@
 // 14px グリッドの線アイコン(線幅1.4・丸端)。色は currentColor
 type P = { className?: string };
 
-function Svg({ className = "size-3.5", children }: P & { children: React.ReactNode }) {
+function Svg({ className = "", children }: P & { children: React.ReactNode }) {
+  // サイズ指定がなければ 14px にする(色だけ指定しても巨大化しないように)
+  const cls = /(^|\s)size-/.test(className) ? className : `size-3.5 ${className}`.trim();
   return (
     <svg
       viewBox="0 0 14 14"
@@ -11,7 +13,7 @@ function Svg({ className = "size-3.5", children }: P & { children: React.ReactNo
       strokeLinecap="round"
       strokeLinejoin="round"
       aria-hidden
-      className={className}
+      className={cls}
     >
       {children}
     </svg>

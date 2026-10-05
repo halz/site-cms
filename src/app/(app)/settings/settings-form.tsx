@@ -49,9 +49,9 @@ export function SettingsForm({ settings }: { settings: ShopSettings }) {
         </div>
         <div>
           <span className="label">定休日</span>
-          <div className="flex flex-wrap gap-2">
+          <div className="grid max-w-sm grid-cols-7 gap-1.5">
             {WEEKDAYS.map((w, i) => (
-              <label key={i} className="choice size-10 px-0">
+              <label key={i} className="choice h-10 px-0">
                 <input type="checkbox" name="closedWeekdays" value={i} defaultChecked={settings.closedWeekdays.includes(i)} className="sr-only" />
                 {w}
               </label>
