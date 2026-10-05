@@ -18,14 +18,14 @@ export default async function SettingsPage() {
       <ul className="list">
         <li>
           <Link href="/settings/menus" className="flex h-12 items-center gap-3 px-4 text-[14px] transition-colors hover:bg-hover">
-            <ScissorsIcon className="text-subtle" />
+            <ScissorsIcon className="size-3.5 text-subtle" />
             <span className="flex-1">メニュー・料金・所要時間</span>
             <ChevronRight className="size-3 text-subtle" />
           </Link>
         </li>
         <li>
           <Link href="/promotions" className="flex h-12 items-center gap-3 px-4 text-[14px] transition-colors hover:bg-hover">
-            <TagIcon className="text-subtle" />
+            <TagIcon className="size-3.5 text-subtle" />
             <span className="flex-1">プロモーション（セット価格）</span>
             <ChevronRight className="size-3 text-subtle" />
           </Link>

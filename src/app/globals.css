@@ -231,6 +231,17 @@
       font-size: 14px;
     }
   }
+  /* iOS Safari の日付・時刻入力は固有の最小幅を持ち、狭い列からはみ出すため補正する */
+  input[type="date"],
+  input[type="time"] {
+    -webkit-appearance: none;
+    appearance: none;
+    min-width: 0;
+  }
+  input::-webkit-date-and-time-value {
+    text-align: left;
+    min-height: 1.2em;
+  }
   :focus-visible {
     outline: 2px solid color-mix(in srgb, var(--ring) 60%, transparent);
     outline-offset: 1px;
@@ -284,7 +295,7 @@
 
 /* ---------- 入力 ---------- */
 @utility field {
-  @apply block min-h-9 w-full rounded-lg border border-line-strong bg-secondary px-3 py-2 leading-tight text-foreground transition-colors duration-150 outline-none placeholder:text-subtle focus:border-ring;
+  @apply block min-h-9 w-full max-w-full min-w-0 rounded-lg border border-line-strong bg-secondary px-3 py-2 leading-tight text-foreground transition-colors duration-150 outline-none placeholder:text-subtle focus:border-ring;
 }
 
 /* ---------- 面・小物 ---------- */
