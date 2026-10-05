@@ -94,14 +94,14 @@ export function ReservationForm({
         <div className="space-y-3">
           {grouped.map(([cat, list]) => (
             <div key={cat}>
-              <p className="mb-1 text-xs text-muted">{MENU_CATEGORY_LABELS[cat] ?? cat}</p>
+              <p className="mb-1.5 text-[12px] text-subtle">{MENU_CATEGORY_LABELS[cat] ?? cat}</p>
               <div className="flex flex-wrap gap-2">
                 {list.map((m) => {
                   const on = menuIds.includes(m.id);
                   return (
                     <label
                       key={m.id}
-                      className={`cursor-pointer rounded-xl border px-3 py-2 text-sm ${on ? "border-accent bg-accent-soft font-semibold text-accent" : "border-line bg-surface"}`}
+                      className="choice"
                     >
                       <input
                         type="checkbox"
@@ -115,7 +115,7 @@ export function ReservationForm({
                         className="sr-only"
                       />
                       {m.name}
-                      <span className="ml-1 text-xs font-normal text-muted">{m.durationMin}分</span>
+                      <span className="text-[11px] font-normal text-subtle">{m.durationMin}分</span>
                     </label>
                   );
                 })}
@@ -146,12 +146,12 @@ export function ReservationForm({
             )}
             {promoSaving > 0 ? (
               <p>
-                <span className="text-muted line-through">{yen(price)}</span>{" "}
+                <span className="text-muted-foreground line-through">{yen(price)}</span>{" "}
                 <b className="text-accent">{yen(price - promoSaving)}</b>
                 <span className="block text-xs text-accent">セット割: {promos.map((p) => p.name).join("・")}</span>
               </p>
             ) : (
-              <p className="text-muted">目安 {yen(price)}</p>
+              <p className="text-muted-foreground">目安 {yen(price)}</p>
             )}
           </div>
         </div>
@@ -162,8 +162,8 @@ export function ReservationForm({
           <span className="label">受付経路</span>
           <div className="flex flex-wrap gap-2">
             {(Object.keys(CHANNEL_LABELS) as ReservationChannel[]).map((c) => (
-              <label key={c} className="flex items-center gap-1.5 rounded-xl border border-line px-3 py-2 text-sm has-checked:border-accent has-checked:bg-accent-soft">
-                <input type="radio" name="channel" value={c} defaultChecked={initial.channel === c} className="accent-[var(--accent)]" />
+              <label key={c} className="choice">
+                <input type="radio" name="channel" value={c} defaultChecked={initial.channel === c} className="sr-only" />
                 {CHANNEL_LABELS[c]}
               </label>
             ))}
@@ -175,14 +175,14 @@ export function ReservationForm({
         </div>
         {state?.conflict && (
           <label className="flex items-center gap-2 text-sm">
-            <input type="checkbox" name="allowOverlap" className="size-4 accent-[var(--accent)]" />
+            <input type="checkbox" name="allowOverlap" className="checkbox" />
             上限を超えて登録する
           </label>
         )}
       </section>
 
       <FormError message={state?.error} />
-      <SubmitButton className="btn-primary w-full">{initial.id ? "予約を更新" : "予約を登録"}</SubmitButton>
+      <SubmitButton className="btn-primary w-full sm:ml-auto sm:flex sm:w-fit sm:px-5">{initial.id ? "予約を更新" : "予約を登録"}</SubmitButton>
     </KeepForm>
   );
 }
@@ -213,8 +213,8 @@ function CustomerPicker({ customers, initialId }: { customers: PickerCustomer[];
         <div className="flex items-center gap-2">
           <input type="hidden" name="customerId" value={selected.id} />
           <div className="flex-1">
-            <p className="font-bold">{selected.name} 様</p>
-            <p className="text-xs text-muted">{selected.phone}</p>
+            <p className="font-semibold">{selected.name} 様</p>
+            <p className="text-xs text-muted-foreground">{selected.phone}</p>
           </div>
           <button type="button" className="btn-ghost min-h-9" onClick={() => setSelectedId(undefined)}>
             変更
@@ -255,13 +255,13 @@ function CustomerPicker({ customers, initialId }: { customers: PickerCustomer[];
                 <li key={c.id}>
                   <button type="button" className="w-full px-3 py-2 text-left" onClick={() => setSelectedId(c.id)}>
                     <span className="font-semibold">{c.name}</span>
-                    <span className="ml-2 text-xs text-muted">{c.phone}</span>
+                    <span className="ml-2 text-xs text-muted-foreground">{c.phone}</span>
                   </button>
                 </li>
               ))}
             </ul>
           )}
-          {q && results.length === 0 && <p className="text-sm text-muted">該当するお客様がいません</p>}
+          {q && results.length === 0 && <p className="text-sm text-muted-foreground">該当するお客様がいません</p>}
           <button type="button" className="btn-secondary w-full" onClick={() => setIsNew(true)}>
             ＋ 新規のお客様
           </button>

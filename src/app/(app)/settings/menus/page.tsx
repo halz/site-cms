@@ -11,9 +11,9 @@ export default async function MenusPage() {
   await connection();
   const list = await getAllMenus();
   return (
-    <div className="space-y-3">
+    <div className="mx-auto max-w-3xl space-y-3">
       <PageHeader title="メニュー設定" back="/settings" />
-      <p className="text-xs text-muted">
+      <p className="text-xs text-muted-foreground">
         所要時間は予約時の終了時刻に、再来店(日)は再来店フォローのタイミングに使われます。料金を変えても過去の売上は変わりません。
       </p>
       {list.map((m) => (

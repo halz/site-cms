@@ -1,37 +1,68 @@
 import { connection } from "next/server";
-import Link from "next/link";
-import { BottomNav } from "@/components/bottom-nav";
-import { GearIcon } from "@/components/icons";
-import { Sidebar } from "@/components/sidebar";
-import { countPendingByKind } from "@/lib/data/messages";
-import { countAwaitingCheckout } from "@/lib/data/reservations";
-import { jstDate } from "@/lib/domain/time";
+import { AppHeader } from "@/components/shell/app-header";
+import { CommandMenu } from "@/components/shell/command-menu";
+import type { NotificationItem } from "@/components/shell/notifications";
+import { Sidebar } from "@/components/shell/sidebar";
+import { listCustomersForPicker } from "@/lib/data/customers";
+import { countPendingByKind, MESSAGE_KIND_LABELS } from "@/lib/data/messages";
+import { getUnclosedDays } from "@/lib/data/reports";
+import { countAwaitingCheckout, getUpcomingReservations } from "@/lib/data/reservations";
+import { addDays, formatDateJa, jstDate } from "@/lib/domain/time";
 import { getSettings } from "@/lib/settings";
 
 export default async function AppLayout({ children }: LayoutProps<"/">) {
   // DB の最新状態を毎回表示する(ビルド時に静的生成させない)
   await connection();
   const today = jstDate();
-  const [s, pending, awaiting] = await Promise.all([getSettings(), countPendingByKind(today), countAwaitingCheckout(today)]);
+  const [s, pending, awaiting, unclosed, customers, upcoming] = await Promise.all([
+    getSettings(),
+    countPendingByKind(today),
+    countAwaitingCheckout(today),
+    getUnclosedDays(today),
+    listCustomersForPicker(),
+    getUpcomingReservations(today, addDays(today, 7)),
+  ]);
   const pendingCount = Object.values(pending).reduce((a, n) => a + (n ?? 0), 0);
+  const badges = { messages: pendingCount, checkout: awaiting };
+
+  const notifications: NotificationItem[] = [
+    ...(Object.keys(MESSAGE_KIND_LABELS) as (keyof typeof MESSAGE_KIND_LABELS)[])
+      .filter((k) => pending[k])
+      .map((k) => ({
+        key: `msg-${k}`,
+        kind: "message" as const,
+        title: `${MESSAGE_KIND_LABELS[k]}の送信待ち`,
+        detail: "文面は用意済みです。確認して送るだけ",
+        href: `/messages#${k}`,
+        count: pending[k]!,
+      })),
+    ...(awaiting
+      ? [{ key: "checkout", kind: "checkout" as const, title: "会計待ち", detail: "施術中・未会計の予約があります", href: "/checkout", count: awaiting }]
+      : []),
+    ...(unclosed.length
+      ? [
+          {
+            key: "report",
+            kind: "report" as const,
+            title: "日報が未締めです",
+            detail: `${formatDateJa(unclosed[0])} から`,
+            href: `/reports?date=${unclosed[0]}`,
+            count: unclosed.length,
+          },
+        ]
+      : []),
+  ];
+
   return (
-    <div className="min-h-dvh lg:flex">
-      <Sidebar shopName={s.shopName} pendingMessages={pendingCount} awaitingCheckout={awaiting} />
-      <div className="min-w-0 flex-1 pb-24 lg:pb-0">
-        <header className="sticky top-0 z-20 border-b border-line bg-bg/90 backdrop-blur lg:hidden">
-          <div className="mx-auto flex h-12 max-w-3xl items-center px-4">
-            <Link href="/" className="font-serif text-lg font-bold text-accent">
-              {s.shopName}
-            </Link>
-            <span className="ml-2 text-xs text-muted">管理</span>
-            <Link href="/settings" className="ml-auto rounded-lg p-2 text-muted" aria-label="設定">
-              <GearIcon className="size-5" />
-            </Link>
-          </div>
-        </header>
-        <main className="mx-auto max-w-3xl px-4 py-4 lg:max-w-6xl lg:px-8 lg:py-6">{children}</main>
-      </div>
-      <BottomNav pendingMessages={pendingCount} />
+    <div className="flex h-dvh overflow-hidden">
+      <Sidebar shopName={s.shopName} badges={badges} />
+      <section className="flex min-w-0 flex-1 flex-col">
+        <AppHeader shopName={s.shopName} badges={badges} notifications={notifications} />
+        <main className="min-h-0 flex-1 overflow-y-auto">
+          <div className="mx-auto max-w-6xl px-4 py-5 lg:px-6">{children}</div>
+        </main>
+      </section>
+      <CommandMenu customers={customers} reservations={upcoming} />
     </div>
   );
 }

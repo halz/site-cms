@@ -8,18 +8,27 @@ export const STATUS_LABELS: Record<ReservationStatus, string> = {
   no_show: "無断キャンセル",
 };
 
-/** globals.css の --st-* 変数 */
-export const STATUS_VARS: Record<ReservationStatus, string> = {
-  booked: "booked",
-  in_service: "in-service",
-  done: "done",
-  cancelled: "cancelled",
-  no_show: "no-show",
+export type TagTone = "blue" | "purple" | "green" | "red" | "orange" | "amber" | "teal" | "yellow" | "neutral";
+
+/** タグ色(globals.css の --tag-{tone}-*)。暗い/淡い背景 + 枠 + 文字色の組 */
+export function tagStyle(tone: TagTone): React.CSSProperties {
+  return {
+    color: `var(--tag-${tone}-text)`,
+    background: `var(--tag-${tone}-bg)`,
+    borderColor: `var(--tag-${tone}-border)`,
+  };
+}
+
+export const STATUS_TONES: Record<ReservationStatus, TagTone> = {
+  booked: "blue",
+  in_service: "amber",
+  done: "green",
+  cancelled: "neutral",
+  no_show: "red",
 };
 
 export function statusStyle(status: ReservationStatus): React.CSSProperties {
-  const v = STATUS_VARS[status];
-  return { color: `var(--st-${v})`, background: `var(--st-${v}-bg)`, borderColor: `var(--st-${v})` };
+  return tagStyle(STATUS_TONES[status]);
 }
 
 export const CHANNEL_LABELS: Record<ReservationChannel, string> = {

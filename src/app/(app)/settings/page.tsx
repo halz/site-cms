@@ -1,10 +1,9 @@
 import { connection } from "next/server";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ChevronRight } from "@/components/icons";
+import { ChevronRight, ScissorsIcon, TagIcon } from "@/components/icons";
 import { PageHeader } from "@/components/page-header";
 import { getSettings } from "@/lib/settings";
-import { logout } from "../../login/actions";
 import { SettingsForm } from "./settings-form";
 
 export const metadata: Metadata = { title: "設定" };
@@ -14,20 +13,25 @@ export default async function SettingsPage() {
   await connection();
   const s = await getSettings();
   return (
-    <div className="space-y-4">
+    <div className="mx-auto max-w-3xl space-y-4">
       <PageHeader title="設定" />
-      <Link href="/settings/menus" className="card flex items-center justify-between">
-        <span className="font-semibold">メニュー・料金・所要時間</span>
-        <ChevronRight />
-      </Link>
-      <Link href="/promotions" className="card flex items-center justify-between">
-        <span className="font-semibold">プロモーション（セット価格）</span>
-        <ChevronRight />
-      </Link>
+      <ul className="list">
+        <li>
+          <Link href="/settings/menus" className="flex h-12 items-center gap-3 px-4 text-[14px] transition-colors hover:bg-hover">
+            <ScissorsIcon className="text-subtle" />
+            <span className="flex-1">メニュー・料金・所要時間</span>
+            <ChevronRight className="size-3 text-subtle" />
+          </Link>
+        </li>
+        <li>
+          <Link href="/promotions" className="flex h-12 items-center gap-3 px-4 text-[14px] transition-colors hover:bg-hover">
+            <TagIcon className="text-subtle" />
+            <span className="flex-1">プロモーション（セット価格）</span>
+            <ChevronRight className="size-3 text-subtle" />
+          </Link>
+        </li>
+      </ul>
       <SettingsForm settings={s} />
-      <form action={logout}>
-        <button className="btn-ghost w-full">ログアウト</button>
-      </form>
     </div>
   );
 }

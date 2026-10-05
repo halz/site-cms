@@ -25,8 +25,8 @@ export function KarteForm({ reservationId, karte }: { reservationId: number; kar
         <textarea id="memo" name="memo" rows={2} className="field" defaultValue={karte?.memo ?? ""} />
       </div>
       <FormError message={state?.error} />
-      {state && !state.error && <p className="text-sm text-[var(--st-done)]">保存しました</p>}
-      <SubmitButton className="btn-secondary w-full">カルテを保存</SubmitButton>
+      {state && !state.error && <p className="text-sm text-success">保存しました</p>}
+      <SubmitButton className="btn-secondary w-full sm:ml-auto sm:flex sm:w-fit sm:px-5">カルテを保存</SubmitButton>
     </KeepForm>
   );
 }

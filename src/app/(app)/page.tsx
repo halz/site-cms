@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { DateNav, dateHref } from "@/components/date-nav";
-import { PlusIcon } from "@/components/icons";
+import { ArrowRightIcon, CalendarIcon, CheckIcon, ChevronRight, ClockIcon, PlusIcon, WalletIcon, YenIcon } from "@/components/icons";
+import { Section, Stat } from "@/components/ui";
 import { DayTimeline } from "@/components/timeline/day-timeline";
 import { getLastVisit } from "@/lib/data/customers";
 import { countPendingByKind, generateMessageTasks, MESSAGE_KIND_LABELS } from "@/lib/data/messages";
@@ -75,9 +76,9 @@ export default async function DashboardPage({ searchParams }: PageProps<"/">) {
       <section className="card">
         <div className="mb-3 flex items-center justify-between">
           <DateNav date={date} today={today} basePath="/" />
-          <Link href={`/reservations/new?date=${date}`} className="btn-primary min-h-9 px-3">
-            <PlusIcon className="size-4" />
-            予約
+          <Link href={`/reservations/new?date=${date}`} className="btn-primary">
+            <PlusIcon className="size-3" />
+            予約を追加
           </Link>
         </div>
         <DayTimeline
@@ -93,85 +94,91 @@ export default async function DashboardPage({ searchParams }: PageProps<"/">) {
         />
       </section>
 
-      <div className="space-y-5 lg:sticky lg:top-6">
+      <div className="space-y-6 lg:sticky lg:top-0">
         {/* KPI */}
-        <section className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-2">
-          <Kpi label="予約" value={`${active.length}件`} />
-          <Kpi label="会計済 / 残り" value={`${done.length} / ${active.length - done.length}`} />
-          <Kpi label={isToday ? "本日の売上" : "売上"} value={yen(salesTotal)} strong />
-          <Kpi label="見込み（未会計）" value={yen(expected)} />
+        <section className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-2">
+          <Stat label="予約" icon={<CalendarIcon className="size-3" />} value={`${active.length}件`} />
+          <Stat label="会計済 / 残り" icon={<CheckIcon className="size-3" />} value={`${done.length} / ${active.length - done.length}`} />
+          <Stat label={isToday ? "本日の売上" : "売上"} icon={<YenIcon className="size-3" />} value={yen(salesTotal)} accent />
+          <Stat label="見込み（未会計）" icon={<WalletIcon className="size-3" />} value={yen(expected)} />
         </section>
 
         {/* 次のお客様 */}
         {next && (
-          <section className="card">
-            <h2 className="section-title">次のお客様</h2>
-            <div className="flex items-start gap-3">
-              <div className="flex-1">
-                <p className="text-xs tabular-nums text-muted">
-                  {minToHm(next.startMin)}–{minToHm(next.endMin)}
-                  <span className="chip ml-2 border" style={statusStyle(next.status)}>
-                    {STATUS_LABELS[next.status]}
-                  </span>
-                </p>
-                <Link href={`/customers/${next.customerId}`} className="text-lg font-bold">
-                  {next.customer.name} 様
-                </Link>
-                <p className="text-sm">{menuLabel(next.menus)}</p>
-                {next.customer.notes && <p className="mt-1 text-xs text-muted">📝 {next.customer.notes}</p>}
-              </div>
-              <Link href={`/reservations/${next.id}`} className="btn-secondary min-h-9 px-3">
+          <Section
+            title="次のお客様"
+            action={
+              <Link href={`/reservations/${next.id}`} className="btn-ghost h-7 px-2.5 sm:h-6">
                 開く
+                <ArrowRightIcon className="size-3" />
               </Link>
-            </div>
-            <div className="mt-3 rounded-xl bg-surface-2 p-3 text-sm">
-              {nextLast ? (
-                <>
-                  <p className="mb-1 text-xs font-semibold text-muted">
-                    前回 {formatDateJa(nextLast.date)}：{menuLabel(nextLast.menus)}
+            }
+          >
+            <div className="overflow-hidden rounded-xl border border-border bg-card">
+              <div className="flex items-center gap-3 p-4">
+                <span className="flex size-10 shrink-0 items-center justify-center rounded-[10px] bg-muted text-[15px] text-soft shadow-raised">
+                  {next.customer.name.slice(0, 1)}
+                </span>
+                <div className="min-w-0 flex-1">
+                  <Link href={`/customers/${next.customerId}`} className="block truncate text-[15px] leading-tight font-medium hover:underline">
+                    {next.customer.name} 様
+                  </Link>
+                  <p className="mt-1 flex items-center gap-1.5 text-[12px] text-subtle tabular-nums">
+                    <ClockIcon className="size-3" />
+                    {minToHm(next.startMin)}–{minToHm(next.endMin)}
+                    <span className="h-2 w-px bg-line-strong" />
+                    <span className="truncate">{menuLabel(next.menus)}</span>
                   </p>
-                  {nextLast.karte?.treatment && <p>施術：{nextLast.karte.treatment}</p>}
-                  {nextLast.karte?.recipe && <p>薬剤：{nextLast.karte.recipe}</p>}
-                  {nextLast.karte?.memo && <p>メモ：{nextLast.karte.memo}</p>}
-                  {!nextLast.karte && <p className="text-muted">カルテの記録はありません</p>}
-                </>
-              ) : (
-                <p className="font-semibold text-accent">初めてのご来店です</p>
+                </div>
+                <span className="chip border" style={statusStyle(next.status)}>
+                  {STATUS_LABELS[next.status]}
+                </span>
+              </div>
+              {next.customer.notes && (
+                <p className="border-t border-border px-4 py-2.5 text-[13px] text-soft">{next.customer.notes}</p>
               )}
+              <div className="border-t border-border bg-hover px-4 py-3 text-[13px] leading-relaxed">
+                {nextLast ? (
+                  <>
+                    <p className="mb-1 text-[12px] text-subtle">
+                      前回 {formatDateJa(nextLast.date)} ・ {menuLabel(nextLast.menus)}
+                    </p>
+                    {nextLast.karte?.treatment && <p>施術：{nextLast.karte.treatment}</p>}
+                    {nextLast.karte?.recipe && <p>薬剤：{nextLast.karte.recipe}</p>}
+                    {nextLast.karte?.memo && <p className="text-soft">メモ：{nextLast.karte.memo}</p>}
+                    {!nextLast.karte && <p className="text-subtle">カルテの記録はありません</p>}
+                  </>
+                ) : (
+                  <p className="text-accent">初めてのご来店です</p>
+                )}
+              </div>
             </div>
-          </section>
+          </Section>
         )}
 
         {/* やること */}
         {isToday && (
-          <section className="card">
-            <h2 className="section-title">やること</h2>
+          <Section title="やること">
             {todos.length ? (
-              <ul className="divide-y divide-line">
+              <ul className="list">
                 {todos.map((t) => (
                   <li key={t.href}>
-                    <Link href={t.href} className="flex items-center py-2.5">
-                      <span className="flex-1 text-sm">{t.label}</span>
-                      <span className="chip bg-accent-soft text-accent">{t.count}件</span>
+                    <Link href={t.href} className="flex h-11 items-center gap-2 px-4 transition-colors hover:bg-hover">
+                      <span className="flex-1 truncate text-[14px]">{t.label}</span>
+                      <span className="count-badge">{t.count}</span>
+                      <ChevronRight className="size-3 text-subtle" />
                     </Link>
                   </li>
                 ))}
               </ul>
             ) : (
-              <p className="text-sm text-muted">対応が必要なことはありません 🎉</p>
+              <p className="rounded-xl border border-dashed border-border px-4 py-6 text-center text-[13px] text-subtle">
+                対応が必要なことはありません
+              </p>
             )}
-          </section>
+          </Section>
         )}
       </div>
-    </div>
-  );
-}
-
-function Kpi({ label, value, strong }: { label: string; value: string; strong?: boolean }) {
-  return (
-    <div className="card p-3">
-      <p className="text-xs text-muted">{label}</p>
-      <p className={`mt-0.5 text-lg font-bold tabular-nums ${strong ? "text-accent" : ""}`}>{value}</p>
     </div>
   );
 }

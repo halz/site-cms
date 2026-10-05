@@ -5,7 +5,9 @@ import { KeepForm } from "@/components/keep-form";
 import { FormError } from "@/components/page-header";
 import { SubmitButton } from "@/components/submit-button";
 import type { PaymentMethod, SaleItemKind } from "@/db/schema";
+import { PlusIcon, XIcon } from "@/components/icons";
 import { applyPromotions, type PromoRule } from "@/lib/domain/promotions";
+import { tagStyle } from "@/lib/labels";
 import { PAYMENT_LABELS, yen } from "@/lib/domain/report";
 import { checkout, type CheckoutState } from "../actions";
 
@@ -56,7 +58,7 @@ export function CheckoutForm({
         <h2 className="section-title">明細</h2>
         {items.map((i) => (
           <div key={i.key} className="flex items-center gap-2">
-            <span className="chip w-12 shrink-0 justify-center whitespace-nowrap bg-surface-2 text-muted">{KIND_LABELS[i.kind]}</span>
+            <span className="chip w-12 shrink-0 justify-center border" style={tagStyle(i.kind === "discount" ? "green" : i.kind === "product" ? "orange" : "neutral")}>{KIND_LABELS[i.kind]}</span>
             <input
               className="field min-w-0 flex-1 py-2"
               value={i.name}
@@ -74,20 +76,20 @@ export function CheckoutForm({
             />
             <button
               type="button"
-              className="px-1 text-muted"
+              className="btn-icon-ghost"
               onClick={() => setItems((list) => list.filter((x) => x.key !== i.key))}
               aria-label="削除"
             >
-              ✕
+              <XIcon />
             </button>
           </div>
         ))}
         {applied.map((p) => (
-          <div key={p.promotionId} className="flex items-center gap-2 rounded-xl bg-accent-soft px-2 py-2 text-sm">
-            <span className="chip w-12 shrink-0 justify-center whitespace-nowrap bg-accent text-accent-ink">セット</span>
-            <span className="flex-1 font-semibold text-accent">{p.name}</span>
-            <span className="tabular-nums font-semibold text-accent">{yen(-p.saving)}</span>
-            <button type="button" className="px-1 text-xs text-muted underline" onClick={() => setExcluded((e) => [...e, p.promotionId])}>
+          <div key={p.promotionId} className="flex items-center gap-2 rounded-lg border border-[var(--tag-purple-border)] bg-[var(--tag-purple-bg)] py-1.5 pr-1.5 pl-2 text-[13px]">
+            <span className="chip w-12 shrink-0 justify-center border border-[var(--tag-purple-border)] text-[var(--tag-purple-text)]">セット</span>
+            <span className="flex-1 truncate text-[var(--tag-purple-text)]">{p.name}</span>
+            <span className="font-medium text-[var(--tag-purple-text)] tabular-nums">{yen(-p.saving)}</span>
+            <button type="button" className="btn-ghost h-7 px-2.5 sm:h-6" onClick={() => setExcluded((e) => [...e, p.promotionId])}>
               外す
             </button>
           </div>
@@ -98,16 +100,25 @@ export function CheckoutForm({
             <button
               key={p.promotionId}
               type="button"
-              className="w-full rounded-xl border border-dashed border-line px-3 py-2 text-left text-xs text-muted"
+              className="w-full rounded-lg border border-dashed border-line-strong px-3 py-2 text-left text-[12px] text-subtle transition-colors hover:text-foreground"
               onClick={() => setExcluded((e) => e.filter((id) => id !== p.promotionId))}
             >
               ＋ セット割「{p.name}」を適用する（{yen(p.saving)} 引き）
             </button>
           ))}
         <div className="flex gap-2 pt-1">
-          <button type="button" className="btn-ghost min-h-9 px-2" onClick={() => add("service")}>＋施術</button>
-          <button type="button" className="btn-ghost min-h-9 px-2" onClick={() => add("product")}>＋物販</button>
-          <button type="button" className="btn-ghost min-h-9 px-2" onClick={() => add("discount")}>＋割引</button>
+          <button type="button" className="btn-ghost" onClick={() => add("service")}>
+            <PlusIcon className="size-3" />
+            施術
+          </button>
+          <button type="button" className="btn-ghost" onClick={() => add("product")}>
+            <PlusIcon className="size-3" />
+            物販
+          </button>
+          <button type="button" className="btn-ghost" onClick={() => add("discount")}>
+            <PlusIcon className="size-3" />
+            割引
+          </button>
         </div>
       </section>
 
@@ -117,7 +128,7 @@ export function CheckoutForm({
           {(Object.keys(PAYMENT_LABELS) as PaymentMethod[]).map((p) => (
             <label
               key={p}
-              className="flex min-h-11 cursor-pointer items-center justify-center rounded-xl border border-line text-sm has-checked:border-accent has-checked:bg-accent-soft has-checked:font-semibold has-checked:text-accent"
+              className="choice h-10"
             >
               <input type="radio" name="paymentMethod" value={p} defaultChecked={p === "cash"} className="sr-only" />
               {PAYMENT_LABELS[p]}
@@ -127,12 +138,12 @@ export function CheckoutForm({
       </section>
 
       <div className="card flex items-baseline justify-between">
-        <span className="text-sm text-muted">合計（税込）</span>
-        <span className="text-2xl font-bold tabular-nums text-accent">{yen(total)}</span>
+        <span className="text-[12px] text-soft">合計（税込）</span>
+        <span className="text-[28px] leading-none font-semibold tracking-[-0.01em] tabular-nums">{yen(total)}</span>
       </div>
 
       <FormError message={state?.error} />
-      <SubmitButton className="btn-primary w-full" pendingText="記録中…">
+      <SubmitButton className="btn-primary w-full sm:ml-auto sm:flex sm:w-fit sm:px-5" pendingText="記録中…">
         会計を確定する
       </SubmitButton>
     </KeepForm>

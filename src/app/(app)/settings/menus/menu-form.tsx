@@ -32,26 +32,26 @@ export function MenuForm({ menu, nextSortOrder }: { menu?: Menu; nextSortOrder?:
         </select>
       </div>
       <div className="grid grid-cols-3 gap-2">
-        <label className="text-xs text-muted">
+        <label className="text-[12px] text-soft">
           料金(円)
           <input name="price" type="number" inputMode="numeric" className="field mt-0.5" defaultValue={menu?.price} required />
         </label>
-        <label className="text-xs text-muted">
+        <label className="text-[12px] text-soft">
           所要(分)
           <input name="durationMin" type="number" inputMode="numeric" step={5} className="field mt-0.5" defaultValue={menu?.durationMin} required />
         </label>
-        <label className="text-xs text-muted">
+        <label className="text-[12px] text-soft">
           再来店(日)
           <input name="cycleDays" type="number" inputMode="numeric" className="field mt-0.5" defaultValue={menu?.cycleDays ?? ""} placeholder="—" />
         </label>
       </div>
       <FormError message={state?.error} />
       <div className="flex items-center gap-2">
-        {state?.ok && <span className="text-xs text-[var(--st-done)]">保存しました</span>}
+        {state?.ok && <span className="text-xs text-success">保存しました</span>}
         {menu && (
           <button
             type="button"
-            className="btn-ghost min-h-9 px-2 text-xs"
+            className="btn-ghost"
             onClick={() => toggleMenu(menu.id, !menu.active)}
           >
             {menu.active ? "休止する" : "再開する"}

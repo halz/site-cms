@@ -8,7 +8,7 @@ import { login } from "./actions";
 export function LoginForm({ next }: { next: string }) {
   const [error, action] = useActionState(login, null);
   return (
-    <form action={action} className="card space-y-4">
+    <form action={action} className="space-y-4 px-6 py-5">
       <input type="hidden" name="next" value={next} />
       <div>
         <label className="label" htmlFor="password">

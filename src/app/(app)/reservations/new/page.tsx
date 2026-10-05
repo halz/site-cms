@@ -22,7 +22,7 @@ export default async function NewReservationPage({ searchParams }: PageProps<"/r
   const customerId = typeof sp.customer === "string" ? Number(sp.customer) || undefined : undefined;
 
   return (
-    <>
+    <div className="mx-auto max-w-3xl">
       <PageHeader title="予約登録" back={`/reservations?date=${date}`} />
       <ReservationForm
         customers={customers}
@@ -31,6 +31,6 @@ export default async function NewReservationPage({ searchParams }: PageProps<"/r
         rules={rules}
         initial={{ date, start, customerId, menuIds: [], channel: "phone" }}
       />
-    </>
+    </div>
   );
 }

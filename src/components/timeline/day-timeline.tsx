@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import type { ReservationStatus } from "@/db/schema";
 import { freeRanges, layoutLanes, peakConcurrency } from "@/lib/domain/schedule";
 import { jstDate, jstMinutes, minToHm } from "@/lib/domain/time";
-import { STATUS_LABELS, statusStyle } from "@/lib/labels";
+import { STATUS_LABELS, STATUS_TONES, statusStyle } from "@/lib/labels";
 
 export type TimelineItem = {
   id: number;
@@ -86,13 +86,13 @@ export function DayTimeline({ date, items, openMin, closeMin, slotStepMin, prevH
       }}
     >
       {closedDay && (
-        <p className="mb-2 rounded-xl bg-surface-2 px-3 py-2 text-center text-sm text-muted">定休日です</p>
+        <p className="mb-3 rounded-lg border border-border bg-hover px-3 py-2 text-center text-[12px] text-subtle">定休日です</p>
       )}
       <div className="relative flex" style={{ height }}>
         {/* 時刻の目盛り */}
         <div className="relative w-11 shrink-0">
           {hours.map((m) => (
-            <span key={m} className="absolute -translate-y-1/2 text-[11px] tabular-nums text-muted" style={{ top: y(m) }}>
+            <span key={m} className="absolute -translate-y-1/2 text-[11px] tabular-nums text-muted-foreground" style={{ top: y(m) }}>
               {minToHm(m)}
             </span>
           ))}
@@ -103,15 +103,15 @@ export function DayTimeline({ date, items, openMin, closeMin, slotStepMin, prevH
             <div key={m} className="absolute inset-x-0 border-t border-line" style={{ top: y(m) }} />
           ))}
           {/* 営業時間外を薄く */}
-          <div className="absolute inset-x-0 bg-surface-2/70" style={{ top: 0, height: y(openMin) }} />
-          <div className="absolute inset-x-0 bottom-0 bg-surface-2/70" style={{ top: y(closeMin) }} />
+          <div className="absolute inset-x-0 bg-hover" style={{ top: 0, height: y(openMin) }} />
+          <div className="absolute inset-x-0 bottom-0 bg-hover" style={{ top: y(closeMin) }} />
 
           {/* 空き時間(タップで予約追加) */}
           {gaps.map((g) => (
             <Link
               key={`gap-${g.startMin}`}
               href={newHref(g.startMin)}
-              className="absolute inset-x-1 flex items-center justify-center rounded-lg border border-dashed border-line text-xs text-muted hover:border-accent hover:text-accent"
+              className="absolute inset-x-1 flex items-center justify-center rounded-lg border border-dashed border-border text-[12px] text-subtle transition-colors hover:border-line-strong hover:bg-hover hover:text-foreground"
               style={{ top: y(g.startMin) + 2, height: Math.max(y(g.endMin) - y(g.startMin) - 4, 18) }}
             >
               空き {minToHm(g.startMin)}–{minToHm(g.endMin)}（{g.endMin - g.startMin}分）＋
@@ -133,9 +133,10 @@ export function DayTimeline({ date, items, openMin, closeMin, slotStepMin, prevH
               <Link
                 key={r.id}
                 href={`/reservations/${r.id}`}
-                className={`absolute overflow-hidden rounded-lg border-l-4 px-2 ${oneLine ? "py-0" : "py-1"} text-left shadow-sm ${over ? "ring-2 ring-danger" : ""}`}
+                className={`absolute overflow-hidden rounded-md border border-l-[3px] px-2 ${oneLine ? "py-0" : "py-1"} text-left ${over ? "ring-2 ring-danger" : ""}`}
                 style={{
                   ...statusStyle(r.status),
+                  borderLeftColor: `var(--tag-${STATUS_TONES[r.status]}-text)`,
                   top: top + 1,
                   height: h - 2,
                   left: `calc(${r.lane * width}% + 2px)`,
@@ -145,8 +146,8 @@ export function DayTimeline({ date, items, openMin, closeMin, slotStepMin, prevH
                 {oneLine ? (
                   <div className="flex items-center gap-1.5 truncate text-[11px] leading-5">
                     <span className="font-semibold tabular-nums">{minToHm(r.startMin)}</span>
-                    <span className="truncate font-bold text-ink">{r.customerName} 様</span>
-                    {!narrow && <span className="truncate text-muted">{r.menu}</span>}
+                    <span className="truncate font-semibold text-foreground">{r.customerName} 様</span>
+                    {!narrow && <span className="truncate text-muted-foreground">{r.menu}</span>}
                     {over && !narrow && <span className="ml-auto shrink-0 font-semibold text-danger">上限超過</span>}
                   </div>
                 ) : (
@@ -159,10 +160,10 @@ export function DayTimeline({ date, items, openMin, closeMin, slotStepMin, prevH
                         <span className={`ml-auto shrink-0 ${over ? "text-danger" : "opacity-80"}`}>{over ? "上限超過" : STATUS_LABELS[r.status]}</span>
                       )}
                     </div>
-                    <div className={`truncate text-sm font-bold text-ink ${compact ? "-mt-0.5" : ""}`}>
+                    <div className={`truncate text-sm font-semibold text-foreground ${compact ? "-mt-0.5" : ""}`}>
                       {r.customerName} 様{r.firstVisit && <span className="ml-1 text-[10px] text-accent">新規</span>}
                     </div>
-                    {!compact && <div className="truncate text-xs text-muted">{r.menu}</div>}
+                    {!compact && <div className="truncate text-xs text-muted-foreground">{r.menu}</div>}
                   </>
                 )}
               </Link>
@@ -171,13 +172,13 @@ export function DayTimeline({ date, items, openMin, closeMin, slotStepMin, prevH
 
           {showNow && (
             <div className="pointer-events-none absolute inset-x-0 z-10 flex items-center" style={{ top: y(now.min) }}>
-              <span className="-ml-1.5 size-3 rounded-full bg-danger" />
-              <span className="h-0.5 flex-1 bg-danger" />
+              <span className="-ml-1 size-2 rounded-full bg-now ring-2 ring-[var(--card)]" />
+              <span className="h-px flex-1 bg-now" />
             </div>
           )}
         </div>
       </div>
-      {cancelledCount > 0 && <p className="mt-2 text-right text-xs text-muted">キャンセル・無断 {cancelledCount}件（予約一覧で確認）</p>}
+      {cancelledCount > 0 && <p className="mt-2 text-right text-xs text-muted-foreground">キャンセル・無断 {cancelledCount}件（予約一覧で確認）</p>}
     </div>
   );
 }
