@@ -24,7 +24,7 @@ export function SidebarContent({ shopName, badges, onNavigate }: { shopName: str
         </span>
       </Link>
 
-      <nav className="flex-1 overflow-y-auto">
+      <nav className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
         {NAV.map((g) => (
           <div key={g.title} className="flex flex-col gap-1 border-b border-border p-3">
             <p className="eyebrow px-2 pt-1 pb-1.5">{g.title}</p>
