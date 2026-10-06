@@ -1,4 +1,4 @@
-import type { ReservationChannel, ReservationStatus } from "@/db/schema";
+import type { ItemKind, ReservationChannel, ReservationStatus } from "@/db/schema";
 
 export const STATUS_LABELS: Record<ReservationStatus, string> = {
   booked: "予約",
@@ -45,3 +45,5 @@ export const MENU_CATEGORY_LABELS: Record<string, string> = {
   treatment: "トリートメント・スパ",
   other: "その他",
 };
+
+export const KIND_TONES: Record<ItemKind, TagTone> = { material: "purple", retail: "blue", supply: "neutral" };

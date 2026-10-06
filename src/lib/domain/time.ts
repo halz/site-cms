@@ -89,3 +89,10 @@ export function monthRange(month: string): { from: string; to: string } {
 export function isBirthdayMonthOf(birthday: string | null, today: string): boolean {
   return !!birthday && birthday.slice(5, 7) === today.slice(5, 7);
 }
+
+/** YYYY-MM を delta か月ずらす */
+export function shiftMonth(month: string, delta: number): string {
+  const [y, m] = month.split("-").map(Number);
+  const d = new Date(Date.UTC(y, m - 1 + delta, 1));
+  return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`;
+}

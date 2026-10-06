@@ -1,5 +1,5 @@
 import { relations, sql } from "drizzle-orm";
-import { integer, sqliteTable, text, uniqueIndex, index } from "drizzle-orm/sqlite-core";
+import { integer, real, sqliteTable, text, uniqueIndex, index } from "drizzle-orm/sqlite-core";
 
 // 日時の扱い:
 // - 予約は「日付(YYYY-MM-DD, JST)」+「開始/終了(0時からの分)」で持つ。タイムライン表示と重複判定が単純になる
@@ -190,6 +190,152 @@ export const settings = sqliteTable("settings", {
   value: text("value", { mode: "json" }).notNull(),
 });
 
+// ---- 在庫 ----
+// 在庫数・使用量は小数可(0.5本 など)。単価は整数(円)
+
+export const suppliers = sqliteTable("suppliers", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  name: text("name").notNull(),
+  contactName: text("contact_name"), // 担当者
+  phone: text("phone"),
+  email: text("email"),
+  website: text("website"),
+  address: text("address"),
+  terms: text("terms"), // 締め・支払・発注方法など
+  notes: text("notes"),
+  active: integer("active", { mode: "boolean" }).notNull().default(true),
+  createdAt: createdAt(),
+});
+
+export const itemCategories = sqliteTable("item_categories", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  name: text("name").notNull().unique(),
+  sortOrder: integer("sort_order").notNull().default(0),
+});
+
+// 種別: 施術材料(カラー剤など) / 店販品 / 備品・消耗品
+export const ITEM_KINDS = ["material", "retail", "supply"] as const;
+export type ItemKind = (typeof ITEM_KINDS)[number];
+
+export const inventoryItems = sqliteTable(
+  "inventory_items",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    name: text("name").notNull(),
+    kind: text("kind", { enum: ITEM_KINDS }).notNull().default("material"),
+    categoryId: integer("category_id").references(() => itemCategories.id, { onDelete: "set null" }),
+    supplierId: integer("supplier_id").references(() => suppliers.id, { onDelete: "set null" }),
+    barcode: text("barcode").unique(), // JAN など
+    sku: text("sku"), // 品番
+    unit: text("unit").notNull().default("個"), // 在庫を数える単位(本・個・箱)
+    contentAmount: real("content_amount"), // 1単位あたりの内容量(例: 80)
+    contentUnit: text("content_unit"), // 内容量の単位(例: g)
+    cost: integer("cost").notNull().default(0), // 仕入単価(1単位あたり・円)
+    price: integer("price"), // 販売価格(店販品)
+    reorderPoint: real("reorder_point").notNull().default(0), // これ以下で発注
+    stock: real("stock").notNull().default(0), // 現在庫(stock_movements の合計)
+    active: integer("active", { mode: "boolean" }).notNull().default(true),
+    notes: text("notes"),
+    createdAt: createdAt(),
+  },
+  (t) => [index("inventory_items_category_idx").on(t.categoryId)],
+);
+
+export const SLIP_SOURCES = ["manual", "ocr"] as const;
+
+// 仕入伝票(納品書・レシート)。保存した時点で在庫に加算する
+export const purchaseSlips = sqliteTable(
+  "purchase_slips",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    supplierId: integer("supplier_id").references(() => suppliers.id, { onDelete: "set null" }),
+    purchaseDate: text("purchase_date").notNull(), // YYYY-MM-DD
+    slipNo: text("slip_no"),
+    total: integer("total").notNull().default(0),
+    note: text("note"),
+    photoUrl: text("photo_url"),
+    source: text("source", { enum: SLIP_SOURCES }).notNull().default("manual"),
+    createdAt: createdAt(),
+  },
+  (t) => [index("purchase_slips_date_idx").on(t.purchaseDate)],
+);
+
+export const purchaseLines = sqliteTable("purchase_lines", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  slipId: integer("slip_id")
+    .notNull()
+    .references(() => purchaseSlips.id, { onDelete: "cascade" }),
+  itemId: integer("item_id").references(() => inventoryItems.id, { onDelete: "set null" }),
+  name: text("name").notNull(), // 伝票上の品名
+  quantity: real("quantity").notNull(),
+  unitCost: integer("unit_cost").notNull(),
+  amount: integer("amount").notNull(),
+});
+
+export const MOVEMENT_KINDS = ["purchase", "stocktake", "adjust", "use"] as const;
+export type MovementKind = (typeof MOVEMENT_KINDS)[number];
+
+export const stockMovements = sqliteTable(
+  "stock_movements",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    itemId: integer("item_id")
+      .notNull()
+      .references(() => inventoryItems.id, { onDelete: "cascade" }),
+    date: text("date").notNull(),
+    kind: text("kind", { enum: MOVEMENT_KINDS }).notNull(),
+    quantity: real("quantity").notNull(), // 増減(+/-)
+    refId: integer("ref_id"), // 伝票ID・棚卸しID
+    note: text("note"),
+    createdAt: createdAt(),
+  },
+  (t) => [index("stock_movements_item_idx").on(t.itemId, t.date)],
+);
+
+export const STOCKTAKE_STATUSES = ["open", "closed"] as const;
+
+export const stocktakes = sqliteTable("stocktakes", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  date: text("date").notNull(),
+  status: text("status", { enum: STOCKTAKE_STATUSES }).notNull().default("open"),
+  note: text("note"),
+  closedAt: text("closed_at"),
+  createdAt: createdAt(),
+});
+
+export const stocktakeCounts = sqliteTable(
+  "stocktake_counts",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    stocktakeId: integer("stocktake_id")
+      .notNull()
+      .references(() => stocktakes.id, { onDelete: "cascade" }),
+    itemId: integer("item_id")
+      .notNull()
+      .references(() => inventoryItems.id, { onDelete: "cascade" }),
+    expected: real("expected").notNull(), // 帳簿上の数(確定時に再計算)
+    counted: real("counted").notNull(),
+    updatedAt: text("updated_at").notNull(),
+  },
+  (t) => [uniqueIndex("stocktake_counts_uq").on(t.stocktakeId, t.itemId)],
+);
+
+// メニュー1回あたりの使用材料(原価計算用)。amount は内容量の単位(なければ在庫単位)
+export const menuMaterials = sqliteTable(
+  "menu_materials",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    menuId: integer("menu_id")
+      .notNull()
+      .references(() => menus.id, { onDelete: "cascade" }),
+    itemId: integer("item_id")
+      .notNull()
+      .references(() => inventoryItems.id, { onDelete: "cascade" }),
+    amount: real("amount").notNull(),
+  },
+  (t) => [uniqueIndex("menu_materials_uq").on(t.menuId, t.itemId)],
+);
+
 // ---- relations (db.query で with を使うため) ----
 
 export const customersRelations = relations(customers, ({ many }) => ({
@@ -236,4 +382,47 @@ export const promotionsRelations = relations(promotions, ({ many }) => ({
 export const promotionItemsRelations = relations(promotionItems, ({ one }) => ({
   promotion: one(promotions, { fields: [promotionItems.promotionId], references: [promotions.id] }),
   menu: one(menus, { fields: [promotionItems.menuId], references: [menus.id] }),
+}));
+
+export const suppliersRelations = relations(suppliers, ({ many }) => ({
+  items: many(inventoryItems),
+  slips: many(purchaseSlips),
+}));
+
+export const itemCategoriesRelations = relations(itemCategories, ({ many }) => ({
+  items: many(inventoryItems),
+}));
+
+export const inventoryItemsRelations = relations(inventoryItems, ({ one, many }) => ({
+  category: one(itemCategories, { fields: [inventoryItems.categoryId], references: [itemCategories.id] }),
+  supplier: one(suppliers, { fields: [inventoryItems.supplierId], references: [suppliers.id] }),
+  movements: many(stockMovements),
+}));
+
+export const purchaseSlipsRelations = relations(purchaseSlips, ({ one, many }) => ({
+  supplier: one(suppliers, { fields: [purchaseSlips.supplierId], references: [suppliers.id] }),
+  lines: many(purchaseLines),
+}));
+
+export const purchaseLinesRelations = relations(purchaseLines, ({ one }) => ({
+  slip: one(purchaseSlips, { fields: [purchaseLines.slipId], references: [purchaseSlips.id] }),
+  item: one(inventoryItems, { fields: [purchaseLines.itemId], references: [inventoryItems.id] }),
+}));
+
+export const stockMovementsRelations = relations(stockMovements, ({ one }) => ({
+  item: one(inventoryItems, { fields: [stockMovements.itemId], references: [inventoryItems.id] }),
+}));
+
+export const stocktakesRelations = relations(stocktakes, ({ many }) => ({
+  counts: many(stocktakeCounts),
+}));
+
+export const stocktakeCountsRelations = relations(stocktakeCounts, ({ one }) => ({
+  stocktake: one(stocktakes, { fields: [stocktakeCounts.stocktakeId], references: [stocktakes.id] }),
+  item: one(inventoryItems, { fields: [stocktakeCounts.itemId], references: [inventoryItems.id] }),
+}));
+
+export const menuMaterialsRelations = relations(menuMaterials, ({ one }) => ({
+  menu: one(menus, { fields: [menuMaterials.menuId], references: [menus.id] }),
+  item: one(inventoryItems, { fields: [menuMaterials.itemId], references: [inventoryItems.id] }),
 }));

@@ -4,6 +4,7 @@ import { CommandMenu } from "@/components/shell/command-menu";
 import type { NotificationItem } from "@/components/shell/notifications";
 import { Sidebar } from "@/components/shell/sidebar";
 import { listCustomersForPicker } from "@/lib/data/customers";
+import { countLowStock } from "@/lib/data/inventory";
 import { countPendingByKind, MESSAGE_KIND_LABELS } from "@/lib/data/messages";
 import { getUnclosedDays } from "@/lib/data/reports";
 import { countAwaitingCheckout, getUpcomingReservations } from "@/lib/data/reservations";
@@ -14,16 +15,17 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
   // DB の最新状態を毎回表示する(ビルド時に静的生成させない)
   await connection();
   const today = jstDate();
-  const [s, pending, awaiting, unclosed, customers, upcoming] = await Promise.all([
+  const [s, pending, awaiting, unclosed, customers, upcoming, lowStock] = await Promise.all([
     getSettings(),
     countPendingByKind(today),
     countAwaitingCheckout(today),
     getUnclosedDays(today),
     listCustomersForPicker(),
     getUpcomingReservations(today, addDays(today, 7)),
+    countLowStock(),
   ]);
   const pendingCount = Object.values(pending).reduce((a, n) => a + (n ?? 0), 0);
-  const badges = { messages: pendingCount, checkout: awaiting };
+  const badges = { messages: pendingCount, checkout: awaiting, lowStock };
 
   const notifications: NotificationItem[] = [
     ...(Object.keys(MESSAGE_KIND_LABELS) as (keyof typeof MESSAGE_KIND_LABELS)[])
@@ -48,6 +50,18 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
             detail: `${formatDateJa(unclosed[0])} から`,
             href: `/reports?date=${unclosed[0]}`,
             count: unclosed.length,
+          },
+        ]
+      : []),
+    ...(lowStock
+      ? [
+          {
+            key: "stock",
+            kind: "stock" as const,
+            title: "発注点を下回った在庫",
+            detail: "仕入先ごとの発注リストを確認できます",
+            href: "/reports/inventory#reorder",
+            count: lowStock,
           },
         ]
       : []),

@@ -4,7 +4,7 @@ import { eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { db } from "@/db/client";
-import { menus } from "@/db/schema";
+import { menuMaterials, menus } from "@/db/schema";
 import { requireAuth } from "@/lib/auth";
 import { hmToMin } from "@/lib/domain/time";
 import { saveSettings, type ShopSettings } from "@/lib/settings";
@@ -71,4 +71,21 @@ export async function toggleMenu(id: number, active: boolean) {
   await requireAuth();
   await db.update(menus).set({ active }).where(eq(menus.id, id));
   revalidatePath("/settings/menus");
+}
+
+/** メニュー1回あたりの使用材料を丸ごと置き換える(原価計算用) */
+export async function saveMenuMaterials(menuId: number, lines: { itemId: number; amount: number }[]): Promise<SettingsState> {
+  await requireAuth();
+  const valid = new Map<number, number>();
+  for (const l of lines) {
+    if (!Number.isInteger(l.itemId) || !Number.isFinite(l.amount) || l.amount <= 0) continue;
+    valid.set(l.itemId, (valid.get(l.itemId) ?? 0) + l.amount);
+  }
+  await db.transaction(async (tx) => {
+    await tx.delete(menuMaterials).where(eq(menuMaterials.menuId, menuId));
+    if (valid.size)
+      await tx.insert(menuMaterials).values([...valid].map(([itemId, amount]) => ({ menuId, itemId, amount })));
+  });
+  revalidatePath("/settings/menus");
+  return { ok: true };
 }

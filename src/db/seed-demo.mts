@@ -1,9 +1,28 @@
 // 動作確認用のデモデータ(ローカル専用)。本番DBでは実行しないでください。
 import { db } from "./client";
-import { customers, kartes, menus, promotionItems, promotions, reservationMenus, reservations, saleItems, sales } from "./schema";
+import {
+  customers,
+  inventoryItems,
+  itemCategories,
+  kartes,
+  menuMaterials,
+  menus,
+  promotionItems,
+  promotions,
+  purchaseLines,
+  purchaseSlips,
+  reservationMenus,
+  reservations,
+  saleItems,
+  sales,
+  stockMovements,
+  suppliers,
+} from "./schema";
 import { addDays, jstDate } from "../lib/domain/time";
 
-if (process.env.TURSO_DATABASE_URL?.startsWith("libsql://")) {
+// Turso に入れてよいのは、プレビュー専用 DB(Vercel の Preview 環境で PREVIEW_DB=1)の時だけ
+const previewDb = process.env.VERCEL_ENV === "preview" && process.env.PREVIEW_DB === "1";
+if (process.env.TURSO_DATABASE_URL?.startsWith("libsql://") && !previewDb) {
   console.error("本番(Turso)DBにはデモデータを入れません");
   process.exit(1);
 }
@@ -73,5 +92,56 @@ await book(ids[2], today, "17:30", ["前髪カット"], "cancelled");
 // 明日(前日リマインド用)
 await book(ids[3], addDays(today, 1), "13:00", ["リタッチカラー"]);
 await book(ids[4], addDays(today, 1), "16:00", ["ヘッドスパ"]);
+
+// ---- 在庫 ----
+const [dealer, net] = await db
+  .insert(suppliers)
+  .values([
+    { name: "ABC美容商事", contactName: "山田", phone: "03-1234-0000", email: "order@abc-biyou.example", terms: "月末締め翌月末払い・火金配送" },
+    { name: "ビューティ通販", website: "https://shop.example.com", terms: "5,000円以上送料無料" },
+  ])
+  .returning({ id: suppliers.id });
+const cats = await db
+  .insert(itemCategories)
+  .values(["カラー剤", "パーマ剤", "トリートメント", "シャンプー", "ペーパー・消耗品"].map((name, i) => ({ name, sortOrder: i })))
+  .returning({ id: itemCategories.id, name: itemCategories.name });
+const cat = (n: string) => cats.find((c) => c.name === n)!.id;
+const stockItems = await db
+  .insert(inventoryItems)
+  .values([
+    { name: "アディクシー 8 サファイア", kind: "material", categoryId: cat("カラー剤"), supplierId: dealer.id, barcode: "4901234500013", unit: "本", contentAmount: 80, contentUnit: "g", cost: 1100, reorderPoint: 2, stock: 4 },
+    { name: "アディクシー 10 グレーパール", kind: "material", categoryId: cat("カラー剤"), supplierId: dealer.id, barcode: "4901234500020", unit: "本", contentAmount: 80, contentUnit: "g", cost: 1100, reorderPoint: 2, stock: 1 },
+    { name: "オキシ 6% 1000ml", kind: "material", categoryId: cat("カラー剤"), supplierId: dealer.id, barcode: "4901234500037", unit: "本", contentAmount: 1000, contentUnit: "ml", cost: 900, reorderPoint: 1, stock: 2 },
+    { name: "コスメパーマ 1剤", kind: "material", categoryId: cat("パーマ剤"), supplierId: dealer.id, unit: "本", contentAmount: 400, contentUnit: "ml", cost: 2400, reorderPoint: 1, stock: 1 },
+    { name: "システムトリートメント 4step", kind: "material", categoryId: cat("トリートメント"), supplierId: dealer.id, unit: "セット", contentAmount: 30, contentUnit: "回", cost: 9000, reorderPoint: 0, stock: 1 },
+    { name: "ホームケアシャンプー 250ml", kind: "retail", categoryId: cat("シャンプー"), supplierId: net.id, barcode: "4901234500044", unit: "本", cost: 1650, price: 3300, reorderPoint: 3, stock: 5 },
+    { name: "カラーペーパー", kind: "supply", categoryId: cat("ペーパー・消耗品"), supplierId: net.id, unit: "箱", contentAmount: 500, contentUnit: "枚", cost: 1200, reorderPoint: 1, stock: 1 },
+    { name: "ニトリルグローブ M", kind: "supply", categoryId: cat("ペーパー・消耗品"), supplierId: net.id, barcode: "4901234500051", unit: "箱", contentAmount: 100, contentUnit: "枚", cost: 800, reorderPoint: 1, stock: 3 },
+  ])
+  .returning();
+const it = (n: string) => stockItems.find((i) => i.name.startsWith(n))!;
+const [slip] = await db
+  .insert(purchaseSlips)
+  .values({ supplierId: dealer.id, purchaseDate: addDays(today, -7), slipNo: "D-20418", total: 3100 })
+  .returning({ id: purchaseSlips.id });
+await db.insert(purchaseLines).values([
+  { slipId: slip.id, itemId: it("アディクシー 8").id, name: "ADX 8 サファイア 80g", quantity: 2, unitCost: 1100, amount: 2200 },
+  { slipId: slip.id, itemId: it("オキシ").id, name: "オキシ6% 1L", quantity: 1, unitCost: 900, amount: 900 },
+]);
+// 履歴の合計が現在庫と一致するように: 初期在庫 + 仕入
+const purchased = new Map([[it("アディクシー 8").id, 2], [it("オキシ").id, 1]]);
+await db.insert(stockMovements).values([
+  ...stockItems.map((i) => ({ itemId: i.id, date: addDays(today, -30), kind: "adjust" as const, quantity: i.stock - (purchased.get(i.id) ?? 0), note: "初期在庫" })),
+  ...[...purchased].map(([itemId, quantity]) => ({ itemId, date: addDays(today, -7), kind: "purchase" as const, quantity, refId: slip.id })),
+]);
+await db.insert(menuMaterials).values([
+  { menuId: menu("カラー").id, itemId: it("アディクシー 8").id, amount: 60 },
+  { menuId: menu("カラー").id, itemId: it("オキシ").id, amount: 60 },
+  { menuId: menu("カラー").id, itemId: it("カラーペーパー").id, amount: 15 },
+  { menuId: menu("カラー").id, itemId: it("ニトリル").id, amount: 2 },
+  { menuId: menu("リタッチカラー").id, itemId: it("アディクシー 8").id, amount: 40 },
+  { menuId: menu("リタッチカラー").id, itemId: it("オキシ").id, amount: 40 },
+  { menuId: menu("リタッチカラー").id, itemId: it("ニトリル").id, amount: 2 },
+]);
 
 console.log("demo data inserted");
