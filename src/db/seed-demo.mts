@@ -20,7 +20,9 @@ import {
 } from "./schema";
 import { addDays, jstDate } from "../lib/domain/time";
 
-if (process.env.TURSO_DATABASE_URL?.startsWith("libsql://")) {
+// Turso に入れてよいのは、プレビュー専用 DB(Vercel の Preview 環境で PREVIEW_DB=1)の時だけ
+const previewDb = process.env.VERCEL_ENV === "preview" && process.env.PREVIEW_DB === "1";
+if (process.env.TURSO_DATABASE_URL?.startsWith("libsql://") && !previewDb) {
   console.error("本番(Turso)DBにはデモデータを入れません");
   process.exit(1);
 }

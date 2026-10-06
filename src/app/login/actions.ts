@@ -7,6 +7,10 @@ import { getLoginGuard, saveLoginGuard } from "@/lib/settings";
 import { checkPassword, createSessionToken, SESSION_COOKIE, SESSION_TTL_SEC } from "@/lib/session";
 
 export async function login(_: string | null, formData: FormData): Promise<string | null> {
+  // 設定漏れ(プレビュー環境など)はエラー画面ではなく、原因が分かる文言で返す
+  const missing = ["ADMIN_PASSWORD", "SESSION_SECRET"].filter((k) => !process.env[k]);
+  if (missing.length) return `サーバーの設定が未完了です(${missing.join("・")})。Vercel の Environment Variables を確認してください`;
+
   const now = Date.now();
   const guard = await getLoginGuard();
   const remaining = lockRemaining(guard, now);

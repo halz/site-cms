@@ -81,7 +81,27 @@ npm run dev                  # http://localhost:3000
 サーバーは東京リージョン（`hnd1`）で動作します（`vercel.json`）。
 ログインは 5 回連続で失敗すると 15 分間ロックされます。
 
-### 3. 運用メモ
+### 3. プレビュー環境（任意・本番前の動作確認用）
+
+PR ごとに作られるプレビュー URL で新機能を試すには、**本番とは別の** Turso DB を用意します。
+
+1. Turso で DB をもう 1 つ作成（例: `rota-preview`、Tokyo リージョン）し、URL とトークンを取得
+2. Vercel の **Settings → Environment Variables** で、環境に **Preview だけ** をチェックして次を追加
+
+| 変数 | 値 |
+|---|---|
+| `TURSO_DATABASE_URL` | プレビュー用 DB の URL（本番の URL は絶対に入れない） |
+| `TURSO_AUTH_TOKEN` | プレビュー用 DB のトークン |
+| `ADMIN_PASSWORD` | プレビュー用のログインパスワード |
+| `SESSION_SECRET` | 32 文字以上のランダム文字列（本番とは別の値） |
+| `PREVIEW_DB` | `1` |
+
+3. PR の画面から再デプロイ（Vercel の Deployments → 該当デプロイ → Redeploy）
+
+`PREVIEW_DB=1` のときだけ、プレビューのビルドでテーブル作成と初期メニューの投入を行い、DB が空ならデモ用の顧客・予約・在庫も入れます。
+`ANTHROPIC_API_KEY` / `BLOB_READ_WRITE_TOKEN` も Preview に入れると、伝票の AI 読み取り・写真保存を試せます。
+
+### 4. 運用メモ
 
 - 顧客の個人情報（氏名・電話・誕生日・カルテ）を扱います。来店時に「予約確認・ご案内の連絡に使用します」等の
   利用目的を伝え、店頭などに掲示してください（個人情報保護法）。
