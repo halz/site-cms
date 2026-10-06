@@ -1,0 +1,74 @@
+import { describe, expect, it } from "vitest";
+import { decodeCsvBytes, mapItemRows, mapSupplierRows, parseCsv, toCsv } from "../csv-import";
+import { isLowStock, margin, matchItem, menuCost, slipTotal, stocktakeVariance, stockValue } from "../inventory";
+
+describe("menu cost", () => {
+  it("内容量があれば g/ml 単位で按分する", () => {
+    const color = { cost: 1600, contentAmount: 80 };
+    const oxy = { cost: 2000, contentAmount: 1000 };
+    expect(menuCost([{ item: color, amount: 40 }, { item: oxy, amount: 40 }])).toBe(880);
+  });
+  it("内容量がなければ在庫単位の数量 × 単価", () => {
+    expect(menuCost([{ item: { cost: 30, contentAmount: null }, amount: 2 }])).toBe(60);
+  });
+  it("粗利と原価率", () => {
+    expect(margin(8000, 880)).toEqual({ profit: 7120, costRate: 11 });
+    expect(margin(0, 100).costRate).toBeNull();
+  });
+});
+
+describe("stock", () => {
+  it("在庫金額・発注点", () => {
+    expect(stockValue({ stock: 2.5, cost: 1000 })).toBe(2500);
+    expect(stockValue({ stock: -1, cost: 1000 })).toBe(0);
+    expect(isLowStock({ stock: 2, reorderPoint: 2 })).toBe(true);
+    expect(isLowStock({ stock: 0, reorderPoint: 0 })).toBe(false);
+  });
+  it("棚卸し差異", () => {
+    const v = stocktakeVariance([
+      { expected: 5, counted: 4, cost: 1000 },
+      { expected: 2, counted: 2, cost: 500 },
+      { expected: 0, counted: 1.5, cost: 200 },
+    ]);
+    expect(v).toEqual({ counted: 3, diffItems: 2, diffValue: -700 });
+  });
+  it("伝票合計", () => {
+    expect(slipTotal([{ quantity: 3, unitCost: 1200 }, { quantity: 0.5, unitCost: 999 }])).toBe(4100);
+  });
+  it("品名の照合", () => {
+    const items = [{ name: "アディクシー 8 グレー" }, { name: "オキシ 6%" }];
+    expect(matchItem("アディクシー８グレー", items)?.name).toBe("アディクシー 8 グレー");
+    expect(matchItem("ｵｷｼ 6% 1000ml", items)?.name).toBe("オキシ 6%");
+    expect(matchItem("シャンプー", items)).toBeNull();
+  });
+});
+
+describe("csv import", () => {
+  it("引用符・改行・BOM", () => {
+    expect(parseCsv('﻿a,b\r\n"x,1","he said ""hi""\nok"\r\n\r\n')).toEqual([
+      ["a", "b"],
+      ["x,1", 'he said "hi"\nok'],
+    ]);
+    expect(parseCsv(toCsv([["a,b", 1]]))).toEqual([["a,b", "1"]]);
+  });
+  it("Shift_JIS も読める", () => {
+    const sjis = new Uint8Array([0x95, 0x69, 0x96, 0xbc]); // 品名
+    expect(decodeCsvBytes(sjis.buffer)).toBe("品名");
+  });
+  it("品目の行を検証する", () => {
+    const r = mapItemRows(
+      parseCsv("品名,種別,JAN,仕入単価,内容量,内容量単位,在庫数\nカラー剤,施術材料,4901234567894,\"1,600\",80,g,3\nタオル,備品,,30,,,\n,店販品,,,,,\n謎,不明,,,,,"),
+    );
+    expect(r.rows.map((x) => x.value.name)).toEqual(["カラー剤", "タオル"]);
+    expect(r.rows[0].value).toMatchObject({ kind: "material", barcode: "4901234567894", cost: 1600, contentAmount: 80, stock: 3 });
+    expect(r.rows[1].value).toMatchObject({ kind: "supply", unit: "個", stock: null });
+    expect(r.errors.map((e) => e.line)).toEqual([4, 5]);
+  });
+  it("見出しがなければエラー", () => {
+    expect(mapItemRows(parseCsv("a,b\n1,2")).errors[0].line).toBe(1);
+  });
+  it("仕入先の行", () => {
+    const r = mapSupplierRows(parseCsv("仕入先名,電話,メール\nABC商事,03-0000-0000,a@example.com"));
+    expect(r.rows[0].value).toMatchObject({ name: "ABC商事", phone: "03-0000-0000", contactName: null });
+  });
+});

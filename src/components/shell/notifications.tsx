@@ -2,20 +2,20 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { BellIcon, ChatIcon, ChartIcon, ReceiptIcon } from "@/components/icons";
+import { BellIcon, BoxIcon, ChatIcon, ChartIcon, ReceiptIcon } from "@/components/icons";
 
 export type NotificationItem = {
   key: string;
-  kind: "message" | "checkout" | "report";
+  kind: "message" | "checkout" | "report" | "stock";
   title: string;
   detail: string;
   href: string;
   count: number;
 };
 
-const KIND_ICON = { message: ChatIcon, checkout: ReceiptIcon, report: ChartIcon } as const;
+const KIND_ICON = { message: ChatIcon, checkout: ReceiptIcon, report: ChartIcon, stock: BoxIcon } as const;
 
-/** ヘッダーの通知ベル: 対応待ちの連絡・会計・日報をまとめて表示 */
+/** ヘッダーの通知ベル: 対応待ちの連絡・会計・日報・在庫をまとめて表示 */
 export function Notifications({ items }: { items: NotificationItem[] }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
@@ -59,7 +59,7 @@ export function Notifications({ items }: { items: NotificationItem[] }) {
                 <BellIcon />
               </span>
               <p className="text-[14px] font-medium">対応待ちはありません</p>
-              <p className="text-[12px] text-subtle">連絡・会計・日報はすべて片付いています</p>
+              <p className="text-[12px] text-subtle">連絡・会計・日報・在庫はすべて片付いています</p>
             </div>
           ) : (
             <ul className="flex flex-col gap-0.5 p-1.5">

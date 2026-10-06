@@ -1,5 +1,7 @@
 import {
+  BoxIcon,
   CalendarIcon,
+  ClipboardIcon,
   ChartIcon,
   ChatIcon,
   GearIcon,
@@ -8,10 +10,11 @@ import {
   ScissorsIcon,
   TableIcon,
   TagIcon,
+  TruckIcon,
   UsersIcon,
 } from "@/components/icons";
 
-export type BadgeKey = "messages" | "checkout";
+export type BadgeKey = "messages" | "checkout" | "lowStock";
 export type NavItem = {
   href: string;
   label: string;
@@ -39,10 +42,20 @@ export const NAV: NavGroup[] = [
     ],
   },
   {
+    title: "在庫",
+    items: [
+      { href: "/inventory", label: "在庫品目", Icon: BoxIcon, badge: "lowStock" },
+      { href: "/stocktake", label: "棚卸し", Icon: ClipboardIcon },
+      { href: "/purchases", label: "仕入伝票", Icon: ReceiptIcon },
+      { href: "/suppliers", label: "仕入先", Icon: TruckIcon },
+    ],
+  },
+  {
     title: "経営",
     items: [
       { href: "/reports", label: "日報", Icon: ChartIcon, exact: true },
       { href: "/reports/monthly", label: "月次・CSV", Icon: TableIcon },
+      { href: "/reports/inventory", label: "在庫レポート", Icon: BoxIcon },
     ],
   },
   {

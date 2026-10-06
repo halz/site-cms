@@ -175,3 +175,60 @@ export const WalletIcon = (p: P) => (
     <path d="M1.6 5.4h10.8M9.4 8.4h.8" />
   </Svg>
 );
+export const BoxIcon = (p: P) => (
+  <Svg {...p}>
+    <path d="M7 1.6 12.2 4v6L7 12.4 1.8 10V4z" />
+    <path d="M1.8 4 7 6.4 12.2 4M7 6.4v6" />
+  </Svg>
+);
+export const TruckIcon = (p: P) => (
+  <Svg {...p}>
+    <path d="M1.4 3.4h7.2v6H1.4zM8.6 5.4h2.4l1.6 2v2H8.6" />
+    <circle cx="3.8" cy="10.6" r="1.1" />
+    <circle cx="10.2" cy="10.6" r="1.1" />
+  </Svg>
+);
+export const ScanIcon = (p: P) => (
+  <Svg {...p}>
+    <path d="M1.6 4.2V2.8c0-.7.5-1.2 1.2-1.2h1.4M9.8 1.6h1.4c.7 0 1.2.5 1.2 1.2v1.4M12.4 9.8v1.4c0 .7-.5 1.2-1.2 1.2H9.8M4.2 12.4H2.8c-.7 0-1.2-.5-1.2-1.2V9.8" />
+    <path d="M4.2 4.6v4.8M6.2 4.6v4.8M8 4.6v4.8M9.8 4.6v4.8" />
+  </Svg>
+);
+export const ClipboardIcon = (p: P) => (
+  <Svg {...p}>
+    <rect x="2.4" y="2.4" width="9.2" height="10" rx="1.6" />
+    <path d="M5 1.6h4v1.8H5zM4.8 6.6l1.2 1.2 2.4-2.4M4.8 10h4.4" />
+  </Svg>
+);
+export const CameraIcon = (p: P) => (
+  <Svg {...p}>
+    <path d="M1.6 4.6c0-.6.5-1 1-1h1.8l1-1.6h3.2l1 1.6h1.8c.6 0 1 .4 1 1v6.2c0 .6-.4 1-1 1H2.6c-.5 0-1-.4-1-1z" />
+    <circle cx="7" cy="7.4" r="2.2" />
+  </Svg>
+);
+export const UploadIcon = (p: P) => (
+  <Svg {...p}>
+    <path d="M7 9V2.2M4.2 5 7 2.2 9.8 5M2 9.6v1.6c0 .7.5 1.2 1.2 1.2h7.6c.7 0 1.2-.5 1.2-1.2V9.6" />
+  </Svg>
+);
+export const DownloadIcon = (p: P) => (
+  <Svg {...p}>
+    <path d="M7 2.2V9M4.2 6.2 7 9l2.8-2.8M2 9.6v1.6c0 .7.5 1.2 1.2 1.2h7.6c.7 0 1.2-.5 1.2-1.2V9.6" />
+  </Svg>
+);
+export const TrashIcon = (p: P) => (
+  <Svg {...p}>
+    <path d="M2.2 3.6h9.6M5.4 3.6V2.2h3.2v1.4M3.4 3.6l.6 8.2c0 .3.3.6.6.6h4.8c.3 0 .6-.3.6-.6l.6-8.2" />
+  </Svg>
+);
+export const ChevronUp = (p: P) => (
+  <Svg {...p}>
+    <path d="M3.4 8.6 7 5l3.6 3.6" />
+  </Svg>
+);
+export const AlertIcon = (p: P) => (
+  <Svg {...p}>
+    <path d="M7 1.8 12.6 11.8H1.4z" />
+    <path d="M7 5.6v2.8M7 10.2v.1" />
+  </Svg>
+);

@@ -5,15 +5,9 @@ import { Empty, Toolbar } from "@/components/page-header";
 import { Section, SegmentBar, Stat } from "@/components/ui";
 import { getMonthlySummary } from "@/lib/data/reports";
 import { yen } from "@/lib/domain/report";
-import { formatDateJa, jstDate, monthOf } from "@/lib/domain/time";
+import { formatDateJa, jstDate, monthOf, shiftMonth } from "@/lib/domain/time";
 
 export const metadata: Metadata = { title: "月次" };
-
-function shiftMonth(month: string, delta: number) {
-  const [y, m] = month.split("-").map(Number);
-  const d = new Date(Date.UTC(y, m - 1 + delta, 1));
-  return d.toISOString().slice(0, 7);
-}
 
 export default async function MonthlyPage({ searchParams }: PageProps<"/reports/monthly">) {
   const sp = await searchParams;
