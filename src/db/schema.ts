@@ -23,9 +23,13 @@ export const customers = sqliteTable(
     source: text("source"), // 来店のきっかけ
     notes: text("notes"), // 好み・注意事項など
     allowContact: integer("allow_contact", { mode: "boolean" }).notNull().default(true),
+    // Web 予約の LINE ログイン(LINE Login の sub = ユーザー ID)
+    lineUserId: text("line_user_id"),
+    lineName: text("line_name"),
+    linePictureUrl: text("line_picture_url"),
     createdAt: createdAt(),
   },
-  (t) => [index("customers_phone_idx").on(t.phone)],
+  (t) => [index("customers_phone_idx").on(t.phone), uniqueIndex("customers_line_user_uq").on(t.lineUserId)],
 );
 
 export const menus = sqliteTable("menus", {
@@ -35,11 +39,17 @@ export const menus = sqliteTable("menus", {
   price: integer("price").notNull(),
   durationMin: integer("duration_min").notNull(),
   cycleDays: integer("cycle_days"), // 再来店目安(日)
+  // 放置時間: 開始から processStartMin 分後から processMin 分間は手が空き、別のお客様の施術を入れられる
+  processStartMin: integer("process_start_min"),
+  processMin: integer("process_min"),
+  bookable: integer("bookable", { mode: "boolean" }).notNull().default(true), // Web 予約に出す
+  description: text("description"), // Web 予約での説明
   active: integer("active", { mode: "boolean" }).notNull().default(true),
   sortOrder: integer("sort_order").notNull().default(0),
 });
 
-export const RESERVATION_STATUSES = ["booked", "in_service", "done", "cancelled", "no_show"] as const;
+// requested = Web 予約のリクエスト(承認待ち。枠は押さえる) / declined = お断り
+export const RESERVATION_STATUSES = ["requested", "booked", "in_service", "done", "cancelled", "no_show", "declined"] as const;
 export type ReservationStatus = (typeof RESERVATION_STATUSES)[number];
 
 export const RESERVATION_CHANNELS = ["phone", "walk_in", "line", "web"] as const;
@@ -58,6 +68,8 @@ export const reservations = sqliteTable(
     status: text("status", { enum: RESERVATION_STATUSES }).notNull().default("booked"),
     channel: text("channel", { enum: RESERVATION_CHANNELS }).notNull().default("phone"),
     note: text("note"),
+    request: text("request", { mode: "json" }).$type<BookingAnswers>(), // Web 予約のアンケート回答
+    statusNote: text("status_note"), // お断り・キャンセルの理由(お客様にも表示)
     createdAt: createdAt(),
   },
   (t) => [index("reservations_date_idx").on(t.date), index("reservations_customer_idx").on(t.customerId)],
@@ -74,7 +86,32 @@ export const reservationMenus = sqliteTable("reservation_menus", {
   category: text("category").notNull(),
   price: integer("price").notNull(),
   durationMin: integer("duration_min").notNull(),
+  processStartMin: integer("process_start_min"),
+  processMin: integer("process_min"),
 });
+
+/** Web 予約フォームの回答 */
+export type BookingAnswers = {
+  firstVisit?: boolean;
+  hairLength?: string;
+  recentTreatments?: string[];
+  concerns?: string[];
+  source?: string;
+};
+
+// 予約を受け付けない時間帯(臨時休業・休憩・用事など)。Web 予約の空き判定に使う
+export const scheduleBlocks = sqliteTable(
+  "schedule_blocks",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    date: text("date").notNull(),
+    startMin: integer("start_min").notNull(),
+    endMin: integer("end_min").notNull(),
+    note: text("note"),
+    createdAt: createdAt(),
+  },
+  (t) => [index("schedule_blocks_date_idx").on(t.date)],
+);
 
 export const kartes = sqliteTable("kartes", {
   id: integer("id").primaryKey({ autoIncrement: true }),
@@ -183,6 +220,27 @@ export const messageTasks = sqliteTable(
     createdAt: createdAt(),
   },
   (t) => [index("message_tasks_status_idx").on(t.status, t.dueDate)],
+);
+
+// 公式 LINE アカウントから送ったメッセージの履歴(予約の確定・お断り、連絡キュー、個別メッセージ)
+export const LINE_MESSAGE_KINDS = ["confirmed", "declined", "task", "custom"] as const;
+export type LineMessageKind = (typeof LINE_MESSAGE_KINDS)[number];
+
+export const lineMessages = sqliteTable(
+  "line_messages",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    customerId: integer("customer_id")
+      .notNull()
+      .references(() => customers.id, { onDelete: "cascade" }),
+    reservationId: integer("reservation_id").references(() => reservations.id, { onDelete: "set null" }),
+    kind: text("kind", { enum: LINE_MESSAGE_KINDS }).notNull(),
+    body: text("body").notNull(),
+    status: text("status", { enum: ["sent", "failed"] }).notNull(),
+    error: text("error"),
+    createdAt: createdAt(),
+  },
+  (t) => [index("line_messages_customer_idx").on(t.customerId), index("line_messages_reservation_idx").on(t.reservationId)],
 );
 
 export const settings = sqliteTable("settings", {

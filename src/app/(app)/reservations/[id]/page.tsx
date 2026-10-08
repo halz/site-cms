@@ -5,12 +5,14 @@ import { CalendarIcon, ClockIcon, ScissorsIcon, YenIcon } from "@/components/ico
 import { PageHeader } from "@/components/page-header";
 import { InfoRow, Monogram, Panel, PanelSection, Stat, Tag } from "@/components/ui";
 import { getLastVisit } from "@/lib/data/customers";
+import { lastLineForReservation } from "@/lib/data/line-messages";
 import { getReservation, menuLabel } from "@/lib/data/reservations";
 import { PAYMENT_LABELS, yen } from "@/lib/domain/report";
+import { describeAnswers } from "@/lib/domain/booking-form";
 import { formatDateJa, minToHm } from "@/lib/domain/time";
 import { CHANNEL_LABELS, STATUS_LABELS, statusStyle } from "@/lib/labels";
 import { voidCheckout } from "../../checkout/actions";
-import { deleteReservation, setReservationStatus } from "../actions";
+import { declineRequest, deleteReservation, setReservationStatus } from "../actions";
 import { KarteForm } from "./karte-form";
 
 export const metadata: Metadata = { title: "予約詳細" };
@@ -19,7 +21,7 @@ export default async function ReservationPage({ params }: PageProps<"/reservatio
   const { id } = await params;
   const r = await getReservation(Number(id));
   if (!r) notFound();
-  const last = await getLastVisit(r.customerId, r.date);
+  const [last, lineNotice] = await Promise.all([getLastVisit(r.customerId, r.date), lastLineForReservation(r.id)]);
   const menuTotal = r.menus.reduce((a, m) => a + m.price, 0);
   const status = (s: Parameters<typeof setReservationStatus>[1]) => setReservationStatus.bind(null, r.id, s);
 
@@ -58,6 +60,32 @@ export default async function ReservationPage({ params }: PageProps<"/reservatio
             </div>
             {/* 状態に応じた操作 */}
             <div className="mt-4 flex flex-wrap gap-1.5 empty:hidden">
+              {r.status === "requested" && (
+                <div className="w-full space-y-2">
+                  <p className="text-[13px] text-soft">
+                    Web 予約のリクエストです。承認すると予約が確定し、お客様のマイページにも「確定」と表示されます
+                    {r.customer.lineUserId ? "（公式 LINE でもお知らせします）" : ""}。
+                  </p>
+                  <div className="flex flex-wrap items-start gap-1.5">
+                    <form action={status("booked")}>
+                      <button className="btn-primary">承認して確定</button>
+                    </form>
+                    <details className="group">
+                      <summary className="btn-secondary list-none">お断りする</summary>
+                      <form action={declineRequest.bind(null, r.id)} className="mt-2 flex w-full max-w-md flex-col gap-2">
+                        <textarea
+                          name="reason"
+                          rows={2}
+                          maxLength={300}
+                          className="field"
+                          placeholder="お客様に表示する理由（任意）例: 申し訳ありません、この時間は埋まってしまいました"
+                        />
+                        <button className="btn-danger self-start">お断りを確定</button>
+                      </form>
+                    </details>
+                  </div>
+                </div>
+              )}
               {r.status === "booked" && (
                 <>
                   <form action={status("in_service")}>
@@ -84,7 +112,7 @@ export default async function ReservationPage({ params }: PageProps<"/reservatio
                   </form>
                 </>
               )}
-              {(r.status === "cancelled" || r.status === "no_show") && (
+              {(r.status === "cancelled" || r.status === "no_show" || r.status === "declined") && (
                 <>
                   <form action={status("booked")}>
                     <button className="btn-secondary">予約に戻す</button>
@@ -115,7 +143,22 @@ export default async function ReservationPage({ params }: PageProps<"/reservatio
                 </a>
               </InfoRow>
             )}
-            {r.note && <InfoRow label="予約メモ">{r.note}</InfoRow>}
+            {r.note && <InfoRow label={r.channel === "web" ? "ご要望" : "予約メモ"}>{r.note}</InfoRow>}
+            {describeAnswers(r.request).map((a) => (
+              <InfoRow key={a.label} label={a.label}>
+                {a.value}
+              </InfoRow>
+            ))}
+            {lineNotice && (
+              <InfoRow label="LINE 通知">
+                {lineNotice.status === "sent" ? (
+                  <span className="text-success">{lineNotice.kind === "declined" ? "お断り" : lineNotice.kind === "confirmed" ? "確定" : ""}のお知らせを送りました</span>
+                ) : (
+                  <span className="text-danger">送れませんでした（{lineNotice.error}）</span>
+                )}
+              </InfoRow>
+            )}
+            {r.statusNote && <InfoRow label={r.status === "declined" ? "お断りの理由" : "状態のメモ"}>{r.statusNote}</InfoRow>}
             {r.customer.notes && <InfoRow label="顧客メモ">{r.customer.notes}</InfoRow>}
           </PanelSection>
 

@@ -64,7 +64,8 @@ export function summarizeDay(
     byPayment,
     newCustomers,
     repeatCustomers: customers.size - newCustomers,
-    reservations: reservations.filter((r) => r.status !== "cancelled").length,
+    // 承認されなかった Web 予約(お断り・承認待ちのまま)は数えない
+    reservations: reservations.filter((r) => r.status !== "cancelled" && r.status !== "declined" && r.status !== "requested").length,
     cancelled: reservations.filter((r) => r.status === "cancelled").length,
     noShow: reservations.filter((r) => r.status === "no_show").length,
   };

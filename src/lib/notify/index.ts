@@ -1,6 +1,6 @@
 // 送信チャネルの抽象。
-// 今は「端末のSMSアプリを開くリンク」「メール(Resend設定時は自動送信)」「文面コピー」の半自動運用。
-// LINE Messaging API を導入したら、ここに line チャネル(autoSend 実装)を追加するだけで送信キューから自動送信できる。
+// 「端末のSMSアプリを開くリンク」「メール(Resend設定時は自動送信)」「文面コピー」に加え、
+// LINE 連携済みのお客様には公式 LINE から送れる(./line.ts。トークンは DB の設定に保存)。
 
 export type Recipient = { name: string; phone: string | null; email: string | null };
 

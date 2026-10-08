@@ -4,8 +4,15 @@ import { SESSION_COOKIE, verifySessionToken } from "@/lib/session";
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
-  // cron は CRON_SECRET で個別に認証する
-  if (pathname === "/login" || pathname.startsWith("/api/cron")) return NextResponse.next();
+  // cron は CRON_SECRET で個別に認証する。お客様向けの予約ページと LINE ログインは管理者ログイン不要
+  if (
+    pathname === "/login" ||
+    pathname.startsWith("/api/cron") ||
+    pathname === "/book" ||
+    pathname.startsWith("/book/") ||
+    pathname.startsWith("/api/auth/line/")
+  )
+    return NextResponse.next();
 
   const ok = await verifySessionToken(request.cookies.get(SESSION_COOKIE)?.value);
   if (ok) return NextResponse.next();

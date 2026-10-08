@@ -48,3 +48,22 @@ export async function checkPassword(input: string): Promise<boolean> {
   const [a, b] = await Promise.all([hmac(`pw:${input}`), hmac(`pw:${expected}`)]);
   return timingSafeEqual(a, b);
 }
+
+// ---- お客様(Web 予約)のログイン ----
+// Cookie: 「顧客ID.有効期限.署名」。管理者のセッションとは署名の対象を分けて、取り違えないようにする
+
+export const MEMBER_COOKIE = "rota_member";
+export const MEMBER_TTL_SEC = 60 * 60 * 24 * 90; // 90日
+
+export async function createMemberToken(customerId: number, now = Date.now()): Promise<string> {
+  const exp = String(Math.floor(now / 1000) + MEMBER_TTL_SEC);
+  return `${customerId}.${exp}.${await hmac(`member:${customerId}.${exp}`)}`;
+}
+
+/** 有効なら顧客 ID */
+export async function verifyMemberToken(token: string | undefined, now = Date.now()): Promise<number | null> {
+  if (!token) return null;
+  const [id, exp, sig] = token.split(".");
+  if (!id || !exp || !sig || !/^\d+$/.test(id) || Number(exp) * 1000 < now) return null;
+  return timingSafeEqual(sig, await hmac(`member:${id}.${exp}`)) ? Number(id) : null;
+}

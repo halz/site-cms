@@ -1,0 +1,85 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { redirect } from "next/navigation";
+import { and, eq } from "drizzle-orm";
+import { db } from "@/db/client";
+import { reservations } from "@/db/schema";
+import { availabilityForRange } from "@/lib/data/availability";
+import { menusFromParam } from "@/lib/data/book-public";
+import { yen } from "@/lib/domain/report";
+import { formatDateJa, isValidDate, minToHm } from "@/lib/domain/time";
+import { getMember, PLACEHOLDER_MEMBER_NAME } from "@/lib/member";
+import { getBookingSettings } from "@/lib/settings";
+import { BookingForm } from "./booking-form";
+
+export const metadata: Metadata = { title: "お客様情報の入力" };
+
+export default async function BookFormPage({ searchParams }: PageProps<"/book/form">) {
+  const sp = await searchParams;
+  const d = typeof sp.d === "string" ? sp.d : "";
+  const t = Number(sp.t);
+  const [b, menus] = await Promise.all([getBookingSettings(), menusFromParam(sp.m)]);
+  if (!b.enabled || !menus.length || !isValidDate(d) || !Number.isInteger(t)) redirect("/book");
+  const m = menus.map((x) => x.id).join(",");
+  const self = `/book/form?${new URLSearchParams({ m, d, t: String(t) })}`;
+  const backHref = `/book/slot?${new URLSearchParams({ m, d })}`;
+
+  const member = await getMember();
+  if (!member) redirect(`/book/login?next=${encodeURIComponent(self)}`);
+
+  const { days } = await availabilityForRange(menus, d, 1);
+  const total = menus.reduce((a, x) => a + x.price, 0);
+  const minutes = menus.reduce((a, x) => a + x.durationMin, 0);
+  const summary = (
+    <div className="card space-y-1.5">
+      <p className="text-[18px] font-semibold tabular-nums">
+        {formatDateJa(d)} {minToHm(t)}〜
+      </p>
+      <p className="text-[14px]">{menus.map((x) => x.name).join("・")}</p>
+      <p className="text-[13px] text-soft tabular-nums">
+        {yen(total)} ・ 約{minutes}分（料金は目安です。髪の長さ・状態により変わることがあります）
+      </p>
+    </div>
+  );
+
+  if (!days[0]?.starts.includes(t)) {
+    return (
+      <div className="space-y-4">
+        <h1 className="text-[20px] font-semibold tracking-tight">この時間は予約できません</h1>
+        <p className="text-[14px] leading-relaxed text-soft">ほかの方のご予約が入ったか、受付時間を過ぎました。お手数ですが別の時間をお選びください。</p>
+        <Link href={backHref} className="btn-primary h-11 w-full text-[14px]">
+          日時を選び直す
+        </Link>
+      </div>
+    );
+  }
+
+  const visited = await db.query.reservations.findFirst({
+    where: and(eq(reservations.customerId, member.id), eq(reservations.status, "done")),
+    columns: { id: true },
+  });
+
+  return (
+    <div className="space-y-5">
+      <div>
+        <p className="eyebrow mb-2">STEP 3 / 3</p>
+        <h1 className="text-[20px] font-semibold tracking-tight">お客様情報・ご要望</h1>
+      </div>
+      {summary}
+      <BookingForm
+        hidden={{ menuIds: m, date: d, start: String(t) }}
+        profile={{
+          // LINE の表示名で仮登録した名前は、本名を入れてもらうため空欄で出す
+          name: member.name === member.lineName || member.name === PLACEHOLDER_MEMBER_NAME ? "" : member.name,
+          kana: member.kana ?? "",
+          phone: member.phone ?? "",
+          email: member.email ?? "",
+        }}
+        firstVisit={!visited}
+        policy={b.policy}
+        summary={summary}
+        backHref={backHref}
+      />
+    </div>
+  );
+}

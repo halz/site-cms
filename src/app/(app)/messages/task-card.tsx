@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { CopyButton } from "@/components/copy-button";
-import { markSent, sendEmail, skipTask } from "./actions";
+import { markSent, sendEmail, sendLine, skipTask } from "./actions";
 
 export type TaskCardProps = {
   id: number;
@@ -13,6 +13,7 @@ export type TaskCardProps = {
   smsHref: string | null;
   mailHref: string | null;
   canAutoEmail: boolean;
+  canLine: boolean;
 };
 
 export function TaskCard(t: TaskCardProps) {
@@ -36,9 +37,24 @@ export function TaskCard(t: TaskCardProps) {
         </p>
         {error && <p className="text-[13px] text-danger">{error}</p>}
         <div className="flex flex-wrap gap-1.5">
+          {t.canLine && (
+            <button
+              type="button"
+              className="btn-primary"
+              disabled={pending}
+              onClick={() =>
+                start(async () => {
+                  const res = await sendLine(t.id);
+                  setError(res.error ?? null);
+                })
+              }
+            >
+              {pending ? "送信中…" : "LINEで送る"}
+            </button>
+          )}
           {t.smsHref && (
             // SMS アプリを開くと同時に送信済みにする(送らなかった場合は履歴から戻せる)
-            <a href={t.smsHref} className="btn-primary" onClick={() => start(() => markSent(t.id, "sms"))}>
+            <a href={t.smsHref} className={t.canLine ? "btn-secondary" : "btn-primary"} onClick={() => start(() => markSent(t.id, "sms"))}>
               SMSで送る
             </a>
           )}

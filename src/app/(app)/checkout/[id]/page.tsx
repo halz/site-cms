@@ -4,6 +4,7 @@ import { PageHeader } from "@/components/page-header";
 import { getPromoRules } from "@/lib/data/promotions";
 import { getReservation } from "@/lib/data/reservations";
 import { formatDateJa, minToHm } from "@/lib/domain/time";
+import { isInactiveStatus } from "@/lib/labels";
 import { CheckoutForm } from "./checkout-form";
 
 export const metadata: Metadata = { title: "会計" };
@@ -12,7 +13,7 @@ export default async function CheckoutPage({ params }: PageProps<"/checkout/[id]
   const { id } = await params;
   const r = await getReservation(Number(id));
   if (!r) notFound();
-  if (r.sale || r.status === "cancelled" || r.status === "no_show") redirect(`/reservations/${r.id}`);
+  if (r.sale || isInactiveStatus(r.status) || r.status === "requested") redirect(`/reservations/${r.id}`);
   const rules = await getPromoRules();
 
   return (

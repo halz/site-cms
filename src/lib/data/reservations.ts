@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, eq, gte, inArray, lt, ne, or } from "drizzle-orm";
+import { and, asc, eq, gte, inArray, lt, notInArray, or } from "drizzle-orm";
 import { db } from "@/db/client";
 import { reservations } from "@/db/schema";
 
@@ -14,7 +14,7 @@ export type DayReservation = Awaited<ReturnType<typeof getReservationsForDate>>[
 
 export async function getReservationsInRange(from: string, to: string) {
   return db.query.reservations.findMany({
-    where: (r, { and, gte, lte }) => and(gte(r.date, from), lte(r.date, to), ne(r.status, "cancelled")),
+    where: (r, { and, gte, lte }) => and(gte(r.date, from), lte(r.date, to), notInArray(r.status, ["cancelled", "declined"])),
     columns: { id: true, date: true, status: true },
   });
 }
@@ -26,17 +26,9 @@ export async function getReservation(id: number) {
   });
 }
 
-/** 同じ日の有効な予約(キャンセル・無断以外) */
-export async function getActiveSlots(date: string) {
-  return db
-    .select({ id: reservations.id, startMin: reservations.startMin, endMin: reservations.endMin })
-    .from(reservations)
-    .where(and(eq(reservations.date, date), inArray(reservations.status, ["booked", "in_service", "done"])));
-}
-
 export async function getUpcomingForCustomer(customerId: number, today: string) {
   return db.query.reservations.findMany({
-    where: and(eq(reservations.customerId, customerId), gte(reservations.date, today), eq(reservations.status, "booked")),
+    where: and(eq(reservations.customerId, customerId), gte(reservations.date, today), inArray(reservations.status, ["requested", "booked"])),
     orderBy: [asc(reservations.date), asc(reservations.startMin)],
     with: { menus: true },
   });
@@ -99,7 +91,7 @@ export async function countAwaitingCheckout(today: string) {
 /** 検索メニュー用: 期間内の予約(予約中・施術中) */
 export async function getUpcomingReservations(from: string, to: string) {
   const list = await db.query.reservations.findMany({
-    where: (r, { and, gte, lte }) => and(gte(r.date, from), lte(r.date, to), inArray(r.status, ["booked", "in_service"])),
+    where: (r, { and, gte, lte }) => and(gte(r.date, from), lte(r.date, to), inArray(r.status, ["requested", "booked", "in_service"])),
     orderBy: [asc(reservations.date), asc(reservations.startMin)],
     with: { customer: { columns: { name: true } }, menus: { columns: { name: true } } },
   });

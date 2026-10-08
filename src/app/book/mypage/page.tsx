@@ -1,0 +1,132 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { redirect } from "next/navigation";
+import { and, desc, eq } from "drizzle-orm";
+import { db } from "@/db/client";
+import { reservations } from "@/db/schema";
+import { menuLabel } from "@/lib/data/reservations";
+import { canCancel } from "@/lib/domain/booking";
+import { formatDateJa, jstDate, jstMinutes, minToHm } from "@/lib/domain/time";
+import { statusStyle } from "@/lib/labels";
+import { getMember } from "@/lib/member";
+import { getBookingSettings } from "@/lib/settings";
+import { logoutMember } from "../actions";
+import { CancelButton } from "./cancel-button";
+
+export const metadata: Metadata = { title: "マイページ" };
+
+// お客様に見せる状態名(管理画面の呼び方とは少し変える)
+const LABELS: Record<string, string> = {
+  requested: "承認待ち",
+  booked: "予約確定",
+  in_service: "ご来店中",
+  done: "ご来店済み",
+  cancelled: "キャンセル",
+  no_show: "キャンセル",
+  declined: "お受けできませんでした",
+};
+
+export default async function MyPage({ searchParams }: PageProps<"/book/mypage">) {
+  const sp = await searchParams;
+  const member = await getMember();
+  if (!member) redirect("/book/login?next=/book/mypage");
+  const [list, b] = await Promise.all([
+    db.query.reservations.findMany({
+      where: and(eq(reservations.customerId, member.id)),
+      orderBy: [desc(reservations.date), desc(reservations.startMin)],
+      with: { menus: true },
+      limit: 40,
+    }),
+    getBookingSettings(),
+  ]);
+  const today = jstDate();
+  const nowMin = jstMinutes();
+  const upcoming = list.filter((r) => r.date >= today && (r.status === "requested" || r.status === "booked")).reverse();
+  const history = list.filter((r) => !upcoming.includes(r));
+  const sent = Number(sp.sent);
+
+  return (
+    <div className="space-y-6">
+      <div className="flex items-center gap-3">
+        {member.linePictureUrl ? (
+          // eslint-disable-next-line @next/next/no-img-element -- LINE のプロフィール画像(外部 URL)
+          <img src={member.linePictureUrl} alt="" className="size-12 rounded-full object-cover" />
+        ) : (
+          <span className="size-12 rounded-full bg-muted" />
+        )}
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-[17px] font-semibold">{member.name} 様</p>
+          <Link href="/book/mypage/profile" className="text-[13px] text-accent underline">
+            お客様情報を変更
+          </Link>
+        </div>
+      </div>
+
+      {upcoming.some((r) => r.id === sent) && (
+        <p className="rounded-xl border border-primary bg-accent-soft px-4 py-3 text-[14px] leading-relaxed">
+          予約リクエストを送信しました。サロンで確認後に確定します。確定するとこのページの表示が「予約確定」に変わり、公式 LINE を友だち追加している方には LINE でもお知らせします。
+        </p>
+      )}
+
+      <section>
+        <div className="mb-2 flex items-center justify-between">
+          <h2 className="section-title mb-0">これからのご予約</h2>
+          <Link href="/book" className="btn-primary">
+            新しく予約する
+          </Link>
+        </div>
+        {upcoming.length === 0 ? (
+          <p className="card text-center text-[14px] text-soft">ご予約はありません</p>
+        ) : (
+          <ul className="space-y-2">
+            {upcoming.map((r) => {
+              const cancellable = r.status === "requested" || canCancel(r.date, r.startMin, today, nowMin, b.cancelHours * 60);
+              return (
+                <li key={r.id} className="card space-y-2">
+                  <div className="flex items-center gap-2">
+                    <span className="text-[16px] font-semibold tabular-nums">
+                      {formatDateJa(r.date)} {minToHm(r.startMin)}〜
+                    </span>
+                    <span className="chip ml-auto border" style={statusStyle(r.status)}>
+                      {LABELS[r.status]}
+                    </span>
+                  </div>
+                  <p className="text-[14px] text-soft">{menuLabel(r.menus)}</p>
+                  <div className="flex items-center justify-end">
+                    {cancellable ? (
+                      <CancelButton id={r.id} label={r.status === "requested" ? "リクエストを取り下げ" : "予約をキャンセル"} />
+                    ) : (
+                      <span className="text-[12px] text-subtle">キャンセル・変更はお電話でお願いします</span>
+                    )}
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </section>
+
+      {history.length > 0 && (
+        <section>
+          <h2 className="section-title">これまで</h2>
+          <ul className="list">
+            {history.map((r) => (
+              <li key={r.id} className="px-4 py-3">
+                <div className="flex items-center gap-2 text-[14px]">
+                  <span className="tabular-nums">{formatDateJa(r.date)}</span>
+                  <span className="min-w-0 flex-1 truncate text-soft">{menuLabel(r.menus)}</span>
+                  <span className="shrink-0 text-[12px] text-subtle">{LABELS[r.status]}</span>
+                </div>
+                {r.status === "declined" && r.statusNote && <p className="mt-1 text-[13px] text-soft">サロンより: {r.statusNote}</p>}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      <form action={logoutMember} className="text-center">
+        <button className="btn-ghost">ログアウト</button>
+      </form>
+    </div>
+  );
+}
