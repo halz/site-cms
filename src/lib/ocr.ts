@@ -25,7 +25,7 @@ export const SlipSchema = z.object({
 });
 export type SlipOcr = z.infer<typeof SlipSchema>;
 
-const MODEL = "claude-opus-5-5";
+const MODEL = "claude-sonnet-5-5"; // 伝票の読み取りは速さとコスト重視で Sonnet の最新版
 
 export function isOcrEnabled() {
   return Boolean(process.env.ANTHROPIC_API_KEY);
