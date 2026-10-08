@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import type { ReservationStatus } from "@/db/schema";
 import { freeRanges, layoutLanes, peakConcurrency } from "@/lib/domain/schedule";
 import { jstDate, jstMinutes, minToHm } from "@/lib/domain/time";
-import { STATUS_LABELS, STATUS_TONES, statusStyle } from "@/lib/labels";
+import { isInactiveStatus, STATUS_LABELS, STATUS_TONES, statusStyle } from "@/lib/labels";
 
 export type TimelineItem = {
   id: number;
@@ -49,7 +49,7 @@ export function DayTimeline({ date, items, openMin, closeMin, slotStepMin, prevH
     return () => clearInterval(id);
   }, []);
 
-  const active = items.filter((i) => i.status !== "cancelled" && i.status !== "no_show");
+  const active = items.filter((i) => !isInactiveStatus(i.status));
   const cancelledCount = items.length - active.length;
 
   const start = Math.floor(Math.min(openMin, ...active.map((i) => i.startMin)) / 60) * 60;
@@ -133,7 +133,7 @@ export function DayTimeline({ date, items, openMin, closeMin, slotStepMin, prevH
               <Link
                 key={r.id}
                 href={`/reservations/${r.id}`}
-                className={`absolute overflow-hidden rounded-md border border-l-[3px] px-2 ${oneLine ? "py-0" : "py-1"} text-left ${over ? "ring-2 ring-danger" : ""}`}
+                className={`absolute overflow-hidden rounded-md border border-l-[3px] px-2 ${oneLine ? "py-0" : "py-1"} text-left ${over ? "ring-2 ring-danger" : ""} ${r.status === "requested" ? "border-dashed" : ""}`}
                 style={{
                   ...statusStyle(r.status),
                   borderLeftColor: `var(--tag-${STATUS_TONES[r.status]}-text)`,

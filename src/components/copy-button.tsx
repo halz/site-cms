@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 
-export function CopyButton({ text, className = "btn-secondary" }: { text: string; className?: string }) {
+export function CopyButton({ text, className = "btn-secondary", label = "文面をコピー" }: { text: string; className?: string; label?: string }) {
   const [copied, setCopied] = useState(false);
   return (
     <button
@@ -14,7 +14,7 @@ export function CopyButton({ text, className = "btn-secondary" }: { text: string
         setTimeout(() => setCopied(false), 1500);
       }}
     >
-      {copied ? "コピーしました" : "文面をコピー"}
+      {copied ? "コピーしました" : label}
     </button>
   );
 }

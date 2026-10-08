@@ -1,11 +1,13 @@
 import type { ItemKind, ReservationChannel, ReservationStatus } from "@/db/schema";
 
 export const STATUS_LABELS: Record<ReservationStatus, string> = {
+  requested: "承認待ち",
   booked: "予約",
   in_service: "施術中",
   done: "会計済",
   cancelled: "キャンセル",
   no_show: "無断キャンセル",
+  declined: "お断り",
 };
 
 export type TagTone = "blue" | "purple" | "green" | "red" | "orange" | "amber" | "teal" | "yellow" | "neutral";
@@ -20,12 +22,17 @@ export function tagStyle(tone: TagTone): React.CSSProperties {
 }
 
 export const STATUS_TONES: Record<ReservationStatus, TagTone> = {
+  requested: "orange",
   booked: "blue",
   in_service: "amber",
   done: "green",
   cancelled: "neutral",
   no_show: "red",
+  declined: "neutral",
 };
+
+/** 枠を使っていない(キャンセル・無断・お断り) */
+export const isInactiveStatus = (s: ReservationStatus) => s === "cancelled" || s === "no_show" || s === "declined";
 
 export function statusStyle(status: ReservationStatus): React.CSSProperties {
   return tagStyle(STATUS_TONES[status]);

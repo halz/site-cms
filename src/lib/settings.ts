@@ -74,3 +74,43 @@ export async function saveLoginGuard(value: GuardState): Promise<void> {
     .values({ key: LOGIN_GUARD_KEY, value })
     .onConflictDoUpdate({ target: settings.key, set: { value } });
 }
+
+// ---- Web 予約(お客様向け)と LINE ログイン ----
+// LINE の値は環境変数ではなく DB(設定画面)に保存する(オーナーの要望)
+
+export type BookingSettings = {
+  enabled: boolean; // Web 予約を受け付ける
+  leadHours: number; // 何時間前まで受け付けるか
+  horizonDays: number; // 何日先まで受け付けるか
+  cancelHours: number; // お客様がキャンセルできるのは何時間前まで
+  intro: string; // 予約ページの冒頭の案内
+  policy: string; // 注意事項・キャンセルポリシー(送信前に同意してもらう)
+  lineChannelId: string | null; // LINE ログインのチャネル ID
+  lineChannelSecret: string | null;
+};
+
+export const DEFAULT_BOOKING: BookingSettings = {
+  enabled: false,
+  leadHours: 3,
+  horizonDays: 60,
+  cancelHours: 24,
+  intro: "ご希望のメニューと日時を選んで、予約リクエストをお送りください。サロンで確認後、予約が確定します。",
+  policy:
+    "・ご予約はサロンが確認した時点で確定となります。\n・遅れる場合やご変更はお早めにご連絡ください。\n・当日のキャンセル・無断キャンセルはご遠慮ください。",
+  lineChannelId: null,
+  lineChannelSecret: null,
+};
+
+const BOOKING_KEY = "booking";
+
+export async function getBookingSettings(): Promise<BookingSettings> {
+  const row = await db.query.settings.findFirst({ where: eq(settings.key, BOOKING_KEY) });
+  return { ...DEFAULT_BOOKING, ...((row?.value ?? {}) as Partial<BookingSettings>) };
+}
+
+export async function saveBookingSettings(value: BookingSettings): Promise<void> {
+  await db
+    .insert(settings)
+    .values({ key: BOOKING_KEY, value })
+    .onConflictDoUpdate({ target: settings.key, set: { value } });
+}

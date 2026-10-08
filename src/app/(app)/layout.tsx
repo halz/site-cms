@@ -4,6 +4,7 @@ import { CommandMenu } from "@/components/shell/command-menu";
 import type { NotificationItem } from "@/components/shell/notifications";
 import { Sidebar } from "@/components/shell/sidebar";
 import { listCustomersForPicker } from "@/lib/data/customers";
+import { countRequested } from "@/lib/data/booking";
 import { countLowStock } from "@/lib/data/inventory";
 import { countPendingByKind, MESSAGE_KIND_LABELS } from "@/lib/data/messages";
 import { getUnclosedDays } from "@/lib/data/reports";
@@ -15,7 +16,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
   // DB の最新状態を毎回表示する(ビルド時に静的生成させない)
   await connection();
   const today = jstDate();
-  const [s, pending, awaiting, unclosed, customers, upcoming, lowStock] = await Promise.all([
+  const [s, pending, awaiting, unclosed, customers, upcoming, lowStock, requested] = await Promise.all([
     getSettings(),
     countPendingByKind(today),
     countAwaitingCheckout(today),
@@ -23,11 +24,24 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
     listCustomersForPicker(),
     getUpcomingReservations(today, addDays(today, 7)),
     countLowStock(),
+    countRequested(),
   ]);
   const pendingCount = Object.values(pending).reduce((a, n) => a + (n ?? 0), 0);
-  const badges = { messages: pendingCount, checkout: awaiting, lowStock };
+  const badges = { messages: pendingCount, checkout: awaiting, lowStock, requests: requested };
 
   const notifications: NotificationItem[] = [
+    ...(requested
+      ? [
+          {
+            key: "request",
+            kind: "request" as const,
+            title: "Web 予約のリクエスト",
+            detail: "承認するとお客様の予約が確定します",
+            href: "/reservations#requests",
+            count: requested,
+          },
+        ]
+      : []),
     ...(Object.keys(MESSAGE_KIND_LABELS) as (keyof typeof MESSAGE_KIND_LABELS)[])
       .filter((k) => pending[k])
       .map((k) => ({

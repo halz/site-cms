@@ -54,6 +54,10 @@ const MenuInput = z.object({
   price: z.coerce.number().int().min(0, "料金を入力してください"),
   durationMin: z.coerce.number().int().min(5, "所要時間は5分以上にしてください"),
   cycleDays: z.preprocess((v) => (v === "" || v == null ? null : v), z.coerce.number().int().min(1).nullable()),
+  processStartMin: z.preprocess((v) => (v === "" || v == null ? null : v), z.coerce.number().int().min(0).nullable()),
+  processMin: z.preprocess((v) => (v === "" || v == null ? null : v), z.coerce.number().int().min(5, "放置時間は5分以上にしてください").nullable()),
+  bookable: z.preprocess((v) => v === "on", z.boolean()),
+  description: z.preprocess((v) => (typeof v === "string" && v.trim() ? v.trim() : null), z.string().max(300).nullable()),
   sortOrder: z.coerce.number().int().default(0),
 });
 
@@ -61,6 +65,11 @@ export async function saveMenu(id: number | null, _: SettingsState, fd: FormData
   await requireAuth();
   const parsed = MenuInput.safeParse(Object.fromEntries(fd.entries()));
   if (!parsed.success) return { error: parsed.error.issues[0].message };
+  const d = parsed.data;
+  // 放置時間は「開始から何分後」と「何分間」の両方がそろった時だけ使う
+  if ((d.processStartMin == null) !== (d.processMin == null)) return { error: "放置時間は「開始から何分後」と「何分間」の両方を入力してください" };
+  if (d.processStartMin != null && d.processStartMin + d.processMin! > d.durationMin)
+    return { error: "放置時間が所要時間を超えています" };
   if (id) await db.update(menus).set(parsed.data).where(eq(menus.id, id));
   else await db.insert(menus).values(parsed.data);
   revalidatePath("/settings/menus");

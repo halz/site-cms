@@ -5,7 +5,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { db } from "@/db/client";
-import { customers } from "@/db/schema";
+import { customers, kartes, messageTasks, reservations, sales } from "@/db/schema";
 import { requireAuth } from "@/lib/auth";
 import { isValidDate } from "@/lib/domain/time";
 
@@ -50,4 +50,42 @@ export async function saveCustomer(id: number | null, _: CustomerFormState, fd: 
   revalidatePath("/customers");
   revalidatePath(`/customers/${customerId}`);
   redirect(`/customers/${customerId}`);
+}
+
+/**
+ * LINE ログインで新しく登録された顧客を、以前から登録していた同じ方(intoId)にまとめる。
+ * 予約・カルテ・会計・連絡はすべて intoId に移し、LINE のつながりも移す。顧客情報は空欄だけ補う
+ */
+export async function mergeCustomer(fromId: number, fd: FormData) {
+  await requireAuth();
+  const intoId = Number(fd.get("intoId"));
+  if (!intoId || intoId === fromId) return;
+  const [from, into] = await Promise.all([
+    db.query.customers.findFirst({ where: eq(customers.id, fromId) }),
+    db.query.customers.findFirst({ where: eq(customers.id, intoId) }),
+  ]);
+  if (!from || !into || (from.lineUserId && into.lineUserId)) return;
+  await db.transaction(async (tx) => {
+    await tx.update(reservations).set({ customerId: intoId }).where(eq(reservations.customerId, fromId));
+    await tx.update(kartes).set({ customerId: intoId }).where(eq(kartes.customerId, fromId));
+    await tx.update(sales).set({ customerId: intoId }).where(eq(sales.customerId, fromId));
+    await tx.update(messageTasks).set({ customerId: intoId }).where(eq(messageTasks.customerId, fromId));
+    // unique 制約があるので、先に元の顧客から LINE を外す
+    await tx.update(customers).set({ lineUserId: null }).where(eq(customers.id, fromId));
+    await tx
+      .update(customers)
+      .set({
+        lineUserId: into.lineUserId ?? from.lineUserId,
+        lineName: into.lineName ?? from.lineName,
+        linePictureUrl: into.linePictureUrl ?? from.linePictureUrl,
+        kana: into.kana ?? from.kana,
+        phone: into.phone ?? from.phone,
+        email: into.email ?? from.email,
+        birthday: into.birthday ?? from.birthday,
+      })
+      .where(eq(customers.id, intoId));
+    await tx.delete(customers).where(eq(customers.id, fromId));
+  });
+  revalidatePath("/", "layout");
+  redirect(`/customers/${intoId}`);
 }

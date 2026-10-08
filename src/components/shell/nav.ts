@@ -14,7 +14,7 @@ import {
   UsersIcon,
 } from "@/components/icons";
 
-export type BadgeKey = "messages" | "checkout" | "lowStock";
+export type BadgeKey = "messages" | "checkout" | "lowStock" | "requests";
 export type NavItem = {
   href: string;
   label: string;
@@ -29,7 +29,7 @@ export const NAV: NavGroup[] = [
     title: "今日の業務",
     items: [
       { href: "/", label: "ダッシュボード", Icon: HomeIcon, exact: true },
-      { href: "/reservations", label: "予約", Icon: CalendarIcon },
+      { href: "/reservations", label: "予約", Icon: CalendarIcon, badge: "requests" },
       { href: "/checkout", label: "会計待ち", Icon: ReceiptIcon, badge: "checkout" },
     ],
   },

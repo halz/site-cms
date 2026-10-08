@@ -12,7 +12,8 @@ import {
   menuLabel,
   toTimelineItems,
 } from "@/lib/data/reservations";
-import { addDays, isValidDate, jstDate, minToHm, weekday, weekdayJa } from "@/lib/domain/time";
+import { listRequested } from "@/lib/data/booking";
+import { addDays, formatDateJa, isValidDate, jstDate, minToHm, weekday, weekdayJa } from "@/lib/domain/time";
 import { CHANNEL_LABELS, STATUS_LABELS, statusStyle } from "@/lib/labels";
 import { getSettings } from "@/lib/settings";
 
@@ -27,10 +28,11 @@ export default async function ReservationsPage({ searchParams }: PageProps<"/res
   const weekStart = addDays(date, -((weekday(date) + 6) % 7));
   const weekDays = Array.from({ length: 7 }, (_, i) => addDays(weekStart, i));
 
-  const [s, list, weekRes] = await Promise.all([
+  const [s, list, weekRes, requests] = await Promise.all([
     getSettings(),
     getReservationsForDate(date),
     getReservationsInRange(weekStart, addDays(weekStart, 6)),
+    listRequested(),
   ]);
   const firstVisit = await findFirstVisitCustomerIds([...new Set(list.map((r) => r.customerId))], date);
   const countByDate = new Map<string, number>();
@@ -48,6 +50,30 @@ export default async function ReservationsPage({ searchParams }: PageProps<"/res
       >
         <DateNav date={date} today={today} basePath="/reservations" />
       </Toolbar>
+
+      {requests.length > 0 && (
+        <section id="requests" className="mb-5 scroll-mt-20">
+          <h2 className="section-title">承認待ちの Web 予約 {requests.length}件</h2>
+          <ul className="list">
+            {requests.map((r) => (
+              <li key={r.id}>
+                <Link href={`/reservations/${r.id}`} className="flex items-center gap-3 px-4 py-3 transition-colors hover:bg-hover">
+                  <span className="w-24 shrink-0 text-[13px] font-medium tabular-nums">
+                    {formatDateJa(r.date)} {minToHm(r.startMin)}
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-[14px] leading-tight">{r.customer.name} 様</span>
+                    <span className="mt-1 block truncate text-[12px] leading-tight text-subtle">{menuLabel(r.menus)}</span>
+                  </span>
+                  <span className="chip border" style={statusStyle(r.status)}>
+                    {STATUS_LABELS[r.status]}
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       {/* 週の下線タブ */}
       <nav className="mb-5 grid grid-cols-7 border-b border-border">

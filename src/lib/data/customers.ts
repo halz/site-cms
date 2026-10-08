@@ -30,7 +30,7 @@ export async function searchCustomers(q: string, today: string) {
       nextDate: sql<string | null>`min(${reservations.date})`.as("next_date"),
     })
     .from(reservations)
-    .where(and(gte(reservations.date, today), inArray(reservations.status, ["booked", "in_service"])))
+    .where(and(gte(reservations.date, today), inArray(reservations.status, ["requested", "booked", "in_service"])))
     .groupBy(reservations.customerId)
     .as("next");
 
@@ -68,7 +68,7 @@ export type CustomerRow = Awaited<ReturnType<typeof searchCustomers>>[number];
 
 export async function listCustomersForPicker() {
   return db
-    .select({ id: customers.id, name: customers.name, kana: customers.kana, phone: customers.phone })
+    .select({ id: customers.id, name: customers.name, kana: customers.kana, phone: customers.phone, lineUserId: customers.lineUserId })
     .from(customers)
     .orderBy(asc(customers.kana), asc(customers.name));
 }

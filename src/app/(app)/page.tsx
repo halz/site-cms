@@ -16,7 +16,7 @@ import {
 import { applyPromotions } from "@/lib/domain/promotions";
 import { yen } from "@/lib/domain/report";
 import { addDays, formatDateJa, isValidDate, jstDate, jstMinutes, minToHm, weekday } from "@/lib/domain/time";
-import { STATUS_LABELS, statusStyle } from "@/lib/labels";
+import { isInactiveStatus, STATUS_LABELS, statusStyle } from "@/lib/labels";
 import { getSettings } from "@/lib/settings";
 
 export default async function DashboardPage({ searchParams }: PageProps<"/">) {
@@ -38,7 +38,7 @@ export default async function DashboardPage({ searchParams }: PageProps<"/">) {
   const firstVisit = await findFirstVisitCustomerIds([...new Set(list.map((r) => r.customerId))], date);
   const items = toTimelineItems(list, firstVisit);
 
-  const active = list.filter((r) => r.status !== "cancelled" && r.status !== "no_show");
+  const active = list.filter((r) => !isInactiveStatus(r.status));
   const done = active.filter((r) => r.status === "done");
   const salesTotal = done.reduce((a, r) => a + (r.sale?.total ?? 0), 0);
   // 見込み: 未会計の予約のメニュー料金(セット割を反映)

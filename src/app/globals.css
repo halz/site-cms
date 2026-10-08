@@ -267,6 +267,10 @@
   @apply mb-1.5 block text-[12px] leading-tight text-soft;
 }
 
+@utility banner-warning {
+  @apply rounded-lg border px-3 py-2 text-[13px] leading-relaxed text-[var(--tag-amber-text)] bg-[var(--tag-amber-bg)] border-[var(--tag-amber-border)];
+}
+
 /* ---------- ボタン(すべてピル型) ---------- */
 @utility btn {
   @apply inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-full px-3.5 text-[13px] leading-none font-medium whitespace-nowrap transition-[background-color,color,box-shadow] duration-150 ease-out-3 select-none disabled:pointer-events-none disabled:opacity-50 sm:h-[30px] sm:px-3 sm:text-[12px];

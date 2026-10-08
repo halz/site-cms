@@ -1,6 +1,6 @@
 "use server";
 
-import { eq, inArray } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
@@ -8,8 +8,9 @@ import { db } from "@/db/client";
 import { customers, kartes, menus, messageTasks, RESERVATION_CHANNELS, reservationMenus, reservations, sales } from "@/db/schema";
 import { requireAuth } from "@/lib/auth";
 import { discardPendingReminder } from "@/lib/data/messages";
-import { getActiveSlots } from "@/lib/data/reservations";
-import { findConflicts, peakConcurrency } from "@/lib/domain/schedule";
+import { getBlocks, getScheduledVisits } from "@/lib/data/booking";
+import { checkSlot, handsBusy } from "@/lib/domain/booking";
+import { findConflicts } from "@/lib/domain/schedule";
 import { hmToMin, isValidDate, minToHm } from "@/lib/domain/time";
 import { getSettings } from "@/lib/settings";
 
@@ -48,24 +49,30 @@ export async function saveReservation(_: FormState, fd: FormData): Promise<FormS
   const endMin = startMin + input.durationMin;
   if (endMin > 24 * 60) return { error: "終了時刻が日付をまたいでいます" };
 
+  const selected = (await db.select().from(menus).where(inArray(menus.id, menuIds))).sort(
+    (a, b) => a.sortOrder - b.sortOrder || a.id - b.id,
+  );
+
   if (!input.allowOverlap) {
-    // 放置時間中などの並行作業を考慮し、同時 maxParallel 名までは自動で許可する
-    const { maxParallel } = await getSettings();
-    const slots = await getActiveSlots(input.date);
-    const candidate = { startMin, endMin };
-    if (peakConcurrency(slots, candidate, input.id) > maxParallel) {
-      const times = findConflicts(slots, candidate, input.id)
+    // 手が埋まる時間の重なり(放置時間は除く)と、同時 maxParallel 名までの席数を確認する
+    const [{ maxParallel }, visits, blocks] = await Promise.all([getSettings(), getScheduledVisits(input.date), getBlocks(input.date)]);
+    const candidate = { startMin, endMin, busy: handsBusy(startMin, endMin, selected) };
+    const reason = checkSlot(candidate, visits, { maxParallel, openMin: 0, closeMin: 24 * 60, blocks, excludeId: input.id });
+    if (reason) {
+      const times = findConflicts(visits, candidate, input.id)
         .sort((a, b) => a.startMin - b.startMin)
         .map((c) => `${minToHm(c.startMin)}–${minToHm(c.endMin)}`)
         .join("、");
-      return {
-        conflict: true,
-        error: `この時間帯はすでに${maxParallel}名が重なっています（${times}）。それでも入れる場合は「上限を超えて登録」にチェックしてください。`,
-      };
+      const why = {
+        hands: `施術の手が空いていない時間と重なります（${times}。放置時間以外）`,
+        seats: `この時間帯はすでに${maxParallel}名が重なっています（${times}）`,
+        blocked: "予約不可にしている時間帯と重なります",
+        hours: "営業時間外です",
+      }[reason];
+      return { conflict: true, error: `${why}。それでも入れる場合は「上限を超えて登録」にチェックしてください。` };
     }
   }
 
-  const selected = await db.select().from(menus).where(inArray(menus.id, menuIds));
 
   const id = await db.transaction(async (tx) => {
     let customerId = input.customerId;
@@ -100,6 +107,8 @@ export async function saveReservation(_: FormState, fd: FormData): Promise<FormS
         category: m.category,
         price: m.price,
         durationMin: m.durationMin,
+        processStartMin: m.processStartMin,
+        processMin: m.processMin,
       })),
     );
     return reservationId;
@@ -112,10 +121,12 @@ export async function saveReservation(_: FormState, fd: FormData): Promise<FormS
 }
 
 const TRANSITIONS: Record<string, string[]> = {
+  requested: ["booked"],
   booked: ["in_service", "cancelled", "no_show"],
   in_service: ["booked"],
   cancelled: ["booked"],
   no_show: ["booked"],
+  declined: ["booked"],
   done: [],
 };
 
@@ -123,8 +134,22 @@ export async function setReservationStatus(id: number, status: "booked" | "in_se
   await requireAuth();
   const r = await db.query.reservations.findFirst({ where: eq(reservations.id, id) });
   if (!r || !TRANSITIONS[r.status]?.includes(status)) return;
-  await db.update(reservations).set({ status }).where(eq(reservations.id, id));
+  await db
+    .update(reservations)
+    .set({ status, ...(status === "booked" ? { statusNote: null } : {}) })
+    .where(eq(reservations.id, id));
   if (status === "cancelled" || status === "no_show") await discardPendingReminder(id);
+  revalidatePath("/", "layout");
+}
+
+/** Web 予約のリクエストをお断りする(理由はお客様のマイページに表示) */
+export async function declineRequest(id: number, fd: FormData) {
+  await requireAuth();
+  const reason = String(fd.get("reason") ?? "").trim().slice(0, 300);
+  await db
+    .update(reservations)
+    .set({ status: "declined", statusNote: reason || null })
+    .where(and(eq(reservations.id, id), eq(reservations.status, "requested")));
   revalidatePath("/", "layout");
 }
 

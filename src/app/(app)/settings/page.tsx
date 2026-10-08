@@ -1,7 +1,7 @@
 import { connection } from "next/server";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ChevronRight, ScissorsIcon, TagIcon } from "@/components/icons";
+import { CalendarIcon, ChevronRight, ScissorsIcon, TagIcon } from "@/components/icons";
 import { PageHeader } from "@/components/page-header";
 import { getSettings } from "@/lib/settings";
 import { SettingsForm } from "./settings-form";
@@ -20,6 +20,13 @@ export default async function SettingsPage() {
           <Link href="/settings/menus" className="flex h-12 items-center gap-3 px-4 text-[14px] transition-colors hover:bg-hover">
             <ScissorsIcon className="size-3.5 text-subtle" />
             <span className="flex-1">メニュー・料金・所要時間</span>
+            <ChevronRight className="size-3 text-subtle" />
+          </Link>
+        </li>
+        <li>
+          <Link href="/settings/booking" className="flex h-12 items-center gap-3 px-4 text-[14px] transition-colors hover:bg-hover">
+            <CalendarIcon className="size-3.5 text-subtle" />
+            <span className="flex-1">Web 予約・LINE ログイン・予約不可の時間</span>
             <ChevronRight className="size-3 text-subtle" />
           </Link>
         </li>
