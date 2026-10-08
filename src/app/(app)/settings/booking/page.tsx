@@ -8,9 +8,10 @@ import { PageHeader } from "@/components/page-header";
 import { Section } from "@/components/ui";
 import { listBlocks } from "@/lib/data/booking";
 import { formatDateJa, jstDate, minToHm } from "@/lib/domain/time";
+import { fetchQuota } from "@/lib/notify/line";
 import { getBookingSettings, getSettings } from "@/lib/settings";
 import { deleteScheduleBlock } from "./actions";
-import { BlockForm, LineLoginForm, RulesForm } from "./booking-forms";
+import { BlockForm, LineLoginForm, MessagingForm, RulesForm } from "./booking-forms";
 
 export const metadata: Metadata = { title: "Web 予約" };
 
@@ -27,11 +28,12 @@ export default async function BookingSettingsPage() {
   const bookUrl = `${origin}/book`;
   const callbackUrl = `${origin}/api/auth/line/callback`;
   const lineReady = Boolean(b.lineChannelId && b.lineChannelSecret);
-  const { lineChannelId, lineChannelSecret, ...rules } = b;
+  const { lineChannelId, lineChannelSecret, messagingToken, ...rules } = b;
+  const quota = messagingToken ? await fetchQuota(messagingToken) : null;
 
   return (
     <div className="mx-auto max-w-3xl space-y-6">
-      <PageHeader title="Web 予約・LINE ログイン" back="/settings" />
+      <PageHeader title="Web 予約・LINE" back="/settings" />
 
       <Section title="お客様向け予約ページ">
         <div className="card space-y-3">
@@ -84,6 +86,38 @@ export default async function BookingSettingsPage() {
             <li>（おすすめ）「チャネル基本設定」の <b>リンクされた LINE 公式アカウント</b> に自店のアカウントを選ぶと、ログイン時に友だち追加も案内されます</li>
           </ol>
           <LineLoginForm channelId={lineChannelId} secret={masked(lineChannelSecret)} />
+        </div>
+      </Section>
+
+      <Section title="公式 LINE からの送信">
+        <div id="messaging" className="card scroll-mt-20 space-y-3">
+          <p className="text-[13px] leading-relaxed text-soft">
+            LINE ログインしたお客様に、公式アカウントから <b>予約の確定・お断りのお知らせ（自動）</b>、<b>連絡（リマインド・お礼など。ボタンで送信）</b>、
+            <b>顧客詳細からの個別メッセージ</b> を送れます。受信やトークの管理はこれまでどおりエルメで行えます。
+          </p>
+          <ol className="list-decimal space-y-1 pl-5 text-[13px] leading-relaxed text-soft">
+            <li>
+              LINE Developers で、公式アカウントの <b>Messaging API チャネル</b> を開く（<b>上の LINE ログインと同じプロバイダー</b>
+              にあること。違うとお客様の ID が一致せず届きません）
+            </li>
+            <li>
+              「Messaging API設定」タブの一番下 <b>チャネルアクセストークン（長期）</b> をコピーして下に貼り付け。
+              <b className="text-danger">すでに値が表示されている場合は「再発行」を押さず、その値をコピー</b>してください（再発行するとエルメの連携が止まることがあります）
+            </li>
+            <li>LINE ログインのチャネルの「リンクされた LINE 公式アカウント」に同じアカウントを選ぶと、ログイン時に友だち追加が案内されます（友だちでないと届きません）</li>
+          </ol>
+          {quota && (
+            <p className="text-[13px]">
+              今月の送信数 <b className="tabular-nums">{quota.used}</b>
+              {quota.limit != null && (
+                <>
+                  {" "}
+                  / 上限 <span className="tabular-nums">{quota.limit}</span> 通（エルメからの配信も含む）
+                </>
+              )}
+            </p>
+          )}
+          <MessagingForm token={masked(messagingToken)} />
         </div>
       </Section>
 

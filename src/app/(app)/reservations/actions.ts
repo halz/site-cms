@@ -9,6 +9,7 @@ import { customers, kartes, menus, messageTasks, RESERVATION_CHANNELS, reservati
 import { requireAuth } from "@/lib/auth";
 import { discardPendingReminder } from "@/lib/data/messages";
 import { getBlocks, getScheduledVisits } from "@/lib/data/booking";
+import { notifyBookingResult } from "@/lib/data/booking-notice";
 import { checkSlot, handsBusy } from "@/lib/domain/booking";
 import { findConflicts } from "@/lib/domain/schedule";
 import { hmToMin, isValidDate, minToHm } from "@/lib/domain/time";
@@ -139,6 +140,8 @@ export async function setReservationStatus(id: number, status: "booked" | "in_se
     .set({ status, ...(status === "booked" ? { statusNote: null } : {}) })
     .where(eq(reservations.id, id));
   if (status === "cancelled" || status === "no_show") await discardPendingReminder(id);
+  // Web 予約を承認したら、LINE 連携済みのお客様に確定を知らせる
+  if (r.status === "requested" && status === "booked") await notifyBookingResult(id, "confirmed");
   revalidatePath("/", "layout");
 }
 
@@ -146,10 +149,12 @@ export async function setReservationStatus(id: number, status: "booked" | "in_se
 export async function declineRequest(id: number, fd: FormData) {
   await requireAuth();
   const reason = String(fd.get("reason") ?? "").trim().slice(0, 300);
-  await db
+  const updated = await db
     .update(reservations)
     .set({ status: "declined", statusNote: reason || null })
-    .where(and(eq(reservations.id, id), eq(reservations.status, "requested")));
+    .where(and(eq(reservations.id, id), eq(reservations.status, "requested")))
+    .returning({ id: reservations.id });
+  if (updated.length) await notifyBookingResult(id, "declined");
   revalidatePath("/", "layout");
 }
 

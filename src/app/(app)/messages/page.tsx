@@ -10,6 +10,7 @@ import {
   type PendingTask,
 } from "@/lib/data/messages";
 import { formatDateJa, jstDate, minToHm } from "@/lib/domain/time";
+import { isLineMessagingReady } from "@/lib/data/line-messages";
 import { getChannels } from "@/lib/notify";
 import { getSettings } from "@/lib/settings";
 import { reopenTask } from "./actions";
@@ -29,7 +30,12 @@ export default async function MessagesPage() {
   await connection();
   const today = jstDate();
   await generateMessageTasks(today);
-  const [pending, done, s] = await Promise.all([getPendingTasks(today), getRecentDoneTasks(), getSettings()]);
+  const [pending, done, s, lineReady] = await Promise.all([
+    getPendingTasks(today),
+    getRecentDoneTasks(),
+    getSettings(),
+    isLineMessagingReady(),
+  ]);
   const channels = getChannels();
   const sms = channels.find((c) => c.id === "sms")!;
   const email = channels.find((c) => c.id === "email")!;
@@ -75,6 +81,7 @@ export default async function MessagesPage() {
                     smsHref={sms.available(t.customer) ? sms.link!(t.customer, t.body, subject) : null}
                     mailHref={email.available(t.customer) ? email.link!(t.customer, t.body, subject) : null}
                     canAutoEmail={!!email.autoSend && email.available(t.customer)}
+                    canLine={lineReady && !!t.customer.lineUserId}
                   />
                 );
               })}
@@ -90,7 +97,7 @@ export default async function MessagesPage() {
                 <span className="min-w-0 flex-1 truncate">
                   {t.customer.name} 様 <span className="text-[12px] text-subtle">{MESSAGE_KIND_LABELS[t.kind]}</span>
                 </span>
-                {t.status === "sent" ? <Tag tone="green">送信済 {t.channel}</Tag> : <Tag>スキップ</Tag>}
+                {t.status === "sent" ? <Tag tone="green">送信済 {t.channel === "line" ? "LINE" : t.channel}</Tag> : <Tag>スキップ</Tag>}
                 <form action={reopenTask.bind(null, t.id)}>
                   <button className="btn-ghost h-7 px-2.5 sm:h-6">戻す</button>
                 </form>

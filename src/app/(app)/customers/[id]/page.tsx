@@ -5,22 +5,32 @@ import { CalendarIcon, ChatIcon, ChevronRight, PhoneIcon, PlusIcon, TagIcon } fr
 import { InfoRow, Monogram, Panel, PanelSection, Section, Stat, Tag } from "@/components/ui";
 import { Empty, PageHeader } from "@/components/page-header";
 import { getCustomer, getCustomerHistory, getCustomerStats, listCustomersForPicker } from "@/lib/data/customers";
+import { isLineMessagingReady, listLineMessages } from "@/lib/data/line-messages";
 import { menuLabel } from "@/lib/data/reservations";
 import { yen } from "@/lib/domain/report";
 import { diffDays, formatDateJa, isBirthdayMonthOf, jstDate, minToHm } from "@/lib/domain/time";
 import { STATUS_LABELS, statusStyle } from "@/lib/labels";
 import { mergeCustomer } from "../actions";
+import { LineMessageForm } from "./line-message";
 
 export const metadata: Metadata = { title: "顧客カルテ" };
+
+const LINE_KIND_LABELS = { confirmed: "予約確定のお知らせ", declined: "お断りのお知らせ", task: "連絡", custom: "メッセージ" } as const;
+const fmtSent = (iso: string) =>
+  new Intl.DateTimeFormat("ja-JP", { timeZone: "Asia/Tokyo", month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" }).format(
+    new Date(iso),
+  );
 
 export default async function CustomerPage({ params }: PageProps<"/customers/[id]">) {
   const { id } = await params;
   const customer = await getCustomer(Number(id));
   if (!customer) notFound();
-  const [stats, history, others] = await Promise.all([
+  const [stats, history, others, lineReady, lineLog] = await Promise.all([
     getCustomerStats(customer.id),
     getCustomerHistory(customer.id),
     customer.lineUserId ? listCustomersForPicker() : Promise.resolve([]),
+    isLineMessagingReady(),
+    customer.lineUserId ? listLineMessages(customer.id) : Promise.resolve([]),
   ]);
   // LINE ログインで登録された方が、以前から登録済みの方と同じ人かもしれない時のまとめ先候補(LINE 未連携の顧客)
   const lineIds = new Set(others.filter((o) => o.id !== customer.id && o.lineUserId).map((o) => o.id));
@@ -139,6 +149,28 @@ export default async function CustomerPage({ params }: PageProps<"/customers/[id
         </Panel>
 
         <div className="space-y-6">
+          {customer.lineUserId && (
+            <Section title="LINE メッセージ">
+              <div className="card space-y-3">
+                <LineMessageForm customerId={customer.id} ready={lineReady} />
+                {lineLog.length > 0 && (
+                  <ul className="space-y-2 border-t border-border pt-3">
+                    {lineLog.map((m) => (
+                      <li key={m.id} className="text-[13px]">
+                        <div className="flex items-center gap-2 text-[12px] text-subtle">
+                          <span className="tabular-nums">{fmtSent(m.createdAt)}</span>
+                          <span>{LINE_KIND_LABELS[m.kind]}</span>
+                          {m.status === "failed" && <span className="text-danger">送れませんでした: {m.error}</span>}
+                        </div>
+                        <p className="mt-0.5 line-clamp-3 whitespace-pre-wrap text-soft">{m.body}</p>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            </Section>
+          )}
+
           <Section title="今後の予約">
             {upcoming.length === 0 ? (
               <p className="rounded-xl border border-dashed border-border px-4 py-5 text-center text-[13px] text-subtle">予約はありません</p>

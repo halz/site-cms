@@ -5,8 +5,9 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { db } from "@/db/client";
-import { customers, kartes, messageTasks, reservations, sales } from "@/db/schema";
+import { customers, kartes, lineMessages, messageTasks, reservations, sales } from "@/db/schema";
 import { requireAuth } from "@/lib/auth";
+import { sendLineToCustomer } from "@/lib/data/line-messages";
 import { isValidDate } from "@/lib/domain/time";
 
 export type CustomerFormState = { error?: string } | null;
@@ -70,6 +71,7 @@ export async function mergeCustomer(fromId: number, fd: FormData) {
     await tx.update(kartes).set({ customerId: intoId }).where(eq(kartes.customerId, fromId));
     await tx.update(sales).set({ customerId: intoId }).where(eq(sales.customerId, fromId));
     await tx.update(messageTasks).set({ customerId: intoId }).where(eq(messageTasks.customerId, fromId));
+    await tx.update(lineMessages).set({ customerId: intoId }).where(eq(lineMessages.customerId, fromId));
     // unique 制約があるので、先に元の顧客から LINE を外す
     await tx.update(customers).set({ lineUserId: null }).where(eq(customers.id, fromId));
     await tx
@@ -88,4 +90,17 @@ export async function mergeCustomer(fromId: number, fd: FormData) {
   });
   revalidatePath("/", "layout");
   redirect(`/customers/${intoId}`);
+}
+
+export type LineSendState = { error?: string; ok?: boolean } | null;
+
+/** 顧客詳細から公式 LINE で個別メッセージを送る */
+export async function sendCustomLine(customerId: number, _: LineSendState, fd: FormData): Promise<LineSendState> {
+  await requireAuth();
+  const text = String(fd.get("text") ?? "").trim();
+  if (!text) return { error: "メッセージを入力してください" };
+  if (text.length > 5000) return { error: "メッセージは 5000 文字までです" };
+  const r = await sendLineToCustomer(customerId, text, { kind: "custom" });
+  revalidatePath(`/customers/${customerId}`);
+  return r.ok ? { ok: true } : { error: r.error };
 }

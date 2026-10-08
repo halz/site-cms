@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { db } from "@/db/client";
 import { messageTasks } from "@/db/schema";
 import { requireAuth } from "@/lib/auth";
+import { sendLineToCustomer } from "@/lib/data/line-messages";
 import { MESSAGE_KIND_LABELS } from "@/lib/data/messages";
 import { getChannels } from "@/lib/notify";
 import { getSettings } from "@/lib/settings";
@@ -46,5 +47,16 @@ export async function sendEmail(id: number): Promise<{ error?: string }> {
     return { error: e instanceof Error ? e.message : "送信に失敗しました" };
   }
   await setStatus(id, "sent", "email");
+  return {};
+}
+
+/** 公式 LINE から送る(LINE 連携済みのお客様・トークン設定時) */
+export async function sendLine(id: number): Promise<{ error?: string }> {
+  await requireAuth();
+  const task = await db.query.messageTasks.findFirst({ where: eq(messageTasks.id, id) });
+  if (!task || task.status !== "pending") return { error: "送信対象が見つかりません" };
+  const r = await sendLineToCustomer(task.customerId, task.body, { kind: "task", reservationId: task.reservationId });
+  if (!r.ok) return { error: r.error };
+  await setStatus(id, "sent", "line");
   return {};
 }

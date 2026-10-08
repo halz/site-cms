@@ -6,6 +6,7 @@ import { z } from "zod";
 import { db } from "@/db/client";
 import { scheduleBlocks } from "@/db/schema";
 import { requireAuth } from "@/lib/auth";
+import { fetchBotInfo } from "@/lib/notify/line";
 import { addDays, hmToMin, isValidDate } from "@/lib/domain/time";
 import { getBookingSettings, saveBookingSettings } from "@/lib/settings";
 
@@ -79,4 +80,27 @@ export async function deleteScheduleBlock(id: number) {
   await db.delete(scheduleBlocks).where(eq(scheduleBlocks.id, id));
   revalidatePath("/settings/booking");
   revalidatePath("/reservations");
+}
+
+/** 公式アカウント(Messaging API)のチャネルアクセストークン。値は画面に返さない */
+export async function saveMessagingToken(_: BookingFormState, fd: FormData): Promise<BookingFormState> {
+  await requireAuth();
+  const token = String(fd.get("messagingToken") ?? "").trim();
+  if (!token) return { error: "アクセストークンを入力してください" };
+  if (token.length < 100 || /\s/.test(token)) return { error: "チャネルアクセストークン（長期）を貼り付けてください" };
+  const test = await fetchBotInfo(token);
+  if (!test.ok) return { error: `保存できませんでした: ${test.error}` };
+  const s = await getBookingSettings();
+  await saveBookingSettings({ ...s, messagingToken: token });
+  revalidatePath("/settings/booking");
+  revalidatePath("/messages");
+  return { ok: `保存しました（${test.name}）` };
+}
+
+export async function clearMessagingToken() {
+  await requireAuth();
+  const s = await getBookingSettings();
+  await saveBookingSettings({ ...s, messagingToken: null });
+  revalidatePath("/settings/booking");
+  revalidatePath("/messages");
 }

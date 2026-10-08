@@ -26,7 +26,7 @@ export default async function SettingsPage() {
         <li>
           <Link href="/settings/booking" className="flex h-12 items-center gap-3 px-4 text-[14px] transition-colors hover:bg-hover">
             <CalendarIcon className="size-3.5 text-subtle" />
-            <span className="flex-1">Web 予約・LINE ログイン・予約不可の時間</span>
+            <span className="flex-1">Web 予約・LINE（ログイン・メッセージ送信）・予約不可の時間</span>
             <ChevronRight className="size-3 text-subtle" />
           </Link>
         </li>

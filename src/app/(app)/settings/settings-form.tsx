@@ -15,6 +15,8 @@ const TEMPLATE_LABELS = {
   thanks: "来店お礼",
   revisit: "再来店フォロー",
   birthday: "誕生月",
+  bookingConfirmed: "Web 予約の確定（LINE で自動送信）",
+  bookingDeclined: "Web 予約のお断り（LINE で自動送信。{reason} にお断りの理由）",
 } as const;
 
 export function SettingsForm({ settings }: { settings: ShopSettings }) {

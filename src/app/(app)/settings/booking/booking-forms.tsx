@@ -5,7 +5,15 @@ import { KeepForm } from "@/components/keep-form";
 import { FormError } from "@/components/page-header";
 import { SubmitButton } from "@/components/submit-button";
 import type { BookingSettings } from "@/lib/settings";
-import { addScheduleBlock, clearLineLogin, saveBookingRules, saveLineLogin, type BookingFormState } from "./actions";
+import {
+  addScheduleBlock,
+  clearLineLogin,
+  clearMessagingToken,
+  saveBookingRules,
+  saveLineLogin,
+  saveMessagingToken,
+  type BookingFormState,
+} from "./actions";
 
 function Result({ state }: { state: BookingFormState }) {
   return (
@@ -16,7 +24,7 @@ function Result({ state }: { state: BookingFormState }) {
   );
 }
 
-export function RulesForm({ s }: { s: Omit<BookingSettings, "lineChannelId" | "lineChannelSecret"> }) {
+export function RulesForm({ s }: { s: Omit<BookingSettings, "lineChannelId" | "lineChannelSecret" | "messagingToken"> }) {
   const [state, action] = useActionState<BookingFormState, FormData>(saveBookingRules, null);
   return (
     <KeepForm action={action} className="card space-y-3">
@@ -120,6 +128,40 @@ export function BlockForm({ today }: { today: string }) {
       <Result state={state} />
       <div className="flex justify-end">
         <SubmitButton className="btn-secondary px-5">追加</SubmitButton>
+      </div>
+    </KeepForm>
+  );
+}
+
+export function MessagingForm({ token }: { token: string | null }) {
+  const [state, action] = useActionState<BookingFormState, FormData>(saveMessagingToken, null);
+  const [pending, start] = useTransition();
+  return (
+    <KeepForm key={token ?? ""} action={action} className="space-y-3">
+      <label className="block text-[12px] text-soft" htmlFor="messagingToken">
+        チャネルアクセストークン（長期） {token && <span className="text-success">{token}</span>}
+        <input
+          id="messagingToken"
+          name="messagingToken"
+          type="password"
+          autoComplete="off"
+          className="field mt-0.5 font-mono"
+          placeholder={token ? "変更する場合だけ入力" : "未設定"}
+        />
+      </label>
+      <Result state={state} />
+      <div className="flex items-center gap-2">
+        {token && (
+          <button
+            type="button"
+            className="btn-ghost"
+            disabled={pending}
+            onClick={() => confirm("アクセストークンを削除しますか？\nLINE での送信ができなくなります") && start(() => clearMessagingToken())}
+          >
+            削除
+          </button>
+        )}
+        <SubmitButton className="btn-primary ml-auto px-5">確認して保存</SubmitButton>
       </div>
     </KeepForm>
   );

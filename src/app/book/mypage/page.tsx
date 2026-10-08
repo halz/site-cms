@@ -64,7 +64,7 @@ export default async function MyPage({ searchParams }: PageProps<"/book/mypage">
 
       {upcoming.some((r) => r.id === sent) && (
         <p className="rounded-xl border border-primary bg-accent-soft px-4 py-3 text-[14px] leading-relaxed">
-          予約リクエストを送信しました。サロンで確認後に確定します。確定するとこのページの表示が「予約確定」に変わります。
+          予約リクエストを送信しました。サロンで確認後に確定します。確定するとこのページの表示が「予約確定」に変わり、公式 LINE を友だち追加している方には LINE でもお知らせします。
         </p>
       )}
 

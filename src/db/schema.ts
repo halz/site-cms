@@ -222,6 +222,27 @@ export const messageTasks = sqliteTable(
   (t) => [index("message_tasks_status_idx").on(t.status, t.dueDate)],
 );
 
+// 公式 LINE アカウントから送ったメッセージの履歴(予約の確定・お断り、連絡キュー、個別メッセージ)
+export const LINE_MESSAGE_KINDS = ["confirmed", "declined", "task", "custom"] as const;
+export type LineMessageKind = (typeof LINE_MESSAGE_KINDS)[number];
+
+export const lineMessages = sqliteTable(
+  "line_messages",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    customerId: integer("customer_id")
+      .notNull()
+      .references(() => customers.id, { onDelete: "cascade" }),
+    reservationId: integer("reservation_id").references(() => reservations.id, { onDelete: "set null" }),
+    kind: text("kind", { enum: LINE_MESSAGE_KINDS }).notNull(),
+    body: text("body").notNull(),
+    status: text("status", { enum: ["sent", "failed"] }).notNull(),
+    error: text("error"),
+    createdAt: createdAt(),
+  },
+  (t) => [index("line_messages_customer_idx").on(t.customerId), index("line_messages_reservation_idx").on(t.reservationId)],
+);
+
 export const settings = sqliteTable("settings", {
   key: text("key").primaryKey(),
   value: text("value", { mode: "json" }).notNull(),
