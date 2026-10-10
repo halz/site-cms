@@ -1,6 +1,7 @@
 import {
   BoxIcon,
   CalendarIcon,
+  CameraIcon,
   ClipboardIcon,
   ChartIcon,
   ChatIcon,
@@ -12,6 +13,7 @@ import {
   TagIcon,
   TruckIcon,
   UsersIcon,
+  WalletIcon,
 } from "@/components/icons";
 
 export type BadgeKey = "messages" | "checkout" | "lowStock" | "requests";
@@ -26,19 +28,14 @@ export type NavGroup = { title: string; items: NavItem[] };
 
 export const NAV: NavGroup[] = [
   {
+    // バッジの付く「今日やること」と、毎日開く顧客カルテを一か所に
     title: "今日の業務",
     items: [
       { href: "/", label: "ダッシュボード", Icon: HomeIcon, exact: true },
       { href: "/reservations", label: "予約", Icon: CalendarIcon, badge: "requests" },
       { href: "/checkout", label: "会計待ち", Icon: ReceiptIcon, badge: "checkout" },
-    ],
-  },
-  { title: "お客様", items: [{ href: "/customers", label: "顧客・カルテ", Icon: UsersIcon }] },
-  {
-    title: "集客・販促",
-    items: [
       { href: "/messages", label: "連絡", Icon: ChatIcon, badge: "messages" },
-      { href: "/promotions", label: "プロモーション", Icon: TagIcon },
+      { href: "/customers", label: "顧客・カルテ", Icon: UsersIcon },
     ],
   },
   {
@@ -46,7 +43,7 @@ export const NAV: NavGroup[] = [
     items: [
       { href: "/inventory", label: "在庫品目", Icon: BoxIcon, badge: "lowStock" },
       { href: "/stocktake", label: "棚卸し", Icon: ClipboardIcon },
-      { href: "/purchases", label: "仕入伝票", Icon: ReceiptIcon },
+      { href: "/purchases", label: "仕入伝票", Icon: CameraIcon },
       { href: "/suppliers", label: "仕入先", Icon: TruckIcon },
     ],
   },
@@ -55,14 +52,16 @@ export const NAV: NavGroup[] = [
     items: [
       { href: "/reports", label: "日報", Icon: ChartIcon, exact: true },
       { href: "/reports/monthly", label: "月次・CSV", Icon: TableIcon },
-      { href: "/reports/inventory", label: "在庫レポート", Icon: BoxIcon },
+      { href: "/reports/inventory", label: "在庫レポート", Icon: WalletIcon },
     ],
   },
   {
     title: "設定",
     items: [
-      { href: "/settings/menus", label: "メニュー", Icon: ScissorsIcon },
-      { href: "/settings", label: "店舗・テンプレート", Icon: GearIcon, exact: true },
+      { href: "/settings", label: "店舗・営業時間", Icon: GearIcon, exact: true },
+      { href: "/settings/menus", label: "メニュー・料金", Icon: ScissorsIcon },
+      { href: "/promotions", label: "プロモーション", Icon: TagIcon },
+      { href: "/settings/booking", label: "Web 予約・LINE", Icon: ChatIcon },
     ],
   },
 ];

@@ -51,7 +51,7 @@ export default async function MessagesPage() {
   return (
     <div className="mx-auto max-w-4xl space-y-7">
       <p className="text-[13px] leading-relaxed text-soft">
-        送る相手と文面は自動で用意されます。内容を確認してボタンを押すだけで送れます。文面は「店舗・テンプレート」から変更できます。
+        送る相手と文面は自動で用意されます。内容を確認してボタンを押すだけで送れます。文面は「設定 → 店舗・営業時間」の連絡文面テンプレートから変更できます。
       </p>
 
       {pending.length === 0 && (
