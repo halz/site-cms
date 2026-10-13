@@ -1,0 +1,1 @@
+ALTER TABLE `reservations` ADD `proposed_from` text;

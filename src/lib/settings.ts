@@ -19,6 +19,7 @@ export type ShopSettings = {
     birthday: string;
     bookingConfirmed: string; // Web 予約の確定(LINE で自動送信)
     bookingDeclined: string; // Web 予約のお断り(LINE で自動送信)
+    bookingProposed: string; // Web 予約に別の日時を提案(LINE で自動送信)
   };
 };
 
@@ -44,6 +45,8 @@ export const DEFAULT_SETTINGS: ShopSettings = {
       "{name}様\n{shop}です。ご予約が確定しました。\n\n日時: {date} {time}〜\nメニュー: {menu}\n\nご来店をお待ちしております。",
     bookingDeclined:
       "{name}様\n{shop}です。申し訳ありません、{date} {time}〜のご予約はお受けできませんでした。\n{reason}\n\nお手数ですが、別の日時でご予約いただけますと幸いです。",
+    bookingProposed:
+      "{name}様\n{shop}です。ご希望の {origDate} {origTime}〜 はあいにく空きがなく、代わりに次の日時はいかがでしょうか。\n\n{date} {time}〜\nメニュー: {menu}\n{reason}\n\nマイページで「この日時で予約する」を押すと確定します。\n{url}",
   },
 };
 

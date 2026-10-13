@@ -1,23 +1,28 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { FilterMenu, type FilterOption } from "@/components/filter-menu";
-import { PlusIcon, SearchIcon } from "@/components/icons";
+import { PlusIcon, SearchIcon, UploadIcon } from "@/components/icons";
 import { Toolbar } from "@/components/page-header";
 import { Tag } from "@/components/ui";
 import { searchCustomers } from "@/lib/data/customers";
+import { isLineMessagingReady } from "@/lib/data/line-messages";
+import { BulkLineForm } from "./bulk-line";
 import { filterCustomers, parseCustomerFilter } from "@/lib/domain/customer-filter";
 import { yen } from "@/lib/domain/report";
 import { diffDays, formatDateJa, isBirthdayMonthOf, jstDate } from "@/lib/domain/time";
 
 export const metadata: Metadata = { title: "顧客" };
+// まとめて LINE を送るときは人数分の API 呼び出しがある
+export const maxDuration = 120;
 
 export default async function CustomersPage({ searchParams }: PageProps<"/customers">) {
   const sp = await searchParams;
   const query = typeof sp.q === "string" ? sp.q : "";
   const today = jstDate();
   const filter = parseCustomerFilter(sp);
-  const all = await searchCustomers(query, today);
+  const [all, lineReady] = await Promise.all([searchCustomers(query, today), isLineMessagingReady()]);
   const list = filterCustomers(all, filter, today);
+  const lineCount = list.filter((c) => c.lineUserId).length;
 
   // 現在のクエリを保ったまま1項目だけ差し替えたリンク
   const hrefWith = (key: string, value?: string) => {
@@ -38,10 +43,16 @@ export default async function CustomersPage({ searchParams }: PageProps<"/custom
       <div className="px-4 pt-5 lg:px-6">
         <Toolbar
           action={
-            <Link href="/customers/new" className="btn-primary">
-              <PlusIcon className="size-3" />
-              顧客を追加
-            </Link>
+            <>
+              <Link href="/customers/import" className="btn-secondary">
+                <UploadIcon className="size-3" />
+                CSV 取り込み
+              </Link>
+              <Link href="/customers/new" className="btn-primary">
+                <PlusIcon className="size-3" />
+                顧客を追加
+              </Link>
+            </>
           }
         >
           <form className="relative w-full sm:w-auto">
@@ -83,6 +94,17 @@ export default async function CustomersPage({ searchParams }: PageProps<"/custom
             )}
           />
           <FilterMenu
+            label="LINE"
+            options={options(
+              "line",
+              [
+                [undefined, "すべて"],
+                ["1", "連携あり"],
+              ],
+              filter.line ? "1" : undefined,
+            )}
+          />
+          <FilterMenu
             label="誕生月"
             options={options(
               "birthday",
@@ -96,10 +118,12 @@ export default async function CustomersPage({ searchParams }: PageProps<"/custom
         </Toolbar>
       </div>
 
+      <BulkLineForm lineCount={lineCount} ready={lineReady}>
       <div className="flex-1 overflow-x-auto border-t border-border">
         <table className="w-full min-w-[860px] border-collapse text-[14px] leading-none">
           <thead>
             <tr className="border-b border-border text-left text-[12px] text-subtle">
+              {lineReady && lineCount > 0 && <th className="w-8 pl-4 font-normal lg:pl-6" aria-label="LINE 送信の選択" />}
               <th className="sticky left-0 z-10 h-[38px] bg-background px-4 font-normal lg:px-6">名前</th>
               <th className="px-3 font-normal">電話</th>
               <th className="px-3 text-right font-normal">来店</th>
@@ -115,6 +139,11 @@ export default async function CustomersPage({ searchParams }: PageProps<"/custom
               const days = c.lastVisitDate ? diffDays(c.lastVisitDate, today) : null;
               return (
                 <tr key={c.id} className="group border-b border-border transition-colors hover:bg-hover">
+                  {lineReady && lineCount > 0 && (
+                    <td className="pl-4 lg:pl-6">
+                      {c.lineUserId && <input type="checkbox" name="ids" value={c.id} className="size-4 accent-[var(--accent)]" aria-label={`${c.name} を選択`} />}
+                    </td>
+                  )}
                   <td className="sticky left-0 z-10 h-[42px] bg-background px-4 whitespace-nowrap group-hover:[background:linear-gradient(var(--hover),var(--hover)),var(--background)] lg:px-6">
                     <Link href={`/customers/${c.id}`} className="flex items-center gap-2.5">
                       <span className="flex size-6 shrink-0 items-center justify-center rounded-md bg-muted text-[11px] text-soft shadow-raised">
@@ -148,6 +177,7 @@ export default async function CustomersPage({ searchParams }: PageProps<"/custom
                       {c.visitCount >= 5 && <Tag tone="green">常連</Tag>}
                       {isBirthdayMonthOf(c.birthday, today) && <Tag tone="orange">誕生月</Tag>}
                       {!c.allowContact && <Tag tone="red">連絡不可</Tag>}
+                      {c.lineUserId && <Tag tone="green">LINE</Tag>}
                     </span>
                   </td>
                 </tr>
@@ -161,6 +191,7 @@ export default async function CustomersPage({ searchParams }: PageProps<"/custom
           </p>
         )}
       </div>
+      </BulkLineForm>
 
       <div className="grid grid-cols-2 gap-px border-t border-border p-px text-[12px] sm:grid-cols-4">
         <p className="p-3 outline-1 outline-border">

@@ -36,6 +36,13 @@
       "when": 1791474349356,
       "tag": "0004_line_messages",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "6",
+      "when": 1791909174953,
+      "tag": "0005_proposal",
+      "breakpoints": true
     }
   ]
 }

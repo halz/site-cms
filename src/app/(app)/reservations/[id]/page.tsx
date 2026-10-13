@@ -9,11 +9,12 @@ import { lastLineForReservation } from "@/lib/data/line-messages";
 import { getReservation, menuLabel } from "@/lib/data/reservations";
 import { PAYMENT_LABELS, yen } from "@/lib/domain/report";
 import { describeAnswers } from "@/lib/domain/booking-form";
-import { formatDateJa, minToHm } from "@/lib/domain/time";
+import { formatDateJa, jstDate, minToHm } from "@/lib/domain/time";
 import { CHANNEL_LABELS, STATUS_LABELS, statusStyle } from "@/lib/labels";
 import { voidCheckout } from "../../checkout/actions";
 import { declineRequest, deleteReservation, setReservationStatus } from "../actions";
 import { KarteForm } from "./karte-form";
+import { ProposeForm } from "./propose-form";
 
 export const metadata: Metadata = { title: "予約詳細" };
 
@@ -70,6 +71,7 @@ export default async function ReservationPage({ params }: PageProps<"/reservatio
                     <form action={status("booked")}>
                       <button className="btn-primary">承認して確定</button>
                     </form>
+                    <ProposeForm id={r.id} date={r.date} start={minToHm(r.startMin)} today={jstDate()} />
                     <details className="group">
                       <summary className="btn-secondary list-none">お断りする</summary>
                       <form action={declineRequest.bind(null, r.id)} className="mt-2 flex w-full max-w-md flex-col gap-2">
@@ -83,6 +85,23 @@ export default async function ReservationPage({ params }: PageProps<"/reservatio
                         <button className="btn-danger self-start">お断りを確定</button>
                       </form>
                     </details>
+                  </div>
+                </div>
+              )}
+              {r.status === "proposed" && (
+                <div className="w-full space-y-2">
+                  <p className="text-[13px] leading-relaxed text-soft">
+                    別の日時を提案中です（ご希望: {r.proposedFrom ? `${formatDateJa(r.proposedFrom.date)} ${minToHm(r.proposedFrom.startMin)}` : "—"} →
+                    提案: {formatDateJa(r.date)} {minToHm(r.startMin)}）。お客様がマイページで承諾すると確定します。
+                    電話などで承諾をもらった場合は「予約として確定」を押してください。
+                  </p>
+                  <div className="flex flex-wrap items-start gap-1.5">
+                    <form action={status("booked")}>
+                      <button className="btn-primary">予約として確定</button>
+                    </form>
+                    <form action={status("cancelled")}>
+                      <button className="btn-secondary">提案を取り下げ（キャンセル）</button>
+                    </form>
                   </div>
                 </div>
               )}
@@ -152,13 +171,17 @@ export default async function ReservationPage({ params }: PageProps<"/reservatio
             {lineNotice && (
               <InfoRow label="LINE 通知">
                 {lineNotice.status === "sent" ? (
-                  <span className="text-success">{lineNotice.kind === "declined" ? "お断り" : lineNotice.kind === "confirmed" ? "確定" : ""}のお知らせを送りました</span>
+                  <span className="text-success">
+                    {{ declined: "お断り", confirmed: "確定", proposed: "日時提案", task: "連絡", custom: "メッセージ" }[lineNotice.kind]}のお知らせを送りました
+                  </span>
                 ) : (
                   <span className="text-danger">送れませんでした（{lineNotice.error}）</span>
                 )}
               </InfoRow>
             )}
-            {r.statusNote && <InfoRow label={r.status === "declined" ? "お断りの理由" : "状態のメモ"}>{r.statusNote}</InfoRow>}
+            {r.statusNote && (
+              <InfoRow label={r.status === "declined" ? "お断りの理由" : r.status === "proposed" ? "提案のひとこと" : "状態のメモ"}>{r.statusNote}</InfoRow>
+            )}
             {r.customer.notes && <InfoRow label="顧客メモ">{r.customer.notes}</InfoRow>}
           </PanelSection>
 

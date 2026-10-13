@@ -42,6 +42,7 @@ export async function saveShopSettings(_: SettingsState, fd: FormData): Promise<
       birthday: text("tpl_birthday"),
       bookingConfirmed: text("tpl_bookingConfirmed"),
       bookingDeclined: text("tpl_bookingDeclined"),
+      bookingProposed: text("tpl_bookingProposed"),
     },
   };
   if (Object.values(value.templates).some((t) => !t)) return { error: "文面テンプレートを空にはできません" };

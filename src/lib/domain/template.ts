@@ -17,5 +17,8 @@ export const TEMPLATE_VARIABLES: Record<string, string> = {
   menu: "メニュー名",
   lastMenu: "前回メニュー",
   days: "前回来店からの日数",
-  reason: "お断りの理由（Web 予約）",
+  reason: "お断りの理由・提案のひとこと（Web 予約）",
+  origDate: "提案前のご希望日（Web 予約の日時提案）",
+  origTime: "提案前のご希望時刻（Web 予約の日時提案）",
+  url: "お客様のマイページ URL（Web 予約の日時提案）",
 };

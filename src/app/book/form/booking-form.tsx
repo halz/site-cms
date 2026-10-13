@@ -6,7 +6,7 @@ import { FormError } from "@/components/page-header";
 import { CONCERNS, HAIR_LENGTHS, RECENT_TREATMENTS, SOURCES } from "@/lib/domain/booking-form";
 import { submitBooking, type BookState } from "../actions";
 
-type Profile = { name: string; kana: string; phone: string; email: string };
+type Profile = { name: string; kana: string; phone: string; birthday: string };
 
 /** お客様情報・アンケート・ご要望 → 確認画面 → 送信 */
 export function BookingForm({
@@ -16,6 +16,7 @@ export function BookingForm({
   policy,
   summary,
   backHref,
+  today,
 }: {
   hidden: { menuIds: string; date: string; start: string };
   profile: Profile;
@@ -23,6 +24,7 @@ export function BookingForm({
   policy: string;
   summary: React.ReactNode;
   backHref: string;
+  today: string;
 }) {
   const [state, action, pending] = useActionState<BookState, FormData>(submitBooking, null);
   const [confirming, setConfirming] = useState(false);
@@ -40,7 +42,7 @@ export function BookingForm({
         { label: "お名前", value: v("name") },
         { label: "フリガナ", value: v("kana") },
         { label: "電話番号", value: v("phone") },
-        { label: "メール", value: v("email") },
+        { label: "生年月日", value: v("birthday").replace(/-/g, "/") },
         { label: "髪の長さ", value: v("hairLength") },
         { label: "3か月以内の施術", value: list("recentTreatments") || "なし" },
         { label: "気になること", value: list("concerns") },
@@ -71,8 +73,8 @@ export function BookingForm({
           <Field label="電話番号" required hint="当日の遅れなどのご連絡に使います">
             <input name="phone" type="tel" inputMode="tel" className="field" defaultValue={profile.phone} autoComplete="tel" placeholder="090-1234-5678" required />
           </Field>
-          <Field label="メールアドレス">
-            <input name="email" type="email" className="field" defaultValue={profile.email} autoComplete="email" maxLength={100} />
+          <Field label="生年月日" required hint="お誕生月のご案内に使います">
+            <input name="birthday" type="date" className="field" defaultValue={profile.birthday} autoComplete="bday" min="1900-01-01" max={today} required />
           </Field>
         </section>
 

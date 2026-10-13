@@ -11,13 +11,14 @@ import { statusStyle } from "@/lib/labels";
 import { getMember } from "@/lib/member";
 import { getBookingSettings } from "@/lib/settings";
 import { logoutMember } from "../actions";
-import { CancelButton } from "./cancel-button";
+import { CancelButton, ProposalButtons } from "./cancel-button";
 
 export const metadata: Metadata = { title: "マイページ" };
 
 // お客様に見せる状態名(管理画面の呼び方とは少し変える)
 const LABELS: Record<string, string> = {
   requested: "承認待ち",
+  proposed: "日時のご提案",
   booked: "予約確定",
   in_service: "ご来店中",
   done: "ご来店済み",
@@ -41,7 +42,7 @@ export default async function MyPage({ searchParams }: PageProps<"/book/mypage">
   ]);
   const today = jstDate();
   const nowMin = jstMinutes();
-  const upcoming = list.filter((r) => r.date >= today && (r.status === "requested" || r.status === "booked")).reverse();
+  const upcoming = list.filter((r) => r.date >= today && (r.status === "requested" || r.status === "proposed" || r.status === "booked")).reverse();
   const history = list.filter((r) => !upcoming.includes(r));
   const sent = Number(sp.sent);
 
@@ -92,8 +93,24 @@ export default async function MyPage({ searchParams }: PageProps<"/book/mypage">
                     </span>
                   </div>
                   <p className="text-[14px] text-soft">{menuLabel(r.menus)}</p>
+                  {r.status === "proposed" && (
+                    <div className="rounded-lg border border-primary bg-accent-soft px-3 py-2.5 text-[13px] leading-relaxed">
+                      <p>
+                        サロンから別の日時のご提案です
+                        {r.proposedFrom && (
+                          <>
+                            （ご希望: {formatDateJa(r.proposedFrom.date)} {minToHm(r.proposedFrom.startMin)}〜）
+                          </>
+                        )}
+                        。「この日時で予約する」を押すと上の日時で確定します。
+                      </p>
+                      {r.statusNote && <p className="mt-1 text-soft">サロンより: {r.statusNote}</p>}
+                    </div>
+                  )}
                   <div className="flex items-center justify-end">
-                    {cancellable ? (
+                    {r.status === "proposed" ? (
+                      <ProposalButtons id={r.id} />
+                    ) : cancellable ? (
                       <CancelButton id={r.id} label={r.status === "requested" ? "リクエストを取り下げ" : "予約をキャンセル"} />
                     ) : (
                       <span className="text-[12px] text-subtle">キャンセル・変更はお電話でお願いします</span>
@@ -118,6 +135,7 @@ export default async function MyPage({ searchParams }: PageProps<"/book/mypage">
                   <span className="shrink-0 text-[12px] text-subtle">{LABELS[r.status]}</span>
                 </div>
                 {r.status === "declined" && r.statusNote && <p className="mt-1 text-[13px] text-soft">サロンより: {r.statusNote}</p>}
+                {r.status === "cancelled" && r.statusNote === "お客様が提案を辞退" && <p className="mt-1 text-[13px] text-subtle">日時のご提案を辞退</p>}
               </li>
             ))}
           </ul>

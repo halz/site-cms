@@ -1,0 +1,28 @@
+import { connection } from "next/server";
+import { asc } from "drizzle-orm";
+import { db } from "@/db/client";
+import { customers } from "@/db/schema";
+import { CUSTOMER_TEMPLATE_HEADER, toCsv } from "@/lib/domain/csv-import";
+import { jstDate } from "@/lib/domain/time";
+
+// 認証は proxy で実施済み
+export async function GET(request: Request) {
+  await connection();
+  const type = new URL(request.url).searchParams.get("type") ?? "customers";
+  let rows: (string | number | null)[][];
+  let name: string;
+  if (type === "template") {
+    name = "customers-template";
+    rows = [CUSTOMER_TEMPLATE_HEADER, ["山田 花子", "ヤマダ ハナコ", "090-1234-5678", "", "1990/1/2", "紹介", "猫アレルギー"]];
+  } else {
+    name = `customers-${jstDate()}`;
+    const list = await db.select().from(customers).orderBy(asc(customers.kana), asc(customers.name));
+    rows = [CUSTOMER_TEMPLATE_HEADER, ...list.map((c) => [c.name, c.kana, c.phone, c.email, c.birthday, c.source, c.notes])];
+  }
+  return new Response(toCsv(rows), {
+    headers: {
+      "Content-Type": "text/csv; charset=utf-8",
+      "Content-Disposition": `attachment; filename="${name}.csv"`,
+    },
+  });
+}

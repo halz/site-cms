@@ -48,8 +48,8 @@ export const menus = sqliteTable("menus", {
   sortOrder: integer("sort_order").notNull().default(0),
 });
 
-// requested = Web 予約のリクエスト(承認待ち。枠は押さえる) / declined = お断り
-export const RESERVATION_STATUSES = ["requested", "booked", "in_service", "done", "cancelled", "no_show", "declined"] as const;
+// requested = Web 予約のリクエスト(承認待ち。枠は押さえる) / proposed = サロンから別の日時を提案中(提案した枠を押さえる) / declined = お断り
+export const RESERVATION_STATUSES = ["requested", "proposed", "booked", "in_service", "done", "cancelled", "no_show", "declined"] as const;
 export type ReservationStatus = (typeof RESERVATION_STATUSES)[number];
 
 export const RESERVATION_CHANNELS = ["phone", "walk_in", "line", "web"] as const;
@@ -69,7 +69,8 @@ export const reservations = sqliteTable(
     channel: text("channel", { enum: RESERVATION_CHANNELS }).notNull().default("phone"),
     note: text("note"),
     request: text("request", { mode: "json" }).$type<BookingAnswers>(), // Web 予約のアンケート回答
-    statusNote: text("status_note"), // お断り・キャンセルの理由(お客様にも表示)
+    statusNote: text("status_note"), // お断り・キャンセルの理由、日時提案のひとこと(お客様にも表示)
+    proposedFrom: text("proposed_from", { mode: "json" }).$type<{ date: string; startMin: number; endMin: number }>(), // 日時提案前のお客様の希望
     createdAt: createdAt(),
   },
   (t) => [index("reservations_date_idx").on(t.date), index("reservations_customer_idx").on(t.customerId)],
@@ -223,7 +224,7 @@ export const messageTasks = sqliteTable(
 );
 
 // 公式 LINE アカウントから送ったメッセージの履歴(予約の確定・お断り、連絡キュー、個別メッセージ)
-export const LINE_MESSAGE_KINDS = ["confirmed", "declined", "task", "custom"] as const;
+export const LINE_MESSAGE_KINDS = ["confirmed", "declined", "proposed", "task", "custom"] as const;
 export type LineMessageKind = (typeof LINE_MESSAGE_KINDS)[number];
 
 export const lineMessages = sqliteTable(

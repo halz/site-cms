@@ -133,7 +133,7 @@ export function DayTimeline({ date, items, openMin, closeMin, slotStepMin, prevH
               <Link
                 key={r.id}
                 href={`/reservations/${r.id}`}
-                className={`absolute overflow-hidden rounded-md border border-l-[3px] px-2 ${oneLine ? "py-0" : "py-1"} text-left ${over ? "ring-2 ring-danger" : ""} ${r.status === "requested" ? "border-dashed" : ""}`}
+                className={`absolute overflow-hidden rounded-md border border-l-[3px] px-2 ${oneLine ? "py-0" : "py-1"} text-left ${over ? "ring-2 ring-danger" : ""} ${r.status === "requested" || r.status === "proposed" ? "border-dashed" : ""}`}
                 style={{
                   ...statusStyle(r.status),
                   borderLeftColor: `var(--tag-${STATUS_TONES[r.status]}-text)`,

@@ -30,7 +30,7 @@ export async function searchCustomers(q: string, today: string) {
       nextDate: sql<string | null>`min(${reservations.date})`.as("next_date"),
     })
     .from(reservations)
-    .where(and(gte(reservations.date, today), inArray(reservations.status, ["requested", "booked", "in_service"])))
+    .where(and(gte(reservations.date, today), inArray(reservations.status, ["requested", "proposed", "booked", "in_service"])))
     .groupBy(reservations.customerId)
     .as("next");
 
@@ -51,6 +51,7 @@ export async function searchCustomers(q: string, today: string) {
       phone: customers.phone,
       birthday: customers.birthday,
       allowContact: customers.allowContact,
+      lineUserId: customers.lineUserId,
       visitCount: sql<number>`coalesce(${statsSub.visitCount}, 0)`,
       totalSpent: sql<number>`coalesce(${statsSub.totalSpent}, 0)`,
       lastVisitDate: statsSub.lastVisitDate,

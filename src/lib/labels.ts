@@ -2,6 +2,7 @@ import type { ItemKind, ReservationChannel, ReservationStatus } from "@/db/schem
 
 export const STATUS_LABELS: Record<ReservationStatus, string> = {
   requested: "承認待ち",
+  proposed: "日時提案中",
   booked: "予約",
   in_service: "施術中",
   done: "会計済",
@@ -23,6 +24,7 @@ export function tagStyle(tone: TagTone): React.CSSProperties {
 
 export const STATUS_TONES: Record<ReservationStatus, TagTone> = {
   requested: "orange",
+  proposed: "purple",
   booked: "blue",
   in_service: "amber",
   done: "green",
