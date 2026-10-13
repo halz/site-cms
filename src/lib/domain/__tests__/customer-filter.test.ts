@@ -23,6 +23,6 @@ describe("filterCustomers", () => {
     expect(ids({})).toEqual([1, 2, 3]);
   });
   it("クエリの解釈(不正値は無視)", () => {
-    expect(parseCustomerFilter({ last: "recent", next: "x", birthday: "1" })).toEqual({ last: "recent", next: undefined, birthday: true });
+    expect(parseCustomerFilter({ last: "recent", next: "x", birthday: "1" })).toEqual({ last: "recent", next: undefined, birthday: true, line: false });
   });
 });

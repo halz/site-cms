@@ -53,7 +53,7 @@ export default async function ReservationsPage({ searchParams }: PageProps<"/res
 
       {requests.length > 0 && (
         <section id="requests" className="mb-5 scroll-mt-20">
-          <h2 className="section-title">承認待ちの Web 予約 {requests.length}件</h2>
+          <h2 className="section-title">承認待ち・日時提案中の Web 予約 {requests.length}件</h2>
           <ul className="list">
             {requests.map((r) => (
               <li key={r.id}>

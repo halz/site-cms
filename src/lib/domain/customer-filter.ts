@@ -7,12 +7,15 @@ export type CustomerFilter = {
   next?: "yes" | "no";
   /** 今月が誕生月 */
   birthday?: boolean;
+  /** LINE 連携あり(公式 LINE で送れる) */
+  line?: boolean;
 };
 
 export type FilterableCustomer = {
   lastVisitDate: string | null;
   nextDate: string | null;
   birthday: string | null;
+  lineUserId?: string | null;
 };
 
 export function filterCustomers<T extends FilterableCustomer>(rows: T[], f: CustomerFilter, today: string): T[] {
@@ -23,6 +26,7 @@ export function filterCustomers<T extends FilterableCustomer>(rows: T[], f: Cust
     if (f.next === "yes" && !r.nextDate) return false;
     if (f.next === "no" && r.nextDate) return false;
     if (f.birthday && !isBirthdayMonthOf(r.birthday, today)) return false;
+    if (f.line && !r.lineUserId) return false;
     return true;
   });
 }
@@ -35,5 +39,6 @@ export function parseCustomerFilter(sp: Record<string, string | string[] | undef
     last: last === "recent" || last === "lapsed" || last === "none" ? last : undefined,
     next: next === "yes" || next === "no" ? next : undefined,
     birthday: one("birthday") === "1",
+    line: one("line") === "1",
   };
 }

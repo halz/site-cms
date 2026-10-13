@@ -13,7 +13,7 @@ export default async function CheckoutPage({ params }: PageProps<"/checkout/[id]
   const { id } = await params;
   const r = await getReservation(Number(id));
   if (!r) notFound();
-  if (r.sale || isInactiveStatus(r.status) || r.status === "requested") redirect(`/reservations/${r.id}`);
+  if (r.sale || isInactiveStatus(r.status) || r.status === "requested" || r.status === "proposed") redirect(`/reservations/${r.id}`);
   const rules = await getPromoRules();
 
   return (

@@ -15,7 +15,7 @@ import { LineMessageForm } from "./line-message";
 
 export const metadata: Metadata = { title: "顧客カルテ" };
 
-const LINE_KIND_LABELS = { confirmed: "予約確定のお知らせ", declined: "お断りのお知らせ", task: "連絡", custom: "メッセージ" } as const;
+const LINE_KIND_LABELS = { confirmed: "予約確定のお知らせ", declined: "お断りのお知らせ", proposed: "日時提案のお知らせ", task: "連絡", custom: "メッセージ" } as const;
 const fmtSent = (iso: string) =>
   new Intl.DateTimeFormat("ja-JP", { timeZone: "Asia/Tokyo", month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" }).format(
     new Date(iso),
@@ -38,7 +38,7 @@ export default async function CustomerPage({ params }: PageProps<"/customers/[id
   const digits = (v: string | null) => (v ?? "").replace(/\D/g, "");
   const samePhone = customer.phone ? mergeTargets.filter((o) => digits(o.phone) === digits(customer.phone)) : [];
   const today = jstDate();
-  const isUpcoming = (h: (typeof history)[number]) => h.date >= today && (h.status === "booked" || h.status === "requested");
+  const isUpcoming = (h: (typeof history)[number]) => h.date >= today && (h.status === "booked" || h.status === "requested" || h.status === "proposed");
   const upcoming = history.filter(isUpcoming).reverse();
   const past = history.filter((h) => !isUpcoming(h));
 

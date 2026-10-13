@@ -7,6 +7,7 @@ import { z } from "zod";
 import { db } from "@/db/client";
 import { customers, reservationMenus, reservations } from "@/db/schema";
 import { bookingRules, getBlocks, getScheduledVisits, listBookableMenus } from "@/lib/data/booking";
+import { notifyBookingResult } from "@/lib/data/booking-notice";
 import { discardPendingReminder } from "@/lib/data/messages";
 import { availableStarts, canCancel } from "@/lib/domain/booking";
 import { parseAnswers } from "@/lib/domain/booking-form";
@@ -30,12 +31,14 @@ const Profile = z.object({
     .trim()
     .transform((v) => v.normalize("NFKC").replace(/[^\d+-]/g, ""))
     .refine((v) => v.replace(/\D/g, "").length >= 10, "電話番号を入力してください"),
-  email: z
+  // 誕生日は必須(誕生月の案内に使う)。メールアドレスは聞かない
+  birthday: z
     .string()
     .trim()
-    .max(100)
-    .refine((v) => !v || /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v), "メールアドレスが正しくありません"),
+    .refine((v) => isValidDate(v) && v >= "1900-01-01" && v <= jstDate(), "生年月日を入力してください"),
 });
+
+const PROFILE_KEYS = ["name", "kana", "phone", "birthday"] as const;
 
 export async function submitBooking(_: BookState, fd: FormData): Promise<BookState> {
   const member = await getMember();
@@ -49,7 +52,7 @@ export async function submitBooking(_: BookState, fd: FormData): Promise<BookSta
     .split(",")
     .map(Number);
   if (!isValidDate(date) || !Number.isInteger(startMin)) return { error: "日時が正しくありません" };
-  const profile = Profile.safeParse(Object.fromEntries(["name", "kana", "phone", "email"].map((k) => [k, String(fd.get(k) ?? "")])));
+  const profile = Profile.safeParse(Object.fromEntries(PROFILE_KEYS.map((k) => [k, String(fd.get(k) ?? "")])));
   if (!profile.success) return { error: profile.error.issues[0].message };
   if (fd.get("agree") !== "on") return { error: "注意事項をご確認のうえ、同意にチェックしてください" };
   const request = String(fd.get("request") ?? "").trim().slice(0, 1000);
@@ -105,7 +108,7 @@ export async function submitBooking(_: BookState, fd: FormData): Promise<BookSta
       const p = profile.data;
       await tx
         .update(customers)
-        .set({ name: p.name, kana: p.kana || member.kana, phone: p.phone, email: p.email || member.email })
+        .set({ name: p.name, kana: p.kana || member.kana, phone: p.phone, birthday: p.birthday })
         .where(eq(customers.id, member.id));
       return r.id;
     },
@@ -128,8 +131,21 @@ export async function cancelMyReservation(id: number) {
   await db
     .update(reservations)
     .set({ status: "cancelled", statusNote: "お客様が Web でキャンセル" })
-    .where(and(eq(reservations.id, id), inArray(reservations.status, ["requested", "booked"])));
+    .where(and(eq(reservations.id, id), inArray(reservations.status, ["requested", "proposed", "booked"])));
   await discardPendingReminder(id);
+  revalidatePath("/", "layout");
+}
+
+/** サロンからの日時提案に答える: 承諾 → 予約確定 / 辞退 → キャンセル */
+export async function answerProposal(id: number, accept: boolean) {
+  const member = await getMember();
+  if (!member) redirect("/book/login?next=/book/mypage");
+  const updated = await db
+    .update(reservations)
+    .set(accept ? { status: "booked", statusNote: null } : { status: "cancelled", statusNote: "お客様が提案を辞退" })
+    .where(and(eq(reservations.id, id), eq(reservations.customerId, member.id), eq(reservations.status, "proposed")))
+    .returning({ id: reservations.id });
+  if (updated.length && accept) await notifyBookingResult(id, "confirmed");
   revalidatePath("/", "layout");
 }
 
@@ -138,9 +154,8 @@ export type ProfileState = { error?: string; ok?: boolean } | null;
 export async function updateMyProfile(_: ProfileState, fd: FormData): Promise<ProfileState> {
   const member = await getMember();
   if (!member) return { error: "ログインの有効期限が切れました" };
-  const parsed = Profile.safeParse(Object.fromEntries(["name", "kana", "phone", "email"].map((k) => [k, String(fd.get(k) ?? "")])));
+  const parsed = Profile.safeParse(Object.fromEntries(PROFILE_KEYS.map((k) => [k, String(fd.get(k) ?? "")])));
   if (!parsed.success) return { error: parsed.error.issues[0].message };
-  const birthday = String(fd.get("birthday") ?? "");
   const p = parsed.data;
   await db
     .update(customers)
@@ -148,8 +163,7 @@ export async function updateMyProfile(_: ProfileState, fd: FormData): Promise<Pr
       name: p.name,
       kana: p.kana || null,
       phone: p.phone,
-      email: p.email || null,
-      birthday: isValidDate(birthday) ? birthday : member.birthday,
+      birthday: p.birthday,
       allowContact: fd.get("allowContact") === "on",
     })
     .where(eq(customers.id, member.id));

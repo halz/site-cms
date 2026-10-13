@@ -106,6 +106,17 @@ export const ITEM_TEMPLATE_HEADER = [
 ];
 export const SUPPLIER_TEMPLATE_HEADER = ["仕入先名", "担当者", "電話", "メール", "URL", "住所", "取引条件", "メモ"];
 
+const CUSTOMER_COLUMNS = {
+  name: ["お名前", "名前", "氏名", "顧客名", "name"],
+  kana: ["ふりがな", "フリガナ", "かな", "カナ", "よみがな", "kana"],
+  phone: ["電話", "電話番号", "携帯", "携帯番号", "tel", "phone"],
+  email: ["メール", "メールアドレス", "email", "mail"],
+  birthday: ["誕生日", "生年月日", "birthday"],
+  source: ["来店のきっかけ", "きっかけ", "経路", "source"],
+  notes: ["メモ", "備考", "注意事項", "notes", "memo"],
+};
+export const CUSTOMER_TEMPLATE_HEADER = ["お名前", "ふりがな", "電話", "メール", "誕生日", "来店のきっかけ", "メモ"];
+
 function headerIndex<K extends string>(header: string[], defs: ColumnDef<K>): Partial<Record<K, number>> {
   const norm = header.map((h) => h.normalize("NFKC").trim().toLowerCase());
   const out: Partial<Record<K, number>> = {};
@@ -178,7 +189,7 @@ function mapRows<K extends string, T>(
   const [header, ...body] = csv;
   if (!header) return { rows: [], errors: [{ line: 1, message: "CSV が空です" }] };
   const idx = headerIndex(header, defs);
-  if (idx["name" as K] == null) return { rows: [], errors: [{ line: 1, message: "1行目に「品名」または「仕入先名」の見出しが必要です" }] };
+  if (idx["name" as K] == null) return { rows: [], errors: [{ line: 1, message: "1行目に「品名」「仕入先名」「お名前」のいずれかの見出しが必要です" }] };
   const result: ImportResult<T> = { rows: [], errors: [] };
   body.forEach((r, i) => {
     const line = i + 2; // 見出しが1行目
@@ -257,6 +268,49 @@ const SupplierRow = z.object({
 export function mapSupplierRows(csv: string[][]): ImportResult<ImportedSupplier> {
   return mapRows(csv, SUPPLIER_COLUMNS, (get) => {
     const p = SupplierRow.safeParse(Object.fromEntries(Object.keys(SUPPLIER_COLUMNS).map((k) => [k, get(k as keyof typeof SUPPLIER_COLUMNS)])));
+    return p.success ? { ok: true, value: p.data } : { ok: false, message: p.error.issues[0].message };
+  });
+}
+
+/** 誕生日の表記ゆれを YYYY-MM-DD に(1990/1/2・1990年1月2日・19900102・1990-01-02) */
+export function parseBirthday(v: string): string | null | undefined {
+  const t = v.normalize("NFKC").trim();
+  if (!t) return null;
+  const m = t.match(/^(\d{4})[-/年.](\d{1,2})[-/月.](\d{1,2})日?$/) ?? t.match(/^(\d{4})(\d{2})(\d{2})$/);
+  if (!m) return undefined;
+  const [y, mo, d] = [Number(m[1]), Number(m[2]), Number(m[3])];
+  const iso = `${y}-${String(mo).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+  const date = new Date(`${iso}T00:00:00Z`);
+  return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === iso ? iso : undefined;
+}
+
+export type ImportedCustomer = {
+  name: string;
+  kana: string | null;
+  phone: string | null;
+  email: string | null;
+  birthday: string | null;
+  source: string | null;
+  notes: string | null;
+};
+
+const CustomerRow = z.object({
+  name: z.string().trim().min(1, "お名前が空です"),
+  kana: text,
+  phone: text.transform((v) => (v ? v.normalize("NFKC").replace(/[^\d+-]/g, "") || null : null)),
+  email: text.refine((v) => !v || /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v), "メールアドレスの形式が正しくありません"),
+  birthday: z
+    .string()
+    .transform(parseBirthday)
+    .refine((v) => v !== undefined, "誕生日は 1990/1/2 のように入力してください")
+    .transform((v) => v ?? null),
+  source: text,
+  notes: text,
+});
+
+export function mapCustomerRows(csv: string[][]): ImportResult<ImportedCustomer> {
+  return mapRows(csv, CUSTOMER_COLUMNS, (get) => {
+    const p = CustomerRow.safeParse(Object.fromEntries(Object.keys(CUSTOMER_COLUMNS).map((k) => [k, get(k as keyof typeof CUSTOMER_COLUMNS)])));
     return p.success ? { ok: true, value: p.data } : { ok: false, message: p.error.issues[0].message };
   });
 }

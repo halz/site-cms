@@ -6,9 +6,9 @@ import { FormError } from "@/components/page-header";
 import { SubmitButton } from "@/components/submit-button";
 import { updateMyProfile, type ProfileState } from "../../actions";
 
-type P = { name: string; kana: string; phone: string; email: string; birthday: string; allowContact: boolean };
+type P = { name: string; kana: string; phone: string; birthday: string; allowContact: boolean };
 
-export function ProfileForm({ p }: { p: P }) {
+export function ProfileForm({ p, today }: { p: P; today: string }) {
   const [state, action] = useActionState<ProfileState, FormData>(updateMyProfile, null);
   return (
     <KeepForm action={action} className="card space-y-3">
@@ -25,12 +25,10 @@ export function ProfileForm({ p }: { p: P }) {
         <input name="phone" type="tel" inputMode="tel" className="field" defaultValue={p.phone} required autoComplete="tel" />
       </label>
       <label className="block">
-        <span className="label">メールアドレス</span>
-        <input name="email" type="email" className="field" defaultValue={p.email} maxLength={100} autoComplete="email" />
-      </label>
-      <label className="block">
-        <span className="label">誕生日（お誕生月の特典のご案内に使います）</span>
-        <input name="birthday" type="date" className="field" defaultValue={p.birthday} />
+        <span className="label">
+          生年月日<span className="ml-1 text-danger">必須</span>（お誕生月のご案内に使います）
+        </span>
+        <input name="birthday" type="date" className="field" defaultValue={p.birthday} min="1900-01-01" max={today} required autoComplete="bday" />
       </label>
       <label className="flex items-center gap-2 text-[14px]">
         <input type="checkbox" name="allowContact" defaultChecked={p.allowContact} className="size-5 accent-[var(--accent)]" />

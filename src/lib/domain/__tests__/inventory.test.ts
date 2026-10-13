@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { decodeCsvBytes, mapItemRows, mapSupplierRows, parseCsv, toCsv } from "../csv-import";
+import { decodeCsvBytes, mapCustomerRows, mapItemRows, mapSupplierRows, parseCsv, toCsv } from "../csv-import";
 import { isLowStock, margin, matchItem, menuCost, slipTotal, stocktakeVariance, stockValue } from "../inventory";
 
 describe("menu cost", () => {
@@ -70,5 +70,31 @@ describe("csv import", () => {
   it("仕入先の行", () => {
     const r = mapSupplierRows(parseCsv("仕入先名,電話,メール\nABC商事,03-0000-0000,a@example.com"));
     expect(r.rows[0].value).toMatchObject({ name: "ABC商事", phone: "03-0000-0000", contactName: null });
+  });
+});
+
+describe("mapCustomerRows", () => {
+  it("見出しで対応付け、誕生日・電話の表記を揃える", () => {
+    const { rows, errors } = mapCustomerRows(
+      parseCsv("氏名,フリガナ,携帯,メールアドレス,生年月日,きっかけ,備考\n山田 花子,ヤマダ ハナコ,０９０-1111-2222,hana@example.com,1990/1/2,紹介,猫アレルギー\n"),
+    );
+    expect(errors).toEqual([]);
+    expect(rows[0].value).toEqual({
+      name: "山田 花子",
+      kana: "ヤマダ ハナコ",
+      phone: "090-1111-2222",
+      email: "hana@example.com",
+      birthday: "1990-01-02",
+      source: "紹介",
+      notes: "猫アレルギー",
+    });
+  });
+  it("名前なし・誕生日の形式違いはエラー行、空欄は null", () => {
+    const { rows, errors } = mapCustomerRows(parseCsv("お名前,誕生日\n,1990-01-02\n佐藤,不明\n鈴木,19850315\n田中,\n"));
+    expect(errors.map((e) => e.line)).toEqual([2, 3]);
+    expect(rows.map((r) => [r.value.name, r.value.birthday])).toEqual([
+      ["鈴木", "1985-03-15"],
+      ["田中", null],
+    ]);
   });
 });

@@ -10,10 +10,12 @@ import {
   type PendingTask,
 } from "@/lib/data/messages";
 import { formatDateJa, jstDate, minToHm } from "@/lib/domain/time";
+import { listCustomersForPicker } from "@/lib/data/customers";
 import { isLineMessagingReady } from "@/lib/data/line-messages";
 import { getChannels } from "@/lib/notify";
 import { getSettings } from "@/lib/settings";
 import { reopenTask } from "./actions";
+import { PickLine } from "./pick-line";
 import { TaskCard } from "./task-card";
 
 export const metadata: Metadata = { title: "連絡" };
@@ -30,12 +32,14 @@ export default async function MessagesPage() {
   await connection();
   const today = jstDate();
   await generateMessageTasks(today);
-  const [pending, done, s, lineReady] = await Promise.all([
+  const [pending, done, s, lineReady, picker] = await Promise.all([
     getPendingTasks(today),
     getRecentDoneTasks(),
     getSettings(),
     isLineMessagingReady(),
+    listCustomersForPicker(),
   ]);
+  const lineCustomers = picker.filter((c) => c.lineUserId).map(({ id, name, kana, phone }) => ({ id, name, kana, phone }));
   const channels = getChannels();
   const sms = channels.find((c) => c.id === "sms")!;
   const email = channels.find((c) => c.id === "email")!;
@@ -53,6 +57,12 @@ export default async function MessagesPage() {
       <p className="text-[13px] leading-relaxed text-soft">
         送る相手と文面は自動で用意されます。内容を確認してボタンを押すだけで送れます。文面は「設定 → 店舗・営業時間」の連絡文面テンプレートから変更できます。
       </p>
+
+      <Section title="お客様を選んで LINE を送る">
+        <div className="card">
+          <PickLine options={lineCustomers} ready={lineReady} />
+        </div>
+      </Section>
 
       {pending.length === 0 && (
         <p className="rounded-xl border border-dashed border-border px-4 py-10 text-center text-[13px] text-subtle">今日送る連絡はありません</p>

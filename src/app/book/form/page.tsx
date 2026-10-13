@@ -7,7 +7,7 @@ import { reservations } from "@/db/schema";
 import { availabilityForRange } from "@/lib/data/availability";
 import { menusFromParam } from "@/lib/data/book-public";
 import { yen } from "@/lib/domain/report";
-import { formatDateJa, isValidDate, minToHm } from "@/lib/domain/time";
+import { formatDateJa, isValidDate, jstDate, minToHm } from "@/lib/domain/time";
 import { getMember, PLACEHOLDER_MEMBER_NAME } from "@/lib/member";
 import { getBookingSettings } from "@/lib/settings";
 import { BookingForm } from "./booking-form";
@@ -73,12 +73,13 @@ export default async function BookFormPage({ searchParams }: PageProps<"/book/fo
           name: member.name === member.lineName || member.name === PLACEHOLDER_MEMBER_NAME ? "" : member.name,
           kana: member.kana ?? "",
           phone: member.phone ?? "",
-          email: member.email ?? "",
+          birthday: member.birthday ?? "",
         }}
         firstVisit={!visited}
         policy={b.policy}
         summary={summary}
         backHref={backHref}
+        today={jstDate()}
       />
     </div>
   );

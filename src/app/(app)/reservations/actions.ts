@@ -2,18 +2,19 @@
 
 import { and, eq, inArray } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { db } from "@/db/client";
 import { customers, kartes, menus, messageTasks, RESERVATION_CHANNELS, reservationMenus, reservations, sales } from "@/db/schema";
 import { requireAuth } from "@/lib/auth";
 import { discardPendingReminder } from "@/lib/data/messages";
-import { getBlocks, getScheduledVisits } from "@/lib/data/booking";
+import { bookingRules, getBlocks, getScheduledVisits, orderSteps } from "@/lib/data/booking";
 import { notifyBookingResult } from "@/lib/data/booking-notice";
-import { checkSlot, handsBusy } from "@/lib/domain/booking";
+import { availableStarts, checkSlot, handsBusy } from "@/lib/domain/booking";
 import { findConflicts } from "@/lib/domain/schedule";
-import { hmToMin, isValidDate, minToHm } from "@/lib/domain/time";
-import { getSettings } from "@/lib/settings";
+import { hmToMin, isValidDate, jstDate, jstMinutes, minToHm } from "@/lib/domain/time";
+import { getBookingSettings, getSettings } from "@/lib/settings";
 
 export type FormState = { error?: string; conflict?: boolean } | null;
 
@@ -123,6 +124,7 @@ export async function saveReservation(_: FormState, fd: FormData): Promise<FormS
 
 const TRANSITIONS: Record<string, string[]> = {
   requested: ["booked"],
+  proposed: ["booked", "cancelled"],
   booked: ["in_service", "cancelled", "no_show"],
   in_service: ["booked"],
   cancelled: ["booked"],
@@ -141,7 +143,7 @@ export async function setReservationStatus(id: number, status: "booked" | "in_se
     .where(eq(reservations.id, id));
   if (status === "cancelled" || status === "no_show") await discardPendingReminder(id);
   // Web 予約を承認したら、LINE 連携済みのお客様に確定を知らせる
-  if (r.status === "requested" && status === "booked") await notifyBookingResult(id, "confirmed");
+  if ((r.status === "requested" || r.status === "proposed") && status === "booked") await notifyBookingResult(id, "confirmed");
   revalidatePath("/", "layout");
 }
 
@@ -152,10 +154,67 @@ export async function declineRequest(id: number, fd: FormData) {
   const updated = await db
     .update(reservations)
     .set({ status: "declined", statusNote: reason || null })
-    .where(and(eq(reservations.id, id), eq(reservations.status, "requested")))
+    .where(and(eq(reservations.id, id), inArray(reservations.status, ["requested", "proposed"])))
     .returning({ id: reservations.id });
   if (updated.length) await notifyBookingResult(id, "declined");
   revalidatePath("/", "layout");
+}
+
+export type ProposeState = { error?: string } | null;
+
+/**
+ * Web 予約のリクエストに別の日時を提案する。提案した枠を押さえ(status: proposed)、元の希望は proposedFrom に残す。
+ * お客様はマイページで承諾(→ 予約確定)か辞退(→ キャンセル)を選ぶ
+ */
+export async function proposeReschedule(id: number, _: ProposeState, fd: FormData): Promise<ProposeState> {
+  await requireAuth();
+  const r = await db.query.reservations.findFirst({ where: eq(reservations.id, id), with: { menus: true } });
+  if (!r || r.status !== "requested") return { error: "承認待ちの予約ではありません" };
+  const date = String(fd.get("date") ?? "");
+  const startMin = hmToMin(String(fd.get("start") ?? ""));
+  const message = String(fd.get("message") ?? "").trim().slice(0, 300);
+  if (!isValidDate(date) || startMin == null) return { error: "日付と時刻を入力してください" };
+  if (date === r.date && startMin === r.startMin) return { error: "元の希望と同じ日時です" };
+
+  const [shop, b, visits, blocks] = await Promise.all([getSettings(), getBookingSettings(), getScheduledVisits(date), getBlocks(date)]);
+  const sortOf = new Map((await db.select({ id: menus.id, sortOrder: menus.sortOrder }).from(menus)).map((m) => [m.id, m.sortOrder]));
+  const steps = orderSteps(r.menus, sortOf);
+  const starts = availableStarts({
+    date,
+    steps,
+    existing: visits.filter((v) => v.id !== id), // 自分の今の枠は空きとして扱う
+    blocks,
+    rules: { ...bookingRules(shop, b), leadMin: 0 },
+    today: jstDate(),
+    nowMin: jstMinutes(),
+  });
+  if (!starts.includes(startMin)) {
+    const hint = starts.length ? `この日の空き: ${starts.slice(0, 12).map(minToHm).join("、")}${starts.length > 12 ? " …" : ""}` : "この日は空きがありません";
+    return { error: `${minToHm(startMin)} は入れられません（${hint}）` };
+  }
+  const duration = r.endMin - r.startMin;
+  await db
+    .update(reservations)
+    .set({
+      status: "proposed",
+      date,
+      startMin,
+      endMin: startMin + duration,
+      statusNote: message || null,
+      proposedFrom: r.proposedFrom ?? { date: r.date, startMin: r.startMin, endMin: r.endMin },
+    })
+    .where(eq(reservations.id, id));
+  await notifyBookingResult(id, "proposed", await mypageUrl());
+  revalidatePath("/", "layout");
+  return null;
+}
+
+/** お客様のマイページ URL(LINE の文面用) */
+async function mypageUrl() {
+  const h = await headers();
+  const host = h.get("x-forwarded-host") ?? h.get("host") ?? "rota-hairsalon.vercel.app";
+  const proto = h.get("x-forwarded-proto") ?? (host.startsWith("localhost") ? "http" : "https");
+  return `${proto}://${host}/book/mypage`;
 }
 
 export async function saveKarte(reservationId: number, _: FormState, fd: FormData): Promise<FormState> {

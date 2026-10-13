@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { jstDate } from "@/lib/domain/time";
 import { getMember } from "@/lib/member";
 import { ProfileForm } from "./profile-form";
 
@@ -16,11 +17,11 @@ export default async function ProfilePage() {
       </Link>
       <h1 className="text-[20px] font-semibold tracking-tight">お客様情報</h1>
       <ProfileForm
+        today={jstDate()}
         p={{
           name: member.name,
           kana: member.kana ?? "",
           phone: member.phone ?? "",
-          email: member.email ?? "",
           birthday: member.birthday ?? "",
           allowContact: member.allowContact,
         }}

@@ -28,7 +28,7 @@ export async function getReservation(id: number) {
 
 export async function getUpcomingForCustomer(customerId: number, today: string) {
   return db.query.reservations.findMany({
-    where: and(eq(reservations.customerId, customerId), gte(reservations.date, today), inArray(reservations.status, ["requested", "booked"])),
+    where: and(eq(reservations.customerId, customerId), gte(reservations.date, today), inArray(reservations.status, ["requested", "proposed", "booked"])),
     orderBy: [asc(reservations.date), asc(reservations.startMin)],
     with: { menus: true },
   });
@@ -91,7 +91,7 @@ export async function countAwaitingCheckout(today: string) {
 /** 検索メニュー用: 期間内の予約(予約中・施術中) */
 export async function getUpcomingReservations(from: string, to: string) {
   const list = await db.query.reservations.findMany({
-    where: (r, { and, gte, lte }) => and(gte(r.date, from), lte(r.date, to), inArray(r.status, ["requested", "booked", "in_service"])),
+    where: (r, { and, gte, lte }) => and(gte(r.date, from), lte(r.date, to), inArray(r.status, ["requested", "proposed", "booked", "in_service"])),
     orderBy: [asc(reservations.date), asc(reservations.startMin)],
     with: { customer: { columns: { name: true } }, menus: { columns: { name: true } } },
   });
