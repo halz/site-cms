@@ -94,6 +94,7 @@ export type BookingSettings = {
   cancelHours: number; // お客様がキャンセルできるのは何時間前まで
   intro: string; // 予約ページの冒頭の案内
   policy: string; // 注意事項・キャンセルポリシー(送信前に同意してもらう)
+  pendingNote: string; // 承認待ちの間、お客様のマイページに出す備考
   lineChannelId: string | null; // LINE ログインのチャネル ID
   lineChannelSecret: string | null;
   // 公式アカウント(Messaging API)のチャネルアクセストークン。予約の確定・連絡を LINE で送る
@@ -106,6 +107,8 @@ export const DEFAULT_BOOKING: BookingSettings = {
   horizonDays: 60,
   cancelHours: 24,
   intro: "ご希望のメニューと日時を選んで、予約リクエストをお送りください。サロンで確認後、予約が確定します。",
+  pendingNote:
+    "・予約はまだ確定ではありません。\n再度ご予約確定、又は変更依頼のご連絡をさせて頂きます。返信があるまでもう暫くお待ちください\n・施術時間、金額はあくまで目安です。髪の状態、長さ等によって変動する場合があります。",
   policy:
     "・ご予約はサロンが確認した時点で確定となります。\n・遅れる場合やご変更はお早めにご連絡ください。\n・当日のキャンセル・無断キャンセルはご遠慮ください。",
   lineChannelId: null,
