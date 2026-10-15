@@ -51,6 +51,10 @@ export function RulesForm({ s }: { s: Omit<BookingSettings, "lineChannelId" | "l
         <textarea name="intro" rows={2} className="field mt-0.5" defaultValue={s.intro} />
       </label>
       <label className="block text-[12px] text-soft">
+        予約時の備考（承認待ちの間、お客様のマイページに表示します）
+        <textarea name="pendingNote" rows={4} className="field mt-0.5" defaultValue={s.pendingNote} />
+      </label>
+      <label className="block text-[12px] text-soft">
         注意事項・キャンセルポリシー（送信前にお客様に同意してもらいます）
         <textarea name="policy" rows={4} className="field mt-0.5" defaultValue={s.policy} />
       </label>

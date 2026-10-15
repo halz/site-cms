@@ -18,6 +18,7 @@ const RulesInput = z.object({
   cancelHours: z.coerce.number().int().min(0).max(24 * 14),
   intro: z.string().trim().max(1000),
   policy: z.string().trim().max(2000),
+  pendingNote: z.string().trim().max(2000),
 });
 
 export async function saveBookingRules(_: BookingFormState, fd: FormData): Promise<BookingFormState> {
