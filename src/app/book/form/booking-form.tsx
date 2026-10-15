@@ -4,6 +4,8 @@ import Link from "next/link";
 import { useActionState, useRef, useState } from "react";
 import { FormError } from "@/components/page-header";
 import { CONCERNS, HAIR_LENGTHS, RECENT_TREATMENTS, SOURCES } from "@/lib/domain/booking-form";
+import { MAX_PHOTOS_AT_BOOKING } from "@/lib/domain/reservation-photo";
+import { PhotoInput } from "../photo-input";
 import { submitBooking, type BookState } from "../actions";
 
 type Profile = { name: string; kana: string; phone: string; birthday: string };
@@ -17,6 +19,7 @@ export function BookingForm({
   summary,
   backHref,
   today,
+  photosEnabled,
 }: {
   hidden: { menuIds: string; date: string; start: string };
   profile: Profile;
@@ -25,6 +28,7 @@ export function BookingForm({
   summary: React.ReactNode;
   backHref: string;
   today: string;
+  photosEnabled: boolean;
 }) {
   const [state, action, pending] = useActionState<BookState, FormData>(submitBooking, null);
   const [confirming, setConfirming] = useState(false);
@@ -37,6 +41,7 @@ export function BookingForm({
     const fd = new FormData(form);
     const v = (k: string) => String(fd.get(k) ?? "").trim();
     const list = (k: string) => fd.getAll(k).map(String).join("・");
+    const photos = fd.getAll("photos").filter((f) => f instanceof File && f.size > 0).length;
     setReview(
       [
         { label: "お名前", value: v("name") },
@@ -48,6 +53,7 @@ export function BookingForm({
         { label: "気になること", value: list("concerns") },
         { label: "来店のきっかけ", value: v("source") },
         { label: "ご要望・ご相談", value: v("request") },
+        { label: "参考画像", value: photos ? `${photos} 枚` : "" },
       ].filter((r) => r.value),
     );
     setConfirming(true);
@@ -87,6 +93,11 @@ export function BookingForm({
           <Field label="ご要望・ご相談" hint="なりたいイメージ、前回からの変更点、気になることなど">
             <textarea name="request" rows={4} maxLength={1000} className="field" placeholder="例: 前髪は眉上で、全体は軽くしたいです" />
           </Field>
+          {photosEnabled && (
+            <Field label={`参考画像（任意・${MAX_PHOTOS_AT_BOOKING} 枚まで）`} hint="なりたいイメージの写真など。送信後もマイページから追加できます">
+              <PhotoInput max={MAX_PHOTOS_AT_BOOKING} />
+            </Field>
+          )}
         </section>
 
         <section className="card space-y-3">

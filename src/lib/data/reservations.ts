@@ -22,7 +22,7 @@ export async function getReservationsInRange(from: string, to: string) {
 export async function getReservation(id: number) {
   return db.query.reservations.findFirst({
     where: eq(reservations.id, id),
-    with: { customer: true, menus: true, karte: true, sale: { with: { items: true } } },
+    with: { customer: true, menus: true, karte: true, sale: { with: { items: true } }, photos: { columns: { id: true } } },
   });
 }
 

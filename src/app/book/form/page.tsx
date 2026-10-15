@@ -6,6 +6,7 @@ import { db } from "@/db/client";
 import { reservations } from "@/db/schema";
 import { availabilityForRange } from "@/lib/data/availability";
 import { menusFromParam } from "@/lib/data/book-public";
+import { isPhotoStorageReady } from "@/lib/data/reservation-photos";
 import { yen } from "@/lib/domain/report";
 import { formatDateJa, isValidDate, jstDate, minToHm } from "@/lib/domain/time";
 import { getMember, PLACEHOLDER_MEMBER_NAME } from "@/lib/member";
@@ -80,6 +81,7 @@ export default async function BookFormPage({ searchParams }: PageProps<"/book/fo
         summary={summary}
         backHref={backHref}
         today={jstDate()}
+        photosEnabled={isPhotoStorageReady()}
       />
     </div>
   );

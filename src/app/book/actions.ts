@@ -5,12 +5,14 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { db } from "@/db/client";
-import { customers, reservationMenus, reservations } from "@/db/schema";
+import { customers, reservationMenus, reservationPhotos, reservations } from "@/db/schema";
 import { bookingRules, getBlocks, getScheduledVisits, listBookableMenus } from "@/lib/data/booking";
 import { notifyBookingResult } from "@/lib/data/booking-notice";
 import { discardPendingReminder } from "@/lib/data/messages";
+import { deleteReservationPhoto, saveReservationPhoto } from "@/lib/data/reservation-photos";
 import { availableStarts, canCancel } from "@/lib/domain/booking";
 import { parseAnswers } from "@/lib/domain/booking-form";
+import { MAX_PHOTOS_AT_BOOKING } from "@/lib/domain/reservation-photo";
 import { isValidDate, jstDate, jstMinutes } from "@/lib/domain/time";
 import { clearMemberCookie, getMember } from "@/lib/member";
 import { getBookingSettings, getSettings } from "@/lib/settings";
@@ -116,8 +118,45 @@ export async function submitBooking(_: BookState, fd: FormData): Promise<BookSta
   );
   if (!id) return { slotTaken: true, error: "申し訳ありません。この時間はちょうど埋まってしまいました。別の時間をお選びください" };
 
+  // 参考画像(保存に失敗しても予約は成立。マイページから送り直せる)
+  const photos = fd.getAll("photos").filter((f): f is File => f instanceof File && f.size > 0).slice(0, MAX_PHOTOS_AT_BOOKING);
+  let photoFailed = 0;
+  for (const f of photos) {
+    const r = await saveReservationPhoto(id, member.id, f);
+    if (!r.ok) photoFailed++;
+  }
+
   revalidatePath("/", "layout");
-  redirect(`/book/mypage?sent=${id}`);
+  redirect(`/book/mypage?sent=${id}${photoFailed ? `&photoFailed=${photoFailed}` : ""}`);
+}
+
+export type PhotoState = { error?: string } | null;
+
+/** マイページから参考画像を追加(本人の、これからの予約だけ) */
+export async function addMyReservationPhoto(reservationId: number, _: PhotoState, fd: FormData): Promise<PhotoState> {
+  const member = await getMember();
+  if (!member) return { error: "ログインの有効期限が切れました" };
+  const r = await db.query.reservations.findFirst({ where: and(eq(reservations.id, reservationId), eq(reservations.customerId, member.id)) });
+  if (!r || !["requested", "proposed", "booked"].includes(r.status)) return { error: "このご予約には追加できません" };
+  const files = fd.getAll("photos").filter((f): f is File => f instanceof File && f.size > 0);
+  if (!files.length) return { error: "写真を選んでください" };
+  for (const f of files) {
+    const res = await saveReservationPhoto(reservationId, member.id, f);
+    if (!res.ok) return { error: res.error };
+  }
+  revalidatePath("/book/mypage");
+  revalidatePath(`/reservations/${reservationId}`);
+  return null;
+}
+
+export async function removeMyReservationPhoto(photoId: number) {
+  const member = await getMember();
+  if (!member) return;
+  const photo = await db.query.reservationPhotos.findFirst({ where: and(eq(reservationPhotos.id, photoId), eq(reservationPhotos.customerId, member.id)) });
+  if (!photo) return;
+  await deleteReservationPhoto(photoId);
+  revalidatePath("/book/mypage");
+  revalidatePath(`/reservations/${photo.reservationId}`);
 }
 
 export async function cancelMyReservation(id: number) {

@@ -114,6 +114,24 @@ export const scheduleBlocks = sqliteTable(
   (t) => [index("schedule_blocks_date_idx").on(t.date)],
 );
 
+// お客様が予約に添えた参考画像(Vercel Blob に保存。URL は /api/book/photos/[id] 経由で本人とオーナーだけに返す)
+export const reservationPhotos = sqliteTable(
+  "reservation_photos",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    reservationId: integer("reservation_id")
+      .notNull()
+      .references(() => reservations.id, { onDelete: "cascade" }),
+    customerId: integer("customer_id")
+      .notNull()
+      .references(() => customers.id, { onDelete: "cascade" }),
+    url: text("url").notNull(),
+    contentType: text("content_type").notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [index("reservation_photos_reservation_idx").on(t.reservationId)],
+);
+
 export const kartes = sqliteTable("kartes", {
   id: integer("id").primaryKey({ autoIncrement: true }),
   reservationId: integer("reservation_id")
@@ -408,6 +426,11 @@ export const reservationsRelations = relations(reservations, ({ one, many }) => 
   menus: many(reservationMenus),
   karte: one(kartes, { fields: [reservations.id], references: [kartes.reservationId] }),
   sale: one(sales, { fields: [reservations.id], references: [sales.reservationId] }),
+  photos: many(reservationPhotos),
+}));
+
+export const reservationPhotosRelations = relations(reservationPhotos, ({ one }) => ({
+  reservation: one(reservations, { fields: [reservationPhotos.reservationId], references: [reservations.id] }),
 }));
 
 export const reservationMenusRelations = relations(reservationMenus, ({ one }) => ({
