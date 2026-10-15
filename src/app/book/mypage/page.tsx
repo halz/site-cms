@@ -68,11 +68,16 @@ export default async function MyPage({ searchParams }: PageProps<"/book/mypage">
           予約リクエストを送信しました。サロンで確認後に確定します。確定するとこのページの表示が「予約確定」に変わり、公式 LINE を友だち追加している方には LINE でもお知らせします。
         </p>
       )}
-      {/* 承認待ちがある間は、予約時の備考を出しておく */}
-      {b.pendingNote && upcoming.some((r) => r.status === "requested") && (
-        <section className="rounded-xl border border-border bg-card px-4 py-3">
-          <h2 className="mb-1.5 text-[14px] font-medium">予約時の備考</h2>
-          <p className="text-[13px] leading-relaxed whitespace-pre-line text-soft">{b.pendingNote}</p>
+      {/* 未確定(承認待ち・日時提案中)の予約がある間だけ、予約時の備考を赤枠で目立たせて出す */}
+      {b.pendingNote && upcoming.some((r) => r.status === "requested" || r.status === "proposed") && (
+        <section
+          className="rounded-xl border-2 px-4 py-3"
+          style={{ borderColor: "var(--tag-red-text)", background: "var(--tag-red-bg)" }}
+        >
+          <h2 className="mb-1.5 text-[14px] font-semibold" style={{ color: "var(--tag-red-text)" }}>
+            予約時の備考
+          </h2>
+          <p className="text-[13px] leading-relaxed whitespace-pre-line">{b.pendingNote}</p>
         </section>
       )}
 
