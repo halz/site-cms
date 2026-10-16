@@ -22,8 +22,9 @@ export default async function BookFormPage({ searchParams }: PageProps<"/book/fo
   const [b, menus] = await Promise.all([getBookingSettings(), menusFromParam(sp.m)]);
   if (!b.enabled || !menus.length || !isValidDate(d) || !Number.isInteger(t)) redirect("/book");
   const m = menus.map((x) => x.id).join(",");
-  const self = `/book/form?${new URLSearchParams({ m, d, t: String(t) })}`;
-  const backHref = `/book/slot?${new URLSearchParams({ m, d })}`;
+  const view = sp.view === "week" ? "week" : "month";
+  const self = `/book/form?${new URLSearchParams({ m, d, t: String(t), view })}`;
+  const backHref = `/book/slot?${new URLSearchParams({ m, d, from: d, view })}`;
 
   const member = await getMember();
   if (!member) redirect(`/book/login?next=${encodeURIComponent(self)}`);

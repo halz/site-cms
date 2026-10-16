@@ -70,6 +70,22 @@ export function isBookableDate(date: string, today: string, rules: BookingRules)
   return d >= 0 && d <= rules.horizonDays && !rules.closedWeekdays.includes(weekday(date));
 }
 
+export type DayStatus = "closed" | "holiday" | "past" | "beyond" | "full" | "open";
+
+/**
+ * カレンダーに出す、その日の状態。
+ * closed=定休日 / holiday=終日の予約不可(臨時休業) / past=今日より前 / beyond=受付期間より先 / full=営業日だが空きなし / open=空きあり
+ */
+export function dayStatus(args: { date: string; today: string; rules: BookingRules; blocks: Slot[]; starts: number[] }): DayStatus {
+  const { date, today, rules, blocks, starts } = args;
+  if (rules.closedWeekdays.includes(weekday(date))) return "closed";
+  if (blocks.some((b) => b.startMin <= rules.openMin && b.endMin >= rules.closeMin)) return "holiday";
+  const d = diffDays(today, date);
+  if (d < 0) return "past";
+  if (d > rules.horizonDays) return "beyond";
+  return starts.length ? "open" : "full";
+}
+
 /** 予約できる開始時刻(0時からの分)の一覧 */
 export function availableStarts(args: {
   date: string;

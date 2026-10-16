@@ -4,30 +4,64 @@ import { redirect } from "next/navigation";
 import { availabilityForRange } from "@/lib/data/availability";
 import { menusFromParam } from "@/lib/data/book-public";
 import { yen } from "@/lib/domain/report";
-import { addDays, diffDays, formatDateJa, isValidDate, jstDate, minToHm, weekdayJa } from "@/lib/domain/time";
+import { addDays, diffDays, formatDateJa, isValidDate, jstDate, minToHm, monthOf, monthRange, shiftMonth, weekday, weekdayJa } from "@/lib/domain/time";
 import { getBookingSettings } from "@/lib/settings";
+import { DayCell, type DayInfo, Legend } from "./day-cell";
 
 export const metadata: Metadata = { title: "日時を選ぶ" };
 
-const DAYS = 7;
+const WEEK = 7;
+const WEEKDAYS = ["日", "月", "火", "水", "木", "金", "土"];
 
 export default async function SlotPage({ searchParams }: PageProps<"/book/slot">) {
   const sp = await searchParams;
   const [b, menus] = await Promise.all([getBookingSettings(), menusFromParam(sp.m)]);
   if (!b.enabled || !menus.length) redirect("/book");
   const m = menus.map((x) => x.id).join(",");
+  const view = sp.view === "week" ? "week" : "month";
   const today = jstDate();
-  const from = typeof sp.from === "string" && isValidDate(sp.from) && sp.from > today ? sp.from : today;
-  const { days } = await availabilityForRange(menus, from, DAYS);
+  const last = addDays(today, b.horizonDays);
+  const wanted = typeof sp.from === "string" && isValidDate(sp.from) ? sp.from : today;
 
-  const picked = typeof sp.d === "string" ? days.find((d) => d.date === sp.d) : undefined;
-  const selected = picked ?? days.find((d) => d.starts.length);
+  // 月表示: その月の全日 / 週表示: from から 7 日
+  let from: string;
+  let count: number;
+  let month = "";
+  if (view === "month") {
+    month = monthOf(wanted);
+    if (month < monthOf(today)) month = monthOf(today);
+    if (month > monthOf(last)) month = monthOf(last);
+    const r = monthRange(month);
+    from = r.from;
+    count = diffDays(r.from, r.to) + 1;
+  } else {
+    from = wanted > today ? wanted : today;
+    count = WEEK;
+  }
+  const { days } = await availabilityForRange(menus, from, count);
+
+  const picked = typeof sp.d === "string" ? days.find((d) => d.date === sp.d && d.status === "open") : undefined;
+  const selected = picked ?? days.find((d) => d.status === "open");
   const total = menus.reduce((a, x) => a + x.price, 0);
   const minutes = menus.reduce((a, x) => a + x.durationMin, 0);
-  const prev = addDays(from, -DAYS) < today ? today : addDays(from, -DAYS);
-  const next = addDays(from, DAYS);
-  const hasNext = diffDays(today, next) <= b.horizonDays;
-  const href = (p: Record<string, string>) => `/book/slot?${new URLSearchParams({ m, ...p })}`;
+  const href = (p: Record<string, string>) => `/book/slot?${new URLSearchParams({ m, view, ...p })}`;
+
+  // 前後へのナビ
+  let prevHref: string | null = null;
+  let nextHref: string | null = null;
+  let prevLabel = "";
+  let nextLabel = "";
+  if (view === "month") {
+    if (month > monthOf(today)) prevHref = href({ from: `${shiftMonth(month, -1)}-01` });
+    if (shiftMonth(month, 1) <= monthOf(last)) nextHref = href({ from: `${shiftMonth(month, 1)}-01` });
+    prevLabel = "← 前の月";
+    nextLabel = "次の月 →";
+  } else {
+    if (from > today) prevHref = href({ from: addDays(from, -WEEK) < today ? today : addDays(from, -WEEK) });
+    if (diffDays(today, addDays(from, WEEK)) <= b.horizonDays) nextHref = href({ from: addDays(from, WEEK) });
+    prevLabel = "← 前の週";
+    nextLabel = "次の週 →";
+  }
 
   // 時刻を午前・午後に分けて見やすく
   const starts = selected?.starts ?? [];
@@ -36,6 +70,10 @@ export default async function SlotPage({ searchParams }: PageProps<"/book/slot">
     { label: "午後", list: starts.filter((t) => t >= 720 && t < 1020) },
     { label: "夕方以降", list: starts.filter((t) => t >= 1020) },
   ].filter((g) => g.list.length);
+
+  const cell = (d: DayInfo, dim?: boolean) => (
+    <DayCell key={d.date} d={d} href={href({ from, d: d.date })} selected={d.date === selected?.date} today={d.date === today} dim={dim} tall={view === "month"} />
+  );
 
   return (
     <div className="space-y-5">
@@ -54,43 +92,57 @@ export default async function SlotPage({ searchParams }: PageProps<"/book/slot">
       </div>
 
       <div>
-        <div className="mb-2 flex items-center justify-between text-[13px]">
-          {from > today ? (
-            <Link href={href({ from: prev })} className="btn-ghost">
-              ← 前の週
+        <div className="mb-2 flex items-center justify-between gap-2 text-[13px]">
+          {prevHref ? (
+            <Link href={prevHref} className="btn-ghost">
+              {prevLabel}
             </Link>
           ) : (
-            <span />
+            <span className="btn-ghost invisible">{prevLabel}</span>
           )}
-          {hasNext && (
-            <Link href={href({ from: next })} className="btn-ghost">
-              次の週 →
-            </Link>
-          )}
-        </div>
-        <div className="grid grid-cols-7 gap-1">
-          {days.map((d) => {
-            const on = d.date === selected?.date;
-            const n = d.starts.length;
-            const wd = weekdayJa(d.date);
-            return (
+          <div className="flex items-center gap-2">
+            {view === "month" && <span className="text-[15px] font-medium tabular-nums">{month.replace("-", "年")}月</span>}
+            <div className="inline-flex rounded-lg border border-border bg-secondary p-0.5 text-[12px]" role="group" aria-label="表示の切り替え">
               <Link
-                key={d.date}
-                href={href({ from, d: d.date })}
-                aria-current={on ? "date" : undefined}
-                aria-disabled={!n}
-                className={`flex flex-col items-center gap-1 rounded-xl border py-2 text-center transition-colors ${
-                  on ? "border-primary bg-accent-soft" : "border-border bg-card"
-                } ${n ? "hover:bg-hover" : "pointer-events-none opacity-45"}`}
+                href={href({ view: "month", ...(selected ? { d: selected.date } : {}) })}
+                aria-current={view === "month" ? "true" : undefined}
+                className={`rounded-md px-2.5 py-1 ${view === "month" ? "bg-card font-medium shadow-raised" : "text-soft"}`}
               >
-                <span className={`text-[11px] ${wd === "日" ? "text-danger" : wd === "土" ? "text-accent" : "text-subtle"}`}>{wd}</span>
-                <span className="text-[16px] leading-none font-medium tabular-nums">{Number(d.date.slice(8))}</span>
-                <span className={`text-[12px] leading-none ${n ? "text-accent" : "text-subtle"}`}>{n ? (n >= 4 ? "◎" : "○") : "×"}</span>
+                月
               </Link>
-            );
-          })}
+              <Link
+                href={href({ view: "week", ...(selected ? { from: selected.date, d: selected.date } : {}) })}
+                aria-current={view === "week" ? "true" : undefined}
+                className={`rounded-md px-2.5 py-1 ${view === "week" ? "bg-card font-medium shadow-raised" : "text-soft"}`}
+              >
+                週
+              </Link>
+            </div>
+          </div>
+          {nextHref ? (
+            <Link href={nextHref} className="btn-ghost">
+              {nextLabel}
+            </Link>
+          ) : (
+            <span className="btn-ghost invisible">{nextLabel}</span>
+          )}
         </div>
-        <p className="mt-2 text-[11px] text-subtle">◎ 空きあり ○ 残りわずか × 空きなし・定休日</p>
+
+        {view === "month" ? (
+          <MonthGrid days={days} today={today} cell={cell} />
+        ) : (
+          <div className="grid grid-cols-7 gap-1">
+            {days.map((d) => (
+              <div key={d.date} className="flex flex-col gap-1">
+                <span className={`text-center text-[11px] ${weekdayJa(d.date) === "日" ? "text-danger" : weekdayJa(d.date) === "土" ? "text-accent" : "text-subtle"}`}>
+                  {weekdayJa(d.date)}
+                </span>
+                {cell(d)}
+              </div>
+            ))}
+          </div>
+        )}
+        <Legend />
       </div>
 
       {selected ? (
@@ -104,7 +156,7 @@ export default async function SlotPage({ searchParams }: PageProps<"/book/slot">
                   {g.list.map((t) => (
                     <Link
                       key={t}
-                      href={`/book/form?${new URLSearchParams({ m, d: selected.date, t: String(t) })}`}
+                      href={`/book/form?${new URLSearchParams({ m, d: selected.date, t: String(t), view })}`}
                       className="rounded-lg border border-line-strong bg-card py-2.5 text-center text-[15px] font-medium tabular-nums transition-colors hover:border-primary hover:bg-accent-soft"
                     >
                       {minToHm(t)}
@@ -119,9 +171,28 @@ export default async function SlotPage({ searchParams }: PageProps<"/book/slot">
         </section>
       ) : (
         <p className="card text-center text-[14px] leading-relaxed text-soft">
-          この週は空きがありません。{hasNext ? "「次の週」をご覧ください。" : "お電話でお問い合わせください。"}
+          {view === "month" ? "この月" : "この週"}は空きがありません。{nextHref ? `「${nextLabel.replace(" →", "")}」をご覧ください。` : "お電話でお問い合わせください。"}
         </p>
       )}
+    </div>
+  );
+}
+
+/** 日曜始まりの月グリッド。前後の月のはみ出しは空マス */
+function MonthGrid({ days, today, cell }: { days: DayInfo[]; today: string; cell: (d: DayInfo, dim?: boolean) => React.ReactNode }) {
+  const lead = weekday(days[0].date);
+  const cells: React.ReactNode[] = [];
+  for (let i = 0; i < lead; i++) cells.push(<div key={`lead-${i}`} />);
+  for (const d of days) cells.push(cell(d, d.date < today));
+  while (cells.length % 7) cells.push(<div key={`tail-${cells.length}`} />);
+  return (
+    <div className="grid grid-cols-7 gap-1">
+      {WEEKDAYS.map((w) => (
+        <span key={w} className={`text-center text-[11px] ${w === "日" ? "text-danger" : w === "土" ? "text-accent" : "text-subtle"}`}>
+          {w}
+        </span>
+      ))}
+      {cells}
     </div>
   );
 }
