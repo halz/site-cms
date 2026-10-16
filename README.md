@@ -80,7 +80,7 @@ npm run dev                  # http://localhost:3000
 | `RESEND_API_KEY`（任意） | Resend の API キー | メール自動送信を使う場合。送信ドメインの DNS 認証が必要 |
 | `MAIL_FROM`（任意） | 例: `Rota Hair <info@example.jp>` | 同上 |
 | `ANTHROPIC_API_KEY`（任意） | Claude の API キー | 仕入伝票の AI 読み取りに使用。[console.anthropic.com](https://console.anthropic.com) → API Keys で作成。未設定なら手入力 |
-| `BLOB_READ_WRITE_TOKEN`（任意） | Vercel Blob のトークン | 伝票写真の保存に使用。Vercel の **Storage → Create → Blob**（Private 推奨）を作成してプロジェクトに接続すると自動で設定されます。未設定なら写真は保存されません |
+| `BLOB_READ_WRITE_TOKEN`（任意） | Vercel Blob のトークン | 伝票写真・予約の参考画像の保存に使用。接続時にプレフィックスを変えた名前（`XXX_READ_WRITE_TOKEN`）や `BLOB_STORE_ID`（OIDC）でも自動で見つけます。Vercel の **Storage → Create → Blob**（Private 推奨）を作成してプロジェクトに接続すると自動で設定されます。未設定なら写真は保存されません |
 
 > パスワードやトークンはチャットや Git に書かず、Vercel の
 > **Project → Settings → Environment Variables（Production）** に直接入力してください。

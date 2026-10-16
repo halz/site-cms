@@ -6,6 +6,7 @@ import { CopyButton } from "@/components/copy-button";
 import { TrashIcon } from "@/components/icons";
 import { PageHeader } from "@/components/page-header";
 import { Section } from "@/components/ui";
+import { findBlobCredential } from "@/lib/blob";
 import { listBlocks } from "@/lib/data/booking";
 import { formatDateJa, jstDate, minToHm } from "@/lib/domain/time";
 import { fetchQuota } from "@/lib/notify/line";
@@ -30,6 +31,7 @@ export default async function BookingSettingsPage() {
   const lineReady = Boolean(b.lineChannelId && b.lineChannelSecret);
   const { lineChannelId, lineChannelSecret, messagingToken, ...rules } = b;
   const quota = messagingToken ? await fetchQuota(messagingToken) : null;
+  const blob = findBlobCredential();
 
   return (
     <div className="mx-auto max-w-3xl space-y-6">
@@ -52,6 +54,14 @@ export default async function BookingSettingsPage() {
           </div>
           <p className="text-[12px] leading-relaxed text-subtle">
             Instagram のプロフィールや LINE 公式アカウントのリッチメニューに貼ってください。届いた予約は「承認待ち」として予約表に入り、承認すると確定します。
+          </p>
+          <p className="text-[12px] leading-relaxed text-subtle">
+            参考画像の保存先:{" "}
+            {blob ? (
+              <span className="text-ink">Vercel Blob に接続済み（環境変数 {blob.name}）</span>
+            ) : (
+              <span className="text-danger">未設定 — Vercel の Storage で Blob ストアを作成してこのプロジェクトに接続すると、予約フォームとマイページに参考画像の欄が出ます（接続後は再デプロイが必要）</span>
+            )}
           </p>
         </div>
       </Section>
