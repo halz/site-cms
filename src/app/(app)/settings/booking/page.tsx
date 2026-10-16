@@ -103,7 +103,7 @@ export default async function BookingSettingsPage() {
         <div id="messaging" className="card scroll-mt-20 space-y-3">
           <p className="text-[13px] leading-relaxed text-soft">
             LINE ログインしたお客様に、公式アカウントから <b>予約の確定・お断りのお知らせ（自動）</b>、<b>連絡（リマインド・お礼など。ボタンで送信）</b>、
-            <b>顧客詳細からの個別メッセージ</b> を送れます。受信やトークの管理はこれまでどおりエルメで行えます。
+            <b>顧客詳細からの個別メッセージ</b> を送れます。
           </p>
           <ol className="list-decimal space-y-1 pl-5 text-[13px] leading-relaxed text-soft">
             <li>
@@ -112,7 +112,7 @@ export default async function BookingSettingsPage() {
             </li>
             <li>
               「Messaging API設定」タブの一番下 <b>チャネルアクセストークン（長期）</b> をコピーして下に貼り付け。
-              <b className="text-danger">すでに値が表示されている場合は「再発行」を押さず、その値をコピー</b>してください（再発行するとエルメの連携が止まることがあります）
+              <b className="text-danger">すでに値が表示されている場合は「再発行」を押さず、その値をコピー</b>してください（再発行すると、同じトークンを使っている他のツールが止まることがあります）
             </li>
             <li>LINE ログインのチャネルの「リンクされた LINE 公式アカウント」に同じアカウントを選ぶと、ログイン時に友だち追加が案内されます（友だちでないと届きません）</li>
           </ol>
@@ -122,7 +122,7 @@ export default async function BookingSettingsPage() {
               {quota.limit != null && (
                 <>
                   {" "}
-                  / 上限 <span className="tabular-nums">{quota.limit}</span> 通（エルメからの配信も含む）
+                  / 上限 <span className="tabular-nums">{quota.limit}</span> 通（他のツールからの配信も含む）
                 </>
               )}
             </p>
