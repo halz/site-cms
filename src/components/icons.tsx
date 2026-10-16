@@ -31,6 +31,18 @@ export const CalendarIcon = (p: P) => (
     <path d="M1.8 5.6h10.4M4.6 1.4v2.4M9.4 1.4v2.4" />
   </Svg>
 );
+export const CalendarGridIcon = (p: P) => (
+  <Svg {...p}>
+    <rect x="1.8" y="2.6" width="10.4" height="9.6" rx="1.8" />
+    <path d="M1.8 5.6h10.4M5.3 5.6v6.6M8.7 5.6v6.6M1.8 8.9h10.4" />
+  </Svg>
+);
+export const WeekStripIcon = (p: P) => (
+  <Svg {...p}>
+    <rect x="1.4" y="4.2" width="11.2" height="5.6" rx="1.4" />
+    <path d="M4.2 4.2v5.6M7 4.2v5.6M9.8 4.2v5.6" />
+  </Svg>
+);
 export const ReceiptIcon = (p: P) => (
   <Svg {...p}>
     <path d="M3 1.8h8v10.4l-1.6-1-1.2 1-1.2-1-1.2 1-1.2-1-1.6 1z" />

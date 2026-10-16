@@ -7,6 +7,7 @@ import { yen } from "@/lib/domain/report";
 import { addDays, diffDays, formatDateJa, isValidDate, jstDate, minToHm, monthOf, monthRange, shiftMonth, weekday, weekdayJa } from "@/lib/domain/time";
 import { needsPhoneConfirm } from "@/lib/domain/booking";
 import { getBookingSettings, getSettings } from "@/lib/settings";
+import { CalendarGridIcon, WeekStripIcon } from "@/components/icons";
 import { DayCell, type DayInfo, Legend } from "./day-cell";
 
 export const metadata: Metadata = { title: "日時を選ぶ" };
@@ -105,6 +106,30 @@ export default async function SlotPage({ searchParams }: PageProps<"/book/slot">
       </div>
 
       <div>
+        {/* 表示の切り替え: 2 分割のセグメント。選択中は塗りつぶしでダークモードでも分かるように */}
+        <nav aria-label="表示の切り替え" className="mb-3 grid grid-cols-2 rounded-xl border border-border bg-secondary p-1 text-[14px]">
+          <Link
+            href={href({ view: "month", ...(selected ? { d: selected.date } : {}) })}
+            aria-current={view === "month" ? "true" : undefined}
+            className={`flex h-10 items-center justify-center gap-1.5 rounded-lg transition-colors ${
+              view === "month" ? "bg-primary font-medium text-primary-foreground shadow-raised" : "text-soft hover:bg-hover"
+            }`}
+          >
+            <CalendarGridIcon className="size-4" />
+            月カレンダー
+          </Link>
+          <Link
+            href={href({ view: "week", ...(selected ? { from: selected.date, d: selected.date } : {}) })}
+            aria-current={view === "week" ? "true" : undefined}
+            className={`flex h-10 items-center justify-center gap-1.5 rounded-lg transition-colors ${
+              view === "week" ? "bg-primary font-medium text-primary-foreground shadow-raised" : "text-soft hover:bg-hover"
+            }`}
+          >
+            <WeekStripIcon className="size-4" />
+            週ごと
+          </Link>
+        </nav>
+
         <div className="mb-2 flex items-center justify-between gap-2 text-[13px]">
           {prevHref ? (
             <Link href={prevHref} className="btn-ghost">
@@ -113,25 +138,9 @@ export default async function SlotPage({ searchParams }: PageProps<"/book/slot">
           ) : (
             <span className="btn-ghost invisible">{prevLabel}</span>
           )}
-          <div className="flex items-center gap-2">
-            {view === "month" && <span className="text-[15px] font-medium tabular-nums">{month.replace("-", "年")}月</span>}
-            <div className="inline-flex rounded-lg border border-border bg-secondary p-0.5 text-[12px]" role="group" aria-label="表示の切り替え">
-              <Link
-                href={href({ view: "month", ...(selected ? { d: selected.date } : {}) })}
-                aria-current={view === "month" ? "true" : undefined}
-                className={`rounded-md px-2.5 py-1 ${view === "month" ? "bg-card font-medium shadow-raised" : "text-soft"}`}
-              >
-                月
-              </Link>
-              <Link
-                href={href({ view: "week", ...(selected ? { from: selected.date, d: selected.date } : {}) })}
-                aria-current={view === "week" ? "true" : undefined}
-                className={`rounded-md px-2.5 py-1 ${view === "week" ? "bg-card font-medium shadow-raised" : "text-soft"}`}
-              >
-                週
-              </Link>
-            </div>
-          </div>
+          <span className="text-[15px] font-medium tabular-nums">
+            {view === "month" ? `${month.replace("-", "年")}月` : `${formatDateJa(from)} 〜 ${formatDateJa(addDays(from, WEEK - 1))}`}
+          </span>
           {nextHref ? (
             <Link href={nextHref} className="btn-ghost">
               {nextLabel}
