@@ -2,7 +2,7 @@ import "server-only";
 import { eq } from "drizzle-orm";
 import { db } from "@/db/client";
 import { reservations } from "@/db/schema";
-import { renderTemplate } from "@/lib/domain/template";
+import { renderTemplate, type TemplateVars } from "@/lib/domain/template";
 import { formatDateJa, minToHm } from "@/lib/domain/time";
 import { getBookingSettings, getSettings } from "@/lib/settings";
 import { recordLineDraft, sendLineToCustomer } from "./line-messages";
@@ -10,8 +10,19 @@ import { menuLabel } from "./reservations";
 
 export type NoticeKind = "confirmed" | "declined" | "proposed";
 
-/** 予約の確定・お断り・日時提案の文面を、設定の文面テンプレートから作る */
-export async function buildBookingNotice(reservationId: number, kind: NoticeKind, mypageUrl = ""): Promise<{ customerId: number; body: string; lineLinked: boolean } | null> {
+/** 空の理由などで残る空行をつめる */
+export const squeezeBlankLines = (text: string) => text.replace(/\n{3,}/g, "\n\n");
+
+/**
+ * 予約の確定・お断り・日時提案の文面を、設定の文面テンプレートから作る。
+ * overrides で差し込み値を差し替えられる(例: お断りの理由を入力前に "{reason}" のまま残し、画面側で差し込む)
+ */
+export async function buildBookingNotice(
+  reservationId: number,
+  kind: NoticeKind,
+  mypageUrl = "",
+  overrides: TemplateVars = {},
+): Promise<{ customerId: number; body: string; lineLinked: boolean } | null> {
   const r = await db.query.reservations.findFirst({
     where: eq(reservations.id, reservationId),
     with: { customer: true, menus: true },
@@ -31,10 +42,9 @@ export async function buildBookingNotice(reservationId: number, kind: NoticeKind
     origDate: from ? formatDateJa(from.date) : "",
     origTime: from ? minToHm(from.startMin) : "",
     url: mypageUrl,
-  })
-    // 理由が空のときに残る空行をつめる
-    .replace(/\n{3,}/g, "\n\n");
-  return { customerId: r.customerId, body, lineLinked: Boolean(r.customer.lineUserId) };
+    ...overrides,
+  });
+  return { customerId: r.customerId, body: squeezeBlankLines(body), lineLinked: Boolean(r.customer.lineUserId) };
 }
 
 /**
