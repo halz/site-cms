@@ -8,6 +8,7 @@ import { z } from "zod";
 import { db } from "@/db/client";
 import { inventoryItems, purchaseLines, purchaseSlips, stockMovements, suppliers } from "@/db/schema";
 import { requireAuth } from "@/lib/auth";
+import { blobOptions, isBlobReady } from "@/lib/blob";
 import { moveStock } from "@/lib/data/inventory";
 import { matchItem, slipTotal } from "@/lib/domain/inventory";
 import { isValidDate, jstDate } from "@/lib/domain/time";
@@ -31,15 +32,15 @@ export type SlipReadResult = {
 };
 
 async function savePhoto(file: File): Promise<{ url: string | null; error?: string }> {
-  if (!process.env.BLOB_READ_WRITE_TOKEN) return { url: null };
+  if (!isBlobReady()) return { url: null };
   const path = `slips/${jstDate()}.jpg`;
   try {
     // 伝票は非公開で保存し、/api/purchases/photo 経由(ログイン必須)で表示する
-    const b = await put(path, file, { access: "private", addRandomSuffix: true, contentType: file.type });
+    const b = await put(path, file, { ...blobOptions(), access: "private", addRandomSuffix: true, contentType: file.type });
     return { url: b.url };
   } catch {
     try {
-      const b = await put(path, file, { access: "public", addRandomSuffix: true, contentType: file.type });
+      const b = await put(path, file, { ...blobOptions(), access: "public", addRandomSuffix: true, contentType: file.type });
       return { url: b.url };
     } catch {
       return { url: null, error: "写真を保存できませんでした(読み取りは続行します)" };

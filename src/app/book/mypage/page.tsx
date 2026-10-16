@@ -9,9 +9,11 @@ import { canCancel } from "@/lib/domain/booking";
 import { formatDateJa, jstDate, jstMinutes, minToHm } from "@/lib/domain/time";
 import { statusStyle } from "@/lib/labels";
 import { getMember } from "@/lib/member";
+import { isPhotoStorageReady } from "@/lib/data/reservation-photos";
 import { getBookingSettings } from "@/lib/settings";
 import { logoutMember } from "../actions";
 import { CancelButton, ProposalButtons } from "./cancel-button";
+import { ReservationPhotos } from "./photos";
 
 export const metadata: Metadata = { title: "マイページ" };
 
@@ -35,7 +37,7 @@ export default async function MyPage({ searchParams }: PageProps<"/book/mypage">
     db.query.reservations.findMany({
       where: and(eq(reservations.customerId, member.id)),
       orderBy: [desc(reservations.date), desc(reservations.startMin)],
-      with: { menus: true },
+      with: { menus: true, photos: { columns: { id: true } } },
       limit: 40,
     }),
     getBookingSettings(),
@@ -45,6 +47,8 @@ export default async function MyPage({ searchParams }: PageProps<"/book/mypage">
   const upcoming = list.filter((r) => r.date >= today && (r.status === "requested" || r.status === "proposed" || r.status === "booked")).reverse();
   const history = list.filter((r) => !upcoming.includes(r));
   const sent = Number(sp.sent);
+  const photoFailed = Number(sp.photoFailed) || 0;
+  const photosEnabled = isPhotoStorageReady();
 
   return (
     <div className="space-y-6">
@@ -66,6 +70,7 @@ export default async function MyPage({ searchParams }: PageProps<"/book/mypage">
       {upcoming.some((r) => r.id === sent) && (
         <p className="rounded-xl border border-primary bg-accent-soft px-4 py-3 text-[14px] leading-relaxed">
           予約リクエストを送信しました。サロンで確認後に確定します。確定するとこのページの表示が「予約確定」に変わり、公式 LINE を友だち追加している方には LINE でもお知らせします。
+          {photoFailed > 0 && <span className="mt-1 block text-danger">参考画像 {photoFailed} 枚は保存できませんでした。下の「写真を選ぶ」からもう一度お送りください。</span>}
         </p>
       )}
       {/* 未確定(承認待ち・日時提案中)の予約がある間だけ、予約時の備考を赤枠で目立たせて出す */}
@@ -105,6 +110,7 @@ export default async function MyPage({ searchParams }: PageProps<"/book/mypage">
                     </span>
                   </div>
                   <p className="text-[14px] text-soft">{menuLabel(r.menus)}</p>
+                  <ReservationPhotos reservationId={r.id} photos={r.photos} canEdit enabled={photosEnabled} />
                   {r.status === "proposed" && (
                     <div className="rounded-lg border border-primary bg-accent-soft px-3 py-2.5 text-[13px] leading-relaxed">
                       <p>

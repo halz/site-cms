@@ -11,6 +11,7 @@ import { requireAuth } from "@/lib/auth";
 import { discardPendingReminder } from "@/lib/data/messages";
 import { bookingRules, getBlocks, getScheduledVisits, orderSteps } from "@/lib/data/booking";
 import { notifyBookingResult } from "@/lib/data/booking-notice";
+import { deleteReservationPhoto, listReservationPhotos } from "@/lib/data/reservation-photos";
 import { availableStarts, checkSlot, handsBusy } from "@/lib/domain/booking";
 import { findConflicts } from "@/lib/domain/schedule";
 import { hmToMin, isValidDate, jstDate, jstMinutes, minToHm } from "@/lib/domain/time";
@@ -241,6 +242,8 @@ export async function deleteReservation(id: number) {
   if (sale) return; // 会計済みは削除しない(売上の整合性のため)
   const r = await db.query.reservations.findFirst({ where: eq(reservations.id, id) });
   await discardPendingReminder(id);
+  // 参考画像の Blob も消す(行は予約の削除で消える)
+  for (const p of await listReservationPhotos(id)) await deleteReservationPhoto(p.id);
   await db.transaction(async (tx) => {
     await tx.update(messageTasks).set({ reservationId: null }).where(eq(messageTasks.reservationId, id));
     await tx.delete(kartes).where(eq(kartes.reservationId, id));

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { availableStarts, canCancel, checkSlot, handsBusy, isBookableDate, type BookingRules } from "../booking";
+import { availableStarts, canCancel, checkSlot, dayStatus, handsBusy, isBookableDate, type BookingRules } from "../booking";
 
 const color = { durationMin: 90, processStartMin: 30, processMin: 30 };
 const cut = { durationMin: 60 };
@@ -79,5 +79,24 @@ describe("canCancel", () => {
   it("開始の 24 時間前まで", () => {
     expect(canCancel("2026-10-09", 600, "2026-10-08", 600, 1440)).toBe(true);
     expect(canCancel("2026-10-09", 600, "2026-10-08", 601, 1440)).toBe(false);
+  });
+});
+
+describe("dayStatus", () => {
+  // 2026-10-16 は金曜。定休日は火曜(closedWeekdays: [2])
+  const today = "2026-10-16";
+  const base = { today, rules, blocks: [], starts: [600] };
+  it("定休日は空きの有無にかかわらず closed", () => {
+    expect(dayStatus({ ...base, date: "2026-10-20" })).toBe("closed");
+  });
+  it("営業時間を覆う予約不可は holiday(臨時休業)", () => {
+    expect(dayStatus({ ...base, date: "2026-10-17", blocks: [{ startMin: 0, endMin: 1440 }] })).toBe("holiday");
+    expect(dayStatus({ ...base, date: "2026-10-17", blocks: [{ startMin: 600, endMin: 720 }] })).toBe("open");
+  });
+  it("過去・受付期間より先・空きなし・空きあり", () => {
+    expect(dayStatus({ ...base, date: "2026-10-15" })).toBe("past");
+    expect(dayStatus({ ...base, date: "2026-11-16" })).toBe("beyond");
+    expect(dayStatus({ ...base, date: "2026-10-17", starts: [] })).toBe("full");
+    expect(dayStatus({ ...base, date: "2026-10-17" })).toBe("open");
   });
 });

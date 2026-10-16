@@ -1,4 +1,4 @@
-// 公式 LINE アカウント(Messaging API)からの送信。送るだけで、受信(Webhook)はエルメのまま
+// 公式 LINE アカウント(Messaging API)からの送信。送るだけで、受信(Webhook)は扱わない
 // https://developers.line.biz/ja/reference/messaging-api/#send-push-message
 
 const API = "https://api.line.me/v2/bot";

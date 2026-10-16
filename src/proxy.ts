@@ -10,7 +10,8 @@ export async function proxy(request: NextRequest) {
     pathname.startsWith("/api/cron") ||
     pathname === "/book" ||
     pathname.startsWith("/book/") ||
-    pathname.startsWith("/api/auth/line/")
+    pathname.startsWith("/api/auth/line/") ||
+    pathname.startsWith("/api/book/")
   )
     return NextResponse.next();
 

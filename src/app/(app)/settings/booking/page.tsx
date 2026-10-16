@@ -6,6 +6,7 @@ import { CopyButton } from "@/components/copy-button";
 import { TrashIcon } from "@/components/icons";
 import { PageHeader } from "@/components/page-header";
 import { Section } from "@/components/ui";
+import { findBlobCredential } from "@/lib/blob";
 import { listBlocks } from "@/lib/data/booking";
 import { formatDateJa, jstDate, minToHm } from "@/lib/domain/time";
 import { fetchQuota } from "@/lib/notify/line";
@@ -30,6 +31,7 @@ export default async function BookingSettingsPage() {
   const lineReady = Boolean(b.lineChannelId && b.lineChannelSecret);
   const { lineChannelId, lineChannelSecret, messagingToken, ...rules } = b;
   const quota = messagingToken ? await fetchQuota(messagingToken) : null;
+  const blob = findBlobCredential();
 
   return (
     <div className="mx-auto max-w-3xl space-y-6">
@@ -52,6 +54,14 @@ export default async function BookingSettingsPage() {
           </div>
           <p className="text-[12px] leading-relaxed text-subtle">
             Instagram のプロフィールや LINE 公式アカウントのリッチメニューに貼ってください。届いた予約は「承認待ち」として予約表に入り、承認すると確定します。
+          </p>
+          <p className="text-[12px] leading-relaxed text-subtle">
+            参考画像の保存先:{" "}
+            {blob ? (
+              <span className="text-ink">Vercel Blob に接続済み（環境変数 {blob.name}）</span>
+            ) : (
+              <span className="text-danger">未設定 — Vercel の Storage で Blob ストアを作成してこのプロジェクトに接続すると、予約フォームとマイページに参考画像の欄が出ます（接続後は再デプロイが必要）</span>
+            )}
           </p>
         </div>
       </Section>
@@ -93,7 +103,7 @@ export default async function BookingSettingsPage() {
         <div id="messaging" className="card scroll-mt-20 space-y-3">
           <p className="text-[13px] leading-relaxed text-soft">
             LINE ログインしたお客様に、公式アカウントから <b>予約の確定・お断りのお知らせ（自動）</b>、<b>連絡（リマインド・お礼など。ボタンで送信）</b>、
-            <b>顧客詳細からの個別メッセージ</b> を送れます。受信やトークの管理はこれまでどおりエルメで行えます。
+            <b>顧客詳細からの個別メッセージ</b> を送れます。
           </p>
           <ol className="list-decimal space-y-1 pl-5 text-[13px] leading-relaxed text-soft">
             <li>
@@ -102,7 +112,7 @@ export default async function BookingSettingsPage() {
             </li>
             <li>
               「Messaging API設定」タブの一番下 <b>チャネルアクセストークン（長期）</b> をコピーして下に貼り付け。
-              <b className="text-danger">すでに値が表示されている場合は「再発行」を押さず、その値をコピー</b>してください（再発行するとエルメの連携が止まることがあります）
+              <b className="text-danger">すでに値が表示されている場合は「再発行」を押さず、その値をコピー</b>してください（再発行すると、同じトークンを使っている他のツールが止まることがあります）
             </li>
             <li>LINE ログインのチャネルの「リンクされた LINE 公式アカウント」に同じアカウントを選ぶと、ログイン時に友だち追加が案内されます（友だちでないと届きません）</li>
           </ol>
@@ -112,7 +122,7 @@ export default async function BookingSettingsPage() {
               {quota.limit != null && (
                 <>
                   {" "}
-                  / 上限 <span className="tabular-nums">{quota.limit}</span> 通（エルメからの配信も含む）
+                  / 上限 <span className="tabular-nums">{quota.limit}</span> 通（他のツールからの配信も含む）
                 </>
               )}
             </p>

@@ -163,6 +163,18 @@ export default async function ReservationPage({ params }: PageProps<"/reservatio
               </InfoRow>
             )}
             {r.note && <InfoRow label={r.channel === "web" ? "ご要望" : "予約メモ"}>{r.note}</InfoRow>}
+            {r.photos.length > 0 && (
+              <InfoRow label="参考画像">
+                <span className="flex flex-wrap gap-2">
+                  {r.photos.map((p) => (
+                    <a key={p.id} href={`/api/book/photos/${p.id}`} target="_blank" rel="noreferrer">
+                      {/* eslint-disable-next-line @next/next/no-img-element -- お客様の参考画像(認可付き API) */}
+                      <img src={`/api/book/photos/${p.id}`} alt="" className="size-24 rounded-lg border border-border object-cover" />
+                    </a>
+                  ))}
+                </span>
+              </InfoRow>
+            )}
             {describeAnswers(r.request).map((a) => (
               <InfoRow key={a.label} label={a.label}>
                 {a.value}

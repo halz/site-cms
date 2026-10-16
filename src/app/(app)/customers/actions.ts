@@ -5,7 +5,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { db } from "@/db/client";
-import { customers, kartes, lineMessages, messageTasks, reservations, sales } from "@/db/schema";
+import { customers, kartes, lineMessages, messageTasks, reservationPhotos, reservations, sales } from "@/db/schema";
 import { requireAuth } from "@/lib/auth";
 import { sendLineToCustomer } from "@/lib/data/line-messages";
 import { mapCustomerRows, parseCsv } from "@/lib/domain/csv-import";
@@ -75,6 +75,7 @@ export async function mergeCustomer(fromId: number, fd: FormData) {
     await tx.update(sales).set({ customerId: intoId }).where(eq(sales.customerId, fromId));
     await tx.update(messageTasks).set({ customerId: intoId }).where(eq(messageTasks.customerId, fromId));
     await tx.update(lineMessages).set({ customerId: intoId }).where(eq(lineMessages.customerId, fromId));
+    await tx.update(reservationPhotos).set({ customerId: intoId }).where(eq(reservationPhotos.customerId, fromId));
     // unique 制約があるので、先に元の顧客から LINE を外す
     await tx.update(customers).set({ lineUserId: null }).where(eq(customers.id, fromId));
     await tx

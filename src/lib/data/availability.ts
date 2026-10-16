@@ -1,5 +1,5 @@
 import "server-only";
-import { availableStarts, type MenuStep } from "@/lib/domain/booking";
+import { availableStarts, dayStatus, type DayStatus, type MenuStep } from "@/lib/domain/booking";
 import { addDays, jstDate, jstMinutes } from "@/lib/domain/time";
 import { getBookingSettings, getSettings } from "@/lib/settings";
 import { bookingRules, getBlocksInRange, getScheduledVisitsByDate } from "./booking";
@@ -16,21 +16,12 @@ export async function availabilityForRange(steps: MenuStep[], from: string, days
   const rules = bookingRules(shop, b);
   const today = jstDate();
   const nowMin = jstMinutes();
-  const out: { date: string; starts: number[] }[] = [];
+  const out: { date: string; starts: number[]; status: DayStatus }[] = [];
   for (let i = 0; i < days; i++) {
     const date = addDays(from, i);
-    out.push({
-      date,
-      starts: availableStarts({
-        date,
-        steps,
-        existing: visits.get(date) ?? [],
-        blocks: blocks.filter((x) => x.date === date),
-        rules,
-        today,
-        nowMin,
-      }),
-    });
+    const dayBlocks = blocks.filter((x) => x.date === date);
+    const starts = availableStarts({ date, steps, existing: visits.get(date) ?? [], blocks: dayBlocks, rules, today, nowMin });
+    out.push({ date, starts, status: dayStatus({ date, today, rules, blocks: dayBlocks, starts }) });
   }
   return { days: out, rules, today };
 }
