@@ -6,11 +6,12 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { db } from "@/db/client";
-import { customers, kartes, menus, messageTasks, RESERVATION_CHANNELS, reservationMenus, reservations, sales } from "@/db/schema";
+import { customers, kartes, LINE_MESSAGE_KINDS, type LineMessageKind, menus, messageTasks, RESERVATION_CHANNELS, reservationMenus, reservations, sales } from "@/db/schema";
 import { requireAuth } from "@/lib/auth";
 import { discardPendingReminder } from "@/lib/data/messages";
 import { bookingRules, getBlocks, getScheduledVisits, orderSteps } from "@/lib/data/booking";
 import { notifyBookingResult } from "@/lib/data/booking-notice";
+import { recordLineManual, sendLineToCustomer } from "@/lib/data/line-messages";
 import { deleteReservationPhoto, listReservationPhotos } from "@/lib/data/reservation-photos";
 import { availableStarts, checkSlot, handsBusy } from "@/lib/domain/booking";
 import { findConflicts } from "@/lib/domain/schedule";
@@ -252,4 +253,44 @@ export async function deleteReservation(id: number) {
   });
   revalidatePath("/", "layout");
   redirect(r ? `/reservations?date=${r.date}` : "/reservations");
+}
+
+// ---- LINE で返信(管理画面のチャット / Push) ----
+
+export type LineReplyState = { error?: string; ok?: string } | null;
+
+const LineReplyInput = z.object({
+  kind: z.enum(LINE_MESSAGE_KINDS).default("custom"),
+  draftId: z.coerce.number().int().optional(),
+  text: z.string().trim().min(1, "文面を入力してください").max(5000, "文面は 5000 文字までです"),
+});
+
+async function lineReplyTarget(reservationId: number) {
+  const r = await db.query.reservations.findFirst({ where: eq(reservations.id, reservationId), with: { customer: { columns: { id: true, lineUserId: true } } } });
+  if (!r) return null;
+  return r;
+}
+
+/** 管理画面のチャットで返信した、と記録する(送信そのものはオーナーがチャット画面で行う) */
+export async function markLineReplied(reservationId: number, _: LineReplyState, fd: FormData): Promise<LineReplyState> {
+  await requireAuth();
+  const parsed = LineReplyInput.safeParse(Object.fromEntries(fd.entries()));
+  if (!parsed.success) return { error: parsed.error.issues[0].message };
+  const r = await lineReplyTarget(reservationId);
+  if (!r) return { error: "予約が見つかりません" };
+  await recordLineManual(r.customerId, parsed.data.text, { kind: parsed.data.kind as LineMessageKind, reservationId, draftId: parsed.data.draftId ?? null });
+  revalidatePath("/", "layout");
+  return { ok: "チャットで返信済みとして記録しました" };
+}
+
+/** 文面を Messaging API(Push)で送る。通数を使うので、オーナーが明示的に押したときだけ */
+export async function pushLineReply(reservationId: number, _: LineReplyState, fd: FormData): Promise<LineReplyState> {
+  await requireAuth();
+  const parsed = LineReplyInput.safeParse(Object.fromEntries(fd.entries()));
+  if (!parsed.success) return { error: parsed.error.issues[0].message };
+  const r = await lineReplyTarget(reservationId);
+  if (!r) return { error: "予約が見つかりません" };
+  const res = await sendLineToCustomer(r.customerId, parsed.data.text, { kind: parsed.data.kind as LineMessageKind, reservationId });
+  revalidatePath("/", "layout");
+  return res.ok ? { ok: "LINE で送信しました" } : { error: res.error };
 }

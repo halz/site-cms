@@ -12,6 +12,7 @@ import {
   saveBookingRules,
   saveLineLogin,
   saveMessagingToken,
+  saveNoticeMode,
   type BookingFormState,
 } from "./actions";
 
@@ -24,7 +25,7 @@ function Result({ state }: { state: BookingFormState }) {
   );
 }
 
-export function RulesForm({ s }: { s: Omit<BookingSettings, "lineChannelId" | "lineChannelSecret" | "messagingToken"> }) {
+export function RulesForm({ s }: { s: Pick<BookingSettings, "enabled" | "leadHours" | "horizonDays" | "cancelHours" | "intro" | "policy" | "pendingNote"> }) {
   const [state, action] = useActionState<BookingFormState, FormData>(saveBookingRules, null);
   return (
     <KeepForm action={action} className="card space-y-3">
@@ -166,6 +167,53 @@ export function MessagingForm({ token }: { token: string | null }) {
           </button>
         )}
         <SubmitButton className="btn-primary ml-auto px-5">確認して保存</SubmitButton>
+      </div>
+    </KeepForm>
+  );
+}
+
+/** お知らせの送り方。既定は「チャットで手動返信」(Push の通数を使わない) */
+export function NoticeModeForm({ s, hasToken }: { s: Pick<BookingSettings, "noticeMode" | "lineChatUrl" | "lineBasicId">; hasToken: boolean }) {
+  const [state, action] = useActionState<BookingFormState, FormData>(saveNoticeMode, null);
+  return (
+    <KeepForm action={action} className="space-y-3">
+      <fieldset className="space-y-2">
+        <legend className="text-[12px] text-soft">予約の確定・お断り・日時提案のお知らせ</legend>
+        <label className="flex items-start gap-2 text-[14px]">
+          <input type="radio" name="noticeMode" value="manual" defaultChecked={s.noticeMode !== "push"} className="mt-1 accent-[var(--accent)]" />
+          <span>
+            <b>チャットで手動返信</b>（おすすめ）
+            <span className="block text-[12px] leading-relaxed text-soft">
+              文面を自動で用意し、予約詳細の「LINE で返信」からコピーして公式アカウントの<b>チャット</b>で送ります。チャットは通数制限の対象外です
+            </span>
+          </span>
+        </label>
+        <label className={`flex items-start gap-2 text-[14px] ${hasToken ? "" : "opacity-50"}`}>
+          <input type="radio" name="noticeMode" value="push" defaultChecked={s.noticeMode === "push"} disabled={!hasToken} className="mt-1 accent-[var(--accent)]" />
+          <span>
+            <b>Push で自動送信</b>
+            <span className="block text-[12px] leading-relaxed text-soft">
+              承認・お断り・日時提案のたびに Messaging API で自動送信します。毎回、月の無料通数（200 通）を 1 通ずつ使います
+              {hasToken ? "" : "。アクセストークンを設定すると選べます"}
+            </span>
+          </span>
+        </label>
+      </fieldset>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <label className="block text-[12px] text-soft">
+          公式アカウントのベーシック ID
+          <input name="lineBasicId" defaultValue={s.lineBasicId ?? ""} placeholder="@abc1234" className="field mt-0.5 font-mono" />
+          <span className="mt-0.5 block text-[11px] text-subtle">トークンを保存すると自動で入ります。お客様がトークを開くボタンに使います</span>
+        </label>
+        <label className="block text-[12px] text-soft">
+          チャット画面の URL（任意）
+          <input name="lineChatUrl" type="url" defaultValue={s.lineChatUrl ?? ""} placeholder="https://chat.line.biz/…" className="field mt-0.5 font-mono" />
+          <span className="mt-0.5 block text-[11px] text-subtle">「チャットを開く」で自店のチャットが開かないときは、管理画面でチャットを開いたときの URL を貼ってください</span>
+        </label>
+      </div>
+      <Result state={state} />
+      <div className="flex justify-end">
+        <SubmitButton className="btn-primary px-5">保存</SubmitButton>
       </div>
     </KeepForm>
   );

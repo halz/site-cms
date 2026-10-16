@@ -99,6 +99,11 @@ export type BookingSettings = {
   lineChannelSecret: string | null;
   // 公式アカウント(Messaging API)のチャネルアクセストークン。予約の確定・連絡を LINE で送る
   messagingToken: string | null;
+  lineBasicId: string | null; // 公式アカウントのベーシック ID(@xxxx)。トークン保存時に取得
+  lineBotName: string | null; // 公式アカウント名
+  // お知らせの送り方。manual = 文面を作って管理画面の「チャット」で返信(通数を使わない) / push = Messaging API で自動送信
+  noticeMode: "manual" | "push";
+  lineChatUrl: string | null; // 管理画面のチャット画面 URL(自動で開けないときにオーナーが上書き)
 };
 
 export const DEFAULT_BOOKING: BookingSettings = {
@@ -114,6 +119,10 @@ export const DEFAULT_BOOKING: BookingSettings = {
   lineChannelId: null,
   lineChannelSecret: null,
   messagingToken: null,
+  lineBasicId: null,
+  lineBotName: null,
+  noticeMode: "manual",
+  lineChatUrl: null,
 };
 
 const BOOKING_KEY = "booking";

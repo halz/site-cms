@@ -10,6 +10,7 @@ import { formatDateJa, jstDate, jstMinutes, minToHm } from "@/lib/domain/time";
 import { statusStyle } from "@/lib/labels";
 import { getMember } from "@/lib/member";
 import { isPhotoStorageReady } from "@/lib/data/reservation-photos";
+import { bookingPingText, customerTalkUrl } from "@/lib/domain/line-chat";
 import { getBookingSettings } from "@/lib/settings";
 import { logoutMember } from "../actions";
 import { CancelButton, ProposalButtons } from "./cancel-button";
@@ -46,6 +47,7 @@ export default async function MyPage({ searchParams }: PageProps<"/book/mypage">
   const nowMin = jstMinutes();
   const upcoming = list.filter((r) => r.date >= today && (r.status === "requested" || r.status === "proposed" || r.status === "booked")).reverse();
   const history = list.filter((r) => !upcoming.includes(r));
+  const pendingFirst = upcoming.find((r) => r.status === "requested" || r.status === "proposed") ?? upcoming[0];
   const sent = Number(sp.sent);
   const photoFailed = Number(sp.photoFailed) || 0;
   const photosEnabled = isPhotoStorageReady();
@@ -69,9 +71,27 @@ export default async function MyPage({ searchParams }: PageProps<"/book/mypage">
 
       {upcoming.some((r) => r.id === sent) && (
         <p className="rounded-xl border border-primary bg-accent-soft px-4 py-3 text-[14px] leading-relaxed">
-          予約リクエストを送信しました。サロンで確認後に確定します。確定するとこのページの表示が「予約確定」に変わり、公式 LINE を友だち追加している方には LINE でもお知らせします。
+          予約リクエストを送信しました。サロンで確認後に確定します。確定するとこのページの表示が「予約確定」に変わり、公式 LINE でもお知らせします。
           {photoFailed > 0 && <span className="mt-1 block text-danger">参考画像 {photoFailed} 枚は保存できませんでした。下の「写真を選ぶ」からもう一度お送りください。</span>}
         </p>
+      )}
+      {/* 公式 LINE のチャットはお客様から先に送ってもらう必要がある。予約番号入りの一言を送ってもらうと、店側が無料で返信できる */}
+      {b.lineBasicId && pendingFirst && (
+        <section className="card space-y-2">
+          <p className="text-[14px] leading-relaxed">
+            <b>公式 LINE で返信を受け取るために</b>、下のボタンから予約番号を一言送ってください（送信ボタンを押すだけです）。
+          </p>
+          <a href={customerTalkUrl(b.lineBasicId, bookingPingText(pendingFirst.id))} className="btn-primary h-11 w-full text-[14px]">
+            公式 LINE で予約番号 {pendingFirst.id} を送る
+          </a>
+          <p className="text-[12px] leading-relaxed text-subtle">
+            LINE が開かない場合は、
+            <a href={customerTalkUrl(b.lineBasicId)} className="text-accent underline">
+              公式アカウントのトーク
+            </a>
+            を開いて「予約番号 {pendingFirst.id}」と送ってください。
+          </p>
+        </section>
       )}
       {/* 未確定(承認待ち・日時提案中)の予約がある間だけ、予約時の備考を赤枠で目立たせて出す */}
       {b.pendingNote && upcoming.some((r) => r.status === "requested" || r.status === "proposed") && (

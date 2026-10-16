@@ -244,6 +244,9 @@ export const messageTasks = sqliteTable(
 // 公式 LINE アカウントから送ったメッセージの履歴(予約の確定・お断り、連絡キュー、個別メッセージ)
 export const LINE_MESSAGE_KINDS = ["confirmed", "declined", "proposed", "task", "custom"] as const;
 export type LineMessageKind = (typeof LINE_MESSAGE_KINDS)[number];
+// sent = Messaging API(Push)で送信 / failed = Push 失敗 / draft = 文面を用意して管理画面のチャットでの返信待ち / manual = チャットで返信済み
+export const LINE_MESSAGE_STATUSES = ["sent", "failed", "draft", "manual"] as const;
+export type LineMessageStatus = (typeof LINE_MESSAGE_STATUSES)[number];
 
 export const lineMessages = sqliteTable(
   "line_messages",
@@ -255,7 +258,7 @@ export const lineMessages = sqliteTable(
     reservationId: integer("reservation_id").references(() => reservations.id, { onDelete: "set null" }),
     kind: text("kind", { enum: LINE_MESSAGE_KINDS }).notNull(),
     body: text("body").notNull(),
-    status: text("status", { enum: ["sent", "failed"] }).notNull(),
+    status: text("status", { enum: LINE_MESSAGE_STATUSES }).notNull(),
     error: text("error"),
     createdAt: createdAt(),
   },

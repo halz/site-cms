@@ -34,7 +34,8 @@ export const STATUS_TONES: Record<ReservationStatus, TagTone> = {
 };
 
 /** 枠を使っていない(キャンセル・無断・お断り) */
-export const isInactiveStatus = (s: ReservationStatus) => s === "cancelled" || s === "no_show" || s === "declined";
+export const INACTIVE_STATUSES = ["cancelled", "no_show", "declined"] as const satisfies readonly ReservationStatus[];
+export const isInactiveStatus = (s: ReservationStatus) => (INACTIVE_STATUSES as readonly ReservationStatus[]).includes(s);
 
 export function statusStyle(status: ReservationStatus): React.CSSProperties {
   return tagStyle(STATUS_TONES[status]);

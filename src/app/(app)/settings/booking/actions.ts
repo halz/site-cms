@@ -7,6 +7,7 @@ import { db } from "@/db/client";
 import { scheduleBlocks } from "@/db/schema";
 import { requireAuth } from "@/lib/auth";
 import { fetchBotInfo } from "@/lib/notify/line";
+import { isAllowedChatUrl } from "@/lib/domain/line-chat";
 import { addDays, hmToMin, isValidDate } from "@/lib/domain/time";
 import { getBookingSettings, saveBookingSettings } from "@/lib/settings";
 
@@ -92,7 +93,7 @@ export async function saveMessagingToken(_: BookingFormState, fd: FormData): Pro
   const test = await fetchBotInfo(token);
   if (!test.ok) return { error: `保存できませんでした: ${test.error}` };
   const s = await getBookingSettings();
-  await saveBookingSettings({ ...s, messagingToken: token });
+  await saveBookingSettings({ ...s, messagingToken: token, lineBasicId: test.basicId ?? s.lineBasicId, lineBotName: test.name || s.lineBotName });
   revalidatePath("/settings/booking");
   revalidatePath("/messages");
   return { ok: `保存しました（${test.name}）` };
@@ -104,4 +105,20 @@ export async function clearMessagingToken() {
   await saveBookingSettings({ ...s, messagingToken: null });
   revalidatePath("/settings/booking");
   revalidatePath("/messages");
+}
+
+/** お知らせの送り方(チャットで手動返信 / Push で自動送信)と、チャット画面 URL の上書き */
+export async function saveNoticeMode(_: BookingFormState, fd: FormData): Promise<BookingFormState> {
+  await requireAuth();
+  const noticeMode = fd.get("noticeMode") === "push" ? "push" : "manual";
+  const url = String(fd.get("lineChatUrl") ?? "").trim();
+  if (url && !isAllowedChatUrl(url)) return { error: "チャット画面の URL は https://chat.line.biz/ または https://manager.line.biz/ で始まるものを入れてください" };
+  const basicId = String(fd.get("lineBasicId") ?? "").trim();
+  if (basicId && !/^@?[\w.-]{1,40}$/.test(basicId)) return { error: "ベーシック ID は @ から始まる英数字です（例: @abc1234）" };
+  const s = await getBookingSettings();
+  if (noticeMode === "push" && !s.messagingToken) return { error: "自動送信にはアクセストークンの設定が必要です" };
+  await saveBookingSettings({ ...s, noticeMode, lineChatUrl: url || null, lineBasicId: basicId ? (basicId.startsWith("@") ? basicId : `@${basicId}`) : s.lineBasicId });
+  revalidatePath("/settings/booking");
+  revalidatePath("/", "layout");
+  return { ok: "保存しました" };
 }

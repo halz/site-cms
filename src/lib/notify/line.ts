@@ -47,12 +47,12 @@ export async function pushLine(token: string, to: string, text: string, retryKey
 }
 
 /** 接続テスト: 公式アカウント名 */
-export async function fetchBotInfo(token: string): Promise<{ ok: true; name: string } | { ok: false; error: string }> {
+export async function fetchBotInfo(token: string): Promise<{ ok: true; name: string; basicId: string | null } | { ok: false; error: string }> {
   try {
     const res = await fetch(`${API}/info`, { headers: { Authorization: `Bearer ${token}` }, cache: "no-store" });
     if (!res.ok) return { ok: false, error: lineErrorMessage(res.status) };
     const b = (await res.json()) as { displayName?: string; basicId?: string };
-    return { ok: true, name: b.displayName ?? b.basicId ?? "" };
+    return { ok: true, name: b.displayName ?? b.basicId ?? "", basicId: b.basicId ?? null };
   } catch {
     return { ok: false, error: lineErrorMessage(0) };
   }

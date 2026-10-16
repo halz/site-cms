@@ -7,7 +7,7 @@ import { z } from "zod";
 import { db } from "@/db/client";
 import { customers, kartes, lineMessages, messageTasks, reservationPhotos, reservations, sales } from "@/db/schema";
 import { requireAuth } from "@/lib/auth";
-import { sendLineToCustomer } from "@/lib/data/line-messages";
+import { recordLineManual, sendLineToCustomer } from "@/lib/data/line-messages";
 import { mapCustomerRows, parseCsv } from "@/lib/domain/csv-import";
 import { normalizeName } from "@/lib/domain/inventory";
 import { renderTemplate } from "@/lib/domain/template";
@@ -107,6 +107,19 @@ export async function sendCustomLine(customerId: number, _: LineSendState, fd: F
   const r = await sendLineToCustomer(customerId, text, { kind: "custom" });
   revalidatePath(`/customers/${customerId}`);
   return r.ok ? { ok: true } : { error: r.error };
+}
+
+/** 顧客詳細から、公式アカウントのチャットで送ったメッセージを記録する(送信はオーナーがチャット画面で行う) */
+export async function recordCustomLineChat(customerId: number, _: LineSendState, fd: FormData): Promise<LineSendState> {
+  await requireAuth();
+  const text = String(fd.get("text") ?? "").trim();
+  if (!text) return { error: "メッセージを入力してください" };
+  if (text.length > 5000) return { error: "メッセージは 5000 文字までです" };
+  const c = await db.query.customers.findFirst({ where: eq(customers.id, customerId), columns: { id: true, lineUserId: true } });
+  if (!c?.lineUserId) return { error: "このお客様は LINE と連携していません" };
+  await recordLineManual(customerId, text, { kind: "custom" });
+  revalidatePath(`/customers/${customerId}`);
+  return { ok: true };
 }
 
 // ---- CSV インポート ----

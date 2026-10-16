@@ -6,6 +6,8 @@ import { PageHeader } from "@/components/page-header";
 import { InfoRow, Monogram, Panel, PanelSection, Stat, Tag } from "@/components/ui";
 import { getLastVisit } from "@/lib/data/customers";
 import { lastLineForReservation } from "@/lib/data/line-messages";
+import { chatManagerUrl } from "@/lib/domain/line-chat";
+import { getBookingSettings } from "@/lib/settings";
 import { getReservation, menuLabel } from "@/lib/data/reservations";
 import { PAYMENT_LABELS, yen } from "@/lib/domain/report";
 import { describeAnswers } from "@/lib/domain/booking-form";
@@ -14,6 +16,7 @@ import { CHANNEL_LABELS, STATUS_LABELS, statusStyle } from "@/lib/labels";
 import { voidCheckout } from "../../checkout/actions";
 import { declineRequest, deleteReservation, setReservationStatus } from "../actions";
 import { KarteForm } from "./karte-form";
+import { LineReplyPanel } from "./line-reply";
 import { ProposeForm } from "./propose-form";
 
 export const metadata: Metadata = { title: "予約詳細" };
@@ -22,7 +25,8 @@ export default async function ReservationPage({ params }: PageProps<"/reservatio
   const { id } = await params;
   const r = await getReservation(Number(id));
   if (!r) notFound();
-  const [last, lineNotice] = await Promise.all([getLastVisit(r.customerId, r.date), lastLineForReservation(r.id)]);
+  const [last, lineNotice, b] = await Promise.all([getLastVisit(r.customerId, r.date), lastLineForReservation(r.id), getBookingSettings()]);
+  const lineDraft = lineNotice?.status === "draft" ? { id: lineNotice.id, kind: lineNotice.kind, body: lineNotice.body } : null;
   const menuTotal = r.menus.reduce((a, m) => a + m.price, 0);
   const status = (s: Parameters<typeof setReservationStatus>[1]) => setReservationStatus.bind(null, r.id, s);
 
@@ -65,7 +69,7 @@ export default async function ReservationPage({ params }: PageProps<"/reservatio
                 <div className="w-full space-y-2">
                   <p className="text-[13px] text-soft">
                     Web 予約のリクエストです。承認すると予約が確定し、お客様のマイページにも「確定」と表示されます
-                    {r.customer.lineUserId ? "（公式 LINE でもお知らせします）" : ""}。
+                    {r.customer.lineUserId ? (b.noticeMode === "push" ? "（公式 LINE でもお知らせします）" : "（LINE の返信文を用意します）") : ""}。
                   </p>
                   <div className="flex flex-wrap items-start gap-1.5">
                     <form action={status("booked")}>
@@ -181,14 +185,14 @@ export default async function ReservationPage({ params }: PageProps<"/reservatio
               </InfoRow>
             ))}
             {lineNotice && (
-              <InfoRow label="LINE 通知">
-                {lineNotice.status === "sent" ? (
-                  <span className="text-success">
-                    {{ declined: "お断り", confirmed: "確定", proposed: "日時提案", task: "連絡", custom: "メッセージ" }[lineNotice.kind]}のお知らせを送りました
-                  </span>
-                ) : (
-                  <span className="text-danger">送れませんでした（{lineNotice.error}）</span>
-                )}
+              <InfoRow label="LINE">
+                {(() => {
+                  const what = { declined: "お断り", confirmed: "確定", proposed: "日時提案", task: "連絡", custom: "メッセージ" }[lineNotice.kind];
+                  if (lineNotice.status === "sent") return <span className="text-success">{what}のお知らせを Push で送りました</span>;
+                  if (lineNotice.status === "manual") return <span className="text-success">{what}のお知らせをチャットで返信しました</span>;
+                  if (lineNotice.status === "draft") return <span className="text-warning">{what}のお知らせが返信待ちです（右の「LINE で返信」）</span>;
+                  return <span className="text-danger">送れませんでした（{lineNotice.error}）</span>;
+                })()}
               </InfoRow>
             )}
             {r.statusNote && (
@@ -223,6 +227,22 @@ export default async function ReservationPage({ params }: PageProps<"/reservatio
         </Panel>
 
         <div className="space-y-5">
+          {r.customer.lineUserId && (
+            <Panel>
+              <PanelSection title="LINE で返信">
+                <LineReplyPanel
+                  reservationId={r.id}
+                  customerName={r.customer.name}
+                  lineName={r.customer.lineName}
+                  draft={lineDraft}
+                  chatUrl={chatManagerUrl({ override: b.lineChatUrl, basicId: b.lineBasicId })}
+                  botName={b.lineBotName}
+                  canPush={Boolean(b.messagingToken)}
+                  pushDefault={b.noticeMode === "push"}
+                />
+              </PanelSection>
+            </Panel>
+          )}
           <Panel>
             <PanelSection title="カルテ（今回）">
               <KarteForm reservationId={r.id} karte={r.karte ?? null} />

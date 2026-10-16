@@ -13,7 +13,9 @@ export type TaskCardProps = {
   smsHref: string | null;
   mailHref: string | null;
   canAutoEmail: boolean;
-  canLine: boolean;
+  canLine: boolean; // Push で送れる(トークン設定済み・LINE 連携済み)
+  chatUrl: string | null; // 公式アカウントのチャット画面(LINE 連携済みのお客様のとき)
+  pushDefault: boolean; // 設定が「自動送信」
 };
 
 export function TaskCard(t: TaskCardProps) {
@@ -37,10 +39,19 @@ export function TaskCard(t: TaskCardProps) {
         </p>
         {error && <p className="text-[13px] text-danger">{error}</p>}
         <div className="flex flex-wrap gap-1.5">
+          {t.chatUrl && (
+            // チャット(通数制限なし)で送る: 文面をコピーしてチャット画面を開く。送ったら「送信済みにする」
+            <>
+              <CopyButton text={t.body} className={t.pushDefault ? "btn-secondary" : "btn-primary"} label="コピー" />
+              <a href={t.chatUrl} target="_blank" rel="noopener noreferrer" className="btn-secondary">
+                LINE チャットを開く
+              </a>
+            </>
+          )}
           {t.canLine && (
             <button
               type="button"
-              className="btn-primary"
+              className={t.pushDefault ? "btn-primary" : "btn-secondary"}
               disabled={pending}
               onClick={() =>
                 start(async () => {
@@ -49,7 +60,7 @@ export function TaskCard(t: TaskCardProps) {
                 })
               }
             >
-              {pending ? "送信中…" : "LINEで送る"}
+              {pending ? "送信中…" : "LINE で Push 送信"}
             </button>
           )}
           {t.smsHref && (
@@ -79,8 +90,8 @@ export function TaskCard(t: TaskCardProps) {
               </a>
             )
           )}
-          <CopyButton text={t.body} />
-          <button type="button" className="btn-secondary" disabled={pending} onClick={() => start(() => markSent(t.id, "manual"))}>
+          {!t.chatUrl && <CopyButton text={t.body} />}
+          <button type="button" className="btn-secondary" disabled={pending} onClick={() => start(() => markSent(t.id, t.chatUrl ? "line-chat" : "manual"))}>
             送信済みにする
           </button>
           <button type="button" className="btn-ghost" disabled={pending} onClick={() => start(() => skipTask(t.id))}>
