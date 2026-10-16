@@ -92,6 +92,7 @@ export type BookingSettings = {
   leadHours: number; // 何時間前まで受け付けるか
   horizonDays: number; // 何日先まで受け付けるか
   cancelHours: number; // お客様がキャンセルできるのは何時間前まで
+  sameDayByPhone: boolean; // 当日のご予約は Web で受け付けず、空き時間を見せたうえで電話で確認する
   intro: string; // 予約ページの冒頭の案内
   policy: string; // 注意事項・キャンセルポリシー(送信前に同意してもらう)
   pendingNote: string; // 承認待ちの間、お客様のマイページに出す備考
@@ -111,6 +112,7 @@ export const DEFAULT_BOOKING: BookingSettings = {
   leadHours: 3,
   horizonDays: 60,
   cancelHours: 24,
+  sameDayByPhone: true,
   intro: "ご希望のメニューと日時を選んで、予約リクエストをお送りください。サロンで確認後、予約が確定します。",
   pendingNote:
     "・予約はまだ確定ではありません。\n再度ご予約確定、又は変更依頼のご連絡をさせて頂きます。返信があるまでもう暫くお待ちください\n・施術時間、金額はあくまで目安です。髪の状態、長さ等によって変動する場合があります。",

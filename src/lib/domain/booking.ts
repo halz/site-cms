@@ -64,6 +64,11 @@ export type BookingRules = {
   horizonDays: number; // 何日先まで受け付けるか
 };
 
+/** 当日のご予約は電話で確認する運用か(Web からは送れず、空き時間と電話リンクを見せる) */
+export function needsPhoneConfirm(date: string, today: string, sameDayByPhone: boolean): boolean {
+  return sameDayByPhone && date === today;
+}
+
 /** その日が受付期間内か(定休日・過去・受付期間外は false) */
 export function isBookableDate(date: string, today: string, rules: BookingRules): boolean {
   const d = diffDays(today, date);

@@ -25,13 +25,22 @@ function Result({ state }: { state: BookingFormState }) {
   );
 }
 
-export function RulesForm({ s }: { s: Pick<BookingSettings, "enabled" | "leadHours" | "horizonDays" | "cancelHours" | "intro" | "policy" | "pendingNote"> }) {
+export function RulesForm({ s }: { s: Pick<BookingSettings, "enabled" | "leadHours" | "horizonDays" | "cancelHours" | "sameDayByPhone" | "intro" | "policy" | "pendingNote"> }) {
   const [state, action] = useActionState<BookingFormState, FormData>(saveBookingRules, null);
   return (
     <KeepForm action={action} className="card space-y-3">
       <label className="flex items-center gap-2 text-[14px] font-medium">
         <input type="checkbox" name="enabled" defaultChecked={s.enabled} className="size-4 accent-[var(--accent)]" />
         Web 予約を受け付ける
+      </label>
+      <label className="flex items-start gap-2 text-[14px]">
+        <input type="checkbox" name="sameDayByPhone" defaultChecked={s.sameDayByPhone} className="mt-1 size-4 accent-[var(--accent)]" />
+        <span>
+          当日のご予約はお電話で確認する
+          <span className="block text-[12px] leading-relaxed text-soft">
+            当日分は Web から送れず、空いている時間だけを見せて「電話をかける」ボタン（設定 → 店舗の電話番号）を出します
+          </span>
+        </span>
       </label>
       <div className="grid grid-cols-3 gap-2">
         <label className="text-[12px] text-soft">

@@ -27,7 +27,7 @@ export async function saveBookingRules(_: BookingFormState, fd: FormData): Promi
   const parsed = RulesInput.safeParse(Object.fromEntries(fd.entries()));
   if (!parsed.success) return { error: parsed.error.issues[0].message };
   const s = await getBookingSettings();
-  await saveBookingSettings({ ...s, ...parsed.data, enabled: fd.get("enabled") === "on" });
+  await saveBookingSettings({ ...s, ...parsed.data, enabled: fd.get("enabled") === "on", sameDayByPhone: fd.get("sameDayByPhone") === "on" });
   revalidatePath("/settings/booking");
   revalidatePath("/book", "layout");
   return { ok: "保存しました" };

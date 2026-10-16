@@ -31,6 +31,7 @@ export default async function BookingSettingsPage() {
   const callbackUrl = `${origin}/api/auth/line/callback`;
   const lineReady = Boolean(b.lineChannelId && b.lineChannelSecret);
   const { lineChannelId, lineChannelSecret, messagingToken, noticeMode, lineChatUrl, lineBasicId, lineBotName, ...rules } = b;
+  void rules;
   const quota = messagingToken ? await fetchQuota(messagingToken) : null;
   const blob = findBlobCredential();
 

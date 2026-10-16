@@ -8,6 +8,7 @@ import { availabilityForRange } from "@/lib/data/availability";
 import { menusFromParam } from "@/lib/data/book-public";
 import { isPhotoStorageReady } from "@/lib/data/reservation-photos";
 import { yen } from "@/lib/domain/report";
+import { needsPhoneConfirm } from "@/lib/domain/booking";
 import { formatDateJa, isValidDate, jstDate, minToHm } from "@/lib/domain/time";
 import { getMember, PLACEHOLDER_MEMBER_NAME } from "@/lib/member";
 import { getBookingSettings } from "@/lib/settings";
@@ -21,6 +22,8 @@ export default async function BookFormPage({ searchParams }: PageProps<"/book/fo
   const t = Number(sp.t);
   const [b, menus] = await Promise.all([getBookingSettings(), menusFromParam(sp.m)]);
   if (!b.enabled || !menus.length || !isValidDate(d) || !Number.isInteger(t)) redirect("/book");
+  // 当日は電話で確認する運用のときは、空き時間と電話ボタンのある日時選択へ戻す
+  if (needsPhoneConfirm(d, jstDate(), b.sameDayByPhone)) redirect(`/book/slot?${new URLSearchParams({ m: menus.map((x) => x.id).join(","), d, from: d })}`);
   const m = menus.map((x) => x.id).join(",");
   const view = sp.view === "week" ? "week" : "month";
   const self = `/book/form?${new URLSearchParams({ m, d, t: String(t), view })}`;

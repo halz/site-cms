@@ -5,7 +5,8 @@ import { availabilityForRange } from "@/lib/data/availability";
 import { menusFromParam } from "@/lib/data/book-public";
 import { yen } from "@/lib/domain/report";
 import { addDays, diffDays, formatDateJa, isValidDate, jstDate, minToHm, monthOf, monthRange, shiftMonth, weekday, weekdayJa } from "@/lib/domain/time";
-import { getBookingSettings } from "@/lib/settings";
+import { needsPhoneConfirm } from "@/lib/domain/booking";
+import { getBookingSettings, getSettings } from "@/lib/settings";
 import { DayCell, type DayInfo, Legend } from "./day-cell";
 
 export const metadata: Metadata = { title: "日時を選ぶ" };
@@ -15,7 +16,7 @@ const WEEKDAYS = ["日", "月", "火", "水", "木", "金", "土"];
 
 export default async function SlotPage({ searchParams }: PageProps<"/book/slot">) {
   const sp = await searchParams;
-  const [b, menus] = await Promise.all([getBookingSettings(), menusFromParam(sp.m)]);
+  const [b, menus, shop] = await Promise.all([getBookingSettings(), menusFromParam(sp.m), getSettings()]);
   if (!b.enabled || !menus.length) redirect("/book");
   const m = menus.map((x) => x.id).join(",");
   const view = sp.view === "week" ? "week" : "month";
@@ -41,7 +42,7 @@ export default async function SlotPage({ searchParams }: PageProps<"/book/slot">
   const { days } = await availabilityForRange(menus, from, count);
 
   const picked = typeof sp.d === "string" ? days.find((d) => d.date === sp.d && d.status === "open") : undefined;
-  const selected = picked ?? days.find((d) => d.status === "open");
+  const selected = picked ?? days.find((d) => d.status === "open" && !needsPhoneConfirm(d.date, today, b.sameDayByPhone)) ?? days.find((d) => d.status === "open");
   const total = menus.reduce((a, x) => a + x.price, 0);
   const minutes = menus.reduce((a, x) => a + x.durationMin, 0);
   const href = (p: Record<string, string>) => `/book/slot?${new URLSearchParams({ m, view, ...p })}`;
@@ -72,8 +73,20 @@ export default async function SlotPage({ searchParams }: PageProps<"/book/slot">
   ].filter((g) => g.list.length);
 
   const cell = (d: DayInfo, dim?: boolean) => (
-    <DayCell key={d.date} d={d} href={href({ from, d: d.date })} selected={d.date === selected?.date} today={d.date === today} dim={dim} tall={view === "month"} />
+    <DayCell
+      key={d.date}
+      d={d}
+      href={href({ from, d: d.date })}
+      selected={d.date === selected?.date}
+      today={d.date === today}
+      dim={dim}
+      tall={view === "month"}
+      phone={needsPhoneConfirm(d.date, today, b.sameDayByPhone)}
+    />
   );
+  // 当日は Web で受け付けず、空いている時間を見せたうえで電話で確認してもらう
+  const phoneDay = selected ? needsPhoneConfirm(selected.date, today, b.sameDayByPhone) : false;
+  const tel = shop.shopPhone.replace(/[^\d+]/g, "");
 
   return (
     <div className="space-y-5">
@@ -147,21 +160,46 @@ export default async function SlotPage({ searchParams }: PageProps<"/book/slot">
 
       {selected ? (
         <section className="space-y-3">
-          <h2 className="text-[15px] font-medium">{formatDateJa(selected.date)} の空き時間</h2>
+          <h2 className="text-[15px] font-medium">
+            {formatDateJa(selected.date)} の空き時間{phoneDay ? "（本日はお電話でご予約ください）" : ""}
+          </h2>
+          {phoneDay && (
+            <div className="rounded-xl border border-primary bg-accent-soft px-4 py-3 text-[14px] leading-relaxed">
+              <p>
+                当日のご予約は、空き状況をお電話で確認してから承ります。下の時間が目安の空きです。
+                {!tel && "お電話でお問い合わせください。"}
+              </p>
+              {tel && (
+                <a href={`tel:${tel}`} className="btn-primary mt-2 h-11 w-full text-[14px]">
+                  電話をかけて予約する（{shop.shopPhone}）
+                </a>
+              )}
+            </div>
+          )}
           {groups.length ? (
             groups.map((g) => (
               <div key={g.label}>
                 <p className="mb-1.5 text-[12px] text-subtle">{g.label}</p>
                 <div className="grid grid-cols-4 gap-1.5">
-                  {g.list.map((t) => (
-                    <Link
-                      key={t}
-                      href={`/book/form?${new URLSearchParams({ m, d: selected.date, t: String(t), view })}`}
-                      className="rounded-lg border border-line-strong bg-card py-2.5 text-center text-[15px] font-medium tabular-nums transition-colors hover:border-primary hover:bg-accent-soft"
-                    >
-                      {minToHm(t)}
-                    </Link>
-                  ))}
+                  {g.list.map((t) =>
+                    phoneDay ? (
+                      <span
+                        key={t}
+                        aria-disabled
+                        className="rounded-lg border border-dashed border-line-strong bg-card py-2.5 text-center text-[15px] font-medium text-soft tabular-nums"
+                      >
+                        {minToHm(t)}
+                      </span>
+                    ) : (
+                      <Link
+                        key={t}
+                        href={`/book/form?${new URLSearchParams({ m, d: selected.date, t: String(t), view })}`}
+                        className="rounded-lg border border-line-strong bg-card py-2.5 text-center text-[15px] font-medium tabular-nums transition-colors hover:border-primary hover:bg-accent-soft"
+                      >
+                        {minToHm(t)}
+                      </Link>
+                    ),
+                  )}
                 </div>
               </div>
             ))
