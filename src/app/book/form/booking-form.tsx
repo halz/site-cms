@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useActionState, useRef, useState } from "react";
 import { FormError } from "@/components/page-header";
-import { CONCERNS, HAIR_LENGTHS, RECENT_TREATMENTS, SOURCES } from "@/lib/domain/booking-form";
+import { MAX_TEXT_ANSWER, type Question } from "@/lib/domain/booking-form";
 import { MAX_PHOTOS_AT_BOOKING } from "@/lib/domain/reservation-photo";
 import { PhotoInput } from "../photo-input";
 import { submitBooking, type BookState } from "../actions";
@@ -14,26 +14,28 @@ type Profile = { name: string; kana: string; phone: string; birthday: string };
 export function BookingForm({
   hidden,
   profile,
-  firstVisit,
   policy,
   summary,
   backHref,
   today,
   photosEnabled,
+  questions,
 }: {
   hidden: { menuIds: string; date: string; start: string };
   profile: Profile;
-  firstVisit: boolean;
   policy: string;
   summary: React.ReactNode;
   backHref: string;
   today: string;
   photosEnabled: boolean;
+  questions: Question[]; // このお客様に出す事前アンケート(設定で編集)
 }) {
   const [state, action, pending] = useActionState<BookState, FormData>(submitBooking, null);
   const [confirming, setConfirming] = useState(false);
   const [review, setReview] = useState<{ label: string; value: string }[]>([]);
   const formRef = useRef<HTMLFormElement>(null);
+
+  const [missing, setMissing] = useState<string | null>(null);
 
   const toConfirm = () => {
     const form = formRef.current!;
@@ -41,6 +43,14 @@ export function BookingForm({
     const fd = new FormData(form);
     const v = (k: string) => String(fd.get(k) ?? "").trim();
     const list = (k: string) => fd.getAll(k).map(String).join("・");
+    // 複数選択の必須はブラウザの required では効かないので、ここで確認する
+    const unanswered = questions.find((q) => q.required && (q.type === "multi" ? fd.getAll(`q_${q.id}`).length === 0 : !v(`q_${q.id}`)));
+    if (unanswered) {
+      setMissing(`「${unanswered.label}」にお答えください`);
+      form.querySelector<HTMLElement>(`[data-question="${unanswered.id}"]`)?.scrollIntoView({ block: "center" });
+      return;
+    }
+    setMissing(null);
     const photos = fd.getAll("photos").filter((f) => f instanceof File && f.size > 0).length;
     setReview(
       [
@@ -48,10 +58,7 @@ export function BookingForm({
         { label: "フリガナ", value: v("kana") },
         { label: "電話番号", value: v("phone") },
         { label: "生年月日", value: v("birthday").replace(/-/g, "/") },
-        { label: "髪の長さ", value: v("hairLength") },
-        { label: "3か月以内の施術", value: list("recentTreatments") || "なし" },
-        { label: "気になること", value: list("concerns") },
-        { label: "来店のきっかけ", value: v("source") },
+        ...questions.map((q) => ({ label: q.label, value: q.type === "multi" ? list(`q_${q.id}`) : v(`q_${q.id}`) })),
         { label: "ご要望・ご相談", value: v("request") },
         { label: "参考画像", value: photos ? `${photos} 枚` : "" },
       ].filter((r) => r.value),
@@ -86,10 +93,17 @@ export function BookingForm({
 
         <section className="card space-y-4">
           <h2 className="text-[15px] font-medium">事前アンケート</h2>
-          <Choices label="現在の髪の長さ" name="hairLength" type="radio" options={HAIR_LENGTHS} />
-          <Choices label="3か月以内にした施術（あれば）" name="recentTreatments" type="checkbox" options={RECENT_TREATMENTS} />
-          <Choices label="髪・頭皮で気になること（あれば）" name="concerns" type="checkbox" options={CONCERNS} />
-          {firstVisit && <Choices label="ご来店のきっかけ" name="source" type="radio" options={SOURCES} />}
+          {questions.map((q) =>
+            q.type === "text" ? (
+              <div key={q.id} data-question={q.id}>
+                <Field label={q.label} required={q.required} hint={q.hint || undefined}>
+                  <textarea name={`q_${q.id}`} rows={3} maxLength={MAX_TEXT_ANSWER} className="field" required={q.required} />
+                </Field>
+              </div>
+            ) : (
+              <Choices key={q.id} id={q.id} label={q.label} name={`q_${q.id}`} type={q.type === "single" ? "radio" : "checkbox"} options={q.options} required={q.required} hint={q.hint} />
+            ),
+          )}
           <Field label="ご要望・ご相談" hint="なりたいイメージ、前回からの変更点、気になることなど">
             <textarea name="request" rows={4} maxLength={1000} className="field" placeholder="例: 前髪は眉上で、全体は軽くしたいです" />
           </Field>
@@ -109,6 +123,7 @@ export function BookingForm({
           </label>
         </section>
 
+        <FormError message={missing ?? undefined} />
         <div className="flex gap-2">
           <Link href={backHref} className="btn-secondary h-11 flex-1 text-[14px]">
             戻る
@@ -167,18 +182,39 @@ function Field({ label, required, hint, children }: { label: string; required?: 
   );
 }
 
-function Choices({ label, name, type, options }: { label: string; name: string; type: "radio" | "checkbox"; options: readonly string[] }) {
+function Choices({
+  id,
+  label,
+  name,
+  type,
+  options,
+  required,
+  hint,
+}: {
+  id: string;
+  label: string;
+  name: string;
+  type: "radio" | "checkbox";
+  options: readonly string[];
+  required?: boolean;
+  hint?: string;
+}) {
   return (
-    <fieldset>
-      <legend className="label">{label}</legend>
+    <fieldset data-question={id}>
+      <legend className="label">
+        {label}
+        {required && <span className="ml-1 text-danger">必須</span>}
+      </legend>
       <div className="flex flex-wrap gap-1.5">
         {options.map((o) => (
           <label key={o} className="choice">
-            <input type={type} name={name} value={o} className="sr-only" />
+            {/* 単一選択の必須はブラウザに任せる(ラジオは 1 つに required があれば十分) */}
+            <input type={type} name={name} value={o} className="sr-only" required={required && type === "radio"} />
             {o}
           </label>
         ))}
       </div>
+      {hint && <span className="mt-1 block text-[12px] text-subtle">{hint}</span>}
     </fieldset>
   );
 }

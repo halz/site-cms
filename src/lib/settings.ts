@@ -1,4 +1,5 @@
 import { eq } from "drizzle-orm";
+import { DEFAULT_QUESTIONS, normalizeQuestions, type Question } from "@/lib/domain/booking-form";
 import { db } from "@/db/client";
 import { settings } from "@/db/schema";
 import { INITIAL_GUARD, type GuardState } from "@/lib/domain/login-guard";
@@ -105,6 +106,7 @@ export type BookingSettings = {
   // お知らせの送り方。manual = 文面を作って管理画面の「チャット」で返信(通数を使わない) / push = Messaging API で自動送信
   noticeMode: "manual" | "push";
   lineChatUrl: string | null; // 管理画面のチャット画面 URL(自動で開けないときにオーナーが上書き)
+  questions: Question[]; // 予約フォームの事前アンケート(カウンセリングシート)
 };
 
 export const DEFAULT_BOOKING: BookingSettings = {
@@ -125,13 +127,15 @@ export const DEFAULT_BOOKING: BookingSettings = {
   lineBotName: null,
   noticeMode: "manual",
   lineChatUrl: null,
+  questions: DEFAULT_QUESTIONS,
 };
 
 const BOOKING_KEY = "booking";
 
 export async function getBookingSettings(): Promise<BookingSettings> {
   const row = await db.query.settings.findFirst({ where: eq(settings.key, BOOKING_KEY) });
-  return { ...DEFAULT_BOOKING, ...((row?.value ?? {}) as Partial<BookingSettings>) };
+  const saved = (row?.value ?? {}) as Partial<BookingSettings>;
+  return { ...DEFAULT_BOOKING, ...saved, questions: saved.questions ? normalizeQuestions(saved.questions) : DEFAULT_QUESTIONS };
 }
 
 export async function saveBookingSettings(value: BookingSettings): Promise<void> {

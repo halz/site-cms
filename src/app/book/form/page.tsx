@@ -9,6 +9,7 @@ import { menusFromParam } from "@/lib/data/book-public";
 import { isPhotoStorageReady } from "@/lib/data/reservation-photos";
 import { yen } from "@/lib/domain/report";
 import { needsPhoneConfirm } from "@/lib/domain/booking";
+import { questionsFor } from "@/lib/domain/booking-form";
 import { formatDateJa, isValidDate, jstDate, minToHm } from "@/lib/domain/time";
 import { getMember, PLACEHOLDER_MEMBER_NAME } from "@/lib/member";
 import { getBookingSettings } from "@/lib/settings";
@@ -80,12 +81,12 @@ export default async function BookFormPage({ searchParams }: PageProps<"/book/fo
           phone: member.phone ?? "",
           birthday: member.birthday ?? "",
         }}
-        firstVisit={!visited}
         policy={b.policy}
         summary={summary}
         backHref={backHref}
         today={jstDate()}
         photosEnabled={isPhotoStorageReady()}
+        questions={questionsFor(b.questions, !visited)}
       />
     </div>
   );

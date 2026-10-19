@@ -8,6 +8,7 @@ import { scheduleBlocks } from "@/db/schema";
 import { requireAuth } from "@/lib/auth";
 import { fetchBotInfo } from "@/lib/notify/line";
 import { isAllowedChatUrl } from "@/lib/domain/line-chat";
+import { DEFAULT_QUESTIONS, MAX_QUESTIONS, normalizeQuestions, type Question } from "@/lib/domain/booking-form";
 import { addDays, hmToMin, isValidDate } from "@/lib/domain/time";
 import { getBookingSettings, saveBookingSettings } from "@/lib/settings";
 
@@ -121,4 +122,37 @@ export async function saveNoticeMode(_: BookingFormState, fd: FormData): Promise
   revalidatePath("/settings/booking");
   revalidatePath("/", "layout");
   return { ok: "保存しました" };
+}
+
+/** 事前アンケート(カウンセリングシート)の質問を保存する。画面側で組み立てた JSON を検証して正規化 */
+export async function saveQuestions(_: BookingFormState, fd: FormData): Promise<BookingFormState> {
+  await requireAuth();
+  let raw: unknown;
+  try {
+    raw = JSON.parse(String(fd.get("questions") ?? "[]"));
+  } catch {
+    return { error: "質問の形式が正しくありません" };
+  }
+  if (!Array.isArray(raw)) return { error: "質問の形式が正しくありません" };
+  if (raw.length > MAX_QUESTIONS) return { error: `質問は ${MAX_QUESTIONS} 個までです` };
+  // 正規化で落ちた質問があれば、どれが問題かを伝える(質問文が空、選択式なのに選択肢が無い)
+  for (const [i, q] of (raw as Partial<Question>[]).entries()) {
+    const label = typeof q?.label === "string" ? q.label.trim() : "";
+    if (!label) return { error: `${i + 1} 番目の質問文を入力してください` };
+    if (q.type !== "text" && !(Array.isArray(q.options) && q.options.some((o) => typeof o === "string" && o.trim()))) return { error: `「${label}」に選択肢を入れてください` };
+  }
+  const questions = normalizeQuestions(raw);
+  const s = await getBookingSettings();
+  await saveBookingSettings({ ...s, questions });
+  revalidatePath("/settings/booking", "layout");
+  revalidatePath("/book", "layout");
+  return { ok: "保存しました" };
+}
+
+export async function resetQuestions() {
+  await requireAuth();
+  const s = await getBookingSettings();
+  await saveBookingSettings({ ...s, questions: DEFAULT_QUESTIONS });
+  revalidatePath("/settings/booking", "layout");
+  revalidatePath("/book", "layout");
 }

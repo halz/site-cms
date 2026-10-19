@@ -68,6 +68,17 @@ export default async function BookingSettingsPage() {
         </div>
       </Section>
 
+      <Section title="事前アンケート（カウンセリングシート）">
+        <div className="card flex flex-wrap items-center gap-3">
+          <p className="min-w-0 flex-1 text-[13px] leading-relaxed text-soft">
+            予約フォームで聞く質問（{b.questions.length} 問: {b.questions.map((q) => q.label).join(" / ")}）。質問の追加・並べ替え・必須の設定ができます。
+          </p>
+          <Link href="/settings/booking/questions" className="btn-secondary shrink-0">
+            質問を編集
+          </Link>
+        </div>
+      </Section>
+
       <Section title="受付のルール">
         <p className="mb-2 text-[13px] leading-relaxed text-soft">
           空き枠は、<Link href="/settings" className="text-accent hover:underline">営業時間・定休日・予約の刻み・同時施術の上限（{shop.maxParallel}名）</Link>、

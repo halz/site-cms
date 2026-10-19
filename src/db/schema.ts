@@ -94,6 +94,9 @@ export const reservationMenus = sqliteTable("reservation_menus", {
 /** Web 予約フォームの回答 */
 export type BookingAnswers = {
   firstVisit?: boolean;
+  // 設定で編集できる事前アンケートの回答(質問の id と、回答時点の質問文を一緒に保存)
+  items?: { id: string; label: string; value: string | string[] }[];
+  // 以前の固定アンケートの保存形式(古い予約の表示用)
   hairLength?: string;
   recentTreatments?: string[];
   concerns?: string[];

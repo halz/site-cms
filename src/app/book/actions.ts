@@ -73,7 +73,9 @@ export async function submitBooking(_: BookState, fd: FormData): Promise<BookSta
     where: and(eq(reservations.customerId, member.id), eq(reservations.status, "done")),
     columns: { id: true },
   });
-  const answers = parseAnswers(fd, !visited);
+  const parsedAnswers = parseAnswers(fd, !visited, b.questions);
+  if (parsedAnswers.error) return { error: parsedAnswers.error };
+  const answers = parsedAnswers.answers;
   const shop = await getSettings();
   if (needsPhoneConfirm(date, jstDate(), b.sameDayByPhone)) return { error: "当日のご予約はお電話でお願いします" };
 
