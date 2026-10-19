@@ -4,7 +4,7 @@ import type { DayStatus } from "@/lib/domain/booking";
 export type DayInfo = { date: string; starts: number[]; status: DayStatus };
 
 /** 日のマス(月・週どちらのカレンダーでも同じ見た目のルール) */
-export function DayCell({ d, href, selected, today, dim, tall }: { d: DayInfo; href: string; selected: boolean; today: boolean; dim?: boolean; tall?: boolean }) {
+export function DayCell({ d, href, selected, today, dim, tall, phone }: { d: DayInfo; href: string; selected: boolean; today: boolean; dim?: boolean; tall?: boolean; phone?: boolean }) {
   const n = d.starts.length;
   const clickable = d.status === "open";
   const rest = d.status === "closed" || d.status === "holiday";
@@ -18,6 +18,8 @@ export function DayCell({ d, href, selected, today, dim, tall }: { d: DayInfo; h
       <span className={`text-[15px] leading-none font-medium tabular-nums ${rest ? "text-danger" : ""} ${today ? "underline decoration-2 underline-offset-4" : ""}`}>{day}</span>
       {rest ? (
         <span className="rounded-full border-2 border-danger px-1 py-px text-[9px] leading-tight font-semibold whitespace-nowrap text-danger">{d.status === "closed" ? "定休日" : "休業"}</span>
+      ) : d.status === "open" && phone ? (
+        <span className="rounded-full border border-accent px-1 py-px text-[9px] leading-tight font-semibold whitespace-nowrap text-accent">要電話</span>
       ) : d.status === "open" ? (
         <span className="text-[13px] leading-none text-accent">{n >= 4 ? "◎" : "○"}</span>
       ) : d.status === "full" ? (

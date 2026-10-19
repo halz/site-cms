@@ -10,7 +10,7 @@ import { bookingRules, getBlocks, getScheduledVisits, listBookableMenus } from "
 import { notifyBookingResult } from "@/lib/data/booking-notice";
 import { discardPendingReminder } from "@/lib/data/messages";
 import { deleteReservationPhoto, saveReservationPhoto } from "@/lib/data/reservation-photos";
-import { availableStarts, canCancel } from "@/lib/domain/booking";
+import { availableStarts, canCancel, needsPhoneConfirm } from "@/lib/domain/booking";
 import { parseAnswers } from "@/lib/domain/booking-form";
 import { MAX_PHOTOS_AT_BOOKING } from "@/lib/domain/reservation-photo";
 import { isValidDate, jstDate, jstMinutes } from "@/lib/domain/time";
@@ -73,8 +73,11 @@ export async function submitBooking(_: BookState, fd: FormData): Promise<BookSta
     where: and(eq(reservations.customerId, member.id), eq(reservations.status, "done")),
     columns: { id: true },
   });
-  const answers = parseAnswers(fd, !visited);
+  const parsedAnswers = parseAnswers(fd, !visited, b.questions);
+  if (parsedAnswers.error) return { error: parsedAnswers.error };
+  const answers = parsedAnswers.answers;
   const shop = await getSettings();
+  if (needsPhoneConfirm(date, jstDate(), b.sameDayByPhone)) return { error: "当日のご予約はお電話でお願いします" };
 
   // 空きの確認と登録を 1 つの書き込みトランザクションで行い、同じ枠の取り合いを防ぐ
   const id = await db.transaction(

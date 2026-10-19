@@ -12,7 +12,8 @@ import { formatDateJa, jstDate, minToHm } from "@/lib/domain/time";
 import { fetchQuota } from "@/lib/notify/line";
 import { getBookingSettings, getSettings } from "@/lib/settings";
 import { deleteScheduleBlock } from "./actions";
-import { BlockForm, LineLoginForm, MessagingForm, RulesForm } from "./booking-forms";
+import { chatManagerUrl } from "@/lib/domain/line-chat";
+import { BlockForm, LineLoginForm, MessagingForm, NoticeModeForm, RulesForm } from "./booking-forms";
 
 export const metadata: Metadata = { title: "Web 予約" };
 
@@ -29,7 +30,8 @@ export default async function BookingSettingsPage() {
   const bookUrl = `${origin}/book`;
   const callbackUrl = `${origin}/api/auth/line/callback`;
   const lineReady = Boolean(b.lineChannelId && b.lineChannelSecret);
-  const { lineChannelId, lineChannelSecret, messagingToken, ...rules } = b;
+  const { lineChannelId, lineChannelSecret, messagingToken, noticeMode, lineChatUrl, lineBasicId, lineBotName, ...rules } = b;
+  void rules;
   const quota = messagingToken ? await fetchQuota(messagingToken) : null;
   const blob = findBlobCredential();
 
@@ -66,6 +68,17 @@ export default async function BookingSettingsPage() {
         </div>
       </Section>
 
+      <Section title="事前アンケート（カウンセリングシート）">
+        <div className="card flex flex-wrap items-center gap-3">
+          <p className="min-w-0 flex-1 text-[13px] leading-relaxed text-soft">
+            予約フォームで聞く質問（{b.questions.length} 問: {b.questions.map((q) => q.label).join(" / ")}）。質問の追加・並べ替え・必須の設定ができます。
+          </p>
+          <Link href="/settings/booking/questions" className="btn-secondary shrink-0">
+            質問を編集
+          </Link>
+        </div>
+      </Section>
+
       <Section title="受付のルール">
         <p className="mb-2 text-[13px] leading-relaxed text-soft">
           空き枠は、<Link href="/settings" className="text-accent hover:underline">営業時間・定休日・予約の刻み・同時施術の上限（{shop.maxParallel}名）</Link>、
@@ -99,11 +112,32 @@ export default async function BookingSettingsPage() {
         </div>
       </Section>
 
-      <Section title="公式 LINE からの送信">
+      <Section title="公式 LINE での返信（チャット）">
+        <div id="chat" className="card scroll-mt-20 space-y-3">
+          <p className="text-[13px] leading-relaxed text-soft">
+            お客様への返信は、公式アカウント管理画面の <b>チャット</b> で送ると無料プランでも通数を使いません。
+            このアプリは文面を用意して、<a href={chatManagerUrl({ override: lineChatUrl, basicId: lineBasicId })} target="_blank" rel="noopener noreferrer" className="text-accent hover:underline">チャット画面</a>
+            を開くところまでを行い、送信はオーナーがチャットで行います{lineBotName ? `（${lineBotName}）` : ""}。
+          </p>
+          <ol className="list-decimal space-y-1 pl-5 text-[13px] leading-relaxed text-soft">
+            <li>
+              LINE 公式アカウント管理画面の <b>設定 → 応答設定</b> で「チャット」をオンにする（Messaging API と併用できます）
+            </li>
+            <li>
+              チャットは、お客様から先に何か送ってもらわないと始められません。予約後のお客様のマイページに
+              「公式 LINE で予約番号を送る」ボタンを出しているので、お客様がそれを押すとチャット一覧に出てきます
+            </li>
+            <li>予約詳細の「LINE で返信」で文面をコピー → チャット画面でお客様を選んで貼り付け → 送信 → 「返信済みにする」</li>
+          </ol>
+          <NoticeModeForm s={{ noticeMode, lineChatUrl, lineBasicId }} hasToken={Boolean(messagingToken)} />
+        </div>
+      </Section>
+
+      <Section title="公式 LINE からの送信（Messaging API）">
         <div id="messaging" className="card scroll-mt-20 space-y-3">
           <p className="text-[13px] leading-relaxed text-soft">
-            LINE ログインしたお客様に、公式アカウントから <b>予約の確定・お断りのお知らせ（自動）</b>、<b>連絡（リマインド・お礼など。ボタンで送信）</b>、
-            <b>顧客詳細からの個別メッセージ</b> を送れます。
+            アクセストークンを設定すると、公式アカウントから <b>Push</b> で送れます（<b>連絡（リマインド・お礼など。ボタンで送信）</b>、
+            <b>顧客詳細からの個別メッセージ</b>、上で「自動送信」を選んだときの予約のお知らせ）。Push は月の無料通数を使います。
           </p>
           <ol className="list-decimal space-y-1 pl-5 text-[13px] leading-relaxed text-soft">
             <li>

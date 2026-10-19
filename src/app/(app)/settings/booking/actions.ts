@@ -7,6 +7,8 @@ import { db } from "@/db/client";
 import { scheduleBlocks } from "@/db/schema";
 import { requireAuth } from "@/lib/auth";
 import { fetchBotInfo } from "@/lib/notify/line";
+import { isAllowedChatUrl } from "@/lib/domain/line-chat";
+import { DEFAULT_QUESTIONS, MAX_QUESTIONS, normalizeQuestions, type Question } from "@/lib/domain/booking-form";
 import { addDays, hmToMin, isValidDate } from "@/lib/domain/time";
 import { getBookingSettings, saveBookingSettings } from "@/lib/settings";
 
@@ -26,7 +28,7 @@ export async function saveBookingRules(_: BookingFormState, fd: FormData): Promi
   const parsed = RulesInput.safeParse(Object.fromEntries(fd.entries()));
   if (!parsed.success) return { error: parsed.error.issues[0].message };
   const s = await getBookingSettings();
-  await saveBookingSettings({ ...s, ...parsed.data, enabled: fd.get("enabled") === "on" });
+  await saveBookingSettings({ ...s, ...parsed.data, enabled: fd.get("enabled") === "on", sameDayByPhone: fd.get("sameDayByPhone") === "on" });
   revalidatePath("/settings/booking");
   revalidatePath("/book", "layout");
   return { ok: "保存しました" };
@@ -92,7 +94,7 @@ export async function saveMessagingToken(_: BookingFormState, fd: FormData): Pro
   const test = await fetchBotInfo(token);
   if (!test.ok) return { error: `保存できませんでした: ${test.error}` };
   const s = await getBookingSettings();
-  await saveBookingSettings({ ...s, messagingToken: token });
+  await saveBookingSettings({ ...s, messagingToken: token, lineBasicId: test.basicId ?? s.lineBasicId, lineBotName: test.name || s.lineBotName });
   revalidatePath("/settings/booking");
   revalidatePath("/messages");
   return { ok: `保存しました（${test.name}）` };
@@ -104,4 +106,53 @@ export async function clearMessagingToken() {
   await saveBookingSettings({ ...s, messagingToken: null });
   revalidatePath("/settings/booking");
   revalidatePath("/messages");
+}
+
+/** お知らせの送り方(チャットで手動返信 / Push で自動送信)と、チャット画面 URL の上書き */
+export async function saveNoticeMode(_: BookingFormState, fd: FormData): Promise<BookingFormState> {
+  await requireAuth();
+  const noticeMode = fd.get("noticeMode") === "push" ? "push" : "manual";
+  const url = String(fd.get("lineChatUrl") ?? "").trim();
+  if (url && !isAllowedChatUrl(url)) return { error: "チャット画面の URL は https://chat.line.biz/ または https://manager.line.biz/ で始まるものを入れてください" };
+  const basicId = String(fd.get("lineBasicId") ?? "").trim();
+  if (basicId && !/^@?[\w.-]{1,40}$/.test(basicId)) return { error: "ベーシック ID は @ から始まる英数字です（例: @abc1234）" };
+  const s = await getBookingSettings();
+  if (noticeMode === "push" && !s.messagingToken) return { error: "自動送信にはアクセストークンの設定が必要です" };
+  await saveBookingSettings({ ...s, noticeMode, lineChatUrl: url || null, lineBasicId: basicId ? (basicId.startsWith("@") ? basicId : `@${basicId}`) : s.lineBasicId });
+  revalidatePath("/settings/booking");
+  revalidatePath("/", "layout");
+  return { ok: "保存しました" };
+}
+
+/** 事前アンケート(カウンセリングシート)の質問を保存する。画面側で組み立てた JSON を検証して正規化 */
+export async function saveQuestions(_: BookingFormState, fd: FormData): Promise<BookingFormState> {
+  await requireAuth();
+  let raw: unknown;
+  try {
+    raw = JSON.parse(String(fd.get("questions") ?? "[]"));
+  } catch {
+    return { error: "質問の形式が正しくありません" };
+  }
+  if (!Array.isArray(raw)) return { error: "質問の形式が正しくありません" };
+  if (raw.length > MAX_QUESTIONS) return { error: `質問は ${MAX_QUESTIONS} 個までです` };
+  // 正規化で落ちた質問があれば、どれが問題かを伝える(質問文が空、選択式なのに選択肢が無い)
+  for (const [i, q] of (raw as Partial<Question>[]).entries()) {
+    const label = typeof q?.label === "string" ? q.label.trim() : "";
+    if (!label) return { error: `${i + 1} 番目の質問文を入力してください` };
+    if (q.type !== "text" && !(Array.isArray(q.options) && q.options.some((o) => typeof o === "string" && o.trim()))) return { error: `「${label}」に選択肢を入れてください` };
+  }
+  const questions = normalizeQuestions(raw);
+  const s = await getBookingSettings();
+  await saveBookingSettings({ ...s, questions });
+  revalidatePath("/settings/booking", "layout");
+  revalidatePath("/book", "layout");
+  return { ok: "保存しました" };
+}
+
+export async function resetQuestions() {
+  await requireAuth();
+  const s = await getBookingSettings();
+  await saveBookingSettings({ ...s, questions: DEFAULT_QUESTIONS });
+  revalidatePath("/settings/booking", "layout");
+  revalidatePath("/book", "layout");
 }

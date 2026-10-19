@@ -5,7 +5,10 @@ import { CalendarIcon, ClockIcon, ScissorsIcon, YenIcon } from "@/components/ico
 import { PageHeader } from "@/components/page-header";
 import { InfoRow, Monogram, Panel, PanelSection, Stat, Tag } from "@/components/ui";
 import { getLastVisit } from "@/lib/data/customers";
+import { buildBookingNotice } from "@/lib/data/booking-notice";
 import { lastLineForReservation } from "@/lib/data/line-messages";
+import { chatManagerUrl } from "@/lib/domain/line-chat";
+import { getBookingSettings } from "@/lib/settings";
 import { getReservation, menuLabel } from "@/lib/data/reservations";
 import { PAYMENT_LABELS, yen } from "@/lib/domain/report";
 import { describeAnswers } from "@/lib/domain/booking-form";
@@ -13,7 +16,9 @@ import { formatDateJa, jstDate, minToHm } from "@/lib/domain/time";
 import { CHANNEL_LABELS, STATUS_LABELS, statusStyle } from "@/lib/labels";
 import { voidCheckout } from "../../checkout/actions";
 import { declineRequest, deleteReservation, setReservationStatus } from "../actions";
+import { DecideButtons } from "./decide-buttons";
 import { KarteForm } from "./karte-form";
+import { LineReplyPanel } from "./line-reply";
 import { ProposeForm } from "./propose-form";
 
 export const metadata: Metadata = { title: "予約詳細" };
@@ -22,7 +27,18 @@ export default async function ReservationPage({ params }: PageProps<"/reservatio
   const { id } = await params;
   const r = await getReservation(Number(id));
   if (!r) notFound();
-  const [last, lineNotice] = await Promise.all([getLastVisit(r.customerId, r.date), lastLineForReservation(r.id)]);
+  const [last, lineNotice, b] = await Promise.all([getLastVisit(r.customerId, r.date), lastLineForReservation(r.id), getBookingSettings()]);
+  const lineDraft = lineNotice?.status === "draft" ? { id: lineNotice.id, kind: lineNotice.kind, body: lineNotice.body } : null;
+  const chatUrl = chatManagerUrl({ override: b.lineChatUrl, basicId: b.lineBasicId });
+  // 承認・お断りのボタンで、押した瞬間にコピーしてチャットを開くための文面(手動返信のときだけ)
+  const decideChat =
+    r.customer.lineUserId && b.noticeMode !== "push" && (r.status === "requested" || r.status === "proposed")
+      ? {
+          url: chatUrl,
+          confirmedText: (await buildBookingNotice(r.id, "confirmed"))?.body ?? "",
+          declinedTemplate: (await buildBookingNotice(r.id, "declined", "", { reason: "{reason}" }))?.body ?? "",
+        }
+      : null;
   const menuTotal = r.menus.reduce((a, m) => a + m.price, 0);
   const status = (s: Parameters<typeof setReservationStatus>[1]) => setReservationStatus.bind(null, r.id, s);
 
@@ -65,27 +81,11 @@ export default async function ReservationPage({ params }: PageProps<"/reservatio
                 <div className="w-full space-y-2">
                   <p className="text-[13px] text-soft">
                     Web 予約のリクエストです。承認すると予約が確定し、お客様のマイページにも「確定」と表示されます
-                    {r.customer.lineUserId ? "（公式 LINE でもお知らせします）" : ""}。
+                    {r.customer.lineUserId ? (b.noticeMode === "push" ? "（公式 LINE でもお知らせします）" : "（LINE の返信文を用意します）") : ""}。
                   </p>
-                  <div className="flex flex-wrap items-start gap-1.5">
-                    <form action={status("booked")}>
-                      <button className="btn-primary">承認して確定</button>
-                    </form>
+                  <DecideButtons approve={status("booked")} decline={declineRequest.bind(null, r.id)} approveLabel="承認して確定" showDecline chat={decideChat}>
                     <ProposeForm id={r.id} date={r.date} start={minToHm(r.startMin)} today={jstDate()} />
-                    <details className="group">
-                      <summary className="btn-secondary list-none">お断りする</summary>
-                      <form action={declineRequest.bind(null, r.id)} className="mt-2 flex w-full max-w-md flex-col gap-2">
-                        <textarea
-                          name="reason"
-                          rows={2}
-                          maxLength={300}
-                          className="field"
-                          placeholder="お客様に表示する理由（任意）例: 申し訳ありません、この時間は埋まってしまいました"
-                        />
-                        <button className="btn-danger self-start">お断りを確定</button>
-                      </form>
-                    </details>
-                  </div>
+                  </DecideButtons>
                 </div>
               )}
               {r.status === "proposed" && (
@@ -95,14 +95,11 @@ export default async function ReservationPage({ params }: PageProps<"/reservatio
                     提案: {formatDateJa(r.date)} {minToHm(r.startMin)}）。お客様がマイページで承諾すると確定します。
                     電話などで承諾をもらった場合は「予約として確定」を押してください。
                   </p>
-                  <div className="flex flex-wrap items-start gap-1.5">
-                    <form action={status("booked")}>
-                      <button className="btn-primary">予約として確定</button>
-                    </form>
+                  <DecideButtons approve={status("booked")} decline={declineRequest.bind(null, r.id)} approveLabel="予約として確定" showDecline={false} chat={decideChat}>
                     <form action={status("cancelled")}>
                       <button className="btn-secondary">提案を取り下げ（キャンセル）</button>
                     </form>
-                  </div>
+                  </DecideButtons>
                 </div>
               )}
               {r.status === "booked" && (
@@ -144,6 +141,32 @@ export default async function ReservationPage({ params }: PageProps<"/reservatio
             </div>
           </PanelSection>
 
+          {/* LINE の返信はモバイルでも上に出す(状態操作の直後)。返信待ちがあるときは開いた状態 */}
+          {r.customer.lineUserId && (
+            <PanelSection>
+              <details open={Boolean(lineDraft)} className="group">
+                <summary className="flex cursor-pointer list-none items-center gap-2 text-[13px] font-medium">
+                  <span>LINE で返信</span>
+                  {lineDraft && <span className="chip border text-warning">返信待ち</span>}
+                  <span className="ml-auto text-[12px] text-subtle group-open:hidden">開く</span>
+                  <span className="ml-auto hidden text-[12px] text-subtle group-open:inline">閉じる</span>
+                </summary>
+                <div className="mt-3">
+                  <LineReplyPanel
+                    reservationId={r.id}
+                    customerName={r.customer.name}
+                    lineName={r.customer.lineName}
+                    draft={lineDraft}
+                    chatUrl={chatUrl}
+                    botName={b.lineBotName}
+                    canPush={Boolean(b.messagingToken)}
+                    pushDefault={b.noticeMode === "push"}
+                  />
+                </div>
+              </details>
+            </PanelSection>
+          )}
+
           <PanelSection>
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
               <Stat label="日付" icon={<CalendarIcon className="size-3" />} value={formatDateJa(r.date)} />
@@ -181,14 +204,14 @@ export default async function ReservationPage({ params }: PageProps<"/reservatio
               </InfoRow>
             ))}
             {lineNotice && (
-              <InfoRow label="LINE 通知">
-                {lineNotice.status === "sent" ? (
-                  <span className="text-success">
-                    {{ declined: "お断り", confirmed: "確定", proposed: "日時提案", task: "連絡", custom: "メッセージ" }[lineNotice.kind]}のお知らせを送りました
-                  </span>
-                ) : (
-                  <span className="text-danger">送れませんでした（{lineNotice.error}）</span>
-                )}
+              <InfoRow label="LINE">
+                {(() => {
+                  const what = { declined: "お断り", confirmed: "確定", proposed: "日時提案", task: "連絡", custom: "メッセージ" }[lineNotice.kind];
+                  if (lineNotice.status === "sent") return <span className="text-success">{what}のお知らせを Push で送りました</span>;
+                  if (lineNotice.status === "manual") return <span className="text-success">{what}のお知らせをチャットで返信しました</span>;
+                  if (lineNotice.status === "draft") return <span className="text-warning">{what}のお知らせが返信待ちです（上の「LINE で返信」）</span>;
+                  return <span className="text-danger">送れませんでした（{lineNotice.error}）</span>;
+                })()}
               </InfoRow>
             )}
             {r.statusNote && (

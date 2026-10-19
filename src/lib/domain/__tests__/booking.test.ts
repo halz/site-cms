@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { availableStarts, canCancel, checkSlot, dayStatus, handsBusy, isBookableDate, type BookingRules } from "../booking";
+import { availableStarts, canCancel, checkSlot, dayStatus, handsBusy, isBookableDate, needsPhoneConfirm, type BookingRules } from "../booking";
 
 const color = { durationMin: 90, processStartMin: 30, processMin: 30 };
 const cut = { durationMin: 60 };
@@ -98,5 +98,13 @@ describe("dayStatus", () => {
     expect(dayStatus({ ...base, date: "2026-11-16" })).toBe("beyond");
     expect(dayStatus({ ...base, date: "2026-10-17", starts: [] })).toBe("full");
     expect(dayStatus({ ...base, date: "2026-10-17" })).toBe("open");
+  });
+});
+
+describe("needsPhoneConfirm", () => {
+  it("設定がオンで当日のときだけ電話確認", () => {
+    expect(needsPhoneConfirm("2026-10-16", "2026-10-16", true)).toBe(true);
+    expect(needsPhoneConfirm("2026-10-17", "2026-10-16", true)).toBe(false);
+    expect(needsPhoneConfirm("2026-10-16", "2026-10-16", false)).toBe(false);
   });
 });

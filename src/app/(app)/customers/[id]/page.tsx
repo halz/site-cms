@@ -6,6 +6,8 @@ import { InfoRow, Monogram, Panel, PanelSection, Section, Stat, Tag } from "@/co
 import { Empty, PageHeader } from "@/components/page-header";
 import { getCustomer, getCustomerHistory, getCustomerStats, listCustomersForPicker } from "@/lib/data/customers";
 import { isLineMessagingReady, listLineMessages } from "@/lib/data/line-messages";
+import { chatManagerUrl } from "@/lib/domain/line-chat";
+import { getBookingSettings } from "@/lib/settings";
 import { menuLabel } from "@/lib/data/reservations";
 import { yen } from "@/lib/domain/report";
 import { diffDays, formatDateJa, isBirthdayMonthOf, jstDate, minToHm } from "@/lib/domain/time";
@@ -25,12 +27,13 @@ export default async function CustomerPage({ params }: PageProps<"/customers/[id
   const { id } = await params;
   const customer = await getCustomer(Number(id));
   if (!customer) notFound();
-  const [stats, history, others, lineReady, lineLog] = await Promise.all([
+  const [stats, history, others, lineReady, lineLog, b] = await Promise.all([
     getCustomerStats(customer.id),
     getCustomerHistory(customer.id),
     customer.lineUserId ? listCustomersForPicker() : Promise.resolve([]),
     isLineMessagingReady(),
     customer.lineUserId ? listLineMessages(customer.id) : Promise.resolve([]),
+    getBookingSettings(),
   ]);
   // LINE ログインで登録された方が、以前から登録済みの方と同じ人かもしれない時のまとめ先候補(LINE 未連携の顧客)
   const lineIds = new Set(others.filter((o) => o.id !== customer.id && o.lineUserId).map((o) => o.id));
@@ -152,7 +155,7 @@ export default async function CustomerPage({ params }: PageProps<"/customers/[id
           {customer.lineUserId && (
             <Section title="LINE メッセージ">
               <div className="card space-y-3">
-                <LineMessageForm customerId={customer.id} ready={lineReady} />
+                <LineMessageForm customerId={customer.id} ready={lineReady} chatUrl={chatManagerUrl({ override: b.lineChatUrl, basicId: b.lineBasicId })} lineName={customer.lineName} pushDefault={b.noticeMode === "push"} />
                 {lineLog.length > 0 && (
                   <ul className="space-y-2 border-t border-border pt-3">
                     {lineLog.map((m) => (
@@ -160,6 +163,9 @@ export default async function CustomerPage({ params }: PageProps<"/customers/[id
                         <div className="flex items-center gap-2 text-[12px] text-subtle">
                           <span className="tabular-nums">{fmtSent(m.createdAt)}</span>
                           <span>{LINE_KIND_LABELS[m.kind]}</span>
+                          {m.status === "sent" && <span>Push</span>}
+                          {m.status === "manual" && <span>チャット</span>}
+                          {m.status === "draft" && <span className="text-warning">返信待ち</span>}
                           {m.status === "failed" && <span className="text-danger">送れませんでした: {m.error}</span>}
                         </div>
                         <p className="mt-0.5 line-clamp-3 whitespace-pre-wrap text-soft">{m.body}</p>

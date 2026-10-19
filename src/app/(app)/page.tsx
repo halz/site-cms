@@ -5,6 +5,7 @@ import { Section, Stat } from "@/components/ui";
 import { DayTimeline } from "@/components/timeline/day-timeline";
 import { getLastVisit } from "@/lib/data/customers";
 import { countPendingByKind, generateMessageTasks, MESSAGE_KIND_LABELS } from "@/lib/data/messages";
+import { listPendingLineDrafts } from "@/lib/data/line-messages";
 import { getPromoRules } from "@/lib/data/promotions";
 import { getUnclosedDays } from "@/lib/data/reports";
 import {
@@ -28,12 +29,13 @@ export default async function DashboardPage({ searchParams }: PageProps<"/">) {
   // 画面を開いたタイミングでも送信キューを最新化(cron が未設定でも動くように)
   await generateMessageTasks(today);
 
-  const [s, list, pending, unclosed, rules] = await Promise.all([
+  const [s, list, pending, unclosed, rules, lineDrafts] = await Promise.all([
     getSettings(),
     getReservationsForDate(date),
     countPendingByKind(today),
     getUnclosedDays(today),
     getPromoRules(),
+    listPendingLineDrafts(),
   ]);
   const firstVisit = await findFirstVisitCustomerIds([...new Set(list.map((r) => r.customerId))], date);
   const items = toTimelineItems(list, firstVisit);
@@ -57,6 +59,7 @@ export default async function DashboardPage({ searchParams }: PageProps<"/">) {
   const nextLast = next ? await getLastVisit(next.customerId, date) : null;
 
   const todos = [
+    ...(lineDrafts.length ? [{ href: "/reservations#line-drafts", label: "LINE で返信する（予約のお知らせ）", count: lineDrafts.length }] : []),
     ...(Object.keys(MESSAGE_KIND_LABELS) as (keyof typeof MESSAGE_KIND_LABELS)[])
       .filter((kind) => pending[kind])
       .map((kind) => [kind, pending[kind]!] as const)

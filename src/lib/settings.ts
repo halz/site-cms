@@ -1,4 +1,5 @@
 import { eq } from "drizzle-orm";
+import { DEFAULT_QUESTIONS, normalizeQuestions, type Question } from "@/lib/domain/booking-form";
 import { db } from "@/db/client";
 import { settings } from "@/db/schema";
 import { INITIAL_GUARD, type GuardState } from "@/lib/domain/login-guard";
@@ -92,6 +93,7 @@ export type BookingSettings = {
   leadHours: number; // 何時間前まで受け付けるか
   horizonDays: number; // 何日先まで受け付けるか
   cancelHours: number; // お客様がキャンセルできるのは何時間前まで
+  sameDayByPhone: boolean; // 当日のご予約は Web で受け付けず、空き時間を見せたうえで電話で確認する
   intro: string; // 予約ページの冒頭の案内
   policy: string; // 注意事項・キャンセルポリシー(送信前に同意してもらう)
   pendingNote: string; // 承認待ちの間、お客様のマイページに出す備考
@@ -99,6 +101,12 @@ export type BookingSettings = {
   lineChannelSecret: string | null;
   // 公式アカウント(Messaging API)のチャネルアクセストークン。予約の確定・連絡を LINE で送る
   messagingToken: string | null;
+  lineBasicId: string | null; // 公式アカウントのベーシック ID(@xxxx)。トークン保存時に取得
+  lineBotName: string | null; // 公式アカウント名
+  // お知らせの送り方。manual = 文面を作って管理画面の「チャット」で返信(通数を使わない) / push = Messaging API で自動送信
+  noticeMode: "manual" | "push";
+  lineChatUrl: string | null; // 管理画面のチャット画面 URL(自動で開けないときにオーナーが上書き)
+  questions: Question[]; // 予約フォームの事前アンケート(カウンセリングシート)
 };
 
 export const DEFAULT_BOOKING: BookingSettings = {
@@ -106,6 +114,7 @@ export const DEFAULT_BOOKING: BookingSettings = {
   leadHours: 3,
   horizonDays: 60,
   cancelHours: 24,
+  sameDayByPhone: true,
   intro: "ご希望のメニューと日時を選んで、予約リクエストをお送りください。サロンで確認後、予約が確定します。",
   pendingNote:
     "・予約はまだ確定ではありません。\n再度ご予約確定、又は変更依頼のご連絡をさせて頂きます。返信があるまでもう暫くお待ちください\n・施術時間、金額はあくまで目安です。髪の状態、長さ等によって変動する場合があります。",
@@ -114,13 +123,19 @@ export const DEFAULT_BOOKING: BookingSettings = {
   lineChannelId: null,
   lineChannelSecret: null,
   messagingToken: null,
+  lineBasicId: null,
+  lineBotName: null,
+  noticeMode: "manual",
+  lineChatUrl: null,
+  questions: DEFAULT_QUESTIONS,
 };
 
 const BOOKING_KEY = "booking";
 
 export async function getBookingSettings(): Promise<BookingSettings> {
   const row = await db.query.settings.findFirst({ where: eq(settings.key, BOOKING_KEY) });
-  return { ...DEFAULT_BOOKING, ...((row?.value ?? {}) as Partial<BookingSettings>) };
+  const saved = (row?.value ?? {}) as Partial<BookingSettings>;
+  return { ...DEFAULT_BOOKING, ...saved, questions: saved.questions ? normalizeQuestions(saved.questions) : DEFAULT_QUESTIONS };
 }
 
 export async function saveBookingSettings(value: BookingSettings): Promise<void> {
