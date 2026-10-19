@@ -1,7 +1,7 @@
 import { connection } from "next/server";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ChatIcon, ChevronRight, ScissorsIcon, TagIcon } from "@/components/icons";
+import { CalendarIcon, ChatIcon, ChevronRight, ScissorsIcon, TagIcon } from "@/components/icons";
 import { PageHeader } from "@/components/page-header";
 import { getSettings } from "@/lib/settings";
 import { SettingsForm } from "./settings-form";
@@ -32,8 +32,15 @@ export default async function SettingsPage() {
         </li>
         <li>
           <Link href="/settings/booking" className="flex h-12 items-center gap-3 px-4 text-[14px] transition-colors hover:bg-hover">
+            <CalendarIcon className="size-3.5 text-subtle" />
+            <span className="flex-1">Web 予約（予約ページ・事前アンケート・受付ルール・予約不可の時間）</span>
+            <ChevronRight className="size-3 text-subtle" />
+          </Link>
+        </li>
+        <li>
+          <Link href="/settings/line" className="flex h-12 items-center gap-3 px-4 text-[14px] transition-colors hover:bg-hover">
             <ChatIcon className="size-3.5 text-subtle" />
-            <span className="flex-1">Web 予約・LINE（ログイン・メッセージ送信）・予約不可の時間</span>
+            <span className="flex-1">LINE 連携（ログイン・チャットでの返信・メッセージ送信）</span>
             <ChevronRight className="size-3 text-subtle" />
           </Link>
         </li>

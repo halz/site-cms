@@ -30,6 +30,7 @@ export async function saveBookingRules(_: BookingFormState, fd: FormData): Promi
   const s = await getBookingSettings();
   await saveBookingSettings({ ...s, ...parsed.data, enabled: fd.get("enabled") === "on", sameDayByPhone: fd.get("sameDayByPhone") === "on" });
   revalidatePath("/settings/booking");
+  revalidatePath("/settings/line");
   revalidatePath("/book", "layout");
   return { ok: "保存しました" };
 }
@@ -45,6 +46,7 @@ export async function saveLineLogin(_: BookingFormState, fd: FormData): Promise<
   const s = await getBookingSettings();
   await saveBookingSettings({ ...s, lineChannelId: id || s.lineChannelId, lineChannelSecret: secret || s.lineChannelSecret });
   revalidatePath("/settings/booking");
+  revalidatePath("/settings/line");
   return { ok: "保存しました" };
 }
 
@@ -53,6 +55,7 @@ export async function clearLineLogin() {
   const s = await getBookingSettings();
   await saveBookingSettings({ ...s, lineChannelId: null, lineChannelSecret: null });
   revalidatePath("/settings/booking");
+  revalidatePath("/settings/line");
 }
 
 export async function addScheduleBlock(_: BookingFormState, fd: FormData): Promise<BookingFormState> {
@@ -74,6 +77,7 @@ export async function addScheduleBlock(_: BookingFormState, fd: FormData): Promi
   for (let d = date; d <= endDate && days.length < 62; d = addDays(d, 1)) days.push(d);
   await db.insert(scheduleBlocks).values(days.map((d) => ({ date: d, startMin, endMin, note })));
   revalidatePath("/settings/booking");
+  revalidatePath("/settings/line");
   revalidatePath("/reservations");
   return { ok: `${days.length}日分を追加しました` };
 }
@@ -82,6 +86,7 @@ export async function deleteScheduleBlock(id: number) {
   await requireAuth();
   await db.delete(scheduleBlocks).where(eq(scheduleBlocks.id, id));
   revalidatePath("/settings/booking");
+  revalidatePath("/settings/line");
   revalidatePath("/reservations");
 }
 
@@ -96,6 +101,7 @@ export async function saveMessagingToken(_: BookingFormState, fd: FormData): Pro
   const s = await getBookingSettings();
   await saveBookingSettings({ ...s, messagingToken: token, lineBasicId: test.basicId ?? s.lineBasicId, lineBotName: test.name || s.lineBotName });
   revalidatePath("/settings/booking");
+  revalidatePath("/settings/line");
   revalidatePath("/messages");
   return { ok: `保存しました（${test.name}）` };
 }
@@ -105,6 +111,7 @@ export async function clearMessagingToken() {
   const s = await getBookingSettings();
   await saveBookingSettings({ ...s, messagingToken: null });
   revalidatePath("/settings/booking");
+  revalidatePath("/settings/line");
   revalidatePath("/messages");
 }
 
@@ -120,6 +127,7 @@ export async function saveNoticeMode(_: BookingFormState, fd: FormData): Promise
   if (noticeMode === "push" && !s.messagingToken) return { error: "自動送信にはアクセストークンの設定が必要です" };
   await saveBookingSettings({ ...s, noticeMode, lineChatUrl: url || null, lineBasicId: basicId ? (basicId.startsWith("@") ? basicId : `@${basicId}`) : s.lineBasicId });
   revalidatePath("/settings/booking");
+  revalidatePath("/settings/line");
   revalidatePath("/", "layout");
   return { ok: "保存しました" };
 }

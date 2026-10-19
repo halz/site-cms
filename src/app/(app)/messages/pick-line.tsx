@@ -19,7 +19,7 @@ export function PickLine({ options, ready }: { options: Option[]; ready: boolean
     return (
       <p className="text-[13px] text-subtle">
         公式アカウントのアクセストークンを
-        <Link href="/settings/booking#messaging" className="text-accent hover:underline">
+        <Link href="/settings/line#messaging" className="text-accent hover:underline">
           設定
         </Link>
         すると、ここからお客様を選んで LINE を送れます。
