@@ -270,6 +270,9 @@
 @utility banner-warning {
   @apply rounded-lg border px-3 py-2 text-[13px] leading-relaxed text-[var(--tag-amber-text)] bg-[var(--tag-amber-bg)] border-[var(--tag-amber-border)];
 }
+@utility banner-success {
+  @apply rounded-lg border px-3 py-2 text-[13px] leading-relaxed text-[var(--tag-green-text)] bg-[var(--tag-green-bg)] border-[var(--tag-green-border)];
+}
 
 /* ---------- ボタン(すべてピル型) ---------- */
 @utility btn {

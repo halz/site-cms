@@ -5,6 +5,7 @@ import { CalendarIcon, ChatIcon, ChevronRight, PhoneIcon, PlusIcon, TagIcon } fr
 import { InfoRow, Monogram, Panel, PanelSection, Section, Stat, Tag } from "@/components/ui";
 import { Empty, PageHeader } from "@/components/page-header";
 import { getCustomer, getCustomerHistory, getCustomerStats, listCustomersForPicker } from "@/lib/data/customers";
+import { listConsentsForCustomer } from "@/lib/data/consents";
 import { isLineMessagingReady, listLineMessages } from "@/lib/data/line-messages";
 import { chatManagerUrl } from "@/lib/domain/line-chat";
 import { getBookingSettings } from "@/lib/settings";
@@ -27,13 +28,14 @@ export default async function CustomerPage({ params }: PageProps<"/customers/[id
   const { id } = await params;
   const customer = await getCustomer(Number(id));
   if (!customer) notFound();
-  const [stats, history, others, lineReady, lineLog, b] = await Promise.all([
+  const [stats, history, others, lineReady, lineLog, b, consentList] = await Promise.all([
     getCustomerStats(customer.id),
     getCustomerHistory(customer.id),
     customer.lineUserId ? listCustomersForPicker() : Promise.resolve([]),
     isLineMessagingReady(),
     customer.lineUserId ? listLineMessages(customer.id) : Promise.resolve([]),
     getBookingSettings(),
+    listConsentsForCustomer(customer.id),
   ]);
   // LINE ログインで登録された方が、以前から登録済みの方と同じ人かもしれない時のまとめ先候補(LINE 未連携の顧客)
   const lineIds = new Set(others.filter((o) => o.id !== customer.id && o.lineUserId).map((o) => o.id));
@@ -174,6 +176,24 @@ export default async function CustomerPage({ params }: PageProps<"/customers/[id
                   </ul>
                 )}
               </div>
+            </Section>
+          )}
+
+          {consentList.length > 0 && (
+            <Section title="同意書">
+              <ul className="list">
+                {consentList.map((c) => (
+                  <li key={c.id}>
+                    <Link href={`/reservations/${c.reservationId}/consent`} className="flex items-center gap-3 px-4 py-2.5 text-[13px] transition-colors hover:bg-hover">
+                      <span className="w-24 shrink-0 text-subtle tabular-nums">
+                        {new Date(c.signedAt).toLocaleDateString("ja-JP", { timeZone: "Asia/Tokyo", year: "numeric", month: "numeric", day: "numeric" })}
+                      </span>
+                      <span className="min-w-0 flex-1 truncate">{c.title}</span>
+                      <ChevronRight className="size-3 shrink-0 text-subtle" />
+                    </Link>
+                  </li>
+                ))}
+              </ul>
             </Section>
           )}
 

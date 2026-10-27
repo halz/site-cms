@@ -7,6 +7,8 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { db } from "@/db/client";
 import { customers, kartes, LINE_MESSAGE_KINDS, type LineMessageKind, menus, messageTasks, RESERVATION_CHANNELS, reservationMenus, reservations, sales } from "@/db/schema";
+import { saveConsent } from "@/lib/data/consents";
+import { isSignatureDataUrl } from "@/lib/domain/consent";
 import { requireAuth } from "@/lib/auth";
 import { discardPendingReminder } from "@/lib/data/messages";
 import { bookingRules, getBlocks, getScheduledVisits, orderSteps } from "@/lib/data/booking";
@@ -16,7 +18,7 @@ import { deleteReservationPhoto, listReservationPhotos } from "@/lib/data/reserv
 import { availableStarts, checkSlot, handsBusy } from "@/lib/domain/booking";
 import { findConflicts } from "@/lib/domain/schedule";
 import { hmToMin, isValidDate, jstDate, jstMinutes, minToHm } from "@/lib/domain/time";
-import { getBookingSettings, getSettings } from "@/lib/settings";
+import { getBookingSettings, getConsentSettings, getSettings } from "@/lib/settings";
 
 export type FormState = { error?: string; conflict?: boolean } | null;
 
@@ -293,4 +295,24 @@ export async function pushLineReply(reservationId: number, _: LineReplyState, fd
   const res = await sendLineToCustomer(r.customerId, parsed.data.text, { kind: parsed.data.kind as LineMessageKind, reservationId });
   revalidatePath("/", "layout");
   return res.ok ? { ok: "LINE で送信しました" } : { error: res.error };
+}
+
+// ---- 同意書 ----
+
+/** お客様の署名を保存し、その予約のカルテに同意書として添付する。文面は署名時点のものを一緒に保存 */
+export async function signConsent(reservationId: number, _: FormState, fd: FormData): Promise<FormState> {
+  await requireAuth();
+  const r = await db.query.reservations.findFirst({ where: eq(reservations.id, reservationId), columns: { id: true, customerId: true } });
+  if (!r) return { error: "予約が見つかりません" };
+  const signedName = String(fd.get("signedName") ?? "").trim().slice(0, 50);
+  if (!signedName) return { error: "お名前を入力してください" };
+  if (fd.get("agree") !== "on") return { error: "内容に同意する にチェックしてください" };
+  const signature = fd.get("signature");
+  if (!isSignatureDataUrl(signature)) return { error: "署名を書いてください" };
+  const c = await getConsentSettings();
+  const saved = await saveConsent({ reservationId, customerId: r.customerId, title: c.title, body: c.body, signedName, signature });
+  if (!saved) return { error: "この予約の同意書はすでに保存されています" };
+  revalidatePath(`/reservations/${reservationId}`, "layout");
+  revalidatePath(`/customers/${r.customerId}`);
+  redirect(`/reservations/${reservationId}/consent?signed=1`);
 }
