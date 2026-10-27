@@ -10,13 +10,15 @@ import { SignaturePad } from "./signature-pad";
 /** お客様に端末を渡して、氏名・同意のチェック・署名をしてもらう */
 export function ConsentSignForm({
   reservationId,
+  typeId,
   defaultName,
 }: {
   reservationId: number;
+  typeId: string;
   defaultName: string;
 }) {
   const [state, action] = useActionState<FormState, FormData>(
-    signConsent.bind(null, reservationId),
+    signConsent.bind(null, reservationId, typeId),
     null,
   );
   // 送信後にフォームがリセットされて署名が消えないよう KeepForm を使う

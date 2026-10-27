@@ -1,26 +1,30 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { z } from "zod";
 import { requireAuth } from "@/lib/auth";
-import { getConsentSettings, saveConsentSettings } from "@/lib/settings";
-import { MENU_CATEGORY_LABELS } from "@/lib/labels";
+import { MAX_CONSENT_TYPES, normalizeConsentTypes, type ConsentType } from "@/lib/domain/consent";
+import { saveConsentSettings } from "@/lib/settings";
 
 export type ConsentFormState = { error?: string; ok?: string } | null;
 
-const Input = z.object({
-  title: z.string().trim().min(1, "タイトルを入力してください").max(80),
-  body: z.string().trim().min(1, "本文を入力してください").max(5000),
-});
-
-export async function saveConsentForm(_: ConsentFormState, fd: FormData): Promise<ConsentFormState> {
+/** 同意書の種類(文面と紐付けるメニュー)を保存する。画面側で組み立てた JSON を検証して正規化 */
+export async function saveConsentTypes(_: ConsentFormState, fd: FormData): Promise<ConsentFormState> {
   await requireAuth();
-  const parsed = Input.safeParse({ title: fd.get("title"), body: fd.get("body") });
-  if (!parsed.success) return { error: parsed.error.issues[0].message };
-  const categories = fd.getAll("categories").filter((c): c is string => typeof c === "string" && c in MENU_CATEGORY_LABELS);
-  const s = await getConsentSettings();
-  await saveConsentSettings({ ...s, ...parsed.data, categories });
+  let raw: unknown;
+  try {
+    raw = JSON.parse(String(fd.get("types") ?? "[]"));
+  } catch {
+    return { error: "形式が正しくありません" };
+  }
+  if (!Array.isArray(raw)) return { error: "形式が正しくありません" };
+  if (raw.length > MAX_CONSENT_TYPES) return { error: `同意書は ${MAX_CONSENT_TYPES} 種類までです` };
+  for (const [i, t] of (raw as Partial<ConsentType>[]).entries()) {
+    if (!(typeof t?.title === "string" && t.title.trim())) return { error: `${i + 1} 番目の同意書のタイトルを入力してください` };
+    if (!(typeof t.body === "string" && t.body.trim())) return { error: `「${t.title.trim()}」の本文を入力してください` };
+  }
+  await saveConsentSettings({ types: normalizeConsentTypes(raw) });
   revalidatePath("/settings/consent");
   revalidatePath("/reservations", "layout");
+  revalidatePath("/checkout", "layout");
   return { ok: "保存しました" };
 }

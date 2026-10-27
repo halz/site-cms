@@ -300,19 +300,21 @@ export async function pushLineReply(reservationId: number, _: LineReplyState, fd
 // ---- 同意書 ----
 
 /** お客様の署名を保存し、その予約のカルテに同意書として添付する。文面は署名時点のものを一緒に保存 */
-export async function signConsent(reservationId: number, _: FormState, fd: FormData): Promise<FormState> {
+export async function signConsent(reservationId: number, typeId: string, _: FormState, fd: FormData): Promise<FormState> {
   await requireAuth();
   const r = await db.query.reservations.findFirst({ where: eq(reservations.id, reservationId), columns: { id: true, customerId: true } });
   if (!r) return { error: "予約が見つかりません" };
+  const type = (await getConsentSettings()).types.find((t) => t.id === typeId);
+  if (!type) return { error: "同意書の種類が見つかりません（設定で削除された可能性があります）" };
   const signedName = String(fd.get("signedName") ?? "").trim().slice(0, 50);
   if (!signedName) return { error: "お名前を入力してください" };
   if (fd.get("agree") !== "on") return { error: "内容に同意する にチェックしてください" };
   const signature = fd.get("signature");
   if (!isSignatureDataUrl(signature)) return { error: "署名を書いてください" };
-  const c = await getConsentSettings();
-  const saved = await saveConsent({ reservationId, customerId: r.customerId, title: c.title, body: c.body, signedName, signature });
-  if (!saved) return { error: "この予約の同意書はすでに保存されています" };
+  const saved = await saveConsent({ reservationId, customerId: r.customerId, typeId: type.id, title: type.title, body: type.body, signedName, signature });
+  if (!saved) return { error: "この予約のこの同意書はすでに保存されています" };
   revalidatePath(`/reservations/${reservationId}`, "layout");
+  revalidatePath(`/checkout/${reservationId}`);
   revalidatePath(`/customers/${r.customerId}`);
-  redirect(`/reservations/${reservationId}/consent?signed=1`);
+  redirect(`/reservations/${reservationId}/consent?view=${saved.id}&signed=1`);
 }

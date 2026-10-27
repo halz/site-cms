@@ -184,7 +184,7 @@ export default async function CustomerPage({ params }: PageProps<"/customers/[id
               <ul className="list">
                 {consentList.map((c) => (
                   <li key={c.id}>
-                    <Link href={`/reservations/${c.reservationId}/consent`} className="flex items-center gap-3 px-4 py-2.5 text-[13px] transition-colors hover:bg-hover">
+                    <Link href={`/reservations/${c.reservationId}/consent?view=${c.id}`} className="flex items-center gap-3 px-4 py-2.5 text-[13px] transition-colors hover:bg-hover">
                       <span className="w-24 shrink-0 text-subtle tabular-nums">
                         {new Date(c.signedAt).toLocaleDateString("ja-JP", { timeZone: "Asia/Tokyo", year: "numeric", month: "numeric", day: "numeric" })}
                       </span>

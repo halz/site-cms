@@ -1,6 +1,6 @@
 import { eq } from "drizzle-orm";
 import { DEFAULT_QUESTIONS, normalizeQuestions, type Question } from "@/lib/domain/booking-form";
-import { DEFAULT_CONSENT, type ConsentSettings } from "@/lib/domain/consent";
+import { DEFAULT_CONSENT_TYPES, normalizeConsentTypes, type ConsentSettings } from "@/lib/domain/consent";
 import { db } from "@/db/client";
 import { settings } from "@/db/schema";
 import { INITIAL_GUARD, type GuardState } from "@/lib/domain/login-guard";
@@ -152,11 +152,7 @@ const CONSENT_KEY = "consent";
 export async function getConsentSettings(): Promise<ConsentSettings> {
   const row = await db.query.settings.findFirst({ where: eq(settings.key, CONSENT_KEY) });
   const saved = (row?.value ?? {}) as Partial<ConsentSettings>;
-  return {
-    ...DEFAULT_CONSENT,
-    ...saved,
-    categories: Array.isArray(saved.categories) ? saved.categories.filter((c): c is string => typeof c === "string") : DEFAULT_CONSENT.categories,
-  };
+  return { types: saved.types ? normalizeConsentTypes(saved.types) : DEFAULT_CONSENT_TYPES };
 }
 
 export async function saveConsentSettings(value: ConsentSettings): Promise<void> {

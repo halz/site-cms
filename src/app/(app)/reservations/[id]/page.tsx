@@ -9,8 +9,8 @@ import { buildBookingNotice } from "@/lib/data/booking-notice";
 import { lastLineForReservation } from "@/lib/data/line-messages";
 import { chatManagerUrl } from "@/lib/domain/line-chat";
 import { getBookingSettings, getConsentSettings } from "@/lib/settings";
-import { getConsentForReservation } from "@/lib/data/consents";
-import { needsConsent } from "@/lib/domain/consent";
+import { listConsentsForReservation } from "@/lib/data/consents";
+import { missingConsentTypes, requiredConsentTypes } from "@/lib/domain/consent";
 import { getReservation, menuLabel } from "@/lib/data/reservations";
 import { PAYMENT_LABELS, yen } from "@/lib/domain/report";
 import { describeAnswers } from "@/lib/domain/booking-form";
@@ -34,9 +34,14 @@ export default async function ReservationPage({ params }: PageProps<"/reservatio
     lastLineForReservation(r.id),
     getBookingSettings(),
     getConsentSettings(),
-    getConsentForReservation(r.id),
+    listConsentsForReservation(r.id),
   ]);
-  const consentNeeded = needsConsent(r.menus, consentSettings.categories);
+  const consentRequired = requiredConsentTypes(r.menus, consentSettings.types);
+  const consentMissing = missingConsentTypes(
+    r.menus,
+    consentSettings.types,
+    consent.map((c) => c.typeId),
+  );
   const lineDraft = lineNotice?.status === "draft" ? { id: lineNotice.id, kind: lineNotice.kind, body: lineNotice.body } : null;
   const chatUrl = chatManagerUrl({ override: b.lineChatUrl, basicId: b.lineBasicId });
   // 承認・お断りのボタンで、押した瞬間にコピーしてチャットを開くための文面(手動返信のときだけ)
@@ -257,36 +262,38 @@ export default async function ReservationPage({ params }: PageProps<"/reservatio
         <div className="space-y-5">
           <Panel>
             <PanelSection title="カルテ（今回）">
-              {/* 同意書: 対象メニュー(カラーなど)があれば署名を促し、署名済みなら添付として表示 */}
-              {(consentNeeded || consent) && (
-                <div className={`mb-4 rounded-xl border px-3 py-2.5 text-[13px] ${consent ? "border-border bg-hover" : "border-[var(--tag-amber-border)] bg-[var(--tag-amber-bg)]"}`}>
-                  {consent ? (
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-medium">同意書</span>
-                      <span className="text-success">署名済み</span>
-                      <span className="text-subtle tabular-nums">
-                        {new Date(consent.signedAt).toLocaleString("ja-JP", { timeZone: "Asia/Tokyo", month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" })}
-                      </span>
-                      <span className="text-subtle">{consent.signedName} 様</span>
-                      <Link href={`/reservations/${r.id}/consent`} className="btn-secondary ml-auto">
-                        表示・印刷
-                      </Link>
-                    </div>
-                  ) : (
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-medium" style={{ color: "var(--tag-amber-text)" }}>
-                        同意書が未署名です
-                      </span>
-                      <span className="text-soft">施術前にお客様に端末を渡して署名してもらってください</span>
-                      <Link href={`/reservations/${r.id}/consent`} className="btn-primary ml-auto">
-                        同意書に署名してもらう
-                      </Link>
-                    </div>
+              {/* 同意書: 紐付いたメニューがあれば署名を促し、署名済みなら添付として表示 */}
+              {(consentRequired.length > 0 || consent.length > 0) && (
+                <div className={`mb-4 rounded-xl border px-3 py-2.5 text-[13px] ${consentMissing.length ? "border-[var(--tag-amber-border)] bg-[var(--tag-amber-bg)]" : "border-border bg-hover"}`}>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="font-medium" style={consentMissing.length ? { color: "var(--tag-amber-text)" } : undefined}>
+                      {consentMissing.length ? `同意書が未署名です（${consentMissing.map((t) => t.title).join("・")}）` : "同意書"}
+                    </span>
+                    {consentMissing.length > 0 && <span className="text-soft">施術前にお客様に端末を渡して署名してもらってください</span>}
+                    <Link href={`/reservations/${r.id}/consent`} className={`ml-auto ${consentMissing.length ? "btn-primary" : "btn-secondary"}`}>
+                      {consentMissing.length ? "同意書に署名してもらう" : "同意書を見る"}
+                    </Link>
+                  </div>
+                  {consent.length > 0 && (
+                    <ul className="mt-2 space-y-1 text-[12px] text-soft">
+                      {consent.map((c) => (
+                        <li key={c.id} className="flex flex-wrap items-center gap-2">
+                          <span className="text-success">署名済み</span>
+                          <span>{c.title}</span>
+                          <span className="text-subtle tabular-nums">
+                            {new Date(c.signedAt).toLocaleString("ja-JP", { timeZone: "Asia/Tokyo", month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" })}
+                          </span>
+                          <Link href={`/reservations/${r.id}/consent?view=${c.id}`} className="text-accent hover:underline">
+                            表示・印刷
+                          </Link>
+                        </li>
+                      ))}
+                    </ul>
                   )}
                 </div>
               )}
               <KarteForm reservationId={r.id} karte={r.karte ?? null} />
-              {!consentNeeded && !consent && (
+              {consentRequired.length === 0 && consent.length === 0 && (
                 <p className="mt-3 text-[12px] text-subtle">
                   同意書が必要なときは{" "}
                   <Link href={`/reservations/${r.id}/consent`} className="text-accent hover:underline">

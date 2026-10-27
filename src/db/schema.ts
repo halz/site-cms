@@ -150,18 +150,18 @@ export const kartes = sqliteTable("kartes", {
   createdAt: createdAt(),
 });
 
-// 施術前の同意書(カラーなど)。お客様が店のタブレットで署名し、その予約のカルテに添付する
+// 施術前の同意書(カラー・パーマなど種類ごと)。お客様が店のタブレットで署名し、その予約のカルテに添付する。1 予約につき種類ごとに 1 件
 export const consents = sqliteTable(
   "consents",
   {
     id: integer("id").primaryKey({ autoIncrement: true }),
     reservationId: integer("reservation_id")
       .notNull()
-      .unique()
       .references(() => reservations.id, { onDelete: "cascade" }),
     customerId: integer("customer_id")
       .notNull()
       .references(() => customers.id, { onDelete: "cascade" }),
+    typeId: text("type_id").notNull().default("color"), // 同意書の種類(設定の id)。既存の行は最初の種類(カラー)扱い
     title: text("title").notNull(), // 署名時点の同意書タイトル(後で文面を変えても記録は変わらない)
     body: text("body").notNull(), // 署名時点の本文
     signedName: text("signed_name").notNull(), // お客様が入力した氏名
@@ -169,7 +169,7 @@ export const consents = sqliteTable(
     signedAt: text("signed_at").notNull(), // ISO 8601
     createdAt: createdAt(),
   },
-  (t) => [index("consents_customer_idx").on(t.customerId)],
+  (t) => [index("consents_customer_idx").on(t.customerId), uniqueIndex("consents_reservation_type_uq").on(t.reservationId, t.typeId)],
 );
 
 export const PAYMENT_METHODS = ["cash", "card", "qr", "other"] as const;
@@ -455,7 +455,7 @@ export const reservationsRelations = relations(reservations, ({ one, many }) => 
   karte: one(kartes, { fields: [reservations.id], references: [kartes.reservationId] }),
   sale: one(sales, { fields: [reservations.id], references: [sales.reservationId] }),
   photos: many(reservationPhotos),
-  consent: one(consents, { fields: [reservations.id], references: [consents.reservationId] }),
+  consents: many(consents),
 }));
 
 export const consentsRelations = relations(consents, ({ one }) => ({
