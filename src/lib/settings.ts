@@ -1,5 +1,6 @@
 import { eq } from "drizzle-orm";
 import { DEFAULT_QUESTIONS, normalizeQuestions, type Question } from "@/lib/domain/booking-form";
+import { DEFAULT_CONSENT_TYPES, normalizeConsentTypes, type ConsentSettings } from "@/lib/domain/consent";
 import { db } from "@/db/client";
 import { settings } from "@/db/schema";
 import { INITIAL_GUARD, type GuardState } from "@/lib/domain/login-guard";
@@ -142,5 +143,21 @@ export async function saveBookingSettings(value: BookingSettings): Promise<void>
   await db
     .insert(settings)
     .values({ key: BOOKING_KEY, value })
+    .onConflictDoUpdate({ target: settings.key, set: { value } });
+}
+
+// ---- 同意書(カラーなど施術前の同意) ----
+const CONSENT_KEY = "consent";
+
+export async function getConsentSettings(): Promise<ConsentSettings> {
+  const row = await db.query.settings.findFirst({ where: eq(settings.key, CONSENT_KEY) });
+  const saved = (row?.value ?? {}) as Partial<ConsentSettings>;
+  return { types: saved.types ? normalizeConsentTypes(saved.types) : DEFAULT_CONSENT_TYPES };
+}
+
+export async function saveConsentSettings(value: ConsentSettings): Promise<void> {
+  await db
+    .insert(settings)
+    .values({ key: CONSENT_KEY, value })
     .onConflictDoUpdate({ target: settings.key, set: { value } });
 }
