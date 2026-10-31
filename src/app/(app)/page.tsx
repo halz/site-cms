@@ -54,7 +54,7 @@ export default async function DashboardPage({ searchParams }: PageProps<"/">) {
 
   const nowMin = jstMinutes();
   const next = active.find(
-    (r) => (r.status === "booked" || r.status === "in_service") && (!isToday || r.endMin > nowMin),
+    (r) => (r.status === "booked" || r.status === "checked_in" || r.status === "in_service") && (!isToday || r.endMin > nowMin),
   );
   const nextLast = next ? await getLastVisit(next.customerId, date) : null;
 

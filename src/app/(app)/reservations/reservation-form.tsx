@@ -23,6 +23,8 @@ export type ReservationFormValues = {
   menuIds: number[];
   channel: ReservationChannel;
   note?: string | null;
+  checkinId?: number; // 受付待ちから作るとき(登録と同時に来店済みにする)
+  customLines?: { name: string; price: number; durationMin: number }[]; // 当日限りのカスタム行(編集時に保持する)
 };
 
 export function ReservationForm({
@@ -44,10 +46,11 @@ export function ReservationForm({
   const [start, setStart] = useState(initial.start);
 
   const selected = menus.filter((m) => menuIds.includes(m.id));
-  const autoDuration = selected.reduce((a, m) => a + m.durationMin, 0);
+  const custom = initial.customLines ?? [];
+  const autoDuration = selected.reduce((a, m) => a + m.durationMin, 0) + custom.reduce((a, l) => a + l.durationMin, 0);
   const duration = manualDuration ?? autoDuration;
   const startMin = hmToMin(start);
-  const price = selected.reduce((a, m) => a + m.price, 0);
+  const price = selected.reduce((a, m) => a + m.price, 0) + custom.reduce((a, l) => a + l.price, 0);
   const promos = applyPromotions(
     selected.map((m) => ({ key: m.id, menuId: m.id, amount: m.price })),
     rules,
@@ -64,6 +67,12 @@ export function ReservationForm({
   return (
     <KeepForm action={action} className="space-y-5">
       {initial.id && <input type="hidden" name="id" value={initial.id} />}
+      {initial.checkinId && (
+        <>
+          <input type="hidden" name="checkinId" value={initial.checkinId} />
+          <p className="banner-success">受付待ちのお客様の当日予約です。登録すると来店済みになり、受付待ちから消えます。</p>
+        </>
+      )}
 
       <CustomerPicker customers={customers} initialId={initial.customerId} />
 
@@ -123,6 +132,19 @@ export function ReservationForm({
             </div>
           ))}
         </div>
+        {custom.length > 0 && (
+          <div className="mt-3 rounded-lg border border-dashed border-border px-3 py-2 text-[13px]">
+            <p className="mb-1 text-[12px] text-subtle">当日のカスタムメニュー（「メニュー変更」で編集）</p>
+            {custom.map((l, i) => (
+              <p key={i} className="flex justify-between gap-2">
+                <span>{l.name}</span>
+                <span className="text-subtle tabular-nums">
+                  {l.durationMin}分 ・ {yen(l.price)}
+                </span>
+              </p>
+            ))}
+          </div>
+        )}
         <div className="mt-4 grid grid-cols-2 items-end gap-3">
           <div>
             <label className="label" htmlFor="durationMin">所要時間（分）</label>

@@ -8,6 +8,7 @@ import {
   GearIcon,
   HomeIcon,
   ReceiptIcon,
+  ScanIcon,
   ScissorsIcon,
   TableIcon,
   TagIcon,
@@ -16,13 +17,16 @@ import {
   WalletIcon,
 } from "@/components/icons";
 
-export type BadgeKey = "messages" | "checkout" | "lowStock" | "requests";
+export type BadgeKey = "messages" | "checkout" | "lowStock" | "requests" | "waiting";
+/** 設定で丸ごとオン・オフできる機能(off のときはメニューに出さない) */
+export type Feature = "checkin";
 export type NavItem = {
   href: string;
   label: string;
   Icon: (p: { className?: string }) => React.ReactElement;
   exact?: boolean;
   badge?: BadgeKey;
+  feature?: Feature;
 };
 export type NavGroup = { title: string; items: NavItem[] };
 
@@ -33,6 +37,7 @@ export const NAV: NavGroup[] = [
     items: [
       { href: "/", label: "ダッシュボード", Icon: HomeIcon, exact: true },
       { href: "/reservations", label: "予約", Icon: CalendarIcon, badge: "requests" },
+      { href: "/reception", label: "受付", Icon: ScanIcon, badge: "waiting", feature: "checkin" },
       { href: "/checkout", label: "会計待ち", Icon: ReceiptIcon, badge: "checkout" },
       { href: "/messages", label: "連絡", Icon: ChatIcon, badge: "messages" },
       { href: "/customers", label: "顧客・カルテ", Icon: UsersIcon },
@@ -63,9 +68,15 @@ export const NAV: NavGroup[] = [
       { href: "/promotions", label: "プロモーション", Icon: TagIcon },
       { href: "/settings/booking", label: "Web 予約", Icon: CalendarIcon },
       { href: "/settings/line", label: "LINE 連携", Icon: ChatIcon },
+      { href: "/settings/checkin", label: "チェックイン", Icon: ScanIcon },
     ],
   },
 ];
+
+/** 有効な機能だけのメニュー */
+export function navFor(features: Record<Feature, boolean>): NavGroup[] {
+  return NAV.map((g) => ({ ...g, items: g.items.filter((i) => !i.feature || features[i.feature]) }));
+}
 
 export function isActive(item: NavItem, pathname: string) {
   return item.exact ? pathname === item.href : pathname === item.href || pathname.startsWith(`${item.href}/`);

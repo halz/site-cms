@@ -23,6 +23,7 @@ const LABELS: Record<string, string> = {
   requested: "承認待ち",
   proposed: "日時のご提案",
   booked: "予約確定",
+  checked_in: "受付済み",
   in_service: "ご来店中",
   done: "ご来店済み",
   cancelled: "キャンセル",
@@ -45,7 +46,7 @@ export default async function MyPage({ searchParams }: PageProps<"/book/mypage">
   ]);
   const today = jstDate();
   const nowMin = jstMinutes();
-  const upcoming = list.filter((r) => r.date >= today && (r.status === "requested" || r.status === "proposed" || r.status === "booked")).reverse();
+  const upcoming = list.filter((r) => r.date >= today && (r.status === "requested" || r.status === "proposed" || r.status === "booked" || r.status === "checked_in")).reverse();
   const history = list.filter((r) => !upcoming.includes(r));
   const pendingFirst = upcoming.find((r) => r.status === "requested" || r.status === "proposed") ?? upcoming[0];
   const sent = Number(sp.sent);

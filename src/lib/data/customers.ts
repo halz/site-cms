@@ -30,7 +30,7 @@ export async function searchCustomers(q: string, today: string) {
       nextDate: sql<string | null>`min(${reservations.date})`.as("next_date"),
     })
     .from(reservations)
-    .where(and(gte(reservations.date, today), inArray(reservations.status, ["requested", "proposed", "booked", "in_service"])))
+    .where(and(gte(reservations.date, today), inArray(reservations.status, ["requested", "proposed", "booked", "checked_in", "in_service"])))
     .groupBy(reservations.customerId)
     .as("next");
 

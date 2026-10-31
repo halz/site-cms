@@ -7,7 +7,7 @@ import { CalendarIcon, PlusIcon, SearchIcon, UsersIcon } from "@/components/icon
 import { formatDateJa, minToHm } from "@/lib/domain/time";
 import { STATUS_LABELS, statusStyle } from "@/lib/labels";
 import type { ReservationStatus } from "@/db/schema";
-import { NAV } from "./nav";
+import { navFor, type Feature } from "./nav";
 
 export type CommandCustomer = { id: number; name: string; kana: string | null; phone: string | null };
 export type CommandReservation = {
@@ -26,7 +26,7 @@ export function openCommandMenu() {
 }
 
 /** ⌘K / Ctrl+K で開く検索メニュー(顧客・予約・画面・操作) */
-export function CommandMenu({ customers, reservations }: { customers: CommandCustomer[]; reservations: CommandReservation[] }) {
+export function CommandMenu({ customers, reservations, features }: { customers: CommandCustomer[]; reservations: CommandReservation[]; features: Record<Feature, boolean> }) {
   const [open, setOpen] = useState(false);
   const router = useRouter();
 
@@ -130,7 +130,7 @@ export function CommandMenu({ customers, reservations }: { customers: CommandCus
         </Command.Group>
 
         <Command.Group heading="画面" className={groupClass}>
-          {NAV.flatMap((g) => g.items).map((i) => (
+          {navFor(features).flatMap((g) => g.items).map((i) => (
             <Command.Item key={i.href} value={`page ${i.label}`} onSelect={() => go(i.href)} className={itemClass}>
               <i.Icon className="size-3.5 text-subtle" />
               {i.label}

@@ -8,7 +8,8 @@ import { getCustomer, getCustomerHistory, getCustomerStats, listCustomersForPick
 import { listConsentsForCustomer } from "@/lib/data/consents";
 import { isLineMessagingReady, listLineMessages } from "@/lib/data/line-messages";
 import { chatManagerUrl } from "@/lib/domain/line-chat";
-import { getBookingSettings } from "@/lib/settings";
+import { getBookingSettings, getCheckinSettings } from "@/lib/settings";
+import { staffCheckInCustomer } from "../../reception/actions";
 import { menuLabel } from "@/lib/data/reservations";
 import { yen } from "@/lib/domain/report";
 import { diffDays, formatDateJa, isBirthdayMonthOf, jstDate, minToHm } from "@/lib/domain/time";
@@ -28,7 +29,7 @@ export default async function CustomerPage({ params }: PageProps<"/customers/[id
   const { id } = await params;
   const customer = await getCustomer(Number(id));
   if (!customer) notFound();
-  const [stats, history, others, lineReady, lineLog, b, consentList] = await Promise.all([
+  const [stats, history, others, lineReady, lineLog, b, consentList, checkin] = await Promise.all([
     getCustomerStats(customer.id),
     getCustomerHistory(customer.id),
     customer.lineUserId ? listCustomersForPicker() : Promise.resolve([]),
@@ -36,6 +37,7 @@ export default async function CustomerPage({ params }: PageProps<"/customers/[id
     customer.lineUserId ? listLineMessages(customer.id) : Promise.resolve([]),
     getBookingSettings(),
     listConsentsForCustomer(customer.id),
+    getCheckinSettings(),
   ]);
   // LINE ログインで登録された方が、以前から登録済みの方と同じ人かもしれない時のまとめ先候補(LINE 未連携の顧客)
   const lineIds = new Set(others.filter((o) => o.id !== customer.id && o.lineUserId).map((o) => o.id));
@@ -43,7 +45,7 @@ export default async function CustomerPage({ params }: PageProps<"/customers/[id
   const digits = (v: string | null) => (v ?? "").replace(/\D/g, "");
   const samePhone = customer.phone ? mergeTargets.filter((o) => digits(o.phone) === digits(customer.phone)) : [];
   const today = jstDate();
-  const isUpcoming = (h: (typeof history)[number]) => h.date >= today && (h.status === "booked" || h.status === "requested" || h.status === "proposed");
+  const isUpcoming = (h: (typeof history)[number]) => h.date >= today && (h.status === "booked" || h.status === "checked_in" || h.status === "requested" || h.status === "proposed");
   const upcoming = history.filter(isUpcoming).reverse();
   const past = history.filter((h) => !isUpcoming(h));
 
@@ -56,6 +58,13 @@ export default async function CustomerPage({ params }: PageProps<"/customers/[id
         back="/customers"
         action={
           <>
+            {checkin.enabled && (
+              <form action={staffCheckInCustomer.bind(null, customer.id)}>
+                <button className="btn-secondary" title="本日の予約があれば来店済みに、なければ受付待ちに入れます">
+                  来店を受付
+                </button>
+              </form>
+            )}
             <Link href={`/reservations/new?customer=${customer.id}`} className="btn-primary">
               <PlusIcon className="size-3" />
               予約を入れる

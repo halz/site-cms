@@ -28,7 +28,7 @@ export async function getReservation(id: number) {
 
 export async function getUpcomingForCustomer(customerId: number, today: string) {
   return db.query.reservations.findMany({
-    where: and(eq(reservations.customerId, customerId), gte(reservations.date, today), inArray(reservations.status, ["requested", "proposed", "booked"])),
+    where: and(eq(reservations.customerId, customerId), gte(reservations.date, today), inArray(reservations.status, ["requested", "proposed", "booked", "checked_in"])),
     orderBy: [asc(reservations.date), asc(reservations.startMin)],
     with: { menus: true },
   });
@@ -64,11 +64,11 @@ export function toTimelineItems(list: DayReservation[], firstVisit: Set<number>)
   }));
 }
 
-/** 会計待ち: 施術中、または前日以前の予約のまま会計されていないもの */
+/** 会計待ち: 施術中、または前日以前の予約・来店済のまま会計されていないもの */
 function awaitingWhere(today: string) {
   return or(
     eq(reservations.status, "in_service"),
-    and(eq(reservations.status, "booked"), lt(reservations.date, today)),
+    and(inArray(reservations.status, ["booked", "checked_in"]), lt(reservations.date, today)),
   );
 }
 
@@ -91,7 +91,7 @@ export async function countAwaitingCheckout(today: string) {
 /** 検索メニュー用: 期間内の予約(予約中・施術中) */
 export async function getUpcomingReservations(from: string, to: string) {
   const list = await db.query.reservations.findMany({
-    where: (r, { and, gte, lte }) => and(gte(r.date, from), lte(r.date, to), inArray(r.status, ["requested", "proposed", "booked", "in_service"])),
+    where: (r, { and, gte, lte }) => and(gte(r.date, from), lte(r.date, to), inArray(r.status, ["requested", "proposed", "booked", "checked_in", "in_service"])),
     orderBy: [asc(reservations.date), asc(reservations.startMin)],
     with: { customer: { columns: { name: true } }, menus: { columns: { name: true } } },
   });

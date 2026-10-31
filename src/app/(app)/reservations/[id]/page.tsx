@@ -8,7 +8,9 @@ import { getLastVisit } from "@/lib/data/customers";
 import { buildBookingNotice } from "@/lib/data/booking-notice";
 import { lastLineForReservation } from "@/lib/data/line-messages";
 import { chatManagerUrl } from "@/lib/domain/line-chat";
-import { getBookingSettings, getConsentSettings } from "@/lib/settings";
+import { getBookingSettings, getCheckinSettings, getConsentSettings } from "@/lib/settings";
+import { CHECKIN_METHOD_LABELS } from "@/lib/domain/checkin";
+import { staffCheckInReservation } from "../../reception/actions";
 import { listConsentsForReservation } from "@/lib/data/consents";
 import { missingConsentTypes, requiredConsentTypes } from "@/lib/domain/consent";
 import { getReservation, menuLabel } from "@/lib/data/reservations";
@@ -29,12 +31,13 @@ export default async function ReservationPage({ params }: PageProps<"/reservatio
   const { id } = await params;
   const r = await getReservation(Number(id));
   if (!r) notFound();
-  const [last, lineNotice, b, consentSettings, consent] = await Promise.all([
+  const [last, lineNotice, b, consentSettings, consent, checkin] = await Promise.all([
     getLastVisit(r.customerId, r.date),
     lastLineForReservation(r.id),
     getBookingSettings(),
     getConsentSettings(),
     listConsentsForReservation(r.id),
+    getCheckinSettings(),
   ]);
   const consentRequired = requiredConsentTypes(r.menus, consentSettings.types);
   const consentMissing = missingConsentTypes(
@@ -118,8 +121,13 @@ export default async function ReservationPage({ params }: PageProps<"/reservatio
               )}
               {r.status === "booked" && (
                 <>
+                  {checkin.enabled && (
+                    <form action={staffCheckInReservation.bind(null, r.id)}>
+                      <button className="btn-primary">来店（チェックイン）</button>
+                    </form>
+                  )}
                   <form action={status("in_service")}>
-                    <button className="btn-primary">来店・施術開始</button>
+                    <button className={checkin.enabled ? "btn-secondary" : "btn-primary"}>{checkin.enabled ? "施術開始" : "来店・施術開始"}</button>
                   </form>
                   <Link href={`/checkout/${r.id}`} className="btn-secondary">
                     会計へ
@@ -132,13 +140,35 @@ export default async function ReservationPage({ params }: PageProps<"/reservatio
                   </form>
                 </>
               )}
+              {r.status === "checked_in" && (
+                <>
+                  <form action={status("in_service")}>
+                    <button className="btn-primary">施術開始</button>
+                  </form>
+                  <Link href={`/checkout/${r.id}`} className="btn-secondary">
+                    会計へ
+                  </Link>
+                  <Link href={`/reservations/${r.id}/menus`} className="btn-secondary">
+                    メニュー変更
+                  </Link>
+                  <form action={status("booked")}>
+                    <button className="btn-ghost">予約状態に戻す</button>
+                  </form>
+                  <form action={status("no_show")}>
+                    <button className="btn-danger">無断キャンセル</button>
+                  </form>
+                </>
+              )}
               {r.status === "in_service" && (
                 <>
                   <Link href={`/checkout/${r.id}`} className="btn-primary">
                     会計する
                   </Link>
-                  <form action={status("booked")}>
-                    <button className="btn-secondary">予約状態に戻す</button>
+                  <Link href={`/reservations/${r.id}/menus`} className="btn-secondary">
+                    メニュー変更
+                  </Link>
+                  <form action={status(r.checkedInAt ? "checked_in" : "booked")}>
+                    <button className="btn-secondary">{r.checkedInAt ? "来店済に戻す" : "予約状態に戻す"}</button>
                   </form>
                 </>
               )}
@@ -197,6 +227,12 @@ export default async function ReservationPage({ params }: PageProps<"/reservatio
                 <a href={`tel:${r.customer.phone}`} className="text-accent tabular-nums hover:underline">
                   {r.customer.phone}
                 </a>
+              </InfoRow>
+            )}
+            {r.checkedInAt && r.checkinMethod && (
+              <InfoRow label="来店">
+                {new Intl.DateTimeFormat("ja-JP", { timeZone: "Asia/Tokyo", hour: "2-digit", minute: "2-digit" }).format(new Date(r.checkedInAt))} チェックイン（
+                {CHECKIN_METHOD_LABELS[r.checkinMethod]}）
               </InfoRow>
             )}
             {r.note && <InfoRow label={r.channel === "web" ? "ご要望" : "予約メモ"}>{r.note}</InfoRow>}

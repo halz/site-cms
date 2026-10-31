@@ -2,18 +2,18 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { BellIcon, BoxIcon, CalendarIcon, ChatIcon, ChartIcon, ReceiptIcon } from "@/components/icons";
+import { BellIcon, BoxIcon, CalendarIcon, ChatIcon, ChartIcon, ReceiptIcon, ScanIcon } from "@/components/icons";
 
 export type NotificationItem = {
   key: string;
-  kind: "message" | "checkout" | "report" | "stock" | "request";
+  kind: "message" | "checkout" | "report" | "stock" | "request" | "waiting";
   title: string;
   detail: string;
   href: string;
   count: number;
 };
 
-const KIND_ICON = { message: ChatIcon, checkout: ReceiptIcon, report: ChartIcon, stock: BoxIcon, request: CalendarIcon } as const;
+const KIND_ICON = { message: ChatIcon, checkout: ReceiptIcon, report: ChartIcon, stock: BoxIcon, request: CalendarIcon, waiting: ScanIcon } as const;
 
 /** ヘッダーの通知ベル: 対応待ちの連絡・会計・日報・在庫をまとめて表示 */
 export function Notifications({ items }: { items: NotificationItem[] }) {

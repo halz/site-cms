@@ -1,6 +1,7 @@
 import { eq } from "drizzle-orm";
 import { DEFAULT_QUESTIONS, normalizeQuestions, type Question } from "@/lib/domain/booking-form";
 import { DEFAULT_CONSENT_TYPES, normalizeConsentTypes, type ConsentSettings } from "@/lib/domain/consent";
+import { normalizeCheckinSettings, type CheckinSettings } from "@/lib/domain/checkin";
 import { db } from "@/db/client";
 import { settings } from "@/db/schema";
 import { INITIAL_GUARD, type GuardState } from "@/lib/domain/login-guard";
@@ -159,5 +160,20 @@ export async function saveConsentSettings(value: ConsentSettings): Promise<void>
   await db
     .insert(settings)
     .values({ key: CONSENT_KEY, value })
+    .onConflictDoUpdate({ target: settings.key, set: { value } });
+}
+
+// ---- チェックイン(NFC / QR の来店受付)。機能ごとオン・オフできる ----
+const CHECKIN_KEY = "checkin";
+
+export async function getCheckinSettings(): Promise<CheckinSettings> {
+  const row = await db.query.settings.findFirst({ where: eq(settings.key, CHECKIN_KEY) });
+  return normalizeCheckinSettings(row?.value);
+}
+
+export async function saveCheckinSettings(value: CheckinSettings): Promise<void> {
+  await db
+    .insert(settings)
+    .values({ key: CHECKIN_KEY, value })
     .onConflictDoUpdate({ target: settings.key, set: { value } });
 }

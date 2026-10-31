@@ -180,7 +180,7 @@ async function loadVisitInfo(today: string): Promise<VisitInfo[]> {
       .where(
         and(
           gte(reservations.date, today),
-          inArray(reservations.status, ["requested", "proposed", "booked", "in_service"]),
+          inArray(reservations.status, ["requested", "proposed", "booked", "checked_in", "in_service"]),
           inArray(reservations.customerId, ids),
         ),
       ),
