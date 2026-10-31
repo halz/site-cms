@@ -256,7 +256,7 @@ export default async function ReservationPage({ params }: PageProps<"/reservatio
             {lineNotice && (
               <InfoRow label="LINE">
                 {(() => {
-                  const what = { declined: "お断り", confirmed: "確定", proposed: "日時提案", task: "連絡", custom: "メッセージ" }[lineNotice.kind];
+                  const what = { requested: "受付", declined: "お断り", confirmed: "確定", proposed: "日時提案", task: "連絡", custom: "メッセージ" }[lineNotice.kind];
                   if (lineNotice.status === "sent") return <span className="text-success">{what}のお知らせを Push で送りました</span>;
                   if (lineNotice.status === "manual") return <span className="text-success">{what}のお知らせをチャットで返信しました</span>;
                   if (lineNotice.status === "draft") return <span className="text-warning">{what}のお知らせが返信待ちです（上の「LINE で返信」）</span>;

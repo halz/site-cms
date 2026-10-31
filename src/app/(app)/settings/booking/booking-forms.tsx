@@ -10,6 +10,7 @@ import {
   clearLineLogin,
   clearMessagingToken,
   saveBookingRules,
+  saveLiff,
   saveLineLogin,
   saveMessagingToken,
   saveNoticeMode,
@@ -182,7 +183,7 @@ export function MessagingForm({ token }: { token: string | null }) {
 }
 
 /** お知らせの送り方。既定は「チャットで手動返信」(Push の通数を使わない) */
-export function NoticeModeForm({ s, hasToken }: { s: Pick<BookingSettings, "noticeMode" | "lineChatUrl" | "lineBasicId">; hasToken: boolean }) {
+export function NoticeModeForm({ s, hasToken }: { s: Pick<BookingSettings, "noticeMode" | "lineChatUrl" | "lineBasicId" | "requestNotice">; hasToken: boolean }) {
   const [state, action] = useActionState<BookingFormState, FormData>(saveNoticeMode, null);
   return (
     <KeepForm action={action} className="space-y-3">
@@ -208,6 +209,16 @@ export function NoticeModeForm({ s, hasToken }: { s: Pick<BookingSettings, "noti
           </span>
         </label>
       </fieldset>
+      <label className={`flex items-start gap-2 text-[14px] ${hasToken ? "" : "opacity-50"}`}>
+        <input type="checkbox" name="requestNotice" defaultChecked={s.requestNotice} disabled={!hasToken} className="mt-1 size-4 accent-[var(--accent)]" />
+        <span>
+          予約リクエストを受け取ったら「受付のお知らせ」を Push する
+          <span className="block text-[12px] leading-relaxed text-soft">
+            お客様が先に送らなくても、この 1 通でチャット一覧に会話が出るので、以降はチャットで無料で返信できます。リクエスト 1 件につき 1 通（無料枠 200 通/月）。
+            LINE の中（下の LIFF）から予約したときはお客様側から自動で一言送るので、Push は使いません{hasToken ? "" : "。アクセストークンを設定すると選べます"}
+          </span>
+        </span>
+      </label>
       <div className="grid gap-3 sm:grid-cols-2">
         <label className="block text-[12px] text-soft">
           公式アカウントのベーシック ID
@@ -220,6 +231,24 @@ export function NoticeModeForm({ s, hasToken }: { s: Pick<BookingSettings, "noti
           <span className="mt-0.5 block text-[11px] text-subtle">「チャットを開く」で自店のチャットが開かないときは、管理画面でチャットを開いたときの URL を貼ってください</span>
         </label>
       </div>
+      <Result state={state} />
+      <div className="flex justify-end">
+        <SubmitButton className="btn-primary px-5">保存</SubmitButton>
+      </div>
+    </KeepForm>
+  );
+}
+
+/** LINE の中で予約ページを開く LIFF アプリの ID */
+export function LiffForm({ liffId }: { liffId: string | null }) {
+  const [state, action] = useActionState<BookingFormState, FormData>(saveLiff, null);
+  return (
+    <KeepForm action={action} className="space-y-3">
+      <label className="block text-[12px] text-soft" htmlFor="liffId">
+        LIFF ID
+        <input id="liffId" name="liffId" defaultValue={liffId ?? ""} placeholder="1234567890-AbCdEfGh" className="field mt-0.5 font-mono" />
+        <span className="mt-0.5 block text-[11px] text-subtle">LINE Developers の LIFF タブに表示される ID。空にして保存すると解除します</span>
+      </label>
       <Result state={state} />
       <div className="flex justify-end">
         <SubmitButton className="btn-primary px-5">保存</SubmitButton>

@@ -5,10 +5,10 @@ import { connection } from "next/server";
 import { CopyButton } from "@/components/copy-button";
 import { PageHeader } from "@/components/page-header";
 import { Section, Tag } from "@/components/ui";
-import { chatManagerUrl } from "@/lib/domain/line-chat";
+import { chatManagerUrl, liffUrl } from "@/lib/domain/line-chat";
 import { fetchQuota } from "@/lib/notify/line";
 import { getBookingSettings } from "@/lib/settings";
-import { LineLoginForm, MessagingForm, NoticeModeForm } from "../booking/booking-forms";
+import { LiffForm, LineLoginForm, MessagingForm, NoticeModeForm } from "../booking/booking-forms";
 
 export const metadata: Metadata = { title: "LINE 連携" };
 
@@ -22,7 +22,8 @@ export default async function LineSettingsPage() {
   const host = h.get("x-forwarded-host") ?? h.get("host") ?? "rota-hairsalon.vercel.app";
   const proto = h.get("x-forwarded-proto") ?? (host.startsWith("localhost") ? "http" : "https");
   const callbackUrl = `${proto}://${host}/api/auth/line/callback`;
-  const { lineChannelId, lineChannelSecret, messagingToken, noticeMode, lineChatUrl, lineBasicId, lineBotName } = b;
+  const { lineChannelId, lineChannelSecret, messagingToken, noticeMode, lineChatUrl, lineBasicId, lineBotName, requestNotice, liffId } = b;
+  const bookEndpoint = `${proto}://${host}/book`;
   const loginReady = Boolean(lineChannelId && lineChannelSecret);
   const quota = messagingToken ? await fetchQuota(messagingToken) : null;
   const chatUrl = chatManagerUrl({ override: lineChatUrl, basicId: lineBasicId });
@@ -38,6 +39,15 @@ export default async function LineSettingsPage() {
         </Row>
         <Row label="公式アカウント">{lineBotName || lineBasicId ? `${lineBotName ?? ""} ${lineBasicId ?? ""}`.trim() : <span className="text-subtle">未取得</span>}</Row>
         <Row label="返信の方法">{noticeMode === "push" ? "Push で自動送信（通数を使う）" : "チャットで手動返信（無料）"}</Row>
+        <Row label="会話の始め方">
+          {liffId && requestNotice && messagingToken
+            ? "LINE 内の予約はお客様から自動送信、それ以外は受付の Push"
+            : liffId
+              ? "LINE 内の予約はお客様から自動送信"
+              : requestNotice && messagingToken
+                ? "予約リクエスト時に受付の Push"
+                : "お客様がマイページのボタンで予約番号を送る"}
+        </Row>
         <Row label="Push（Messaging API）">
           {messagingToken ? (
             <>
@@ -100,11 +110,55 @@ export default async function LineSettingsPage() {
               LINE 公式アカウント管理画面の <b>設定 → 応答設定</b> で「チャット」をオンにする（Messaging API と併用できます）
             </li>
             <li>
-              チャットは、お客様から先に何か送ってもらわないと始められません。予約後のお客様のマイページに 「公式 LINE で予約番号を送る」ボタンを出しているので、お客様がそれを押すとチャット一覧に出てきます
+              チャットは、お客様との会話がチャット一覧に出ていないと始められません。会話は次のいずれかで自動で始まります:
+              下の「受付のお知らせを Push」（店から 1 通）、または「LINE 内から予約」（お客様側から自動で一言）。どちらも無い場合は、予約後のマイページの「公式 LINE で予約番号を送る」ボタンをお客様に押してもらいます
             </li>
             <li>予約詳細の「LINE で返信」で文面をコピー → チャット画面でお客様を選んで貼り付け → 送信 → 「返信済みにする」</li>
           </ol>
-          <NoticeModeForm s={{ noticeMode, lineChatUrl, lineBasicId }} hasToken={Boolean(messagingToken)} />
+          <NoticeModeForm s={{ noticeMode, lineChatUrl, lineBasicId, requestNotice }} hasToken={Boolean(messagingToken)} />
+        </div>
+      </Section>
+
+      <Section title="LINE 内から予約（LIFF）">
+        <div id="liff" className="card scroll-mt-20 space-y-3">
+          <p className="text-[13px] leading-relaxed text-soft">
+            予約ページを LINE の中で開けるようにすると、公式アカウントのトーク（リッチメニューなど）から予約したお客様は <b>ログイン画面なしで予約でき</b>、
+            送信時に <b>お客様側から予約番号の一言が自動で送られる</b> ので、通数を使わずにチャットの会話が始まります。
+            通常のブラウザ（Safari など）から開いた場合は今までどおり動きます。
+          </p>
+          <ol className="list-decimal space-y-1 pl-5 text-[13px] leading-relaxed text-soft">
+            <li>
+              <a href="https://developers.line.biz/console/" target="_blank" rel="noreferrer" className="text-accent hover:underline">
+                LINE Developers コンソール
+              </a>
+              で、上の <b>LINE ログインのチャネル</b> を開き「LIFF」タブ → 追加
+            </li>
+            <li>
+              LIFF アプリ名は任意、サイズ <b>Full</b>、エンドポイント URL に次を入力
+              <div className="mt-1 flex flex-wrap items-center gap-2">
+                <code className="rounded bg-secondary px-2 py-1 text-[12px] break-all">{bookEndpoint}</code>
+                <CopyButton text={bookEndpoint} label="コピー" className="btn-ghost" />
+              </div>
+            </li>
+            <li>
+              スコープは <b>profile</b>・<b>openid</b>・<b>chat_message.write</b> の 3 つにチェック（chat_message.write が無いと自動送信できません）。ボットリンク機能は <b>On (Normal)</b>
+            </li>
+            <li>作成後に表示される <b>LIFF ID</b> を下に貼り付けて保存</li>
+            <li>
+              公式アカウント管理画面のリッチメニューやあいさつメッセージに、下の「LINE 内で開く予約 URL」を置く
+              （お客様がトークからこの URL を開いたときだけ自動送信できます。QR などトーク以外から開いた場合はマイページのボタンでお願いします）
+            </li>
+          </ol>
+          {liffId && (
+            <div className="rounded-lg border border-line-strong bg-secondary px-3 py-2 text-[12px]">
+              <p className="text-subtle">LINE 内で開く予約 URL（リッチメニュー・あいさつメッセージ用）</p>
+              <div className="mt-1 flex flex-wrap items-center gap-2">
+                <code className="break-all select-all">{liffUrl(liffId)}</code>
+                <CopyButton text={liffUrl(liffId)} label="コピー" className="btn-ghost" />
+              </div>
+            </div>
+          )}
+          <LiffForm liffId={liffId} />
         </div>
       </Section>
 

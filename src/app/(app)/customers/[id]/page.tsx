@@ -19,7 +19,7 @@ import { LineMessageForm } from "./line-message";
 
 export const metadata: Metadata = { title: "顧客カルテ" };
 
-const LINE_KIND_LABELS = { confirmed: "予約確定のお知らせ", declined: "お断りのお知らせ", proposed: "日時提案のお知らせ", task: "連絡", custom: "メッセージ" } as const;
+const LINE_KIND_LABELS = { requested: "予約リクエスト受付のお知らせ", confirmed: "予約確定のお知らせ", declined: "お断りのお知らせ", proposed: "日時提案のお知らせ", task: "連絡", custom: "メッセージ" } as const;
 const fmtSent = (iso: string) =>
   new Intl.DateTimeFormat("ja-JP", { timeZone: "Asia/Tokyo", month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" }).format(
     new Date(iso),

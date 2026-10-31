@@ -7,6 +7,7 @@ import { MAX_TEXT_ANSWER, type Question } from "@/lib/domain/booking-form";
 import { MAX_PHOTOS_AT_BOOKING } from "@/lib/domain/reservation-photo";
 import { PhotoInput } from "../photo-input";
 import { submitBooking, type BookState } from "../actions";
+import { useLiff } from "../liff-provider";
 
 type Profile = { name: string; kana: string; phone: string; birthday: string };
 
@@ -31,6 +32,7 @@ export function BookingForm({
   questions: Question[]; // このお客様に出す事前アンケート(設定で編集)
 }) {
   const [state, action, pending] = useActionState<BookState, FormData>(submitBooking, null);
+  const { inClient } = useLiff();
   const [confirming, setConfirming] = useState(false);
   const [review, setReview] = useState<{ label: string; value: string }[]>([]);
   const formRef = useRef<HTMLFormElement>(null);
@@ -72,6 +74,8 @@ export function BookingForm({
       {Object.entries(hidden).map(([k, v]) => (
         <input key={k} type="hidden" name={k} value={v} />
       ))}
+      {/* LINE の中(LIFF)から開いているときは、送信後にお客様側から予約番号を自動で送る */}
+      {inClient && <input type="hidden" name="liff" value="1" />}
 
       {/* 入力(確認中は隠すだけにして、入力値を保ったまま送る) */}
       <div className={confirming ? "hidden" : "space-y-5"}>

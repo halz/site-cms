@@ -35,3 +35,21 @@ export function customerTalkUrl(basicId: string, text?: string): string {
 export function bookingPingText(reservationId: number): string {
   return `予約番号 ${reservationId} の予約リクエストを送りました。確認をお願いします。`;
 }
+
+/** LINE の中で予約ページを開く URL(リッチメニュー・あいさつメッセージ・QR 用)。ここから開くと予約時にお客様側から自動で一言送れる */
+export function liffUrl(liffId: string): string {
+  return `https://liff.line.me/${encodeURIComponent(liffId)}`;
+}
+
+/** LIFF ID の形式(チャネル ID-英数字) */
+export function isLiffId(v: string): boolean {
+  return /^\d{6,}-[A-Za-z0-9]{4,}$/.test(v);
+}
+
+/**
+ * 予約リクエスト時に店から「受付のお知らせ」を Push するか。
+ * LINE 内(LIFF)からの予約はお客様側から自動で一言送るので、通数を使う Push はしない
+ */
+export function shouldPushRequest(p: { requestNotice: boolean; hasToken: boolean; lineLinked: boolean; viaLiff: boolean }): boolean {
+  return p.requestNotice && p.hasToken && p.lineLinked && !p.viaLiff;
+}

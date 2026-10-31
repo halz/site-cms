@@ -47,16 +47,28 @@ export async function exchangeCode(p: {
   if (!tokenRes.ok) return null;
   const { id_token } = (await tokenRes.json()) as { id_token?: string };
   if (!id_token) return null;
-  // 署名・有効期限・aud・nonce の検証は LINE の verify エンドポイントに任せる
-  const verifyRes = await fetch("https://api.line.me/oauth2/v2.1/verify", {
-    method: "POST",
-    headers: { "Content-Type": "application/x-www-form-urlencoded" },
-    body: new URLSearchParams({ id_token, client_id: p.channelId, nonce: p.nonce }),
-    cache: "no-store",
-  });
-  if (!verifyRes.ok) return null;
-  const claims = (await verifyRes.json()) as { sub?: string; name?: string; picture?: string };
-  return claims.sub ? { sub: claims.sub, name: claims.name, picture: claims.picture } : null;
+  return verifyIdToken(id_token, p.channelId, p.nonce);
+}
+
+/**
+ * ID トークンを LINE の verify エンドポイントで検証して、ユーザー情報を返す(署名・有効期限・aud・nonce の検証は LINE に任せる)。
+ * LIFF の liff.getIDToken() も同じチャネルの ID トークンなので、ここで検証できる
+ */
+export async function verifyIdToken(idToken: string, channelId: string, nonce?: string): Promise<LineIdentity | null> {
+  try {
+    const verifyRes = await fetch("https://api.line.me/oauth2/v2.1/verify", {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({ id_token: idToken, client_id: channelId, ...(nonce ? { nonce } : {}) }),
+      cache: "no-store",
+    });
+    if (!verifyRes.ok) return null;
+    const claims = (await verifyRes.json()) as { sub?: string; name?: string; picture?: string };
+    return claims.sub ? { sub: claims.sub, name: claims.name, picture: claims.picture } : null;
+  } catch {
+    // LINE に接続できない(ネットワーク断など)ときも、ログイン失敗として扱う
+    return null;
+  }
 }
 
 /**

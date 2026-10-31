@@ -4,11 +4,12 @@ import { db } from "@/db/client";
 import { reservations } from "@/db/schema";
 import { renderTemplate, type TemplateVars } from "@/lib/domain/template";
 import { formatDateJa, minToHm } from "@/lib/domain/time";
+import { shouldPushRequest } from "@/lib/domain/line-chat";
 import { getBookingSettings, getSettings } from "@/lib/settings";
 import { recordLineDraft, sendLineToCustomer } from "./line-messages";
 import { menuLabel } from "./reservations";
 
-export type NoticeKind = "confirmed" | "declined" | "proposed";
+export type NoticeKind = "requested" | "confirmed" | "declined" | "proposed";
 
 /** 空の理由などで残る空行をつめる */
 export const squeezeBlankLines = (text: string) => text.replace(/\n{3,}/g, "\n\n");
@@ -29,7 +30,12 @@ export async function buildBookingNotice(
   });
   if (!r) return null;
   const s = await getSettings();
-  const template = { confirmed: s.templates.bookingConfirmed, declined: s.templates.bookingDeclined, proposed: s.templates.bookingProposed }[kind];
+  const template = {
+    requested: s.templates.bookingRequested,
+    confirmed: s.templates.bookingConfirmed,
+    declined: s.templates.bookingDeclined,
+    proposed: s.templates.bookingProposed,
+  }[kind];
   const from = r.proposedFrom;
   const body = renderTemplate(template, {
     name: r.customer.name,
@@ -64,5 +70,21 @@ export async function notifyBookingResult(reservationId: number, kind: NoticeKin
     }
   } catch (e) {
     console.error("LINE の予約通知に失敗", e);
+  }
+}
+
+/**
+ * Web 予約のリクエスト受付を、店から公式 LINE で知らせる(チャットの会話を店側から始めるため)。
+ * 設定でオンのときだけ Push し、LINE 内(LIFF)からの予約はお客様側から自動で一言送るので送らない。失敗しても予約は成立
+ */
+export async function notifyBookingRequest(reservationId: number, opts: { viaLiff: boolean }) {
+  try {
+    const b = await getBookingSettings();
+    const n = await buildBookingNotice(reservationId, "requested");
+    if (!n) return;
+    if (!shouldPushRequest({ requestNotice: b.requestNotice, hasToken: Boolean(b.messagingToken), lineLinked: n.lineLinked, viaLiff: opts.viaLiff })) return;
+    await sendLineToCustomer(n.customerId, n.body, { kind: "requested", reservationId });
+  } catch (e) {
+    console.error("LINE の受付通知に失敗", e);
   }
 }

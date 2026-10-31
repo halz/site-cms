@@ -40,7 +40,7 @@ export function LineReplyPanel(p: LineReplyProps) {
     <div className="space-y-3">
       {p.draft && (
         <p className="banner-warning text-[13px]">
-          {{ confirmed: "予約確定", declined: "お断り", proposed: "日時提案", task: "連絡", custom: "メッセージ" }[p.draft.kind]}のお知らせが返信待ちです。
+          {{ requested: "受付", confirmed: "予約確定", declined: "お断り", proposed: "日時提案", task: "連絡", custom: "メッセージ" }[p.draft.kind]}のお知らせが返信待ちです。
           下の文面をコピーして、公式アカウントのチャットで送ってください。
         </p>
       )}

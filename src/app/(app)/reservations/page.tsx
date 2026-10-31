@@ -91,7 +91,7 @@ export default async function ReservationsPage({ searchParams }: PageProps<"/res
                     <span className="block truncate text-[14px] leading-tight">{r.customer.name} 様</span>
                     <span className="mt-1 block truncate text-[12px] leading-tight text-subtle">{menuLabel(r.menus)}</span>
                   </span>
-                  <span className="chip border text-warning">{{ confirmed: "確定", declined: "お断り", proposed: "日時提案", task: "連絡", custom: "メッセージ" }[r.draftKind]}を返信</span>
+                  <span className="chip border text-warning">{{ requested: "受付", confirmed: "確定", declined: "お断り", proposed: "日時提案", task: "連絡", custom: "メッセージ" }[r.draftKind]}を返信</span>
                 </Link>
               </li>
             ))}

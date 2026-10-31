@@ -3,6 +3,7 @@ import { headers } from "next/headers";
 import Link from "next/link";
 import { connection } from "next/server";
 import { CopyButton } from "@/components/copy-button";
+import { liffUrl } from "@/lib/domain/line-chat";
 import { TrashIcon } from "@/components/icons";
 import { PageHeader } from "@/components/page-header";
 import { Section } from "@/components/ui";
@@ -53,6 +54,13 @@ export default async function BookingSettingsPage() {
           <p className="text-[12px] leading-relaxed text-subtle">
             Instagram のプロフィールや LINE 公式アカウントのリッチメニューに貼ってください。届いた予約は「承認待ち」として予約表に入り、承認すると確定します。
           </p>
+          {b.liffId && (
+            <>
+              <p className="text-[12px] text-subtle">LINE 内で開く予約 URL（リッチメニュー用。ログイン不要・予約時に公式 LINE へ自動で一言送信）</p>
+              <div className="rounded-lg border border-line-strong bg-secondary px-3 py-2 font-mono text-[12px] break-all select-all">{liffUrl(b.liffId)}</div>
+              <CopyButton text={liffUrl(b.liffId)} label="LINE 用 URL をコピー" className="btn-secondary" />
+            </>
+          )}
           <p className="text-[12px] leading-relaxed text-subtle">
             参考画像の保存先:{" "}
             {blob ? (

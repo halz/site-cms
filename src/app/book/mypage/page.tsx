@@ -14,6 +14,7 @@ import { bookingPingText, customerTalkUrl } from "@/lib/domain/line-chat";
 import { getBookingSettings } from "@/lib/settings";
 import { logoutMember } from "../actions";
 import { CancelButton, ProposalButtons } from "./cancel-button";
+import { LiffPing } from "./liff-ping";
 import { ReservationPhotos } from "./photos";
 
 export const metadata: Metadata = { title: "マイページ" };
@@ -77,22 +78,14 @@ export default async function MyPage({ searchParams }: PageProps<"/book/mypage">
         </p>
       )}
       {/* 公式 LINE のチャットはお客様から先に送ってもらう必要がある。予約番号入りの一言を送ってもらうと、店側が無料で返信できる */}
-      {b.lineBasicId && pendingFirst && (
-        <section className="card space-y-2">
-          <p className="text-[14px] leading-relaxed">
-            <b>公式 LINE で返信を受け取るために</b>、下のボタンから予約番号を一言送ってください（送信ボタンを押すだけです）。
-          </p>
-          <a href={customerTalkUrl(b.lineBasicId, bookingPingText(pendingFirst.id))} className="btn-primary h-11 w-full text-[14px]">
-            公式 LINE で予約番号 {pendingFirst.id} を送る
-          </a>
-          <p className="text-[12px] leading-relaxed text-subtle">
-            LINE が開かない場合は、
-            <a href={customerTalkUrl(b.lineBasicId)} className="text-accent underline">
-              公式アカウントのトーク
-            </a>
-            を開いて「予約番号 {pendingFirst.id}」と送ってください。
-          </p>
-        </section>
+      {/* 店から受付の Push を送る設定なら会話はすでに始まっているので、このボタンは出さない */}
+      {b.lineBasicId && pendingFirst && !(b.requestNotice && b.messagingToken) && (
+        <LiffPing
+          reservationId={pendingFirst.id}
+          autoSend={sp.liff === "1" && pendingFirst.id === sent}
+          manualHref={customerTalkUrl(b.lineBasicId, bookingPingText(pendingFirst.id))}
+          talkHref={customerTalkUrl(b.lineBasicId)}
+        />
       )}
       {/* 未確定(承認待ち・日時提案中)の予約がある間だけ、予約時の備考を赤枠で目立たせて出す */}
       {b.pendingNote && upcoming.some((r) => r.status === "requested" || r.status === "proposed") && (

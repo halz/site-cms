@@ -23,6 +23,7 @@ export type ShopSettings = {
     bookingConfirmed: string; // Web 予約の確定(LINE で自動送信)
     bookingDeclined: string; // Web 予約のお断り(LINE で自動送信)
     bookingProposed: string; // Web 予約に別の日時を提案(LINE で自動送信)
+    bookingRequested: string; // Web 予約のリクエスト受付(LINE で自動送信。チャットの会話を始めるため)
   };
 };
 
@@ -50,6 +51,8 @@ export const DEFAULT_SETTINGS: ShopSettings = {
       "{name}様\n{shop}です。申し訳ありません、{date} {time}〜のご予約はお受けできませんでした。\n{reason}\n\nお手数ですが、別の日時でご予約いただけますと幸いです。",
     bookingProposed:
       "{name}様\n{shop}です。ご希望の {origDate} {origTime}〜 はあいにく空きがなく、代わりに次の日時はいかがでしょうか。\n\n{date} {time}〜\nメニュー: {menu}\n{reason}\n\nマイページで「この日時で予約する」を押すと確定します。\n{url}",
+    bookingRequested:
+      "{name}様\n{shop}です。予約リクエストを受け付けました。\n\n日時: {date} {time}〜\nメニュー: {menu}\n\nサロンで確認後、確定のご連絡をこのトークでお送りします。",
   },
 };
 
@@ -108,6 +111,9 @@ export type BookingSettings = {
   // お知らせの送り方。manual = 文面を作って管理画面の「チャット」で返信(通数を使わない) / push = Messaging API で自動送信
   noticeMode: "manual" | "push";
   lineChatUrl: string | null; // 管理画面のチャット画面 URL(自動で開けないときにオーナーが上書き)
+  // 予約リクエスト時に受付のお知らせを Push する(チャットの会話を店側から始める。1 件 1 通)。LINE 内(LIFF)からの予約ではお客様側から送るので使わない
+  requestNotice: boolean;
+  liffId: string | null; // LINE 内で予約ページを開く LIFF アプリの ID(LINE ログインチャネルに作る)
   questions: Question[]; // 予約フォームの事前アンケート(カウンセリングシート)
 };
 
@@ -129,6 +135,8 @@ export const DEFAULT_BOOKING: BookingSettings = {
   lineBotName: null,
   noticeMode: "manual",
   lineChatUrl: null,
+  requestNotice: false,
+  liffId: null,
   questions: DEFAULT_QUESTIONS,
 };
 
