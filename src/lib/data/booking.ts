@@ -7,7 +7,7 @@ import type { Slot } from "@/lib/domain/schedule";
 import type { BookingSettings, ShopSettings } from "@/lib/settings";
 
 /** 枠を押さえている予約(承認待ちも含む) */
-export const HOLDING_STATUSES = ["requested", "proposed", "booked", "in_service", "done"] as const;
+export const HOLDING_STATUSES = ["requested", "proposed", "booked", "checked_in", "in_service", "done"] as const;
 
 /** 予約に含まれるメニューを、施術する順(メニューの並び順)に並べる */
 export function orderSteps<T extends { menuId?: number | null; id?: number }>(list: T[], sortOf: Map<number, number>): T[] {

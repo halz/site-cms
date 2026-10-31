@@ -42,6 +42,7 @@ export default async function EditReservationPage({ params }: PageProps<"/reserv
           menuIds: r.menus.map((m) => m.menuId).filter((x): x is number => x != null),
           channel: r.channel,
           note: r.note,
+          customLines: r.menus.filter((m) => m.menuId == null).map((m) => ({ name: m.name, price: m.price, durationMin: m.durationMin })),
         }}
       />
     </div>

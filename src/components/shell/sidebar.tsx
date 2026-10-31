@@ -5,13 +5,16 @@ import { usePathname } from "next/navigation";
 import { useCallback, useEffect, useRef, useSyncExternalStore } from "react";
 import { LogoutIcon } from "@/components/icons";
 import { logout } from "@/app/login/actions";
-import { NAV, isActive, type BadgeKey } from "./nav";
+import { isActive, navFor, type BadgeKey, type Feature } from "./nav";
 import { ThemeToggle } from "./theme-toggle";
 
 export type Badges = Partial<Record<BadgeKey, number>>;
 
-export function SidebarContent({ shopName, badges, onNavigate }: { shopName: string; badges: Badges; onNavigate?: () => void }) {
+export type Features = Record<Feature, boolean>;
+
+export function SidebarContent({ shopName, badges, features, onNavigate }: { shopName: string; badges: Badges; features: Features; onNavigate?: () => void }) {
   const pathname = usePathname();
+  const nav = navFor(features);
   return (
     <div className="flex h-full flex-col">
       <Link href="/" onClick={onNavigate} className="flex items-center gap-2.5 border-b border-border bg-sidebar-accent p-3">
@@ -25,7 +28,7 @@ export function SidebarContent({ shopName, badges, onNavigate }: { shopName: str
       </Link>
 
       <nav className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
-        {NAV.map((g) => (
+        {nav.map((g) => (
           <div key={g.title} className="flex flex-col gap-1 border-b border-border p-3">
             <p className="eyebrow px-2 pt-1 pb-1.5">{g.title}</p>
             <ul className="flex flex-col gap-0.5">
@@ -70,7 +73,7 @@ const MAX = 400;
 const DEFAULT = 248;
 
 /** PC 用サイドバー。右端のつまみで幅を変えられる(200〜400px、保存して次回も反映) */
-export function Sidebar(props: { shopName: string; badges: Badges }) {
+export function Sidebar(props: { shopName: string; badges: Badges; features: Features }) {
   return (
     <aside className="relative hidden w-(--sidebar-width) shrink-0 border-r border-border bg-sidebar lg:block">
       <SidebarContent {...props} />

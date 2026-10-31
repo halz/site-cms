@@ -1,14 +1,18 @@
 "use server";
 
-import { and, eq, inArray } from "drizzle-orm";
+import { and, eq, inArray, isNotNull } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { db } from "@/db/client";
 import { customers, kartes, LINE_MESSAGE_KINDS, type LineMessageKind, menus, messageTasks, RESERVATION_CHANNELS, reservationMenus, reservations, sales } from "@/db/schema";
+import { logAudit } from "@/lib/data/audit";
+import { getCheckin, linkCheckin } from "@/lib/data/checkins";
 import { saveConsent } from "@/lib/data/consents";
+import { parseMenuLines, recalcLines } from "@/lib/domain/checkin";
 import { isSignatureDataUrl } from "@/lib/domain/consent";
+import { isInactiveStatus } from "@/lib/labels";
 import { requireAuth } from "@/lib/auth";
 import { discardPendingReminder } from "@/lib/data/messages";
 import { bookingRules, getBlocks, getScheduledVisits, orderSteps } from "@/lib/data/booking";
@@ -34,6 +38,7 @@ const ReservationInput = z.object({
   channel: z.enum(RESERVATION_CHANNELS),
   note: z.string().trim().optional(),
   allowOverlap: z.literal("on").optional(),
+  checkinId: z.coerce.number().int().positive().optional(), // 受付待ちから当日予約を作るとき
 });
 
 function emptyToUndefined(fd: FormData) {
@@ -48,7 +53,6 @@ export async function saveReservation(_: FormState, fd: FormData): Promise<FormS
   if (!parsed.success) return { error: parsed.error.issues[0].message };
   const input = parsed.data;
   const menuIds = fd.getAll("menuIds").map(Number).filter(Boolean);
-  if (!menuIds.length) return { error: "メニューを1つ以上選んでください" };
   if (!input.customerId && !input.newName) return { error: "お客様を選ぶか、新規のお名前を入力してください" };
 
   const startMin = hmToMin(input.start)!;
@@ -58,11 +62,19 @@ export async function saveReservation(_: FormState, fd: FormData): Promise<FormS
   const selected = (await db.select().from(menus).where(inArray(menus.id, menuIds))).sort(
     (a, b) => a.sortOrder - b.sortOrder || a.id - b.id,
   );
+  // 当日限りのカスタム行(メニュー変更で追加したもの)は、編集でも消さずに引き継ぐ
+  const customLines = input.id
+    ? (await db.select().from(reservationMenus).where(eq(reservationMenus.reservationId, input.id))).filter((m) => m.menuId == null)
+    : [];
+  if (!menuIds.length && !customLines.length) return { error: "メニューを1つ以上選んでください" };
+  const checkinRow = input.checkinId && !input.id ? await getCheckin(input.checkinId) : null;
+  if (input.checkinId && !input.id && (!checkinRow || checkinRow.status !== "waiting")) return { error: "この受付待ちはすでに処理されています" };
+  if (checkinRow && input.customerId && checkinRow.customerId !== input.customerId) return { error: "受付待ちのお客様と予約のお客様が一致しません" };
 
   if (!input.allowOverlap) {
     // 手が埋まる時間の重なり(放置時間は除く)と、同時 maxParallel 名までの席数を確認する
     const [{ maxParallel }, visits, blocks] = await Promise.all([getSettings(), getScheduledVisits(input.date), getBlocks(input.date)]);
-    const candidate = { startMin, endMin, busy: handsBusy(startMin, endMin, selected) };
+    const candidate = { startMin, endMin, busy: handsBusy(startMin, endMin, [...selected, ...customLines]) };
     const reason = checkSlot(candidate, visits, { maxParallel, openMin: 0, closeMin: 24 * 60, blocks, excludeId: input.id });
     if (reason) {
       const times = findConflicts(visits, candidate, input.id)
@@ -100,12 +112,19 @@ export async function saveReservation(_: FormState, fd: FormData): Promise<FormS
     let reservationId = input.id;
     if (reservationId) {
       await tx.update(reservations).set(values).where(eq(reservations.id, reservationId));
-      await tx.delete(reservationMenus).where(eq(reservationMenus.reservationId, reservationId));
+      await tx.delete(reservationMenus).where(and(eq(reservationMenus.reservationId, reservationId), isNotNull(reservationMenus.menuId)));
     } else {
-      const [r] = await tx.insert(reservations).values(values).returning({ id: reservations.id });
+      // 受付待ちから作る当日予約は、登録と同時に来店済みにする
+      const arrived = checkinRow ? { status: "checked_in" as const, checkedInAt: new Date().toISOString(), checkinMethod: checkinRow.method } : {};
+      const [r] = await tx.insert(reservations).values({ ...values, ...arrived }).returning({ id: reservations.id });
       reservationId = r.id;
+      if (checkinRow) {
+        await linkCheckin(checkinRow.id, r.id, tx);
+        await logAudit({ actor: "owner", action: "reservation.walk_in", targetType: "reservation", targetId: r.id, details: { checkinId: checkinRow.id } }, tx);
+      }
     }
-    await tx.insert(reservationMenus).values(
+    if (selected.length)
+      await tx.insert(reservationMenus).values(
       selected.map((m) => ({
         reservationId: reservationId!,
         menuId: m.id,
@@ -130,21 +149,25 @@ const TRANSITIONS: Record<string, string[]> = {
   requested: ["booked"],
   proposed: ["booked", "cancelled"],
   booked: ["in_service", "cancelled", "no_show"],
-  in_service: ["booked"],
+  checked_in: ["in_service", "booked", "cancelled", "no_show"],
+  in_service: ["booked", "checked_in"],
   cancelled: ["booked"],
   no_show: ["booked"],
   declined: ["booked"],
   done: [],
 };
 
-export async function setReservationStatus(id: number, status: "booked" | "in_service" | "cancelled" | "no_show") {
+export async function setReservationStatus(id: number, status: "booked" | "checked_in" | "in_service" | "cancelled" | "no_show") {
   await requireAuth();
   const r = await db.query.reservations.findFirst({ where: eq(reservations.id, id) });
   if (!r || !TRANSITIONS[r.status]?.includes(status)) return;
+  // 来店済みから予約状態に戻すときはチェックインの記録も消す
+  const undoCheckin = r.status === "checked_in" && status === "booked";
   await db
     .update(reservations)
-    .set({ status, ...(status === "booked" ? { statusNote: null } : {}) })
+    .set({ status, ...(status === "booked" ? { statusNote: null } : {}), ...(undoCheckin ? { checkedInAt: null, checkinMethod: null } : {}) })
     .where(eq(reservations.id, id));
+  if (undoCheckin) await logAudit({ actor: "owner", action: "checkin.undo", targetType: "reservation", targetId: id });
   if (status === "cancelled" || status === "no_show") await discardPendingReminder(id);
   // Web 予約を承認したら、LINE 連携済みのお客様に確定を知らせる
   if ((r.status === "requested" || r.status === "proposed") && status === "booked") await notifyBookingResult(id, "confirmed");
@@ -317,4 +340,86 @@ export async function signConsent(reservationId: number, typeId: string, _: Form
   revalidatePath(`/checkout/${reservationId}`);
   revalidatePath(`/customers/${r.customerId}`);
   redirect(`/reservations/${reservationId}/consent?view=${saved.id}&signed=1`);
+}
+
+// ---- 当日のメニュー変更(追加・削除・カスタム行) ----
+
+export type MenuLinesState = { error?: string; conflict?: boolean } | null;
+
+/**
+ * 予約のメニュー行を置き換える。既存行は送られてきたスナップショットのまま保ち(マスター価格は再取得しない)、
+ * マスターから追加した行は現在の値で記録する。合計時間から終了時刻を更新し、後続の予約との重なりを確認する
+ */
+export async function saveReservationMenus(reservationId: number, _: MenuLinesState, fd: FormData): Promise<MenuLinesState> {
+  await requireAuth();
+  const r = await db.query.reservations.findFirst({ where: eq(reservations.id, reservationId), with: { menus: true } });
+  if (!r) return { error: "予約が見つかりません" };
+  if (r.status === "done" || isInactiveStatus(r.status)) return { error: "この予約のメニューは変更できません" };
+  let raw: unknown;
+  try {
+    raw = JSON.parse(String(fd.get("lines") ?? "[]"));
+  } catch {
+    return { error: "形式が正しくありません" };
+  }
+  const parsed = parseMenuLines(raw);
+  if (parsed.error !== undefined) return { error: parsed.error };
+  const lines = parsed.lines;
+  // マスターの行は、名前・区分・放置時間をマスターから補う(料金・時間は画面の値を使う)
+  const ids = lines.map((l) => l.menuId).filter((x): x is number => x != null);
+  const master = new Map((ids.length ? await db.select().from(menus).where(inArray(menus.id, ids)) : []).map((m) => [m.id, m]));
+  for (const l of lines) {
+    const m = l.menuId != null ? master.get(l.menuId) : undefined;
+    if (l.menuId != null && !m) return { error: "存在しないメニューが含まれています" };
+    if (m) {
+      l.category = m.category;
+      if (l.processStartMin == null && l.processMin == null) {
+        l.processStartMin = m.processStartMin;
+        l.processMin = m.processMin;
+      }
+    }
+  }
+  const manual = Number(fd.get("durationMin"));
+  const durationMin = Number.isInteger(manual) && manual >= 5 ? manual : recalcLines(lines).durationMin;
+  if (durationMin < 5) return { error: "所要時間を入力してください" };
+  const endMin = r.startMin + durationMin;
+  if (endMin > 24 * 60) return { error: "終了時刻が日付をまたいでいます" };
+
+  if (fd.get("allowOverlap") !== "on") {
+    const [{ maxParallel }, visits, blocks] = await Promise.all([getSettings(), getScheduledVisits(r.date), getBlocks(r.date)]);
+    const candidate = { startMin: r.startMin, endMin, busy: handsBusy(r.startMin, endMin, lines) };
+    const reason = checkSlot(candidate, visits, { maxParallel, openMin: 0, closeMin: 24 * 60, blocks, excludeId: r.id });
+    if (reason) {
+      const times = findConflicts(visits, candidate, r.id)
+        .sort((a, b) => a.startMin - b.startMin)
+        .map((c) => `${minToHm(c.startMin)}–${minToHm(c.endMin)}`)
+        .join("、");
+      const why = {
+        hands: `後の予約と手が重なります（${times}）`,
+        seats: `この時間帯はすでに${maxParallel}名が重なっています（${times}）`,
+        blocked: "予約不可にしている時間帯と重なります",
+        hours: "営業時間外です",
+      }[reason];
+      return { conflict: true, error: `${why}。それでも変更する場合は「重なりを承知で保存」にチェックしてください。` };
+    }
+  }
+
+  const before = r.menus.map((m) => ({ menuId: m.menuId, name: m.name, price: m.price, durationMin: m.durationMin }));
+  await db.transaction(async (tx) => {
+    await tx.update(reservations).set({ endMin }).where(eq(reservations.id, r.id));
+    await tx.delete(reservationMenus).where(eq(reservationMenus.reservationId, r.id));
+    await tx.insert(reservationMenus).values(lines.map((l) => ({ reservationId: r.id, ...l })));
+    await logAudit(
+      {
+        actor: "owner",
+        action: "reservation.menus",
+        targetType: "reservation",
+        targetId: r.id,
+        details: { before, after: lines.map((l) => ({ menuId: l.menuId, name: l.name, price: l.price, durationMin: l.durationMin })), endMin: { before: r.endMin, after: endMin } },
+      },
+      tx,
+    );
+  });
+  await discardPendingReminder(r.id);
+  revalidatePath("/", "layout");
+  redirect(`/reservations/${r.id}`);
 }

@@ -1,7 +1,7 @@
 import { connection } from "next/server";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { CalendarIcon, ChatIcon, ChevronRight, ClipboardIcon, ScissorsIcon, TagIcon } from "@/components/icons";
+import { CalendarIcon, ChatIcon, ChevronRight, ClipboardIcon, ScanIcon, ScissorsIcon, TagIcon } from "@/components/icons";
 import { PageHeader } from "@/components/page-header";
 import { getSettings } from "@/lib/settings";
 import { SettingsForm } from "./settings-form";
@@ -41,6 +41,13 @@ export default async function SettingsPage() {
           <Link href="/settings/consent" className="flex h-12 items-center gap-3 px-4 text-[14px] transition-colors hover:bg-hover">
             <ClipboardIcon className="size-3.5 text-subtle" />
             <span className="flex-1">同意書（カラーなど施術前の同意文面・署名）</span>
+            <ChevronRight className="size-3 text-subtle" />
+          </Link>
+        </li>
+        <li>
+          <Link href="/settings/checkin" className="flex h-12 items-center gap-3 px-4 text-[14px] transition-colors hover:bg-hover">
+            <ScanIcon className="size-3.5 text-subtle" />
+            <span className="flex-1">チェックイン（NFC / QR での来店受付・受付待ち・通知）</span>
             <ChevronRight className="size-3 text-subtle" />
           </Link>
         </li>

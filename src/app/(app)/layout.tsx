@@ -1,22 +1,24 @@
 import { connection } from "next/server";
 import { AppHeader } from "@/components/shell/app-header";
+import { CheckinWatcher } from "@/components/shell/checkin-watcher";
 import { CommandMenu } from "@/components/shell/command-menu";
 import type { NotificationItem } from "@/components/shell/notifications";
 import { Sidebar } from "@/components/shell/sidebar";
 import { listCustomersForPicker } from "@/lib/data/customers";
 import { countRequested } from "@/lib/data/booking";
+import { countWaiting, latestCheckinId } from "@/lib/data/checkins";
 import { countLowStock } from "@/lib/data/inventory";
 import { countPendingByKind, MESSAGE_KIND_LABELS } from "@/lib/data/messages";
 import { getUnclosedDays } from "@/lib/data/reports";
 import { countAwaitingCheckout, getUpcomingReservations } from "@/lib/data/reservations";
 import { addDays, formatDateJa, jstDate } from "@/lib/domain/time";
-import { getSettings } from "@/lib/settings";
+import { getCheckinSettings, getSettings } from "@/lib/settings";
 
 export default async function AppLayout({ children }: LayoutProps<"/">) {
   // DB の最新状態を毎回表示する(ビルド時に静的生成させない)
   await connection();
   const today = jstDate();
-  const [s, pending, awaiting, unclosed, customers, upcoming, lowStock, requested] = await Promise.all([
+  const [s, pending, awaiting, unclosed, customers, upcoming, lowStock, requested, checkin] = await Promise.all([
     getSettings(),
     countPendingByKind(today),
     countAwaitingCheckout(today),
@@ -25,11 +27,18 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
     getUpcomingReservations(today, addDays(today, 7)),
     countLowStock(),
     countRequested(),
+    getCheckinSettings(),
   ]);
+  // チェックイン機能は設定で丸ごとオン・オフ(off ならメニュー・バッジ・来店の監視を出さない)
+  const [waiting, lastCheckinId] = checkin.enabled ? await Promise.all([countWaiting(today), latestCheckinId()]) : [0, 0];
+  const features = { checkin: checkin.enabled };
   const pendingCount = Object.values(pending).reduce((a, n) => a + (n ?? 0), 0);
-  const badges = { messages: pendingCount, checkout: awaiting, lowStock, requests: requested };
+  const badges = { messages: pendingCount, checkout: awaiting, lowStock, requests: requested, waiting };
 
   const notifications: NotificationItem[] = [
+    ...(waiting
+      ? [{ key: "waiting", kind: "waiting" as const, title: "受付待ちのお客様", detail: "予約のないご来店です。当日の予定に入れてください", href: "/reception", count: waiting }]
+      : []),
     ...(requested
       ? [
           {
@@ -83,14 +92,15 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
 
   return (
     <div className="flex h-dvh overflow-hidden">
-      <Sidebar shopName={s.shopName} badges={badges} />
+      <Sidebar shopName={s.shopName} badges={badges} features={features} />
       <section className="flex min-w-0 flex-1 flex-col">
-        <AppHeader shopName={s.shopName} badges={badges} notifications={notifications} />
+        <AppHeader shopName={s.shopName} badges={badges} features={features} notifications={notifications} />
         <main className="min-h-0 flex-1 overflow-y-auto">
           <div className="mx-auto max-w-6xl px-4 py-5 lg:px-6">{children}</div>
         </main>
       </section>
-      <CommandMenu customers={customers} reservations={upcoming} />
+      <CommandMenu customers={customers} reservations={upcoming} features={features} />
+      {checkin.enabled && <CheckinWatcher initialId={lastCheckinId} autoOpenKarte={checkin.autoOpenKarte} sound={checkin.sound} />}
     </div>
   );
 }

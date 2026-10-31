@@ -7,15 +7,17 @@ import { MenuIcon, SearchIcon, XIcon } from "@/components/icons";
 import { openCommandMenu } from "./command-menu";
 import { titleFor } from "./nav";
 import { Notifications, type NotificationItem } from "./notifications";
-import { SidebarContent, type Badges } from "./sidebar";
+import { SidebarContent, type Badges, type Features } from "./sidebar";
 
 export function AppHeader({
   shopName,
   badges,
+  features,
   notifications,
 }: {
   shopName: string;
   badges: Badges;
+  features: Features;
   notifications: NotificationItem[];
 }) {
   const pathname = usePathname();
@@ -77,7 +79,7 @@ export function AppHeader({
             >
               <XIcon />
             </button>
-            <SidebarContent shopName={shopName} badges={badges} onNavigate={() => setMenuOpen(false)} />
+            <SidebarContent shopName={shopName} badges={badges} features={features} onNavigate={() => setMenuOpen(false)} />
           </div>
         </div>
       )}

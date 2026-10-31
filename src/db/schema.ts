@@ -49,11 +49,15 @@ export const menus = sqliteTable("menus", {
 });
 
 // requested = Web 予約のリクエスト(承認待ち。枠は押さえる) / proposed = サロンから別の日時を提案中(提案した枠を押さえる) / declined = お断り
-export const RESERVATION_STATUSES = ["requested", "proposed", "booked", "in_service", "done", "cancelled", "no_show", "declined"] as const;
+// checked_in = 来店済み(チェックイン機能で受付済み。施術開始前)
+export const RESERVATION_STATUSES = ["requested", "proposed", "booked", "checked_in", "in_service", "done", "cancelled", "no_show", "declined"] as const;
 export type ReservationStatus = (typeof RESERVATION_STATUSES)[number];
 
 export const RESERVATION_CHANNELS = ["phone", "walk_in", "line", "web"] as const;
 export type ReservationChannel = (typeof RESERVATION_CHANNELS)[number];
+
+export const CHECKIN_METHODS = ["self", "staff"] as const;
+export type CheckinMethod = (typeof CHECKIN_METHODS)[number];
 
 export const reservations = sqliteTable(
   "reservations",
@@ -71,6 +75,8 @@ export const reservations = sqliteTable(
     request: text("request", { mode: "json" }).$type<BookingAnswers>(), // Web 予約のアンケート回答
     statusNote: text("status_note"), // お断り・キャンセルの理由、日時提案のひとこと(お客様にも表示)
     proposedFrom: text("proposed_from", { mode: "json" }).$type<{ date: string; startMin: number; endMin: number }>(), // 日時提案前のお客様の希望
+    checkedInAt: text("checked_in_at"), // チェックイン(来店)した日時(ISO)
+    checkinMethod: text("checkin_method", { enum: CHECKIN_METHODS }), // self = お客様のスマホから / staff = スタッフが手動
     createdAt: createdAt(),
   },
   (t) => [index("reservations_date_idx").on(t.date), index("reservations_customer_idx").on(t.customerId)],
@@ -170,6 +176,51 @@ export const consents = sqliteTable(
     createdAt: createdAt(),
   },
   (t) => [index("consents_customer_idx").on(t.customerId), uniqueIndex("consents_reservation_type_uq").on(t.reservationId, t.typeId)],
+);
+
+// ---- チェックイン(NFC / QR から来店受付) ----
+// waiting = 予約がなく受付待ち(スタッフが当日の予定に入れる) / linked = 予約に紐付いた / dismissed = 取り下げ
+export const CHECKIN_STATUSES = ["waiting", "linked", "dismissed"] as const;
+export type CheckinStatus = (typeof CHECKIN_STATUSES)[number];
+
+export const checkins = sqliteTable(
+  "checkins",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    customerId: integer("customer_id")
+      .notNull()
+      .references(() => customers.id, { onDelete: "cascade" }),
+    reservationId: integer("reservation_id").references(() => reservations.id, { onDelete: "set null" }),
+    date: text("date").notNull(), // YYYY-MM-DD (JST)
+    method: text("method", { enum: CHECKIN_METHODS }).notNull(),
+    status: text("status", { enum: CHECKIN_STATUSES }).notNull(),
+    note: text("note"),
+    createdAt: createdAt(),
+    resolvedAt: text("resolved_at"),
+  },
+  (t) => [
+    index("checkins_date_idx").on(t.date, t.status),
+    index("checkins_customer_idx").on(t.customerId),
+    // 同じお客様の受付待ちは 1 日 1 件まで(二重タッチ対策)
+    uniqueIndex("checkins_waiting_uq")
+      .on(t.customerId, t.date)
+      .where(sql`status = 'waiting'`),
+  ],
+);
+
+// 操作履歴(チェックイン・当日予約の作成・メニュー変更など)。actor は "owner" か "customer:{id}"
+export const auditLogs = sqliteTable(
+  "audit_logs",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    actor: text("actor").notNull(),
+    action: text("action").notNull(),
+    targetType: text("target_type").notNull(),
+    targetId: integer("target_id"),
+    details: text("details", { mode: "json" }).$type<Record<string, unknown>>(),
+    createdAt: createdAt(),
+  },
+  (t) => [index("audit_logs_created_idx").on(t.createdAt)],
 );
 
 export const PAYMENT_METHODS = ["cash", "card", "qr", "other"] as const;
@@ -456,6 +507,12 @@ export const reservationsRelations = relations(reservations, ({ one, many }) => 
   sale: one(sales, { fields: [reservations.id], references: [sales.reservationId] }),
   photos: many(reservationPhotos),
   consents: many(consents),
+  checkins: many(checkins),
+}));
+
+export const checkinsRelations = relations(checkins, ({ one }) => ({
+  customer: one(customers, { fields: [checkins.customerId], references: [customers.id] }),
+  reservation: one(reservations, { fields: [checkins.reservationId], references: [reservations.id] }),
 }));
 
 export const consentsRelations = relations(consents, ({ one }) => ({
