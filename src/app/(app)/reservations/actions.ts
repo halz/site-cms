@@ -49,6 +49,23 @@ function emptyToUndefined(fd: FormData) {
 
 export async function saveReservation(_: FormState, fd: FormData): Promise<FormState> {
   await requireAuth();
+  const result = await upsertReservation(fd);
+  if (!("id" in result)) return result;
+  revalidatePath("/", "layout");
+  redirect(`/reservations/${result.id}`);
+}
+
+/** 受付ページのカードから飛び込みを登録する(受付ページに留まる)。入力は saveReservation と同じ */
+export async function quickWalkIn(_: FormState, fd: FormData): Promise<FormState> {
+  await requireAuth();
+  const result = await upsertReservation(fd);
+  if (!("id" in result)) return result;
+  revalidatePath("/", "layout");
+  return null;
+}
+
+/** 予約の登録・更新の本体。成功なら予約 ID、失敗ならエラー(重なりのときは conflict) */
+async function upsertReservation(fd: FormData): Promise<{ id: number } | NonNullable<FormState>> {
   const parsed = ReservationInput.safeParse(emptyToUndefined(fd));
   if (!parsed.success) return { error: parsed.error.issues[0].message };
   const input = parsed.data;
@@ -141,8 +158,7 @@ export async function saveReservation(_: FormState, fd: FormData): Promise<FormS
 
   // 日時やメニューが変わったら古い文面のリマインドは作り直す
   if (input.id) await discardPendingReminder(id);
-  revalidatePath("/", "layout");
-  redirect(`/reservations/${id}`);
+  return { id };
 }
 
 const TRANSITIONS: Record<string, string[]> = {

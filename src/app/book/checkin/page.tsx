@@ -76,7 +76,7 @@ export default async function CheckinPage({ searchParams }: PageProps<"/book/che
               本日のご予約: {minToHm(arrived.startMin)}〜 ・ {menuLabel(arrived.menus)}
             </p>
           ) : (
-            <p className="mt-1 text-soft">本日のご予約はありません。メニューと時間はスタッフと相談のうえ決めさせていただきます。</p>
+            <p className="mt-1 text-soft">本日のご予約はありません。メニューと時間はスタッフがご案内のうえ決めさせていただきます。</p>
           )}
         </div>
       </Shell>
@@ -98,7 +98,7 @@ export default async function CheckinPage({ searchParams }: PageProps<"/book/che
         ) : booked.length > 1 ? (
           <p className="text-soft">本日のご予約が複数あります。チェックイン後、スタッフが確認します。</p>
         ) : (
-          <p className="text-soft">本日のご予約はありません。チェックインするとスタッフにお知らせし、空き状況をご案内します。</p>
+          <p className="text-soft">本日のご予約はありません。チェックインだけで受付は完了し、メニューや時間はスタッフがご案内のうえ決めます。</p>
         )}
       </div>
       {!already && <CheckinForm needName={member.name === PLACEHOLDER_MEMBER_NAME} phone={member.phone} />}

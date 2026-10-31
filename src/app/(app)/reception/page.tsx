@@ -4,12 +4,14 @@ import { ArrowRightIcon, PlusIcon, ScanIcon } from "@/components/icons";
 import { PageHeader } from "@/components/page-header";
 import { Monogram, Tag } from "@/components/ui";
 import { listReception } from "@/lib/data/checkins";
+import { getActiveMenus } from "@/lib/data/menus";
 import { menuLabel } from "@/lib/data/reservations";
 import { CHECKIN_METHOD_LABELS, roundUpToStep, WAITING_REASON_LABELS } from "@/lib/domain/checkin";
 import { formatDateJa, jstDate, jstMinutes, minToHm } from "@/lib/domain/time";
 import { getCheckinSettings, getSettings } from "@/lib/settings";
 import { setReservationStatus } from "../reservations/actions";
 import { dismissWaiting } from "./actions";
+import { QuickAdd } from "./quick-add";
 
 export const metadata: Metadata = { title: "受付" };
 
@@ -32,7 +34,8 @@ export default async function ReceptionPage() {
     );
   }
   const today = jstDate();
-  const { waiting, arrived, inService, done } = await listReception(today);
+  const [{ waiting, arrived, inService, done }, allMenus] = await Promise.all([listReception(today), getActiveMenus()]);
+  const menuOptions = allMenus.map((m) => ({ id: m.id, name: m.name, category: m.category, price: m.price, durationMin: m.durationMin }));
   const startNow = minToHm(roundUpToStep(jstMinutes(), s.slotStepMin));
   const columns = [
     { key: "arrived", title: "来店済", list: arrived, next: "in_service" as const, nextLabel: "施術開始" },
@@ -51,7 +54,7 @@ export default async function ReceptionPage() {
           </Link>
         }
       />
-      <div className="grid gap-4 lg:grid-cols-4">
+      <div className="grid gap-4 lg:grid-cols-[minmax(0,1.4fr)_repeat(3,minmax(0,1fr))]">
         {/* 受付待ち: 予約のないご来店。スタッフが当日の予定に入れる */}
         <section className="space-y-2">
           <h3 className="section-title flex items-center gap-2">
@@ -94,22 +97,17 @@ export default async function ReceptionPage() {
               ) : (
                 <p className="text-[12px] text-accent">初めてのご来店です</p>
               )}
-              <div className="flex flex-col gap-1.5">
-                <Link
-                  href={`/reservations/new?date=${today}&start=${startNow}&customer=${w.customerId}&channel=walk_in&checkin=${w.id}`}
-                  className="btn-primary"
-                >
-                  <PlusIcon className="size-3" />
-                  当日の予定に追加
+              {/* メニュー・開始時刻はここで決める(お客様側では選ばせない) */}
+              <div className="rounded-lg border border-dashed border-border p-2.5">
+                <QuickAdd checkinId={w.id} customerId={w.customerId} date={today} start={startNow} menus={menuOptions} slotStepMin={s.slotStepMin} />
+              </div>
+              <div className="flex gap-1.5">
+                <Link href={`/customers/${w.customerId}`} className="btn-secondary flex-1">
+                  カルテを開く
                 </Link>
-                <div className="flex gap-1.5">
-                  <Link href={`/customers/${w.customerId}`} className="btn-secondary flex-1">
-                    カルテを開く
-                  </Link>
-                  <form action={dismissWaiting.bind(null, w.id)}>
-                    <button className="btn-ghost">取り下げ</button>
-                  </form>
-                </div>
+                <form action={dismissWaiting.bind(null, w.id)}>
+                  <button className="btn-ghost">取り下げ</button>
+                </form>
               </div>
             </article>
           ))}
