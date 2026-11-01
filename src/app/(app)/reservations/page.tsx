@@ -144,6 +144,7 @@ export default async function ReservationsPage({ searchParams }: PageProps<"/res
             closedDay={s.closedWeekdays.includes(weekday(date))}
             maxParallel={s.maxParallel}
             staff={staffList}
+            categoryColors={s.categoryColors}
           />
         </section>
 

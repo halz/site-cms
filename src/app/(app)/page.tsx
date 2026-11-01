@@ -100,6 +100,7 @@ export default async function DashboardPage({ searchParams }: PageProps<"/">) {
           closedDay={s.closedWeekdays.includes(weekday(date))}
           maxParallel={s.maxParallel}
           staff={staffList}
+          categoryColors={s.categoryColors}
         />
       </section>
 

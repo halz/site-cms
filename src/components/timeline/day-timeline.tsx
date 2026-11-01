@@ -6,7 +6,16 @@ import { useEffect, useRef, useState } from "react";
 import type { ReservationStatus } from "@/db/schema";
 import { freeRanges, layoutLanes, peakConcurrency } from "@/lib/domain/schedule";
 import { jstDate, jstMinutes, minToHm } from "@/lib/domain/time";
-import { isInactiveStatus, STATUS_LABELS, STATUS_TONES, statusStyle } from "@/lib/labels";
+import {
+  type CategoryColors,
+  categoryTone,
+  DEFAULT_CATEGORY_COLORS,
+  isInactiveStatus,
+  MENU_CATEGORIES,
+  MENU_CATEGORY_LABELS,
+  STATUS_LABELS,
+  tagStyle,
+} from "@/lib/labels";
 
 export type TimelineItem = {
   id: number;
@@ -15,6 +24,8 @@ export type TimelineItem = {
   status: ReservationStatus;
   customerName: string;
   menu: string;
+  /** 先頭メニューのカテゴリ(ブロックの色に使う) */
+  category?: string | null;
   note?: string | null;
   firstVisit?: boolean;
   staffId?: number | null;
@@ -37,12 +48,55 @@ type Props = {
   maxParallel?: number;
   /** 2 人以上いるときは担当ごとの列に分ける */
   staff?: { id: number; name: string }[];
+  /** カテゴリごとの色(設定 > メニュー) */
+  categoryColors?: CategoryColors;
 };
 
 const PX_PER_MIN = 1.15;
 const MIN_GAP_TO_SHOW = 30;
 
-export function DayTimeline({ date, items, openMin, closeMin, slotStepMin, prevHref, nextHref, closedDay, maxParallel = 2, staff = [] }: Props) {
+/** 承認待ち・日時提案中は未確定: 点線 + 淡い黄色〜オレンジで控えめに */
+export const isPendingLook = (s: ReservationStatus) => s === "requested" || s === "proposed";
+
+/** 予約ブロックの色。未確定は淡いオレンジ、それ以外は先頭メニューのカテゴリ色。左の太線で色を強調 */
+export function blockStyle(item: Pick<TimelineItem, "status" | "category">, colors: CategoryColors): React.CSSProperties {
+  if (isPendingLook(item.status)) {
+    return { color: "var(--tag-orange-text)", background: "var(--tag-amber-bg)", borderColor: "var(--tag-orange-border)", borderLeftColor: "var(--tag-orange-text)" };
+  }
+  const tone = categoryTone(item.category, colors);
+  return { ...tagStyle(tone), borderLeftColor: `var(--tag-${tone}-text)` };
+}
+
+/** ヘッダーに出す状態。通常の「予約」は出さず、来店済・施術中・会計済だけ小さく示す */
+export function statusBadge(status: ReservationStatus): string | null {
+  return status === "booked" || isPendingLook(status) ? null : STATUS_LABELS[status];
+}
+
+/** 凡例: カテゴリの色 + 放置・空き・承認待ち */
+export function TimelineLegend({ colors, cancelledCount, children }: { colors: CategoryColors; cancelledCount: number; children?: React.ReactNode }) {
+  return (
+    <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-subtle">
+      {MENU_CATEGORIES.map((c) => (
+        <span key={c} className="inline-flex items-center gap-1">
+          <span className="inline-block h-3 w-5 rounded-sm border border-l-[3px]" style={blockStyle({ status: "booked", category: c }, colors)} /> {MENU_CATEGORY_LABELS[c]}
+        </span>
+      ))}
+      <span className="inline-flex items-center gap-1">
+        <span className="step-free inline-block h-3 w-5 rounded-sm border border-border" /> 手が空く
+      </span>
+      <span className="inline-flex items-center gap-1">
+        <span className="inline-block h-3 w-5 rounded-sm border border-dashed border-success/60" /> 空き（タップで予約）
+      </span>
+      <span className="inline-flex items-center gap-1">
+        <span className="inline-block h-3 w-5 rounded-sm border border-dashed" style={{ borderColor: "var(--tag-orange-border)", background: "var(--tag-amber-bg)" }} /> 承認待ち
+      </span>
+      {children}
+      {cancelledCount > 0 && <span className="ml-auto">キャンセル・無断 {cancelledCount}件</span>}
+    </div>
+  );
+}
+
+export function DayTimeline({ date, items, openMin, closeMin, slotStepMin, prevHref, nextHref, closedDay, maxParallel = 2, staff = [], categoryColors = DEFAULT_CATEGORY_COLORS }: Props) {
   const router = useRouter();
   const [now, setNow] = useState<{ date: string; min: number } | null>(null);
   const touch = useRef<{ x: number; y: number } | null>(null);
@@ -159,22 +213,21 @@ export function DayTimeline({ date, items, openMin, closeMin, slotStepMin, prevH
             const narrow = r.lanes > 1;
             // その予約の時間内で、同時進行が上限を超える瞬間があるか
             const over = r.lanes > maxParallel && peakConcurrency(active, r, r.id) > maxParallel;
-            // 承認待ち・日時提案中は未確定: 点線・薄い背景・細い左線で控えめに(クリックで予約詳細)
-            const pendingLook = r.status === "requested" || r.status === "proposed";
+            const pendingLook = isPendingLook(r.status);
+            const badge = over ? "上限超過" : statusBadge(r.status);
             return (
               <Link
                 key={r.id}
                 href={`/reservations/${r.id}`}
-                className={`absolute overflow-hidden rounded-md border px-2 ${pendingLook ? "border-l-[2px] border-dashed" : "border-l-[3px]"} ${oneLine ? "py-0" : "py-1"} text-left ${over ? "ring-2 ring-danger" : ""}`}
+                className={`absolute overflow-hidden rounded-md border border-l-[3px] px-2 ${pendingLook ? "border-dashed" : ""} ${r.status === "done" ? "opacity-70" : ""} ${oneLine ? "py-0" : "py-1"} text-left ${over ? "ring-2 ring-danger" : ""}`}
                 style={{
-                  // 未確定は淡い黄色〜オレンジの背景 + 点線
-                  ...(pendingLook ? { color: "var(--tag-orange-text)", background: "var(--tag-amber-bg)", borderColor: "var(--tag-orange-border)" } : statusStyle(r.status)),
-                  borderLeftColor: pendingLook ? "var(--tag-orange-text)" : `var(--tag-${STATUS_TONES[r.status]}-text)`,
+                  ...blockStyle(r, categoryColors),
                   top: top + 1,
                   height: h - 2,
                   left: `calc(${r.col * colWidth + r.lane * width}% + 2px)`,
                   width: `calc(${width}% - 4px)`,
                 }}
+                title={`${minToHm(r.startMin)}–${minToHm(r.endMin)} ${r.customerName} 様 ${r.menu}`}
               >
                 {/* 工程: 手が空く区間を斜線で重ねる(文字は上に出す) */}
                 {r.segments?.map(
@@ -191,27 +244,27 @@ export function DayTimeline({ date, items, openMin, closeMin, slotStepMin, prevH
                       </span>
                     ),
                 )}
+                {/* ヘッダーは顧客名だけ。状態は来店済・施術中・会計済のときだけ小さく */}
                 {oneLine ? (
-                  <div className="relative flex items-center gap-1.5 truncate text-[11px] leading-5">
-                    <span className="font-semibold tabular-nums">{minToHm(r.startMin)}</span>
+                  <div className="relative flex items-center gap-1.5 truncate text-[12px] leading-5">
                     <span className="truncate font-semibold text-foreground">{r.customerName} 様</span>
-                    {!narrow && <span className="truncate text-muted-foreground">{r.menu}</span>}
-                    {over && !narrow && <span className="ml-auto shrink-0 font-semibold text-danger">上限超過</span>}
+                    {r.firstVisit && <span className="shrink-0 text-[10px] text-accent">新規</span>}
+                    {badge && !narrow && <span className={`ml-auto shrink-0 text-[10px] ${over ? "font-semibold text-danger" : "opacity-80"}`}>{badge}</span>}
                   </div>
                 ) : (
                   <div className="relative">
-                    <div className="flex items-center gap-1 text-[11px] font-semibold tabular-nums">
-                      <span>
-                        {minToHm(r.startMin)}–{minToHm(r.endMin)}
-                      </span>
-                      {!(narrow && r.lanes > 2) && (
-                        <span className={`ml-auto shrink-0 ${over ? "text-danger" : "opacity-80"}`}>{over ? "上限超過" : STATUS_LABELS[r.status]}</span>
+                    <div className="flex items-center gap-1">
+                      <span className="truncate text-sm font-semibold text-foreground">{r.customerName} 様</span>
+                      {r.firstVisit && <span className="shrink-0 text-[10px] text-accent">新規</span>}
+                      {badge && !(narrow && r.lanes > 2) && (
+                        <span className={`ml-auto shrink-0 text-[10px] ${over ? "font-semibold text-danger" : "opacity-80"}`}>{badge}</span>
                       )}
                     </div>
-                    <div className={`truncate text-sm font-semibold text-foreground ${compact ? "-mt-0.5" : ""}`}>
-                      {r.customerName} 様{r.firstVisit && <span className="ml-1 text-[10px] text-accent">新規</span>}
-                    </div>
-                    {!compact && <div className="truncate text-xs text-muted-foreground">{r.menu}</div>}
+                    {!compact && (
+                      <div className="truncate text-[11px] tabular-nums opacity-80">
+                        {minToHm(r.startMin)}–{minToHm(r.endMin)}
+                      </div>
+                    )}
                   </div>
                 )}
               </Link>
@@ -226,18 +279,7 @@ export function DayTimeline({ date, items, openMin, closeMin, slotStepMin, prevH
           )}
         </div>
       </div>
-      <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-subtle">
-        <span className="inline-flex items-center gap-1">
-          <span className="inline-block h-3 w-5 rounded-sm border border-border bg-accent-soft" /> 施術中（手がふさがる）
-        </span>
-        <span className="inline-flex items-center gap-1">
-          <span className="step-free inline-block h-3 w-5 rounded-sm border border-border" /> 放置など手が空く（別のお客様を入れられる）
-        </span>
-        <span className="inline-flex items-center gap-1">
-          <span className="inline-block h-3 w-5 rounded-sm border border-dashed border-border" /> 空き・承認待ち
-        </span>
-        {cancelledCount > 0 && <span className="ml-auto">キャンセル・無断 {cancelledCount}件（予約一覧で確認）</span>}
-      </div>
+      <TimelineLegend colors={categoryColors} cancelledCount={cancelledCount} />
     </div>
   );
 }

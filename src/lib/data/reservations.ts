@@ -60,6 +60,7 @@ export function toTimelineItems(list: DayReservation[], firstVisit: Set<number>)
     status: r.status,
     customerName: r.customer.name,
     menu: menuLabel(r.menus),
+    category: r.menus[0]?.category ?? null,
     note: r.note,
     firstVisit: firstVisit.has(r.customerId),
     staffId: r.staffId,

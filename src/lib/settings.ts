@@ -5,6 +5,7 @@ import { normalizeCheckinSettings, type CheckinSettings } from "@/lib/domain/che
 import { db } from "@/db/client";
 import { settings } from "@/db/schema";
 import { INITIAL_GUARD, type GuardState } from "@/lib/domain/login-guard";
+import { type CategoryColors, DEFAULT_CATEGORY_COLORS, normalizeCategoryColors } from "@/lib/labels";
 
 export type ShopSettings = {
   shopName: string;
@@ -15,6 +16,7 @@ export type ShopSettings = {
   slotStepMin: number; // 予約時刻の刻み
   maxParallel: number; // 同時に施術できる人数(放置時間中の並行作業)
   defaultCycleDays: number; // メニューにサイクル未設定時の再来店目安
+  categoryColors: CategoryColors; // タイムラインの予約ブロックの色(先頭メニューのカテゴリで決まる)
   templates: {
     reminder: string;
     thanks: string;
@@ -36,6 +38,7 @@ export const DEFAULT_SETTINGS: ShopSettings = {
   slotStepMin: 15,
   maxParallel: 2,
   defaultCycleDays: 60,
+  categoryColors: DEFAULT_CATEGORY_COLORS,
   templates: {
     reminder:
       "{name}様\n{shop}です。明日{date} {time}〜のご予約（{menu}）をお待ちしております。\nご変更・キャンセルの際はお電話ください。{shopPhone}",
@@ -64,6 +67,7 @@ export async function getSettings(): Promise<ShopSettings> {
   return {
     ...DEFAULT_SETTINGS,
     ...saved,
+    categoryColors: normalizeCategoryColors(saved.categoryColors),
     templates: { ...DEFAULT_SETTINGS.templates, ...(saved.templates ?? {}) },
   };
 }

@@ -8,7 +8,8 @@ import { menuMaterials, menus } from "@/db/schema";
 import { requireAuth } from "@/lib/auth";
 import { normalizeSteps, type ServiceStep, stepsDuration } from "@/lib/domain/steps";
 import { hmToMin } from "@/lib/domain/time";
-import { saveSettings, type ShopSettings } from "@/lib/settings";
+import { getSettings, saveSettings, type ShopSettings } from "@/lib/settings";
+import { isTagTone, MENU_CATEGORIES, normalizeCategoryColors } from "@/lib/labels";
 
 export type SettingsState = { error?: string; ok?: boolean } | null;
 
@@ -27,6 +28,7 @@ export async function saveShopSettings(_: SettingsState, fd: FormData): Promise<
   if (!parallel.success) return { error: "同時施術の上限は1〜5名で入力してください" };
 
   const text = (k: string) => String(fd.get(k) ?? "").trim();
+  const current = await getSettings();
   const value: ShopSettings = {
     shopName: text("shopName") || "Rota Hair",
     shopPhone: text("shopPhone"),
@@ -36,6 +38,7 @@ export async function saveShopSettings(_: SettingsState, fd: FormData): Promise<
     slotStepMin: step.data,
     maxParallel: parallel.data,
     defaultCycleDays: cycle.data,
+    categoryColors: current.categoryColors, // メニュー設定で別に保存
     templates: {
       reminder: text("tpl_reminder"),
       thanks: text("tpl_thanks"),
@@ -49,6 +52,21 @@ export async function saveShopSettings(_: SettingsState, fd: FormData): Promise<
   };
   if (Object.values(value.templates).some((t) => !t)) return { error: "文面テンプレートを空にはできません" };
   await saveSettings(value);
+  revalidatePath("/", "layout");
+  return { ok: true };
+}
+
+/** メニュー設定: カテゴリごとの色(タイムラインの予約ブロックの色) */
+export async function saveCategoryColors(_: SettingsState, fd: FormData): Promise<SettingsState> {
+  await requireAuth();
+  const current = await getSettings();
+  const colors = { ...current.categoryColors };
+  for (const c of MENU_CATEGORIES) {
+    const v = fd.get(`color_${c}`);
+    if (!isTagTone(v)) return { error: "色を選んでください" };
+    colors[c] = v;
+  }
+  await saveSettings({ ...current, categoryColors: normalizeCategoryColors(colors) });
   revalidatePath("/", "layout");
   return { ok: true };
 }
