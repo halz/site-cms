@@ -131,8 +131,8 @@ export default async function ReservationsPage({ searchParams }: PageProps<"/res
         })}
       </nav>
 
-      <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_380px]">
-        <section className="card">
+      <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-5 xl:grid-cols-[minmax(0,1fr)_380px]">
+        <section className="card min-w-0">
           <TimelineView
             date={date}
             items={toTimelineItems(list, firstVisit)}

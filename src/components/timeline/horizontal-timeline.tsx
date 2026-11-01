@@ -98,9 +98,9 @@ export function HorizontalTimeline({ date, items, openMin, closeMin, slotStepMin
   };
 
   return (
-    <div className="relative">
+    <div className="relative min-w-0 max-w-full">
       {closedDay && <p className="mb-3 rounded-lg border border-border bg-hover px-3 py-2 text-center text-[12px] text-subtle">定休日です</p>}
-      <div ref={scroller} className="relative overflow-x-auto overscroll-x-contain rounded-xl border border-border bg-card select-none" style={{ scrollbarWidth: "thin" }}>
+      <div ref={scroller} className="relative w-full max-w-full overflow-x-auto overscroll-x-contain rounded-xl border border-border bg-card select-none" style={{ scrollbarWidth: "thin" }}>
         <div className="relative" style={{ width: gutter + totalWidth, minWidth: "100%" }}>
           {/* 時刻の目盛り(上に固定) */}
           <div className="sticky top-0 z-20 flex bg-card/95 backdrop-blur" style={{ height: RULER_H }}>
