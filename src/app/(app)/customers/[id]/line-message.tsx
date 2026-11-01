@@ -56,7 +56,7 @@ export function LineMessageForm({ customerId, ready, chatUrl, lineName, chatRepl
             {ready && (
               <form action={pushAction} className="ml-auto">
                 <input type="hidden" name="text" value={text} />
-                <SubmitButton className="btn-ghost" pendingText="送信中…">
+                <SubmitButton className="btn-line" pendingText="送信中…">
                   Push で送る
                 </SubmitButton>
               </form>
@@ -65,7 +65,7 @@ export function LineMessageForm({ customerId, ready, chatUrl, lineName, chatRepl
         ) : ready ? (
           <form action={pushAction}>
             <input type="hidden" name="text" value={text} />
-            <SubmitButton className="btn-primary" pendingText="送信中…" disabled={!text.trim()}>
+            <SubmitButton className="btn-line" pendingText="送信中…" disabled={!text.trim()}>
               LINE で送る
             </SubmitButton>
           </form>

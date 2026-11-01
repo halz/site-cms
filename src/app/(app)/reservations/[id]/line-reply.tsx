@@ -72,7 +72,7 @@ export function LineReplyPanel(p: LineReplyProps) {
             {p.canPush && (
               <form action={pushAction} className="ml-auto">
                 {hidden}
-                <SubmitButton className="btn-ghost" pendingText="送信中…">
+                <SubmitButton className="btn-line" pendingText="送信中…">
                   Push で送る
                 </SubmitButton>
               </form>
@@ -87,7 +87,7 @@ export function LineReplyPanel(p: LineReplyProps) {
           {p.canPush ? (
             <form action={pushAction}>
               {hidden}
-              <SubmitButton className="btn-primary" pendingText="送信中…" disabled={!text.trim()}>
+              <SubmitButton className="btn-line" pendingText="送信中…" disabled={!text.trim()}>
                 LINE で送る
               </SubmitButton>
             </form>

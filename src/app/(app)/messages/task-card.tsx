@@ -51,7 +51,7 @@ export function TaskCard(t: TaskCardProps) {
           {t.canLine && (
             <button
               type="button"
-              className={t.pushDefault ? "btn-primary" : "btn-secondary"}
+              className="btn-line"
               disabled={pending}
               onClick={() =>
                 start(async () => {
@@ -60,7 +60,7 @@ export function TaskCard(t: TaskCardProps) {
                 })
               }
             >
-              {pending ? "送信中…" : "LINE で Push 送信"}
+              {pending ? "送信中…" : "LINE で送る"}
             </button>
           )}
           {t.smsHref && (

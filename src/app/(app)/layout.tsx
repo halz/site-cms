@@ -2,6 +2,7 @@ import { connection } from "next/server";
 import { AppHeader } from "@/components/shell/app-header";
 import { CheckinWatcher } from "@/components/shell/checkin-watcher";
 import { CommandMenu } from "@/components/shell/command-menu";
+import { LiveRefresh } from "@/components/shell/live-refresh";
 import type { NotificationItem } from "@/components/shell/notifications";
 import { Sidebar } from "@/components/shell/sidebar";
 import { listCustomersForPicker } from "@/lib/data/customers";
@@ -108,6 +109,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
         </main>
       </section>
       <CommandMenu customers={customers} reservations={upcoming} features={features} />
+      <LiveRefresh />
       {checkin.enabled && <CheckinWatcher initialId={lastCheckinId} autoOpenKarte={checkin.autoOpenKarte} sound={checkin.sound} />}
     </div>
   );

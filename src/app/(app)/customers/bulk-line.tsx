@@ -70,7 +70,7 @@ export function BulkLineForm({ lineCount, ready, children }: { lineCount: number
               />
               <div className="flex items-center gap-2">
                 <span className="text-[12px] text-subtle">{"{name}"} はお客様の名前に置き換わります。送信数は月の上限に含まれます</span>
-                <SubmitButton className="btn-primary ml-auto px-5">{pending ? "送信中…" : `${selected} 人に LINE で送る`}</SubmitButton>
+                <SubmitButton className="btn-line ml-auto px-5">{pending ? "送信中…" : `${selected} 人に LINE で送る`}</SubmitButton>
               </div>
             </div>
           )}
