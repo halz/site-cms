@@ -1,0 +1,1 @@
+ALTER TABLE `reservation_menus` ADD `steps_custom` integer DEFAULT false NOT NULL;

@@ -1,5 +1,5 @@
 import { overlaps, peakConcurrency, type Slot } from "./schedule";
-import { type ServiceStep, stepsOf, stepSpans } from "./steps";
+import { lineSteps, type MenuLike, stepSpans } from "./steps";
 import { diffDays, weekday } from "./time";
 
 // Web 予約の空き判定。
@@ -7,14 +7,14 @@ import { diffDays, weekday } from "./time";
 // - 席(同時に店内にいられる人数)は maxParallel まで
 // - 予約不可の時間帯(臨時休業・休憩)と重なる枠、営業時間外、受付期間外は出さない
 
-export type MenuStep = { durationMin: number; processStartMin?: number | null; processMin?: number | null; steps?: ServiceStep[] | null };
+export type MenuStep = MenuLike & { stepsCustom?: boolean | null; menu?: MenuLike | null };
 
 /** 予約の中で手が埋まっている時間帯。メニューは並び順に続けて行う前提で、「手が空く」工程(放置など)を除く */
 export function handsBusy(startMin: number, endMin: number, steps: MenuStep[]): Slot[] {
   const free: Slot[] = [];
   let cursor = startMin;
   for (const m of steps) {
-    for (const s of stepSpans(stepsOf(m), cursor)) if (s.free && s.endMin > s.startMin) free.push({ startMin: s.startMin, endMin: s.endMin });
+    for (const s of stepSpans(lineSteps(m), cursor)) if (s.free && s.endMin > s.startMin) free.push({ startMin: s.startMin, endMin: s.endMin });
     cursor += m.durationMin;
   }
   const busy: Slot[] = [];

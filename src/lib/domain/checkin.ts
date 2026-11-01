@@ -66,6 +66,7 @@ export type MenuLine = {
   processStartMin?: number | null;
   processMin?: number | null;
   steps?: ServiceStep[] | null; // 工程(その予約だけの分数)
+  stepsCustom?: boolean; // true = この予約で個別に調整した。false = メニュー設定の工程に追従
 };
 
 export const MAX_MENU_LINES = 20;
@@ -105,6 +106,7 @@ export function parseMenuLines(raw: unknown): { lines: MenuLine[]; error?: undef
       processStartMin: opt(l.processStartMin),
       processMin: opt(l.processMin),
       steps: steps.length ? steps : null,
+      stepsCustom: l.stepsCustom === true && steps.length > 0,
     });
   }
   return { lines };

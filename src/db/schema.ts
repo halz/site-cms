@@ -113,6 +113,8 @@ export const reservationMenus = sqliteTable("reservation_menus", {
   processStartMin: integer("process_start_min"),
   processMin: integer("process_min"),
   steps: text("steps", { mode: "json" }).$type<ServiceStep[]>(), // 予約時点の工程(予約ごとに分数を変えられる)
+  // true = この予約で工程を個別に調整した(steps を使う)。false = メニュー設定の現在の工程に追従する
+  stepsCustom: integer("steps_custom", { mode: "boolean" }).notNull().default(false),
 });
 
 /** Web 予約フォームの回答 */
@@ -545,6 +547,7 @@ export const reservationPhotosRelations = relations(reservationPhotos, ({ one })
 
 export const reservationMenusRelations = relations(reservationMenus, ({ one }) => ({
   reservation: one(reservations, { fields: [reservationMenus.reservationId], references: [reservations.id] }),
+  menu: one(menus, { fields: [reservationMenus.menuId], references: [menus.id] }),
 }));
 
 export const kartesRelations = relations(kartes, ({ one }) => ({

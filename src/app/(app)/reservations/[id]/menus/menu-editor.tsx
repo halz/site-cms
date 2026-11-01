@@ -33,9 +33,10 @@ export function MenuEditor({
   // 各行に工程を持たせる(無ければメニューの放置時間から組み立て)。分数は工程の合計
   const [lines, setLines] = useState<Line[]>(() => initial.map((l, i) => ({ ...l, steps: stepsOf(l), key: i + 1 })));
   const [openSteps, setOpenSteps] = useState<number | null>(null);
+  // 工程を触った行は「個別に調整した」扱い(以後メニュー設定の工程に追従しない)
   const setSteps = (key: number, steps: ServiceStep[]) => {
     setManualDuration(null);
-    setLines((xs) => xs.map((l) => (l.key === key ? { ...l, steps, durationMin: stepsDuration(steps) } : l)));
+    setLines((xs) => xs.map((l) => (l.key === key ? { ...l, steps, stepsCustom: true, durationMin: stepsDuration(steps) } : l)));
   };
   const [manualDuration, setManualDuration] = useState<number | null>(() => {
     const auto = recalcLines(initial).durationMin;
@@ -55,7 +56,7 @@ export function MenuEditor({
   const add = (l: MenuLine) => {
     if (lines.length >= MAX_MENU_LINES) return;
     setManualDuration(null);
-    setLines((xs) => [...xs, { ...l, steps: stepsOf(l), key: nextKey() }]);
+    setLines((xs) => [...xs, { ...l, steps: stepsOf(l), stepsCustom: false, key: nextKey() }]);
   };
   const remove = (key: number) => {
     setManualDuration(null);
@@ -69,7 +70,7 @@ export function MenuEditor({
     add({ menuId: null, name, category: "other", price, durationMin, processStartMin: null, processMin: null });
     setCustom({ name: "", price: "", durationMin: "" });
   };
-  const payload = lines.map((l) => ({ menuId: l.menuId, name: l.name, category: l.category, price: l.price, durationMin: l.durationMin, processStartMin: l.processStartMin, processMin: l.processMin, steps: l.steps ?? null }));
+  const payload = lines.map((l) => ({ menuId: l.menuId, name: l.name, category: l.category, price: l.price, durationMin: l.durationMin, processStartMin: l.processStartMin, processMin: l.processMin, steps: l.steps ?? null, stepsCustom: l.stepsCustom === true }));
 
   return (
     <KeepForm action={action} className="space-y-5">

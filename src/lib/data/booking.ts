@@ -23,7 +23,7 @@ export async function getScheduledVisitsByDate(from: string, to: string, exec: E
   const [list, allMenus] = await Promise.all([
     exec.query.reservations.findMany({
       where: and(gte(reservations.date, from), lte(reservations.date, to), inArray(reservations.status, [...HOLDING_STATUSES])),
-      with: { menus: true },
+      with: { menus: { with: { menu: true } } },
     }),
     exec.select({ id: menus.id, sortOrder: menus.sortOrder }).from(menus),
   ]);

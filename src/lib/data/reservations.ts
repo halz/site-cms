@@ -8,7 +8,7 @@ export async function getReservationsForDate(date: string) {
   return db.query.reservations.findMany({
     where: eq(reservations.date, date),
     orderBy: [asc(reservations.startMin)],
-    with: { customer: true, menus: true, sale: true, staff: true },
+    with: { customer: true, menus: { with: { menu: true } }, sale: true, staff: true },
   });
 }
 export type DayReservation = Awaited<ReturnType<typeof getReservationsForDate>>[number];
@@ -23,7 +23,7 @@ export async function getReservationsInRange(from: string, to: string) {
 export async function getReservation(id: number) {
   return db.query.reservations.findFirst({
     where: eq(reservations.id, id),
-    with: { customer: true, menus: true, karte: true, sale: { with: { items: true } }, photos: { columns: { id: true } }, staff: true },
+    with: { customer: true, menus: { with: { menu: true } }, karte: true, sale: { with: { items: true } }, photos: { columns: { id: true } }, staff: true },
   });
 }
 

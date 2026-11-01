@@ -11,7 +11,7 @@ import { logAudit } from "@/lib/data/audit";
 import { getCheckin, linkCheckin } from "@/lib/data/checkins";
 import { saveConsent } from "@/lib/data/consents";
 import { parseMenuLines, recalcLines } from "@/lib/domain/checkin";
-import { moveBoundary, type ServiceStep, stepsDuration, stepsOf } from "@/lib/domain/steps";
+import { lineSteps, moveBoundary, type ServiceStep, stepsDuration, stepsOf } from "@/lib/domain/steps";
 import { isSignatureDataUrl } from "@/lib/domain/consent";
 import { isInactiveStatus } from "@/lib/labels";
 import { requireAuth } from "@/lib/auth";
@@ -372,7 +372,7 @@ export type MenuLinesState = { error?: string; conflict?: boolean } | null;
  */
 export async function saveReservationMenus(reservationId: number, _: MenuLinesState, fd: FormData): Promise<MenuLinesState> {
   await requireAuth();
-  const r = await db.query.reservations.findFirst({ where: eq(reservations.id, reservationId), with: { menus: true } });
+  const r = await db.query.reservations.findFirst({ where: eq(reservations.id, reservationId), with: { menus: { with: { menu: true } } } });
   if (!r) return { error: "予約が見つかりません" };
   if (r.status === "done" || isInactiveStatus(r.status)) return { error: "この予約のメニューは変更できません" };
   let raw: unknown;
@@ -391,8 +391,11 @@ export async function saveReservationMenus(reservationId: number, _: MenuLinesSt
     const m = l.menuId != null ? master.get(l.menuId) : undefined;
     if (l.menuId != null && !m) return { error: "存在しないメニューが含まれています" };
     if (m) l.category = m.category;
-    // 工程: 画面で編集した値があればそれ、無ければ(マスターから追加した行)メニューの工程をコピー
-    if (!l.steps?.length) l.steps = m ? stepsOf(m) : stepsOf({ durationMin: l.durationMin });
+    // 工程: 個別に調整した行はその値、それ以外はメニューの現在の工程(メニューが無い行は所要時間から)を控えとして保存し、表示はメニューに追従
+    if (!l.stepsCustom || !l.steps?.length) {
+      l.steps = m ? stepsOf(m) : stepsOf({ durationMin: l.durationMin });
+      l.stepsCustom = false;
+    }
     l.durationMin = stepsDuration(l.steps);
   }
   const manual = Number(fd.get("durationMin"));
@@ -448,12 +451,12 @@ export async function saveReservationMenus(reservationId: number, _: MenuLinesSt
 export async function moveReservationBoundary(reservationId: number, i: number, delta: number): Promise<{ error?: string }> {
   await requireAuth();
   if (!Number.isInteger(i) || !Number.isInteger(delta)) return { error: "形式が正しくありません" };
-  const r = await db.query.reservations.findFirst({ where: eq(reservations.id, reservationId), with: { menus: true } });
+  const r = await db.query.reservations.findFirst({ where: eq(reservations.id, reservationId), with: { menus: { with: { menu: true } } } });
   if (!r) return { error: "予約が見つかりません" };
   if (r.status === "done" || isInactiveStatus(r.status)) return { error: "この予約の工程は変更できません" };
   // メニューをまたいで工程を 1 列に並べる(タイムラインの表示順と同じ)
   const flat: { line: number; step: ServiceStep }[] = [];
-  r.menus.forEach((m, line) => stepsOf(m).forEach((step) => flat.push({ line, step })));
+  r.menus.forEach((m, line) => lineSteps(m).forEach((step) => flat.push({ line, step })));
   if (i < 0 || i >= flat.length - 1) return { error: "工程の境界が見つかりません" };
   const moved = moveBoundary(
     flat.map((f) => f.step),
@@ -462,7 +465,8 @@ export async function moveReservationBoundary(reservationId: number, i: number, 
   );
   const lines = r.menus.map((m, line) => {
     const steps = moved.filter((_, k) => flat[k].line === line);
-    return { ...m, steps, durationMin: stepsDuration(steps) };
+    // ドラッグで調整した行は、以後メニュー設定ではなくこの値を使う
+    return { ...m, steps, stepsCustom: true, durationMin: stepsDuration(steps) };
   });
   const [{ maxParallel }, visits, blocks] = await Promise.all([getSettings(), getScheduledVisits(r.date), getBlocks(r.date)]);
   // 動かした結果、新たに他の予約と手が重なるなら拒否(もともと重なっていた予約はそのまま調整できる)
@@ -472,7 +476,7 @@ export async function moveReservationBoundary(reservationId: number, i: number, 
   if (handsAfter && !handsNow) return { error: "他の予約と手が重なるため、この位置には動かせません" };
   await db.transaction(async (tx) => {
     for (const l of lines) {
-      await tx.update(reservationMenus).set({ steps: l.steps, durationMin: l.durationMin }).where(eq(reservationMenus.id, l.id));
+      await tx.update(reservationMenus).set({ steps: l.steps, stepsCustom: true, durationMin: l.durationMin }).where(eq(reservationMenus.id, l.id));
     }
     await logAudit(
       {

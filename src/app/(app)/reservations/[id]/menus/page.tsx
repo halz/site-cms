@@ -1,3 +1,4 @@
+import { lineSteps } from "@/lib/domain/steps";
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { PageHeader } from "@/components/page-header";
@@ -23,7 +24,7 @@ export default async function ReservationMenusPage({ params }: PageProps<"/reser
         reservationId={r.id}
         startMin={r.startMin}
         currentDuration={r.endMin - r.startMin}
-        initial={r.menus.map((m) => ({ menuId: m.menuId, name: m.name, category: m.category, price: m.price, durationMin: m.durationMin, processStartMin: m.processStartMin, processMin: m.processMin, steps: m.steps }))}
+        initial={r.menus.map((m) => ({ menuId: m.menuId, name: m.name, category: m.category, price: m.price, durationMin: m.durationMin, processStartMin: m.processStartMin, processMin: m.processMin, steps: lineSteps(m), stepsCustom: m.stepsCustom }))}
         menus={menus.map((m) => ({ id: m.id, name: m.name, category: m.category, price: m.price, durationMin: m.durationMin, processStartMin: m.processStartMin, processMin: m.processMin, steps: m.steps }))}
       />
     </div>

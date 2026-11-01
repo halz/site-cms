@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { moveBoundary, normalizeSteps, reservationSegments, stepsDuration, stepsOf } from "../steps";
+import { fitSteps, lineSteps, moveBoundary, normalizeSteps, reservationSegments, stepsDuration, stepsOf } from "../steps";
 
 describe("stepsOf", () => {
   it("steps があればそれを使う", () => {
@@ -58,5 +58,25 @@ describe("moveBoundary", () => {
   });
   it("端の境界は無視", () => {
     expect(moveBoundary(steps, 2, 10)).toBe(steps);
+  });
+});
+
+describe("lineSteps / fitSteps", () => {
+  const menu = { durationMin: 90, steps: [{ name: "塗布", durationMin: 30, free: false }, { name: "放置", durationMin: 60, free: true }] };
+  it("個別に調整していない行はメニューの現在の工程に追従する", () => {
+    const line = { durationMin: 90, steps: [{ name: "施術", durationMin: 90, free: false }], stepsCustom: false, menu };
+    expect(lineSteps(line).map((s) => s.name)).toEqual(["塗布", "放置"]);
+  });
+  it("個別に調整した行は保存した工程を使う", () => {
+    const line = { durationMin: 90, steps: [{ name: "施術", durationMin: 50, free: false }, { name: "放置", durationMin: 40, free: true }], stepsCustom: true, menu };
+    expect(lineSteps(line).map((s) => s.durationMin)).toEqual([50, 40]);
+  });
+  it("メニューの工程の合計が行の所要時間と違うときは最後の工程で合わせる", () => {
+    expect(fitSteps(menu.steps, 120).map((s) => s.durationMin)).toEqual([30, 90]);
+    expect(fitSteps(menu.steps, 45).map((s) => s.durationMin)).toEqual([30, 15]);
+    expect(fitSteps(menu.steps, 20).map((s) => s.durationMin)).toEqual([20]);
+  });
+  it("メニューが無い行は旧形式か 1 工程", () => {
+    expect(lineSteps({ durationMin: 60, processStartMin: 20, processMin: 30 }).map((s) => s.name)).toEqual(["施術", "放置", "仕上げ"]);
   });
 });

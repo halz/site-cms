@@ -44,6 +44,38 @@ export function stepsDuration(steps: ServiceStep[]): number {
   return steps.reduce((a, s) => a + s.durationMin, 0);
 }
 
+/** 工程の合計を durationMin に合わせる(足りなければ最後の工程を伸ばし、長ければ後ろから削る) */
+export function fitSteps(steps: ServiceStep[], durationMin: number): ServiceStep[] {
+  if (!steps.length) return [{ name: "施術", durationMin: Math.max(0, durationMin), free: false }];
+  const total = stepsDuration(steps);
+  if (total === durationMin) return steps;
+  if (total < durationMin) return steps.map((s, i) => (i === steps.length - 1 ? { ...s, durationMin: s.durationMin + (durationMin - total) } : s));
+  const out: ServiceStep[] = [];
+  let left = durationMin;
+  for (const s of steps) {
+    if (left <= 0) break;
+    out.push({ ...s, durationMin: Math.min(s.durationMin, left) });
+    left -= s.durationMin;
+  }
+  return out;
+}
+
+export type MenuLike = { durationMin: number; steps?: ServiceStep[] | null; processStartMin?: number | null; processMin?: number | null };
+
+/**
+ * 予約のメニュー行の工程。
+ * その予約で個別に調整した行(stepsCustom)は保存した工程を使い、それ以外はメニュー設定の「現在の」工程に追従する
+ * (メニューで工程を増やしたり名前を変えたりすると既存の予約にも反映される)。メニューが無い行は保存した値か旧形式から
+ */
+export function lineSteps(l: MenuLike & { stepsCustom?: boolean | null; menu?: MenuLike | null }): ServiceStep[] {
+  if (l.stepsCustom) {
+    const own = normalizeSteps(l.steps);
+    if (own.length) return own;
+  }
+  if (l.menu) return fitSteps(stepsOf(l.menu), l.durationMin);
+  return stepsOf(l);
+}
+
 /** 工程の並びから、開始位置(相対分)つきの区間にする */
 export function stepSpans(steps: ServiceStep[], offset = 0): (ServiceStep & Slot)[] {
   let at = offset;
@@ -56,14 +88,14 @@ export function stepSpans(steps: ServiceStep[], offset = 0): (ServiceStep & Slot
 
 /** 予約全体(複数メニューを続けて行う)の工程区間。endMin で切る */
 export function reservationSegments(
-  menus: { name: string; durationMin: number; steps?: ServiceStep[] | null; processStartMin?: number | null; processMin?: number | null }[],
+  menus: (MenuLike & { name: string; stepsCustom?: boolean | null; menu?: MenuLike | null })[],
   startMin: number,
   endMin: number,
 ): (ServiceStep & Slot & { menuName: string })[] {
   const out: (ServiceStep & Slot & { menuName: string })[] = [];
   let at = startMin;
   for (const m of menus) {
-    for (const s of stepSpans(stepsOf(m), at)) {
+    for (const s of stepSpans(lineSteps(m), at)) {
       if (s.startMin >= endMin) break;
       out.push({ ...s, endMin: Math.min(s.endMin, endMin), menuName: m.name });
     }

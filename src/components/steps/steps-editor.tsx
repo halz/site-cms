@@ -2,7 +2,7 @@
 
 import { useRef } from "react";
 import { TrashIcon } from "@/components/icons";
-import { MAX_STEPS, moveBoundary, type ServiceStep, STEP_UNIT_MIN, stepsDuration } from "@/lib/domain/steps";
+import { MAX_STEP_MINUTES, MAX_STEPS, moveBoundary, type ServiceStep, STEP_UNIT_MIN, stepsDuration } from "@/lib/domain/steps";
 
 /**
  * 工程の編集。上のバーは工程を長さに比例して並べ、境界をドラッグすると隣り合う工程の分数が動く(全体の長さは変わらない)。
@@ -104,12 +104,11 @@ export function StepsEditor({
               <span className="truncate px-1 text-[13px]">{s.name}</span>
             )}
             <input
-              type="number"
+              type="text"
               inputMode="numeric"
-              min={0}
-              step={STEP_UNIT_MIN}
-              value={s.durationMin}
-              onChange={(e) => update(i, { durationMin: Math.max(0, Math.round(Number(e.target.value) || 0)) })}
+              pattern="[0-9]*"
+              value={String(s.durationMin)}
+              onChange={(e) => update(i, { durationMin: Math.min(MAX_STEP_MINUTES, Number(e.target.value.replace(/\D/g, "")) || 0) })}
               className="field h-9 tabular-nums"
               aria-label={`${s.name} の分数`}
             />
