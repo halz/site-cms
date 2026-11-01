@@ -58,4 +58,40 @@ export const MENU_CATEGORY_LABELS: Record<string, string> = {
   other: "その他",
 };
 
+export const MENU_CATEGORIES = ["cut", "color", "perm", "treatment", "other"] as const;
+export type MenuCategory = (typeof MENU_CATEGORIES)[number];
+
+/** 設定で選べるカテゴリ色(タイムラインの予約ブロックの色) */
+export const CATEGORY_TONE_OPTIONS: { tone: TagTone; label: string }[] = [
+  { tone: "blue", label: "青" },
+  { tone: "purple", label: "紫" },
+  { tone: "teal", label: "青緑" },
+  { tone: "green", label: "緑" },
+  { tone: "yellow", label: "黄" },
+  { tone: "orange", label: "オレンジ" },
+  { tone: "red", label: "赤" },
+  { tone: "neutral", label: "グレー" },
+];
+export const TAG_TONES = CATEGORY_TONE_OPTIONS.map((o) => o.tone);
+export const isTagTone = (v: unknown): v is TagTone => typeof v === "string" && (TAG_TONES as string[]).includes(v);
+
+export type CategoryColors = Record<MenuCategory, TagTone>;
+export const DEFAULT_CATEGORY_COLORS: CategoryColors = {
+  cut: "blue",
+  color: "purple",
+  perm: "teal",
+  treatment: "green",
+  other: "neutral",
+};
+export function normalizeCategoryColors(v: unknown): CategoryColors {
+  const src = (v && typeof v === "object" ? v : {}) as Record<string, unknown>;
+  const out = { ...DEFAULT_CATEGORY_COLORS };
+  for (const c of MENU_CATEGORIES) if (isTagTone(src[c])) out[c] = src[c];
+  return out;
+}
+/** 予約ブロックの色: 先頭メニューのカテゴリの色(カテゴリ不明はその他の色) */
+export function categoryTone(category: string | null | undefined, colors: CategoryColors): TagTone {
+  return (MENU_CATEGORIES as readonly string[]).includes(category ?? "") ? colors[category as MenuCategory] : colors.other;
+}
+
 export const KIND_TONES: Record<ItemKind, TagTone> = { material: "purple", retail: "blue", supply: "neutral" };

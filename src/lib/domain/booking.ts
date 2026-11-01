@@ -1,4 +1,5 @@
 import { overlaps, peakConcurrency, type Slot } from "./schedule";
+import { lineSteps, type MenuLike, stepSpans } from "./steps";
 import { diffDays, weekday } from "./time";
 
 // Web 予約の空き判定。
@@ -6,23 +7,14 @@ import { diffDays, weekday } from "./time";
 // - 席(同時に店内にいられる人数)は maxParallel まで
 // - 予約不可の時間帯(臨時休業・休憩)と重なる枠、営業時間外、受付期間外は出さない
 
-export type MenuStep = { durationMin: number; processStartMin?: number | null; processMin?: number | null };
+export type MenuStep = MenuLike & { stepsCustom?: boolean | null; menu?: MenuLike | null };
 
-/** メニューの放置時間(開始からの相対分)。設定が不正なら null */
-export function processWindow(m: MenuStep): Slot | null {
-  const s = m.processStartMin;
-  const len = m.processMin;
-  if (s == null || len == null || s < 0 || len <= 0 || s + len > m.durationMin) return null;
-  return { startMin: s, endMin: s + len };
-}
-
-/** 予約の中で手が埋まっている時間帯。メニューは並び順に続けて行う前提で、放置時間を除く */
+/** 予約の中で手が埋まっている時間帯。メニューは並び順に続けて行う前提で、「手が空く」工程(放置など)を除く */
 export function handsBusy(startMin: number, endMin: number, steps: MenuStep[]): Slot[] {
   const free: Slot[] = [];
   let cursor = startMin;
   for (const m of steps) {
-    const w = processWindow(m);
-    if (w) free.push({ startMin: cursor + w.startMin, endMin: cursor + w.endMin });
+    for (const s of stepSpans(lineSteps(m), cursor)) if (s.free && s.endMin > s.startMin) free.push({ startMin: s.startMin, endMin: s.endMin });
     cursor += m.durationMin;
   }
   const busy: Slot[] = [];
@@ -36,7 +28,7 @@ export function handsBusy(startMin: number, endMin: number, steps: MenuStep[]): 
   return busy;
 }
 
-export type ScheduledVisit = Slot & { busy: Slot[] };
+export type ScheduledVisit = Slot & { busy: Slot[]; staffId?: number | null };
 
 export type ConflictReason = "hands" | "seats" | "blocked" | "hours";
 
@@ -49,7 +41,9 @@ export function checkSlot(
   if (candidate.startMin < opts.openMin || candidate.endMin > opts.closeMin) return "hours";
   if ((opts.blocks ?? []).some((b) => overlaps(b, candidate))) return "blocked";
   const others = existing.filter((e) => e.id == null || e.id !== opts.excludeId);
-  if (others.some((o) => o.busy.some((b) => candidate.busy.some((c) => overlaps(b, c))))) return "hands";
+  // 手の重なりは同じ担当(または担当未定)どうしだけ見る。席数は担当に関係なく店全体
+  const sameHands = (o: ScheduledVisit) => candidate.staffId == null || o.staffId == null || o.staffId === candidate.staffId;
+  if (others.filter(sameHands).some((o) => o.busy.some((b) => candidate.busy.some((c) => overlaps(b, c))))) return "hands";
   if (peakConcurrency(others, candidate) > opts.maxParallel) return "seats";
   return null;
 }

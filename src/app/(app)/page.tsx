@@ -2,12 +2,13 @@ import Link from "next/link";
 import { DateNav, dateHref } from "@/components/date-nav";
 import { ArrowRightIcon, CalendarIcon, CheckIcon, ChevronRight, ClockIcon, PlusIcon, WalletIcon, YenIcon } from "@/components/icons";
 import { Section, Stat } from "@/components/ui";
-import { DayTimeline } from "@/components/timeline/day-timeline";
+import { TimelineView } from "@/components/timeline/timeline-view";
 import { getLastVisit } from "@/lib/data/customers";
 import { countPendingByKind, generateMessageTasks, MESSAGE_KIND_LABELS } from "@/lib/data/messages";
 import { listPendingLineDrafts } from "@/lib/data/line-messages";
 import { listRequested } from "@/lib/data/booking";
 import { getPromoRules } from "@/lib/data/promotions";
+import { listStaff } from "@/lib/data/staff";
 import { getUnclosedDays } from "@/lib/data/reports";
 import {
   findFirstVisitCustomerIds,
@@ -40,6 +41,7 @@ export default async function DashboardPage({ searchParams }: PageProps<"/">) {
     getBookingSettings(),
     listRequested(),
   ]);
+  const staffList = await listStaff();
   const firstVisit = await findFirstVisitCustomerIds([...new Set(list.map((r) => r.customerId))], date);
   const items = toTimelineItems(list, firstVisit);
 
@@ -79,7 +81,7 @@ export default async function DashboardPage({ searchParams }: PageProps<"/">) {
   return (
     <div className="space-y-5 lg:grid lg:grid-cols-[minmax(0,1fr)_360px] lg:items-start lg:gap-6 lg:space-y-0">
       {/* 本日のタイムライン */}
-      <section className="card">
+      <section className="card min-w-0">
         <div className="mb-3 flex items-center justify-between">
           <DateNav date={date} today={today} basePath="/" />
           <Link href={`/reservations/new?date=${date}`} className="btn-primary">
@@ -87,7 +89,7 @@ export default async function DashboardPage({ searchParams }: PageProps<"/">) {
             予約を追加
           </Link>
         </div>
-        <DayTimeline
+        <TimelineView
           date={date}
           items={items}
           openMin={s.openMin}
@@ -97,6 +99,8 @@ export default async function DashboardPage({ searchParams }: PageProps<"/">) {
           nextHref={dateHref("/", addDays(date, 1), today)}
           closedDay={s.closedWeekdays.includes(weekday(date))}
           maxParallel={s.maxParallel}
+          staff={staffList}
+          categoryColors={s.categoryColors}
         />
       </section>
 

@@ -6,8 +6,10 @@ import { z } from "zod";
 import { db } from "@/db/client";
 import { menuMaterials, menus } from "@/db/schema";
 import { requireAuth } from "@/lib/auth";
+import { normalizeSteps, type ServiceStep, stepsDuration } from "@/lib/domain/steps";
 import { hmToMin } from "@/lib/domain/time";
-import { saveSettings, type ShopSettings } from "@/lib/settings";
+import { getSettings, saveSettings, type ShopSettings } from "@/lib/settings";
+import { isTagTone, MENU_CATEGORIES, normalizeCategoryColors } from "@/lib/labels";
 
 export type SettingsState = { error?: string; ok?: boolean } | null;
 
@@ -26,6 +28,7 @@ export async function saveShopSettings(_: SettingsState, fd: FormData): Promise<
   if (!parallel.success) return { error: "同時施術の上限は1〜5名で入力してください" };
 
   const text = (k: string) => String(fd.get(k) ?? "").trim();
+  const current = await getSettings();
   const value: ShopSettings = {
     shopName: text("shopName") || "Rota Hair",
     shopPhone: text("shopPhone"),
@@ -35,6 +38,7 @@ export async function saveShopSettings(_: SettingsState, fd: FormData): Promise<
     slotStepMin: step.data,
     maxParallel: parallel.data,
     defaultCycleDays: cycle.data,
+    categoryColors: current.categoryColors, // メニュー設定で別に保存
     templates: {
       reminder: text("tpl_reminder"),
       thanks: text("tpl_thanks"),
@@ -52,14 +56,28 @@ export async function saveShopSettings(_: SettingsState, fd: FormData): Promise<
   return { ok: true };
 }
 
+/** メニュー設定: カテゴリごとの色(タイムラインの予約ブロックの色) */
+export async function saveCategoryColors(_: SettingsState, fd: FormData): Promise<SettingsState> {
+  await requireAuth();
+  const current = await getSettings();
+  const colors = { ...current.categoryColors };
+  for (const c of MENU_CATEGORIES) {
+    const v = fd.get(`color_${c}`);
+    if (!isTagTone(v)) return { error: "色を選んでください" };
+    colors[c] = v;
+  }
+  await saveSettings({ ...current, categoryColors: normalizeCategoryColors(colors) });
+  revalidatePath("/", "layout");
+  return { ok: true };
+}
+
 const MenuInput = z.object({
   name: z.string().trim().min(1, "メニュー名を入力してください"),
   category: z.enum(["cut", "color", "perm", "treatment", "other"]),
   price: z.coerce.number().int().min(0, "料金を入力してください"),
   durationMin: z.coerce.number().int().min(5, "所要時間は5分以上にしてください"),
   cycleDays: z.preprocess((v) => (v === "" || v == null ? null : v), z.coerce.number().int().min(1).nullable()),
-  processStartMin: z.preprocess((v) => (v === "" || v == null ? null : v), z.coerce.number().int().min(0).nullable()),
-  processMin: z.preprocess((v) => (v === "" || v == null ? null : v), z.coerce.number().int().min(5, "放置時間は5分以上にしてください").nullable()),
+  steps: z.string().optional(),
   bookable: z.preprocess((v) => v === "on", z.boolean()),
   description: z.preprocess((v) => (typeof v === "string" && v.trim() ? v.trim() : null), z.string().max(300).nullable()),
   sortOrder: z.coerce.number().int().default(0),
@@ -69,13 +87,24 @@ export async function saveMenu(id: number | null, _: SettingsState, fd: FormData
   await requireAuth();
   const parsed = MenuInput.safeParse(Object.fromEntries(fd.entries()));
   if (!parsed.success) return { error: parsed.error.issues[0].message };
-  const d = parsed.data;
-  // 放置時間は「開始から何分後」と「何分間」の両方がそろった時だけ使う
-  if ((d.processStartMin == null) !== (d.processMin == null)) return { error: "放置時間は「開始から何分後」と「何分間」の両方を入力してください" };
-  if (d.processStartMin != null && d.processStartMin + d.processMin! > d.durationMin)
-    return { error: "放置時間が所要時間を超えています" };
-  if (id) await db.update(menus).set(parsed.data).where(eq(menus.id, id));
-  else await db.insert(menus).values(parsed.data);
+  const { steps: rawSteps, ...d } = parsed.data;
+  // 工程: 名前の無い行は弾き、所要時間は工程の合計にそろえる。旧形式の放置時間は使わない(null に戻す)
+  let steps: ServiceStep[] | null = null;
+  if (rawSteps) {
+    let raw: unknown;
+    try {
+      raw = JSON.parse(rawSteps);
+    } catch {
+      return { error: "工程の形式が正しくありません" };
+    }
+    if (Array.isArray(raw) && raw.some((r) => !(typeof r?.name === "string" && r.name.trim()))) return { error: "工程の名前を入力してください" };
+    steps = normalizeSteps(raw);
+    if (!steps.length) return { error: "工程を 1 つ以上入れてください" };
+    if (stepsDuration(steps) < 5) return { error: "所要時間は5分以上にしてください" };
+  }
+  const values = { ...d, durationMin: steps ? stepsDuration(steps) : d.durationMin, steps, processStartMin: null, processMin: null };
+  if (id) await db.update(menus).set(values).where(eq(menus.id, id));
+  else await db.insert(menus).values(values);
   revalidatePath("/settings/menus");
   return { ok: true };
 }

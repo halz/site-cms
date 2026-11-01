@@ -1,6 +1,8 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
+import { StepsEditor } from "@/components/steps/steps-editor";
+import { type ServiceStep, stepsDuration, stepsOf } from "@/lib/domain/steps";
 import { KeepForm } from "@/components/keep-form";
 import { FormError } from "@/components/page-header";
 import { SubmitButton } from "@/components/submit-button";
@@ -16,6 +18,7 @@ type Menu = {
   cycleDays: number | null;
   processStartMin: number | null;
   processMin: number | null;
+  steps: ServiceStep[] | null;
   bookable: boolean;
   description: string | null;
   active: boolean;
@@ -24,6 +27,9 @@ type Menu = {
 
 export function MenuForm({ menu, nextSortOrder, children }: { menu?: Menu; nextSortOrder?: number; children?: React.ReactNode }) {
   const [state, action] = useActionState<SettingsState, FormData>(saveMenu.bind(null, menu?.id ?? null), null);
+  // 工程(名前・分数・手が空く)。旧形式の放置時間しか無いメニューは 施術 → 放置 → 仕上げ に変換して表示
+  const [steps, setSteps] = useState<ServiceStep[]>(() => (menu ? stepsOf(menu) : [{ name: "施術", durationMin: 60, free: false }]));
+  const total = stepsDuration(steps);
   return (
     <div className={`card space-y-3 ${menu && !menu.active ? "opacity-60" : ""}`}>
       <KeepForm action={action} className="space-y-2">
@@ -43,30 +49,25 @@ export function MenuForm({ menu, nextSortOrder, children }: { menu?: Menu; nextS
           </label>
           <label className="text-[12px] text-soft">
             所要(分)
-            <input name="durationMin" type="number" inputMode="numeric" step={5} className="field mt-0.5" defaultValue={menu?.durationMin} required />
+            <input type="number" className="field mt-0.5 tabular-nums" value={total} readOnly aria-label="所要時間(工程の合計)" />
+            <input type="hidden" name="durationMin" value={total} />
           </label>
           <label className="text-[12px] text-soft">
             再来店(日)
             <input name="cycleDays" type="number" inputMode="numeric" className="field mt-0.5" defaultValue={menu?.cycleDays ?? ""} placeholder="—" />
           </label>
         </div>
-        <div className="grid grid-cols-[1fr_1fr] gap-2 sm:grid-cols-[1fr_1fr_auto]">
-          <label className="text-[12px] text-soft">
-            放置 開始(何分後)
-            <input name="processStartMin" type="number" inputMode="numeric" step={5} className="field mt-0.5" defaultValue={menu?.processStartMin ?? ""} placeholder="なし" />
-          </label>
-          <label className="text-[12px] text-soft">
-            放置(何分間)
-            <input name="processMin" type="number" inputMode="numeric" step={5} className="field mt-0.5" defaultValue={menu?.processMin ?? ""} placeholder="なし" />
-          </label>
-          <label className="col-span-2 flex items-center gap-2 self-end pb-2 text-[13px] sm:col-span-1">
-            <input name="bookable" type="checkbox" defaultChecked={menu?.bookable ?? true} className="size-4 accent-[var(--accent)]" />
-            Web 予約に出す
-          </label>
+        <div className="rounded-lg border border-border p-2.5">
+          <p className="mb-1.5 text-[12px] text-soft">
+            工程 <span className="text-subtle">— 境界をドラッグするか分数を入力。「手が空く」工程（放置など）の時間は別のお客様を入れられます</span>
+          </p>
+          <input type="hidden" name="steps" value={JSON.stringify(steps)} />
+          <StepsEditor steps={steps} onChange={setSteps} />
         </div>
-        <p className="text-[11px] leading-relaxed text-subtle">
-          放置時間（カラーの放置など手が空く時間）には、別のお客様の施術を入れられます。空欄なら施術中は手が空かない扱いです。
-        </p>
+        <label className="flex items-center gap-2 text-[13px]">
+          <input name="bookable" type="checkbox" defaultChecked={menu?.bookable ?? true} className="size-4 accent-[var(--accent)]" />
+          Web 予約に出す
+        </label>
         <textarea
           name="description"
           rows={2}

@@ -1,4 +1,5 @@
 // チェックイン(NFC / QR からの来店受付)のルール。DB に触らない純関数だけ置く(テストしやすいように)
+import { normalizeSteps, type ServiceStep, stepsDuration } from "./steps";
 
 export type CheckinSettings = {
   enabled: boolean; // チェックイン機能を使う(off なら受付ページ・ボタン・通知をすべて出さない)
@@ -64,6 +65,8 @@ export type MenuLine = {
   durationMin: number;
   processStartMin?: number | null;
   processMin?: number | null;
+  steps?: ServiceStep[] | null; // 工程(その予約だけの分数)
+  stepsCustom?: boolean; // true = この予約で個別に調整した。false = メニュー設定の工程に追従
 };
 
 export const MAX_MENU_LINES = 20;
@@ -93,14 +96,17 @@ export function parseMenuLines(raw: unknown): { lines: MenuLine[]; error?: undef
     const menuId = l.menuId == null ? null : Number(l.menuId);
     if (menuId != null && !(Number.isInteger(menuId) && menuId > 0)) return { error: "形式が正しくありません" };
     const opt = (v: unknown) => (v == null || v === "" ? null : Number.isInteger(Number(v)) && Number(v) >= 0 ? Number(v) : null);
+    const steps = normalizeSteps(l.steps);
     lines.push({
       menuId,
       name,
       category: typeof l.category === "string" && l.category ? l.category : "other",
       price,
-      durationMin,
+      durationMin: steps.length ? stepsDuration(steps) : durationMin,
       processStartMin: opt(l.processStartMin),
       processMin: opt(l.processMin),
+      steps: steps.length ? steps : null,
+      stepsCustom: l.stepsCustom === true && steps.length > 0,
     });
   }
   return { lines };

@@ -24,6 +24,7 @@ export type ReservationFormValues = {
   channel: ReservationChannel;
   note?: string | null;
   checkinId?: number; // 受付待ちから作るとき(登録と同時に来店済みにする)
+  staffId?: number | null; // 担当
   customLines?: { name: string; price: number; durationMin: number }[]; // 当日限りのカスタム行(編集時に保持する)
 };
 
@@ -33,12 +34,14 @@ export function ReservationForm({
   initial,
   slotStepMin,
   rules,
+  staff = [],
 }: {
   customers: PickerCustomer[];
   menus: MenuOption[];
   initial: ReservationFormValues;
   slotStepMin: number;
   rules: PromoRule[];
+  staff?: { id: number; name: string }[]; // 2 人以上登録されているときだけ担当を選ぶ
 }) {
   const [state, action] = useActionState(saveReservation, null);
   const [menuIds, setMenuIds] = useState<number[]>(initial.menuIds);
@@ -180,6 +183,19 @@ export function ReservationForm({
       </section>
 
       <section className="card space-y-3">
+        {staff.length >= 2 && (
+          <div>
+            <label className="label" htmlFor="staffId">担当</label>
+            <select id="staffId" name="staffId" className="field" defaultValue={initial.staffId ?? ""}>
+              <option value="">未定</option>
+              {staff.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.name}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
         <div>
           <span className="label">受付経路</span>
           <div className="flex flex-wrap gap-2">

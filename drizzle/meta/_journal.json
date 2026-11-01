@@ -71,6 +71,20 @@
       "when": 1793454583729,
       "tag": "0009_checkin",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "6",
+      "when": 1793540596605,
+      "tag": "0010_steps_staff",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "6",
+      "when": 1793545065094,
+      "tag": "0011_steps_custom",
+      "breakpoints": true
     }
   ]
 }

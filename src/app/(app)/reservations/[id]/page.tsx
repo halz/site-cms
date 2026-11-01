@@ -35,6 +35,7 @@ import {
 import { getReservation, menuLabel } from "@/lib/data/reservations";
 import { PAYMENT_LABELS, yen } from "@/lib/domain/report";
 import { describeAnswers } from "@/lib/domain/booking-form";
+import { reservationSegments } from "@/lib/domain/steps";
 import { formatDateJa, jstDate, minToHm } from "@/lib/domain/time";
 import { CHANNEL_LABELS, STATUS_LABELS, statusStyle } from "@/lib/labels";
 import { voidCheckout } from "../../checkout/actions";
@@ -348,6 +349,16 @@ export default async function ReservationPage({
 
           <PanelSection title="内容">
             <InfoRow label="メニュー">{menuLabel(r.menus)}</InfoRow>
+            <InfoRow label="工程">
+              <span className="flex flex-wrap gap-1">
+                {reservationSegments(r.menus, r.startMin, r.endMin).map((s, i) => (
+                  <span key={i} className={`chip border ${s.free ? "step-free text-success" : ""}`}>
+                    {minToHm(s.startMin)} {s.name} {s.endMin - s.startMin}分{s.free ? "（手が空く）" : ""}
+                  </span>
+                ))}
+              </span>
+            </InfoRow>
+            {r.staff && <InfoRow label="担当">{r.staff.name}</InfoRow>}
             {r.customer.phone && (
               <InfoRow label="電話">
                 <a

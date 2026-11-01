@@ -18,6 +18,7 @@ import {
   stockMovements,
   suppliers,
 } from "./schema";
+import { stepsOf } from "../lib/domain/steps";
 import { addDays, jstDate } from "../lib/domain/time";
 
 // Turso に入れてよいのは、プレビュー専用 DB(Vercel の Preview 環境で PREVIEW_DB=1)の時だけ
@@ -54,7 +55,9 @@ async function book(customerId: number, date: string, start: string, names: stri
   const startMin = h * 60 + m;
   const endMin = startMin + ms.reduce((a, x) => a + x.durationMin, 0);
   const [r] = await db.insert(reservations).values({ customerId, date, startMin, endMin, status }).returning({ id: reservations.id });
-  await db.insert(reservationMenus).values(ms.map((x) => ({ reservationId: r.id, menuId: x.id, name: x.name, category: x.category, price: x.price, durationMin: x.durationMin })));
+  await db.insert(reservationMenus).values(
+    ms.map((x) => ({ reservationId: r.id, menuId: x.id, name: x.name, category: x.category, price: x.price, durationMin: x.durationMin, processStartMin: x.processStartMin, processMin: x.processMin, steps: stepsOf(x) })),
+  );
   if (status === "done") {
     const total = ms.reduce((a, x) => a + x.price, 0);
     const [s] = await db.insert(sales).values({ reservationId: r.id, customerId, date, paymentMethod: "card", total }).returning({ id: sales.id });

@@ -4,7 +4,7 @@ import { DateNav, dateHref } from "@/components/date-nav";
 import { PlusIcon } from "@/components/icons";
 import { Toolbar } from "@/components/page-header";
 import { Section } from "@/components/ui";
-import { DayTimeline } from "@/components/timeline/day-timeline";
+import { TimelineView } from "@/components/timeline/timeline-view";
 import {
   findFirstVisitCustomerIds,
   getReservationsForDate,
@@ -14,6 +14,7 @@ import {
 } from "@/lib/data/reservations";
 import { listRequested } from "@/lib/data/booking";
 import { listPendingLineDrafts } from "@/lib/data/line-messages";
+import { listStaff } from "@/lib/data/staff";
 import { addDays, formatDateJa, isValidDate, jstDate, minToHm, weekday, weekdayJa } from "@/lib/domain/time";
 import { CHANNEL_LABELS, STATUS_LABELS, statusStyle } from "@/lib/labels";
 import { getBookingSettings, getSettings } from "@/lib/settings";
@@ -37,6 +38,7 @@ export default async function ReservationsPage({ searchParams }: PageProps<"/res
     listPendingLineDrafts(),
     getBookingSettings(),
   ]);
+  const staffList = await listStaff();
   const firstVisit = await findFirstVisitCustomerIds([...new Set(list.map((r) => r.customerId))], date);
   const countByDate = new Map<string, number>();
   for (const r of weekRes) if (r.status !== "no_show") countByDate.set(r.date, (countByDate.get(r.date) ?? 0) + 1);
@@ -129,9 +131,9 @@ export default async function ReservationsPage({ searchParams }: PageProps<"/res
         })}
       </nav>
 
-      <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_380px]">
-        <section className="card">
-          <DayTimeline
+      <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-5 xl:grid-cols-[minmax(0,1fr)_380px]">
+        <section className="card min-w-0">
+          <TimelineView
             date={date}
             items={toTimelineItems(list, firstVisit)}
             openMin={s.openMin}
@@ -141,6 +143,8 @@ export default async function ReservationsPage({ searchParams }: PageProps<"/res
             nextHref={dateHref("/reservations", addDays(date, 1), today)}
             closedDay={s.closedWeekdays.includes(weekday(date))}
             maxParallel={s.maxParallel}
+            staff={staffList}
+            categoryColors={s.categoryColors}
           />
         </section>
 
