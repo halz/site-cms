@@ -11,7 +11,7 @@ import { logAudit } from "@/lib/data/audit";
 import { getCheckin, linkCheckin } from "@/lib/data/checkins";
 import { saveConsent } from "@/lib/data/consents";
 import { parseMenuLines, recalcLines } from "@/lib/domain/checkin";
-import { stepsDuration, stepsOf } from "@/lib/domain/steps";
+import { moveBoundary, type ServiceStep, stepsDuration, stepsOf } from "@/lib/domain/steps";
 import { isSignatureDataUrl } from "@/lib/domain/consent";
 import { isInactiveStatus } from "@/lib/labels";
 import { requireAuth } from "@/lib/auth";
@@ -439,4 +439,52 @@ export async function saveReservationMenus(reservationId: number, _: MenuLinesSt
   await discardPendingReminder(r.id);
   revalidatePath("/", "layout");
   redirect(`/reservations/${r.id}`);
+}
+
+/**
+ * タイムライン上で工程の境界をドラッグしたとき: i 番目の境界(予約全体の工程を通しで数える)を delta 分動かす。
+ * 全体の長さは変えない(終了時刻はそのまま)。手が空く時間が変わって他の予約と手が重なる場合は動かさない
+ */
+export async function moveReservationBoundary(reservationId: number, i: number, delta: number): Promise<{ error?: string }> {
+  await requireAuth();
+  if (!Number.isInteger(i) || !Number.isInteger(delta)) return { error: "形式が正しくありません" };
+  const r = await db.query.reservations.findFirst({ where: eq(reservations.id, reservationId), with: { menus: true } });
+  if (!r) return { error: "予約が見つかりません" };
+  if (r.status === "done" || isInactiveStatus(r.status)) return { error: "この予約の工程は変更できません" };
+  // メニューをまたいで工程を 1 列に並べる(タイムラインの表示順と同じ)
+  const flat: { line: number; step: ServiceStep }[] = [];
+  r.menus.forEach((m, line) => stepsOf(m).forEach((step) => flat.push({ line, step })));
+  if (i < 0 || i >= flat.length - 1) return { error: "工程の境界が見つかりません" };
+  const moved = moveBoundary(
+    flat.map((f) => f.step),
+    i,
+    delta,
+  );
+  const lines = r.menus.map((m, line) => {
+    const steps = moved.filter((_, k) => flat[k].line === line);
+    return { ...m, steps, durationMin: stepsDuration(steps) };
+  });
+  const [{ maxParallel }, visits, blocks] = await Promise.all([getSettings(), getScheduledVisits(r.date), getBlocks(r.date)]);
+  // 動かした結果、新たに他の予約と手が重なるなら拒否(もともと重なっていた予約はそのまま調整できる)
+  const rules = { maxParallel, openMin: 0, closeMin: 24 * 60, blocks, excludeId: r.id };
+  const handsNow = checkSlot({ startMin: r.startMin, endMin: r.endMin, staffId: r.staffId, busy: handsBusy(r.startMin, r.endMin, r.menus) }, visits, rules) === "hands";
+  const handsAfter = checkSlot({ startMin: r.startMin, endMin: r.endMin, staffId: r.staffId, busy: handsBusy(r.startMin, r.endMin, lines) }, visits, rules) === "hands";
+  if (handsAfter && !handsNow) return { error: "他の予約と手が重なるため、この位置には動かせません" };
+  await db.transaction(async (tx) => {
+    for (const l of lines) {
+      await tx.update(reservationMenus).set({ steps: l.steps, durationMin: l.durationMin }).where(eq(reservationMenus.id, l.id));
+    }
+    await logAudit(
+      {
+        actor: "owner",
+        action: "reservation.steps",
+        targetType: "reservation",
+        targetId: r.id,
+        details: { boundary: i, delta, after: lines.map((l) => ({ name: l.name, steps: l.steps })) },
+      },
+      tx,
+    );
+  });
+  revalidatePath("/", "layout");
+  return {};
 }

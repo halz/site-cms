@@ -20,6 +20,7 @@ export const ACTION_LABELS: Record<string, string> = {
   "checkin.undo": "来店を取り消し(予約状態に戻す)",
   "reservation.walk_in": "受付から当日の予約を作成",
   "reservation.menus": "当日のメニューを変更",
+  "reservation.steps": "タイムラインで工程の分数を調整",
 };
 
 /** 操作履歴を 1 件記録する(トランザクション内でも使えるよう exec を受け取る) */

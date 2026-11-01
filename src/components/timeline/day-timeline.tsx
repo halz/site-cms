@@ -16,6 +16,7 @@ import {
   STATUS_LABELS,
   tagStyle,
 } from "@/lib/labels";
+import { useBoundaryDrag } from "./use-boundary-drag";
 
 export type TimelineItem = {
   id: number;
@@ -100,6 +101,8 @@ export function DayTimeline({ date, items, openMin, closeMin, slotStepMin, prevH
   const router = useRouter();
   const [now, setNow] = useState<{ date: string; min: number } | null>(null);
   const touch = useRef<{ x: number; y: number } | null>(null);
+  // 工程の境界を上下にドラッグして調整(離したら保存)
+  const bd = useBoundaryDrag(PX_PER_MIN, "y");
 
   // 現在時刻ライン(1分ごとに更新)。SSR とのずれを避けるためマウント後に計算
   useEffect(() => {
@@ -131,7 +134,9 @@ export function DayTimeline({ date, items, openMin, closeMin, slotStepMin, prevH
   const hours: number[] = [];
   for (let m = start; m <= end; m += 60) hours.push(m);
 
-  const showNow = now && now.date === date && now.min >= start && now.min <= end;
+  // 現在時刻: 今日なら常に出す(営業時間の外なら上下の端に寄せる)
+  const showNow = now && now.date === date;
+  const nowMin = now ? Math.max(start, Math.min(end, now.min)) : start;
 
   const newHref = (min: number) => {
     const snapped = Math.max(openMin, Math.round(min / slotStepMin) * slotStepMin);
@@ -215,6 +220,8 @@ export function DayTimeline({ date, items, openMin, closeMin, slotStepMin, prevH
             const over = r.lanes > maxParallel && peakConcurrency(active, r, r.id) > maxParallel;
             const pendingLook = isPendingLook(r.status);
             const badge = over ? "上限超過" : statusBadge(r.status);
+            const segs = bd.segmentsFor(r.id, r.segments ?? []);
+            const editable = r.status !== "done" && !isInactiveStatus(r.status);
             return (
               <Link
                 key={r.id}
@@ -229,21 +236,33 @@ export function DayTimeline({ date, items, openMin, closeMin, slotStepMin, prevH
                 }}
                 title={`${minToHm(r.startMin)}–${minToHm(r.endMin)} ${r.customerName} 様 ${r.menu}`}
               >
-                {/* 工程: 手が空く区間を斜線で重ねる(文字は上に出す) */}
-                {r.segments?.map(
-                  (s, i) =>
-                    s.free &&
-                    s.endMin > s.startMin && (
-                      <span
-                        key={i}
-                        className="step-free pointer-events-none absolute inset-x-0 flex items-center justify-end pr-1 text-[10px] text-success"
-                        style={{ top: y(s.startMin) - top, height: y(s.endMin) - y(s.startMin) }}
-                        title={`${s.name} ${s.endMin - s.startMin}分（手が空く）`}
-                      >
-                        {y(s.endMin) - y(s.startMin) >= 14 && !narrow && `${s.name} ${s.endMin - s.startMin}分`}
-                      </span>
-                    ),
-                )}
+                {/* 工程: 区間ごとに横線で区切り、名前と分数を右端に。手が空く区間は斜線(文字は上に出す) */}
+                {segs.map((s, i) => {
+                  const sh = y(s.endMin) - y(s.startMin);
+                  return (
+                    <span
+                      key={i}
+                      className={`pointer-events-none absolute inset-x-0 flex items-end justify-end pr-1 pb-0.5 text-[10px] ${s.free ? "step-free text-success" : "opacity-80"} ${i > 0 ? "border-t border-current/30" : ""}`}
+                      style={{ top: y(s.startMin) - top, height: sh }}
+                      title={`${s.name} ${s.endMin - s.startMin}分${s.free ? "（手が空く）" : ""}`}
+                    >
+                      {sh >= 16 && !narrow && `${s.name} ${s.endMin - s.startMin}分`}
+                    </span>
+                  );
+                })}
+                {/* 境界のつまみ(上下にドラッグ。5 分刻み) */}
+                {editable &&
+                  segs.slice(1).map((s, i) => (
+                    <span
+                      key={`h${i}`}
+                      role="slider"
+                      aria-label={`${segs[i].name} と ${s.name} の境界`}
+                      aria-valuenow={s.startMin - r.startMin}
+                      className="absolute inset-x-0 z-10 h-3 -translate-y-1/2 cursor-row-resize touch-none after:absolute after:inset-x-1/2 after:top-1/2 after:h-0.5 after:w-8 after:-translate-x-1/2 after:-translate-y-1/2 after:rounded-full after:bg-current/60"
+                      style={{ top: y(s.startMin) - top }}
+                      {...bd.handle(r.id, segs, i)}
+                    />
+                  ))}
                 {/* ヘッダーは顧客名だけ。状態は来店済・施術中・会計済のときだけ小さく */}
                 {oneLine ? (
                   <div className="relative flex items-center gap-1.5 truncate text-[12px] leading-5">
@@ -272,14 +291,23 @@ export function DayTimeline({ date, items, openMin, closeMin, slotStepMin, prevH
           })}
 
           {showNow && (
-            <div className="pointer-events-none absolute inset-x-0 z-10 flex items-center" style={{ top: y(now.min) }}>
+            <div className="pointer-events-none absolute inset-x-0 z-10 flex items-center" style={{ top: y(nowMin) }}>
               <span className="-ml-1 size-2 rounded-full bg-now ring-2 ring-[var(--card)]" />
               <span className="h-px flex-1 bg-now" />
+              <span className="rounded-md bg-now px-1.5 py-0.5 text-[10px] font-semibold whitespace-nowrap text-white">現在 {minToHm(now.min)}</span>
             </div>
           )}
         </div>
       </div>
-      <TimelineLegend colors={categoryColors} cancelledCount={cancelledCount} />
+      {bd.error && (
+        <p className="mt-2 flex items-center gap-2 rounded-lg border border-danger/40 bg-danger/5 px-3 py-1.5 text-[12px] text-danger">
+          {bd.error}
+          <button type="button" className="ml-auto underline" onClick={bd.clearError}>閉じる</button>
+        </p>
+      )}
+      <TimelineLegend colors={categoryColors} cancelledCount={cancelledCount}>
+        <span>— 工程の境界（ドラッグで分数を調整）</span>
+      </TimelineLegend>
     </div>
   );
 }

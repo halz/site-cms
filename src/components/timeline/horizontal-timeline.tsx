@@ -6,6 +6,7 @@ import { freeRanges, layoutLanes, peakConcurrency } from "@/lib/domain/schedule"
 import { jstDate, jstMinutes, minToHm } from "@/lib/domain/time";
 import { type CategoryColors, DEFAULT_CATEGORY_COLORS, isInactiveStatus } from "@/lib/labels";
 import { blockStyle, isPendingLook, statusBadge, TimelineLegend, type TimelineItem } from "./day-timeline";
+import { useBoundaryDrag } from "./use-boundary-drag";
 
 type Props = {
   date: string;
@@ -61,6 +62,8 @@ export function HorizontalTimeline({ date, items, openMin, closeMin, slotStepMin
   const ppm = spanHours > 0 ? inner / (spanHours * 60) : inner / Math.max(60, end - start);
   const x = (min: number) => (min - start) * ppm;
   const totalWidth = (end - start) * ppm;
+  // 工程の境界をドラッグで調整(離したら保存)
+  const bd = useBoundaryDrag(ppm, "x");
 
   // 行: 2 人以上なら担当ごと(+ 担当未定)、それ以外は 1 行
   const byStaff = staff.length >= 2;
@@ -91,7 +94,9 @@ export function HorizontalTimeline({ date, items, openMin, closeMin, slotStepMin
 
   const ticks: number[] = [];
   for (let m = start; m <= end; m += 30) ticks.push(m);
-  const showNow = now && now.date === date && now.min >= start && now.min <= end;
+  // 現在時刻: 今日なら常に出す(営業時間の外なら端に寄せる)
+  const showNow = now && now.date === date;
+  const nowMin = now ? Math.max(start, Math.min(end, now.min)) : start;
   const newHref = (min: number, staffId: number | null) => {
     const snapped = Math.max(openMin, Math.round(min / slotStepMin) * slotStepMin);
     return `/reservations/new?date=${date}&start=${minToHm(snapped)}${staffId ? `&staff=${staffId}` : ""}`;
@@ -116,7 +121,7 @@ export function HorizontalTimeline({ date, items, openMin, closeMin, slotStepMin
                 </span>
               ))}
               {showNow && (
-                <span className="absolute top-0.5 z-30 -translate-x-1/2 rounded-md bg-now px-1.5 py-0.5 text-[10px] font-semibold whitespace-nowrap text-white" style={{ left: x(now.min) }}>
+                <span className="absolute top-0.5 z-30 -translate-x-1/2 rounded-md bg-now px-1.5 py-0.5 text-[10px] font-semibold whitespace-nowrap text-white" style={{ left: Math.max(28, Math.min(totalWidth - 28, x(nowMin))) }}>
                   現在 {minToHm(now.min)}
                 </span>
               )}
@@ -161,7 +166,8 @@ export function HorizontalTimeline({ date, items, openMin, closeMin, slotStepMin
                   const over = r.lanes > maxParallel && peakConcurrency(active, r, r.id) > maxParallel;
                   const pendingLook = isPendingLook(r.status);
                   const badge = over ? "上限超過" : statusBadge(r.status);
-                  const segs = (r.segments ?? []).filter((s) => s.endMin > s.startMin);
+                  const segs = bd.segmentsFor(r.id, r.segments ?? []);
+                  const editable = r.status !== "done" && !isInactiveStatus(r.status);
                   return (
                     <Link
                       key={r.id}
@@ -184,7 +190,7 @@ export function HorizontalTimeline({ date, items, openMin, closeMin, slotStepMin
                       </div>
                       {/* 工程(縦の境界線で区切る。手が空く工程は斜線) */}
                       {segs.length > 0 && (
-                        <div className="flex h-6 shrink-0 border-t border-current/20 text-[10px] leading-6">
+                        <div className="relative flex h-6 shrink-0 border-t border-current/20 text-[10px] leading-6">
                           {segs.map((s, i) => {
                             const sw = (s.endMin - s.startMin) * ppm;
                             return (
@@ -198,20 +204,39 @@ export function HorizontalTimeline({ date, items, openMin, closeMin, slotStepMin
                               </span>
                             );
                           })}
+                          {/* 境界のつまみ(左右にドラッグ。5 分刻み) */}
+                          {editable &&
+                            segs.slice(1).map((s, i) => (
+                              <span
+                                key={`h${i}`}
+                                role="slider"
+                                aria-label={`${segs[i].name} と ${s.name} の境界`}
+                                aria-valuenow={s.startMin - r.startMin}
+                                className="absolute inset-y-0 z-10 w-3 -translate-x-1/2 cursor-col-resize touch-none after:absolute after:inset-y-1 after:left-1/2 after:w-0.5 after:-translate-x-1/2 after:rounded-full after:bg-current/60"
+                                style={{ left: (s.startMin - r.startMin) * ppm }}
+                                {...bd.handle(r.id, segs, i)}
+                              />
+                            ))}
                         </div>
                       )}
                     </Link>
                   );
                 })}
 
-                {showNow && <div className="pointer-events-none absolute inset-y-0 z-10 w-px bg-now" style={{ left: x(now.min) }} />}
+                {showNow && <div className="pointer-events-none absolute inset-y-0 z-10 w-px bg-now" style={{ left: x(nowMin) }} />}
               </div>
             </div>
           ))}
         </div>
       </div>
+      {bd.error && (
+        <p className="mt-2 flex items-center gap-2 rounded-lg border border-danger/40 bg-danger/5 px-3 py-1.5 text-[12px] text-danger">
+          {bd.error}
+          <button type="button" className="ml-auto underline" onClick={bd.clearError}>閉じる</button>
+        </p>
+      )}
       <TimelineLegend colors={categoryColors} cancelledCount={cancelledCount}>
-        <span>｜ 工程の境界線</span>
+        <span>｜ 工程の境界（ドラッグで分数を調整）</span>
       </TimelineLegend>
     </div>
   );
