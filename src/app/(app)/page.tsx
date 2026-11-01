@@ -2,7 +2,7 @@ import Link from "next/link";
 import { DateNav, dateHref } from "@/components/date-nav";
 import { ArrowRightIcon, CalendarIcon, CheckIcon, ChevronRight, ClockIcon, PlusIcon, WalletIcon, YenIcon } from "@/components/icons";
 import { Section, Stat } from "@/components/ui";
-import { DayTimeline } from "@/components/timeline/day-timeline";
+import { TimelineView } from "@/components/timeline/timeline-view";
 import { getLastVisit } from "@/lib/data/customers";
 import { countPendingByKind, generateMessageTasks, MESSAGE_KIND_LABELS } from "@/lib/data/messages";
 import { listPendingLineDrafts } from "@/lib/data/line-messages";
@@ -89,7 +89,7 @@ export default async function DashboardPage({ searchParams }: PageProps<"/">) {
             予約を追加
           </Link>
         </div>
-        <DayTimeline
+        <TimelineView
           date={date}
           items={items}
           openMin={s.openMin}

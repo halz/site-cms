@@ -4,7 +4,7 @@ import { DateNav, dateHref } from "@/components/date-nav";
 import { PlusIcon } from "@/components/icons";
 import { Toolbar } from "@/components/page-header";
 import { Section } from "@/components/ui";
-import { DayTimeline } from "@/components/timeline/day-timeline";
+import { TimelineView } from "@/components/timeline/timeline-view";
 import {
   findFirstVisitCustomerIds,
   getReservationsForDate,
@@ -133,7 +133,7 @@ export default async function ReservationsPage({ searchParams }: PageProps<"/res
 
       <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_380px]">
         <section className="card">
-          <DayTimeline
+          <TimelineView
             date={date}
             items={toTimelineItems(list, firstVisit)}
             openMin={s.openMin}

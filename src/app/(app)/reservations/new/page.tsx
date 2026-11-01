@@ -38,7 +38,7 @@ export default async function NewReservationPage({ searchParams }: PageProps<"/r
         menus={menus}
         slotStepMin={s.slotStepMin}
         rules={rules}
-        initial={{ date, start, customerId, menuIds: [], channel, checkinId }}
+        initial={{ date, start, customerId, menuIds: [], channel, checkinId, staffId: typeof sp.staff === "string" ? Number(sp.staff) || undefined : undefined }}
         staff={staffList}
       />
     </div>
