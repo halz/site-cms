@@ -19,7 +19,7 @@ import { LineMessageForm } from "./line-message";
 
 export const metadata: Metadata = { title: "顧客カルテ" };
 
-const LINE_KIND_LABELS = { confirmed: "予約確定のお知らせ", declined: "お断りのお知らせ", proposed: "日時提案のお知らせ", task: "連絡", custom: "メッセージ" } as const;
+const LINE_KIND_LABELS = { requested: "予約リクエスト受付のお知らせ", confirmed: "予約確定のお知らせ", declined: "お断りのお知らせ", proposed: "日時提案のお知らせ", task: "連絡", custom: "メッセージ" } as const;
 const fmtSent = (iso: string) =>
   new Intl.DateTimeFormat("ja-JP", { timeZone: "Asia/Tokyo", month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" }).format(
     new Date(iso),
@@ -166,7 +166,7 @@ export default async function CustomerPage({ params }: PageProps<"/customers/[id
           {customer.lineUserId && (
             <Section title="LINE メッセージ">
               <div className="card space-y-3">
-                <LineMessageForm customerId={customer.id} ready={lineReady} chatUrl={chatManagerUrl({ override: b.lineChatUrl, basicId: b.lineBasicId })} lineName={customer.lineName} pushDefault={b.noticeMode === "push"} />
+                <LineMessageForm customerId={customer.id} ready={lineReady} chatUrl={chatManagerUrl({ override: b.lineChatUrl, basicId: b.lineBasicId })} lineName={customer.lineName} chatReply={b.chatReply} />
                 {lineLog.length > 0 && (
                   <ul className="space-y-2 border-t border-border pt-3">
                     {lineLog.map((m) => (

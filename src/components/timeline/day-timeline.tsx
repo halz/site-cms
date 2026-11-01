@@ -129,14 +129,17 @@ export function DayTimeline({ date, items, openMin, closeMin, slotStepMin, prevH
             const narrow = r.lanes > 1;
             // その予約の時間内で、同時進行が上限を超える瞬間があるか
             const over = r.lanes > maxParallel && peakConcurrency(active, r, r.id) > maxParallel;
+            // 承認待ち・日時提案中は未確定: 点線・薄い背景・細い左線で控えめに(クリックで予約詳細)
+            const pendingLook = r.status === "requested" || r.status === "proposed";
             return (
               <Link
                 key={r.id}
                 href={`/reservations/${r.id}`}
-                className={`absolute overflow-hidden rounded-md border border-l-[3px] px-2 ${oneLine ? "py-0" : "py-1"} text-left ${over ? "ring-2 ring-danger" : ""} ${r.status === "requested" || r.status === "proposed" ? "border-dashed" : ""}`}
+                className={`absolute overflow-hidden rounded-md border px-2 ${pendingLook ? "border-l-[2px] border-dashed" : "border-l-[3px]"} ${oneLine ? "py-0" : "py-1"} text-left ${over ? "ring-2 ring-danger" : ""}`}
                 style={{
-                  ...statusStyle(r.status),
-                  borderLeftColor: `var(--tag-${STATUS_TONES[r.status]}-text)`,
+                  // 未確定は淡い黄色〜オレンジの背景 + 点線
+                  ...(pendingLook ? { color: "var(--tag-orange-text)", background: "var(--tag-amber-bg)", borderColor: "var(--tag-orange-border)" } : statusStyle(r.status)),
+                  borderLeftColor: pendingLook ? "var(--tag-orange-text)" : `var(--tag-${STATUS_TONES[r.status]}-text)`,
                   top: top + 1,
                   height: h - 2,
                   left: `calc(${r.lane * width}% + 2px)`,

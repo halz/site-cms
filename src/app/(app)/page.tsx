@@ -6,6 +6,7 @@ import { DayTimeline } from "@/components/timeline/day-timeline";
 import { getLastVisit } from "@/lib/data/customers";
 import { countPendingByKind, generateMessageTasks, MESSAGE_KIND_LABELS } from "@/lib/data/messages";
 import { listPendingLineDrafts } from "@/lib/data/line-messages";
+import { listRequested } from "@/lib/data/booking";
 import { getPromoRules } from "@/lib/data/promotions";
 import { getUnclosedDays } from "@/lib/data/reports";
 import {
@@ -18,7 +19,7 @@ import { applyPromotions } from "@/lib/domain/promotions";
 import { yen } from "@/lib/domain/report";
 import { addDays, formatDateJa, isValidDate, jstDate, jstMinutes, minToHm, weekday } from "@/lib/domain/time";
 import { isInactiveStatus, STATUS_LABELS, statusStyle } from "@/lib/labels";
-import { getSettings } from "@/lib/settings";
+import { getBookingSettings, getSettings } from "@/lib/settings";
 
 export default async function DashboardPage({ searchParams }: PageProps<"/">) {
   const sp = await searchParams;
@@ -29,13 +30,15 @@ export default async function DashboardPage({ searchParams }: PageProps<"/">) {
   // 画面を開いたタイミングでも送信キューを最新化(cron が未設定でも動くように)
   await generateMessageTasks(today);
 
-  const [s, list, pending, unclosed, rules, lineDrafts] = await Promise.all([
+  const [s, list, pending, unclosed, rules, lineDrafts, booking, requests] = await Promise.all([
     getSettings(),
     getReservationsForDate(date),
     countPendingByKind(today),
     getUnclosedDays(today),
     getPromoRules(),
     listPendingLineDrafts(),
+    getBookingSettings(),
+    listRequested(),
   ]);
   const firstVisit = await findFirstVisitCustomerIds([...new Set(list.map((r) => r.customerId))], date);
   const items = toTimelineItems(list, firstVisit);
@@ -59,7 +62,7 @@ export default async function DashboardPage({ searchParams }: PageProps<"/">) {
   const nextLast = next ? await getLastVisit(next.customerId, date) : null;
 
   const todos = [
-    ...(lineDrafts.length ? [{ href: "/reservations#line-drafts", label: "LINE で返信する（予約のお知らせ）", count: lineDrafts.length }] : []),
+    ...(booking.chatReply && lineDrafts.length ? [{ href: "/reservations#line-drafts", label: "LINE で返信する（予約のお知らせ）", count: lineDrafts.length }] : []),
     ...(Object.keys(MESSAGE_KIND_LABELS) as (keyof typeof MESSAGE_KIND_LABELS)[])
       .filter((kind) => pending[kind])
       .map((kind) => [kind, pending[kind]!] as const)
@@ -105,6 +108,41 @@ export default async function DashboardPage({ searchParams }: PageProps<"/">) {
           <Stat label={isToday ? "本日の売上" : "売上"} icon={<YenIcon className="size-3" />} value={yen(salesTotal)} accent />
           <Stat label="見込み（未会計）" icon={<WalletIcon className="size-3" />} value={yen(expected)} />
         </section>
+
+        {/* 承認待ちの予約リクエスト(Web 予約)。承認するまで枠は仮押さえ */}
+        {requests.length > 0 && (
+          <Section
+            title={`予約リクエスト ${requests.length}件`}
+            action={
+              <Link href="/reservations#requests" className="btn-ghost h-7 px-2.5 sm:h-6">
+                一覧
+                <ArrowRightIcon className="size-3" />
+              </Link>
+            }
+          >
+            <ul className="list">
+              {requests.slice(0, 5).map((r) => (
+                <li key={r.id}>
+                  <Link href={`/reservations/${r.id}`} className="flex items-center gap-3 px-4 py-2.5 transition-colors hover:bg-hover">
+                    <span className="w-[88px] shrink-0 text-[13px] font-medium tabular-nums">
+                      {formatDateJa(r.date)} {minToHm(r.startMin)}
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-[14px] leading-tight">{r.customer.name} 様</span>
+                      <span className="mt-0.5 block truncate text-[12px] leading-tight text-subtle">{menuLabel(r.menus)}</span>
+                    </span>
+                    <span className="chip border" style={statusStyle(r.status)}>
+                      {STATUS_LABELS[r.status]}
+                    </span>
+                  </Link>
+                </li>
+              ))}
+              {requests.length > 5 && (
+                <li className="px-4 py-2 text-center text-[12px] text-subtle">ほか {requests.length - 5} 件は一覧で</li>
+              )}
+            </ul>
+          </Section>
+        )}
 
         {/* 次のお客様 */}
         {next && (

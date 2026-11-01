@@ -7,7 +7,7 @@ import { db } from "@/db/client";
 import { scheduleBlocks } from "@/db/schema";
 import { requireAuth } from "@/lib/auth";
 import { fetchBotInfo } from "@/lib/notify/line";
-import { isAllowedChatUrl } from "@/lib/domain/line-chat";
+import { isAllowedChatUrl, isLiffId } from "@/lib/domain/line-chat";
 import { DEFAULT_QUESTIONS, MAX_QUESTIONS, normalizeQuestions, type Question } from "@/lib/domain/booking-form";
 import { addDays, hmToMin, isValidDate } from "@/lib/domain/time";
 import { getBookingSettings, saveBookingSettings } from "@/lib/settings";
@@ -125,7 +125,9 @@ export async function saveNoticeMode(_: BookingFormState, fd: FormData): Promise
   if (basicId && !/^@?[\w.-]{1,40}$/.test(basicId)) return { error: "ベーシック ID は @ から始まる英数字です（例: @abc1234）" };
   const s = await getBookingSettings();
   if (noticeMode === "push" && !s.messagingToken) return { error: "自動送信にはアクセストークンの設定が必要です" };
-  await saveBookingSettings({ ...s, noticeMode, lineChatUrl: url || null, lineBasicId: basicId ? (basicId.startsWith("@") ? basicId : `@${basicId}`) : s.lineBasicId });
+  const requestNotice = fd.get("requestNotice") === "on";
+  if (requestNotice && !s.messagingToken) return { error: "受付のお知らせの Push にはアクセストークンの設定が必要です" };
+  await saveBookingSettings({ ...s, noticeMode, requestNotice, lineChatUrl: url || null, lineBasicId: basicId ? (basicId.startsWith("@") ? basicId : `@${basicId}`) : s.lineBasicId });
   revalidatePath("/settings/booking");
   revalidatePath("/settings/line");
   revalidatePath("/", "layout");
@@ -163,4 +165,28 @@ export async function resetQuestions() {
   await saveBookingSettings({ ...s, questions: DEFAULT_QUESTIONS });
   revalidatePath("/settings/booking", "layout");
   revalidatePath("/book", "layout");
+}
+
+/** LINE の中で予約ページを開く LIFF アプリの ID(LINE ログインチャネルに作る)。空で保存すると解除 */
+export async function saveLiff(_: BookingFormState, fd: FormData): Promise<BookingFormState> {
+  await requireAuth();
+  const liffId = String(fd.get("liffId") ?? "").trim();
+  if (liffId && !isLiffId(liffId)) return { error: "LIFF ID は「数字-英数字」の形式です（例: 1234567890-AbCdEfGh）" };
+  const s = await getBookingSettings();
+  await saveBookingSettings({ ...s, liffId: liffId || null });
+  revalidatePath("/settings/booking");
+  revalidatePath("/settings/line");
+  revalidatePath("/book", "layout");
+  return { ok: liffId ? "保存しました" : "LIFF を解除しました" };
+}
+
+/** チャットで手動返信する機能のオン・オフ。オフにするとお知らせは Push に戻る */
+export async function saveChatModule(_: BookingFormState, fd: FormData): Promise<BookingFormState> {
+  await requireAuth();
+  const chatReply = fd.get("chatReply") === "on";
+  const s = await getBookingSettings();
+  await saveBookingSettings({ ...s, chatReply, noticeMode: chatReply ? s.noticeMode : "push" });
+  revalidatePath("/settings/line");
+  revalidatePath("/", "layout");
+  return { ok: chatReply ? "チャット返信をオンにしました" : "チャット返信をオフにしました（お知らせは Push で送ります）" };
 }

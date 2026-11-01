@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bookingPingText, chatManagerUrl, customerTalkUrl, isAllowedChatUrl } from "../line-chat";
+import { bookingPingText, chatManagerUrl, customerTalkUrl, isAllowedChatUrl, isLiffId, liffUrl, shouldPushRequest } from "../line-chat";
 
 describe("line-chat", () => {
   it("チャット画面の URL は LINE の管理画面ドメインだけ許可", () => {
@@ -18,5 +18,20 @@ describe("line-chat", () => {
     expect(customerTalkUrl("@abc", "予約番号 12")).toBe("https://line.me/R/oaMessage/%40abc/?%E4%BA%88%E7%B4%84%E7%95%AA%E5%8F%B7%2012");
     expect(customerTalkUrl("abc")).toBe("https://line.me/R/ti/p/%40abc");
     expect(bookingPingText(12)).toContain("予約番号 12");
+  });
+
+  it("LIFF の URL と ID の形式", () => {
+    expect(liffUrl("1234567890-AbCdEfGh")).toBe("https://liff.line.me/1234567890-AbCdEfGh");
+    expect(isLiffId("1234567890-AbCdEfGh")).toBe(true);
+    expect(isLiffId("abc")).toBe(false);
+    expect(isLiffId("1234567890-")).toBe(false);
+  });
+  it("受付の Push は、設定オン・トークンあり・LINE 連携済み・LINE 外からの予約のときだけ", () => {
+    const base = { requestNotice: true, hasToken: true, lineLinked: true, viaLiff: false };
+    expect(shouldPushRequest(base)).toBe(true);
+    expect(shouldPushRequest({ ...base, viaLiff: true })).toBe(false);
+    expect(shouldPushRequest({ ...base, requestNotice: false })).toBe(false);
+    expect(shouldPushRequest({ ...base, hasToken: false })).toBe(false);
+    expect(shouldPushRequest({ ...base, lineLinked: false })).toBe(false);
   });
 });

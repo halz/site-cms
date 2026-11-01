@@ -2,6 +2,7 @@ import { connection } from "next/server";
 import { AppHeader } from "@/components/shell/app-header";
 import { CheckinWatcher } from "@/components/shell/checkin-watcher";
 import { CommandMenu } from "@/components/shell/command-menu";
+import { LiveRefresh } from "@/components/shell/live-refresh";
 import type { NotificationItem } from "@/components/shell/notifications";
 import { Sidebar } from "@/components/shell/sidebar";
 import { listCustomersForPicker } from "@/lib/data/customers";
@@ -10,15 +11,16 @@ import { countWaiting, latestCheckinId } from "@/lib/data/checkins";
 import { countLowStock } from "@/lib/data/inventory";
 import { countPendingByKind, MESSAGE_KIND_LABELS } from "@/lib/data/messages";
 import { getUnclosedDays } from "@/lib/data/reports";
+import { listPendingLineDrafts } from "@/lib/data/line-messages";
 import { countAwaitingCheckout, getUpcomingReservations } from "@/lib/data/reservations";
 import { addDays, formatDateJa, jstDate } from "@/lib/domain/time";
-import { getCheckinSettings, getSettings } from "@/lib/settings";
+import { getBookingSettings, getCheckinSettings, getSettings } from "@/lib/settings";
 
 export default async function AppLayout({ children }: LayoutProps<"/">) {
   // DB の最新状態を毎回表示する(ビルド時に静的生成させない)
   await connection();
   const today = jstDate();
-  const [s, pending, awaiting, unclosed, customers, upcoming, lowStock, requested, checkin] = await Promise.all([
+  const [s, pending, awaiting, unclosed, customers, upcoming, lowStock, requested, checkin, booking] = await Promise.all([
     getSettings(),
     countPendingByKind(today),
     countAwaitingCheckout(today),
@@ -28,12 +30,16 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
     countLowStock(),
     countRequested(),
     getCheckinSettings(),
+    getBookingSettings(),
   ]);
+  // LINE のチャット返信がオンのときだけ、返信待ちを数える
+  const lineDrafts = booking.chatReply ? (await listPendingLineDrafts()).length : 0;
   // チェックイン機能は設定で丸ごとオン・オフ(off ならメニュー・バッジ・来店の監視を出さない)
   const [waiting, lastCheckinId] = checkin.enabled ? await Promise.all([countWaiting(today), latestCheckinId()]) : [0, 0];
   const features = { checkin: checkin.enabled };
   const pendingCount = Object.values(pending).reduce((a, n) => a + (n ?? 0), 0);
-  const badges = { messages: pendingCount, checkout: awaiting, lowStock, requests: requested, waiting };
+  // 「予約」のバッジ = 承認待ち + LINE の返信待ち
+  const badges = { messages: pendingCount, checkout: awaiting, lowStock, requests: requested + lineDrafts, waiting };
 
   const notifications: NotificationItem[] = [
     ...(waiting
@@ -50,6 +56,9 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
             count: requested,
           },
         ]
+      : []),
+    ...(lineDrafts
+      ? [{ key: "line-drafts", kind: "request" as const, title: "LINE の返信待ち", detail: "文面は用意済みです。チャットで返信して「返信済み」に", href: "/reservations#line-drafts", count: lineDrafts }]
       : []),
     ...(Object.keys(MESSAGE_KIND_LABELS) as (keyof typeof MESSAGE_KIND_LABELS)[])
       .filter((k) => pending[k])
@@ -100,6 +109,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
         </main>
       </section>
       <CommandMenu customers={customers} reservations={upcoming} features={features} />
+      <LiveRefresh />
       {checkin.enabled && <CheckinWatcher initialId={lastCheckinId} autoOpenKarte={checkin.autoOpenKarte} sound={checkin.sound} />}
     </div>
   );

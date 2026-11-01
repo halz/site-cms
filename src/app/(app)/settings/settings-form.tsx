@@ -18,6 +18,7 @@ const TEMPLATE_LABELS = {
   bookingConfirmed: "Web 予約の確定（LINE で自動送信）",
   bookingDeclined: "Web 予約のお断り（LINE で自動送信。{reason} にお断りの理由）",
   bookingProposed: "Web 予約への日時提案（LINE で自動送信。{origDate}{origTime} が元の希望、{url} がマイページ）",
+  bookingRequested: "Web 予約のリクエスト受付（LINE 連携で「受付のお知らせを Push」をオンにしたとき自動送信）",
 } as const;
 
 export function SettingsForm({ settings }: { settings: ShopSettings }) {

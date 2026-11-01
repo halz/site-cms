@@ -281,6 +281,10 @@
 @utility btn-primary {
   @apply btn bg-primary text-primary-foreground shadow-primary hover:bg-[var(--primary-hover)];
 }
+/* LINE で送るボタン(LINE のブランドカラー) */
+@utility btn-line {
+  @apply btn bg-[#06C755] text-white shadow-primary hover:bg-[#05b34c];
+}
 @utility btn-secondary {
   @apply btn bg-secondary text-foreground shadow-raised hover:bg-muted;
 }

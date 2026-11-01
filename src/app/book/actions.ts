@@ -7,7 +7,7 @@ import { z } from "zod";
 import { db } from "@/db/client";
 import { customers, reservationMenus, reservationPhotos, reservations } from "@/db/schema";
 import { bookingRules, getBlocks, getScheduledVisits, listBookableMenus } from "@/lib/data/booking";
-import { notifyBookingResult } from "@/lib/data/booking-notice";
+import { notifyBookingRequest, notifyBookingResult } from "@/lib/data/booking-notice";
 import { discardPendingReminder } from "@/lib/data/messages";
 import { deleteReservationPhoto, saveReservationPhoto } from "@/lib/data/reservation-photos";
 import { availableStarts, canCancel, needsPhoneConfirm } from "@/lib/domain/booking";
@@ -129,8 +129,11 @@ export async function submitBooking(_: BookState, fd: FormData): Promise<BookSta
     if (!r.ok) photoFailed++;
   }
 
+  // LINE 内(LIFF)からの予約ならマイページでお客様側から一言送る。それ以外は設定に応じて店から受付のお知らせを Push
+  const viaLiff = fd.get("liff") === "1";
+  await notifyBookingRequest(id, { viaLiff });
   revalidatePath("/", "layout");
-  redirect(`/book/mypage?sent=${id}${photoFailed ? `&photoFailed=${photoFailed}` : ""}`);
+  redirect(`/book/mypage?sent=${id}${viaLiff ? "&liff=1" : ""}${photoFailed ? `&photoFailed=${photoFailed}` : ""}`);
 }
 
 export type PhotoState = { error?: string } | null;
