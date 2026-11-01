@@ -65,8 +65,11 @@ export async function notifyBookingResult(reservationId: number, kind: NoticeKin
     const b = await getBookingSettings();
     if (b.noticeMode === "push" && b.messagingToken) {
       await sendLineToCustomer(n.customerId, n.body, { kind, reservationId });
-    } else {
+    } else if (b.chatReply) {
       await recordLineDraft(n.customerId, n.body, { kind, reservationId });
+    } else {
+      // チャット返信がオフでトークンも無い: 送る手段がないので何もしない(設定画面で注意を出している)
+      console.warn("LINE のお知らせを送れません(アクセストークン未設定)", { reservationId, kind });
     }
   } catch (e) {
     console.error("LINE の予約通知に失敗", e);
@@ -80,6 +83,7 @@ export async function notifyBookingResult(reservationId: number, kind: NoticeKin
 export async function notifyBookingRequest(reservationId: number, opts: { viaLiff: boolean }) {
   try {
     const b = await getBookingSettings();
+    if (!b.chatReply) return; // 受付の Push はチャットの会話を始めるためのもの
     const n = await buildBookingNotice(reservationId, "requested");
     if (!n) return;
     if (!shouldPushRequest({ requestNotice: b.requestNotice, hasToken: Boolean(b.messagingToken), lineLinked: n.lineLinked, viaLiff: opts.viaLiff })) return;

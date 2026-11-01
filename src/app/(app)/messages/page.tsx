@@ -96,7 +96,7 @@ export default async function MessagesPage() {
                     mailHref={email.available(t.customer) ? email.link!(t.customer, t.body, subject) : null}
                     canAutoEmail={!!email.autoSend && email.available(t.customer)}
                     canLine={lineReady && !!t.customer.lineUserId}
-                    chatUrl={t.customer.lineUserId ? chatUrl : null}
+                    chatUrl={b.chatReply && t.customer.lineUserId ? chatUrl : null}
                     pushDefault={b.noticeMode === "push"}
                   />
                 );

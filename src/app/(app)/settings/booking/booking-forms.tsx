@@ -10,6 +10,7 @@ import {
   clearLineLogin,
   clearMessagingToken,
   saveBookingRules,
+  saveChatModule,
   saveLiff,
   saveLineLogin,
   saveMessagingToken,
@@ -194,7 +195,7 @@ export function NoticeModeForm({ s, hasToken }: { s: Pick<BookingSettings, "noti
           <span>
             <b>チャットで手動返信</b>（おすすめ）
             <span className="block text-[12px] leading-relaxed text-soft">
-              文面を自動で用意し、予約詳細の「LINE で返信」からコピーして公式アカウントの<b>チャット</b>で送ります。チャットは通数制限の対象外です
+              文面を自動で用意し、予約詳細の「LINE」からコピーして公式アカウントの<b>チャット</b>で送ります。チャットは通数制限の対象外です
             </span>
           </span>
         </label>
@@ -248,6 +249,29 @@ export function LiffForm({ liffId }: { liffId: string | null }) {
         LIFF ID
         <input id="liffId" name="liffId" defaultValue={liffId ?? ""} placeholder="1234567890-AbCdEfGh" className="field mt-0.5 font-mono" />
         <span className="mt-0.5 block text-[11px] text-subtle">LINE Developers の LIFF タブに表示される ID。空にして保存すると解除します</span>
+      </label>
+      <Result state={state} />
+      <div className="flex justify-end">
+        <SubmitButton className="btn-primary px-5">保存</SubmitButton>
+      </div>
+    </KeepForm>
+  );
+}
+
+/** チャットで手動返信する機能(モジュール)のスイッチ */
+export function ChatModuleForm({ enabled }: { enabled: boolean }) {
+  const [state, action] = useActionState<BookingFormState, FormData>(saveChatModule, null);
+  return (
+    <KeepForm action={action} className="space-y-2">
+      <label className="flex items-start gap-2 text-[14px] font-medium">
+        <input type="checkbox" name="chatReply" defaultChecked={enabled} className="mt-0.5 size-4 accent-[var(--accent)]" />
+        <span>
+          公式 LINE のチャットで手動返信する機能を使う
+          <span className="block text-[12px] leading-relaxed font-normal text-soft">
+            オンにすると、予約詳細・顧客詳細・連絡に「文面をコピーしてチャットを開く」「返信済みにする」が出て、お知らせを Push ではなくチャットで返す運用（通数を使わない）を選べます。
+            オフ（既定）では、確定・お断り・日時提案のお知らせは Push で自動送信し、チャット関連のボタンは出ません。
+          </span>
+        </span>
       </label>
       <Result state={state} />
       <div className="flex justify-end">

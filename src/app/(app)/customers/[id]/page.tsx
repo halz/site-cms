@@ -166,7 +166,7 @@ export default async function CustomerPage({ params }: PageProps<"/customers/[id
           {customer.lineUserId && (
             <Section title="LINE メッセージ">
               <div className="card space-y-3">
-                <LineMessageForm customerId={customer.id} ready={lineReady} chatUrl={chatManagerUrl({ override: b.lineChatUrl, basicId: b.lineBasicId })} lineName={customer.lineName} pushDefault={b.noticeMode === "push"} />
+                <LineMessageForm customerId={customer.id} ready={lineReady} chatUrl={chatManagerUrl({ override: b.lineChatUrl, basicId: b.lineBasicId })} lineName={customer.lineName} chatReply={b.chatReply} />
                 {lineLog.length > 0 && (
                   <ul className="space-y-2 border-t border-border pt-3">
                     {lineLog.map((m) => (

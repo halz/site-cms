@@ -79,7 +79,7 @@ export default async function MyPage({ searchParams }: PageProps<"/book/mypage">
       )}
       {/* 公式 LINE のチャットはお客様から先に送ってもらう必要がある。予約番号入りの一言を送ってもらうと、店側が無料で返信できる */}
       {/* 店から受付の Push を送る設定なら会話はすでに始まっているので、このボタンは出さない */}
-      {b.lineBasicId && pendingFirst && !(b.requestNotice && b.messagingToken) && (
+      {b.chatReply && b.lineBasicId && pendingFirst && !(b.requestNotice && b.messagingToken) && (
         <LiffPing
           reservationId={pendingFirst.id}
           autoSend={sp.liff === "1" && pendingFirst.id === sent}

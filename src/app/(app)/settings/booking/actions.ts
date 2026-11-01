@@ -179,3 +179,14 @@ export async function saveLiff(_: BookingFormState, fd: FormData): Promise<Booki
   revalidatePath("/book", "layout");
   return { ok: liffId ? "保存しました" : "LIFF を解除しました" };
 }
+
+/** チャットで手動返信する機能のオン・オフ。オフにするとお知らせは Push に戻る */
+export async function saveChatModule(_: BookingFormState, fd: FormData): Promise<BookingFormState> {
+  await requireAuth();
+  const chatReply = fd.get("chatReply") === "on";
+  const s = await getBookingSettings();
+  await saveBookingSettings({ ...s, chatReply, noticeMode: chatReply ? s.noticeMode : "push" });
+  revalidatePath("/settings/line");
+  revalidatePath("/", "layout");
+  return { ok: chatReply ? "チャット返信をオンにしました" : "チャット返信をオフにしました（お知らせは Push で送ります）" };
+}

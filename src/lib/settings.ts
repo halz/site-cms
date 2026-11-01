@@ -108,7 +108,9 @@ export type BookingSettings = {
   messagingToken: string | null;
   lineBasicId: string | null; // 公式アカウントのベーシック ID(@xxxx)。トークン保存時に取得
   lineBotName: string | null; // 公式アカウント名
-  // お知らせの送り方。manual = 文面を作って管理画面の「チャット」で返信(通数を使わない) / push = Messaging API で自動送信
+  // 公式 LINE の「チャット」で手動返信する機能を使う(文面コピー → チャットを開く → 返信済みにする、など)。既定はオフ
+  chatReply: boolean;
+  // お知らせの送り方。push = Messaging API で自動送信(既定) / manual = 文面を作って管理画面の「チャット」で返信(chatReply がオンのときだけ)
   noticeMode: "manual" | "push";
   lineChatUrl: string | null; // 管理画面のチャット画面 URL(自動で開けないときにオーナーが上書き)
   // 予約リクエスト時に受付のお知らせを Push する(チャットの会話を店側から始める。1 件 1 通)。LINE 内(LIFF)からの予約ではお客様側から送るので使わない
@@ -133,7 +135,8 @@ export const DEFAULT_BOOKING: BookingSettings = {
   messagingToken: null,
   lineBasicId: null,
   lineBotName: null,
-  noticeMode: "manual",
+  chatReply: false,
+  noticeMode: "push",
   lineChatUrl: null,
   requestNotice: false,
   liffId: null,
@@ -145,7 +148,10 @@ const BOOKING_KEY = "booking";
 export async function getBookingSettings(): Promise<BookingSettings> {
   const row = await db.query.settings.findFirst({ where: eq(settings.key, BOOKING_KEY) });
   const saved = (row?.value ?? {}) as Partial<BookingSettings>;
-  return { ...DEFAULT_BOOKING, ...saved, questions: saved.questions ? normalizeQuestions(saved.questions) : DEFAULT_QUESTIONS };
+  const merged = { ...DEFAULT_BOOKING, ...saved, questions: saved.questions ? normalizeQuestions(saved.questions) : DEFAULT_QUESTIONS };
+  // チャット返信の機能がオフなら、お知らせは必ず Push(以前 manual で保存していても)
+  if (!merged.chatReply) merged.noticeMode = "push";
+  return merged;
 }
 
 export async function saveBookingSettings(value: BookingSettings): Promise<void> {

@@ -49,7 +49,7 @@ export default async function ReservationPage({ params }: PageProps<"/reservatio
   const chatUrl = chatManagerUrl({ override: b.lineChatUrl, basicId: b.lineBasicId });
   // 承認・お断りのボタンで、押した瞬間にコピーしてチャットを開くための文面(手動返信のときだけ)
   const decideChat =
-    r.customer.lineUserId && b.noticeMode !== "push" && (r.status === "requested" || r.status === "proposed")
+    r.customer.lineUserId && b.chatReply && b.noticeMode !== "push" && (r.status === "requested" || r.status === "proposed")
       ? {
           url: chatUrl,
           confirmedText: (await buildBookingNotice(r.id, "confirmed"))?.body ?? "",
@@ -185,29 +185,28 @@ export default async function ReservationPage({ params }: PageProps<"/reservatio
             </div>
           </PanelSection>
 
-          {/* LINE の返信はモバイルでも上に出す(状態操作の直後)。返信待ちがあるときは開いた状態 */}
+          {/* LINE: 状態操作の直後に常に表示(アコーディオンにしない)。右上に最新のお知らせの状態 */}
           {r.customer.lineUserId && (
-            <PanelSection>
-              <details open={Boolean(lineDraft)} className="group">
-                <summary className="flex cursor-pointer list-none items-center gap-2 text-[13px] font-medium">
-                  <span>LINE で返信</span>
-                  {lineDraft && <span className="chip border text-warning">返信待ち</span>}
-                  <span className="ml-auto text-[12px] text-subtle group-open:hidden">開く</span>
-                  <span className="ml-auto hidden text-[12px] text-subtle group-open:inline">閉じる</span>
-                </summary>
-                <div className="mt-3">
-                  <LineReplyPanel
-                    reservationId={r.id}
-                    customerName={r.customer.name}
-                    lineName={r.customer.lineName}
-                    draft={lineDraft}
-                    chatUrl={chatUrl}
-                    botName={b.lineBotName}
-                    canPush={Boolean(b.messagingToken)}
-                    pushDefault={b.noticeMode === "push"}
-                  />
-                </div>
-              </details>
+            <PanelSection
+              title="LINE"
+              action={
+                lineNotice && (
+                  <span className={`chip border ${lineNotice.status === "draft" ? "text-warning" : lineNotice.status === "failed" ? "text-danger" : "text-success"}`}>
+                    {lineNotice.status === "draft" ? "返信待ち" : lineNotice.status === "failed" ? "送信失敗" : lineNotice.status === "sent" ? "Push 送信済" : "チャット返信済"}
+                  </span>
+                )
+              }
+            >
+              <LineReplyPanel
+                reservationId={r.id}
+                customerName={r.customer.name}
+                lineName={r.customer.lineName}
+                draft={lineDraft}
+                chatUrl={chatUrl}
+                botName={b.lineBotName}
+                canPush={Boolean(b.messagingToken)}
+                chatReply={b.chatReply}
+              />
             </PanelSection>
           )}
 
@@ -259,7 +258,7 @@ export default async function ReservationPage({ params }: PageProps<"/reservatio
                   const what = { requested: "受付", declined: "お断り", confirmed: "確定", proposed: "日時提案", task: "連絡", custom: "メッセージ" }[lineNotice.kind];
                   if (lineNotice.status === "sent") return <span className="text-success">{what}のお知らせを Push で送りました</span>;
                   if (lineNotice.status === "manual") return <span className="text-success">{what}のお知らせをチャットで返信しました</span>;
-                  if (lineNotice.status === "draft") return <span className="text-warning">{what}のお知らせが返信待ちです（上の「LINE で返信」）</span>;
+                  if (lineNotice.status === "draft") return <span className="text-warning">{what}のお知らせが返信待ちです（上の「LINE」）</span>;
                   return <span className="text-danger">送れませんでした（{lineNotice.error}）</span>;
                 })()}
               </InfoRow>

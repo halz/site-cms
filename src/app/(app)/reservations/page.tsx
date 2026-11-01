@@ -16,7 +16,7 @@ import { listRequested } from "@/lib/data/booking";
 import { listPendingLineDrafts } from "@/lib/data/line-messages";
 import { addDays, formatDateJa, isValidDate, jstDate, minToHm, weekday, weekdayJa } from "@/lib/domain/time";
 import { CHANNEL_LABELS, STATUS_LABELS, statusStyle } from "@/lib/labels";
-import { getSettings } from "@/lib/settings";
+import { getBookingSettings, getSettings } from "@/lib/settings";
 
 export const metadata: Metadata = { title: "予約" };
 
@@ -29,12 +29,13 @@ export default async function ReservationsPage({ searchParams }: PageProps<"/res
   const weekStart = addDays(date, -((weekday(date) + 6) % 7));
   const weekDays = Array.from({ length: 7 }, (_, i) => addDays(weekStart, i));
 
-  const [s, list, weekRes, requests, lineDrafts] = await Promise.all([
+  const [s, list, weekRes, requests, lineDrafts, booking] = await Promise.all([
     getSettings(),
     getReservationsForDate(date),
     getReservationsInRange(weekStart, addDays(weekStart, 6)),
     listRequested(),
     listPendingLineDrafts(),
+    getBookingSettings(),
   ]);
   const firstVisit = await findFirstVisitCustomerIds([...new Set(list.map((r) => r.customerId))], date);
   const countByDate = new Map<string, number>();
@@ -77,7 +78,7 @@ export default async function ReservationsPage({ searchParams }: PageProps<"/res
         </section>
       )}
 
-      {lineDrafts.length > 0 && (
+      {booking.chatReply && lineDrafts.length > 0 && (
         <section id="line-drafts" className="mb-5 scroll-mt-20">
           <h2 className="section-title">LINE の返信待ち {lineDrafts.length}件</h2>
           <ul className="list">
