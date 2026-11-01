@@ -6,6 +6,7 @@ import { getPromoRules } from "@/lib/data/promotions";
 import { getAllMenus } from "@/lib/data/menus";
 import { getReservation } from "@/lib/data/reservations";
 import { minToHm } from "@/lib/domain/time";
+import { listStaff } from "@/lib/data/staff";
 import { getSettings } from "@/lib/settings";
 import { ReservationForm } from "../../reservation-form";
 
@@ -15,11 +16,12 @@ export default async function EditReservationPage({ params }: PageProps<"/reserv
   const { id } = await params;
   const r = await getReservation(Number(id));
   if (!r) notFound();
-  const [customers, allMenus, s, rules] = await Promise.all([
+  const [customers, allMenus, s, rules, staffList] = await Promise.all([
     listCustomersForPicker(),
     getAllMenus(),
     getSettings(),
     getPromoRules(),
+    listStaff(),
   ]);
   // 休止中のメニューでも、この予約で選択済みのものは表示する
   const selectedIds = new Set(r.menus.map((m) => m.menuId));
@@ -43,7 +45,9 @@ export default async function EditReservationPage({ params }: PageProps<"/reserv
           channel: r.channel,
           note: r.note,
           customLines: r.menus.filter((m) => m.menuId == null).map((m) => ({ name: m.name, price: m.price, durationMin: m.durationMin })),
+          staffId: r.staffId,
         }}
+        staff={staffList}
       />
     </div>
   );

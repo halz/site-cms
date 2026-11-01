@@ -5,7 +5,9 @@ import { KeepForm } from "@/components/keep-form";
 import { FormError } from "@/components/page-header";
 import { SubmitButton } from "@/components/submit-button";
 import { TrashIcon } from "@/components/icons";
+import { StepsEditor } from "@/components/steps/steps-editor";
 import { MAX_MENU_LINES, recalcLines, type MenuLine } from "@/lib/domain/checkin";
+import { type ServiceStep, stepsDuration, stepsOf } from "@/lib/domain/steps";
 import { yen } from "@/lib/domain/report";
 import { minToHm } from "@/lib/domain/time";
 import { MENU_CATEGORY_LABELS } from "@/lib/labels";
@@ -28,7 +30,13 @@ export function MenuEditor({
   menus: MenuOption[];
 }) {
   const [state, action] = useActionState<MenuLinesState, FormData>(saveReservationMenus.bind(null, reservationId), null);
-  const [lines, setLines] = useState<Line[]>(() => initial.map((l, i) => ({ ...l, key: i + 1 })));
+  // 各行に工程を持たせる(無ければメニューの放置時間から組み立て)。分数は工程の合計
+  const [lines, setLines] = useState<Line[]>(() => initial.map((l, i) => ({ ...l, steps: stepsOf(l), key: i + 1 })));
+  const [openSteps, setOpenSteps] = useState<number | null>(null);
+  const setSteps = (key: number, steps: ServiceStep[]) => {
+    setManualDuration(null);
+    setLines((xs) => xs.map((l) => (l.key === key ? { ...l, steps, durationMin: stepsDuration(steps) } : l)));
+  };
   const [manualDuration, setManualDuration] = useState<number | null>(() => {
     const auto = recalcLines(initial).durationMin;
     return auto === currentDuration ? null : currentDuration;
@@ -47,7 +55,7 @@ export function MenuEditor({
   const add = (l: MenuLine) => {
     if (lines.length >= MAX_MENU_LINES) return;
     setManualDuration(null);
-    setLines((xs) => [...xs, { ...l, key: nextKey() }]);
+    setLines((xs) => [...xs, { ...l, steps: stepsOf(l), key: nextKey() }]);
   };
   const remove = (key: number) => {
     setManualDuration(null);
@@ -61,7 +69,7 @@ export function MenuEditor({
     add({ menuId: null, name, category: "other", price, durationMin, processStartMin: null, processMin: null });
     setCustom({ name: "", price: "", durationMin: "" });
   };
-  const payload = lines.map((l) => ({ menuId: l.menuId, name: l.name, category: l.category, price: l.price, durationMin: l.durationMin, processStartMin: l.processStartMin, processMin: l.processMin }));
+  const payload = lines.map((l) => ({ menuId: l.menuId, name: l.name, category: l.category, price: l.price, durationMin: l.durationMin, processStartMin: l.processStartMin, processMin: l.processMin, steps: l.steps ?? null }));
 
   return (
     <KeepForm action={action} className="space-y-5">
@@ -74,17 +82,28 @@ export function MenuEditor({
         ) : (
           <ul className="divide-y divide-border rounded-lg border border-border">
             {lines.map((l) => (
-              <li key={l.key} className="flex items-center gap-3 px-3 py-2.5 text-[14px]">
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate">{l.name}</span>
-                  <span className="text-[12px] text-subtle">
-                    {l.menuId == null ? "当日のカスタム" : (MENU_CATEGORY_LABELS[l.category] ?? l.category)} ・ {l.durationMin}分
+              <li key={l.key} className="px-3 py-2.5 text-[14px]">
+                <div className="flex items-center gap-3">
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate">{l.name}</span>
+                    <span className="text-[12px] text-subtle">
+                      {l.menuId == null ? "当日のカスタム" : (MENU_CATEGORY_LABELS[l.category] ?? l.category)} ・ {l.durationMin}分 ・{" "}
+                      {(l.steps ?? []).map((s) => `${s.name}${s.durationMin}`).join(" → ")}
+                    </span>
                   </span>
-                </span>
-                <span className="tabular-nums">{yen(l.price)}</span>
-                <button type="button" className="btn-icon-ghost" aria-label={`${l.name} を外す`} onClick={() => remove(l.key)}>
-                  <TrashIcon />
-                </button>
+                  <span className="tabular-nums">{yen(l.price)}</span>
+                  <button type="button" className="btn-ghost h-8 px-2 text-[12px]" onClick={() => setOpenSteps(openSteps === l.key ? null : l.key)}>
+                    {openSteps === l.key ? "工程を閉じる" : "工程を調整"}
+                  </button>
+                  <button type="button" className="btn-icon-ghost" aria-label={`${l.name} を外す`} onClick={() => remove(l.key)}>
+                    <TrashIcon />
+                  </button>
+                </div>
+                {openSteps === l.key && (
+                  <div className="mt-2 rounded-lg border border-dashed border-border p-2.5">
+                    <StepsEditor steps={l.steps ?? []} onChange={(st) => setSteps(l.key, st)} compact />
+                  </div>
+                )}
               </li>
             ))}
           </ul>

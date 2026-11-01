@@ -8,6 +8,7 @@ import { countPendingByKind, generateMessageTasks, MESSAGE_KIND_LABELS } from "@
 import { listPendingLineDrafts } from "@/lib/data/line-messages";
 import { listRequested } from "@/lib/data/booking";
 import { getPromoRules } from "@/lib/data/promotions";
+import { listStaff } from "@/lib/data/staff";
 import { getUnclosedDays } from "@/lib/data/reports";
 import {
   findFirstVisitCustomerIds,
@@ -40,6 +41,7 @@ export default async function DashboardPage({ searchParams }: PageProps<"/">) {
     getBookingSettings(),
     listRequested(),
   ]);
+  const staffList = await listStaff();
   const firstVisit = await findFirstVisitCustomerIds([...new Set(list.map((r) => r.customerId))], date);
   const items = toTimelineItems(list, firstVisit);
 
@@ -97,6 +99,7 @@ export default async function DashboardPage({ searchParams }: PageProps<"/">) {
           nextHref={dateHref("/", addDays(date, 1), today)}
           closedDay={s.closedWeekdays.includes(weekday(date))}
           maxParallel={s.maxParallel}
+          staff={staffList}
         />
       </section>
 

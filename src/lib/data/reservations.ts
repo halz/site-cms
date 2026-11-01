@@ -2,12 +2,13 @@ import "server-only";
 import { and, asc, eq, gte, inArray, lt, notInArray, or } from "drizzle-orm";
 import { db } from "@/db/client";
 import { reservations } from "@/db/schema";
+import { reservationSegments } from "@/lib/domain/steps";
 
 export async function getReservationsForDate(date: string) {
   return db.query.reservations.findMany({
     where: eq(reservations.date, date),
     orderBy: [asc(reservations.startMin)],
-    with: { customer: true, menus: true, sale: true },
+    with: { customer: true, menus: true, sale: true, staff: true },
   });
 }
 export type DayReservation = Awaited<ReturnType<typeof getReservationsForDate>>[number];
@@ -22,7 +23,7 @@ export async function getReservationsInRange(from: string, to: string) {
 export async function getReservation(id: number) {
   return db.query.reservations.findFirst({
     where: eq(reservations.id, id),
-    with: { customer: true, menus: true, karte: true, sale: { with: { items: true } }, photos: { columns: { id: true } } },
+    with: { customer: true, menus: true, karte: true, sale: { with: { items: true } }, photos: { columns: { id: true } }, staff: true },
   });
 }
 
@@ -61,6 +62,10 @@ export function toTimelineItems(list: DayReservation[], firstVisit: Set<number>)
     menu: menuLabel(r.menus),
     note: r.note,
     firstVisit: firstVisit.has(r.customerId),
+    staffId: r.staffId,
+    staffName: r.staff?.name ?? null,
+    // 工程(手が空く時間を斜線で見せる)
+    segments: reservationSegments(r.menus, r.startMin, r.endMin).map((s) => ({ name: s.name, startMin: s.startMin, endMin: s.endMin, free: s.free })),
   }));
 }
 

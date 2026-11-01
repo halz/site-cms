@@ -13,6 +13,7 @@ import { deleteReservationPhoto, saveReservationPhoto } from "@/lib/data/reserva
 import { availableStarts, canCancel, needsPhoneConfirm } from "@/lib/domain/booking";
 import { parseAnswers } from "@/lib/domain/booking-form";
 import { MAX_PHOTOS_AT_BOOKING } from "@/lib/domain/reservation-photo";
+import { stepsOf } from "@/lib/domain/steps";
 import { isValidDate, jstDate, jstMinutes } from "@/lib/domain/time";
 import { clearMemberCookie, getMember } from "@/lib/member";
 import { getBookingSettings, getSettings } from "@/lib/settings";
@@ -107,6 +108,7 @@ export async function submitBooking(_: BookState, fd: FormData): Promise<BookSta
           durationMin: m.durationMin,
           processStartMin: m.processStartMin,
           processMin: m.processMin,
+          steps: stepsOf(m),
         })),
       );
       // お客様が入れた本名・連絡先で顧客情報を更新(LINE の表示名で仮登録されているため)

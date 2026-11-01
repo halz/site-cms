@@ -281,6 +281,11 @@
 @utility btn-primary {
   @apply btn bg-primary text-primary-foreground shadow-primary hover:bg-[var(--primary-hover)];
 }
+/* 手が空く工程(放置など)の斜線 */
+@utility step-free {
+  background-color: var(--tag-green-bg);
+  background-image: repeating-linear-gradient(135deg, transparent 0 6px, var(--tag-green-border) 6px 8px);
+}
 /* LINE で送るボタン(LINE のブランドカラー) */
 @utility btn-line {
   @apply btn bg-[#06C755] text-white shadow-primary hover:bg-[#05b34c];

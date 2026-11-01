@@ -30,7 +30,7 @@ export async function getScheduledVisitsByDate(from: string, to: string, exec: E
   const sortOf = new Map(allMenus.map((m) => [m.id, m.sortOrder]));
   const out = new Map<string, ScheduledVisit[]>();
   for (const r of list) {
-    const v = { id: r.id, startMin: r.startMin, endMin: r.endMin, busy: handsBusy(r.startMin, r.endMin, orderSteps(r.menus, sortOf) as MenuStep[]) };
+    const v = { id: r.id, startMin: r.startMin, endMin: r.endMin, staffId: r.staffId, busy: handsBusy(r.startMin, r.endMin, orderSteps(r.menus, sortOf) as MenuStep[]) };
     out.set(r.date, [...(out.get(r.date) ?? []), v]);
   }
   return out;

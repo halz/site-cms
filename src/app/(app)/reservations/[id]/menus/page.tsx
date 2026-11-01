@@ -23,8 +23,8 @@ export default async function ReservationMenusPage({ params }: PageProps<"/reser
         reservationId={r.id}
         startMin={r.startMin}
         currentDuration={r.endMin - r.startMin}
-        initial={r.menus.map((m) => ({ menuId: m.menuId, name: m.name, category: m.category, price: m.price, durationMin: m.durationMin, processStartMin: m.processStartMin, processMin: m.processMin }))}
-        menus={menus.map((m) => ({ id: m.id, name: m.name, category: m.category, price: m.price, durationMin: m.durationMin, processStartMin: m.processStartMin, processMin: m.processMin }))}
+        initial={r.menus.map((m) => ({ menuId: m.menuId, name: m.name, category: m.category, price: m.price, durationMin: m.durationMin, processStartMin: m.processStartMin, processMin: m.processMin, steps: m.steps }))}
+        menus={menus.map((m) => ({ id: m.id, name: m.name, category: m.category, price: m.price, durationMin: m.durationMin, processStartMin: m.processStartMin, processMin: m.processMin, steps: m.steps }))}
       />
     </div>
   );

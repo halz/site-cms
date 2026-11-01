@@ -17,6 +17,10 @@ export type TimelineItem = {
   menu: string;
   note?: string | null;
   firstVisit?: boolean;
+  staffId?: number | null;
+  staffName?: string | null;
+  /** 工程(手が空く区間は斜線で表示) */
+  segments?: { name: string; startMin: number; endMin: number; free: boolean }[];
 };
 
 type Props = {
@@ -31,12 +35,14 @@ type Props = {
   closedDay?: boolean;
   /** 同時施術の上限。超えた予約は赤枠で警告 */
   maxParallel?: number;
+  /** 2 人以上いるときは担当ごとの列に分ける */
+  staff?: { id: number; name: string }[];
 };
 
 const PX_PER_MIN = 1.15;
 const MIN_GAP_TO_SHOW = 30;
 
-export function DayTimeline({ date, items, openMin, closeMin, slotStepMin, prevHref, nextHref, closedDay, maxParallel = 2 }: Props) {
+export function DayTimeline({ date, items, openMin, closeMin, slotStepMin, prevHref, nextHref, closedDay, maxParallel = 2, staff = [] }: Props) {
   const router = useRouter();
   const [now, setNow] = useState<{ date: string; min: number } | null>(null);
   const touch = useRef<{ x: number; y: number } | null>(null);
@@ -57,7 +63,16 @@ export function DayTimeline({ date, items, openMin, closeMin, slotStepMin, prevH
   const height = (end - start) * PX_PER_MIN;
   const y = (min: number) => (min - start) * PX_PER_MIN;
 
-  const laid = layoutLanes(active);
+  // 担当ごとの列(2 人以上のとき)。各列の中で重なった予約をさらに細い列に分ける。担当未定は「未定」列
+  const byStaff = staff.length >= 2;
+  const columns = byStaff
+    ? [...staff.map((s) => ({ id: s.id as number | null, name: s.name })), ...(active.some((i) => i.staffId == null || !staff.some((s) => s.id === i.staffId)) ? [{ id: null, name: "担当未定" }] : [])]
+    : [{ id: null, name: "" }];
+  const laid = columns.flatMap((col, ci) => {
+    const mine = byStaff ? active.filter((i) => (col.id == null ? i.staffId == null || !staff.some((s) => s.id === i.staffId) : i.staffId === col.id)) : active;
+    return layoutLanes(mine).map((r) => ({ ...r, col: ci }));
+  });
+  const colWidth = 100 / columns.length;
   const gaps = closedDay ? [] : freeRanges(active, openMin, closeMin).filter((g) => g.endMin - g.startMin >= MIN_GAP_TO_SHOW);
   const hours: number[] = [];
   for (let m = start; m <= end; m += 60) hours.push(m);
@@ -88,6 +103,16 @@ export function DayTimeline({ date, items, openMin, closeMin, slotStepMin, prevH
       {closedDay && (
         <p className="mb-3 rounded-lg border border-border bg-hover px-3 py-2 text-center text-[12px] text-subtle">定休日です</p>
       )}
+      {/* 担当ごとの列の見出し(2 人以上のとき) */}
+      {byStaff && (
+        <div className="mb-1 flex pl-11">
+          {columns.map((c, i) => (
+            <span key={i} className="truncate px-1 text-center text-[12px] font-medium text-soft" style={{ width: `${colWidth}%` }}>
+              {c.name}
+            </span>
+          ))}
+        </div>
+      )}
       <div className="relative flex" style={{ height }}>
         {/* 時刻の目盛り */}
         <div className="relative w-11 shrink-0">
@@ -102,6 +127,11 @@ export function DayTimeline({ date, items, openMin, closeMin, slotStepMin, prevH
           {hours.map((m) => (
             <div key={m} className="absolute inset-x-0 border-t border-line" style={{ top: y(m) }} />
           ))}
+          {/* 担当ごとの列の区切り(見出しは上の行) */}
+          {byStaff &&
+            columns.map((c, i) => (
+              <div key={`col-${i}`} className="pointer-events-none absolute inset-y-0 border-l border-dashed border-line first:border-l-0" style={{ left: `${i * colWidth}%`, width: `${colWidth}%` }} />
+            ))}
           {/* 営業時間外を薄く */}
           <div className="absolute inset-x-0 bg-hover" style={{ top: 0, height: y(openMin) }} />
           <div className="absolute inset-x-0 bottom-0 bg-hover" style={{ top: y(closeMin) }} />
@@ -122,7 +152,7 @@ export function DayTimeline({ date, items, openMin, closeMin, slotStepMin, prevH
           {laid.map((r) => {
             const top = y(r.startMin);
             const h = Math.max(y(r.endMin) - top, 26);
-            const width = 100 / r.lanes;
+            const width = colWidth / r.lanes;
             const compact = h < 48;
             const oneLine = h < 40;
             // 横に並んで幅が狭いときは、状態ラベルやメニュー名を省いて名前を優先する(上限超過は赤枠で分かる)
@@ -142,19 +172,34 @@ export function DayTimeline({ date, items, openMin, closeMin, slotStepMin, prevH
                   borderLeftColor: pendingLook ? "var(--tag-orange-text)" : `var(--tag-${STATUS_TONES[r.status]}-text)`,
                   top: top + 1,
                   height: h - 2,
-                  left: `calc(${r.lane * width}% + 2px)`,
+                  left: `calc(${r.col * colWidth + r.lane * width}% + 2px)`,
                   width: `calc(${width}% - 4px)`,
                 }}
               >
+                {/* 工程: 手が空く区間を斜線で重ねる(文字は上に出す) */}
+                {r.segments?.map(
+                  (s, i) =>
+                    s.free &&
+                    s.endMin > s.startMin && (
+                      <span
+                        key={i}
+                        className="step-free pointer-events-none absolute inset-x-0 flex items-center justify-end pr-1 text-[10px] text-success"
+                        style={{ top: y(s.startMin) - top, height: y(s.endMin) - y(s.startMin) }}
+                        title={`${s.name} ${s.endMin - s.startMin}分（手が空く）`}
+                      >
+                        {y(s.endMin) - y(s.startMin) >= 14 && !narrow && `${s.name} ${s.endMin - s.startMin}分`}
+                      </span>
+                    ),
+                )}
                 {oneLine ? (
-                  <div className="flex items-center gap-1.5 truncate text-[11px] leading-5">
+                  <div className="relative flex items-center gap-1.5 truncate text-[11px] leading-5">
                     <span className="font-semibold tabular-nums">{minToHm(r.startMin)}</span>
                     <span className="truncate font-semibold text-foreground">{r.customerName} 様</span>
                     {!narrow && <span className="truncate text-muted-foreground">{r.menu}</span>}
                     {over && !narrow && <span className="ml-auto shrink-0 font-semibold text-danger">上限超過</span>}
                   </div>
                 ) : (
-                  <>
+                  <div className="relative">
                     <div className="flex items-center gap-1 text-[11px] font-semibold tabular-nums">
                       <span>
                         {minToHm(r.startMin)}–{minToHm(r.endMin)}
@@ -167,7 +212,7 @@ export function DayTimeline({ date, items, openMin, closeMin, slotStepMin, prevH
                       {r.customerName} 様{r.firstVisit && <span className="ml-1 text-[10px] text-accent">新規</span>}
                     </div>
                     {!compact && <div className="truncate text-xs text-muted-foreground">{r.menu}</div>}
-                  </>
+                  </div>
                 )}
               </Link>
             );
@@ -181,7 +226,18 @@ export function DayTimeline({ date, items, openMin, closeMin, slotStepMin, prevH
           )}
         </div>
       </div>
-      {cancelledCount > 0 && <p className="mt-2 text-right text-xs text-muted-foreground">キャンセル・無断 {cancelledCount}件（予約一覧で確認）</p>}
+      <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-subtle">
+        <span className="inline-flex items-center gap-1">
+          <span className="inline-block h-3 w-5 rounded-sm border border-border bg-accent-soft" /> 施術中（手がふさがる）
+        </span>
+        <span className="inline-flex items-center gap-1">
+          <span className="step-free inline-block h-3 w-5 rounded-sm border border-border" /> 放置など手が空く（別のお客様を入れられる）
+        </span>
+        <span className="inline-flex items-center gap-1">
+          <span className="inline-block h-3 w-5 rounded-sm border border-dashed border-border" /> 空き・承認待ち
+        </span>
+        {cancelledCount > 0 && <span className="ml-auto">キャンセル・無断 {cancelledCount}件（予約一覧で確認）</span>}
+      </div>
     </div>
   );
 }

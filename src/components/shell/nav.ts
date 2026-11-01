@@ -65,6 +65,7 @@ export const NAV: NavGroup[] = [
     items: [
       { href: "/settings", label: "店舗・営業時間", Icon: GearIcon, exact: true },
       { href: "/settings/menus", label: "メニュー・料金", Icon: ScissorsIcon },
+      { href: "/settings/staff", label: "スタッフ", Icon: UsersIcon },
       { href: "/promotions", label: "プロモーション", Icon: TagIcon },
       { href: "/settings/booking", label: "Web 予約", Icon: CalendarIcon },
       { href: "/settings/line", label: "LINE 連携", Icon: ChatIcon },

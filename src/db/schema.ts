@@ -32,6 +32,20 @@ export const customers = sqliteTable(
   (t) => [index("customers_phone_idx").on(t.phone), uniqueIndex("customers_line_user_uq").on(t.lineUserId)],
 );
 
+/** 施術の 1 工程。free = 放置などスタッフの手が空く(別のお客様を入れられる) */
+export type ServiceStep = { name: string; durationMin: number; free: boolean };
+
+// スタッフ(施術者)。0〜1 人なら従来どおり 1 レーン、2 人以上でタイムラインが担当ごとのレーンになる
+export const staff = sqliteTable("staff", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  name: text("name").notNull(),
+  role: text("role"), // スタイリスト / アシスタント など(任意)
+  color: text("color"), // レーンの色(任意。タグ色の名前)
+  active: integer("active", { mode: "boolean" }).notNull().default(true),
+  sortOrder: integer("sort_order").notNull().default(0),
+  createdAt: createdAt(),
+});
+
 export const menus = sqliteTable("menus", {
   id: integer("id").primaryKey({ autoIncrement: true }),
   name: text("name").notNull(),
@@ -39,9 +53,11 @@ export const menus = sqliteTable("menus", {
   price: integer("price").notNull(),
   durationMin: integer("duration_min").notNull(),
   cycleDays: integer("cycle_days"), // 再来店目安(日)
-  // 放置時間: 開始から processStartMin 分後から processMin 分間は手が空き、別のお客様の施術を入れられる
+  // 放置時間(旧形式): 開始から processStartMin 分後から processMin 分間は手が空く。steps があればそちらを使う
   processStartMin: integer("process_start_min"),
   processMin: integer("process_min"),
+  // 施術の工程(名前・分数・手が空くか)。予約時にコピーされ、予約ごとに分数を変えられる
+  steps: text("steps", { mode: "json" }).$type<ServiceStep[]>(),
   bookable: integer("bookable", { mode: "boolean" }).notNull().default(true), // Web 予約に出す
   description: text("description"), // Web 予約での説明
   active: integer("active", { mode: "boolean" }).notNull().default(true),
@@ -75,6 +91,7 @@ export const reservations = sqliteTable(
     request: text("request", { mode: "json" }).$type<BookingAnswers>(), // Web 予約のアンケート回答
     statusNote: text("status_note"), // お断り・キャンセルの理由、日時提案のひとこと(お客様にも表示)
     proposedFrom: text("proposed_from", { mode: "json" }).$type<{ date: string; startMin: number; endMin: number }>(), // 日時提案前のお客様の希望
+    staffId: integer("staff_id").references(() => staff.id, { onDelete: "set null" }), // 担当(スタッフ登録があるとき)
     checkedInAt: text("checked_in_at"), // チェックイン(来店)した日時(ISO)
     checkinMethod: text("checkin_method", { enum: CHECKIN_METHODS }), // self = お客様のスマホから / staff = スタッフが手動
     createdAt: createdAt(),
@@ -95,6 +112,7 @@ export const reservationMenus = sqliteTable("reservation_menus", {
   durationMin: integer("duration_min").notNull(),
   processStartMin: integer("process_start_min"),
   processMin: integer("process_min"),
+  steps: text("steps", { mode: "json" }).$type<ServiceStep[]>(), // 予約時点の工程(予約ごとに分数を変えられる)
 });
 
 /** Web 予約フォームの回答 */
@@ -502,6 +520,7 @@ export const customersRelations = relations(customers, ({ many }) => ({
 
 export const reservationsRelations = relations(reservations, ({ one, many }) => ({
   customer: one(customers, { fields: [reservations.customerId], references: [customers.id] }),
+  staff: one(staff, { fields: [reservations.staffId], references: [staff.id] }),
   menus: many(reservationMenus),
   karte: one(kartes, { fields: [reservations.id], references: [kartes.reservationId] }),
   sale: one(sales, { fields: [reservations.id], references: [sales.reservationId] }),

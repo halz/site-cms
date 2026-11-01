@@ -11,6 +11,7 @@ import { logAudit } from "@/lib/data/audit";
 import { getCheckin, linkCheckin } from "@/lib/data/checkins";
 import { saveConsent } from "@/lib/data/consents";
 import { parseMenuLines, recalcLines } from "@/lib/domain/checkin";
+import { stepsDuration, stepsOf } from "@/lib/domain/steps";
 import { isSignatureDataUrl } from "@/lib/domain/consent";
 import { isInactiveStatus } from "@/lib/labels";
 import { requireAuth } from "@/lib/auth";
@@ -39,6 +40,7 @@ const ReservationInput = z.object({
   note: z.string().trim().optional(),
   allowOverlap: z.literal("on").optional(),
   checkinId: z.coerce.number().int().positive().optional(), // 受付待ちから当日予約を作るとき
+  staffId: z.coerce.number().int().positive().optional(), // 担当(スタッフ登録があるとき)
 });
 
 function emptyToUndefined(fd: FormData) {
@@ -91,7 +93,7 @@ async function upsertReservation(fd: FormData): Promise<{ id: number } | NonNull
   if (!input.allowOverlap) {
     // 手が埋まる時間の重なり(放置時間は除く)と、同時 maxParallel 名までの席数を確認する
     const [{ maxParallel }, visits, blocks] = await Promise.all([getSettings(), getScheduledVisits(input.date), getBlocks(input.date)]);
-    const candidate = { startMin, endMin, busy: handsBusy(startMin, endMin, [...selected, ...customLines]) };
+    const candidate = { startMin, endMin, staffId: input.staffId ?? null, busy: handsBusy(startMin, endMin, [...selected, ...customLines]) };
     const reason = checkSlot(candidate, visits, { maxParallel, openMin: 0, closeMin: 24 * 60, blocks, excludeId: input.id });
     if (reason) {
       const times = findConflicts(visits, candidate, input.id)
@@ -125,6 +127,7 @@ async function upsertReservation(fd: FormData): Promise<{ id: number } | NonNull
       endMin,
       channel: input.channel,
       note: input.note ?? null,
+      staffId: input.staffId ?? null,
     };
     let reservationId = input.id;
     if (reservationId) {
@@ -151,6 +154,7 @@ async function upsertReservation(fd: FormData): Promise<{ id: number } | NonNull
         durationMin: m.durationMin,
         processStartMin: m.processStartMin,
         processMin: m.processMin,
+        steps: stepsOf(m),
       })),
     );
     return reservationId;
@@ -386,13 +390,10 @@ export async function saveReservationMenus(reservationId: number, _: MenuLinesSt
   for (const l of lines) {
     const m = l.menuId != null ? master.get(l.menuId) : undefined;
     if (l.menuId != null && !m) return { error: "存在しないメニューが含まれています" };
-    if (m) {
-      l.category = m.category;
-      if (l.processStartMin == null && l.processMin == null) {
-        l.processStartMin = m.processStartMin;
-        l.processMin = m.processMin;
-      }
-    }
+    if (m) l.category = m.category;
+    // 工程: 画面で編集した値があればそれ、無ければ(マスターから追加した行)メニューの工程をコピー
+    if (!l.steps?.length) l.steps = m ? stepsOf(m) : stepsOf({ durationMin: l.durationMin });
+    l.durationMin = stepsDuration(l.steps);
   }
   const manual = Number(fd.get("durationMin"));
   const durationMin = Number.isInteger(manual) && manual >= 5 ? manual : recalcLines(lines).durationMin;
@@ -402,7 +403,7 @@ export async function saveReservationMenus(reservationId: number, _: MenuLinesSt
 
   if (fd.get("allowOverlap") !== "on") {
     const [{ maxParallel }, visits, blocks] = await Promise.all([getSettings(), getScheduledVisits(r.date), getBlocks(r.date)]);
-    const candidate = { startMin: r.startMin, endMin, busy: handsBusy(r.startMin, endMin, lines) };
+    const candidate = { startMin: r.startMin, endMin, staffId: r.staffId, busy: handsBusy(r.startMin, endMin, lines) };
     const reason = checkSlot(candidate, visits, { maxParallel, openMin: 0, closeMin: 24 * 60, blocks, excludeId: r.id });
     if (reason) {
       const times = findConflicts(visits, candidate, r.id)
