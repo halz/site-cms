@@ -111,12 +111,18 @@ export function BookingForm({
           <Field label="ご要望・ご相談" hint="なりたいイメージ、前回からの変更点、気になることなど">
             <textarea name="request" rows={4} maxLength={1000} className="field" placeholder="例: 前髪は眉上で、全体は軽くしたいです" />
           </Field>
-          {photosEnabled && (
-            <Field label={`参考画像（任意・${MAX_PHOTOS_AT_BOOKING} 枚まで）`} hint="なりたいイメージの写真など。送信後もマイページから追加できます">
-              <PhotoInput max={MAX_PHOTOS_AT_BOOKING} />
-            </Field>
-          )}
         </section>
+
+        {/* 参考画像: 事前アンケートの次のカード。アルバムから添付、またはその場でカメラ撮影(3 枚まで) */}
+        {photosEnabled && (
+          <section className="card space-y-3">
+            <h2 className="text-[15px] font-medium">
+              参考画像 <span className="text-[12px] font-normal text-subtle">任意・{MAX_PHOTOS_AT_BOOKING} 枚まで</span>
+            </h2>
+            <p className="text-[13px] leading-relaxed text-soft">なりたいイメージの写真や、今の髪の状態を添付してください。写真を選ぶか、その場でカメラで撮れます。送信後もマイページから追加できます。</p>
+            <PhotoInput max={MAX_PHOTOS_AT_BOOKING} />
+          </section>
+        )}
 
         <section className="card space-y-3">
           <h2 className="text-[15px] font-medium">注意事項</h2>
