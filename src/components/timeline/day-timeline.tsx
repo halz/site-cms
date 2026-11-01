@@ -135,10 +135,11 @@ export function DayTimeline({ date, items, openMin, closeMin, slotStepMin, prevH
               <Link
                 key={r.id}
                 href={`/reservations/${r.id}`}
-                className={`absolute overflow-hidden rounded-md border px-2 ${pendingLook ? "border-l-[2px] border-dashed bg-card/60 opacity-80 hover:opacity-100" : "border-l-[3px]"} ${oneLine ? "py-0" : "py-1"} text-left ${over ? "ring-2 ring-danger" : ""}`}
+                className={`absolute overflow-hidden rounded-md border px-2 ${pendingLook ? "border-l-[2px] border-dashed" : "border-l-[3px]"} ${oneLine ? "py-0" : "py-1"} text-left ${over ? "ring-2 ring-danger" : ""}`}
                 style={{
-                  ...(pendingLook ? { color: `var(--tag-${STATUS_TONES[r.status]}-text)`, borderColor: `var(--tag-${STATUS_TONES[r.status]}-border)` } : statusStyle(r.status)),
-                  borderLeftColor: `var(--tag-${STATUS_TONES[r.status]}-text)`,
+                  // 未確定は淡い黄色〜オレンジの背景 + 点線
+                  ...(pendingLook ? { color: "var(--tag-orange-text)", background: "var(--tag-amber-bg)", borderColor: "var(--tag-orange-border)" } : statusStyle(r.status)),
+                  borderLeftColor: pendingLook ? "var(--tag-orange-text)" : `var(--tag-${STATUS_TONES[r.status]}-text)`,
                   top: top + 1,
                   height: h - 2,
                   left: `calc(${r.lane * width}% + 2px)`,
@@ -148,7 +149,7 @@ export function DayTimeline({ date, items, openMin, closeMin, slotStepMin, prevH
                 {oneLine ? (
                   <div className="flex items-center gap-1.5 truncate text-[11px] leading-5">
                     <span className="font-semibold tabular-nums">{minToHm(r.startMin)}</span>
-                    <span className={`truncate font-semibold ${pendingLook ? "text-soft" : "text-foreground"}`}>{r.customerName} 様</span>
+                    <span className="truncate font-semibold text-foreground">{r.customerName} 様</span>
                     {!narrow && <span className="truncate text-muted-foreground">{r.menu}</span>}
                     {over && !narrow && <span className="ml-auto shrink-0 font-semibold text-danger">上限超過</span>}
                   </div>
@@ -162,7 +163,7 @@ export function DayTimeline({ date, items, openMin, closeMin, slotStepMin, prevH
                         <span className={`ml-auto shrink-0 ${over ? "text-danger" : "opacity-80"}`}>{over ? "上限超過" : STATUS_LABELS[r.status]}</span>
                       )}
                     </div>
-                    <div className={`truncate text-sm font-semibold ${pendingLook ? "text-soft" : "text-foreground"} ${compact ? "-mt-0.5" : ""}`}>
+                    <div className={`truncate text-sm font-semibold text-foreground ${compact ? "-mt-0.5" : ""}`}>
                       {r.customerName} 様{r.firstVisit && <span className="ml-1 text-[10px] text-accent">新規</span>}
                     </div>
                     {!compact && <div className="truncate text-xs text-muted-foreground">{r.menu}</div>}
