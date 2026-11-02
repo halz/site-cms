@@ -13,7 +13,7 @@ import { saveConsent } from "@/lib/data/consents";
 import { parseMenuLines, recalcLines } from "@/lib/domain/checkin";
 import { lineSteps, moveBoundary, type ServiceStep, stepsDuration, stepsOf } from "@/lib/domain/steps";
 import { isSignatureDataUrl } from "@/lib/domain/consent";
-import { isInactiveStatus, isTagTone } from "@/lib/labels";
+import { isInactiveStatus, normalizeColor } from "@/lib/labels";
 import { requireAuth } from "@/lib/auth";
 import { discardPendingReminder } from "@/lib/data/messages";
 import { bookingRules, getBlocks, getScheduledVisits, orderSteps } from "@/lib/data/booking";
@@ -496,10 +496,11 @@ export async function moveReservationBoundary(reservationId: number, i: number, 
 /** タイムラインでの色をこの予約だけ変える(null でカテゴリ色に戻す) */
 export async function setReservationColor(id: number, color: string | null): Promise<{ error?: string }> {
   await requireAuth();
-  if (color != null && !isTagTone(color)) return { error: "色が正しくありません" };
+  const hex = color == null ? null : normalizeColor(color);
+  if (color != null && !hex) return { error: "色が正しくありません" };
   const r = await db.query.reservations.findFirst({ where: eq(reservations.id, id), columns: { id: true } });
   if (!r) return { error: "予約が見つかりません" };
-  await db.update(reservations).set({ color }).where(eq(reservations.id, id));
+  await db.update(reservations).set({ color: hex }).where(eq(reservations.id, id));
   revalidatePath("/", "layout");
   return {};
 }

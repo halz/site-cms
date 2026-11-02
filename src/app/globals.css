@@ -286,6 +286,17 @@
   background-color: var(--tag-green-bg);
   background-image: repeating-linear-gradient(135deg, transparent 0 6px, var(--tag-green-border) 6px 8px);
 }
+/* 任意の色(--c)から、淡い背景・枠・読める文字色を作る(タイムラインの予約ブロック。カテゴリ色・予約ごとの色) */
+.tint {
+  color: color-mix(in srgb, var(--c) 72%, black);
+  background-color: color-mix(in srgb, var(--c) 16%, var(--card));
+  border-color: color-mix(in srgb, var(--c) 45%, var(--card));
+}
+:root[data-theme="dark"] .tint {
+  color: color-mix(in srgb, var(--c) 70%, white);
+  background-color: color-mix(in srgb, var(--c) 26%, var(--card));
+  border-color: color-mix(in srgb, var(--c) 50%, var(--card));
+}
 /* LINE で送るボタン(LINE のブランドカラー) */
 @utility btn-line {
   @apply btn bg-[#06C755] text-white shadow-primary hover:bg-[#05b34c];

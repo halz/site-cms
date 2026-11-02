@@ -61,36 +61,47 @@ export const MENU_CATEGORY_LABELS: Record<string, string> = {
 export const MENU_CATEGORIES = ["cut", "color", "perm", "treatment", "other"] as const;
 export type MenuCategory = (typeof MENU_CATEGORIES)[number];
 
-/** 設定で選べるカテゴリ色(タイムラインの予約ブロックの色) */
-export const CATEGORY_TONE_OPTIONS: { tone: TagTone; label: string }[] = [
-  { tone: "blue", label: "青" },
-  { tone: "purple", label: "紫" },
-  { tone: "teal", label: "青緑" },
-  { tone: "green", label: "緑" },
-  { tone: "yellow", label: "黄" },
-  { tone: "orange", label: "オレンジ" },
-  { tone: "red", label: "赤" },
-  { tone: "neutral", label: "グレー" },
-];
-export const TAG_TONES = CATEGORY_TONE_OPTIONS.map((o) => o.tone);
-export const isTagTone = (v: unknown): v is TagTone => typeof v === "string" && (TAG_TONES as string[]).includes(v);
+/** 以前のプリセット名(青・紫…)を色コードに読み替える(古い設定値・予約の色) */
+const LEGACY_TONE_HEX: Record<string, string> = {
+  blue: "#3b6fe0",
+  purple: "#7c5cd6",
+  teal: "#1f9e8c",
+  green: "#2f9e5b",
+  yellow: "#d4b106",
+  orange: "#e8832a",
+  red: "#d9484f",
+  amber: "#d89b22",
+  neutral: "#8a8f98",
+};
 
-export type CategoryColors = Record<MenuCategory, TagTone>;
+/** 色コード(#rrggbb)に正規化する。プリセット名も受け付ける。それ以外は null */
+export function normalizeColor(v: unknown): string | null {
+  if (typeof v !== "string") return null;
+  const s = v.trim().toLowerCase();
+  if (/^#[0-9a-f]{6}$/.test(s)) return s;
+  if (/^#[0-9a-f]{3}$/.test(s)) return `#${s[1]}${s[1]}${s[2]}${s[2]}${s[3]}${s[3]}`;
+  return LEGACY_TONE_HEX[s] ?? null;
+}
+
+export type CategoryColors = Record<MenuCategory, string>;
 export const DEFAULT_CATEGORY_COLORS: CategoryColors = {
-  cut: "blue",
-  color: "purple",
-  perm: "teal",
-  treatment: "green",
-  other: "neutral",
+  cut: LEGACY_TONE_HEX.blue,
+  color: LEGACY_TONE_HEX.purple,
+  perm: LEGACY_TONE_HEX.teal,
+  treatment: LEGACY_TONE_HEX.green,
+  other: LEGACY_TONE_HEX.neutral,
 };
 export function normalizeCategoryColors(v: unknown): CategoryColors {
   const src = (v && typeof v === "object" ? v : {}) as Record<string, unknown>;
   const out = { ...DEFAULT_CATEGORY_COLORS };
-  for (const c of MENU_CATEGORIES) if (isTagTone(src[c])) out[c] = src[c];
+  for (const c of MENU_CATEGORIES) {
+    const hex = normalizeColor(src[c]);
+    if (hex) out[c] = hex;
+  }
   return out;
 }
 /** 予約ブロックの色: 先頭メニューのカテゴリの色(カテゴリ不明はその他の色) */
-export function categoryTone(category: string | null | undefined, colors: CategoryColors): TagTone {
+export function categoryColor(category: string | null | undefined, colors: CategoryColors): string {
   return (MENU_CATEGORIES as readonly string[]).includes(category ?? "") ? colors[category as MenuCategory] : colors.other;
 }
 

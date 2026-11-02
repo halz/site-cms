@@ -168,13 +168,14 @@ export function HorizontalTimeline({ date, items, openMin, closeMin, slotStepMin
                   const badge = over ? "上限超過" : statusBadge(r.status);
                   const segs = bd.segmentsFor(r.id, r.segments ?? []);
                   const editable = r.status !== "done" && !isInactiveStatus(r.status);
+                  const look = blockStyle(r, categoryColors);
                   return (
                     <Link
                       key={r.id}
                       href={`/reservations/${r.id}`}
-                      className={`absolute flex flex-col overflow-hidden rounded-lg border border-l-4 ${pendingLook ? "border-dashed" : ""} ${r.status === "done" ? "opacity-70" : ""} ${over ? "ring-2 ring-danger" : ""}`}
+                      className={`absolute flex flex-col overflow-hidden rounded-lg border border-l-4 ${look.className} ${pendingLook ? "border-dashed" : ""} ${r.status === "done" ? "opacity-70" : ""} ${over ? "ring-2 ring-danger" : ""}`}
                       style={{
-                        ...blockStyle(r, categoryColors),
+                        ...look.style,
                         left: left + 1,
                         width: w - 2,
                         top: ROW_PAD + r.lane * LANE_H + 1,
