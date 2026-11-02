@@ -24,6 +24,7 @@ import {
   getBookingSettings,
   getCheckinSettings,
   getConsentSettings,
+  getSettings,
 } from "@/lib/settings";
 import { CHECKIN_METHOD_LABELS } from "@/lib/domain/checkin";
 import { staffCheckInReservation } from "../../reception/actions";
@@ -37,13 +38,14 @@ import { PAYMENT_LABELS, yen } from "@/lib/domain/report";
 import { describeAnswers } from "@/lib/domain/booking-form";
 import { reservationSegments } from "@/lib/domain/steps";
 import { formatDateJa, jstDate, minToHm } from "@/lib/domain/time";
-import { CHANNEL_LABELS, STATUS_LABELS, statusStyle } from "@/lib/labels";
+import { categoryTone, CHANNEL_LABELS, STATUS_LABELS, statusStyle } from "@/lib/labels";
 import { voidCheckout } from "../../checkout/actions";
 import {
   declineRequest,
   deleteReservation,
   setReservationStatus,
 } from "../actions";
+import { ColorPicker } from "./color-picker";
 import { DecideButtons } from "./decide-buttons";
 import { KarteForm } from "./karte-form";
 import { LineReplyPanel } from "./line-reply";
@@ -57,7 +59,7 @@ export default async function ReservationPage({
   const { id } = await params;
   const r = await getReservation(Number(id));
   if (!r) notFound();
-  const [last, lineNotice, b, consentSettings, consent, checkin] =
+  const [last, lineNotice, b, consentSettings, consent, checkin, shop] =
     await Promise.all([
       getLastVisit(r.customerId, r.date),
       lastLineForReservation(r.id),
@@ -65,6 +67,7 @@ export default async function ReservationPage({
       getConsentSettings(),
       listConsentsForReservation(r.id),
       getCheckinSettings(),
+      getSettings(),
     ]);
   const consentRequired = requiredConsentTypes(r.menus, consentSettings.types);
   const consentMissing = missingConsentTypes(
@@ -359,6 +362,9 @@ export default async function ReservationPage({
               </span>
             </InfoRow>
             {r.staff && <InfoRow label="担当">{r.staff.name}</InfoRow>}
+            <InfoRow label="色">
+              <ColorPicker reservationId={r.id} color={r.color} categoryTone={categoryTone(r.menus[0]?.category, shop.categoryColors)} />
+            </InfoRow>
             {r.customer.phone && (
               <InfoRow label="電話">
                 <a
