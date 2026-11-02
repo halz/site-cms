@@ -9,7 +9,7 @@ import { requireAuth } from "@/lib/auth";
 import { normalizeSteps, type ServiceStep, stepsDuration } from "@/lib/domain/steps";
 import { hmToMin } from "@/lib/domain/time";
 import { getSettings, saveSettings, type ShopSettings } from "@/lib/settings";
-import { isTagTone, MENU_CATEGORIES, normalizeCategoryColors } from "@/lib/labels";
+import { MENU_CATEGORIES, normalizeCategoryColors, normalizeColor } from "@/lib/labels";
 
 export type SettingsState = { error?: string; ok?: boolean } | null;
 
@@ -62,9 +62,9 @@ export async function saveCategoryColors(_: SettingsState, fd: FormData): Promis
   const current = await getSettings();
   const colors = { ...current.categoryColors };
   for (const c of MENU_CATEGORIES) {
-    const v = fd.get(`color_${c}`);
-    if (!isTagTone(v)) return { error: "色を選んでください" };
-    colors[c] = v;
+    const hex = normalizeColor(fd.get(`color_${c}`));
+    if (!hex) return { error: "色を選んでください" };
+    colors[c] = hex;
   }
   await saveSettings({ ...current, categoryColors: normalizeCategoryColors(colors) });
   revalidatePath("/", "layout");

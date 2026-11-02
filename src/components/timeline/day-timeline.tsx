@@ -8,14 +8,13 @@ import { freeRanges, layoutLanes, peakConcurrency } from "@/lib/domain/schedule"
 import { jstDate, jstMinutes, minToHm } from "@/lib/domain/time";
 import {
   type CategoryColors,
-  categoryTone,
+  categoryColor,
   DEFAULT_CATEGORY_COLORS,
   isInactiveStatus,
-  isTagTone,
   MENU_CATEGORIES,
   MENU_CATEGORY_LABELS,
+  normalizeColor,
   STATUS_LABELS,
-  tagStyle,
 } from "@/lib/labels";
 import { useBoundaryDrag } from "./use-boundary-drag";
 
@@ -62,13 +61,16 @@ const MIN_GAP_TO_SHOW = 30;
 /** 承認待ち・日時提案中は未確定: 点線 + 淡い黄色〜オレンジで控えめに */
 export const isPendingLook = (s: ReservationStatus) => s === "requested" || s === "proposed";
 
-/** 予約ブロックの色。未確定は淡いオレンジ、それ以外は先頭メニューのカテゴリ色。左の太線で色を強調 */
-export function blockStyle(item: Pick<TimelineItem, "status" | "category" | "color">, colors: CategoryColors): React.CSSProperties {
+/**
+ * 予約ブロックの色。未確定は淡いオレンジ、それ以外は予約ごとの色(あれば) > 先頭メニューのカテゴリ色。
+ * 任意の色コードから .tint(globals.css)が淡い背景・枠・文字色を作る。左の太線はその色そのもの
+ */
+export function blockStyle(item: Pick<TimelineItem, "status" | "category" | "color">, colors: CategoryColors): { className: string; style: React.CSSProperties } {
   if (isPendingLook(item.status)) {
-    return { color: "var(--tag-orange-text)", background: "var(--tag-amber-bg)", borderColor: "var(--tag-orange-border)", borderLeftColor: "var(--tag-orange-text)" };
+    return { className: "", style: { color: "var(--tag-orange-text)", background: "var(--tag-amber-bg)", borderColor: "var(--tag-orange-border)", borderLeftColor: "var(--tag-orange-text)" } };
   }
-  const tone = isTagTone(item.color) ? item.color : categoryTone(item.category, colors);
-  return { ...tagStyle(tone), borderLeftColor: `var(--tag-${tone}-text)` };
+  const hex = normalizeColor(item.color) ?? categoryColor(item.category, colors);
+  return { className: "tint", style: { ["--c" as string]: hex, borderLeftColor: hex } };
 }
 
 /** ヘッダーに出す状態。通常の「予約」は出さず、来店済・施術中・会計済だけ小さく示す */
@@ -82,7 +84,7 @@ export function TimelineLegend({ colors, cancelledCount, children }: { colors: C
     <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-subtle">
       {MENU_CATEGORIES.map((c) => (
         <span key={c} className="inline-flex items-center gap-1">
-          <span className="inline-block h-3 w-5 rounded-sm border border-l-[3px]" style={blockStyle({ status: "booked", category: c }, colors)} /> {MENU_CATEGORY_LABELS[c]}
+          <span className={`inline-block h-3 w-5 rounded-sm border border-l-[3px] ${blockStyle({ status: "booked", category: c }, colors).className}`} style={blockStyle({ status: "booked", category: c }, colors).style} /> {MENU_CATEGORY_LABELS[c]}
         </span>
       ))}
       <span className="inline-flex items-center gap-1">
@@ -225,13 +227,14 @@ export function DayTimeline({ date, items, openMin, closeMin, slotStepMin, prevH
             const badge = over ? "上限超過" : statusBadge(r.status);
             const segs = bd.segmentsFor(r.id, r.segments ?? []);
             const editable = r.status !== "done" && !isInactiveStatus(r.status);
+            const look = blockStyle(r, categoryColors);
             return (
               <Link
                 key={r.id}
                 href={`/reservations/${r.id}`}
-                className={`absolute overflow-hidden rounded-md border border-l-[3px] px-2 ${pendingLook ? "border-dashed" : ""} ${r.status === "done" ? "opacity-70" : ""} ${oneLine ? "py-0" : "py-1"} text-left ${over ? "ring-2 ring-danger" : ""}`}
+                className={`absolute overflow-hidden rounded-md border border-l-[3px] px-2 ${look.className} ${pendingLook ? "border-dashed" : ""} ${r.status === "done" ? "opacity-70" : ""} ${oneLine ? "py-0" : "py-1"} text-left ${over ? "ring-2 ring-danger" : ""}`}
                 style={{
-                  ...blockStyle(r, categoryColors),
+                  ...look.style,
                   top: top + 1,
                   height: h - 2,
                   left: `calc(${r.col * colWidth + r.lane * width}% + 2px)`,

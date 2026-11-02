@@ -38,7 +38,7 @@ import { PAYMENT_LABELS, yen } from "@/lib/domain/report";
 import { describeAnswers } from "@/lib/domain/booking-form";
 import { reservationSegments } from "@/lib/domain/steps";
 import { formatDateJa, jstDate, minToHm } from "@/lib/domain/time";
-import { categoryTone, CHANNEL_LABELS, STATUS_LABELS, statusStyle } from "@/lib/labels";
+import { categoryColor, CHANNEL_LABELS, STATUS_LABELS, statusStyle } from "@/lib/labels";
 import { voidCheckout } from "../../checkout/actions";
 import {
   declineRequest,
@@ -363,7 +363,7 @@ export default async function ReservationPage({
             </InfoRow>
             {r.staff && <InfoRow label="担当">{r.staff.name}</InfoRow>}
             <InfoRow label="色">
-              <ColorPicker reservationId={r.id} color={r.color} categoryTone={categoryTone(r.menus[0]?.category, shop.categoryColors)} />
+              <ColorPicker reservationId={r.id} color={r.color} categoryColor={categoryColor(r.menus[0]?.category, shop.categoryColors)} />
             </InfoRow>
             {r.customer.phone && (
               <InfoRow label="電話">
