@@ -92,6 +92,7 @@ export const reservations = sqliteTable(
     statusNote: text("status_note"), // お断り・キャンセルの理由、日時提案のひとこと(お客様にも表示)
     proposedFrom: text("proposed_from", { mode: "json" }).$type<{ date: string; startMin: number; endMin: number }>(), // 日時提案前のお客様の希望
     staffId: integer("staff_id").references(() => staff.id, { onDelete: "set null" }), // 担当(スタッフ登録があるとき)
+    color: text("color"), // タイムラインの色をこの予約だけ変える(タグ色の名前)。null = 先頭メニューのカテゴリ色
     checkedInAt: text("checked_in_at"), // チェックイン(来店)した日時(ISO)
     checkinMethod: text("checkin_method", { enum: CHECKIN_METHODS }), // self = お客様のスマホから / staff = スタッフが手動
     createdAt: createdAt(),

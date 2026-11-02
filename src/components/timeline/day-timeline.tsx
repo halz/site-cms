@@ -11,6 +11,7 @@ import {
   categoryTone,
   DEFAULT_CATEGORY_COLORS,
   isInactiveStatus,
+  isTagTone,
   MENU_CATEGORIES,
   MENU_CATEGORY_LABELS,
   STATUS_LABELS,
@@ -27,6 +28,8 @@ export type TimelineItem = {
   menu: string;
   /** 先頭メニューのカテゴリ(ブロックの色に使う) */
   category?: string | null;
+  /** この予約だけの色(設定済みならカテゴリ色より優先) */
+  color?: string | null;
   note?: string | null;
   firstVisit?: boolean;
   staffId?: number | null;
@@ -60,11 +63,11 @@ const MIN_GAP_TO_SHOW = 30;
 export const isPendingLook = (s: ReservationStatus) => s === "requested" || s === "proposed";
 
 /** 予約ブロックの色。未確定は淡いオレンジ、それ以外は先頭メニューのカテゴリ色。左の太線で色を強調 */
-export function blockStyle(item: Pick<TimelineItem, "status" | "category">, colors: CategoryColors): React.CSSProperties {
+export function blockStyle(item: Pick<TimelineItem, "status" | "category" | "color">, colors: CategoryColors): React.CSSProperties {
   if (isPendingLook(item.status)) {
     return { color: "var(--tag-orange-text)", background: "var(--tag-amber-bg)", borderColor: "var(--tag-orange-border)", borderLeftColor: "var(--tag-orange-text)" };
   }
-  const tone = categoryTone(item.category, colors);
+  const tone = isTagTone(item.color) ? item.color : categoryTone(item.category, colors);
   return { ...tagStyle(tone), borderLeftColor: `var(--tag-${tone}-text)` };
 }
 
