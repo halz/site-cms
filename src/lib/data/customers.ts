@@ -52,6 +52,7 @@ export async function searchCustomers(q: string, today: string) {
       birthday: customers.birthday,
       allowContact: customers.allowContact,
       lineUserId: customers.lineUserId,
+      linePictureUrl: customers.linePictureUrl,
       visitCount: sql<number>`coalesce(${statsSub.visitCount}, 0)`,
       totalSpent: sql<number>`coalesce(${statsSub.totalSpent}, 0)`,
       lastVisitDate: statsSub.lastVisitDate,

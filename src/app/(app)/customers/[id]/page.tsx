@@ -80,7 +80,7 @@ export default async function CustomerPage({ params }: PageProps<"/customers/[id
         <Panel>
           <PanelSection>
             <div className="flex items-start gap-3.5">
-              <Monogram name={customer.name} size="lg" />
+              <Monogram name={customer.name} size="lg" src={customer.linePictureUrl} />
               <div className="min-w-0 flex-1">
                 <h2 className="truncate text-[17px] leading-tight font-semibold">{customer.name} 様</h2>
                 {customer.kana && <p className="mt-1 text-[12px] text-subtle">{customer.kana}</p>}

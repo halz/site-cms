@@ -90,6 +90,7 @@ export default async function MessagesPage() {
                     id={t.id}
                     customerId={t.customerId}
                     customerName={t.customer.name}
+                    customerPicture={t.customer.linePictureUrl}
                     body={t.body}
                     sub={sub(t)}
                     smsHref={sms.available(t.customer) ? sms.link!(t.customer, t.body, subject) : null}
