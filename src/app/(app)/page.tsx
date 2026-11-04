@@ -21,6 +21,7 @@ import { yen } from "@/lib/domain/report";
 import { addDays, formatDateJa, isValidDate, jstDate, jstMinutes, minToHm, weekday } from "@/lib/domain/time";
 import { isInactiveStatus, STATUS_LABELS, statusStyle } from "@/lib/labels";
 import { getBookingSettings, getSettings } from "@/lib/settings";
+import { AvatarImage } from "@/components/avatar-image";
 
 export default async function DashboardPage({ searchParams }: PageProps<"/">) {
   const sp = await searchParams;
@@ -161,9 +162,7 @@ export default async function DashboardPage({ searchParams }: PageProps<"/">) {
           >
             <div className="overflow-hidden rounded-xl border border-border bg-card">
               <div className="flex items-center gap-3 p-4">
-                <span className="flex size-10 shrink-0 items-center justify-center rounded-[10px] bg-muted text-[15px] text-soft shadow-raised">
-                  {next.customer.name.slice(0, 1)}
-                </span>
+                <AvatarImage name={next.customer.name} src={next.customer.linePictureUrl} className="size-10 rounded-[10px] text-[15px]" />
                 <div className="min-w-0 flex-1">
                   <Link href={`/customers/${next.customerId}`} className="block truncate text-[15px] leading-tight font-medium hover:underline">
                     {next.customer.name} 様

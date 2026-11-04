@@ -1,4 +1,5 @@
 import { tagStyle, type TagTone } from "@/lib/labels";
+import { AvatarImage } from "./avatar-image";
 
 export function Tag({ tone = "neutral", children, className = "" }: { tone?: TagTone; children: React.ReactNode; className?: string }) {
   return (
@@ -96,14 +97,15 @@ export function PanelSection({
 }
 
 /** 名前の頭文字タイル(ロゴ代わり) */
-export function Monogram({ name, size = "md" }: { name: string; size?: "sm" | "md" | "lg" }) {
+/** 頭文字のアイコン。src(LINE のアイコンなど)があれば画像にする */
+export function Monogram({ name, size = "md", src }: { name: string; size?: "sm" | "md" | "lg"; src?: string | null }) {
   const cls = {
     sm: "size-6 rounded-md text-[11px]",
     md: "size-8 rounded-lg text-[13px]",
     lg: "size-[50px] rounded-[12px] text-[18px]",
   }[size];
   return (
-    <span className={`flex shrink-0 items-center justify-center bg-muted text-soft shadow-raised ${cls}`}>{name.slice(0, 1)}</span>
+    <AvatarImage name={name} src={src} className={cls} />
   );
 }
 

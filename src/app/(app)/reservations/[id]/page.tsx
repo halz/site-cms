@@ -124,7 +124,7 @@ export default async function ReservationPage({
           {/* お客様と状態 */}
           <PanelSection>
             <div className="flex items-start gap-3.5">
-              <Monogram name={r.customer.name} size="lg" />
+              <Monogram name={r.customer.name} size="lg" src={r.customer.linePictureUrl} />
               <div className="min-w-0 flex-1">
                 <Link
                   href={`/customers/${r.customerId}`}

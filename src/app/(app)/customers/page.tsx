@@ -10,6 +10,7 @@ import { BulkLineForm } from "./bulk-line";
 import { filterCustomers, parseCustomerFilter } from "@/lib/domain/customer-filter";
 import { yen } from "@/lib/domain/report";
 import { diffDays, formatDateJa, isBirthdayMonthOf, jstDate } from "@/lib/domain/time";
+import { AvatarImage } from "@/components/avatar-image";
 
 export const metadata: Metadata = { title: "顧客" };
 // まとめて LINE を送るときは人数分の API 呼び出しがある
@@ -146,9 +147,7 @@ export default async function CustomersPage({ searchParams }: PageProps<"/custom
                   )}
                   <td className="sticky left-0 z-10 h-[42px] bg-background px-4 whitespace-nowrap group-hover:[background:linear-gradient(var(--hover),var(--hover)),var(--background)] lg:px-6">
                     <Link href={`/customers/${c.id}`} className="flex items-center gap-2.5">
-                      <span className="flex size-6 shrink-0 items-center justify-center rounded-md bg-muted text-[11px] text-soft shadow-raised">
-                        {c.name.slice(0, 1)}
-                      </span>
+                      <AvatarImage name={c.name} src={c.linePictureUrl} className="size-6 rounded-md text-[11px]" />
                       <span className="font-medium hover:underline">{c.name}</span>
                       {c.kana && <span className="text-[12px] text-subtle">{c.kana}</span>}
                     </Link>

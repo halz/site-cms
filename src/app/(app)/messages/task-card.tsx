@@ -3,11 +3,13 @@
 import { useState, useTransition } from "react";
 import { CopyButton } from "@/components/copy-button";
 import { markSent, sendEmail, sendLine, skipTask } from "./actions";
+import { AvatarImage } from "@/components/avatar-image";
 
 export type TaskCardProps = {
   id: number;
   customerId: number;
   customerName: string;
+  customerPicture?: string | null;
   body: string;
   sub: string;
   smsHref: string | null;
@@ -24,9 +26,7 @@ export function TaskCard(t: TaskCardProps) {
 
   return (
     <li className="flex gap-3 p-4">
-      <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-muted text-[13px] text-soft shadow-raised">
-        {t.customerName.slice(0, 1)}
-      </span>
+      <AvatarImage name={t.customerName} src={t.customerPicture} className="size-8 rounded-lg text-[13px]" />
       <div className="min-w-0 flex-1 space-y-2.5">
         <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
           <a href={`/customers/${t.customerId}`} className="text-[14px] font-medium hover:underline">

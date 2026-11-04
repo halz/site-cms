@@ -64,7 +64,7 @@ export default async function ReceptionPage() {
           {waiting.map((w) => (
             <article key={w.id} className="card space-y-2.5">
               <div className="flex items-start gap-2.5">
-                <Monogram name={w.customer.name} />
+                <Monogram name={w.customer.name} src={w.customer.linePictureUrl} />
                 <div className="min-w-0 flex-1">
                   <Link href={`/customers/${w.customerId}`} className="block truncate text-[15px] leading-tight font-medium hover:underline">
                     {w.customer.name} 様
@@ -122,7 +122,7 @@ export default async function ReceptionPage() {
             {col.list.map((r) => (
               <article key={r.id} className="card space-y-2.5">
                 <div className="flex items-start gap-2.5">
-                  <Monogram name={r.customer.name} />
+                  <Monogram name={r.customer.name} src={r.customer.linePictureUrl} />
                   <div className="min-w-0 flex-1">
                     <Link href={`/reservations/${r.id}`} className="block truncate text-[15px] leading-tight font-medium hover:underline">
                       {r.customer.name} 様
