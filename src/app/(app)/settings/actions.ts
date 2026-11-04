@@ -1,6 +1,6 @@
 "use server";
 
-import { eq } from "drizzle-orm";
+import { asc, eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { db } from "@/db/client";
@@ -106,6 +106,25 @@ export async function saveMenu(id: number | null, _: SettingsState, fd: FormData
   if (id) await db.update(menus).set(values).where(eq(menus.id, id));
   else await db.insert(menus).values(values);
   revalidatePath("/settings/menus");
+  return { ok: true };
+}
+
+/**
+ * メニューの表示順を保存する(一覧のドラッグ・↑↓)。ids は全メニューの新しい並び。
+ * 知らない id は無視し、ids に無いメニューは後ろに今の順で付ける(画面が古くても順序が壊れないように)
+ */
+export async function reorderMenus(ids: number[]): Promise<SettingsState> {
+  await requireAuth();
+  if (!Array.isArray(ids) || !ids.every((x) => Number.isInteger(x))) return { error: "形式が正しくありません" };
+  const list = await db.select({ id: menus.id }).from(menus).orderBy(asc(menus.sortOrder), asc(menus.id));
+  const known = new Set(list.map((m) => m.id));
+  const seen = new Set<number>();
+  const order = ids.filter((id) => known.has(id) && !seen.has(id) && seen.add(id));
+  for (const m of list) if (!seen.has(m.id)) order.push(m.id);
+  await db.transaction(async (tx) => {
+    for (const [k, id] of order.entries()) await tx.update(menus).set({ sortOrder: k }).where(eq(menus.id, id));
+  });
+  revalidatePath("/", "layout");
   return { ok: true };
 }
 
