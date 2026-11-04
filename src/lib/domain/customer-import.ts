@@ -1,5 +1,6 @@
 // 顧客 CSV の取り込みで、各行を既存の顧客に照合する(LINE のユーザーID → 電話 → 名前)
 
+import { looksGarbled } from "./csv-import";
 import { normalizeName } from "./inventory";
 
 export type ExistingCustomer = { id: number; name: string; phone: string | null; lineUserId: string | null };
@@ -56,4 +57,16 @@ export function matchImportRow<T extends ExistingCustomer>(row: ImportRowKey, id
   if (!row.lineUserId) return { hit, link: "none" };
   if (!hit || !hit.lineUserId) return { hit, link: "link" };
   return { hit, link: "conflict" };
+}
+
+/**
+ * LINE のプロフィールで正しい表示名が取れたときのお名前。
+ * お名前が LINE の表示名から作られたもの(previousLineName と同じ)か、化けているときだけ表示名に置き換える。
+ * お店が付けた正しい名前はそのまま
+ */
+export function nameFromProfile(name: string, previousLineName: string | null, displayName: string | null): string {
+  const d = displayName?.trim();
+  if (!d) return name;
+  if (name === previousLineName || looksGarbled(name)) return d;
+  return name;
 }
