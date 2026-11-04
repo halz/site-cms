@@ -112,9 +112,14 @@ export default async function CustomerPage({ params }: PageProps<"/customers/[id
                 <span className="text-subtle">—</span>
               )}
             </InfoRow>
-            <InfoRow icon={<ChatIcon className="size-3" />} label="メール">
-              {customer.email ?? <span className="text-subtle">—</span>}
-            </InfoRow>
+            {/* メールは登録があるときだけ出す(LINE 中心の運用では未登録が多いので) */}
+            {customer.email && (
+              <InfoRow icon={<ChatIcon className="size-3" />} label="メール">
+                <a href={`mailto:${customer.email}`} className="break-all text-accent hover:underline">
+                  {customer.email}
+                </a>
+              </InfoRow>
+            )}
             <InfoRow icon={<CalendarIcon className="size-3" />} label="誕生日">
               {customer.birthday ? customer.birthday.slice(5).replace("-", "/") : <span className="text-subtle">—</span>}
             </InfoRow>
