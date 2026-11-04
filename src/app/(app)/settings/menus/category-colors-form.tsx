@@ -12,10 +12,9 @@ import { saveCategoryColors, type SettingsState } from "../actions";
 export function CategoryColorsForm({ colors }: { colors: CategoryColors }) {
   const [state, action] = useActionState<SettingsState, FormData>(saveCategoryColors, null);
   return (
-    <KeepForm action={action} className="card space-y-3">
+    <KeepForm action={action} className="space-y-3 p-4">
       <div>
-        <h2 className="section-title">カテゴリの色</h2>
-        <p className="mt-1 text-xs text-muted-foreground">タイムラインの予約は、先頭メニューのカテゴリの色で表示されます。チップを押して色を選んでください。</p>
+        <p className="text-xs text-muted-foreground">タイムラインの予約は、先頭メニューのカテゴリの色で表示されます。チップを押して色を選んでください。</p>
       </div>
       <div className="grid gap-2 sm:grid-cols-2">
         {MENU_CATEGORIES.map((c) => (
