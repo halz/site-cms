@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { decodeCsvBytes, mapCustomerRows, mapItemRows, mapSupplierRows, parseCsv, toCsv } from "../csv-import";
+import { decodeCsvBytes, isLineFriendExport, mapCustomerRows, mapItemRows, mapSupplierRows, normalizeImportedPhone, parseCsv, toCsv } from "../csv-import";
 import { isLowStock, margin, matchItem, menuCost, slipTotal, stocktakeVariance, stockValue } from "../inventory";
 
 describe("menu cost", () => {
@@ -87,6 +87,8 @@ describe("mapCustomerRows", () => {
       birthday: "1990-01-02",
       source: "紹介",
       notes: "猫アレルギー",
+      lineUserId: null,
+      lineName: null,
     });
   });
   it("名前なし・誕生日の形式違いはエラー行、空欄は null", () => {
@@ -96,5 +98,39 @@ describe("mapCustomerRows", () => {
       ["鈴木", "1985-03-15"],
       ["田中", null],
     ]);
+  });
+});
+
+describe("LINE 公式アカウントの友だち情報の書き出し", () => {
+  const id = (n: string) => `U${n.repeat(32).slice(0, 32)}`;
+  const csv = [
+    "ID,,友だち情報_d_1,友だち情報_d_2,友だち情報_d_4,友だち情報_311555",
+    "ユーザーID,LINE表示名,システム表示名,携帯電話,生年月日,友だち情報_フリガナ",
+    `${id("a")},∞aya∞,尾崎絢,,,`,
+    `${id("b")},ヘアラボ松田,,,,`,
+    `${id("c")},桃花,濱口桃花,8084516766,1997/5/6,ハマグチモモカ`,
+    `Uxyz,えりんこ,前久保　恵理,9090954865,1984/3/4,マエクボ　エリ`,
+  ].join("\n");
+  it("2 段の見出しを読み、ユーザーID・LINE 表示名・0 落ちの電話を取り込む", () => {
+    const parsed = parseCsv(csv);
+    expect(isLineFriendExport(parsed)).toBe(true);
+    const { rows, errors } = mapCustomerRows(parsed);
+    expect(rows.map((r) => [r.line, r.value.name, r.value.lineName, r.value.lineUserId, r.value.phone, r.value.birthday, r.value.kana])).toEqual([
+      [3, "尾崎絢", "∞aya∞", id("a"), null, null, null],
+      [4, "ヘアラボ松田", "ヘアラボ松田", id("b"), null, null, null],
+      [5, "濱口桃花", "桃花", id("c"), "08084516766", "1997-05-06", "ハマグチモモカ"],
+    ]);
+    // 形式の違うユーザーID はエラー行
+    expect(errors).toEqual([{ line: 6, message: "LINE のユーザーID の形式が正しくありません" }]);
+  });
+  it("ふつうの顧客 CSV は LINE 形式と判定しない", () => {
+    expect(isLineFriendExport(parseCsv("お名前,電話\n山田,090\n"))).toBe(false);
+  });
+  it("Excel で消えた携帯番号の先頭 0 を付け直す(固定電話や正しい番号はそのまま)", () => {
+    expect(normalizeImportedPhone("9030345641")).toBe("09030345641");
+    expect(normalizeImportedPhone("090-3034-5641")).toBe("090-3034-5641");
+    expect(normalizeImportedPhone("0312345678")).toBe("0312345678");
+    expect(normalizeImportedPhone("312345678")).toBe("312345678");
+    expect(normalizeImportedPhone("")).toBeNull();
   });
 });

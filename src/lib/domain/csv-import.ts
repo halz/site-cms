@@ -107,18 +107,23 @@ export const ITEM_TEMPLATE_HEADER = [
 export const SUPPLIER_TEMPLATE_HEADER = ["仕入先名", "担当者", "電話", "メール", "URL", "住所", "取引条件", "メモ"];
 
 const CUSTOMER_COLUMNS = {
-  name: ["お名前", "名前", "氏名", "顧客名", "name"],
+  // 「システム表示名」は LINE 公式アカウントの友だち情報の書き出しで、お店が付けた名前
+  name: ["お名前", "名前", "氏名", "顧客名", "システム表示名", "name"],
   kana: ["ふりがな", "フリガナ", "かな", "カナ", "よみがな", "kana"],
-  phone: ["電話", "電話番号", "携帯", "携帯番号", "tel", "phone"],
+  phone: ["電話", "電話番号", "携帯", "携帯番号", "携帯電話", "tel", "phone"],
   email: ["メール", "メールアドレス", "email", "mail"],
   birthday: ["誕生日", "生年月日", "birthday"],
   source: ["来店のきっかけ", "きっかけ", "経路", "source"],
   notes: ["メモ", "備考", "注意事項", "notes", "memo"],
+  // LINE 公式アカウントの友だち情報の書き出し(ユーザーID は Messaging API のユーザーID)
+  lineUserId: ["ユーザーid", "user id", "userid", "lineユーザーid"],
+  lineName: ["line表示名", "表示名", "line名"],
 };
 export const CUSTOMER_TEMPLATE_HEADER = ["お名前", "ふりがな", "電話", "メール", "誕生日", "来店のきっかけ", "メモ"];
 
 function headerIndex<K extends string>(header: string[], defs: ColumnDef<K>): Partial<Record<K, number>> {
-  const norm = header.map((h) => h.normalize("NFKC").trim().toLowerCase());
+  // LINE の書き出しは独自の項目に「友だち情報_」が付くので外して照合する
+  const norm = header.map((h) => h.normalize("NFKC").trim().toLowerCase().replace(/^友だち情報_/, ""));
   const out: Partial<Record<K, number>> = {};
   for (const [key, aliases] of Object.entries(defs) as [K, string[]][]) {
     const i = norm.findIndex((h) => aliases.includes(h));
@@ -292,12 +297,27 @@ export type ImportedCustomer = {
   birthday: string | null;
   source: string | null;
   notes: string | null;
+  lineUserId: string | null;
+  lineName: string | null;
 };
+
+/** LINE(Messaging API)のユーザーID: U + 32 桁の 16 進数 */
+export const LINE_USER_ID_RE = /^U[0-9a-f]{32}$/;
+
+/**
+ * 電話番号の整形。Excel で数値として保存されて先頭の 0 が消えた携帯番号(9090954865 など 10 桁で 7・8・9 始まり)は 0 を付け直す
+ */
+export function normalizeImportedPhone(v: string | null): string | null {
+  if (!v) return null;
+  const s = v.normalize("NFKC").replace(/[^\d+-]/g, "");
+  if (!s) return null;
+  return /^[789]\d{9}$/.test(s) ? `0${s}` : s;
+}
 
 const CustomerRow = z.object({
   name: z.string().trim().min(1, "お名前が空です"),
   kana: text,
-  phone: text.transform((v) => (v ? v.normalize("NFKC").replace(/[^\d+-]/g, "") || null : null)),
+  phone: text.transform(normalizeImportedPhone),
   email: text.refine((v) => !v || /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v), "メールアドレスの形式が正しくありません"),
   birthday: z
     .string()
@@ -306,11 +326,50 @@ const CustomerRow = z.object({
     .transform((v) => v ?? null),
   source: text,
   notes: text,
+  lineUserId: text.refine((v) => !v || LINE_USER_ID_RE.test(v), "LINE のユーザーID の形式が正しくありません"),
+  lineName: text,
 });
 
+type CustomerKey = keyof typeof CUSTOMER_COLUMNS;
+
+/**
+ * 見出しの行を探す。ふつうは 1 行目だが、LINE 公式アカウントの友だち情報の書き出しは
+ * 1 行目が項目の内部名(ID・友だち情報_d_1…)、2 行目が見出し(ユーザーID・LINE表示名…)の 2 段になっている
+ */
+function findCustomerHeader(csv: string[][]): number {
+  for (let i = 0; i < Math.min(csv.length, 5); i++) {
+    const idx = headerIndex(csv[i], CUSTOMER_COLUMNS);
+    if (idx.name != null || idx.lineUserId != null) return i;
+  }
+  return 0;
+}
+
+/** LINE 公式アカウントの友だち情報の書き出しか(ユーザーID の列がある) */
+export function isLineFriendExport(csv: string[][]): boolean {
+  const h = csv[findCustomerHeader(csv)];
+  return Boolean(h && headerIndex(h, CUSTOMER_COLUMNS).lineUserId != null);
+}
+
 export function mapCustomerRows(csv: string[][]): ImportResult<ImportedCustomer> {
-  return mapRows(csv, CUSTOMER_COLUMNS, (get) => {
-    const p = CustomerRow.safeParse(Object.fromEntries(Object.keys(CUSTOMER_COLUMNS).map((k) => [k, get(k as keyof typeof CUSTOMER_COLUMNS)])));
-    return p.success ? { ok: true, value: p.data } : { ok: false, message: p.error.issues[0].message };
+  const at = findCustomerHeader(csv);
+  const header = csv[at];
+  if (!header) return { rows: [], errors: [{ line: 1, message: "CSV が空です" }] };
+  const idx = headerIndex(header, CUSTOMER_COLUMNS);
+  if (idx.name == null && idx.lineUserId == null)
+    return { rows: [], errors: [{ line: 1, message: "見出しに「お名前」(LINE の書き出しなら「ユーザーID」)が必要です" }] };
+  const result: ImportResult<ImportedCustomer> = { rows: [], errors: [] };
+  csv.slice(at + 1).forEach((r, i) => {
+    const line = at + i + 2;
+    const get = (k: CustomerKey) => {
+      const j = idx[k];
+      return j == null ? "" : (r[j] ?? "");
+    };
+    const raw = Object.fromEntries((Object.keys(CUSTOMER_COLUMNS) as CustomerKey[]).map((k) => [k, get(k)])) as Record<CustomerKey, string>;
+    // お名前が無い LINE の友だちは、LINE の表示名を仮の名前にする
+    if (!raw.name.trim()) raw.name = raw.lineName;
+    const p = CustomerRow.safeParse(raw);
+    if (p.success) result.rows.push({ line, value: p.data });
+    else result.errors.push({ line, message: p.error.issues[0].message });
   });
+  return result;
 }
