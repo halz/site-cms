@@ -12,7 +12,7 @@ import { getBookingSettings, getCheckinSettings } from "@/lib/settings";
 import { staffCheckInCustomer } from "../../reception/actions";
 import { menuLabel } from "@/lib/data/reservations";
 import { yen } from "@/lib/domain/report";
-import { diffDays, formatDateJa, isBirthdayMonthOf, jstDate, minToHm } from "@/lib/domain/time";
+import { ageOn, diffDays, formatDateJa, isBirthdayMonthOf, jstDate, minToHm } from "@/lib/domain/time";
 import { STATUS_LABELS, statusStyle } from "@/lib/labels";
 import { mergeCustomer } from "../actions";
 import { LineMessageForm } from "./line-message";
@@ -121,7 +121,16 @@ export default async function CustomerPage({ params }: PageProps<"/customers/[id
               </InfoRow>
             )}
             <InfoRow icon={<CalendarIcon className="size-3" />} label="誕生日">
-              {customer.birthday ? customer.birthday.slice(5).replace("-", "/") : <span className="text-subtle">—</span>}
+              {customer.birthday ? (
+                <>
+                  <span className="tabular-nums">{customer.birthday.replace(/-/g, "/")}</span>
+                  {ageOn(customer.birthday, today) != null && (
+                    <span className="block text-[12px] text-subtle tabular-nums">{ageOn(customer.birthday, today)}歳</span>
+                  )}
+                </>
+              ) : (
+                <span className="text-subtle">—</span>
+              )}
             </InfoRow>
             {customer.lineUserId && (
               <InfoRow icon={<ChatIcon className="size-3" />} label="LINE">

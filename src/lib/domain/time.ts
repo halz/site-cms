@@ -31,6 +31,14 @@ export function isValidDate(s: string | undefined | null): s is string {
   return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === s;
 }
 
+/** 誕生日(YYYY-MM-DD)から、today(YYYY-MM-DD)時点の満年齢。誕生日がまだ来ていなければ 1 引く。不正・未来の日付は null */
+export function ageOn(birthday: string | null | undefined, today: string): number | null {
+  if (!isValidDate(birthday) || !isValidDate(today) || birthday > today) return null;
+  const [by, bm, bd] = birthday.split("-").map(Number);
+  const [ty, tm, td] = today.split("-").map(Number);
+  return ty - by - (tm < bm || (tm === bm && td < bd) ? 1 : 0);
+}
+
 export function addDays(date: string, days: number): string {
   const d = new Date(`${date}T00:00:00Z`);
   d.setUTCDate(d.getUTCDate() + days);
