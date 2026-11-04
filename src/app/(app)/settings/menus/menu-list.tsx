@@ -304,10 +304,13 @@ export function MenuList({
         {groups.length === 0 && <p className="px-4 py-10 text-center text-[13px] text-subtle">該当するメニューはありません</p>}
         {groups.map((g) => (
           <section key={g.category}>
-            <h3 className="flex items-center gap-2 border-t border-border px-3 pt-3 pb-1.5 text-[12px] font-semibold text-soft first:border-t-0">
-              <span className="inline-block size-2.5 rounded-sm" style={{ background: colors[g.category as keyof CategoryColors] }} />
+            {/* カテゴリの見出し: カテゴリ色の淡い帯 + 左の色線で、メニューの行と見分けやすく */}
+            <h3
+              className="tint flex h-9 items-center gap-2 border-y border-l-4 px-3 text-[13px] font-semibold"
+              style={{ ["--c" as string]: colors[g.category as keyof CategoryColors], borderLeftColor: colors[g.category as keyof CategoryColors] }}
+            >
               {MENU_CATEGORY_LABELS[g.category]}
-              <span className="font-normal text-subtle">{g.items.length}</span>
+              <span className="rounded-full bg-card/70 px-2 text-[11px] font-medium tabular-nums">{g.items.length} 件</span>
             </h3>
             {g.items.map((m, i) => {
               const open = openId === m.id;
@@ -328,7 +331,7 @@ export function MenuList({
               const chevron = <span className={`text-subtle transition-transform ${open ? "rotate-180 text-accent" : ""}`}>⌄</span>;
               const toggle = () => setOpenId(open ? null : m.id);
               return (
-                <div key={m.id} data-menu-row={m.id} data-cat={g.category} className={`border-t border-border ${isOver ? "shadow-[inset_0_2px_0_var(--accent)]" : ""}`}>
+                <div key={m.id} data-menu-row={m.id} data-cat={g.category} className={`${i > 0 ? "border-t border-border" : ""} ${isOver ? "shadow-[inset_0_2px_0_var(--accent)]" : ""}`}>
                   <div
                     role="button"
                     tabIndex={0}
