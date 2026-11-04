@@ -46,6 +46,28 @@ export async function pushLine(token: string, to: string, text: string, retryKey
   }
 }
 
+/**
+ * 友だちのプロフィール(表示名・アイコン)。この公式アカウントの友だちでないユーザーID は 404 になる
+ * https://developers.line.biz/ja/reference/messaging-api/#get-profile
+ */
+export type LineProfileResult =
+  | { ok: true; name: string | null; picture: string | null }
+  | { ok: false; notFriend: boolean; error: string };
+
+export async function fetchLineProfile(token: string, userId: string): Promise<LineProfileResult> {
+  try {
+    const res = await fetch(`${API}/profile/${encodeURIComponent(userId)}`, { headers: { Authorization: `Bearer ${token}` }, cache: "no-store" });
+    if (res.ok) {
+      const p = (await res.json()) as { displayName?: string; pictureUrl?: string };
+      return { ok: true, name: p.displayName ?? null, picture: p.pictureUrl ?? null };
+    }
+    // 404: 友だちでない・ブロック中・別のプロバイダーのユーザーID
+    return { ok: false, notFriend: res.status === 404, error: lineErrorMessage(res.status) };
+  } catch {
+    return { ok: false, notFriend: false, error: lineErrorMessage(0) };
+  }
+}
+
 /** 接続テスト: 公式アカウント名 */
 export async function fetchBotInfo(token: string): Promise<{ ok: true; name: string; basicId: string | null } | { ok: false; error: string }> {
   try {

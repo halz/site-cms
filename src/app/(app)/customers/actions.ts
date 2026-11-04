@@ -9,7 +9,9 @@ import { customers, kartes, lineMessages, messageTasks, reservationPhotos, reser
 import { requireAuth } from "@/lib/auth";
 import { recordLineManual, sendLineToCustomer } from "@/lib/data/line-messages";
 import { mapCustomerRows, parseCsv } from "@/lib/domain/csv-import";
-import { normalizeName } from "@/lib/domain/inventory";
+import { CustomerIndex, matchImportRow } from "@/lib/domain/customer-import";
+import { fetchLineProfile, type LineProfileResult } from "@/lib/notify/line";
+import { getBookingSettings } from "@/lib/settings";
 import { renderTemplate } from "@/lib/domain/template";
 import { isValidDate } from "@/lib/domain/time";
 
@@ -124,32 +126,83 @@ export async function recordCustomLineChat(customerId: number, _: LineSendState,
 
 // ---- CSV インポート ----
 
-export type CustomerImportState = { error?: string; created?: number; updated?: number; skipped?: number } | null;
+export type CustomerImportState = {
+  error?: string;
+  created?: number;
+  updated?: number;
+  skipped?: number;
+  /** LINE 公式アカウントの友だち情報の書き出しを取り込んだときの内訳 */
+  line?: {
+    linked: number; // 新しく LINE 連携した人数(新規 + 既存)
+    already: number; // もともと連携済み
+    conflicts: { line: number; name: string }[]; // 照合した顧客が別の LINE と連携済み
+    rejected: { line: number; name: string }[]; // この公式アカウントの友だちとして確認できなかった
+    unchecked: number; // LINE に確認できず、確認しないまま連携した
+    checkError?: string;
+  };
+} | null;
 
-const digits = (v: string | null | undefined) => (v ?? "").replace(/\D/g, "");
+const LINE_IMPORT_SOURCE = "LINE友だち(取り込み)";
+const PROFILE_CONCURRENCY = 10;
+
+/** ユーザーID をこの公式アカウントの友だちか確認する(同時に数件ずつ)。トークンが無ければ確認しない */
+async function checkLineIds(ids: string[]): Promise<{ results: Map<string, LineProfileResult>; checked: boolean }> {
+  const results = new Map<string, LineProfileResult>();
+  const { messagingToken } = await getBookingSettings();
+  if (!messagingToken || !ids.length) return { results, checked: false };
+  const queue = [...new Set(ids)];
+  await Promise.all(
+    Array.from({ length: Math.min(PROFILE_CONCURRENCY, queue.length) }, async () => {
+      for (let id = queue.shift(); id; id = queue.shift()) results.set(id, await fetchLineProfile(messagingToken, id));
+    }),
+  );
+  return { results, checked: true };
+}
 
 /**
- * 顧客 CSV を取り込む。電話番号(数字だけで比較)→ 名前がちょうど 1 人一致 の順で既存の顧客を探し、
- * 一致したら空欄だけ補完、いなければ新規登録する
+ * CSV から顧客を取り込む。LINE のユーザーID → 電話 → 名前の順に既存の顧客と照合し、同じ方なら空欄だけ補う。
+ * LINE 公式アカウントの友だち情報の書き出しなら、ユーザーID で LINE 連携まで行う
  */
 export async function importCustomersCsv(csvText: string): Promise<CustomerImportState> {
   await requireAuth();
   const { rows, errors } = mapCustomerRows(parseCsv(csvText));
   if (!rows.length) return { error: errors[0]?.message ?? "取り込める行がありません" };
   const existing = await db.select().from(customers);
-  const byPhone = new Map(existing.filter((c) => digits(c.phone)).map((c) => [digits(c.phone), c]));
-  const byName = new Map<string, (typeof existing)[number][]>();
-  for (const c of existing) {
-    const k = normalizeName(c.name);
-    byName.set(k, [...(byName.get(k) ?? []), c]);
-  }
+  const idx = new CustomerIndex(existing);
+
+  // まだ連携していないユーザーID だけ、この公式アカウントの友だちか確認する
+  const lineRows = rows.filter((r) => r.value.lineUserId);
+  const toCheck = lineRows.map((r) => r.value.lineUserId!).filter((id) => !idx.line(id));
+  const { results: profiles, checked } = await checkLineIds(toCheck);
+  const line: NonNullable<NonNullable<CustomerImportState>["line"]> = { linked: 0, already: 0, conflicts: [], rejected: [], unchecked: 0 };
+  const failures = [...profiles.values()].filter((p) => !p.ok && !p.notFriend);
+  if (failures.length) line.checkError = (failures[0] as { error: string }).error;
+
   let created = 0;
   let updated = 0;
   await db.transaction(async (tx) => {
-    for (const { value: r } of rows) {
-      const phone = digits(r.phone);
-      const sameName = byName.get(normalizeName(r.name)) ?? [];
-      const hit = (phone && byPhone.get(phone)) || (sameName.length === 1 ? sameName[0] : undefined);
+    for (const { line: lineNo, value } of rows) {
+      const r = { ...value };
+      if (r.lineUserId && !idx.line(r.lineUserId)) {
+        const prof = profiles.get(r.lineUserId);
+        if (prof && !prof.ok && prof.notFriend) {
+          line.rejected.push({ line: lineNo, name: r.name });
+          // お店が付けた名前が無い(LINE の表示名だけの)行は、確認できないので顧客も作らない
+          if (r.name === r.lineName) continue;
+          r.lineUserId = null;
+          r.lineName = null;
+        } else if (prof?.ok) {
+          r.lineName = prof.name ?? r.lineName;
+        } else {
+          line.unchecked += checked ? 1 : 0;
+        }
+      }
+      const picture = r.lineUserId ? (profiles.get(r.lineUserId) as { picture?: string | null } | undefined)?.picture ?? null : null;
+      const { hit, link } = matchImportRow(r, idx);
+      if (link === "conflict") {
+        line.conflicts.push({ line: lineNo, name: r.name });
+        continue;
+      }
       if (hit) {
         const patch: Partial<typeof customers.$inferInsert> = {};
         if (r.kana && !hit.kana) patch.kana = r.kana;
@@ -158,22 +211,44 @@ export async function importCustomersCsv(csvText: string): Promise<CustomerImpor
         if (r.birthday && !hit.birthday) patch.birthday = r.birthday;
         if (r.source && !hit.source) patch.source = r.source;
         if (r.notes && !hit.notes) patch.notes = r.notes;
+        if (link === "link") {
+          patch.lineUserId = r.lineUserId;
+          if (r.lineName) patch.lineName = r.lineName;
+          if (picture) patch.linePictureUrl = picture;
+          line.linked++;
+        }
+        if (link === "already") line.already++;
         if (Object.keys(patch).length) {
           await tx.update(customers).set(patch).where(eq(customers.id, hit.id));
           Object.assign(hit, patch);
+          idx.add(hit);
           updated++;
         }
       } else {
-        const [c] = await tx.insert(customers).values(r).returning();
+        const [c] = await tx
+          .insert(customers)
+          .values({
+            name: r.name,
+            kana: r.kana,
+            phone: r.phone,
+            email: r.email,
+            birthday: r.birthday,
+            source: r.source ?? (r.lineUserId ? LINE_IMPORT_SOURCE : null),
+            notes: r.notes,
+            lineUserId: r.lineUserId,
+            lineName: r.lineName,
+            linePictureUrl: picture,
+          })
+          .returning();
         // 同じ CSV に同じ人が 2 行あっても 2 人にしない
-        if (digits(c.phone)) byPhone.set(digits(c.phone), c);
-        byName.set(normalizeName(c.name), [...(byName.get(normalizeName(c.name)) ?? []), c]);
+        idx.add(c);
+        if (c.lineUserId) line.linked++;
         created++;
       }
     }
   });
   revalidatePath("/customers");
-  return { created, updated, skipped: errors.length };
+  return { created, updated, skipped: errors.length, ...(lineRows.length ? { line } : {}) };
 }
 
 export type BulkLineState = { error?: string; sent?: number; failed?: { name: string; error: string }[] } | null;
