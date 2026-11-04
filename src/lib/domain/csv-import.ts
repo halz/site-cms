@@ -37,8 +37,14 @@ export function parseCsv(text: string): string[][] {
   return rows.filter((r) => r.some((c) => c.trim() !== ""));
 }
 
-/** Excel の Shift_JIS 保存にも対応: UTF-8 として不正なら Shift_JIS で読む */
+/**
+ * Excel の Shift_JIS 保存にも対応: UTF-8 として不正なら Shift_JIS で読む。
+ * BOM 付きの UTF-16(Excel の「Unicode テキスト」保存など)も読む
+ */
 export function decodeCsvBytes(buf: ArrayBuffer): string {
+  const b = new Uint8Array(buf.slice(0, 2));
+  if (b[0] === 0xff && b[1] === 0xfe) return new TextDecoder("utf-16le").decode(buf);
+  if (b[0] === 0xfe && b[1] === 0xff) return new TextDecoder("utf-16be").decode(buf);
   try {
     return new TextDecoder("utf-8", { fatal: true }).decode(buf);
   } catch {
@@ -300,6 +306,14 @@ export type ImportedCustomer = {
   lineUserId: string | null;
   lineName: string | null;
 };
+
+/**
+ * 文字化けしていそうか。絵文字などは書き出しの時点で「?」に置き換わる(Shift_JIS で表せないため)。
+ * 読めない文字(U+FFFD)も化けとみなす
+ */
+export function looksGarbled(v: string | null | undefined): boolean {
+  return Boolean(v && /[?？\uFFFD]/.test(v));
+}
 
 /** LINE(Messaging API)のユーザーID: U + 32 桁の 16 進数 */
 export const LINE_USER_ID_RE = /^U[0-9a-f]{32}$/;

@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useMemo, useState, useTransition } from "react";
 import { DownloadIcon, UploadIcon } from "@/components/icons";
 import { FormError } from "@/components/page-header";
-import { decodeCsvBytes, isLineFriendExport, mapCustomerRows, parseCsv } from "@/lib/domain/csv-import";
+import { decodeCsvBytes, isLineFriendExport, looksGarbled, mapCustomerRows, parseCsv } from "@/lib/domain/csv-import";
 import { importCustomersCsv, type CustomerImportState } from "../actions";
 
 export function CustomerImporter() {
@@ -14,6 +14,7 @@ export function CustomerImporter() {
   const parsed = useMemo(() => (file ? parseCsv(file.text) : null), [file]);
   const preview = useMemo(() => (parsed ? mapCustomerRows(parsed) : null), [parsed]);
   const lineMode = parsed ? isLineFriendExport(parsed) : false;
+  const garbled = preview ? preview.rows.filter((r) => looksGarbled(r.value.name) || looksGarbled(r.value.lineName)).length : 0;
   const done = result && !result.error;
 
   return (
@@ -115,6 +116,11 @@ export function CustomerImporter() {
               LINE 公式アカウントの友だち情報の書き出しとして読み込みます。お名前が空の方は LINE の表示名で登録します(あとで顧客カルテから変更できます)。
             </p>
           )}
+          {lineMode && garbled > 0 && (
+            <p className="rounded-lg border border-[var(--tag-amber-border)] bg-[var(--tag-amber-bg)] px-3 py-2 text-[13px] text-[var(--tag-amber-text)]">
+              名前に「?」がある方が {garbled} 人います。絵文字などは書き出しの時点で「?」に置き換わっています。LINE 連携の設定があれば、取り込むときに LINE から正しい表示名を取り直します。
+            </p>
+          )}
           <div className="flex items-center gap-2">
             <h3 className="section-title mb-0 flex-1">プレビュー({preview.rows.length}人)</h3>
             <button
@@ -139,7 +145,12 @@ export function CustomerImporter() {
                 {preview.rows.slice(0, 100).map(({ line, value: r }) => (
                   <tr key={line} className="border-b border-border last:border-0">
                     <td className="h-9 px-3 text-subtle tabular-nums">{line}</td>
-                    <td className="px-3">{r.name}</td>
+                    <td className="px-3">
+                      {r.name}
+                      {lineMode && (looksGarbled(r.name) || looksGarbled(r.lineName)) && (
+                        <span className="ml-1.5 rounded border border-[var(--tag-amber-border)] px-1 text-[10px] text-[var(--tag-amber-text)]">表示名を取り直します</span>
+                      )}
+                    </td>
                     {lineMode && (
                       <td className="px-3">
                         <span className="block max-w-[160px] truncate">{r.lineName ?? "—"}</span>

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { decodeCsvBytes, isLineFriendExport, mapCustomerRows, mapItemRows, mapSupplierRows, normalizeImportedPhone, parseCsv, toCsv } from "../csv-import";
+import { decodeCsvBytes, isLineFriendExport, looksGarbled, mapCustomerRows, mapItemRows, mapSupplierRows, normalizeImportedPhone, parseCsv, toCsv } from "../csv-import";
 import { isLowStock, margin, matchItem, menuCost, slipTotal, stocktakeVariance, stockValue } from "../inventory";
 
 describe("menu cost", () => {
@@ -132,5 +132,27 @@ describe("LINE 公式アカウントの友だち情報の書き出し", () => {
     expect(normalizeImportedPhone("0312345678")).toBe("0312345678");
     expect(normalizeImportedPhone("312345678")).toBe("312345678");
     expect(normalizeImportedPhone("")).toBeNull();
+  });
+});
+
+describe("文字化けの判定と UTF-16", () => {
+  it("? や読めない文字を含むと化けとみなす", () => {
+    expect(looksGarbled("?ya")).toBe(true);
+    expect(looksGarbled("さき？")).toBe(true);
+    expect(looksGarbled("a\uFFFDb")).toBe(true);
+    expect(looksGarbled("∞aya∞")).toBe(false);
+    expect(looksGarbled(null)).toBe(false);
+  });
+  it("BOM 付き UTF-16LE の CSV を読む", () => {
+    const text = "お名前,電話\n山田,090\n";
+    const u16 = new Uint8Array(2 + text.length * 2);
+    u16[0] = 0xff;
+    u16[1] = 0xfe;
+    for (let i = 0; i < text.length; i++) {
+      const c = text.charCodeAt(i);
+      u16[2 + i * 2] = c & 0xff;
+      u16[3 + i * 2] = c >> 8;
+    }
+    expect(decodeCsvBytes(u16.buffer).replace(/^\uFEFF/, "")).toBe(text);
   });
 });

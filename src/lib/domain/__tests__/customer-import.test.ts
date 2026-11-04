@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CustomerIndex, matchImportRow } from "../customer-import";
+import { CustomerIndex, matchImportRow, nameFromProfile } from "../customer-import";
 
 const L = (n: string) => `U${n.repeat(32).slice(0, 32)}`;
 const existing = [
@@ -34,5 +34,19 @@ describe("matchImportRow", () => {
     const i = idx();
     i.add({ id: 10, name: "新規", phone: null, lineUserId: L("7") });
     expect(matchImportRow({ name: "x", phone: null, lineUserId: L("7") }, i)).toMatchObject({ hit: { id: 10 }, link: "already" });
+  });
+});
+
+describe("nameFromProfile", () => {
+  it("LINE の表示名から作った名前は、正しい表示名に置き換える", () => {
+    expect(nameFromProfile("?ya", "?ya", "😊aya")).toBe("😊aya");
+  });
+  it("化けた名前は置き換え、お店が付けた正しい名前はそのまま", () => {
+    expect(nameFromProfile("尾崎?", "別名", "あや")).toBe("あや");
+    expect(nameFromProfile("尾崎絢", "?ya", "😊aya")).toBe("尾崎絢");
+  });
+  it("表示名が取れなければ変えない", () => {
+    expect(nameFromProfile("?ya", "?ya", null)).toBe("?ya");
+    expect(nameFromProfile("?ya", "?ya", "  ")).toBe("?ya");
   });
 });

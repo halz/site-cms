@@ -1,6 +1,6 @@
 "use server";
 
-import { eq, inArray } from "drizzle-orm";
+import { eq, inArray, isNotNull } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
@@ -8,8 +8,8 @@ import { db } from "@/db/client";
 import { customers, kartes, lineMessages, messageTasks, reservationPhotos, reservations, sales } from "@/db/schema";
 import { requireAuth } from "@/lib/auth";
 import { recordLineManual, sendLineToCustomer } from "@/lib/data/line-messages";
-import { mapCustomerRows, parseCsv } from "@/lib/domain/csv-import";
-import { CustomerIndex, matchImportRow } from "@/lib/domain/customer-import";
+import { looksGarbled, mapCustomerRows, parseCsv } from "@/lib/domain/csv-import";
+import { CustomerIndex, matchImportRow, nameFromProfile } from "@/lib/domain/customer-import";
 import { fetchLineProfile, type LineProfileResult } from "@/lib/notify/line";
 import { getBookingSettings } from "@/lib/settings";
 import { renderTemplate } from "@/lib/domain/template";
@@ -183,6 +183,7 @@ export async function importCustomersCsv(csvText: string): Promise<CustomerImpor
   await db.transaction(async (tx) => {
     for (const { line: lineNo, value } of rows) {
       const r = { ...value };
+      let displayName: string | null = null;
       if (r.lineUserId && !idx.line(r.lineUserId)) {
         const prof = profiles.get(r.lineUserId);
         if (prof && !prof.ok && prof.notFriend) {
@@ -192,6 +193,9 @@ export async function importCustomersCsv(csvText: string): Promise<CustomerImpor
           r.lineUserId = null;
           r.lineName = null;
         } else if (prof?.ok) {
+          // 絵文字などは書き出しで「?」になっているので、LINE の正しい表示名を使う(お名前が表示名から作られたものなら、お名前も)
+          displayName = prof.name;
+          r.name = nameFromProfile(r.name, value.lineName, prof.name);
           r.lineName = prof.name ?? r.lineName;
         } else {
           line.unchecked += checked ? 1 : 0;
@@ -211,6 +215,11 @@ export async function importCustomersCsv(csvText: string): Promise<CustomerImpor
         if (r.birthday && !hit.birthday) patch.birthday = r.birthday;
         if (r.source && !hit.source) patch.source = r.source;
         if (r.notes && !hit.notes) patch.notes = r.notes;
+        // 既存の顧客の名前が化けていれば、LINE の表示名で直す
+        if (displayName) {
+          const fixed = nameFromProfile(hit.name, hit.lineName, displayName);
+          if (fixed !== hit.name && looksGarbled(hit.name)) patch.name = fixed;
+        }
         if (link === "link") {
           patch.lineUserId = r.lineUserId;
           if (r.lineName) patch.lineName = r.lineName;
@@ -249,6 +258,52 @@ export async function importCustomersCsv(csvText: string): Promise<CustomerImpor
   });
   revalidatePath("/customers");
   return { created, updated, skipped: errors.length, ...(lineRows.length ? { line } : {}) };
+}
+
+export type RefreshLineState = { error?: string; updated?: number; renamed?: number; failed?: number; total?: number } | null;
+
+const MAX_REFRESH = 3000;
+
+/**
+ * LINE 連携済みのお客様の表示名・アイコンを LINE から取り直す。
+ * お名前が以前の LINE 表示名のまま、または化けている(絵文字が「?」になった等)なら、お名前も新しい表示名にする
+ */
+export async function refreshLineProfiles(): Promise<RefreshLineState> {
+  await requireAuth();
+  const { messagingToken } = await getBookingSettings();
+  if (!messagingToken) return { error: "公式アカウントのアクセストークンが未設定です（設定 → LINE 連携）" };
+  const list = (
+    await db
+      .select({ id: customers.id, name: customers.name, lineUserId: customers.lineUserId, lineName: customers.lineName, linePictureUrl: customers.linePictureUrl })
+      .from(customers)
+      .where(isNotNull(customers.lineUserId))
+  ).slice(0, MAX_REFRESH);
+  if (!list.length) return { updated: 0, renamed: 0, failed: 0, total: 0 };
+  const { results } = await checkLineIds(list.map((c) => c.lineUserId!));
+  let updated = 0;
+  let renamed = 0;
+  let failed = 0;
+  for (const c of list) {
+    const p = results.get(c.lineUserId!);
+    if (!p?.ok) {
+      failed++;
+      continue;
+    }
+    const name = nameFromProfile(c.name, c.lineName, p.name);
+    const patch: Partial<typeof customers.$inferInsert> = {};
+    if (p.name && p.name !== c.lineName) patch.lineName = p.name;
+    if (p.picture && p.picture !== c.linePictureUrl) patch.linePictureUrl = p.picture;
+    if (name !== c.name) {
+      patch.name = name;
+      renamed++;
+    }
+    if (Object.keys(patch).length) {
+      await db.update(customers).set(patch).where(eq(customers.id, c.id));
+      updated++;
+    }
+  }
+  revalidatePath("/customers");
+  return { updated, renamed, failed, total: list.length };
 }
 
 export type BulkLineState = { error?: string; sent?: number; failed?: { name: string; error: string }[] } | null;
