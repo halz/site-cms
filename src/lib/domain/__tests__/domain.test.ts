@@ -80,6 +80,19 @@ describe("report", () => {
     expect([s.newCustomers, s.repeatCustomers]).toEqual([1, 1]);
     expect([s.reservations, s.cancelled, s.noShow]).toEqual([3, 1, 1]);
   });
+  it("収入・支出の調整を差し引きと現金残に反映する", () => {
+    const s = summarizeDay(
+      [{ total: 6000, paymentMethod: "cash", customerId: 1, items: [{ kind: "service", amount: 6000 }] }],
+      [],
+      new Set(),
+      [
+        { kind: "income", amount: 1000, paymentMethod: "cash" },
+        { kind: "expense", amount: 300, paymentMethod: "cash" },
+        { kind: "expense", amount: 2000, paymentMethod: "card" },
+      ],
+    );
+    expect([s.incomeTotal, s.expenseTotal, s.net, s.cashNet]).toEqual([1000, 2300, 4700, 6700]);
+  });
   it("金額表示", () => {
     expect(yen(15500)).toBe("¥15,500");
     expect(yen(-1000)).toBe("-¥1,000");

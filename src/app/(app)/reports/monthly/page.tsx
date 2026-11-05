@@ -5,7 +5,7 @@ import { Empty, Toolbar } from "@/components/page-header";
 import { Section, SegmentBar, Stat } from "@/components/ui";
 import { getMonthlySummary } from "@/lib/data/reports";
 import { yen } from "@/lib/domain/report";
-import { formatDateJa, jstDate, monthOf, shiftMonth } from "@/lib/domain/time";
+import { formatDateJa, jstDate, monthOf, monthRange, shiftMonth } from "@/lib/domain/time";
 
 export const metadata: Metadata = { title: "月次" };
 
@@ -14,6 +14,7 @@ export default async function MonthlyPage({ searchParams }: PageProps<"/reports/
   const month = typeof sp.month === "string" && /^\d{4}-\d{2}$/.test(sp.month) ? sp.month : monthOf(jstDate());
   const monthly = await getMonthlySummary(month);
   const maxDay = Math.max(1, ...monthly.days.map((d) => d.total));
+  const range = monthRange(month);
 
   const label = `${month.slice(0, 4)}年${Number(month.slice(5))}月`;
 
@@ -23,7 +24,7 @@ export default async function MonthlyPage({ searchParams }: PageProps<"/reports/
         action={
           <a href={`/api/export/sales?month=${month}`} className="btn-secondary">
             <TableIcon className="size-3" />
-            CSV をダウンロード
+            会計明細の CSV
           </a>
         }
       >
@@ -64,6 +65,37 @@ export default async function MonthlyPage({ searchParams }: PageProps<"/reports/
             ))}
           </ul>
         )}
+      </Section>
+
+      <Section title="期間を選んで書き出す">
+        <form method="get" action="/api/export/sales" className="space-y-3 p-4">
+          <div className="flex flex-wrap items-end gap-2">
+            <label className="min-w-0">
+              <span className="label">開始日</span>
+              <input type="date" name="from" defaultValue={range.from} className="field" required />
+            </label>
+            <span className="pb-2.5 text-subtle">〜</span>
+            <label className="min-w-0">
+              <span className="label">終了日</span>
+              <input type="date" name="to" defaultValue={range.to} className="field" required />
+            </label>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <button type="submit" formAction="/api/export/sales" className="btn-secondary">
+              <TableIcon className="size-3" />
+              会計明細
+            </button>
+            <button type="submit" formAction="/api/export/daily" className="btn-secondary">
+              <TableIcon className="size-3" />
+              日報（1 日 1 行）
+            </button>
+            <button type="submit" formAction="/api/export/cash" className="btn-secondary">
+              <TableIcon className="size-3" />
+              収入・支出
+            </button>
+          </div>
+          <p className="text-[11px] text-subtle">CSV（Excel でそのまま開けます）。期間は 1 年以内で選んでください。</p>
+        </form>
       </Section>
     </div>
   );

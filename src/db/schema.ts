@@ -305,6 +305,25 @@ export const promotionItems = sqliteTable(
   (t) => [uniqueIndex("promotion_items_uq").on(t.promotionId, t.slot, t.menuId)],
 );
 
+// 日報の収入・支出の調整(売上以外のお金の出入り。例: 雑収入、釣銭補充、消耗品の現金購入)
+export const CASH_ENTRY_KINDS = ["income", "expense"] as const;
+export type CashEntryKind = (typeof CASH_ENTRY_KINDS)[number];
+
+export const cashEntries = sqliteTable(
+  "cash_entries",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    date: text("date").notNull(), // YYYY-MM-DD (JST)
+    kind: text("kind", { enum: CASH_ENTRY_KINDS }).notNull(),
+    category: text("category").notNull(), // 項目名
+    amount: integer("amount").notNull(), // 正の数
+    paymentMethod: text("payment_method", { enum: PAYMENT_METHODS }).notNull().default("cash"),
+    note: text("note"),
+    createdAt: createdAt(),
+  },
+  (t) => [index("cash_entries_date_idx").on(t.date)],
+);
+
 export const dailyReports = sqliteTable("daily_reports", {
   date: text("date").primaryKey(),
   snapshot: text("snapshot", { mode: "json" }).notNull(),

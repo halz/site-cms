@@ -9,6 +9,9 @@ export type ReportSale = {
 
 export type ReportReservation = { status: ReservationStatus };
 
+/** 収入・支出の調整(売上以外のお金の出入り) */
+export type ReportCashEntry = { kind: "income" | "expense"; amount: number; paymentMethod: PaymentMethod };
+
 export type DailySummary = {
   salesCount: number;
   total: number;
@@ -22,6 +25,13 @@ export type DailySummary = {
   reservations: number;
   cancelled: number;
   noShow: number;
+  /** 収入・支出の調整 */
+  incomeTotal: number;
+  expenseTotal: number;
+  /** 売上 + 収入 − 支出 */
+  net: number;
+  /** 現金の差し引き(現金の売上 + 現金の収入 − 現金の支出)。レジの残高確認用 */
+  cashNet: number;
 };
 
 /**
@@ -32,6 +42,7 @@ export function summarizeDay(
   sales: ReportSale[],
   reservations: ReportReservation[],
   firstVisitCustomerIds: Set<number>,
+  cashEntries: ReportCashEntry[] = [],
 ): DailySummary {
   const byPayment: Record<PaymentMethod, number> = { cash: 0, card: 0, qr: 0, other: 0 };
   let serviceTotal = 0;
@@ -54,6 +65,16 @@ export function summarizeDay(
   let newCustomers = 0;
   for (const id of customers) if (firstVisitCustomerIds.has(id)) newCustomers++;
 
+  let incomeTotal = 0;
+  let expenseTotal = 0;
+  let cashNet = byPayment.cash;
+  for (const e of cashEntries) {
+    const a = Math.abs(e.amount);
+    if (e.kind === "income") incomeTotal += a;
+    else expenseTotal += a;
+    if (e.paymentMethod === "cash") cashNet += e.kind === "income" ? a : -a;
+  }
+
   return {
     salesCount: sales.length,
     total,
@@ -68,6 +89,10 @@ export function summarizeDay(
     reservations: reservations.filter((r) => r.status !== "cancelled" && r.status !== "declined" && r.status !== "requested" && r.status !== "proposed").length,
     cancelled: reservations.filter((r) => r.status === "cancelled").length,
     noShow: reservations.filter((r) => r.status === "no_show").length,
+    incomeTotal,
+    expenseTotal,
+    net: total + incomeTotal - expenseTotal,
+    cashNet,
   };
 }
 

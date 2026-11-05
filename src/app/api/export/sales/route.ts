@@ -1,13 +1,12 @@
 import { getSalesForExport } from "@/lib/data/reports";
 import { toSalesCsv } from "@/lib/domain/csv";
-import { monthRange } from "@/lib/domain/time";
+import { csvResponse, exportRange } from "@/lib/domain/export-range";
 
 // 認証は proxy で実施済み
 export async function GET(request: Request) {
-  const month = new URL(request.url).searchParams.get("month") ?? "";
-  if (!/^\d{4}-\d{2}$/.test(month)) return new Response("month=YYYY-MM を指定してください", { status: 400 });
-  const { from, to } = monthRange(month);
-  const rows = await getSalesForExport(from, to);
+  const range = exportRange(new URL(request.url).searchParams);
+  if ("error" in range) return new Response(range.error, { status: 400 });
+  const rows = await getSalesForExport(range.from, range.to);
   const csv = toSalesCsv(
     rows.map((s) => ({
       date: s.date,
@@ -17,10 +16,5 @@ export async function GET(request: Request) {
       items: s.items,
     })),
   );
-  return new Response(csv, {
-    headers: {
-      "Content-Type": "text/csv; charset=utf-8",
-      "Content-Disposition": `attachment; filename="sales-${month}.csv"`,
-    },
-  });
+  return csvResponse(csv, `sales-${range.label}.csv`);
 }

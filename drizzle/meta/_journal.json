@@ -92,6 +92,13 @@
       "when": 1793613500487,
       "tag": "0012_reservation_color",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "6",
+      "when": 1793886034739,
+      "tag": "0013_cash_entries",
+      "breakpoints": true
     }
   ]
 }
