@@ -3,6 +3,7 @@ import { AppHeader } from "@/components/shell/app-header";
 import { CheckinWatcher } from "@/components/shell/checkin-watcher";
 import { CommandMenu } from "@/components/shell/command-menu";
 import { LiveRefresh } from "@/components/shell/live-refresh";
+import { UpdateNotice } from "@/components/shell/update-notice";
 import type { NotificationItem } from "@/components/shell/notifications";
 import { Sidebar } from "@/components/shell/sidebar";
 import { listCustomersForPicker } from "@/lib/data/customers";
@@ -15,6 +16,7 @@ import { listPendingLineDrafts } from "@/lib/data/line-messages";
 import { countAwaitingCheckout, getUpcomingReservations } from "@/lib/data/reservations";
 import { addDays, formatDateJa, jstDate } from "@/lib/domain/time";
 import { getBookingSettings, getCheckinSettings, getSettings } from "@/lib/settings";
+import { currentVersion } from "@/lib/version";
 
 export default async function AppLayout({ children }: LayoutProps<"/">) {
   // DB の最新状態を毎回表示する(ビルド時に静的生成させない)
@@ -110,6 +112,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
       </section>
       <CommandMenu customers={customers} reservations={upcoming} features={features} />
       <LiveRefresh />
+      <UpdateNotice version={currentVersion()} />
       {checkin.enabled && <CheckinWatcher initialId={lastCheckinId} autoOpenKarte={checkin.autoOpenKarte} sound={checkin.sound} />}
     </div>
   );
