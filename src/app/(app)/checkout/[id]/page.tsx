@@ -3,7 +3,9 @@ import { notFound, redirect } from "next/navigation";
 import Link from "next/link";
 import { PageHeader } from "@/components/page-header";
 import { listConsentsForReservation } from "@/lib/data/consents";
+import { getActiveMenus } from "@/lib/data/menus";
 import { missingConsentTypes } from "@/lib/domain/consent";
+import { applyPromotions } from "@/lib/domain/promotions";
 import { getConsentSettings } from "@/lib/settings";
 import { getPromoRules } from "@/lib/data/promotions";
 import { getReservation } from "@/lib/data/reservations";
@@ -13,22 +15,44 @@ import { CheckoutForm } from "./checkout-form";
 
 export const metadata: Metadata = { title: "会計" };
 
-export default async function CheckoutPage({ params }: PageProps<"/checkout/[id]">) {
+export default async function CheckoutPage({ params, searchParams }: PageProps<"/checkout/[id]">) {
   const { id } = await params;
+  const sp = await searchParams;
   const r = await getReservation(Number(id));
   if (!r) notFound();
-  if (r.sale || isInactiveStatus(r.status) || r.status === "requested" || r.status === "proposed") redirect(`/reservations/${r.id}`);
-  const [rules, consentSettings, signed] = await Promise.all([getPromoRules(), getConsentSettings(), listConsentsForReservation(r.id)]);
+  // 会計後の修正(?edit=1)。会計がまだなら通常の会計へ
+  const editing = sp.edit === "1" && Boolean(r.sale);
+  if (!editing && (r.sale || isInactiveStatus(r.status) || r.status === "requested" || r.status === "proposed")) redirect(`/reservations/${r.id}`);
+  const [rules, consentSettings, signed, menus] = await Promise.all([getPromoRules(), getConsentSettings(), listConsentsForReservation(r.id), getActiveMenus()]);
   // 紐付いたメニューの同意書が未署名なら、会計前に気づけるよう注意を出す
-  const missing = missingConsentTypes(r.menus, consentSettings.types, signed.map((c) => c.typeId));
+  const missing = editing ? [] : missingConsentTypes(r.menus, consentSettings.types, signed.map((c) => c.typeId));
+
+  // 修正のときは今の明細から。セット割の行は自動で計算し直すので除き、当時外していたセット割は外したままにする
+  const saleItems = editing ? r.sale!.items : [];
+  const initialItems = editing
+    ? saleItems
+        .filter((i) => i.promotionId == null)
+        .map((i) => (i.kind === "discount" ? { kind: "discount" as const, name: i.name, amount: Math.abs(i.amount), mode: "yen" as const } : { kind: i.kind, name: i.name, amount: i.amount, menuId: i.menuId }))
+    : r.menus.map((m) => ({ kind: "service" as const, name: m.name, amount: m.price, menuId: m.menuId }));
+  const appliedBefore = new Set(saleItems.map((i) => i.promotionId).filter((x): x is number => x != null));
+  const excludedPromotions = editing
+    ? applyPromotions(
+        initialItems.filter((i) => i.kind !== "discount").map((i, key) => ({ key, menuId: i.kind === "service" ? (i.menuId ?? null) : null, amount: Math.abs(i.amount) })),
+        rules,
+        r.date,
+      )
+        .map((p) => p.promotionId)
+        .filter((pid) => !appliedBefore.has(pid))
+    : [];
 
   return (
     <div className="mx-auto max-w-3xl">
       <PageHeader
-        title={`会計 ・ ${r.customer.name} 様`}
+        title={`${editing ? "会計の修正" : "会計"} ・ ${r.customer.name} 様`}
         back={`/reservations/${r.id}`}
         meta={<span className="text-[12px] text-subtle tabular-nums">{formatDateJa(r.date)} {minToHm(r.startMin)}〜</span>}
       />
+      {editing && <p className="banner-warning mb-4">会計済みの内容を修正します。修正前と修正後の内容は、予約詳細の「会計の履歴」に残ります。</p>}
       {missing.length > 0 && (
         <div className="banner-warning mb-4 flex flex-wrap items-center gap-2">
           <span className="font-medium">同意書が未署名です: {missing.map((t) => t.title).join("・")}</span>
@@ -42,7 +66,9 @@ export default async function CheckoutPage({ params }: PageProps<"/checkout/[id]
         reservationId={r.id}
         date={r.date}
         rules={rules}
-        initialItems={r.menus.map((m) => ({ kind: "service" as const, name: m.name, amount: m.price, menuId: m.menuId }))}
+        menus={menus.map((m) => ({ id: m.id, name: m.name, category: m.category, price: m.price }))}
+        initialItems={initialItems}
+        edit={editing ? { paymentMethod: r.sale!.paymentMethod, excludedPromotions } : undefined}
       />
     </div>
   );

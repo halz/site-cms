@@ -5,7 +5,8 @@ import { ArrowRightIcon, ScissorsIcon, TagIcon, UsersIcon, YenIcon } from "@/com
 import { Toolbar } from "@/components/page-header";
 import { Panel, PanelSection, Section, SegmentBar, Stat, Tag } from "@/components/ui";
 import type { PaymentMethod } from "@/db/schema";
-import { computeDailySummary, getClosedReport } from "@/lib/data/reports";
+import { computeDailySummary, getClosedReport, listCashEntries } from "@/lib/data/reports";
+import { CashEntries } from "./cash-entries";
 import { getReservationsForDate, menuLabel } from "@/lib/data/reservations";
 import { PAYMENT_LABELS, yen } from "@/lib/domain/report";
 import { isValidDate, jstDate, monthOf } from "@/lib/domain/time";
@@ -18,13 +19,14 @@ export default async function ReportsPage({ searchParams }: PageProps<"/reports"
   const today = jstDate();
   const date = typeof sp.date === "string" && isValidDate(sp.date) ? sp.date : today;
 
-  const [summary, closed, dayRes] = await Promise.all([
+  const [summary, closed, dayRes, entries] = await Promise.all([
     computeDailySummary(date),
     getClosedReport(date),
     getReservationsForDate(date),
+    listCashEntries(date, date),
   ]);
   const paid = dayRes.filter((r) => r.sale);
-  const changedSinceClose = closed && closed.snapshot.total !== summary.total;
+  const changedSinceClose = closed && (closed.snapshot.total !== summary.total || (closed.snapshot.net ?? closed.snapshot.total) !== summary.net);
 
   const payments = (Object.keys(PAYMENT_LABELS) as PaymentMethod[]).map((p) => ({ p, amount: summary.byPayment[p] }));
   const maxPay = Math.max(1, ...payments.map((x) => x.amount));
@@ -39,6 +41,9 @@ export default async function ReportsPage({ searchParams }: PageProps<"/reports"
                 <button className="btn-secondary">{closed ? "締め直す" : "日報を締める"}</button>
               </form>
             )}
+            <a href={`/api/export/daily?from=${date}&to=${date}`} className="btn-ghost">
+              この日を CSV
+            </a>
             <Link href={`/reports/monthly?month=${monthOf(date)}`} className="btn-ghost">
               月次・CSV
               <ArrowRightIcon className="size-3" />
@@ -86,6 +91,16 @@ export default async function ReportsPage({ searchParams }: PageProps<"/reports"
           </ul>
         </PanelSection>
       </Panel>
+
+      <Section title="収入・支出の調整">
+        <div className="mb-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
+          <Stat label="収入" value={yen(summary.incomeTotal)} />
+          <Stat label="支出" value={yen(summary.expenseTotal)} />
+          <Stat label="差し引き（売上＋収入−支出）" value={yen(summary.net)} />
+          <Stat label="現金の差し引き" value={yen(summary.cashNet)} />
+        </div>
+        <CashEntries date={date} entries={entries} />
+      </Section>
 
       <Section title="会計一覧">
         {paid.length === 0 ? (

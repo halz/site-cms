@@ -7,7 +7,9 @@ import { z } from "zod";
 import { db } from "@/db/client";
 import { PAYMENT_METHODS, reservations, saleItems, sales, SALE_ITEM_KINDS } from "@/db/schema";
 import { requireAuth } from "@/lib/auth";
+import { logAudit, type SaleSnapshot } from "@/lib/data/audit";
 import { getPromoRules } from "@/lib/data/promotions";
+import { resolveDiscounts } from "@/lib/domain/checkout";
 import { applyPromotions } from "@/lib/domain/promotions";
 
 export type CheckoutState = { error?: string } | null;
@@ -16,80 +18,127 @@ const Items = z
   .array(
     z.object({
       kind: z.enum(SALE_ITEM_KINDS),
-      name: z.string().trim().min(1, "品目名を入力してください"),
+      name: z.string().trim(),
       amount: z.number().int(),
       menuId: z.number().int().positive().nullable().optional(),
+      mode: z.enum(["yen", "percent"]).optional(),
+      rate: z.number().optional(),
     }),
   )
   .min(1, "明細がありません");
 
-export async function checkout(reservationId: number, _: CheckoutState, fd: FormData): Promise<CheckoutState> {
-  await requireAuth();
-  const r = await db.query.reservations.findFirst({ where: eq(reservations.id, reservationId), with: { sale: true } });
-  if (!r) return { error: "予約が見つかりません" };
-  if (r.sale) return { error: "この予約はすでに会計済みです" };
+type SaleRow = Omit<typeof saleItems.$inferInsert, "saleId" | "id">;
 
+/**
+ * 画面から送られた明細を確定する: 品目名チェック → セット割をサーバーで再計算 → 割引(円 / %)を計算。
+ * 会計の作成と修正で共通
+ */
+async function buildSale(fd: FormData, date: string): Promise<{ error: string } | { rows: SaleRow[]; total: number; paymentMethod: (typeof PAYMENT_METHODS)[number] }> {
   const payment = z.enum(PAYMENT_METHODS).safeParse(fd.get("paymentMethod"));
   if (!payment.success) return { error: "支払方法を選んでください" };
-
   let rawItems: unknown;
   try {
     rawItems = JSON.parse(String(fd.get("items") ?? "[]"));
   } catch {
     return { error: "明細の形式が正しくありません" };
   }
-  const items = Items.safeParse(rawItems);
-  if (!items.success) return { error: items.error.issues[0].message };
+  const parsed = Items.safeParse(rawItems);
+  if (!parsed.success) return { error: parsed.error.issues[0].message };
+  if (parsed.data.some((i) => i.kind !== "discount" && !i.name)) return { error: "品目名を入力してください" };
 
-  // 割引は必ずマイナス、施術・物販はプラスで保存
-  const normalized: Omit<typeof saleItems.$inferInsert, "saleId" | "id">[] = items.data.map((i) => ({
-    kind: i.kind,
-    name: i.name,
-    amount: i.kind === "discount" ? -Math.abs(i.amount) : Math.abs(i.amount),
-    menuId: i.kind === "service" ? (i.menuId ?? null) : null,
-  }));
-
-  // セット割はサーバー側で再計算して割引行を追加する(画面の表示と同じロジック)
   let excluded: number[] = [];
   try {
     excluded = z.array(z.number().int()).parse(JSON.parse(String(fd.get("excludedPromotions") ?? "[]")));
   } catch {
     excluded = [];
   }
+  // セット割は施術・物販だけを見て計算(割引行は対象外)
+  const base = parsed.data.filter((i) => i.kind !== "discount");
   const applied = applyPromotions(
-    normalized.map((i, key) => ({ key, menuId: i.kind === "service" ? (i.menuId ?? null) : null, amount: i.amount })),
+    base.map((i, key) => ({ key, menuId: i.kind === "service" ? (i.menuId ?? null) : null, amount: Math.abs(i.amount) })),
     await getPromoRules(),
-    r.date,
+    date,
     excluded,
   );
-  for (const a of applied) {
-    normalized.push({ kind: "discount", name: `セット割: ${a.name}`, amount: -a.saving, menuId: null, promotionId: a.promotionId });
-  }
-  const total = normalized.reduce((a, i) => a + i.amount, 0);
+  const setSaving = applied.reduce((a, p) => a + p.saving, 0);
+  const resolved = resolveDiscounts(parsed.data, setSaving);
+  if (resolved.error) return { error: resolved.error };
+
+  const rows: SaleRow[] = resolved.items.map((i) => ({ ...i, promotionId: null }));
+  for (const a of applied) rows.push({ kind: "discount", name: `セット割: ${a.name}`, amount: -a.saving, menuId: null, promotionId: a.promotionId });
+  const total = rows.reduce((a, i) => a + i.amount, 0);
   if (total < 0) return { error: "合計がマイナスになっています" };
+  return { rows, total, paymentMethod: payment.data };
+}
+
+const snapshot = (s: { paymentMethod: string; total: number; items: { kind: string; name: string; amount: number }[] }): SaleSnapshot => ({
+  paymentMethod: s.paymentMethod,
+  total: s.total,
+  items: s.items.map((i) => ({ kind: i.kind, name: i.name, amount: i.amount })),
+});
+
+const reasonOf = (fd: FormData) => String(fd.get("reason") ?? "").trim().slice(0, 200) || null;
+
+export async function checkout(reservationId: number, _: CheckoutState, fd: FormData): Promise<CheckoutState> {
+  await requireAuth();
+  const r = await db.query.reservations.findFirst({ where: eq(reservations.id, reservationId), with: { sale: true } });
+  if (!r) return { error: "予約が見つかりません" };
+  if (r.sale) return { error: "この予約はすでに会計済みです" };
+  const built = await buildSale(fd, r.date);
+  if ("error" in built) return { error: built.error };
 
   await db.transaction(async (tx) => {
     const [sale] = await tx
       .insert(sales)
-      .values({ reservationId, customerId: r.customerId, date: r.date, paymentMethod: payment.data, total })
+      .values({ reservationId, customerId: r.customerId, date: r.date, paymentMethod: built.paymentMethod, total: built.total })
       .returning({ id: sales.id });
-    await tx.insert(saleItems).values(normalized.map((i) => ({ ...i, saleId: sale.id })));
+    await tx.insert(saleItems).values(built.rows.map((i) => ({ ...i, saleId: sale.id })));
     await tx.update(reservations).set({ status: "done" }).where(eq(reservations.id, reservationId));
+    await logAudit(
+      { actor: "owner", action: "sale.create", targetType: "reservation", targetId: reservationId, details: { after: snapshot({ ...built, items: built.rows }) } },
+      tx,
+    );
   });
 
   revalidatePath("/", "layout");
   redirect(`/reservations/${reservationId}?paid=1`);
 }
 
-/** 会計の取り消し(打ち間違いの修正用)。予約は「施術中」に戻る */
-export async function voidCheckout(reservationId: number) {
+/** 会計後の修正: 明細・支払方法・合計を差し替え、変更前後を履歴に残す */
+export async function updateSale(reservationId: number, _: CheckoutState, fd: FormData): Promise<CheckoutState> {
   await requireAuth();
-  const sale = await db.query.sales.findFirst({ where: eq(sales.reservationId, reservationId) });
+  const r = await db.query.reservations.findFirst({ where: eq(reservations.id, reservationId), with: { sale: { with: { items: true } } } });
+  if (!r?.sale) return { error: "この予約の会計が見つかりません" };
+  const built = await buildSale(fd, r.date);
+  if ("error" in built) return { error: built.error };
+  const sale = r.sale;
+  const before = snapshot(sale);
+  const after = snapshot({ ...built, items: built.rows });
+  if (JSON.stringify(before) === JSON.stringify(after)) return { error: "変更がありません" };
+
+  await db.transaction(async (tx) => {
+    await tx.update(sales).set({ paymentMethod: built.paymentMethod, total: built.total }).where(eq(sales.id, sale.id));
+    await tx.delete(saleItems).where(eq(saleItems.saleId, sale.id));
+    await tx.insert(saleItems).values(built.rows.map((i) => ({ ...i, saleId: sale.id })));
+    await logAudit({ actor: "owner", action: "sale.update", targetType: "reservation", targetId: reservationId, details: { before, after, reason: reasonOf(fd) } }, tx);
+  });
+  revalidatePath("/", "layout");
+  redirect(`/reservations/${reservationId}?saleUpdated=1`);
+}
+
+/** 会計の削除(打ち間違いなど)。予約は「施術中」に戻り、削除した明細は履歴に残る */
+export async function voidCheckout(reservationId: number, fd?: FormData) {
+  await requireAuth();
+  const sale = await db.query.sales.findFirst({ where: eq(sales.reservationId, reservationId), with: { items: true } });
   if (!sale) return;
   await db.transaction(async (tx) => {
     await tx.delete(saleItems).where(eq(saleItems.saleId, sale.id));
     await tx.delete(sales).where(eq(sales.id, sale.id));
     await tx.update(reservations).set({ status: "in_service" }).where(eq(reservations.id, reservationId));
+    await logAudit(
+      { actor: "owner", action: "sale.void", targetType: "reservation", targetId: reservationId, details: { before: snapshot(sale), reason: fd ? reasonOf(fd) : null } },
+      tx,
+    );
   });
   revalidatePath("/", "layout");
 }

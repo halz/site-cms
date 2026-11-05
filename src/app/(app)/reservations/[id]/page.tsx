@@ -39,7 +39,8 @@ import { describeAnswers } from "@/lib/domain/booking-form";
 import { reservationSegments } from "@/lib/domain/steps";
 import { formatDateJa, jstDate, minToHm } from "@/lib/domain/time";
 import { categoryColor, CHANNEL_LABELS, STATUS_LABELS, statusStyle } from "@/lib/labels";
-import { voidCheckout } from "../../checkout/actions";
+import { ACTION_LABELS, listSaleHistory } from "@/lib/data/audit";
+import { VoidSaleButton } from "./sale-history";
 import {
   declineRequest,
   deleteReservation,
@@ -59,7 +60,7 @@ export default async function ReservationPage({
   const { id } = await params;
   const r = await getReservation(Number(id));
   if (!r) notFound();
-  const [last, lineNotice, b, consentSettings, consent, checkin, shop] =
+  const [last, lineNotice, b, consentSettings, consent, checkin, shop, saleHistory] =
     await Promise.all([
       getLastVisit(r.customerId, r.date),
       lastLineForReservation(r.id),
@@ -68,6 +69,7 @@ export default async function ReservationPage({
       listConsentsForReservation(r.id),
       getCheckinSettings(),
       getSettings(),
+      listSaleHistory(r.id),
     ]);
   const consentRequired = requiredConsentTypes(r.menus, consentSettings.types);
   const consentMissing = missingConsentTypes(
@@ -476,11 +478,12 @@ export default async function ReservationPage({
             <PanelSection
               title="会計"
               action={
-                <form action={voidCheckout.bind(null, r.id)}>
-                  <button className="btn-ghost h-7 px-2.5 sm:h-6">
-                    会計を取り消す
-                  </button>
-                </form>
+                <span className="flex items-center gap-1">
+                  <Link href={`/checkout/${r.id}?edit=1`} className="btn-ghost h-7 px-2.5 sm:h-6">
+                    会計を修正
+                  </Link>
+                  <VoidSaleButton reservationId={r.id} />
+                </span>
               }
             >
               <ul className="divide-y divide-border rounded-lg border border-border">
@@ -507,6 +510,48 @@ export default async function ReservationPage({
                     {yen(r.sale.total)}
                   </span>
                 </li>
+              </ul>
+            </PanelSection>
+          )}
+
+          {/* 会計の履歴(作成・修正・削除)。削除しても残る */}
+          {saleHistory.length > 0 && (
+            <PanelSection title="会計の履歴">
+              <ul className="space-y-2.5 text-[13px]">
+                {saleHistory.map((h) => (
+                  <li key={h.id} className="rounded-lg border border-border px-3 py-2">
+                    <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                      <span className={`font-medium ${h.action === "sale.void" ? "text-danger" : h.action === "sale.update" ? "text-warning" : ""}`}>
+                        {ACTION_LABELS[h.action] ?? h.action}
+                      </span>
+                      <span className="text-[12px] text-subtle tabular-nums">
+                        {new Date(h.createdAt).toLocaleString("ja-JP", { timeZone: "Asia/Tokyo", month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" })}
+                      </span>
+                      <span className="ml-auto tabular-nums">
+                        {h.before && h.after ? (
+                          <>
+                            {yen(h.before.total)} → <b>{yen(h.after.total)}</b>
+                          </>
+                        ) : h.after ? (
+                          <b>{yen(h.after.total)}</b>
+                        ) : h.before ? (
+                          <s className="text-subtle">{yen(h.before.total)}</s>
+                        ) : null}
+                      </span>
+                    </div>
+                    {h.reason && <p className="mt-1 text-[12px] text-soft">理由: {h.reason}</p>}
+                    {(h.after ?? h.before) && (
+                      <p className="mt-1 text-[12px] text-subtle">
+                        {(h.after ?? h.before)!.items.map((i) => `${i.name} ${yen(i.amount)}`).join("、")}
+                        {h.before && h.after && h.before.paymentMethod !== h.after.paymentMethod && (
+                          <>
+                            {" "}・ 支払方法 {PAYMENT_LABELS[h.before.paymentMethod as keyof typeof PAYMENT_LABELS] ?? h.before.paymentMethod} → {PAYMENT_LABELS[h.after.paymentMethod as keyof typeof PAYMENT_LABELS] ?? h.after.paymentMethod}
+                          </>
+                        )}
+                      </p>
+                    )}
+                  </li>
+                ))}
               </ul>
             </PanelSection>
           )}
