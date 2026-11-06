@@ -3,6 +3,7 @@ import { notFound, redirect } from "next/navigation";
 import Link from "next/link";
 import { PageHeader } from "@/components/page-header";
 import { listConsentsForReservation } from "@/lib/data/consents";
+import { listRetailItemsForCheckout } from "@/lib/data/inventory";
 import { getActiveMenus } from "@/lib/data/menus";
 import { missingConsentTypes } from "@/lib/domain/consent";
 import { applyPromotions } from "@/lib/domain/promotions";
@@ -22,8 +23,16 @@ export default async function CheckoutPage({ params, searchParams }: PageProps<"
   if (!r) notFound();
   // 会計後の修正(?edit=1)。会計がまだなら通常の会計へ
   const editing = sp.edit === "1" && Boolean(r.sale);
+  // 会計履歴から修正に来たときの戻り先
+  const returnTo = editing && typeof sp.back === "string" && /^\/sales(\?|$)/.test(sp.back) ? sp.back : undefined;
   if (!editing && (r.sale || isInactiveStatus(r.status) || r.status === "requested" || r.status === "proposed")) redirect(`/reservations/${r.id}`);
-  const [rules, consentSettings, signed, menus] = await Promise.all([getPromoRules(), getConsentSettings(), listConsentsForReservation(r.id), getActiveMenus()]);
+  const [rules, consentSettings, signed, menus, products] = await Promise.all([
+    getPromoRules(),
+    getConsentSettings(),
+    listConsentsForReservation(r.id),
+    getActiveMenus(),
+    listRetailItemsForCheckout(),
+  ]);
   // 紐付いたメニューの同意書が未署名なら、会計前に気づけるよう注意を出す
   const missing = editing ? [] : missingConsentTypes(r.menus, consentSettings.types, signed.map((c) => c.typeId));
 
@@ -49,7 +58,7 @@ export default async function CheckoutPage({ params, searchParams }: PageProps<"
     <div className="mx-auto max-w-3xl">
       <PageHeader
         title={`${editing ? "会計の修正" : "会計"} ・ ${r.customer.name} 様`}
-        back={`/reservations/${r.id}`}
+        back={returnTo ?? `/reservations/${r.id}`}
         meta={<span className="text-[12px] text-subtle tabular-nums">{formatDateJa(r.date)} {minToHm(r.startMin)}〜</span>}
       />
       {editing && <p className="banner-warning mb-4">会計済みの内容を修正します。修正前と修正後の内容は、予約詳細の「会計の履歴」に残ります。</p>}
@@ -67,8 +76,9 @@ export default async function CheckoutPage({ params, searchParams }: PageProps<"
         date={r.date}
         rules={rules}
         menus={menus.map((m) => ({ id: m.id, name: m.name, category: m.category, price: m.price }))}
+        products={products}
         initialItems={initialItems}
-        edit={editing ? { paymentMethod: r.sale!.paymentMethod, excludedPromotions } : undefined}
+        edit={editing ? { paymentMethod: r.sale!.paymentMethod, excludedPromotions, returnTo } : undefined}
       />
     </div>
   );

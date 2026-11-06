@@ -94,6 +94,25 @@ export async function listItemOptions() {
 }
 export type ItemOption = Awaited<ReturnType<typeof listItemOptions>>[number];
 
+/** 会計の物販の選択肢(有効な店販品) */
+export async function listRetailItemsForCheckout() {
+  return db
+    .select({
+      id: inventoryItems.id,
+      name: inventoryItems.name,
+      price: inventoryItems.price,
+      barcode: inventoryItems.barcode,
+      sku: inventoryItems.sku,
+      stock: inventoryItems.stock,
+      unit: inventoryItems.unit,
+      categoryName: itemCategories.name,
+    })
+    .from(inventoryItems)
+    .leftJoin(itemCategories, eq(itemCategories.id, inventoryItems.categoryId))
+    .where(and(eq(inventoryItems.active, true), eq(inventoryItems.kind, "retail")))
+    .orderBy(asc(itemCategories.sortOrder), asc(inventoryItems.name));
+}
+
 export async function getItem(id: number) {
   return db.query.inventoryItems.findFirst({
     where: eq(inventoryItems.id, id),

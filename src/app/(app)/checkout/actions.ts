@@ -77,6 +77,9 @@ const snapshot = (s: { paymentMethod: string; total: number; items: { kind: stri
   items: s.items.map((i) => ({ kind: i.kind, name: i.name, amount: i.amount })),
 });
 
+/** 戻り先は会計履歴の画面だけ許す(外部 URL へのリダイレクトを防ぐ) */
+const isSalesPath = (p: string) => /^\/sales(\?|$)/.test(p);
+
 const reasonOf = (fd: FormData) => String(fd.get("reason") ?? "").trim().slice(0, 200) || null;
 
 export async function checkout(reservationId: number, _: CheckoutState, fd: FormData): Promise<CheckoutState> {
@@ -123,7 +126,9 @@ export async function updateSale(reservationId: number, _: CheckoutState, fd: Fo
     await logAudit({ actor: "owner", action: "sale.update", targetType: "reservation", targetId: reservationId, details: { before, after, reason: reasonOf(fd) } }, tx);
   });
   revalidatePath("/", "layout");
-  redirect(`/reservations/${reservationId}?saleUpdated=1`);
+  // 会計履歴から開いたときは会計履歴(のモーダル)へ戻る
+  const back = String(fd.get("returnTo") ?? "");
+  redirect(isSalesPath(back) ? back : `/reservations/${reservationId}?saleUpdated=1`);
 }
 
 /** 会計の削除(打ち間違いなど)。予約は「施術中」に戻り、削除した明細は履歴に残る */

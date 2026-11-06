@@ -55,6 +55,7 @@ export const NAV: NavGroup[] = [
   {
     title: "経営",
     items: [
+      { href: "/sales", label: "会計履歴", Icon: ReceiptIcon },
       { href: "/reports", label: "日報", Icon: ChartIcon, exact: true },
       { href: "/reports/monthly", label: "月次・CSV", Icon: TableIcon },
       { href: "/reports/inventory", label: "在庫レポート", Icon: WalletIcon },
