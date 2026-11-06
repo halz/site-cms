@@ -430,6 +430,7 @@ export default async function ReservationPage({
                     proposed: "日時提案",
                     task: "連絡",
                     custom: "メッセージ",
+                    receipt: "レシート",
                   }[lineNotice.kind];
                   if (lineNotice.status === "sent")
                     return (

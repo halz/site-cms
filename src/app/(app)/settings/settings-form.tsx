@@ -37,6 +37,20 @@ export function SettingsForm({ settings }: { settings: ShopSettings }) {
             <input id="shopPhone" name="shopPhone" type="tel" className="field" defaultValue={settings.shopPhone} />
           </div>
         </div>
+        <div>
+          <label className="label" htmlFor="shopAddress">住所（レシート・領収書に表示）</label>
+          <input id="shopAddress" name="shopAddress" className="field" maxLength={120} defaultValue={settings.shopAddress} placeholder="例: 東京都渋谷区…" />
+        </div>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <div>
+            <label className="label" htmlFor="invoiceNumber">登録番号（インボイス・任意）</label>
+            <input id="invoiceNumber" name="invoiceNumber" className="field tabular-nums" maxLength={20} defaultValue={settings.invoiceNumber} placeholder="T1234567890123" />
+          </div>
+          <div>
+            <label className="label" htmlFor="receiptFooter">レシートの一言</label>
+            <input id="receiptFooter" name="receiptFooter" className="field" maxLength={200} defaultValue={settings.receiptFooter} />
+          </div>
+        </div>
       </section>
 
       <section className="card space-y-3">

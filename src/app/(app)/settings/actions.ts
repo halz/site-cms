@@ -7,6 +7,7 @@ import { db } from "@/db/client";
 import { menuMaterials, menus } from "@/db/schema";
 import { requireAuth } from "@/lib/auth";
 import { normalizeSteps, type ServiceStep, stepsDuration } from "@/lib/domain/steps";
+import { isInvoiceNumber } from "@/lib/domain/receipt";
 import { hmToMin } from "@/lib/domain/time";
 import { getSettings, saveSettings, type ShopSettings } from "@/lib/settings";
 import { MENU_CATEGORIES, normalizeCategoryColors, normalizeColor } from "@/lib/labels";
@@ -29,9 +30,15 @@ export async function saveShopSettings(_: SettingsState, fd: FormData): Promise<
 
   const text = (k: string) => String(fd.get(k) ?? "").trim();
   const current = await getSettings();
+  // 登録番号は全角や空白・ハイフン混じりでも受け付けて T+13 桁にそろえる
+  const invoiceNumber = text("invoiceNumber").normalize("NFKC").toUpperCase().replace(/[\s-]/g, "");
+  if (invoiceNumber && !isInvoiceNumber(invoiceNumber)) return { error: "登録番号は T から始まる 14 文字（T＋13 桁の数字）で入力してください" };
   const value: ShopSettings = {
     shopName: text("shopName") || "Rota Hair",
     shopPhone: text("shopPhone"),
+    shopAddress: text("shopAddress").slice(0, 120),
+    invoiceNumber,
+    receiptFooter: text("receiptFooter").slice(0, 200),
     openMin,
     closeMin,
     closedWeekdays: fd.getAll("closedWeekdays").map(Number).filter((n) => n >= 0 && n <= 6),
