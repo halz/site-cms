@@ -1,10 +1,12 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { voidCheckout } from "../../checkout/actions";
 
 /** 会計の削除。理由を入れてから削除する(削除した明細は履歴に残る) */
-export function VoidSaleButton({ reservationId }: { reservationId: number }) {
+export function VoidSaleButton({ reservationId, redirectTo }: { reservationId: number; /** 削除のあとに移る URL(会計履歴のモーダルなど) */ redirectTo?: string }) {
+  const router = useRouter();
   const [open, setOpen] = useState(false);
   const [reason, setReason] = useState("");
   const [pending, start] = useTransition();
@@ -26,6 +28,7 @@ export function VoidSaleButton({ reservationId }: { reservationId: number }) {
             const fd = new FormData();
             fd.set("reason", reason);
             await voidCheckout(reservationId, fd);
+            if (redirectTo) router.replace(redirectTo, { scroll: false });
           })
         }
       >
