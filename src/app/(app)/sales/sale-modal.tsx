@@ -1,5 +1,9 @@
 import Link from "next/link";
 import { ModalShell, PrintButton } from "@/components/modal-shell";
+import { chatManagerUrl } from "@/lib/domain/line-chat";
+import { receiptText } from "@/lib/domain/receipt";
+import { getBookingSettings, getSettings } from "@/lib/settings";
+import { LineReplyPanel } from "../reservations/[id]/line-reply";
 import { SaleHistoryList } from "@/components/sale-history-list";
 import type { SaleItemKind } from "@/db/schema";
 import { listSaleHistory } from "@/lib/data/audit";
@@ -64,7 +68,23 @@ function Info({ label, children }: { label: string; children: React.ReactNode })
 export async function SaleModal({ saleId, closeHref, selfHref }: { saleId: number; closeHref: string; selfHref: string }) {
   const s = await getSaleDetail(saleId);
   if (!s) return null;
-  const history = s.reservationId ? await listSaleHistory(s.reservationId) : [];
+  const [history, shop, b] = await Promise.all([s.reservationId ? listSaleHistory(s.reservationId) : [], getSettings(), getBookingSettings()]);
+  const receiptHref = `/receipt/${s.id}?back=${encodeURIComponent(selfHref)}`;
+  // 公式 LINE と連携済みのお客様だけ、レシートを LINE で送れる
+  const canLine = Boolean(s.customer?.lineUserId && s.reservationId);
+  const lineText = receiptText(
+    {
+      saleId: s.id,
+      date: s.date,
+      at: s.createdAt,
+      customerName: s.customer?.name ?? null,
+      staffName: s.reservation?.staff?.name ?? null,
+      paymentMethod: s.paymentMethod,
+      total: s.total,
+      items: s.items,
+    },
+    shop,
+  );
   return (
     <ModalShell
       closeHref={closeHref}
@@ -79,7 +99,9 @@ export async function SaleModal({ saleId, closeHref, selfHref }: { saleId: numbe
           <>
             <VoidSaleButton reservationId={s.reservationId} redirectTo={closeHref} />
             <span className="ml-auto flex items-center gap-2">
-              <PrintButton />
+              <Link href={receiptHref} className="btn-secondary h-8">
+                レシート印刷
+              </Link>
               <Link href={`/checkout/${s.reservationId}?edit=1&back=${encodeURIComponent(selfHref)}`} className="btn-primary h-8">
                 会計を修正
               </Link>
@@ -87,7 +109,9 @@ export async function SaleModal({ saleId, closeHref, selfHref }: { saleId: numbe
           </>
         ) : (
           <span className="ml-auto">
-            <PrintButton />
+            <Link href={receiptHref} className="btn-secondary h-8">
+              レシート印刷
+            </Link>
           </span>
         )
       }
@@ -104,6 +128,32 @@ export async function SaleModal({ saleId, closeHref, selfHref }: { saleId: numbe
         )}
       </dl>
       <Receipt items={s.items} total={s.total} paymentMethod={s.paymentMethod} />
+      {canLine && (
+        <details className="group rounded-xl border border-border px-3 py-2.5 print:hidden">
+          <summary className="flex cursor-pointer list-none items-center gap-2 text-[14px] font-medium">
+            <span className="flex size-5 items-center justify-center rounded bg-[#06c755] text-[10px] font-bold text-white">L</span>
+            LINE でレシートを送る
+            <span className="ml-auto text-[12px] font-normal text-subtle group-open:hidden">開く</span>
+            <span className="ml-auto hidden text-[12px] font-normal text-subtle group-open:inline">閉じる</span>
+          </summary>
+          <div className="mt-3">
+            <LineReplyPanel
+              key={s.id}
+              reservationId={s.reservationId!}
+              customerName={s.customer!.name}
+              lineName={s.customer!.lineName}
+              draft={null}
+              initialText={lineText}
+              kind="receipt"
+              hint="送る前に文面を直せます。送った内容は顧客カルテの LINE 履歴に残ります。"
+              chatUrl={chatManagerUrl({ override: b.lineChatUrl, basicId: b.lineBasicId })}
+              botName={b.lineBotName}
+              canPush={Boolean(b.messagingToken)}
+              chatReply={b.chatReply}
+            />
+          </div>
+        </details>
+      )}
       {history.length > 0 && (
         <section>
           <h3 className="mb-2 text-[12px] font-medium text-subtle">この会計の履歴</h3>

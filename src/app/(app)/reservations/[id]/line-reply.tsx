@@ -15,6 +15,12 @@ export type LineReplyProps = {
   botName: string | null;
   canPush: boolean; // トークン設定済み(Push できる)
   chatReply: boolean; // チャットで手動返信する機能がオン
+  /** 返信待ちの下書きがないときの初期文面(レシートなど) */
+  initialText?: string;
+  /** 送る文面の種類(下書きがないとき)。既定は custom */
+  kind?: LineMessageKind;
+  /** Push のボタンの下の補足。null で出さない */
+  hint?: string | null;
 };
 
 /**
@@ -23,12 +29,12 @@ export type LineReplyProps = {
  * - チャット返信オン: 「文面をコピーしてチャットを開く」→ チャットで貼り付けて送信 → 「返信済みにする」。Push も選べる
  */
 export function LineReplyPanel(p: LineReplyProps) {
-  const [text, setText] = useState(p.draft?.body ?? "");
+  const [text, setText] = useState(p.draft?.body ?? p.initialText ?? "");
   const [copied, setCopied] = useState(false);
   const [markState, markAction] = useActionState<LineReplyState, FormData>(markLineReplied.bind(null, p.reservationId), null);
   const [pushState, pushAction] = useActionState<LineReplyState, FormData>(pushLineReply.bind(null, p.reservationId), null);
   const state = pushState ?? markState;
-  const kind: LineMessageKind = p.draft?.kind ?? "custom";
+  const kind: LineMessageKind = p.draft?.kind ?? p.kind ?? "custom";
   const hidden = (
     <>
       <input type="hidden" name="kind" value={kind} />
@@ -94,7 +100,7 @@ export function LineReplyPanel(p: LineReplyProps) {
           ) : (
             <p className="text-[12px] text-warning">公式アカウントのアクセストークンが未設定のため送れません（設定 → LINE 連携）</p>
           )}
-          <p className="text-[12px] text-subtle">予約の確定・お断り・日時提案のお知らせは、ボタンを押したときに自動で送られます。</p>
+          {p.hint !== null && <p className="text-[12px] text-subtle">{p.hint ?? "予約の確定・お断り・日時提案のお知らせは、ボタンを押したときに自動で送られます。"}</p>}
         </div>
       )}
     </div>

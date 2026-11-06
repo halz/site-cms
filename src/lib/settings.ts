@@ -10,6 +10,9 @@ import { type CategoryColors, DEFAULT_CATEGORY_COLORS, normalizeCategoryColors }
 export type ShopSettings = {
   shopName: string;
   shopPhone: string;
+  shopAddress: string; // レシート・領収書に出す住所(任意)
+  invoiceNumber: string; // 適格請求書発行事業者の登録番号 T+13 桁(任意)
+  receiptFooter: string; // レシートの最後の一言
   openMin: number; // 開店(0時からの分)
   closeMin: number; // 閉店
   closedWeekdays: number[]; // 0=日 ... 6=土
@@ -32,6 +35,9 @@ export type ShopSettings = {
 export const DEFAULT_SETTINGS: ShopSettings = {
   shopName: "Rota Hair",
   shopPhone: "",
+  shopAddress: "",
+  invoiceNumber: "",
+  receiptFooter: "またのご来店をお待ちしております。",
   openMin: 10 * 60,
   closeMin: 19 * 60,
   closedWeekdays: [], // 設定画面で指定

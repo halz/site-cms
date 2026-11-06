@@ -358,7 +358,7 @@ export const messageTasks = sqliteTable(
 );
 
 // 公式 LINE アカウントから送ったメッセージの履歴(予約の確定・お断り、連絡キュー、個別メッセージ)
-export const LINE_MESSAGE_KINDS = ["requested", "confirmed", "declined", "proposed", "task", "custom"] as const;
+export const LINE_MESSAGE_KINDS = ["requested", "confirmed", "declined", "proposed", "task", "custom", "receipt"] as const;
 export type LineMessageKind = (typeof LINE_MESSAGE_KINDS)[number];
 // sent = Messaging API(Push)で送信 / failed = Push 失敗 / draft = 文面を用意して管理画面のチャットでの返信待ち / manual = チャットで返信済み
 export const LINE_MESSAGE_STATUSES = ["sent", "failed", "draft", "manual"] as const;
