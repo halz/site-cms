@@ -10,7 +10,7 @@ import { isLineMessagingReady, listLineMessages } from "@/lib/data/line-messages
 import { chatManagerUrl } from "@/lib/domain/line-chat";
 import { getBookingSettings, getCheckinSettings } from "@/lib/settings";
 import { staffCheckInCustomer } from "../../reception/actions";
-import { menuLabel } from "@/lib/data/reservations";
+import { menuLabel, visitLabel } from "@/lib/data/reservations";
 import { yen } from "@/lib/domain/report";
 import { ageOn, diffDays, formatDateJa, isBirthdayMonthOf, jstDate, minToHm } from "@/lib/domain/time";
 import { STATUS_LABELS, statusStyle } from "@/lib/labels";
@@ -251,7 +251,7 @@ export default async function CustomerPage({ params }: PageProps<"/customers/[id
                     <Link href={`/reservations/${r.id}`} className="block px-4 py-3 transition-colors hover:bg-hover">
                       <div className="flex items-center gap-3 text-[14px]">
                         <span className="w-24 shrink-0 tabular-nums">{formatDateJa(r.date)}</span>
-                        <span className="min-w-0 flex-1 truncate">{menuLabel(r.menus)}</span>
+                        <span className="min-w-0 flex-1 truncate">{visitLabel(r)}</span>
                         {r.status === "done" ? (
                           <span className="tabular-nums">{r.sale ? yen(r.sale.total) : ""}</span>
                         ) : (

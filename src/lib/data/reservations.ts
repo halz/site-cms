@@ -3,12 +3,13 @@ import { and, asc, eq, gte, inArray, lt, notInArray, or } from "drizzle-orm";
 import { db } from "@/db/client";
 import { reservations } from "@/db/schema";
 import { reservationSegments } from "@/lib/domain/steps";
+import { menuLabel } from "@/lib/domain/visit";
 
 export async function getReservationsForDate(date: string) {
   return db.query.reservations.findMany({
     where: eq(reservations.date, date),
     orderBy: [asc(reservations.startMin)],
-    with: { customer: true, menus: { with: { menu: true } }, sale: true, staff: true },
+    with: { customer: true, menus: { with: { menu: true } }, sale: { with: { items: true } }, staff: true },
   });
 }
 export type DayReservation = Awaited<ReturnType<typeof getReservationsForDate>>[number];
@@ -35,9 +36,7 @@ export async function getUpcomingForCustomer(customerId: number, today: string) 
   });
 }
 
-export function menuLabel(menus: { name: string }[]): string {
-  return menus.map((m) => m.name).join("・") || "メニュー未設定";
-}
+export { menuLabel, visitLabel } from "@/lib/domain/visit";
 
 /** 指定日より前に来店(会計済)がない = 新規の顧客ID */
 export async function findFirstVisitCustomerIds(customerIds: number[], date: string): Promise<Set<number>> {

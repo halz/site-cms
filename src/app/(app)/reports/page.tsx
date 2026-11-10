@@ -7,7 +7,7 @@ import { Panel, PanelSection, Section, SegmentBar, Stat, Tag } from "@/component
 import type { PaymentMethod } from "@/db/schema";
 import { computeDailySummary, getClosedReport, listCashEntries } from "@/lib/data/reports";
 import { CashEntries } from "./cash-entries";
-import { getReservationsForDate, menuLabel } from "@/lib/data/reservations";
+import { getReservationsForDate, visitLabel } from "@/lib/data/reservations";
 import { PAYMENT_LABELS, yen } from "@/lib/domain/report";
 import { isValidDate, jstDate, monthOf } from "@/lib/domain/time";
 import { closeDayAction } from "./actions";
@@ -111,7 +111,7 @@ export default async function ReportsPage({ searchParams }: PageProps<"/reports"
               <li key={r.id}>
                 <Link href={`/reservations/${r.id}`} className="flex h-11 items-center gap-3 px-4 text-[14px] transition-colors hover:bg-hover">
                   <span className="min-w-0 flex-1 truncate">
-                    {r.customer.name} 様 <span className="text-[12px] text-subtle">{menuLabel(r.menus)}</span>
+                    {r.customer.name} 様 <span className="text-[12px] text-subtle">{visitLabel(r)}</span>
                   </span>
                   <Tag>{PAYMENT_LABELS[r.sale!.paymentMethod]}</Tag>
                   <span className="w-20 text-right font-medium tabular-nums">{yen(r.sale!.total)}</span>

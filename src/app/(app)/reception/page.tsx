@@ -5,7 +5,7 @@ import { PageHeader } from "@/components/page-header";
 import { Monogram, Tag } from "@/components/ui";
 import { listReception } from "@/lib/data/checkins";
 import { getActiveMenus } from "@/lib/data/menus";
-import { menuLabel } from "@/lib/data/reservations";
+import { menuLabel, visitLabel } from "@/lib/data/reservations";
 import { CHECKIN_METHOD_LABELS, roundUpToStep, WAITING_REASON_LABELS } from "@/lib/domain/checkin";
 import { formatDateJa, jstDate, jstMinutes, minToHm } from "@/lib/domain/time";
 import { getCheckinSettings, getSettings } from "@/lib/settings";
@@ -91,7 +91,7 @@ export default async function ReceptionPage() {
               )}
               {w.last ? (
                 <p className="text-[12px] leading-relaxed text-soft">
-                  前回 {formatDateJa(w.last.date)} ・ {menuLabel(w.last.menus)}
+                  前回 {formatDateJa(w.last.date)} ・ {visitLabel(w.last)}
                   {w.last.karte?.treatment && <span className="block">施術: {w.last.karte.treatment}</span>}
                 </p>
               ) : (
