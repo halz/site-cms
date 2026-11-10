@@ -15,6 +15,7 @@ import {
   getReservationsForDate,
   menuLabel,
   toTimelineItems,
+  visitLabel,
 } from "@/lib/data/reservations";
 import { applyPromotions } from "@/lib/domain/promotions";
 import { yen } from "@/lib/domain/report";
@@ -185,7 +186,7 @@ export default async function DashboardPage({ searchParams }: PageProps<"/">) {
                 {nextLast ? (
                   <>
                     <p className="mb-1 text-[12px] text-subtle">
-                      前回 {formatDateJa(nextLast.date)} ・ {menuLabel(nextLast.menus)}
+                      前回 {formatDateJa(nextLast.date)} ・ {visitLabel(nextLast)}
                     </p>
                     {nextLast.karte?.treatment && <p>施術：{nextLast.karte.treatment}</p>}
                     {nextLast.karte?.recipe && <p>薬剤：{nextLast.karte.recipe}</p>}

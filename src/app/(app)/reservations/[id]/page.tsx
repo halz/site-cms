@@ -33,7 +33,7 @@ import {
   missingConsentTypes,
   requiredConsentTypes,
 } from "@/lib/domain/consent";
-import { getReservation, menuLabel } from "@/lib/data/reservations";
+import { getReservation, menuLabel, visitLabel } from "@/lib/data/reservations";
 import { PAYMENT_LABELS, yen } from "@/lib/domain/report";
 import { describeAnswers } from "@/lib/domain/booking-form";
 import { reservationSegments } from "@/lib/domain/steps";
@@ -609,7 +609,7 @@ export default async function ReservationPage({
               {last ? (
                 <div className="text-[14px] leading-relaxed">
                   <p className="mb-1.5 text-[12px] text-subtle">
-                    {formatDateJa(last.date)} ・ {menuLabel(last.menus)}
+                    {formatDateJa(last.date)} ・ {visitLabel(last)}
                   </p>
                   {last.karte ? (
                     <>

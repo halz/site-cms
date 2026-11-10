@@ -100,7 +100,7 @@ export async function getCustomerHistory(id: number) {
   return db.query.reservations.findMany({
     where: and(eq(reservations.customerId, id)),
     orderBy: [desc(reservations.date), desc(reservations.startMin)],
-    with: { menus: true, karte: true, sale: true },
+    with: { menus: true, karte: true, sale: { with: { items: true } } },
     limit: 100,
   });
 }
@@ -111,6 +111,6 @@ export async function getLastVisit(customerId: number, beforeDate?: string) {
     where: (r, { and, eq, lt }) =>
       and(eq(r.customerId, customerId), eq(r.status, "done"), beforeDate ? lt(r.date, beforeDate) : undefined),
     orderBy: [desc(reservations.date), desc(reservations.startMin)],
-    with: { menus: true, karte: true },
+    with: { menus: true, karte: true, sale: { with: { items: true } } },
   });
 }

@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { and, desc, eq } from "drizzle-orm";
 import { db } from "@/db/client";
 import { reservations } from "@/db/schema";
-import { menuLabel } from "@/lib/data/reservations";
+import { menuLabel, visitLabel } from "@/lib/data/reservations";
 import { canCancel } from "@/lib/domain/booking";
 import { formatDateJa, jstDate, jstMinutes, minToHm } from "@/lib/domain/time";
 import { statusStyle } from "@/lib/labels";
@@ -40,7 +40,7 @@ export default async function MyPage({ searchParams }: PageProps<"/book/mypage">
     db.query.reservations.findMany({
       where: and(eq(reservations.customerId, member.id)),
       orderBy: [desc(reservations.date), desc(reservations.startMin)],
-      with: { menus: true, photos: { columns: { id: true } } },
+      with: { menus: true, photos: { columns: { id: true } }, sale: { with: { items: true } } },
       limit: 40,
     }),
     getBookingSettings(),
@@ -163,7 +163,7 @@ export default async function MyPage({ searchParams }: PageProps<"/book/mypage">
               <li key={r.id} className="px-4 py-3">
                 <div className="flex items-center gap-2 text-[14px]">
                   <span className="tabular-nums">{formatDateJa(r.date)}</span>
-                  <span className="min-w-0 flex-1 truncate text-soft">{menuLabel(r.menus)}</span>
+                  <span className="min-w-0 flex-1 truncate text-soft">{visitLabel(r)}</span>
                   <span className="shrink-0 text-[12px] text-subtle">{LABELS[r.status]}</span>
                 </div>
                 {r.status === "declined" && r.statusNote && <p className="mt-1 text-[13px] text-soft">サロンより: {r.statusNote}</p>}

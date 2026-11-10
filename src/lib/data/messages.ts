@@ -6,7 +6,7 @@ import { findRevisitCandidates, isBirthdayMonth, type VisitInfo } from "@/lib/do
 import { renderTemplate } from "@/lib/domain/template";
 import { addDays, formatDateJa, minToHm } from "@/lib/domain/time";
 import { getSettings } from "@/lib/settings";
-import { menuLabel } from "./reservations";
+import { menuLabel, visitLabel } from "./reservations";
 
 type NewTask = typeof messageTasks.$inferInsert;
 
@@ -50,7 +50,7 @@ export async function generateMessageTasks(today: string): Promise<number> {
       lte(reservations.date, addDays(today, -1)),
       eq(reservations.status, "done"),
     ),
-    with: { customer: true, menus: true },
+    with: { customer: true, menus: true, sale: { with: { items: true } } },
   });
   for (const r of recentDone) {
     if (!r.customer.allowContact) continue;
@@ -60,7 +60,7 @@ export async function generateMessageTasks(today: string): Promise<number> {
       customerId: r.customerId,
       reservationId: r.id,
       dueDate: addDays(r.date, 1),
-      body: renderTemplate(s.templates.thanks, { ...base, name: r.customer.name, menu: menuLabel(r.menus) }),
+      body: renderTemplate(s.templates.thanks, { ...base, name: r.customer.name, menu: visitLabel(r) }),
     });
   }
 
