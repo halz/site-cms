@@ -42,8 +42,8 @@ export async function listSaleHistory(reservationId: number) {
     orderBy: [desc(auditLogs.id)],
   });
   return rows.map((r) => {
-    const d = (r.details ?? {}) as { before?: SaleSnapshot; after?: SaleSnapshot; reason?: string };
-    return { id: r.id, action: r.action, createdAt: r.createdAt, before: d.before ?? null, after: d.after ?? null, reason: d.reason ?? null };
+    const d = (r.details ?? {}) as { before?: SaleSnapshot; after?: SaleSnapshot; reason?: string; nextStatus?: string };
+    return { id: r.id, action: r.action, createdAt: r.createdAt, before: d.before ?? null, after: d.after ?? null, reason: d.reason ?? null, nextStatus: d.nextStatus ?? null };
   });
 }
 

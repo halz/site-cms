@@ -63,3 +63,15 @@ describe("会計履歴", () => {
     expect(itemSummary([{ kind: "discount", name: "割引", amount: -100 }])).toBe("—");
   });
 });
+
+describe("会計を削除したあとの状態", async () => {
+  const { parseVoidNext } = await import("../sales-history");
+  it("4 つの状態だけ受け付け、それ以外は施術中", () => {
+    expect(parseVoidNext("cancelled")).toBe("cancelled");
+    expect(parseVoidNext("no_show")).toBe("no_show");
+    expect(parseVoidNext("checked_in")).toBe("checked_in");
+    expect(parseVoidNext("done")).toBe("in_service");
+    expect(parseVoidNext(null)).toBe("in_service");
+    expect(parseVoidNext("booked")).toBe("in_service");
+  });
+});
