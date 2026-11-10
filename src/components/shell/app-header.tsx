@@ -14,8 +14,11 @@ export function AppHeader({
   badges,
   features,
   notifications,
+  god = false,
 }: {
   shopName: string;
+  /** オーナー専用の全権限(Godmode)でログイン中 */
+  god?: boolean;
   badges: Badges;
   features: Features;
   notifications: NotificationItem[];
@@ -43,6 +46,14 @@ export function AppHeader({
         <h1 className="min-w-0 truncate text-[16px] leading-none font-medium">{titleFor(pathname)}</h1>
 
         <div className="ml-auto flex items-center gap-2">
+          {god && (
+            <span
+              className="chip shrink-0 border border-[var(--tag-purple-border)] bg-[var(--tag-purple-bg)] font-semibold text-[var(--tag-purple-text)]"
+              title="オーナー専用の全権限でログイン中（会計の修正・削除と履歴が使えます）"
+            >
+              Godmode
+            </span>
+          )}
           <button
             type="button"
             onClick={openCommandMenu}

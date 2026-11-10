@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { isGodMode } from "@/lib/auth";
 import {
   CalendarIcon,
   ClockIcon,
@@ -61,6 +62,8 @@ export default async function ReservationPage({
   const { id } = await params;
   const r = await getReservation(Number(id));
   if (!r) notFound();
+  // 会計の修正・削除と、その履歴はオーナー(Godmode)だけ
+  const god = await isGodMode();
   const [last, lineNotice, b, consentSettings, consent, checkin, shop, saleHistory] =
     await Promise.all([
       getLastVisit(r.customerId, r.date),
@@ -70,7 +73,7 @@ export default async function ReservationPage({
       listConsentsForReservation(r.id),
       getCheckinSettings(),
       getSettings(),
-      listSaleHistory(r.id),
+      god ? listSaleHistory(r.id) : Promise.resolve([]),
     ]);
   const consentRequired = requiredConsentTypes(r.menus, consentSettings.types);
   const consentMissing = missingConsentTypes(
@@ -480,12 +483,14 @@ export default async function ReservationPage({
             <PanelSection
               title="会計"
               action={
-                <span className="flex min-w-0 flex-1 flex-wrap items-center justify-end gap-1">
-                  <Link href={`/checkout/${r.id}?edit=1`} className="btn-ghost h-7 px-2.5 sm:h-6">
-                    会計を修正
-                  </Link>
-                  <VoidSaleButton reservationId={r.id} />
-                </span>
+                god ? (
+                  <span className="flex min-w-0 flex-1 flex-wrap items-center justify-end gap-1">
+                    <Link href={`/checkout/${r.id}?edit=1`} className="btn-ghost h-7 px-2.5 sm:h-6">
+                      会計を修正
+                    </Link>
+                    <VoidSaleButton reservationId={r.id} />
+                  </span>
+                ) : undefined
               }
             >
               <ul className="divide-y divide-border rounded-lg border border-border">
@@ -517,7 +522,7 @@ export default async function ReservationPage({
           )}
 
           {/* 会計の履歴(作成・修正・削除)。削除しても残る */}
-          {saleHistory.length > 0 && (
+          {god && saleHistory.length > 0 && (
             <PanelSection title="会計の履歴">
               <SaleHistoryList entries={saleHistory} />
             </PanelSection>

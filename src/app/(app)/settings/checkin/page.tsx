@@ -7,6 +7,7 @@ import { CopyButton } from "@/components/copy-button";
 import { PageHeader } from "@/components/page-header";
 import { Section } from "@/components/ui";
 import { ACTION_LABELS, listAuditLogs } from "@/lib/data/audit";
+import { isGodMode } from "@/lib/auth";
 import { CHECKIN_PATH } from "@/lib/domain/checkin";
 import { getCheckinSettings } from "@/lib/settings";
 import { CheckinSettingsForm } from "./checkin-form";
@@ -25,7 +26,8 @@ export default async function CheckinSettingsPage() {
   const url = `${proto}://${host}${CHECKIN_PATH}`;
   const [c, logs, qr] = await Promise.all([
     getCheckinSettings(),
-    listAuditLogs({ limit: 30 }),
+    // 会計の作成・修正・削除の記録はオーナー(Godmode)だけ
+    isGodMode().then((god) => listAuditLogs({ limit: 30, includeSales: god })),
     QRCode.toString(url, { type: "svg", margin: 1, width: 240, errorCorrectionLevel: "M" }),
   ]);
 

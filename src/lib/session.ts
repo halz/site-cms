@@ -1,5 +1,5 @@
-// オーナー1名向けのシンプルなセッション。
-// Cookie には「有効期限.署名(HMAC-SHA256)」だけを入れる。proxy(Node.js runtime) とサーバー両方で使える Web Crypto を利用。
+// 管理画面のシンプルなセッション(共通パスワード = 通常、GOD_PASSWORD = オーナー専用の Godmode)。
+// Cookie には「役割.有効期限.署名(HMAC-SHA256)」だけを入れる。proxy(Node.js runtime) とサーバー両方で使える Web Crypto を利用。
 
 export const SESSION_COOKIE = "rota_session";
 export const SESSION_TTL_SEC = 60 * 60 * 24 * 30; // 30日
@@ -29,24 +29,64 @@ function timingSafeEqual(a: string, b: string): boolean {
   return diff === 0;
 }
 
-export async function createSessionToken(now = Date.now()): Promise<string> {
+/** 管理画面の役割。god = オーナー専用の全権限(Godmode)、staff = 通常 */
+export type SessionRole = "god" | "staff";
+
+/**
+ * 署名する内容。Godmode は GOD_PASSWORD も混ぜるので、パスワードを変える・消すと Godmode のセッションは無効になる。
+ * 未設定なら null(Godmode のセッションは作れない・通らない)
+ */
+function signedPayload(role: SessionRole, exp: string): string | null {
+  if (role === "staff") return `staff:${exp}`;
+  const god = process.env.GOD_PASSWORD;
+  return god ? `god:${exp}:${god}` : null;
+}
+
+/** Cookie: 「役割.有効期限.署名」 */
+export async function createSessionToken(role: SessionRole = "staff", now = Date.now()): Promise<string> {
   const exp = String(Math.floor(now / 1000) + SESSION_TTL_SEC);
-  return `${exp}.${await hmac(exp)}`;
+  const payload = signedPayload(role, exp);
+  if (!payload) throw new Error("GOD_PASSWORD が未設定です");
+  return `${role}.${exp}.${await hmac(payload)}`;
+}
+
+/** 有効なセッションの役割。無効なら null。以前の形式(有効期限.署名)は通常(staff)として扱う */
+export async function getSessionRole(token: string | undefined, now = Date.now()): Promise<SessionRole | null> {
+  if (!token) return null;
+  const parts = token.split(".");
+  if (parts.length === 2) {
+    const [exp, sig] = parts;
+    if (!exp || !sig || Number(exp) * 1000 < now) return null;
+    return timingSafeEqual(sig, await hmac(exp)) ? "staff" : null;
+  }
+  const [role, exp, sig] = parts;
+  if ((role !== "god" && role !== "staff") || !exp || !sig || Number(exp) * 1000 < now) return null;
+  const payload = signedPayload(role, exp);
+  if (!payload) return null;
+  return timingSafeEqual(sig, await hmac(payload)) ? role : null;
 }
 
 export async function verifySessionToken(token: string | undefined, now = Date.now()): Promise<boolean> {
-  if (!token) return false;
-  const [exp, sig] = token.split(".");
-  if (!exp || !sig || Number(exp) * 1000 < now) return false;
-  return timingSafeEqual(sig, await hmac(exp));
+  return (await getSessionRole(token, now)) != null;
 }
 
-export async function checkPassword(input: string): Promise<boolean> {
-  const expected = process.env.ADMIN_PASSWORD;
-  if (!expected) throw new Error("ADMIN_PASSWORD を設定してください");
+async function samePassword(input: string, expected: string): Promise<boolean> {
   // 長さの違いから推測されないよう、両方をハッシュしてから比較する
   const [a, b] = await Promise.all([hmac(`pw:${input}`), hmac(`pw:${expected}`)]);
   return timingSafeEqual(a, b);
+}
+
+/** パスワードから役割を決める。GOD_PASSWORD と一致すれば Godmode、ADMIN_PASSWORD なら通常、どちらでもなければ null */
+export async function roleForPassword(input: string): Promise<SessionRole | null> {
+  const admin = process.env.ADMIN_PASSWORD;
+  if (!admin) throw new Error("ADMIN_PASSWORD を設定してください");
+  const god = process.env.GOD_PASSWORD;
+  const [isGod, isAdmin] = await Promise.all([god ? samePassword(input, god) : Promise.resolve(false), samePassword(input, admin)]);
+  return isGod ? "god" : isAdmin ? "staff" : null;
+}
+
+export async function checkPassword(input: string): Promise<boolean> {
+  return (await roleForPassword(input)) != null;
 }
 
 // ---- お客様(Web 予約)のログイン ----

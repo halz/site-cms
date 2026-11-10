@@ -1,5 +1,5 @@
 import "server-only";
-import { and, desc, eq, gte, like } from "drizzle-orm";
+import { and, desc, eq, gte, like, notLike } from "drizzle-orm";
 import { db } from "@/db/client";
 import { auditLogs } from "@/db/schema";
 
@@ -52,9 +52,10 @@ export async function logAudit(e: AuditEntry, exec: Exec = db): Promise<void> {
   await exec.insert(auditLogs).values({ actor: e.actor, action: e.action, targetType: e.targetType, targetId: e.targetId ?? null, details: e.details ?? null });
 }
 
-export async function listAuditLogs(opts: { limit?: number; sinceIso?: string } = {}) {
+/** 操作履歴。includeSales = false なら会計の作成・修正・削除(sale.*)は除く(オーナー以外には見せない) */
+export async function listAuditLogs(opts: { limit?: number; sinceIso?: string; includeSales?: boolean } = {}) {
   return db.query.auditLogs.findMany({
-    where: opts.sinceIso ? gte(auditLogs.createdAt, opts.sinceIso) : undefined,
+    where: and(opts.sinceIso ? gte(auditLogs.createdAt, opts.sinceIso) : undefined, opts.includeSales === false ? notLike(auditLogs.action, "sale.%") : undefined),
     orderBy: [desc(auditLogs.id)],
     limit: opts.limit ?? 50,
   });

@@ -8,23 +8,28 @@ import type { HistoryRow } from "@/lib/domain/sales-history";
 const asPayment = (p: string): PaymentMethod => ((PAYMENT_METHODS as readonly string[]).includes(p) ? (p as PaymentMethod) : "other");
 const asKind = (k: string): SaleItemKind => (k === "product" || k === "discount" ? k : "service");
 
-/** 期間の会計(今あるもの + 削除したもの)。新しい順 */
-export async function listSalesHistory(from: string, to: string): Promise<HistoryRow[]> {
+/**
+ * 期間の会計。新しい順。
+ * includeAudit(オーナー = Godmode のときだけ)なら、削除した会計と修正の回数も入れる
+ */
+export async function listSalesHistory(from: string, to: string, { includeAudit = false }: { includeAudit?: boolean } = {}): Promise<HistoryRow[]> {
   const [live, voids] = await Promise.all([
     db.query.sales.findMany({
       where: and(gte(sales.date, from), lte(sales.date, to)),
       with: { items: true, customer: true, reservation: { with: { staff: true } } },
     }),
-    db
-      .select({ log: auditLogs, date: reservations.date, customerId: reservations.customerId })
-      .from(auditLogs)
-      .innerJoin(reservations, eq(reservations.id, auditLogs.targetId))
-      .where(and(eq(auditLogs.action, "sale.void"), eq(auditLogs.targetType, "reservation"), gte(reservations.date, from), lte(reservations.date, to))),
+    includeAudit
+      ? db
+          .select({ log: auditLogs, date: reservations.date, customerId: reservations.customerId })
+          .from(auditLogs)
+          .innerJoin(reservations, eq(reservations.id, auditLogs.targetId))
+          .where(and(eq(auditLogs.action, "sale.void"), eq(auditLogs.targetType, "reservation"), gte(reservations.date, from), lte(reservations.date, to)))
+      : Promise.resolve([]),
   ]);
 
   // 修正の回数(今の会計ができてからの sale.update)
   const reservationIds = live.map((s) => s.reservationId).filter((x): x is number => x != null);
-  const updates = reservationIds.length
+  const updates = includeAudit && reservationIds.length
     ? await db
         .select({ targetId: auditLogs.targetId, createdAt: auditLogs.createdAt })
         .from(auditLogs)
