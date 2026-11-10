@@ -10,6 +10,7 @@ import {
   ReceiptIcon,
   ScanIcon,
   ScissorsIcon,
+  ShieldIcon,
   TableIcon,
   TagIcon,
   TruckIcon,
@@ -18,8 +19,8 @@ import {
 } from "@/components/icons";
 
 export type BadgeKey = "messages" | "checkout" | "lowStock" | "requests" | "waiting";
-/** 設定で丸ごとオン・オフできる機能(off のときはメニューに出さない) */
-export type Feature = "checkin";
+/** 設定で丸ごとオン・オフできる機能(off のときはメニューに出さない)。god = オーナー(Godmode)だけに出すメニュー */
+export type Feature = "checkin" | "god";
 export type NavItem = {
   href: string;
   label: string;
@@ -71,6 +72,7 @@ export const NAV: NavGroup[] = [
       { href: "/settings/booking", label: "Web 予約", Icon: CalendarIcon },
       { href: "/settings/line", label: "LINE 連携", Icon: ChatIcon },
       { href: "/settings/checkin", label: "チェックイン", Icon: ScanIcon },
+      { href: "/settings/permissions", label: "権限", Icon: ShieldIcon, feature: "god" },
     ],
   },
 ];

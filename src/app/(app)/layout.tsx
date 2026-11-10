@@ -40,7 +40,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
   const lineDrafts = booking.chatReply ? (await listPendingLineDrafts()).length : 0;
   // チェックイン機能は設定で丸ごとオン・オフ(off ならメニュー・バッジ・来店の監視を出さない)
   const [waiting, lastCheckinId] = checkin.enabled ? await Promise.all([countWaiting(today), latestCheckinId()]) : [0, 0];
-  const features = { checkin: checkin.enabled };
+  const features = { checkin: checkin.enabled, god };
   const pendingCount = Object.values(pending).reduce((a, n) => a + (n ?? 0), 0);
   // 「予約」のバッジ = 承認待ち + LINE の返信待ち
   const badges = { messages: pendingCount, checkout: awaiting, lowStock, requests: requested + lineDrafts, waiting };

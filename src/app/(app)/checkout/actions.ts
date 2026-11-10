@@ -6,7 +6,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { db } from "@/db/client";
 import { PAYMENT_METHODS, reservations, saleItems, sales, SALE_ITEM_KINDS } from "@/db/schema";
-import { isGodMode, requireAuth, requireGod } from "@/lib/auth";
+import { auditActor, canEditSale, canVoidSale, requireAuth } from "@/lib/auth";
 import { logAudit, type SaleSnapshot } from "@/lib/data/audit";
 import { discardPendingReminder } from "@/lib/data/messages";
 import { getPromoRules } from "@/lib/data/promotions";
@@ -92,6 +92,7 @@ export async function checkout(reservationId: number, _: CheckoutState, fd: Form
   const built = await buildSale(fd, r.date);
   if ("error" in built) return { error: built.error };
 
+  const actor = await auditActor();
   await db.transaction(async (tx) => {
     const [sale] = await tx
       .insert(sales)
@@ -100,7 +101,7 @@ export async function checkout(reservationId: number, _: CheckoutState, fd: Form
     await tx.insert(saleItems).values(built.rows.map((i) => ({ ...i, saleId: sale.id })));
     await tx.update(reservations).set({ status: "done" }).where(eq(reservations.id, reservationId));
     await logAudit(
-      { actor: "owner", action: "sale.create", targetType: "reservation", targetId: reservationId, details: { after: snapshot({ ...built, items: built.rows }) } },
+      { actor, action: "sale.create", targetType: "reservation", targetId: reservationId, details: { after: snapshot({ ...built, items: built.rows }) } },
       tx,
     );
   });
@@ -112,8 +113,8 @@ export async function checkout(reservationId: number, _: CheckoutState, fd: Form
 /** 会計後の修正: 明細・支払方法・合計を差し替え、変更前後を履歴に残す */
 export async function updateSale(reservationId: number, _: CheckoutState, fd: FormData): Promise<CheckoutState> {
   await requireAuth();
-  // 会計の修正はオーナー(Godmode)だけ
-  if (!(await isGodMode())) return { error: "会計の修正はオーナー（Godmode）だけができます" };
+  // 会計の修正は Godmode か、設定 → 権限でスタッフに許可したときだけ
+  if (!(await canEditSale())) return { error: "会計の修正は許可されていません（オーナーが設定 → 権限で許可できます）" };
   const r = await db.query.reservations.findFirst({ where: eq(reservations.id, reservationId), with: { sale: { with: { items: true } } } });
   if (!r?.sale) return { error: "この予約の会計が見つかりません" };
   const built = await buildSale(fd, r.date);
@@ -123,11 +124,12 @@ export async function updateSale(reservationId: number, _: CheckoutState, fd: Fo
   const after = snapshot({ ...built, items: built.rows });
   if (JSON.stringify(before) === JSON.stringify(after)) return { error: "変更がありません" };
 
+  const actor = await auditActor();
   await db.transaction(async (tx) => {
     await tx.update(sales).set({ paymentMethod: built.paymentMethod, total: built.total }).where(eq(sales.id, sale.id));
     await tx.delete(saleItems).where(eq(saleItems.saleId, sale.id));
     await tx.insert(saleItems).values(built.rows.map((i) => ({ ...i, saleId: sale.id })));
-    await logAudit({ actor: "owner", action: "sale.update", targetType: "reservation", targetId: reservationId, details: { before, after, reason: reasonOf(fd) } }, tx);
+    await logAudit({ actor, action: "sale.update", targetType: "reservation", targetId: reservationId, details: { before, after, reason: reasonOf(fd) } }, tx);
   });
   revalidatePath("/", "layout");
   // 会計履歴から開いたときは会計履歴(のモーダル)へ戻る
@@ -140,18 +142,20 @@ export async function updateSale(reservationId: number, _: CheckoutState, fd: Fo
  * 予約は選んだ状態にする: 施術中(会計し直す・既定) / 来店済み / キャンセル / 無断キャンセル
  */
 export async function voidCheckout(reservationId: number, fd?: FormData) {
-  // 会計の削除はオーナー(Godmode)だけ
-  await requireGod();
+  // 会計の削除は Godmode か、設定 → 権限でスタッフに許可したときだけ
+  await requireAuth();
+  if (!(await canVoidSale())) throw new Error("会計の削除は許可されていません（オーナーが設定 → 権限で許可できます）");
   const sale = await db.query.sales.findFirst({ where: eq(sales.reservationId, reservationId), with: { items: true } });
   if (!sale) return;
   const nextStatus = parseVoidNext(fd?.get("nextStatus"));
+  const actor = await auditActor();
   await db.transaction(async (tx) => {
     await tx.delete(saleItems).where(eq(saleItems.saleId, sale.id));
     await tx.delete(sales).where(eq(sales.id, sale.id));
     await tx.update(reservations).set({ status: nextStatus }).where(eq(reservations.id, reservationId));
     await logAudit(
       {
-        actor: "owner",
+        actor,
         action: "sale.void",
         targetType: "reservation",
         targetId: reservationId,

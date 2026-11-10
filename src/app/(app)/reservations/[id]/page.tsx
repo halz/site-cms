@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { isGodMode } from "@/lib/auth";
+import { canEditSale, canVoidSale, isGodMode } from "@/lib/auth";
 import {
   CalendarIcon,
   ClockIcon,
@@ -62,8 +62,8 @@ export default async function ReservationPage({
   const { id } = await params;
   const r = await getReservation(Number(id));
   if (!r) notFound();
-  // 会計の修正・削除と、その履歴はオーナー(Godmode)だけ
-  const god = await isGodMode();
+  // 会計の履歴はオーナー(Godmode)だけ。修正・削除は Godmode か、設定 → 権限で許可されたスタッフ
+  const [god, canEdit, canVoid] = await Promise.all([isGodMode(), canEditSale(), canVoidSale()]);
   const [last, lineNotice, b, consentSettings, consent, checkin, shop, saleHistory] =
     await Promise.all([
       getLastVisit(r.customerId, r.date),
@@ -483,12 +483,14 @@ export default async function ReservationPage({
             <PanelSection
               title="会計"
               action={
-                god ? (
+                canEdit || canVoid ? (
                   <span className="flex min-w-0 flex-1 flex-wrap items-center justify-end gap-1">
-                    <Link href={`/checkout/${r.id}?edit=1`} className="btn-ghost h-7 px-2.5 sm:h-6">
-                      会計を修正
-                    </Link>
-                    <VoidSaleButton reservationId={r.id} />
+                    {canEdit && (
+                      <Link href={`/checkout/${r.id}?edit=1`} className="btn-ghost h-7 px-2.5 sm:h-6">
+                        会計を修正
+                      </Link>
+                    )}
+                    {canVoid && <VoidSaleButton reservationId={r.id} />}
                   </span>
                 ) : undefined
               }

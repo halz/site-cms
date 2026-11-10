@@ -65,8 +65,22 @@ function Info({ label, children }: { label: string; children: React.ReactNode })
 }
 
 /** 今ある会計の詳細 */
-/** god = オーナー(Godmode)のときだけ、修正・削除と履歴を出す */
-export async function SaleModal({ saleId, closeHref, selfHref, god }: { saleId: number; closeHref: string; selfHref: string; god: boolean }) {
+/** 履歴は god(オーナー = Godmode)のときだけ。修正・削除は canEdit / canVoid(Godmode か、設定 → 権限で許可されたスタッフ) */
+export async function SaleModal({
+  saleId,
+  closeHref,
+  selfHref,
+  god,
+  canEdit,
+  canVoid,
+}: {
+  saleId: number;
+  closeHref: string;
+  selfHref: string;
+  god: boolean;
+  canEdit: boolean;
+  canVoid: boolean;
+}) {
   const s = await getSaleDetail(saleId);
   if (!s) return null;
   const [history, shop, b] = await Promise.all([god && s.reservationId ? listSaleHistory(s.reservationId) : [], getSettings(), getBookingSettings()]);
@@ -96,16 +110,18 @@ export async function SaleModal({ saleId, closeHref, selfHref, god }: { saleId: 
         </span>
       }
       footer={
-        god && s.reservationId ? (
+        (canEdit || canVoid) && s.reservationId ? (
           <>
-            <VoidSaleButton reservationId={s.reservationId} redirectTo={closeHref} />
+            {canVoid && <VoidSaleButton reservationId={s.reservationId} redirectTo={closeHref} />}
             <span className="ml-auto flex items-center gap-2">
               <Link href={receiptHref} className="btn-secondary h-8">
                 レシート印刷
               </Link>
-              <Link href={`/checkout/${s.reservationId}?edit=1&back=${encodeURIComponent(selfHref)}`} className="btn-primary h-8">
-                会計を修正
-              </Link>
+              {canEdit && (
+                <Link href={`/checkout/${s.reservationId}?edit=1&back=${encodeURIComponent(selfHref)}`} className="btn-primary h-8">
+                  会計を修正
+                </Link>
+              )}
             </span>
           </>
         ) : (
