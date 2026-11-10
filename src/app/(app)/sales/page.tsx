@@ -8,6 +8,7 @@ import { listSalesHistory } from "@/lib/data/sales-history";
 import { PAYMENT_LABELS, yen } from "@/lib/domain/report";
 import { filterRows, itemSummary, PERIOD_LABELS, periodRange, PERIODS, type Period, summarizeRows } from "@/lib/domain/sales-history";
 import { formatDateJa, isValidDate, jstDate } from "@/lib/domain/time";
+import { isGodMode } from "@/lib/auth";
 import { SaleModal, VoidedSaleModal } from "./sale-modal";
 
 export const metadata: Metadata = { title: "会計履歴" };
@@ -31,8 +32,10 @@ export default async function SalesHistoryPage({ searchParams }: PageProps<"/sal
   const state = str("state") === "edited" || str("state") === "voided" ? str("state") : undefined;
   const page = Math.max(1, Number(str("page")) || 1);
 
-  const all = await listSalesHistory(from, to);
-  const rows = filterRows(all, { q, payment: pay ? [pay] : undefined, product: kind === "product", discount: kind === "discount", edited: state === "edited", voided: state === "voided" });
+  // 削除した会計・修正の回数・その絞り込みはオーナー(Godmode)だけ
+  const god = await isGodMode();
+  const all = await listSalesHistory(from, to, { includeAudit: god });
+  const rows = filterRows(all, { q, payment: pay ? [pay] : undefined, product: kind === "product", discount: kind === "discount", edited: god && state === "edited", voided: god && state === "voided" });
   const sum = summarizeRows(rows);
   const pages = Math.max(1, Math.ceil(rows.length / PAGE_SIZE));
   const shown = rows.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
@@ -51,7 +54,7 @@ export default async function SalesHistoryPage({ searchParams }: PageProps<"/sal
   const rowHref = (r: (typeof rows)[number]) => hrefWith(r.voided ? { void: String(r.voidLogId) } : { sale: String(r.saleId) }, ["page"]);
 
   const saleId = Number(str("sale")) || null;
-  const voidId = Number(str("void")) || null;
+  const voidId = god ? Number(str("void")) || null : null;
   const rangeLabel = from === to ? formatDateJa(from) : `${formatDateJa(from)} 〜 ${formatDateJa(to)}`;
 
   return (
@@ -89,6 +92,7 @@ export default async function SalesHistoryPage({ searchParams }: PageProps<"/sal
               kind,
             )}
           />
+          {god && (
           <FilterMenu
             label="状態"
             options={options(
@@ -101,6 +105,7 @@ export default async function SalesHistoryPage({ searchParams }: PageProps<"/sal
               state,
             )}
           />
+          )}
         </Toolbar>
 
         {/* 期間 */}
@@ -226,7 +231,7 @@ export default async function SalesHistoryPage({ searchParams }: PageProps<"/sal
         )}
       </div>
 
-      {saleId && <SaleModal saleId={saleId} closeHref={listHref} selfHref={hrefWith({ sale: String(saleId) }, ["page"])} />}
+      {saleId && <SaleModal saleId={saleId} closeHref={listHref} selfHref={hrefWith({ sale: String(saleId) }, ["page"])} god={god} />}
       {voidId && <VoidedSaleModal logId={voidId} closeHref={listHref} />}
     </div>
   );

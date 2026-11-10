@@ -4,7 +4,7 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { LOCK_MS, lockRemaining, MAX_FAILURES, recordFailure, recordSuccess } from "@/lib/domain/login-guard";
 import { getLoginGuard, saveLoginGuard } from "@/lib/settings";
-import { checkPassword, createSessionToken, SESSION_COOKIE, SESSION_TTL_SEC } from "@/lib/session";
+import { createSessionToken, roleForPassword, SESSION_COOKIE, SESSION_TTL_SEC } from "@/lib/session";
 
 export async function login(_: string | null, formData: FormData): Promise<string | null> {
   // 設定漏れ(プレビュー環境など)はエラー画面ではなく、原因が分かる文言で返す
@@ -19,7 +19,8 @@ export async function login(_: string | null, formData: FormData): Promise<strin
   }
 
   const password = String(formData.get("password") ?? "");
-  if (!(await checkPassword(password))) {
+  const role = await roleForPassword(password);
+  if (!role) {
     const next = recordFailure(guard, now);
     await saveLoginGuard(next);
     await new Promise((r) => setTimeout(r, 1000)); // 総当たりを遅くする
@@ -30,7 +31,8 @@ export async function login(_: string | null, formData: FormData): Promise<strin
   if (guard.failures || guard.lockedUntil) await saveLoginGuard(recordSuccess());
 
   const store = await cookies();
-  store.set(SESSION_COOKIE, await createSessionToken(), {
+  // GOD_PASSWORD なら Godmode(オーナー専用の全権限)、共通パスワードなら通常
+  store.set(SESSION_COOKIE, await createSessionToken(role), {
     httpOnly: true,
     secure: process.env.NODE_ENV === "production",
     sameSite: "lax",

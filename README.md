@@ -97,6 +97,7 @@ npm run dev                  # http://localhost:3000
 | `TURSO_DATABASE_URL` | `libsql://rota-xxxx.turso.io` | Turso の DB 画面 → Connect |
 | `TURSO_AUTH_TOKEN` | 長いトークン文字列 | Turso の DB 画面 → Connect → Create Token |
 | `ADMIN_PASSWORD` | ログインパスワード（12 文字以上・使い回し禁止） | 自分で決める |
+| `GOD_PASSWORD` | Godmode（オーナー専用の全権限）のパスワード。会計の修正・削除と、その履歴（会計の履歴・削除済みの会計・修正回数）はこのパスワードでログインしたときだけ使える。`ADMIN_PASSWORD` とは別の値に。変更・削除すると Godmode のログインはすべて切れる。未設定なら Godmode は使えない | 自分で決める |
 | `SESSION_SECRET` | 32 文字以上のランダム文字列 | パスワード生成ツール / `openssl rand -base64 32` |
 | `CRON_SECRET` | 32 文字以上のランダム文字列（上とは別の値） | 同上 |
 | `RESEND_API_KEY`（任意） | Resend の API キー | メール自動送信を使う場合。送信ドメインの DNS 認証が必要 |

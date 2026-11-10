@@ -6,7 +6,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { db } from "@/db/client";
 import { PAYMENT_METHODS, reservations, saleItems, sales, SALE_ITEM_KINDS } from "@/db/schema";
-import { requireAuth } from "@/lib/auth";
+import { isGodMode, requireAuth, requireGod } from "@/lib/auth";
 import { logAudit, type SaleSnapshot } from "@/lib/data/audit";
 import { discardPendingReminder } from "@/lib/data/messages";
 import { getPromoRules } from "@/lib/data/promotions";
@@ -112,6 +112,8 @@ export async function checkout(reservationId: number, _: CheckoutState, fd: Form
 /** 会計後の修正: 明細・支払方法・合計を差し替え、変更前後を履歴に残す */
 export async function updateSale(reservationId: number, _: CheckoutState, fd: FormData): Promise<CheckoutState> {
   await requireAuth();
+  // 会計の修正はオーナー(Godmode)だけ
+  if (!(await isGodMode())) return { error: "会計の修正はオーナー（Godmode）だけができます" };
   const r = await db.query.reservations.findFirst({ where: eq(reservations.id, reservationId), with: { sale: { with: { items: true } } } });
   if (!r?.sale) return { error: "この予約の会計が見つかりません" };
   const built = await buildSale(fd, r.date);
@@ -138,7 +140,8 @@ export async function updateSale(reservationId: number, _: CheckoutState, fd: Fo
  * 予約は選んだ状態にする: 施術中(会計し直す・既定) / 来店済み / キャンセル / 無断キャンセル
  */
 export async function voidCheckout(reservationId: number, fd?: FormData) {
-  await requireAuth();
+  // 会計の削除はオーナー(Godmode)だけ
+  await requireGod();
   const sale = await db.query.sales.findFirst({ where: eq(sales.reservationId, reservationId), with: { items: true } });
   if (!sale) return;
   const nextStatus = parseVoidNext(fd?.get("nextStatus"));

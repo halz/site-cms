@@ -65,10 +65,11 @@ function Info({ label, children }: { label: string; children: React.ReactNode })
 }
 
 /** 今ある会計の詳細 */
-export async function SaleModal({ saleId, closeHref, selfHref }: { saleId: number; closeHref: string; selfHref: string }) {
+/** god = オーナー(Godmode)のときだけ、修正・削除と履歴を出す */
+export async function SaleModal({ saleId, closeHref, selfHref, god }: { saleId: number; closeHref: string; selfHref: string; god: boolean }) {
   const s = await getSaleDetail(saleId);
   if (!s) return null;
-  const [history, shop, b] = await Promise.all([s.reservationId ? listSaleHistory(s.reservationId) : [], getSettings(), getBookingSettings()]);
+  const [history, shop, b] = await Promise.all([god && s.reservationId ? listSaleHistory(s.reservationId) : [], getSettings(), getBookingSettings()]);
   const receiptHref = `/receipt/${s.id}?back=${encodeURIComponent(selfHref)}`;
   // 公式 LINE と連携済みのお客様だけ、レシートを LINE で送れる
   const canLine = Boolean(s.customer?.lineUserId && s.reservationId);
@@ -95,7 +96,7 @@ export async function SaleModal({ saleId, closeHref, selfHref }: { saleId: numbe
         </span>
       }
       footer={
-        s.reservationId ? (
+        god && s.reservationId ? (
           <>
             <VoidSaleButton reservationId={s.reservationId} redirectTo={closeHref} />
             <span className="ml-auto flex items-center gap-2">
