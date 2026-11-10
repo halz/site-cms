@@ -91,6 +91,12 @@ export const GearIcon = (p: P) => (
     <path d="M7 1.4v1.4M7 11.2v1.4M12.6 7h-1.4M2.8 7H1.4M10.96 3.04l-1 1M4.04 9.96l-1 1M10.96 10.96l-1-1M4.04 4.04l-1-1" />
   </Svg>
 );
+export const ShieldIcon = (p: P) => (
+  <Svg {...p}>
+    <path d="M7 1.4 2.4 3.2v3.4c0 2.8 2 4.8 4.6 5.8 2.6-1 4.6-3 4.6-5.8V3.2L7 1.4Z" />
+    <path d="m5.1 7 1.3 1.3 2.5-2.6" />
+  </Svg>
+);
 export const PlusIcon = (p: P) => (
   <Svg {...p}>
     <path d="M7 2.4v9.2M2.4 7h9.2" />

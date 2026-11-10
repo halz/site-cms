@@ -1,7 +1,9 @@
 import "server-only";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
+import { mayEditSale, mayVoidSale } from "./domain/permissions";
 import { getSessionRole, SESSION_COOKIE, type SessionRole } from "./session";
+import { getPermissionSettings } from "./settings";
 
 async function currentRole(): Promise<SessionRole | null> {
   const store = await cookies();
@@ -11,6 +13,11 @@ async function currentRole(): Promise<SessionRole | null> {
 /** Server Action の先頭で呼ぶ。proxy に加えた二重チェック */
 export async function requireAuth(): Promise<void> {
   if (!(await currentRole())) redirect("/login");
+}
+
+/** 操作履歴の actor: Godmode なら owner、通常のログインなら staff */
+export async function auditActor(): Promise<"owner" | "staff"> {
+  return (await currentRole()) === "god" ? "owner" : "staff";
 }
 
 /** Godmode(オーナー専用の全権限)でログインしているか */
@@ -23,4 +30,16 @@ export async function requireGod(): Promise<void> {
   const role = await currentRole();
   if (!role) redirect("/login");
   if (role !== "god") throw new Error("この操作はオーナー（Godmode）だけができます");
+}
+
+/** 会計を修正できるか(Godmode、または設定 → 権限でスタッフに許可されている) */
+export async function canEditSale(): Promise<boolean> {
+  const [role, p] = await Promise.all([currentRole(), getPermissionSettings()]);
+  return mayEditSale(role, p);
+}
+
+/** 会計を削除できるか(Godmode、または設定 → 権限でスタッフに許可されている) */
+export async function canVoidSale(): Promise<boolean> {
+  const [role, p] = await Promise.all([currentRole(), getPermissionSettings()]);
+  return mayVoidSale(role, p);
 }

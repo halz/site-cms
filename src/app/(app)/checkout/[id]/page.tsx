@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import Link from "next/link";
 import { PageHeader } from "@/components/page-header";
-import { isGodMode } from "@/lib/auth";
+import { canEditSale } from "@/lib/auth";
 import { listConsentsForReservation } from "@/lib/data/consents";
 import { listRetailItemsForCheckout } from "@/lib/data/inventory";
 import { getActiveMenus } from "@/lib/data/menus";
@@ -22,8 +22,8 @@ export default async function CheckoutPage({ params, searchParams }: PageProps<"
   const sp = await searchParams;
   const r = await getReservation(Number(id));
   if (!r) notFound();
-  // 会計後の修正(?edit=1)はオーナー(Godmode)だけ。会計がまだなら通常の会計へ、Godmode でなければ予約詳細へ
-  const editing = sp.edit === "1" && Boolean(r.sale) && (await isGodMode());
+  // 会計後の修正(?edit=1)は Godmode か、設定 → 権限で許可されたスタッフだけ。会計がまだなら通常の会計へ、許可がなければ予約詳細へ
+  const editing = sp.edit === "1" && Boolean(r.sale) && (await canEditSale());
   // 会計履歴から修正に来たときの戻り先
   const returnTo = editing && typeof sp.back === "string" && /^\/sales(\?|$)/.test(sp.back) ? sp.back : undefined;
   if (!editing && (r.sale || isInactiveStatus(r.status) || r.status === "requested" || r.status === "proposed")) redirect(`/reservations/${r.id}`);

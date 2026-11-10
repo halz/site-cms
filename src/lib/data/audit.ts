@@ -8,7 +8,7 @@ type Exec = Pick<typeof db, "insert">;
 export type AuditEntry = {
   actor: string; // "owner" | "customer:{id}"
   action: string; // checkin.self / checkin.staff / checkin.dismiss / reservation.walk_in / reservation.menus ...
-  targetType: "reservation" | "checkin" | "customer" | "cash";
+  targetType: "reservation" | "checkin" | "customer" | "cash" | "settings";
   targetId?: number | null;
   details?: Record<string, unknown>;
 };
@@ -26,6 +26,7 @@ export const ACTION_LABELS: Record<string, string> = {
   "sale.void": "会計を削除",
   "cash.add": "収入・支出を追加",
   "cash.delete": "収入・支出を削除",
+  "permissions.update": "権限を変更",
 };
 
 /** 会計の明細のスナップショット(履歴に残す形) */
@@ -43,7 +44,7 @@ export async function listSaleHistory(reservationId: number) {
   });
   return rows.map((r) => {
     const d = (r.details ?? {}) as { before?: SaleSnapshot; after?: SaleSnapshot; reason?: string; nextStatus?: string };
-    return { id: r.id, action: r.action, createdAt: r.createdAt, before: d.before ?? null, after: d.after ?? null, reason: d.reason ?? null, nextStatus: d.nextStatus ?? null };
+    return { id: r.id, action: r.action, actor: r.actor, createdAt: r.createdAt, before: d.before ?? null, after: d.after ?? null, reason: d.reason ?? null, nextStatus: d.nextStatus ?? null };
   });
 }
 
@@ -52,10 +53,10 @@ export async function logAudit(e: AuditEntry, exec: Exec = db): Promise<void> {
   await exec.insert(auditLogs).values({ actor: e.actor, action: e.action, targetType: e.targetType, targetId: e.targetId ?? null, details: e.details ?? null });
 }
 
-/** 操作履歴。includeSales = false なら会計の作成・修正・削除(sale.*)は除く(オーナー以外には見せない) */
+/** 操作履歴。includeSales = false なら会計の作成・修正・削除(sale.*)と権限の変更(permissions.*)は除く(オーナー以外には見せない) */
 export async function listAuditLogs(opts: { limit?: number; sinceIso?: string; includeSales?: boolean } = {}) {
   return db.query.auditLogs.findMany({
-    where: and(opts.sinceIso ? gte(auditLogs.createdAt, opts.sinceIso) : undefined, opts.includeSales === false ? notLike(auditLogs.action, "sale.%") : undefined),
+    where: and(opts.sinceIso ? gte(auditLogs.createdAt, opts.sinceIso) : undefined, opts.includeSales === false ? and(notLike(auditLogs.action, "sale.%"), notLike(auditLogs.action, "permissions.%")) : undefined),
     orderBy: [desc(auditLogs.id)],
     limit: opts.limit ?? 50,
   });

@@ -4,6 +4,7 @@ import { DEFAULT_CONSENT_TYPES, normalizeConsentTypes, type ConsentSettings } fr
 import { normalizeCheckinSettings, type CheckinSettings } from "@/lib/domain/checkin";
 import { db } from "@/db/client";
 import { settings } from "@/db/schema";
+import { normalizePermissions, type PermissionSettings } from "@/lib/domain/permissions";
 import { INITIAL_GUARD, type GuardState } from "@/lib/domain/login-guard";
 import { type CategoryColors, DEFAULT_CATEGORY_COLORS, normalizeCategoryColors } from "@/lib/labels";
 
@@ -199,5 +200,20 @@ export async function saveCheckinSettings(value: CheckinSettings): Promise<void>
   await db
     .insert(settings)
     .values({ key: CHECKIN_KEY, value })
+    .onConflictDoUpdate({ target: settings.key, set: { value } });
+}
+
+// ---- 権限(スタッフに許可する操作。Godmode は常にすべてできる) ----
+const PERMISSIONS_KEY = "permissions";
+
+export async function getPermissionSettings(): Promise<PermissionSettings> {
+  const row = await db.query.settings.findFirst({ where: eq(settings.key, PERMISSIONS_KEY) });
+  return normalizePermissions(row?.value);
+}
+
+export async function savePermissionSettings(value: PermissionSettings): Promise<void> {
+  await db
+    .insert(settings)
+    .values({ key: PERMISSIONS_KEY, value })
     .onConflictDoUpdate({ target: settings.key, set: { value } });
 }

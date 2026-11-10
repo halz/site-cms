@@ -8,7 +8,7 @@ import { listSalesHistory } from "@/lib/data/sales-history";
 import { PAYMENT_LABELS, yen } from "@/lib/domain/report";
 import { filterRows, itemSummary, PERIOD_LABELS, periodRange, PERIODS, type Period, summarizeRows } from "@/lib/domain/sales-history";
 import { formatDateJa, isValidDate, jstDate } from "@/lib/domain/time";
-import { isGodMode } from "@/lib/auth";
+import { canEditSale, canVoidSale, isGodMode } from "@/lib/auth";
 import { SaleModal, VoidedSaleModal } from "./sale-modal";
 
 export const metadata: Metadata = { title: "会計履歴" };
@@ -33,7 +33,7 @@ export default async function SalesHistoryPage({ searchParams }: PageProps<"/sal
   const page = Math.max(1, Number(str("page")) || 1);
 
   // 削除した会計・修正の回数・その絞り込みはオーナー(Godmode)だけ
-  const god = await isGodMode();
+  const [god, canEdit, canVoid] = await Promise.all([isGodMode(), canEditSale(), canVoidSale()]);
   const all = await listSalesHistory(from, to, { includeAudit: god });
   const rows = filterRows(all, { q, payment: pay ? [pay] : undefined, product: kind === "product", discount: kind === "discount", edited: god && state === "edited", voided: god && state === "voided" });
   const sum = summarizeRows(rows);
@@ -231,7 +231,7 @@ export default async function SalesHistoryPage({ searchParams }: PageProps<"/sal
         )}
       </div>
 
-      {saleId && <SaleModal saleId={saleId} closeHref={listHref} selfHref={hrefWith({ sale: String(saleId) }, ["page"])} god={god} />}
+      {saleId && <SaleModal saleId={saleId} closeHref={listHref} selfHref={hrefWith({ sale: String(saleId) }, ["page"])} god={god} canEdit={canEdit} canVoid={canVoid} />}
       {voidId && <VoidedSaleModal logId={voidId} closeHref={listHref} />}
     </div>
   );
