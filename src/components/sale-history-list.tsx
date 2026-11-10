@@ -1,7 +1,8 @@
 import { ACTION_LABELS, type SaleSnapshot } from "@/lib/data/audit";
 import { PAYMENT_LABELS, yen } from "@/lib/domain/report";
+import { VOID_NEXT_DONE, type VoidNextStatus } from "@/lib/domain/sales-history";
 
-export type SaleHistoryEntry = { id: number; action: string; createdAt: string; before: SaleSnapshot | null; after: SaleSnapshot | null; reason: string | null };
+export type SaleHistoryEntry = { id: number; action: string; createdAt: string; before: SaleSnapshot | null; after: SaleSnapshot | null; reason: string | null; nextStatus?: string | null };
 
 const payLabel = (p: string) => PAYMENT_LABELS[p as keyof typeof PAYMENT_LABELS] ?? p;
 
@@ -13,6 +14,9 @@ export function SaleHistoryList({ entries, withDate = false }: { entries: SaleHi
         <li key={h.id} className="rounded-lg border border-border px-3 py-2">
           <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
             <span className={`font-medium ${h.action === "sale.void" ? "text-danger" : h.action === "sale.update" ? "text-warning" : ""}`}>{ACTION_LABELS[h.action] ?? h.action}</span>
+            {h.action === "sale.void" && (
+              <span className="text-[12px] text-soft">→ 予約は{VOID_NEXT_DONE[(h.nextStatus ?? "in_service") as VoidNextStatus] ?? h.nextStatus}</span>
+            )}
             <span className="text-[12px] text-subtle tabular-nums">
               {new Date(h.createdAt).toLocaleString("ja-JP", {
                 timeZone: "Asia/Tokyo",

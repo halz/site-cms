@@ -111,3 +111,25 @@ export function itemSummary(items: HistoryRow["items"], max = 2): string {
   const head = names.slice(0, max).join("、");
   return names.length > max ? `${head} ほか${names.length - max}` : head;
 }
+
+/** 会計を削除したあとの予約の状態 */
+export const VOID_NEXT_STATUSES = ["in_service", "checked_in", "cancelled", "no_show"] as const;
+export type VoidNextStatus = (typeof VOID_NEXT_STATUSES)[number];
+export const VOID_NEXT_LABELS: Record<VoidNextStatus, string> = {
+  in_service: "施術中に戻す（会計し直す）",
+  checked_in: "来店済みに戻す",
+  cancelled: "キャンセル扱いにする",
+  no_show: "無断キャンセル扱いにする",
+};
+/** 履歴に出す短い表示 */
+export const VOID_NEXT_DONE: Record<VoidNextStatus, string> = {
+  in_service: "施術中に戻した",
+  checked_in: "来店済みに戻した",
+  cancelled: "キャンセル扱い",
+  no_show: "無断キャンセル扱い",
+};
+
+/** 送られてきた値を検証する(不正・未指定は施術中) */
+export function parseVoidNext(v: unknown): VoidNextStatus {
+  return (VOID_NEXT_STATUSES as readonly unknown[]).includes(v) ? (v as VoidNextStatus) : "in_service";
+}

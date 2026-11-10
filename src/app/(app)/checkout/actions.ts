@@ -8,9 +8,11 @@ import { db } from "@/db/client";
 import { PAYMENT_METHODS, reservations, saleItems, sales, SALE_ITEM_KINDS } from "@/db/schema";
 import { requireAuth } from "@/lib/auth";
 import { logAudit, type SaleSnapshot } from "@/lib/data/audit";
+import { discardPendingReminder } from "@/lib/data/messages";
 import { getPromoRules } from "@/lib/data/promotions";
 import { resolveDiscounts } from "@/lib/domain/checkout";
 import { applyPromotions } from "@/lib/domain/promotions";
+import { parseVoidNext } from "@/lib/domain/sales-history";
 
 export type CheckoutState = { error?: string } | null;
 
@@ -131,19 +133,31 @@ export async function updateSale(reservationId: number, _: CheckoutState, fd: Fo
   redirect(isSalesPath(back) ? back : `/reservations/${reservationId}?saleUpdated=1`);
 }
 
-/** 会計の削除(打ち間違いなど)。予約は「施術中」に戻り、削除した明細は履歴に残る */
+/**
+ * 会計の削除(打ち間違いなど)。削除した明細は履歴に残る。
+ * 予約は選んだ状態にする: 施術中(会計し直す・既定) / 来店済み / キャンセル / 無断キャンセル
+ */
 export async function voidCheckout(reservationId: number, fd?: FormData) {
   await requireAuth();
   const sale = await db.query.sales.findFirst({ where: eq(sales.reservationId, reservationId), with: { items: true } });
   if (!sale) return;
+  const nextStatus = parseVoidNext(fd?.get("nextStatus"));
   await db.transaction(async (tx) => {
     await tx.delete(saleItems).where(eq(saleItems.saleId, sale.id));
     await tx.delete(sales).where(eq(sales.id, sale.id));
-    await tx.update(reservations).set({ status: "in_service" }).where(eq(reservations.id, reservationId));
+    await tx.update(reservations).set({ status: nextStatus }).where(eq(reservations.id, reservationId));
     await logAudit(
-      { actor: "owner", action: "sale.void", targetType: "reservation", targetId: reservationId, details: { before: snapshot(sale), reason: fd ? reasonOf(fd) : null } },
+      {
+        actor: "owner",
+        action: "sale.void",
+        targetType: "reservation",
+        targetId: reservationId,
+        details: { before: snapshot(sale), reason: fd ? reasonOf(fd) : null, nextStatus },
+      },
       tx,
     );
   });
+  // キャンセル扱いにしたら、送信待ちのリマインドも取り下げる
+  if (nextStatus === "cancelled" || nextStatus === "no_show") await discardPendingReminder(reservationId);
   revalidatePath("/", "layout");
 }

@@ -480,7 +480,7 @@ export default async function ReservationPage({
             <PanelSection
               title="会計"
               action={
-                <span className="flex items-center gap-1">
+                <span className="flex min-w-0 flex-1 flex-wrap items-center justify-end gap-1">
                   <Link href={`/checkout/${r.id}?edit=1`} className="btn-ghost h-7 px-2.5 sm:h-6">
                     会計を修正
                   </Link>

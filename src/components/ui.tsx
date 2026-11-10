@@ -86,8 +86,8 @@ export function PanelSection({
   return (
     <section className={`border-b border-border p-4 last:border-b-0 sm:p-5 ${className}`}>
       {(title || action) && (
-        <div className="mb-3.5 flex min-h-[22px] items-center justify-between gap-2">
-          {title && <h3 className="section-title mb-0">{title}</h3>}
+        <div className="mb-3.5 flex min-h-[22px] flex-wrap items-center justify-between gap-2">
+          {title && <h3 className="section-title mb-0 shrink-0">{title}</h3>}
           {action}
         </div>
       )}
