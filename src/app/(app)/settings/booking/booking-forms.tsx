@@ -27,7 +27,7 @@ function Result({ state }: { state: BookingFormState }) {
   );
 }
 
-export function RulesForm({ s }: { s: Pick<BookingSettings, "enabled" | "leadHours" | "horizonDays" | "cancelHours" | "sameDayByPhone" | "intro" | "policy" | "pendingNote"> }) {
+export function RulesForm({ s }: { s: Pick<BookingSettings, "enabled" | "leadHours" | "horizonDays" | "cancelHours" | "sameDayByPhone" | "intro" | "policy" | "pendingNote" | "subscriptionCancelNotice"> }) {
   const [state, action] = useActionState<BookingFormState, FormData>(saveBookingRules, null);
   return (
     <KeepForm action={action} className="card space-y-3">
@@ -69,6 +69,10 @@ export function RulesForm({ s }: { s: Pick<BookingSettings, "enabled" | "leadHou
       <label className="block text-[12px] text-soft">
         注意事項・キャンセルポリシー（送信前にお客様に同意してもらいます）
         <textarea name="policy" rows={4} className="field mt-0.5" defaultValue={s.policy} />
+      </label>
+      <label className="block text-[12px] text-soft">
+        サブスクのキャンセル時の文言（お客様がマイページでキャンセルするときに表示します）
+        <textarea name="subscriptionCancelNotice" rows={3} className="field mt-0.5" defaultValue={s.subscriptionCancelNotice} />
       </label>
       <Result state={state} />
       <div className="flex justify-end">

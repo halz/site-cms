@@ -27,6 +27,11 @@ export const ACTION_LABELS: Record<string, string> = {
   "cash.add": "収入・支出を追加",
   "cash.delete": "収入・支出を削除",
   "permissions.update": "権限を変更",
+  "subscription.start": "サブスクを開始",
+  "subscription.suspend": "サブスクを停止（支払い未確認）",
+  "subscription.resume": "サブスクを再開",
+  "subscription.cancel": "サブスクを解約",
+  "subscription.cancel_by_customer": "お客様がサブスクを解約",
 };
 
 /** 会計の明細のスナップショット(履歴に残す形) */

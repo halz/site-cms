@@ -1,6 +1,6 @@
 "use server";
 
-import { asc, eq } from "drizzle-orm";
+import { asc, desc, eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { db } from "@/db/client";
@@ -88,13 +88,33 @@ const MenuInput = z.object({
   bookable: z.preprocess((v) => v === "on", z.boolean()),
   description: z.preprocess((v) => (typeof v === "string" && v.trim() ? v.trim() : null), z.string().max(300).nullable()),
   sortOrder: z.coerce.number().int().default(0),
+  discountExempt: z.preprocess((v) => v === "on", z.boolean()),
+  subscribeUrl: z.preprocess((v) => (typeof v === "string" && v.trim() ? v.trim() : null), z.string().max(500).nullable()).optional(),
+  cancelUrl: z.preprocess((v) => (typeof v === "string" && v.trim() ? v.trim() : null), z.string().max(500).nullable()).optional(),
 });
+
+const isHttpUrl = (s: string | null | undefined) => {
+  if (!s) return false;
+  try {
+    const u = new URL(s);
+    return u.protocol === "https:" || u.protocol === "http:";
+  } catch {
+    return false;
+  }
+};
 
 export async function saveMenu(id: number | null, _: SettingsState, fd: FormData): Promise<SettingsState> {
   await requireAuth();
   const parsed = MenuInput.safeParse(Object.fromEntries(fd.entries()));
   if (!parsed.success) return { error: parsed.error.issues[0].message };
-  const { steps: rawSteps, ...d } = parsed.data;
+  const { steps: rawSteps, subscribeUrl, cancelUrl, ...d } = parsed.data;
+  // サブスクメニューは登録用・解除用の URL が必須(サブスクかどうかは保存済みの値で決める)
+  const current = id ? await db.query.menus.findFirst({ where: eq(menus.id, id) }) : null;
+  const isSubscription = Boolean(current?.isSubscription);
+  if (isSubscription) {
+    if (!isHttpUrl(subscribeUrl)) return { error: "サブスクの登録用 URL を入力してください（https:// から始まる URL）" };
+    if (!isHttpUrl(cancelUrl)) return { error: "サブスクの解除用 URL を入力してください（https:// から始まる URL）" };
+  }
   // 工程: 名前の無い行は弾き、所要時間は工程の合計にそろえる。旧形式の放置時間は使わない(null に戻す)
   let steps: ServiceStep[] | null = null;
   if (rawSteps) {
@@ -109,7 +129,21 @@ export async function saveMenu(id: number | null, _: SettingsState, fd: FormData
     if (!steps.length) return { error: "工程を 1 つ以上入れてください" };
     if (stepsDuration(steps) < 5) return { error: "所要時間は5分以上にしてください" };
   }
-  const values = { ...d, durationMin: steps ? stepsDuration(steps) : d.durationMin, steps, processStartMin: null, processMin: null };
+  const values = {
+    ...d,
+    durationMin: steps ? stepsDuration(steps) : d.durationMin,
+    steps,
+    processStartMin: null,
+    processMin: null,
+    ...(isSubscription
+      ? {
+          subscribeUrl,
+          cancelUrl,
+          // サブスク版を作った直後(URL 未設定で停止中)は、URL を入れて保存した時点で使えるようにする
+          ...(current && !current.subscribeUrl ? { active: true } : {}),
+        }
+      : {}),
+  };
   if (id) await db.update(menus).set(values).where(eq(menus.id, id));
   else await db.insert(menus).values(values);
   revalidatePath("/settings/menus");
@@ -133,6 +167,31 @@ export async function reorderMenus(ids: number[]): Promise<SettingsState> {
   });
   revalidatePath("/", "layout");
   return { ok: true };
+}
+
+/**
+ * 既存のメニューからサブスク版を作る(別のメニューとして複製)。材料もコピーする。
+ * 登録用・解除用の URL を入れて保存するまでは停止中にしておく
+ */
+export async function createSubscriptionMenu(menuId: number): Promise<{ id: number } | { error: string }> {
+  await requireAuth();
+  const m = await db.query.menus.findFirst({ where: eq(menus.id, menuId) });
+  if (!m) return { error: "メニューが見つかりません" };
+  if (m.isSubscription) return { error: "このメニューはすでにサブスクです" };
+  const mats = await db.select().from(menuMaterials).where(eq(menuMaterials.menuId, menuId));
+  const last = await db.select({ sortOrder: menus.sortOrder }).from(menus).orderBy(desc(menus.sortOrder)).limit(1);
+  const created = await db.transaction(async (tx) => {
+    const { id: _id, ...rest } = m;
+    void _id;
+    const [row] = await tx
+      .insert(menus)
+      .values({ ...rest, name: `${m.name}（サブスク）`, isSubscription: true, subscribeUrl: null, cancelUrl: null, active: false, sortOrder: (last[0]?.sortOrder ?? 0) + 1 })
+      .returning({ id: menus.id });
+    if (mats.length) await tx.insert(menuMaterials).values(mats.map((x) => ({ menuId: row.id, itemId: x.itemId, amount: x.amount })));
+    return row;
+  });
+  revalidatePath("/settings/menus");
+  return { id: created.id };
 }
 
 export async function toggleMenu(id: number, active: boolean) {

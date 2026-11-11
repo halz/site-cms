@@ -106,6 +106,7 @@ export async function listRetailItemsForCheckout() {
       stock: inventoryItems.stock,
       unit: inventoryItems.unit,
       categoryName: itemCategories.name,
+      discountExempt: inventoryItems.discountExempt,
     })
     .from(inventoryItems)
     .leftJoin(itemCategories, eq(itemCategories.id, inventoryItems.categoryId))

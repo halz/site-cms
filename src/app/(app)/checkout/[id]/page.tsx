@@ -42,8 +42,12 @@ export default async function CheckoutPage({ params, searchParams }: PageProps<"
   const initialItems = editing
     ? saleItems
         .filter((i) => i.promotionId == null)
-        .map((i) => (i.kind === "discount" ? { kind: "discount" as const, name: i.name, amount: Math.abs(i.amount), mode: "yen" as const } : { kind: i.kind, name: i.name, amount: i.amount, menuId: i.menuId }))
-    : r.menus.map((m) => ({ kind: "service" as const, name: m.name, amount: m.price, menuId: m.menuId }));
+        .map((i) =>
+          i.kind === "discount"
+            ? { kind: "discount" as const, name: i.name, amount: Math.abs(i.amount), mode: "yen" as const }
+            : { kind: i.kind, name: i.name, amount: i.amount, menuId: i.menuId, exempt: i.discountExempt },
+        )
+    : r.menus.map((m) => ({ kind: "service" as const, name: m.name, amount: m.price, menuId: m.menuId, exempt: Boolean(m.menu?.discountExempt) }));
   const appliedBefore = new Set(saleItems.map((i) => i.promotionId).filter((x): x is number => x != null));
   const excludedPromotions = editing
     ? applyPromotions(
@@ -76,7 +80,13 @@ export default async function CheckoutPage({ params, searchParams }: PageProps<"
         reservationId={r.id}
         date={r.date}
         rules={rules}
-        menus={menus.map((m) => ({ id: m.id, name: m.name, category: m.category, price: m.price }))}
+        menus={[
+          ...menus.map((m) => ({ id: m.id, name: m.name, category: m.category, price: m.price, discountExempt: m.discountExempt })),
+          // この予約のサブスクメニュー(0 円)。行ごとのメニュー選択だけに出し、「メニューから追加」には出さない
+          ...r.menus
+            .filter((m) => m.menu?.isSubscription)
+            .map((m) => ({ id: m.menu!.id, name: m.menu!.name, category: m.menu!.category, price: 0, discountExempt: m.menu!.discountExempt, isSubscription: true })),
+        ]}
         products={products}
         initialItems={initialItems}
         edit={editing ? { paymentMethod: r.sale!.paymentMethod, excludedPromotions, returnTo } : undefined}

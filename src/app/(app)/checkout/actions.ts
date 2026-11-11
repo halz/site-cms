@@ -1,11 +1,11 @@
 "use server";
 
-import { eq } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { db } from "@/db/client";
-import { PAYMENT_METHODS, reservations, saleItems, sales, SALE_ITEM_KINDS } from "@/db/schema";
+import { inventoryItems, menus, PAYMENT_METHODS, reservations, saleItems, sales, SALE_ITEM_KINDS } from "@/db/schema";
 import { auditActor, canEditSale, canVoidSale, requireAuth } from "@/lib/auth";
 import { logAudit, type SaleSnapshot } from "@/lib/data/audit";
 import { discardPendingReminder } from "@/lib/data/messages";
@@ -25,6 +25,10 @@ const Items = z
       menuId: z.number().int().positive().nullable().optional(),
       mode: z.enum(["yen", "percent"]).optional(),
       rate: z.number().optional(),
+      // 物販: 店販品から選んだときの品目 ID(割引対象外の判定に使う)
+      productId: z.number().int().positive().nullable().optional(),
+      // 割引対象外(画面からの値。サーバーでもメニュー・品目から判定して足し合わせる)
+      exempt: z.boolean().optional(),
     }),
   )
   .min(1, "明細がありません");
@@ -54,8 +58,24 @@ async function buildSale(fd: FormData, date: string): Promise<{ error: string } 
   } catch {
     excluded = [];
   }
+  // 割引対象外: メニュー・店販品の設定から判定する(画面の値とは OR。対象外は割引を減らす方向にしか効かない)
+  const menuIds = [...new Set(parsed.data.map((i) => (i.kind === "service" ? i.menuId : null)).filter((x): x is number => x != null))];
+  const productIds = [...new Set(parsed.data.map((i) => (i.kind === "product" ? i.productId : null)).filter((x): x is number => x != null))];
+  const [exemptMenus, exemptItems] = await Promise.all([
+    menuIds.length ? db.select({ id: menus.id }).from(menus).where(and(inArray(menus.id, menuIds), eq(menus.discountExempt, true))) : [],
+    productIds.length ? db.select({ id: inventoryItems.id }).from(inventoryItems).where(and(inArray(inventoryItems.id, productIds), eq(inventoryItems.discountExempt, true))) : [],
+  ]);
+  const exemptMenuIds = new Set(exemptMenus.map((m) => m.id));
+  const exemptItemIds = new Set(exemptItems.map((m) => m.id));
+  const draft = parsed.data.map((i) => ({
+    ...i,
+    exempt:
+      i.kind !== "discount" &&
+      (Boolean(i.exempt) || (i.kind === "service" && i.menuId != null && exemptMenuIds.has(i.menuId)) || (i.kind === "product" && i.productId != null && exemptItemIds.has(i.productId))),
+  }));
+
   // セット割は施術・物販だけを見て計算(割引行は対象外)
-  const base = parsed.data.filter((i) => i.kind !== "discount");
+  const base = draft.filter((i) => i.kind !== "discount");
   const applied = applyPromotions(
     base.map((i, key) => ({ key, menuId: i.kind === "service" ? (i.menuId ?? null) : null, amount: Math.abs(i.amount) })),
     await getPromoRules(),
@@ -63,11 +83,11 @@ async function buildSale(fd: FormData, date: string): Promise<{ error: string } 
     excluded,
   );
   const setSaving = applied.reduce((a, p) => a + p.saving, 0);
-  const resolved = resolveDiscounts(parsed.data, setSaving);
+  const resolved = resolveDiscounts(draft, setSaving);
   if (resolved.error) return { error: resolved.error };
 
   const rows: SaleRow[] = resolved.items.map((i) => ({ ...i, promotionId: null }));
-  for (const a of applied) rows.push({ kind: "discount", name: `セット割: ${a.name}`, amount: -a.saving, menuId: null, promotionId: a.promotionId });
+  for (const a of applied) rows.push({ kind: "discount", name: `セット割: ${a.name}`, amount: -a.saving, menuId: null, promotionId: a.promotionId, discountExempt: false });
   const total = rows.reduce((a, i) => a + i.amount, 0);
   if (total < 0) return { error: "合計がマイナスになっています" };
   return { rows, total, paymentMethod: payment.data };

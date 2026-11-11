@@ -38,6 +38,8 @@ const ItemInput = z.object({
   price: optNum.transform((v) => (v == null ? null : Math.round(v))),
   reorderPoint: optNum.transform((v) => v ?? 0),
   notes: opt,
+  // 会計の割引(合計に対する % / 円)の対象金額に含めない(店販品)
+  discountExempt: z.preprocess((v) => v === "on" || v === true, z.boolean()).optional().default(false),
 });
 export type ItemInputValue = z.input<typeof ItemInput>;
 
@@ -57,6 +59,7 @@ function itemFromForm(fd: FormData) {
     price: get("price"),
     reorderPoint: get("reorderPoint"),
     notes: get("notes"),
+    discountExempt: get("discountExempt"),
   });
 }
 

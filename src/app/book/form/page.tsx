@@ -6,6 +6,7 @@ import { db } from "@/db/client";
 import { reservations } from "@/db/schema";
 import { availabilityForRange } from "@/lib/data/availability";
 import { menusFromParam } from "@/lib/data/book-public";
+import { checkSubscriptionBooking } from "@/lib/data/subscriptions";
 import { isPhotoStorageReady } from "@/lib/data/reservation-photos";
 import { yen } from "@/lib/domain/report";
 import { needsPhoneConfirm } from "@/lib/domain/booking";
@@ -21,7 +22,8 @@ export default async function BookFormPage({ searchParams }: PageProps<"/book/fo
   const sp = await searchParams;
   const d = typeof sp.d === "string" ? sp.d : "";
   const t = Number(sp.t);
-  const [b, menus] = await Promise.all([getBookingSettings(), menusFromParam(sp.m)]);
+  const member = await getMember();
+  const [b, menus] = await Promise.all([getBookingSettings(), menusFromParam(sp.m, member?.id)]);
   if (!b.enabled || !menus.length || !isValidDate(d) || !Number.isInteger(t)) redirect("/book");
   // 当日は電話で確認する運用のときは、空き時間と電話ボタンのある日時選択へ戻す
   if (needsPhoneConfirm(d, jstDate(), b.sameDayByPhone)) redirect(`/book/slot?${new URLSearchParams({ m: menus.map((x) => x.id).join(","), d, from: d })}`);
@@ -30,7 +32,6 @@ export default async function BookFormPage({ searchParams }: PageProps<"/book/fo
   const self = `/book/form?${new URLSearchParams({ m, d, t: String(t), view })}`;
   const backHref = `/book/slot?${new URLSearchParams({ m, d, from: d, view })}`;
 
-  const member = await getMember();
   if (!member) redirect(`/book/login?next=${encodeURIComponent(self)}`);
 
   const { days } = await availabilityForRange(menus, d, 1);
@@ -47,6 +48,21 @@ export default async function BookFormPage({ searchParams }: PageProps<"/book/fo
       </p>
     </div>
   );
+
+  // サブスクメニュー: この日にその期間の 1 回分が残っているか
+  const subError = await checkSubscriptionBooking(member.id, menus.map((x) => x.id), d);
+  if (subError) {
+    return (
+      <div className="space-y-4">
+        <h1 className="text-[20px] font-semibold tracking-tight">この日はサブスクをご利用いただけません</h1>
+        <p className="text-[14px] leading-relaxed text-soft">{subError}</p>
+        <p className="text-[13px] leading-relaxed text-subtle">サブスクは、ご契約の開始日から30日ごとの期間に1回ご利用いただけます。</p>
+        <Link href={backHref} className="btn-primary h-11 w-full text-[14px]">
+          日時を選び直す
+        </Link>
+      </div>
+    );
+  }
 
   if (!days[0]?.starts.includes(t)) {
     return (

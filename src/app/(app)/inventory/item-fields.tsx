@@ -21,6 +21,7 @@ export type ItemDefaults = {
   price?: number | null;
   reorderPoint?: number;
   notes?: string | null;
+  discountExempt?: boolean;
 };
 
 const UNITS = ["個", "本", "箱", "袋", "枚", "セット", "パック", "缶"];
@@ -165,6 +166,15 @@ export function ItemFields({
               placeholder={kind === "retail" ? "店販価格" : "—"}
             />
           </div>
+        )}
+        {kind === "retail" && (
+          <label className="col-span-2 flex items-start gap-2 self-end pb-2 text-[13px] sm:col-span-4">
+            <input name="discountExempt" type="checkbox" defaultChecked={item?.discountExempt ?? false} className="mt-0.5 size-4 accent-[var(--accent)]" />
+            <span>
+              割引対象外
+              <span className="block text-[11px] text-subtle">会計で合計に対する割引（% / 円）をかけるとき、この商品の金額を対象に含めません</span>
+            </span>
+          </label>
         )}
         <div>
           <label className="label" htmlFor="item-reorder">発注点</label>

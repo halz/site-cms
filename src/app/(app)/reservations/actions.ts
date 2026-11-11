@@ -16,6 +16,7 @@ import { isSignatureDataUrl } from "@/lib/domain/consent";
 import { isInactiveStatus, normalizeColor } from "@/lib/labels";
 import { requireAuth } from "@/lib/auth";
 import { discardPendingReminder } from "@/lib/data/messages";
+import { checkSubscriptionBooking } from "@/lib/data/subscriptions";
 import { bookingRules, getBlocks, getScheduledVisits, orderSteps } from "@/lib/data/booking";
 import { notifyBookingResult } from "@/lib/data/booking-notice";
 import { recordLineManual, sendLineToCustomer } from "@/lib/data/line-messages";
@@ -86,6 +87,12 @@ async function upsertReservation(fd: FormData): Promise<{ id: number } | NonNull
     ? (await db.select().from(reservationMenus).where(eq(reservationMenus.reservationId, input.id))).filter((m) => m.menuId == null)
     : [];
   if (!menuIds.length && !customLines.length) return { error: "メニューを1つ以上選んでください" };
+  // サブスクメニュー: 加入中のお客様だけ、その日の期間に 1 回分が残っているときに 0 円で入れられる
+  if (selected.some((m) => m.isSubscription)) {
+    if (!input.customerId) return { error: "サブスクメニューは加入中のお客様だけが予約できます" };
+    const subError = await checkSubscriptionBooking(input.customerId, selected.map((m) => m.id), input.date, input.id);
+    if (subError) return { error: subError };
+  }
   const checkinRow = input.checkinId && !input.id ? await getCheckin(input.checkinId) : null;
   if (input.checkinId && !input.id && (!checkinRow || checkinRow.status !== "waiting")) return { error: "この受付待ちはすでに処理されています" };
   if (checkinRow && input.customerId && checkinRow.customerId !== input.customerId) return { error: "受付待ちのお客様と予約のお客様が一致しません" };
@@ -150,7 +157,7 @@ async function upsertReservation(fd: FormData): Promise<{ id: number } | NonNull
         menuId: m.id,
         name: m.name,
         category: m.category,
-        price: m.price,
+        price: m.isSubscription ? 0 : m.price,
         durationMin: m.durationMin,
         processStartMin: m.processStartMin,
         processMin: m.processMin,
@@ -391,6 +398,8 @@ export async function saveReservationMenus(reservationId: number, _: MenuLinesSt
     const m = l.menuId != null ? master.get(l.menuId) : undefined;
     if (l.menuId != null && !m) return { error: "存在しないメニューが含まれています" };
     if (m) l.category = m.category;
+    // サブスクメニューは 0 円
+    if (m?.isSubscription) l.price = 0;
     // 工程: 個別に調整した行はその値、それ以外はメニューの現在の工程(メニューが無い行は所要時間から)を控えとして保存し、表示はメニューに追従
     if (!l.stepsCustom || !l.steps?.length) {
       l.steps = m ? stepsOf(m) : stepsOf({ durationMin: l.durationMin });

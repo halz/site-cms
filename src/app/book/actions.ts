@@ -5,8 +5,11 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { db } from "@/db/client";
-import { customers, reservationMenus, reservationPhotos, reservations } from "@/db/schema";
-import { bookingRules, getBlocks, getScheduledVisits, listBookableMenus } from "@/lib/data/booking";
+import { customerSubscriptions, customers, reservationMenus, reservationPhotos, reservations } from "@/db/schema";
+import { logAudit } from "@/lib/data/audit";
+import { bookingRules, getBlocks, getScheduledVisits } from "@/lib/data/booking";
+import { bookableMenusFor } from "@/lib/data/book-public";
+import { checkSubscriptionBooking } from "@/lib/data/subscriptions";
 import { notifyBookingRequest, notifyBookingResult } from "@/lib/data/booking-notice";
 import { discardPendingReminder } from "@/lib/data/messages";
 import { deleteReservationPhoto, saveReservationPhoto } from "@/lib/data/reservation-photos";
@@ -60,8 +63,11 @@ export async function submitBooking(_: BookState, fd: FormData): Promise<BookSta
   if (fd.get("agree") !== "on") return { error: "注意事項をご確認のうえ、同意にチェックしてください" };
   const request = String(fd.get("request") ?? "").trim().slice(0, 1000);
 
-  const steps = (await listBookableMenus()).filter((m) => menuIds.includes(m.id));
+  // サブスクメニューは加入中のお客様だけ・0 円。その日にその期間の 1 回分が残っているかも確かめる
+  const steps = (await bookableMenusFor(member.id)).filter((m) => menuIds.includes(m.id));
   if (!steps.length) return { error: "メニューを選び直してください" };
+  const subError = await checkSubscriptionBooking(member.id, steps.map((m) => m.id), date);
+  if (subError) return { error: subError };
   const endMin = startMin + steps.reduce((a, m) => a + m.durationMin, 0);
 
   const open = await db
@@ -181,6 +187,35 @@ export async function cancelMyReservation(id: number) {
     .where(and(eq(reservations.id, id), inArray(reservations.status, ["requested", "proposed", "booked"])));
   await discardPendingReminder(id);
   revalidatePath("/", "layout");
+}
+
+/**
+ * お客様がマイページでサブスクを解約する。システム上は解約済み(いまの期間の最後の日まで使える)にして、
+ * 引き落としを止める解除用 URL を返す(画面でそのまま開く)
+ */
+export async function cancelMySubscription(id: number): Promise<{ cancelUrl: string | null } | { error: string }> {
+  const member = await getMember();
+  if (!member) return { error: "ログインの有効期限が切れました。もう一度ログインしてください" };
+  const s = await db.query.customerSubscriptions.findFirst({
+    where: and(eq(customerSubscriptions.id, id), eq(customerSubscriptions.customerId, member.id)),
+    with: { menu: { columns: { name: true, cancelUrl: true } } },
+  });
+  if (!s) return { error: "サブスクが見つかりません" };
+  if (s.status !== "cancelled") {
+    await db
+      .update(customerSubscriptions)
+      .set({ status: "cancelled", cancelledOn: jstDate(), cancelledBy: "customer" })
+      .where(and(eq(customerSubscriptions.id, id), eq(customerSubscriptions.customerId, member.id)));
+    await logAudit({
+      actor: `customer:${member.id}`,
+      action: "subscription.cancel_by_customer",
+      targetType: "customer",
+      targetId: member.id,
+      details: { subscriptionId: id, from: s.status, to: "cancelled", menu: s.menu.name },
+    });
+  }
+  revalidatePath("/", "layout");
+  return { cancelUrl: s.menu.cancelUrl };
 }
 
 /** サロンからの日時提案に答える: 承諾 → 予約確定 / 辞退 → キャンセル */

@@ -16,6 +16,8 @@ import { ageOn, diffDays, formatDateJa, isBirthdayMonthOf, jstDate, minToHm } fr
 import { STATUS_LABELS, statusStyle } from "@/lib/labels";
 import { mergeCustomer } from "../actions";
 import { LineMessageForm } from "./line-message";
+import { listSubscriptionMenus, subscriptionsWithState } from "@/lib/data/subscriptions";
+import { CustomerSubscriptions } from "./subscriptions";
 
 export const metadata: Metadata = { title: "顧客カルテ" };
 
@@ -29,7 +31,8 @@ export default async function CustomerPage({ params }: PageProps<"/customers/[id
   const { id } = await params;
   const customer = await getCustomer(Number(id));
   if (!customer) notFound();
-  const [stats, history, others, lineReady, lineLog, b, consentList, checkin] = await Promise.all([
+  const today = jstDate();
+  const [stats, history, others, lineReady, lineLog, b, consentList, checkin, subs, plans] = await Promise.all([
     getCustomerStats(customer.id),
     getCustomerHistory(customer.id),
     customer.lineUserId ? listCustomersForPicker() : Promise.resolve([]),
@@ -38,13 +41,14 @@ export default async function CustomerPage({ params }: PageProps<"/customers/[id
     getBookingSettings(),
     listConsentsForCustomer(customer.id),
     getCheckinSettings(),
+    subscriptionsWithState(customer.id, today),
+    listSubscriptionMenus(),
   ]);
   // LINE ログインで登録された方が、以前から登録済みの方と同じ人かもしれない時のまとめ先候補(LINE 未連携の顧客)
   const lineIds = new Set(others.filter((o) => o.id !== customer.id && o.lineUserId).map((o) => o.id));
   const mergeTargets = others.filter((o) => o.id !== customer.id && !lineIds.has(o.id));
   const digits = (v: string | null) => (v ?? "").replace(/\D/g, "");
   const samePhone = customer.phone ? mergeTargets.filter((o) => digits(o.phone) === digits(customer.phone)) : [];
-  const today = jstDate();
   const isUpcoming = (h: (typeof history)[number]) => h.date >= today && (h.status === "booked" || h.status === "checked_in" || h.status === "requested" || h.status === "proposed");
   const upcoming = history.filter(isUpcoming).reverse();
   const past = history.filter((h) => !isUpcoming(h));
@@ -217,6 +221,32 @@ export default async function CustomerPage({ params }: PageProps<"/customers/[id
                   </li>
                 ))}
               </ul>
+            </Section>
+          )}
+
+          {(subs.length > 0 || plans.some((p) => p.subscribeUrl)) && (
+            <Section title="サブスク">
+              <CustomerSubscriptions
+                customerId={customer.id}
+                today={today}
+                plans={plans.filter((p) => p.subscribeUrl).map((p) => ({ id: p.id, name: p.name, price: p.price, subscribeUrl: p.subscribeUrl }))}
+                subs={subs.map((s) => ({
+                  id: s.id,
+                  menuName: s.menu.name,
+                  price: s.menu.price,
+                  startDate: s.startDate,
+                  status: s.status,
+                  state: s.state,
+                  cycle: s.cycle,
+                  useDate: s.use?.date ?? null,
+                  useReservationId: s.use?.reservationId ?? null,
+                  nextRefill: s.nextRefill,
+                  validUntil: s.validUntil,
+                  cancelledBy: s.cancelledBy,
+                  subscribeUrl: s.menu.subscribeUrl,
+                  cancelUrl: s.menu.cancelUrl,
+                }))}
+              />
             </Section>
           )}
 

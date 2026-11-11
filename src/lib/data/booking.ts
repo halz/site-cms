@@ -71,10 +71,10 @@ export function bookingRules(s: ShopSettings, b: BookingSettings): BookingRules 
   };
 }
 
-/** Web 予約に出すメニュー(並び順) */
+/** Web 予約に出すメニュー(並び順)。サブスクメニューは除く(加入中のお客様にだけ別に出す) */
 export async function listBookableMenus() {
   return db.query.menus.findMany({
-    where: and(eq(menus.active, true), eq(menus.bookable, true)),
+    where: and(eq(menus.active, true), eq(menus.bookable, true), eq(menus.isSubscription, false)),
     orderBy: [asc(menus.sortOrder), asc(menus.id)],
   });
 }

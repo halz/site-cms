@@ -21,6 +21,7 @@ const RulesInput = z.object({
   intro: z.string().trim().max(1000),
   policy: z.string().trim().max(2000),
   pendingNote: z.string().trim().max(2000),
+  subscriptionCancelNotice: z.string().trim().min(1, "サブスクのキャンセル時の文言を入力してください").max(2000),
 });
 
 export async function saveBookingRules(_: BookingFormState, fd: FormData): Promise<BookingFormState> {

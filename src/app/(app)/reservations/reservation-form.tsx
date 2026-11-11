@@ -35,9 +35,15 @@ export function ReservationForm({
   slotStepMin,
   rules,
   staff = [],
+  subscriptionMenus = [],
+  subscribers = {},
 }: {
   customers: PickerCustomer[];
   menus: MenuOption[];
+  /** サブスクメニュー(0 円)。加入中のお客様を選んだときだけ出す */
+  subscriptionMenus?: MenuOption[];
+  /** お客様 ID → 使えるサブスクメニューの ID */
+  subscribers?: Record<number, number[]>;
   initial: ReservationFormValues;
   slotStepMin: number;
   rules: PromoRule[];
@@ -47,15 +53,19 @@ export function ReservationForm({
   const [menuIds, setMenuIds] = useState<number[]>(initial.menuIds);
   const [manualDuration, setManualDuration] = useState<number | null>(initial.durationMin ?? null);
   const [start, setStart] = useState(initial.start);
+  const [customerId, setCustomerId] = useState<number | undefined>(initial.customerId);
+  // 選んだお客様が加入しているサブスクメニュー(既に予約に入っているものは残す)
+  const subMenus = subscriptionMenus.filter((m) => (customerId != null && (subscribers[customerId] ?? []).includes(m.id)) || initial.menuIds.includes(m.id));
+  const allMenus = [...subMenus, ...menus];
 
-  const selected = menus.filter((m) => menuIds.includes(m.id));
+  const selected = allMenus.filter((m) => menuIds.includes(m.id));
   const custom = initial.customLines ?? [];
   const autoDuration = selected.reduce((a, m) => a + m.durationMin, 0) + custom.reduce((a, l) => a + l.durationMin, 0);
   const duration = manualDuration ?? autoDuration;
   const startMin = hmToMin(start);
   const price = selected.reduce((a, m) => a + m.price, 0) + custom.reduce((a, l) => a + l.price, 0);
   const promos = applyPromotions(
-    selected.map((m) => ({ key: m.id, menuId: m.id, amount: m.price })),
+    selected.filter((m) => !subMenus.includes(m)).map((m) => ({ key: m.id, menuId: m.id, amount: m.price })),
     rules,
     initial.date,
   );
@@ -66,6 +76,7 @@ export function ReservationForm({
     for (const m of menus) g.set(m.category, [...(g.get(m.category) ?? []), m]);
     return [...g.entries()];
   }, [menus]);
+  const groups: [string, MenuOption[]][] = subMenus.length ? [["subscription", subMenus], ...grouped] : grouped;
 
   return (
     <KeepForm action={action} className="space-y-5">
@@ -77,7 +88,15 @@ export function ReservationForm({
         </>
       )}
 
-      <CustomerPicker customers={customers} initialId={initial.customerId} />
+      <CustomerPicker
+        customers={customers}
+        initialId={initial.customerId}
+        onChange={(id) => {
+          setCustomerId(id);
+          // お客様を変えたら、そのお客様が使えないサブスクメニューは外す
+          setMenuIds((ids) => ids.filter((x) => !subscriptionMenus.some((m) => m.id === x) || (id != null && (subscribers[id] ?? []).includes(x))));
+        }}
+      />
 
       <section className="card space-y-3">
         <div className="grid grid-cols-2 gap-3">
@@ -104,9 +123,9 @@ export function ReservationForm({
       <section className="card">
         <h2 className="section-title">メニュー</h2>
         <div className="space-y-3">
-          {grouped.map(([cat, list]) => (
+          {groups.map(([cat, list]) => (
             <div key={cat}>
-              <p className="mb-1.5 text-[12px] text-subtle">{MENU_CATEGORY_LABELS[cat] ?? cat}</p>
+              <p className="mb-1.5 text-[12px] text-subtle">{cat === "subscription" ? "サブスク（加入中・0 円）" : (MENU_CATEGORY_LABELS[cat] ?? cat)}</p>
               <div className="flex flex-wrap gap-2">
                 {list.map((m) => {
                   const on = menuIds.includes(m.id);
@@ -225,8 +244,12 @@ export function ReservationForm({
   );
 }
 
-function CustomerPicker({ customers, initialId }: { customers: PickerCustomer[]; initialId?: number }) {
-  const [selectedId, setSelectedId] = useState<number | undefined>(initialId);
+function CustomerPicker({ customers, initialId, onChange }: { customers: PickerCustomer[]; initialId?: number; onChange?: (id: number | undefined) => void }) {
+  const [selectedId, setSelectedIdState] = useState<number | undefined>(initialId);
+  const setSelectedId = (id: number | undefined) => {
+    setSelectedIdState(id);
+    onChange?.(id);
+  };
   const [query, setQuery] = useState("");
   const [isNew, setIsNew] = useState(false);
   const selected = customers.find((c) => c.id === selectedId);

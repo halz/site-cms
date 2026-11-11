@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { yen } from "@/lib/domain/report";
 
-export type PickerMenu = { id: number; name: string; category: string; price: number; durationMin: number; description: string | null };
+export type PickerMenu = { id: number; name: string; category: string; price: number; durationMin: number; description: string | null; isSubscription?: boolean; note?: string };
 
 /** メニューを選ぶ(複数可)。下に合計と「日時を選ぶ」を固定表示 */
 export function MenuPicker({ groups, initial }: { groups: { label: string; menus: PickerMenu[] }[]; initial: number[] }) {
@@ -38,6 +38,12 @@ export function MenuPicker({ groups, initial }: { groups: { label: string; menus
                           <span className="shrink-0 text-[15px] tabular-nums">{yen(m.price)}</span>
                         </span>
                         <span className="mt-0.5 block text-[12px] text-subtle">目安 {m.durationMin}分</span>
+                        {m.isSubscription && (
+                          <span className="mt-1 flex flex-wrap items-center gap-1.5 text-[12px]">
+                            <span className="rounded border border-[var(--tag-purple-border)] bg-[var(--tag-purple-bg)] px-1.5 text-[11px] text-[var(--tag-purple-text)]">サブスク</span>
+                            {m.note && <span className="text-soft">{m.note}</span>}
+                          </span>
+                        )}
                         {m.description && <span className="mt-1 block text-[13px] leading-relaxed text-soft">{m.description}</span>}
                       </span>
                     </label>
