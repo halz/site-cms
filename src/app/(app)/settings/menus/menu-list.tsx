@@ -121,7 +121,10 @@ export function MenuList({
     return optimistic.map((id, k) => ({ ...byId.get(id)!, sortOrder: k })).filter((m) => m.id != null);
   }, [menus, optimistic, pending]);
 
-  const visible = sortMenus(filterMenus(ordered, view.filter), view.sort);
+  // 開いている行は絞り込みに外れても出す(「サブスク版を作る」で作った停止中のメニューなど)
+  const filtered = filterMenus(ordered, view.filter);
+  const opened = typeof openId === "number" && !filtered.some((m) => m.id === openId) ? ordered.filter((m) => m.id === openId) : [];
+  const visible = sortMenus([...filtered, ...opened], view.sort);
   const groups = groupByCategory(visible);
   const canReorder = view.sort === "manual" && !isNarrowed(view.filter);
   const activeCount = menus.filter((m) => m.active).length;
@@ -350,6 +353,8 @@ export function MenuList({
                       {handle}
                       <span className="flex min-w-0 items-center gap-2">
                         <span className="truncate font-medium">{m.name}</span>
+                        {m.isSubscription && <SubChip />}
+                        {m.discountExempt && <span className="shrink-0 rounded border border-border px-1.5 text-[10px] text-subtle">割引対象外</span>}
                         {!m.active && <span className="shrink-0 rounded border border-border px-1.5 text-[10px] text-subtle">停止中</span>}
                       </span>
                       <span className="flex min-w-0 items-center gap-1.5 text-soft">
@@ -374,6 +379,7 @@ export function MenuList({
                       <span className="min-w-0">
                         <span className="flex items-center gap-1.5">
                           <span className="truncate text-[14px] font-medium">{m.name}</span>
+                          {m.isSubscription && <SubChip />}
                           {!m.active && <span className="shrink-0 rounded border border-border px-1 text-[10px] text-subtle">停止中</span>}
                         </span>
                         <span className="flex text-[11px] text-subtle">
@@ -395,6 +401,7 @@ export function MenuList({
                         menu={m}
                         onSaved={() => setOpenId(null)}
                         onCancel={() => setOpenId(null)}
+                        onSubscriptionCreated={(id) => setOpenId(id)}
                         extraActions={
                           canReorder && (
                             <span className="flex items-center gap-1 text-[12px] text-subtle">
@@ -421,4 +428,8 @@ export function MenuList({
       </div>
     </div>
   );
+}
+
+function SubChip() {
+  return <span className="shrink-0 rounded border border-[var(--tag-purple-border)] bg-[var(--tag-purple-bg)] px-1.5 text-[10px] text-[var(--tag-purple-text)]">サブスク</span>;
 }

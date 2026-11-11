@@ -62,7 +62,39 @@ export const menus = sqliteTable("menus", {
   description: text("description"), // Web 予約での説明
   active: integer("active", { mode: "boolean" }).notNull().default(true),
   sortOrder: integer("sort_order").notNull().default(0),
+  // 会計で合計に対する割引(% / 円)の対象金額に含めない
+  discountExempt: integer("discount_exempt", { mode: "boolean" }).notNull().default(false),
+  // サブスクメニュー: 加入中のお客様だけが 0 円で予約できる(price は月額)。登録・解除は外部の決済ページ
+  isSubscription: integer("is_subscription", { mode: "boolean" }).notNull().default(false),
+  subscribeUrl: text("subscribe_url"),
+  cancelUrl: text("cancel_url"),
 });
+
+// サブスクの加入(1 人が複数のプランに入れる)。開始日から 30 日ごとに 1 回使える
+// active = 加入中(30 日ごとに自動で補充) / suspended = 支払い未確認で停止 / cancelled = 解約(解約日を含む期間の最後まで使える)
+export const SUBSCRIPTION_STATUSES = ["active", "suspended", "cancelled"] as const;
+export type SubscriptionStatus = (typeof SUBSCRIPTION_STATUSES)[number];
+
+export const customerSubscriptions = sqliteTable(
+  "customer_subscriptions",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    customerId: integer("customer_id")
+      .notNull()
+      .references(() => customers.id, { onDelete: "cascade" }),
+    menuId: integer("menu_id")
+      .notNull()
+      .references(() => menus.id),
+    startDate: text("start_date").notNull(), // YYYY-MM-DD(支払い開始日)
+    status: text("status", { enum: SUBSCRIPTION_STATUSES }).notNull().default("active"),
+    suspendedOn: text("suspended_on"), // 停止した日
+    cancelledOn: text("cancelled_on"), // 解約した日
+    cancelledBy: text("cancelled_by", { enum: ["customer", "staff"] }),
+    note: text("note"),
+    createdAt: createdAt(),
+  },
+  (t) => [index("customer_subscriptions_customer_idx").on(t.customerId)],
+);
 
 // requested = Web 予約のリクエスト(承認待ち。枠は押さえる) / proposed = サロンから別の日時を提案中(提案した枠を押さえる) / declined = お断り
 // checked_in = 来店済み(チェックイン機能で受付済み。施術開始前)
@@ -274,6 +306,7 @@ export const saleItems = sqliteTable("sale_items", {
   amount: integer("amount").notNull(), // 割引はマイナス
   menuId: integer("menu_id").references(() => menus.id), // 施術行の元メニュー
   promotionId: integer("promotion_id").references(() => promotions.id), // セット割の割引行
+  discountExempt: integer("discount_exempt", { mode: "boolean" }).notNull().default(false), // 割引の対象金額に含めない
 });
 
 // セット価格のプロモーション (mix & match)
@@ -428,6 +461,7 @@ export const inventoryItems = sqliteTable(
     contentUnit: text("content_unit"), // 内容量の単位(例: g)
     cost: integer("cost").notNull().default(0), // 仕入単価(1単位あたり・円)
     price: integer("price"), // 販売価格(店販品)
+    discountExempt: integer("discount_exempt", { mode: "boolean" }).notNull().default(false), // 会計の割引の対象金額に含めない
     reorderPoint: real("reorder_point").notNull().default(0), // これ以下で発注
     stock: real("stock").notNull().default(0), // 現在庫(stock_movements の合計)
     active: integer("active", { mode: "boolean" }).notNull().default(true),
@@ -538,6 +572,12 @@ export const customersRelations = relations(customers, ({ many }) => ({
   reservations: many(reservations),
   kartes: many(kartes),
   sales: many(sales),
+  subscriptions: many(customerSubscriptions),
+}));
+
+export const customerSubscriptionsRelations = relations(customerSubscriptions, ({ one }) => ({
+  customer: one(customers, { fields: [customerSubscriptions.customerId], references: [customers.id] }),
+  menu: one(menus, { fields: [customerSubscriptions.menuId], references: [menus.id] }),
 }));
 
 export const reservationsRelations = relations(reservations, ({ one, many }) => ({

@@ -5,7 +5,8 @@ import { listCustomersForPicker } from "@/lib/data/customers";
 import { getPromoRules } from "@/lib/data/promotions";
 import { getAllMenus } from "@/lib/data/menus";
 import { getReservation } from "@/lib/data/reservations";
-import { minToHm } from "@/lib/domain/time";
+import { jstDate, minToHm } from "@/lib/domain/time";
+import { subscriberMenuMap } from "@/lib/data/subscriptions";
 import { listStaff } from "@/lib/data/staff";
 import { getSettings } from "@/lib/settings";
 import { ReservationForm } from "../../reservation-form";
@@ -16,16 +17,18 @@ export default async function EditReservationPage({ params }: PageProps<"/reserv
   const { id } = await params;
   const r = await getReservation(Number(id));
   if (!r) notFound();
-  const [customers, allMenus, s, rules, staffList] = await Promise.all([
+  const [customers, allMenus, s, rules, staffList, subscribers] = await Promise.all([
     listCustomersForPicker(),
     getAllMenus(),
     getSettings(),
     getPromoRules(),
     listStaff(),
+    subscriberMenuMap(jstDate()),
   ]);
-  // 休止中のメニューでも、この予約で選択済みのものは表示する
+  // 休止中のメニューでも、この予約で選択済みのものは表示する。サブスクメニューは加入中のお客様だけ(0 円)
   const selectedIds = new Set(r.menus.map((m) => m.menuId));
-  const menus = allMenus.filter((m) => m.active || selectedIds.has(m.id));
+  const menus = allMenus.filter((m) => !m.isSubscription && (m.active || selectedIds.has(m.id)));
+  const subscriptionMenus = allMenus.filter((m) => m.isSubscription && (m.active || selectedIds.has(m.id))).map((m) => ({ ...m, price: 0 }));
 
   return (
     <div className="mx-auto max-w-3xl">
@@ -33,6 +36,8 @@ export default async function EditReservationPage({ params }: PageProps<"/reserv
       <ReservationForm
         customers={customers}
         menus={menus}
+        subscriptionMenus={subscriptionMenus}
+        subscribers={subscribers}
         slotStepMin={s.slotStepMin}
         rules={rules}
         initial={{

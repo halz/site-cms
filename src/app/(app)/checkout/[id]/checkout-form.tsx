@@ -13,9 +13,9 @@ import { MENU_CATEGORIES, MENU_CATEGORY_LABELS, tagStyle } from "@/lib/labels";
 import { PAYMENT_LABELS, yen } from "@/lib/domain/report";
 import { checkout, type CheckoutState, updateSale } from "../actions";
 
-type Item = { key: number; kind: SaleItemKind; name: string; amount: number; menuId?: number | null; mode?: DiscountMode; rate?: number };
-export type CheckoutMenu = { id: number; name: string; category: string; price: number };
-export type CheckoutProduct = { id: number; name: string; price: number | null; barcode: string | null; sku: string | null; stock: number; unit: string; categoryName: string | null };
+type Item = { key: number; kind: SaleItemKind; name: string; amount: number; menuId?: number | null; mode?: DiscountMode; rate?: number; productId?: number | null; exempt?: boolean };
+export type CheckoutMenu = { id: number; name: string; category: string; price: number; discountExempt?: boolean; isSubscription?: boolean };
+export type CheckoutProduct = { id: number; name: string; price: number | null; barcode: string | null; sku: string | null; stock: number; unit: string; categoryName: string | null; discountExempt?: boolean };
 
 const KIND_LABELS: Record<SaleItemKind, string> = { service: "施術", product: "物販", discount: "割引" };
 
@@ -67,7 +67,8 @@ export function CheckoutForm({
   const menuById = new Map(menus.map((m) => [m.id, m]));
   const menuOptions: SearchOption[] = MENU_CATEGORIES.flatMap((c) =>
     menus
-      .filter((m) => ((MENU_CATEGORIES as readonly string[]).includes(m.category) ? m.category === c : c === "other"))
+      // サブスクメニューは予約から来た行だけ(ここからは追加しない)
+      .filter((m) => !m.isSubscription && ((MENU_CATEGORIES as readonly string[]).includes(m.category) ? m.category === c : c === "other"))
       .map((m) => ({ id: m.id, label: m.name, group: MENU_CATEGORY_LABELS[c], right: yen(m.price), keywords: MENU_CATEGORY_LABELS[c] })),
   );
   const productById = new Map(products.map((p) => [p.id, p]));
@@ -92,7 +93,7 @@ export function CheckoutForm({
   const resolved = resolveDiscounts(items, setSaving);
   const discountOf = (i: Item) => {
     if (i.kind !== "discount") return 0;
-    if (i.mode === "percent") return Math.floor((Math.max(0, resolved.subtotal) * (Number(i.rate) || 0)) / 100);
+    if (i.mode === "percent") return Math.floor((resolved.base * (Number(i.rate) || 0)) / 100);
     return Math.abs(i.amount);
   };
   const total = resolved.subtotal - items.reduce((a, i) => a + discountOf(i), 0);
@@ -104,14 +105,14 @@ export function CheckoutForm({
   const add = (kind: SaleItemKind) => push(kind === "discount" ? { kind, name: "割引", amount: 0, mode: "yen", rate: 10 } : { kind, name: "", amount: 0 });
   const addMenu = (id: number) => {
     const m = menuById.get(id);
-    if (m) push({ kind: "service", name: m.name, amount: m.price, menuId: m.id });
+    if (m) push({ kind: "service", name: m.name, amount: m.isSubscription ? 0 : m.price, menuId: m.id, exempt: Boolean(m.discountExempt) });
   };
   const addProduct = (id: number) => {
     const p = productById.get(id);
     if (!p) return;
     // 価格未設定の品目は 0 円で入れて、金額欄にカーソルを置く
     if (p.price == null) setFocusKey(nextKey);
-    push({ kind: "product", name: p.name, amount: p.price ?? 0 });
+    push({ kind: "product", name: p.name, amount: p.price ?? 0, productId: p.id, exempt: Boolean(p.discountExempt) });
   };
   const update = (key: number, patch: Partial<Item>) => setItems((list) => list.map((i) => (i.key === key ? { ...i, ...patch } : i)));
 
@@ -121,12 +122,12 @@ export function CheckoutForm({
         type="hidden"
         name="items"
         value={JSON.stringify(
-          items.map(({ kind, name, amount, menuId, mode, rate }) => ({
+          items.map(({ kind, name, amount, menuId, mode, rate, productId, exempt }) => ({
             kind,
             name,
             amount,
             menuId: menuId ?? null,
-            ...(kind === "discount" ? { mode: mode ?? "yen", rate: Number(rate) || 0 } : {}),
+            ...(kind === "discount" ? { mode: mode ?? "yen", rate: Number(rate) || 0 } : { exempt: Boolean(exempt), ...(kind === "product" && productId ? { productId } : {}) }),
           })),
         )}
       />
@@ -139,11 +140,21 @@ export function CheckoutForm({
             <span className="chip w-12 shrink-0 justify-center border" style={tagStyle(i.kind === "discount" ? "green" : i.kind === "product" ? "orange" : "neutral")}>
               {KIND_LABELS[i.kind]}
             </span>
+            {i.kind === "service" && i.menuId != null && menus.some((m) => m.id === i.menuId && m.isSubscription) && (
+              <span className="chip shrink-0 border border-[var(--tag-purple-border)] bg-[var(--tag-purple-bg)] text-[11px] text-[var(--tag-purple-text)]" title="サブスクの 1 回分（0 円）">
+                サブスク
+              </span>
+            )}
+            {i.exempt && (
+              <span className="chip shrink-0 border text-[11px] text-subtle" title="合計に対する割引（% / 円）の対象金額に含めません">
+                割引対象外
+              </span>
+            )}
             <input
               className="field min-w-0 flex-1 py-2"
               value={i.name}
               placeholder={i.kind === "product" ? "商品名" : i.kind === "discount" ? "割引名（例: 学割）" : "品目"}
-              onChange={(e) => update(i.key, { name: e.target.value, ...(i.kind === "service" ? { menuId: null } : {}) })}
+              onChange={(e) => update(i.key, { name: e.target.value, ...(i.kind === "service" ? { menuId: null, exempt: false } : i.kind === "product" ? { productId: null, exempt: false } : {}) })}
               aria-label="品目名"
             />
             {i.kind === "service" && (
@@ -152,7 +163,7 @@ export function CheckoutForm({
                 value={i.menuId ?? ""}
                 onChange={(e) => {
                   const m = menuById.get(Number(e.target.value));
-                  update(i.key, m ? { name: m.name, amount: m.price, menuId: m.id } : { menuId: null });
+                  update(i.key, m ? { name: m.name, amount: m.isSubscription ? 0 : m.price, menuId: m.id, exempt: Boolean(m.discountExempt) } : { menuId: null, exempt: false });
                 }}
                 aria-label="メニューから選ぶ"
               >
@@ -196,7 +207,7 @@ export function CheckoutForm({
                 type="number"
                 inputMode="numeric"
                 value={i.amount || ""}
-                placeholder={i.kind === "discount" ? "割引額" : ""}
+                placeholder={i.kind === "discount" ? "割引額" : "0"}
                 onChange={(e) => update(i.key, { amount: Math.abs(Number(e.target.value) || 0) })}
                 autoFocus={i.key === focusKey}
                 aria-label={i.kind === "discount" ? "割引額" : "金額"}
@@ -254,7 +265,7 @@ export function CheckoutForm({
             割引
           </button>
         </div>
-        <p className="text-[11px] text-subtle">割引の % は、施術と物販の合計からセット割を引いた金額に対してかかります（1 円未満は切り捨て）。</p>
+        <p className="text-[11px] text-subtle">割引の % は、施術と物販の合計（「割引対象外」の品目を除く）からセット割を引いた金額に対してかかります（1 円未満は切り捨て）。</p>
       </section>
 
       <section className="card">

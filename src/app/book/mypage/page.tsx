@@ -16,6 +16,8 @@ import { logoutMember } from "../actions";
 import { CancelButton, ProposalButtons } from "./cancel-button";
 import { LiffPing } from "./liff-ping";
 import { ReservationPhotos } from "./photos";
+import { MySubscriptions } from "./subscriptions";
+import { subscriptionsWithState } from "@/lib/data/subscriptions";
 
 export const metadata: Metadata = { title: "マイページ" };
 
@@ -36,7 +38,8 @@ export default async function MyPage({ searchParams }: PageProps<"/book/mypage">
   const sp = await searchParams;
   const member = await getMember();
   if (!member) redirect("/book/login?next=/book/mypage");
-  const [list, b] = await Promise.all([
+  const today = jstDate();
+  const [list, b, subs] = await Promise.all([
     db.query.reservations.findMany({
       where: and(eq(reservations.customerId, member.id)),
       orderBy: [desc(reservations.date), desc(reservations.startMin)],
@@ -44,8 +47,23 @@ export default async function MyPage({ searchParams }: PageProps<"/book/mypage">
       limit: 40,
     }),
     getBookingSettings(),
+    subscriptionsWithState(member.id, today),
   ]);
-  const today = jstDate();
+  // 解約・停止して利用期間が終わったものは出さない
+  const mySubs = subs
+    .filter((s) => s.status === "active" || (s.validUntil ?? "") >= today)
+    .map((s) => ({
+      id: s.id,
+      menuName: s.menu.name,
+      price: s.menu.price,
+      startDate: s.startDate,
+      status: s.status,
+      state: s.state,
+      cycle: s.cycle ? { from: s.cycle.from, to: s.cycle.to } : null,
+      useDate: s.use?.date ?? null,
+      nextRefill: s.nextRefill,
+      validUntil: s.validUntil,
+    }));
   const nowMin = jstMinutes();
   const upcoming = list.filter((r) => r.date >= today && (r.status === "requested" || r.status === "proposed" || r.status === "booked" || r.status === "checked_in")).reverse();
   const history = list.filter((r) => !upcoming.includes(r));
@@ -99,6 +117,8 @@ export default async function MyPage({ searchParams }: PageProps<"/book/mypage">
           <p className="text-[13px] leading-relaxed whitespace-pre-line">{b.pendingNote}</p>
         </section>
       )}
+
+      {mySubs.length > 0 && <MySubscriptions subs={mySubs} notice={b.subscriptionCancelNotice} today={today} />}
 
       <section>
         <div className="mb-2 flex items-center justify-between">

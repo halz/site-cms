@@ -7,6 +7,7 @@ import { yen } from "@/lib/domain/report";
 import { addDays, diffDays, formatDateJa, isValidDate, jstDate, minToHm, monthOf, monthRange, shiftMonth, weekday, weekdayJa } from "@/lib/domain/time";
 import { needsPhoneConfirm } from "@/lib/domain/booking";
 import { getBookingSettings, getSettings } from "@/lib/settings";
+import { getMember } from "@/lib/member";
 import { CalendarGridIcon, WeekStripIcon } from "@/components/icons";
 import { DayCell, type DayInfo, Legend } from "./day-cell";
 
@@ -17,7 +18,9 @@ const WEEKDAYS = ["日", "月", "火", "水", "木", "金", "土"];
 
 export default async function SlotPage({ searchParams }: PageProps<"/book/slot">) {
   const sp = await searchParams;
-  const [b, menus, shop] = await Promise.all([getBookingSettings(), menusFromParam(sp.m), getSettings()]);
+  // ログイン中なら、加入しているサブスクメニューも通す(0 円)
+  const member = await getMember();
+  const [b, menus, shop] = await Promise.all([getBookingSettings(), menusFromParam(sp.m, member?.id), getSettings()]);
   if (!b.enabled || !menus.length) redirect("/book");
   const m = menus.map((x) => x.id).join(",");
   const view = sp.view === "week" ? "week" : "month";

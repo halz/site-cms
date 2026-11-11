@@ -8,7 +8,7 @@ import { ItemFields, type ItemDefaults, type Option } from "./item-fields";
 
 export type CreatedItem = { id: number; name: string; unit: string; cost: number; barcode: string | null };
 
-const KEYS = ["name", "kind", "categoryId", "supplierId", "barcode", "sku", "unit", "contentAmount", "contentUnit", "cost", "price", "reorderPoint", "notes"] as const;
+const KEYS = ["name", "kind", "categoryId", "supplierId", "barcode", "sku", "unit", "contentAmount", "contentUnit", "cost", "price", "reorderPoint", "notes", "discountExempt"] as const;
 
 /** 棚卸し・仕入伝票の途中で、未登録の品目をその場で作るダイアログ */
 export function QuickItemDialog({

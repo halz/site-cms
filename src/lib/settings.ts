@@ -128,6 +128,7 @@ export type BookingSettings = {
   requestNotice: boolean;
   liffId: string | null; // LINE 内で予約ページを開く LIFF アプリの ID(LINE ログインチャネルに作る)
   questions: Question[]; // 予約フォームの事前アンケート(カウンセリングシート)
+  subscriptionCancelNotice: string; // マイページでサブスクをキャンセルするときに出す文言
 };
 
 export const DEFAULT_BOOKING: BookingSettings = {
@@ -152,6 +153,8 @@ export const DEFAULT_BOOKING: BookingSettings = {
   requestNotice: false,
   liffId: null,
   questions: DEFAULT_QUESTIONS,
+  subscriptionCancelNotice:
+    "サブスクのキャンセルによる払い戻しはありません。お支払い日から30日間は引き続きご利用いただけます。返金はございませんのでご了承ください。",
 };
 
 const BOOKING_KEY = "booking";
