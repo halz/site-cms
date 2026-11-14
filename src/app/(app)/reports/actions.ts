@@ -5,8 +5,8 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { db } from "@/db/client";
 import { CASH_ENTRY_KINDS, cashEntries, PAYMENT_METHODS } from "@/db/schema";
-import { requireAuth } from "@/lib/auth";
-import { logAudit } from "@/lib/data/audit";
+import { auditActor, requireAuth } from "@/lib/auth";
+import { audit, logAudit } from "@/lib/data/audit";
 import { closeDay } from "@/lib/data/reports";
 import { isValidDate } from "@/lib/domain/time";
 
@@ -14,6 +14,7 @@ export async function closeDayAction(date: string) {
   await requireAuth();
   if (!isValidDate(date)) return;
   await closeDay(date);
+  await audit("report.close", { targetType: "report", details: { date } });
   revalidatePath("/", "layout");
 }
 
@@ -34,7 +35,7 @@ export async function addCashEntry(_: CashEntryState, fd: FormData): Promise<Cas
   const p = CashEntryInput.safeParse(Object.fromEntries(fd.entries()));
   if (!p.success) return { error: p.error.issues[0].message };
   const [row] = await db.insert(cashEntries).values(p.data).returning();
-  await logAudit({ actor: "owner", action: "cash.add", targetType: "cash", targetId: row.id, details: { entry: p.data } });
+  await logAudit({ actor: await auditActor(), action: "cash.add", targetType: "cash", targetId: row.id, details: { entry: p.data } });
   revalidatePath("/reports");
   return { savedAt: Date.now() };
 }
@@ -44,6 +45,6 @@ export async function deleteCashEntry(id: number) {
   const row = await db.query.cashEntries.findFirst({ where: eq(cashEntries.id, id) });
   if (!row) return;
   await db.delete(cashEntries).where(eq(cashEntries.id, id));
-  await logAudit({ actor: "owner", action: "cash.delete", targetType: "cash", targetId: id, details: { entry: row } });
+  await logAudit({ actor: await auditActor(), action: "cash.delete", targetType: "cash", targetId: id, details: { entry: row } });
   revalidatePath("/reports");
 }

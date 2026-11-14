@@ -1,4 +1,5 @@
 import { connection } from "next/server";
+import { audit } from "@/lib/data/audit";
 import { getPurchaseLines, listItems, listSuppliers } from "@/lib/data/inventory";
 import { ITEM_TEMPLATE_HEADER, SUPPLIER_TEMPLATE_HEADER, toCsv } from "@/lib/domain/csv-import";
 import { ITEM_KIND_LABELS, qty, stockValue } from "@/lib/domain/inventory";
@@ -84,6 +85,7 @@ export async function GET(request: Request) {
       return new Response("type が不正です", { status: 400 });
   }
 
+  await audit("export.inventory", { targetType: "export", details: { type, rows: rows.length - 1, ...(type === "purchases" ? { from: sp.get("from"), to: sp.get("to") } : {}) } });
   return new Response(toCsv(rows), {
     headers: {
       "Content-Type": "text/csv; charset=utf-8",

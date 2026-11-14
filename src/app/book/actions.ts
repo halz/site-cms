@@ -6,7 +6,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { db } from "@/db/client";
 import { customerSubscriptions, customers, reservationMenus, reservationPhotos, reservations } from "@/db/schema";
-import { logAudit } from "@/lib/data/audit";
+import { audit, logAudit } from "@/lib/data/audit";
 import { bookingRules, getBlocks, getScheduledVisits } from "@/lib/data/booking";
 import { bookableMenusFor } from "@/lib/data/book-public";
 import { checkSubscriptionBooking } from "@/lib/data/subscriptions";
@@ -15,6 +15,7 @@ import { discardPendingReminder } from "@/lib/data/messages";
 import { deleteReservationPhoto, saveReservationPhoto } from "@/lib/data/reservation-photos";
 import { availableStarts, canCancel, needsPhoneConfirm } from "@/lib/domain/booking";
 import { parseAnswers } from "@/lib/domain/booking-form";
+import { diffFields } from "@/lib/domain/audit";
 import { MAX_PHOTOS_AT_BOOKING } from "@/lib/domain/reservation-photo";
 import { stepsOf } from "@/lib/domain/steps";
 import { isValidDate, jstDate, jstMinutes } from "@/lib/domain/time";
@@ -128,6 +129,12 @@ export async function submitBooking(_: BookState, fd: FormData): Promise<BookSta
     { behavior: "immediate" },
   );
   if (!id) return { slotTaken: true, error: "申し訳ありません。この時間はちょうど埋まってしまいました。別の時間をお選びください" };
+  await audit("booking.request", {
+    actor: `customer:${member.id}`,
+    targetType: "reservation",
+    targetId: id,
+    details: { date, start: startMin, menus: steps.map((m) => m.name), photos: fd.getAll("photos").filter((f) => f instanceof File && f.size > 0).length },
+  });
 
   // 参考画像(保存に失敗しても予約は成立。マイページから送り直せる)
   const photos = fd.getAll("photos").filter((f): f is File => f instanceof File && f.size > 0).slice(0, MAX_PHOTOS_AT_BOOKING);
@@ -158,6 +165,7 @@ export async function addMyReservationPhoto(reservationId: number, _: PhotoState
     const res = await saveReservationPhoto(reservationId, member.id, f);
     if (!res.ok) return { error: res.error };
   }
+  await audit("booking.photo_add", { actor: `customer:${member.id}`, targetType: "reservation", targetId: reservationId, details: { count: files.length } });
   revalidatePath("/book/mypage");
   revalidatePath(`/reservations/${reservationId}`);
   return null;
@@ -169,6 +177,7 @@ export async function removeMyReservationPhoto(photoId: number) {
   const photo = await db.query.reservationPhotos.findFirst({ where: and(eq(reservationPhotos.id, photoId), eq(reservationPhotos.customerId, member.id)) });
   if (!photo) return;
   await deleteReservationPhoto(photoId);
+  await audit("booking.photo_remove", { actor: `customer:${member.id}`, targetType: "reservation", targetId: photo.reservationId, details: { photoId } });
   revalidatePath("/book/mypage");
   revalidatePath(`/reservations/${photo.reservationId}`);
 }
@@ -185,6 +194,7 @@ export async function cancelMyReservation(id: number) {
     .update(reservations)
     .set({ status: "cancelled", statusNote: "お客様が Web でキャンセル" })
     .where(and(eq(reservations.id, id), inArray(reservations.status, ["requested", "proposed", "booked"])));
+  await audit("booking.cancel", { actor: `customer:${member.id}`, targetType: "reservation", targetId: id, details: { from: r.status, date: r.date, start: r.startMin } });
   await discardPendingReminder(id);
   revalidatePath("/", "layout");
 }
@@ -227,6 +237,7 @@ export async function answerProposal(id: number, accept: boolean) {
     .set(accept ? { status: "booked", statusNote: null } : { status: "cancelled", statusNote: "お客様が提案を辞退" })
     .where(and(eq(reservations.id, id), eq(reservations.customerId, member.id), eq(reservations.status, "proposed")))
     .returning({ id: reservations.id });
+  if (updated.length) await audit(accept ? "booking.proposal_accept" : "booking.proposal_decline", { actor: `customer:${member.id}`, targetType: "reservation", targetId: id });
   if (updated.length && accept) await notifyBookingResult(id, "confirmed");
   revalidatePath("/", "layout");
 }
@@ -249,11 +260,19 @@ export async function updateMyProfile(_: ProfileState, fd: FormData): Promise<Pr
       allowContact: fd.get("allowContact") === "on",
     })
     .where(eq(customers.id, member.id));
+  await audit("booking.profile", {
+    actor: `customer:${member.id}`,
+    targetType: "customer",
+    targetId: member.id,
+    details: { changes: diffFields({ name: member.name, kana: member.kana, phone: member.phone, birthday: member.birthday, allowContact: member.allowContact }, { name: p.name, kana: p.kana || null, phone: p.phone, birthday: p.birthday, allowContact: fd.get("allowContact") === "on" }) },
+  });
   revalidatePath("/book", "layout");
   return { ok: true };
 }
 
 export async function logoutMember() {
+  const member = await getMember();
+  if (member) await audit("member.logout", { actor: `customer:${member.id}`, targetType: "customer", targetId: member.id });
   await clearMemberCookie();
   redirect("/book");
 }

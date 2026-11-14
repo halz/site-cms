@@ -73,6 +73,7 @@ export const NAV: NavGroup[] = [
       { href: "/settings/line", label: "LINE 連携", Icon: ChatIcon },
       { href: "/settings/checkin", label: "チェックイン", Icon: ScanIcon },
       { href: "/settings/permissions", label: "権限", Icon: ShieldIcon, feature: "god" },
+      { href: "/audit", label: "監査ログ", Icon: ClipboardIcon, feature: "god" },
     ],
   },
 ];

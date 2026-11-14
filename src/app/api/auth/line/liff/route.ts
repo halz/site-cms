@@ -1,3 +1,4 @@
+import { audit } from "@/lib/data/audit";
 import { NextResponse, type NextRequest } from "next/server";
 import { upsertLineCustomer, verifyIdToken } from "@/lib/line-login";
 import { setMemberCookie } from "@/lib/member";
@@ -19,5 +20,6 @@ export async function POST(request: NextRequest) {
   if (!identity) return NextResponse.json({ error: "invalid_token" }, { status: 401 });
   const customerId = await upsertLineCustomer(identity);
   await setMemberCookie(customerId);
+  await audit("member.login", { actor: `customer:${customerId}`, targetType: "customer", targetId: customerId, details: { via: "LINE 内(LIFF)" }, withRequest: true });
   return NextResponse.json({ ok: true });
 }

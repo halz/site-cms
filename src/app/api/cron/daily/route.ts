@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { audit } from "@/lib/data/audit";
 import { generateMessageTasks } from "@/lib/data/messages";
 import { closeDay, getUnclosedDays } from "@/lib/data/reports";
 import { addDays, jstDate } from "@/lib/domain/time";
@@ -19,6 +20,7 @@ export async function GET(request: Request) {
   const toClose = [...new Set([...(await getUnclosedDays(today)), yesterday])];
   for (const d of toClose) await closeDay(d);
   const created = await generateMessageTasks(today);
+  await audit("system.daily", { actor: "system", targetType: "system", details: { today, closedDays: toClose, createdMessageTasks: created } });
 
   return NextResponse.json({ today, closedDays: toClose, createdMessageTasks: created });
 }

@@ -6,6 +6,7 @@ import { redirect } from "next/navigation";
 import { db } from "@/db/client";
 import { inventoryItems, stocktakeCounts, stocktakes } from "@/db/schema";
 import { requireAuth } from "@/lib/auth";
+import { audit } from "@/lib/data/audit";
 import { moveStock } from "@/lib/data/inventory";
 import { jstDate } from "@/lib/domain/time";
 
@@ -21,6 +22,7 @@ export async function startStocktake() {
   await requireAuth();
   const open = await db.query.stocktakes.findFirst({ where: eq(stocktakes.status, "open") });
   const id = open?.id ?? (await db.insert(stocktakes).values({ date: jstDate() }).returning({ id: stocktakes.id }))[0].id;
+  if (!open) await audit("stocktake.start", { targetType: "stocktake", targetId: id, details: { date: jstDate() } });
   revalidate();
   redirect(`/stocktake/${id}`);
 }
@@ -40,7 +42,7 @@ export async function recordCount(
   await requireAuth();
   if (!Number.isFinite(value) || value < 0) return { error: "0以上の数を入力してください" };
   if (!(await assertOpen(stocktakeId))) return { error: "この棚卸しは確定済みです" };
-  const item = await db.query.inventoryItems.findFirst({ where: eq(inventoryItems.id, itemId), columns: { stock: true } });
+  const item = await db.query.inventoryItems.findFirst({ where: eq(inventoryItems.id, itemId), columns: { stock: true, name: true } });
   if (!item) return { error: "品目が見つかりません" };
   const prev = await db.query.stocktakeCounts.findFirst({
     where: and(eq(stocktakeCounts.stocktakeId, stocktakeId), eq(stocktakeCounts.itemId, itemId)),
@@ -54,6 +56,7 @@ export async function recordCount(
       target: [stocktakeCounts.stocktakeId, stocktakeCounts.itemId],
       set: { counted, expected: item.stock, updatedAt },
     });
+  await audit("stocktake.count", { targetType: "stocktake", targetId: stocktakeId, details: { itemId, name: item.name, mode, value, before: prev?.counted ?? null, counted, expected: item.stock } });
   revalidatePath(`/stocktake/${stocktakeId}`);
   return { counted, expected: item.stock };
 }
@@ -64,6 +67,7 @@ export async function removeCount(stocktakeId: number, itemId: number) {
   await db
     .delete(stocktakeCounts)
     .where(and(eq(stocktakeCounts.stocktakeId, stocktakeId), eq(stocktakeCounts.itemId, itemId)));
+  await audit("stocktake.remove", { targetType: "stocktake", targetId: stocktakeId, details: { itemId } });
   revalidatePath(`/stocktake/${stocktakeId}`);
 }
 
@@ -72,6 +76,7 @@ export async function closeStocktake(id: number, zeroUncounted: boolean): Promis
   await requireAuth();
   if (!(await assertOpen(id))) return { error: "この棚卸しは確定済みです" };
   const date = jstDate();
+  const summary = { counted: 0, zeroed: 0, diffs: [] as { itemId: number; before: number; after: number }[] };
   await db.transaction(async (tx) => {
     const st = await tx.query.stocktakes.findFirst({ where: eq(stocktakes.id, id), with: { counts: true } });
     if (!st) return;
@@ -83,6 +88,7 @@ export async function closeStocktake(id: number, zeroUncounted: boolean): Promis
         .where(eq(inventoryItems.active, true));
       const missing = items.filter((i) => !counted.has(i.id));
       const now = new Date().toISOString();
+      summary.zeroed = missing.length;
       for (const i of missing) {
         await tx.insert(stocktakeCounts).values({ stocktakeId: id, itemId: i.id, expected: 0, counted: 0, updatedAt: now });
         st.counts.push({ id: 0, stocktakeId: id, itemId: i.id, expected: 0, counted: 0, updatedAt: now });
@@ -97,9 +103,12 @@ export async function closeStocktake(id: number, zeroUncounted: boolean): Promis
         .set({ expected: item.stock })
         .where(and(eq(stocktakeCounts.stocktakeId, id), eq(stocktakeCounts.itemId, c.itemId)));
       await moveStock(tx, { itemId: c.itemId, quantity: c.counted - item.stock, kind: "stocktake", date, refId: id });
+      summary.counted++;
+      if (Math.abs(c.counted - item.stock) > 1e-9) summary.diffs.push({ itemId: c.itemId, before: item.stock, after: c.counted });
     }
     await tx.update(stocktakes).set({ status: "closed", date, closedAt: new Date().toISOString() }).where(eq(stocktakes.id, id));
   });
+  await audit("stocktake.close", { targetType: "stocktake", targetId: id, details: { date, items: summary.counted, zeroUncounted, zeroed: summary.zeroed, changed: summary.diffs.length, diffs: summary.diffs.slice(0, 200) } });
   revalidate(id);
 }
 
@@ -107,6 +116,7 @@ export async function deleteStocktake(id: number) {
   await requireAuth();
   if (!(await assertOpen(id))) return;
   await db.delete(stocktakes).where(eq(stocktakes.id, id));
+  await audit("stocktake.delete", { targetType: "stocktake", targetId: id });
   revalidate();
   redirect("/stocktake");
 }

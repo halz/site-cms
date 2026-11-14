@@ -7,14 +7,14 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { db } from "@/db/client";
 import { customers, kartes, LINE_MESSAGE_KINDS, type LineMessageKind, menus, messageTasks, RESERVATION_CHANNELS, reservationMenus, reservations, sales } from "@/db/schema";
-import { logAudit } from "@/lib/data/audit";
+import { audit, logAudit } from "@/lib/data/audit";
 import { getCheckin, linkCheckin } from "@/lib/data/checkins";
 import { saveConsent } from "@/lib/data/consents";
 import { parseMenuLines, recalcLines } from "@/lib/domain/checkin";
 import { lineSteps, moveBoundary, type ServiceStep, stepsDuration, stepsOf } from "@/lib/domain/steps";
 import { isSignatureDataUrl } from "@/lib/domain/consent";
 import { isInactiveStatus, normalizeColor } from "@/lib/labels";
-import { requireAuth } from "@/lib/auth";
+import { auditActor, requireAuth } from "@/lib/auth";
 import { discardPendingReminder } from "@/lib/data/messages";
 import { checkSubscriptionBooking } from "@/lib/data/subscriptions";
 import { bookingRules, getBlocks, getScheduledVisits, orderSteps } from "@/lib/data/booking";
@@ -93,6 +93,7 @@ async function upsertReservation(fd: FormData): Promise<{ id: number } | NonNull
     const subError = await checkSubscriptionBooking(input.customerId, selected.map((m) => m.id), input.date, input.id);
     if (subError) return { error: subError };
   }
+  const before = input.id ? await db.query.reservations.findFirst({ where: eq(reservations.id, input.id), with: { menus: { columns: { name: true } } } }) : null;
   const checkinRow = input.checkinId && !input.id ? await getCheckin(input.checkinId) : null;
   if (input.checkinId && !input.id && (!checkinRow || checkinRow.status !== "waiting")) return { error: "この受付待ちはすでに処理されています" };
   if (checkinRow && input.customerId && checkinRow.customerId !== input.customerId) return { error: "受付待ちのお客様と予約のお客様が一致しません" };
@@ -147,7 +148,7 @@ async function upsertReservation(fd: FormData): Promise<{ id: number } | NonNull
       reservationId = r.id;
       if (checkinRow) {
         await linkCheckin(checkinRow.id, r.id, tx);
-        await logAudit({ actor: "owner", action: "reservation.walk_in", targetType: "reservation", targetId: r.id, details: { checkinId: checkinRow.id } }, tx);
+        await logAudit({ actor: await auditActor(), action: "reservation.walk_in", targetType: "reservation", targetId: r.id, details: { checkinId: checkinRow.id } }, tx);
       }
     }
     if (selected.length)
@@ -169,6 +170,20 @@ async function upsertReservation(fd: FormData): Promise<{ id: number } | NonNull
 
   // 日時やメニューが変わったら古い文面のリマインドは作り直す
   if (input.id) await discardPendingReminder(id);
+  await audit(input.id ? "reservation.update" : "reservation.create", {
+    targetType: "reservation",
+    targetId: id,
+    details: {
+      date: input.date,
+      start: input.start,
+      durationMin: input.durationMin,
+      channel: input.channel,
+      menus: selected.map((m) => m.name),
+      ...(input.customerId ? { customerId: input.customerId } : { newCustomer: input.newName }),
+      ...(input.staffId ? { staffId: input.staffId } : {}),
+      ...(input.id && before ? { before: { date: before.date, start: minToHm(before.startMin), customerId: before.customerId, menus: before.menus.map((m) => m.name) } } : {}),
+    },
+  });
   return { id };
 }
 
@@ -194,7 +209,8 @@ export async function setReservationStatus(id: number, status: "booked" | "check
     .update(reservations)
     .set({ status, ...(status === "booked" ? { statusNote: null } : {}), ...(undoCheckin ? { checkedInAt: null, checkinMethod: null } : {}) })
     .where(eq(reservations.id, id));
-  if (undoCheckin) await logAudit({ actor: "owner", action: "checkin.undo", targetType: "reservation", targetId: id });
+  if (undoCheckin) await logAudit({ actor: await auditActor(), action: "checkin.undo", targetType: "reservation", targetId: id });
+  else await audit("reservation.status", { targetType: "reservation", targetId: id, details: { from: r.status, to: status } });
   if (status === "cancelled" || status === "no_show") await discardPendingReminder(id);
   // Web 予約を承認したら、LINE 連携済みのお客様に確定を知らせる
   if ((r.status === "requested" || r.status === "proposed") && status === "booked") await notifyBookingResult(id, "confirmed");
@@ -210,6 +226,7 @@ export async function declineRequest(id: number, fd: FormData) {
     .set({ status: "declined", statusNote: reason || null })
     .where(and(eq(reservations.id, id), inArray(reservations.status, ["requested", "proposed"])))
     .returning({ id: reservations.id });
+  if (updated.length) await audit("reservation.decline", { targetType: "reservation", targetId: id, details: { reason: reason || null } });
   if (updated.length) await notifyBookingResult(id, "declined");
   revalidatePath("/", "layout");
 }
@@ -258,6 +275,7 @@ export async function proposeReschedule(id: number, _: ProposeState, fd: FormDat
       proposedFrom: r.proposedFrom ?? { date: r.date, startMin: r.startMin, endMin: r.endMin },
     })
     .where(eq(reservations.id, id));
+  await audit("reservation.propose", { targetType: "reservation", targetId: id, details: { from: { date: r.date, start: minToHm(r.startMin) }, to: { date, start: minToHm(startMin) }, message: message || null } });
   await notifyBookingResult(id, "proposed", await mypageUrl());
   revalidatePath("/", "layout");
   return null;
@@ -284,6 +302,7 @@ export async function saveKarte(reservationId: number, _: FormState, fd: FormDat
     .insert(kartes)
     .values({ reservationId, customerId: r.customerId, ...values })
     .onConflictDoUpdate({ target: kartes.reservationId, set: values });
+  await audit("reservation.karte", { targetType: "reservation", targetId: reservationId, details: { customerId: r.customerId, ...values } });
   revalidatePath(`/reservations/${reservationId}`);
   revalidatePath(`/customers/${r.customerId}`);
   return { error: undefined };
@@ -303,6 +322,7 @@ export async function deleteReservation(id: number) {
     await tx.delete(reservationMenus).where(eq(reservationMenus.reservationId, id));
     await tx.delete(reservations).where(eq(reservations.id, id));
   });
+  if (r) await audit("reservation.delete", { targetType: "reservation", targetId: id, details: { date: r.date, start: minToHm(r.startMin), status: r.status, customerId: r.customerId } });
   revalidatePath("/", "layout");
   redirect(r ? `/reservations?date=${r.date}` : "/reservations");
 }
@@ -331,6 +351,7 @@ export async function markLineReplied(reservationId: number, _: LineReplyState, 
   const r = await lineReplyTarget(reservationId);
   if (!r) return { error: "予約が見つかりません" };
   await recordLineManual(r.customerId, parsed.data.text, { kind: parsed.data.kind as LineMessageKind, reservationId, draftId: parsed.data.draftId ?? null });
+  await audit("reservation.line_replied", { targetType: "reservation", targetId: reservationId, details: { kind: parsed.data.kind, text: parsed.data.text.slice(0, 500) } });
   revalidatePath("/", "layout");
   return { ok: "チャットで返信済みとして記録しました" };
 }
@@ -343,6 +364,7 @@ export async function pushLineReply(reservationId: number, _: LineReplyState, fd
   const r = await lineReplyTarget(reservationId);
   if (!r) return { error: "予約が見つかりません" };
   const res = await sendLineToCustomer(r.customerId, parsed.data.text, { kind: parsed.data.kind as LineMessageKind, reservationId });
+  await audit("reservation.line_push", { targetType: "reservation", targetId: reservationId, details: { kind: parsed.data.kind, ok: res.ok, ...(res.ok ? {} : { error: res.error }), text: parsed.data.text.slice(0, 500) } });
   revalidatePath("/", "layout");
   return res.ok ? { ok: "LINE で送信しました" } : { error: res.error };
 }
@@ -363,6 +385,7 @@ export async function signConsent(reservationId: number, typeId: string, _: Form
   if (!isSignatureDataUrl(signature)) return { error: "署名を書いてください" };
   const saved = await saveConsent({ reservationId, customerId: r.customerId, typeId: type.id, title: type.title, body: type.body, signedName, signature });
   if (!saved) return { error: "この予約のこの同意書はすでに保存されています" };
+  await audit("consent.sign", { targetType: "reservation", targetId: reservationId, details: { consentId: saved.id, title: type.title, signedName } });
   revalidatePath(`/reservations/${reservationId}`, "layout");
   revalidatePath(`/checkout/${reservationId}`);
   revalidatePath(`/customers/${r.customerId}`);
@@ -439,7 +462,7 @@ export async function saveReservationMenus(reservationId: number, _: MenuLinesSt
     await tx.insert(reservationMenus).values(lines.map((l) => ({ reservationId: r.id, ...l })));
     await logAudit(
       {
-        actor: "owner",
+        actor: await auditActor(),
         action: "reservation.menus",
         targetType: "reservation",
         targetId: r.id,
@@ -489,7 +512,7 @@ export async function moveReservationBoundary(reservationId: number, i: number, 
     }
     await logAudit(
       {
-        actor: "owner",
+        actor: await auditActor(),
         action: "reservation.steps",
         targetType: "reservation",
         targetId: r.id,
@@ -510,6 +533,7 @@ export async function setReservationColor(id: number, color: string | null): Pro
   const r = await db.query.reservations.findFirst({ where: eq(reservations.id, id), columns: { id: true } });
   if (!r) return { error: "予約が見つかりません" };
   await db.update(reservations).set({ color: hex }).where(eq(reservations.id, id));
+  await audit("reservation.color", { targetType: "reservation", targetId: id, details: { color: hex } });
   revalidatePath("/", "layout");
   return {};
 }

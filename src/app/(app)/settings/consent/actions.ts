@@ -2,8 +2,10 @@
 
 import { revalidatePath } from "next/cache";
 import { requireAuth } from "@/lib/auth";
+import { audit } from "@/lib/data/audit";
+import { diffFields } from "@/lib/domain/audit";
 import { MAX_CONSENT_TYPES, normalizeConsentTypes, type ConsentType } from "@/lib/domain/consent";
-import { saveConsentSettings } from "@/lib/settings";
+import { getConsentSettings, saveConsentSettings } from "@/lib/settings";
 
 export type ConsentFormState = { error?: string; ok?: string } | null;
 
@@ -22,7 +24,10 @@ export async function saveConsentTypes(_: ConsentFormState, fd: FormData): Promi
     if (!(typeof t?.title === "string" && t.title.trim())) return { error: `${i + 1} 番目の同意書のタイトルを入力してください` };
     if (!(typeof t.body === "string" && t.body.trim())) return { error: `「${t.title.trim()}」の本文を入力してください` };
   }
-  await saveConsentSettings({ types: normalizeConsentTypes(raw) });
+  const before = await getConsentSettings();
+  const types = normalizeConsentTypes(raw);
+  await saveConsentSettings({ types });
+  await audit("settings.consent", { targetType: "settings", details: { before: before.types.map((t) => t.title), after: types.map((t) => t.title), changes: diffFields(before, { types }) } });
   revalidatePath("/settings/consent");
   revalidatePath("/reservations", "layout");
   revalidatePath("/checkout", "layout");

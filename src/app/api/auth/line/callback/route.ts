@@ -1,3 +1,4 @@
+import { audit } from "@/lib/data/audit";
 import { NextResponse, type NextRequest } from "next/server";
 import { exchangeCode, LINE_STATE_COOKIE, upsertLineCustomer } from "@/lib/line-login";
 import { safeBookPath, setMemberCookie } from "@/lib/member";
@@ -37,6 +38,7 @@ export async function GET(request: NextRequest) {
 
   const customerId = await upsertLineCustomer(identity);
   await setMemberCookie(customerId);
+  await audit("member.login", { actor: `customer:${customerId}`, targetType: "customer", targetId: customerId, details: { via: "LINE ログイン" }, withRequest: true });
   const res = NextResponse.redirect(new URL(next, request.url));
   res.cookies.delete({ name: LINE_STATE_COOKIE, path: "/api/auth/line" });
   return res;
