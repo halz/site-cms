@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
+import { findMergeTarget } from "@/lib/data/audit";
 import { CalendarIcon, ChatIcon, ChevronRight, PhoneIcon, PlusIcon, TagIcon } from "@/components/icons";
 import { InfoRow, Monogram, Panel, PanelSection, Section, Stat, Tag } from "@/components/ui";
 import { Empty, PageHeader } from "@/components/page-header";
@@ -30,7 +31,12 @@ const fmtSent = (iso: string) =>
 export default async function CustomerPage({ params }: PageProps<"/customers/[id]">) {
   const { id } = await params;
   const customer = await getCustomer(Number(id));
-  if (!customer) notFound();
+  if (!customer) {
+    // 顧客をまとめた後の古いリンクは、まとめた先のカルテへ
+    const into = await findMergeTarget(Number(id));
+    if (into) redirect(`/customers/${into}`);
+    notFound();
+  }
   const today = jstDate();
   const [stats, history, others, lineReady, lineLog, b, consentList, checkin, subs, plans] = await Promise.all([
     getCustomerStats(customer.id),
