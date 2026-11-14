@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { PageHeader } from "@/components/page-header";
 import { getConsent, listConsentsForReservation } from "@/lib/data/consents";
 import { getReservation, menuLabel } from "@/lib/data/reservations";
@@ -25,7 +25,7 @@ export default async function ConsentPage({ params, searchParams }: PageProps<"/
   const { id } = await params;
   const sp = await searchParams;
   const r = await getReservation(Number(id));
-  if (!r) notFound();
+  if (!r) redirect(`/reservations/${id}`); // 削除済みなら予約詳細(削除の記録)へ
   const [signed, c, shop] = await Promise.all([listConsentsForReservation(r.id), getConsentSettings(), getSettings()]);
   const head = (
     <p className="text-[13px] text-soft">

@@ -29,6 +29,7 @@ import { tagStyle } from "@/lib/labels";
 export const metadata: Metadata = { title: "監査ログ" };
 
 const PAGE_SIZE = 100;
+const TARGET_LABELS: Record<string, string> = { reservation: "予約", customer: "顧客", inventory: "在庫品目", purchase: "仕入伝票", stocktake: "棚卸し", supplier: "仕入先", promotion: "プロモーション", menu: "メニュー", staff: "スタッフ", message: "連絡" };
 const time = (iso: string) => new Date(iso).toLocaleTimeString("ja-JP", { timeZone: "Asia/Tokyo", hour: "2-digit", minute: "2-digit", second: "2-digit" });
 const jstDay = (iso: string) => new Date(iso).toLocaleDateString("sv-SE", { timeZone: "Asia/Tokyo" });
 
@@ -39,15 +40,19 @@ export default async function AuditPage({ searchParams }: PageProps<"/audit">) {
   const str = (k: string) => (typeof sp[k] === "string" ? (sp[k] as string) : undefined);
   const today = jstDate();
 
+  // 特定の対象の記録だけ(予約の詳細などから「監査ログで見る」)。期間の指定が無ければ全期間
+  const targetMatch = /^([a-z]+):(\d+)$/.exec(str("target") ?? "");
+  const target = targetMatch ? { type: targetMatch[1], id: Number(targetMatch[2]) } : undefined;
   const custom = isValidDate(str("from")) && isValidDate(str("to")) && str("from")! <= str("to")!;
-  const period: Period | null = custom ? null : PERIODS.includes(str("period") as Period) ? (str("period") as Period) : "today";
-  const { from, to } = period ? periodRange(period, today) : { from: str("from")!, to: str("to")! };
+  const allTime = Boolean(target) && !custom && !str("period");
+  const period: Period | null = custom || allTime ? null : PERIODS.includes(str("period") as Period) ? (str("period") as Period) : "today";
+  const { from, to } = allTime ? { from: "2000-01-01", to: today } : period ? periodRange(period, today) : { from: str("from")!, to: str("to")! };
   const cats = (str("cat") ?? "").split(",").filter((c): c is AuditCategory => (AUDIT_CATEGORIES as readonly string[]).includes(c));
   const actor = AUDIT_ACTOR_KINDS.includes(str("actor") as AuditActorKind) ? (str("actor") as AuditActorKind) : undefined;
   const q = (str("q") ?? "").trim().slice(0, 100);
   const page = Math.max(1, Number(str("page")) || 1);
 
-  const filter = { categories: cats, from, to, actor, q: q || undefined };
+  const filter = { categories: cats, from, to, actor, q: q || undefined, target };
   const { rows, total, byCategory } = await listAuditPage(filter, page, PAGE_SIZE);
   const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
   const allCount = Object.values(byCategory).reduce((a, n) => a + (n ?? 0), 0);
@@ -67,8 +72,8 @@ export default async function AuditPage({ searchParams }: PageProps<"/audit">) {
     { label: "すべて", href: hrefWith({ actor: undefined }), active: !actor },
     ...AUDIT_ACTOR_KINDS.map((k) => ({ label: AUDIT_ACTOR_LABELS[k], href: hrefWith({ actor: k }), active: actor === k })),
   ];
-  const exportQs = new URLSearchParams({ from, to, ...(cats.length ? { cat: cats.join(",") } : {}), ...(actor ? { actor } : {}), ...(q ? { q } : {}) });
-  const rangeLabel = from === to ? formatDateJa(from) : `${formatDateJa(from)} 〜 ${formatDateJa(to)}`;
+  const exportQs = new URLSearchParams({ from, to, ...(cats.length ? { cat: cats.join(",") } : {}), ...(actor ? { actor } : {}), ...(q ? { q } : {}), ...(target ? { target: `${target.type}:${target.id}` } : {}) });
+  const rangeLabel = allTime ? "全期間" : from === to ? formatDateJa(from) : `${formatDateJa(from)} 〜 ${formatDateJa(to)}`;
 
   // 日付ごとに区切る
   const groups: { day: string; items: typeof rows }[] = [];
@@ -107,6 +112,17 @@ export default async function AuditPage({ searchParams }: PageProps<"/audit">) {
         <p className="text-[12px] leading-relaxed text-subtle">
           すべての操作（追加・変更・削除・送信）、ログイン・ログアウト・失敗、CSV の書き出し、毎朝の自動処理を記録しています。オーナー（Godmode）だけが見られます。記録は消せません。
         </p>
+
+        {target && (
+          <p className="flex flex-wrap items-center gap-2 rounded-lg border border-primary bg-accent-soft px-3 py-2 text-[13px]">
+            <span>
+              {TARGET_LABELS[target.type] ?? target.type} #{target.id} の記録だけを表示しています
+            </span>
+            <Link href={hrefWith({ target: undefined })} className="ml-auto text-accent hover:underline">
+              解除
+            </Link>
+          </p>
+        )}
 
         {/* 期間 */}
         <div className="flex flex-wrap items-center gap-2">

@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { notFound, redirect } from "next/navigation";
+import { redirect } from "next/navigation";
 import Link from "next/link";
 import { PageHeader } from "@/components/page-header";
 import { canEditSale } from "@/lib/auth";
@@ -21,7 +21,7 @@ export default async function CheckoutPage({ params, searchParams }: PageProps<"
   const { id } = await params;
   const sp = await searchParams;
   const r = await getReservation(Number(id));
-  if (!r) notFound();
+  if (!r) redirect(`/reservations/${id}`); // 削除済みなら予約詳細(削除の記録)へ
   // 会計後の修正(?edit=1)は Godmode か、設定 → 権限で許可されたスタッフだけ。会計がまだなら通常の会計へ、許可がなければ予約詳細へ
   const editing = sp.edit === "1" && Boolean(r.sale) && (await canEditSale());
   // 会計履歴から修正に来たときの戻り先

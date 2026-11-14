@@ -312,7 +312,7 @@ export async function deleteReservation(id: number) {
   await requireAuth();
   const sale = await db.query.sales.findFirst({ where: eq(sales.reservationId, id) });
   if (sale) return; // 会計済みは削除しない(売上の整合性のため)
-  const r = await db.query.reservations.findFirst({ where: eq(reservations.id, id) });
+  const r = await db.query.reservations.findFirst({ where: eq(reservations.id, id), with: { customer: { columns: { name: true } }, menus: { columns: { name: true } } } });
   await discardPendingReminder(id);
   // 参考画像の Blob も消す(行は予約の削除で消える)
   for (const p of await listReservationPhotos(id)) await deleteReservationPhoto(p.id);
@@ -322,7 +322,7 @@ export async function deleteReservation(id: number) {
     await tx.delete(reservationMenus).where(eq(reservationMenus.reservationId, id));
     await tx.delete(reservations).where(eq(reservations.id, id));
   });
-  if (r) await audit("reservation.delete", { targetType: "reservation", targetId: id, details: { date: r.date, start: minToHm(r.startMin), status: r.status, customerId: r.customerId } });
+  if (r) await audit("reservation.delete", { targetType: "reservation", targetId: id, details: { date: r.date, start: minToHm(r.startMin), end: minToHm(r.endMin), status: r.status, customerId: r.customerId, customerName: r.customer?.name ?? null, menus: r.menus.map((m) => m.name) } });
   revalidatePath("/", "layout");
   redirect(r ? `/reservations?date=${r.date}` : "/reservations");
 }

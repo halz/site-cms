@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { notFound } from "next/navigation";
 import { canEditSale, canVoidSale, isGodMode } from "@/lib/auth";
 import {
   CalendarIcon,
@@ -53,6 +52,7 @@ import { DecideButtons } from "./decide-buttons";
 import { KarteForm } from "./karte-form";
 import { LineReplyPanel } from "./line-reply";
 import { ProposeForm } from "./propose-form";
+import { DeletedReservation } from "./deleted-reservation";
 
 export const metadata: Metadata = { title: "予約詳細" };
 
@@ -61,7 +61,8 @@ export default async function ReservationPage({
 }: PageProps<"/reservations/[id]">) {
   const { id } = await params;
   const r = await getReservation(Number(id));
-  if (!r) notFound();
+  // 削除済みなら「いつ・何を削除したか」を出す(記録が無ければ共通の「見つかりません」)
+  if (!r) return <DeletedReservation id={Number(id)} />;
   // 会計の履歴はオーナー(Godmode)だけ。修正・削除は Godmode か、設定 → 権限で許可されたスタッフ
   const [god, canEdit, canVoid] = await Promise.all([isGodMode(), canEditSale(), canVoidSale()]);
   const [last, lineNotice, b, consentSettings, consent, checkin, shop, saleHistory] =

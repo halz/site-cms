@@ -1,5 +1,5 @@
 import "server-only";
-import { and, count, desc, eq, gte, inArray, like, lt, notLike, or, type SQL } from "drizzle-orm";
+import { and, count, desc, eq, gte, inArray, like, lt, notLike, or, sql, type SQL } from "drizzle-orm";
 import { headers } from "next/headers";
 import { db } from "@/db/client";
 import { auditLogs } from "@/db/schema";
@@ -104,6 +104,8 @@ export type AuditFilter = {
   to: string;
   actor?: AuditActorKind;
   q?: string;
+  /** 特定の対象の記録だけ(例: 予約 #12) */
+  target?: { type: string; id: number };
 };
 
 /** JST の日付の 0 時を UTC の ISO 文字列に */
@@ -118,6 +120,7 @@ function auditWhere(f: AuditFilter, withCategory = true): SQL | undefined {
     lt(auditLogs.createdAt, jstStartIso(addDays(f.to, 1))),
     withCategory && f.categories?.length ? inArray(auditLogs.category, f.categories) : undefined,
     actorCond,
+    f.target ? and(eq(auditLogs.targetType, f.target.type), eq(auditLogs.targetId, f.target.id)) : undefined,
     q ? or(like(auditLogs.action, `%${q}%`), like(auditLogs.details, `%${q}%`), ...actionsMatching(q).map((a) => eq(auditLogs.action, a))) : undefined,
   );
 }
@@ -152,4 +155,25 @@ export async function listAuditLogs(opts: { limit?: number; sinceIso?: string; i
     orderBy: [desc(auditLogs.id)],
     limit: opts.limit ?? 50,
   });
+}
+
+/** 削除の記録(例: 予約を削除したとき)。削除済みの画面で「いつ・何を」を出すのに使う。無ければ null */
+export async function findDeletion(targetType: AuditTargetType, targetId: number) {
+  if (!Number.isInteger(targetId) || targetId <= 0) return null;
+  return (
+    (await db.query.auditLogs.findFirst({
+      where: and(eq(auditLogs.action, `${targetType}.delete`), eq(auditLogs.targetType, targetType), eq(auditLogs.targetId, targetId)),
+      orderBy: [desc(auditLogs.id)],
+    })) ?? null
+  );
+}
+
+/** 顧客をまとめたとき、まとめた先の顧客 ID(元の顧客のカルテを開いたときの移動先)。無ければ null */
+export async function findMergeTarget(fromCustomerId: number): Promise<number | null> {
+  if (!Number.isInteger(fromCustomerId) || fromCustomerId <= 0) return null;
+  const row = await db.query.auditLogs.findFirst({
+    where: and(eq(auditLogs.action, "customer.merge"), sql`json_extract(${auditLogs.details}, '$.from.id') = ${fromCustomerId}`),
+    orderBy: [desc(auditLogs.id)],
+  });
+  return row?.targetId ?? null;
 }

@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
+import { redirect } from "next/navigation";
 import { PageHeader } from "@/components/page-header";
 import { listCustomersForPicker } from "@/lib/data/customers";
 import { getPromoRules } from "@/lib/data/promotions";
@@ -16,7 +16,7 @@ export const metadata: Metadata = { title: "予約変更" };
 export default async function EditReservationPage({ params }: PageProps<"/reservations/[id]/edit">) {
   const { id } = await params;
   const r = await getReservation(Number(id));
-  if (!r) notFound();
+  if (!r) redirect(`/reservations/${id}`); // 削除済みなら予約詳細(削除の記録)へ
   const [customers, allMenus, s, rules, staffList, subscribers] = await Promise.all([
     listCustomersForPicker(),
     getAllMenus(),

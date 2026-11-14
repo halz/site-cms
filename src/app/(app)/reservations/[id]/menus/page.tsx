@@ -1,6 +1,6 @@
 import { lineSteps } from "@/lib/domain/steps";
 import type { Metadata } from "next";
-import { notFound, redirect } from "next/navigation";
+import { redirect } from "next/navigation";
 import { PageHeader } from "@/components/page-header";
 import { getActiveMenus } from "@/lib/data/menus";
 import { getReservation } from "@/lib/data/reservations";
@@ -14,7 +14,7 @@ export const metadata: Metadata = { title: "当日のメニュー変更" };
 export default async function ReservationMenusPage({ params }: PageProps<"/reservations/[id]/menus">) {
   const { id } = await params;
   const r = await getReservation(Number(id));
-  if (!r) notFound();
+  if (!r) redirect(`/reservations/${id}`); // 削除済みなら予約詳細(削除の記録)へ
   if (r.status === "done" || isInactiveStatus(r.status)) redirect(`/reservations/${r.id}`);
   const menus = await getActiveMenus();
   return (

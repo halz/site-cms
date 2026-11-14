@@ -14,7 +14,9 @@ export async function GET(request: Request) {
   const categories = (sp.get("cat") ?? "").split(",").filter((c): c is AuditCategory => (AUDIT_CATEGORIES as readonly string[]).includes(c));
   const actor = AUDIT_ACTOR_KINDS.includes(sp.get("actor") as AuditActorKind) ? (sp.get("actor") as AuditActorKind) : undefined;
   const q = (sp.get("q") ?? "").trim().slice(0, 100) || undefined;
-  const rows = await listAuditForExport({ categories, from, to, actor, q });
+  const tm = /^([a-z]+):(\d+)$/.exec(sp.get("target") ?? "");
+  const target = tm ? { type: tm[1], id: Number(tm[2]) } : undefined;
+  const rows = await listAuditForExport({ categories, from, to, actor, q, target });
   await audit("export.audit", { targetType: "export", details: { from, to, categories, actor: actor ?? null, q: q ?? null, rows: rows.length } });
   return csvResponse(auditCsv(rows), `audit-${from}_${to}.csv`);
 }
