@@ -5,16 +5,20 @@ import { revalidatePath } from "next/cache";
 import { db } from "@/db/client";
 import { messageTasks } from "@/db/schema";
 import { requireAuth } from "@/lib/auth";
+import { audit } from "@/lib/data/audit";
 import { sendLineToCustomer } from "@/lib/data/line-messages";
 import { MESSAGE_KIND_LABELS } from "@/lib/data/messages";
 import { getChannels } from "@/lib/notify";
 import { getSettings } from "@/lib/settings";
 
-async function setStatus(id: number, status: "pending" | "sent" | "skipped", channel: string | null) {
+async function setStatus(id: number, status: "pending" | "sent" | "skipped", channel: string | null, action?: string) {
+  const task = await db.query.messageTasks.findFirst({ where: eq(messageTasks.id, id), columns: { customerId: true, kind: true, status: true } });
   await db
     .update(messageTasks)
     .set({ status, channel, sentAt: status === "pending" ? null : new Date().toISOString() })
     .where(eq(messageTasks.id, id));
+  const a = action ?? (status === "sent" ? "message.sent" : status === "skipped" ? "message.skip" : "message.reopen");
+  await audit(a, { targetType: "message", targetId: id, details: { customerId: task?.customerId, kind: task ? MESSAGE_KIND_LABELS[task.kind] : undefined, from: task?.status, channel } });
   revalidatePath("/", "layout");
 }
 
@@ -46,7 +50,7 @@ export async function sendEmail(id: number): Promise<{ error?: string }> {
   } catch (e) {
     return { error: e instanceof Error ? e.message : "送信に失敗しました" };
   }
-  await setStatus(id, "sent", "email");
+  await setStatus(id, "sent", "email", "message.email");
   return {};
 }
 
@@ -56,7 +60,10 @@ export async function sendLine(id: number): Promise<{ error?: string }> {
   const task = await db.query.messageTasks.findFirst({ where: eq(messageTasks.id, id) });
   if (!task || task.status !== "pending") return { error: "送信対象が見つかりません" };
   const r = await sendLineToCustomer(task.customerId, task.body, { kind: "task", reservationId: task.reservationId });
-  if (!r.ok) return { error: r.error };
-  await setStatus(id, "sent", "line");
+  if (!r.ok) {
+    await audit("message.line", { targetType: "message", targetId: id, details: { customerId: task.customerId, ok: false, error: r.error } });
+    return { error: r.error };
+  }
+  await setStatus(id, "sent", "line", "message.line");
   return {};
 }

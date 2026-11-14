@@ -1,3 +1,4 @@
+import { audit } from "@/lib/data/audit";
 import { getSalesForExport } from "@/lib/data/reports";
 import { toSalesCsv } from "@/lib/domain/csv";
 import { csvResponse, exportRange } from "@/lib/domain/export-range";
@@ -7,6 +8,7 @@ export async function GET(request: Request) {
   const range = exportRange(new URL(request.url).searchParams);
   if ("error" in range) return new Response(range.error, { status: 400 });
   const rows = await getSalesForExport(range.from, range.to);
+  await audit("export.sales", { targetType: "export", details: { from: range.from, to: range.to, sales: rows.length } });
   const csv = toSalesCsv(
     rows.map((s) => ({
       date: s.date,

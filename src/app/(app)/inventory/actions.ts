@@ -7,6 +7,8 @@ import { z } from "zod";
 import { db } from "@/db/client";
 import { inventoryItems, itemCategories, ITEM_KINDS, suppliers } from "@/db/schema";
 import { requireAuth } from "@/lib/auth";
+import { audit } from "@/lib/data/audit";
+import { diffFields, pickKeys } from "@/lib/domain/audit";
 import { moveStock } from "@/lib/data/inventory";
 import { mapItemRows, mapSupplierRows, parseCsv } from "@/lib/domain/csv-import";
 import { normalizeName } from "@/lib/domain/inventory";
@@ -88,7 +90,9 @@ export async function saveItem(id: number | null, _: FormState, fd: FormData): P
 
   let itemId = id;
   if (itemId) {
+    const before = await db.query.inventoryItems.findFirst({ where: eq(inventoryItems.id, itemId) });
     await db.update(inventoryItems).set(parsed.data).where(eq(inventoryItems.id, itemId));
+    await audit("inventory.update", { targetType: "inventory", targetId: itemId, details: { name: parsed.data.name, changes: diffFields(pickKeys(before, Object.keys(parsed.data)), parsed.data) } });
   } else {
     const initial = optNum.safeParse(fd.get("stock") ?? "");
     itemId = await db.transaction(async (tx) => {
@@ -97,6 +101,7 @@ export async function saveItem(id: number | null, _: FormState, fd: FormData): P
         await moveStock(tx, { itemId: row.id, quantity: initial.data, kind: "adjust", date: jstDate(), note: "初期在庫" });
       return row.id;
     });
+    await audit("inventory.create", { targetType: "inventory", targetId: itemId, details: { name: parsed.data.name, kind: parsed.data.kind, ...(initial.success && initial.data ? { stock: initial.data } : {}) } });
   }
   revalidateInventory();
   redirect(`/inventory/${itemId}`);
@@ -110,6 +115,7 @@ export async function createItemQuick(input: ItemInputValue): Promise<{ error: s
   const taken = await barcodeTaken(parsed.data.barcode, null);
   if (taken) return { error: taken };
   const [row] = await db.insert(inventoryItems).values(parsed.data).returning();
+  await audit("inventory.create", { targetType: "inventory", targetId: row.id, details: { name: row.name, kind: row.kind, quick: true } });
   revalidateInventory();
   return { id: row.id, name: row.name, unit: row.unit, cost: row.cost };
 }
@@ -117,6 +123,7 @@ export async function createItemQuick(input: ItemInputValue): Promise<{ error: s
 export async function toggleItem(id: number, active: boolean) {
   await requireAuth();
   await db.update(inventoryItems).set({ active }).where(eq(inventoryItems.id, id));
+  await audit("inventory.active", { targetType: "inventory", targetId: id, details: { active } });
   revalidateInventory();
 }
 
@@ -127,13 +134,14 @@ export async function adjustStock(itemId: number, _: FormState, fd: FormData): P
   if (!Number.isFinite(n)) return { error: "数量を入力してください" };
   const mode = String(fd.get("mode") ?? "use");
   const note = String(fd.get("note") ?? "").trim() || null;
-  const item = await db.query.inventoryItems.findFirst({ where: eq(inventoryItems.id, itemId), columns: { stock: true } });
+  const item = await db.query.inventoryItems.findFirst({ where: eq(inventoryItems.id, itemId), columns: { stock: true, name: true, unit: true } });
   if (!item) return { error: "品目が見つかりません" };
   const delta = mode === "set" ? n - item.stock : mode === "add" ? n : -n;
   if (Math.abs(delta) < 1e-9) return { ok: true, message: "変更はありません" };
   await db.transaction((tx) =>
     moveStock(tx, { itemId, quantity: delta, kind: mode === "use" ? "use" : "adjust", date: jstDate(), note }),
   );
+  await audit("inventory.adjust", { targetType: "inventory", targetId: itemId, details: { name: item.name, mode, before: item.stock, after: item.stock + delta, delta, unit: item.unit, note } });
   revalidateInventory();
   return { ok: true, message: "在庫を更新しました" };
 }
@@ -147,7 +155,8 @@ export async function addCategory(_: FormState, fd: FormData): Promise<FormState
   const exists = await db.query.itemCategories.findFirst({ where: eq(itemCategories.name, name) });
   if (exists) return { error: "同じ名前のカテゴリがあります" };
   const [{ max }] = await db.select({ max: sql<number>`coalesce(max(${itemCategories.sortOrder}), -1)` }).from(itemCategories);
-  await db.insert(itemCategories).values({ name, sortOrder: max + 1 });
+  const [cat] = await db.insert(itemCategories).values({ name, sortOrder: max + 1 }).returning({ id: itemCategories.id });
+  await audit("inventory.category_add", { targetType: "inventory", targetId: cat.id, details: { name } });
   revalidateInventory();
   return { ok: true };
 }
@@ -158,7 +167,9 @@ export async function renameCategory(id: number, name: string) {
   if (!v) return;
   const exists = await db.query.itemCategories.findFirst({ where: and(eq(itemCategories.name, v), ne(itemCategories.id, id)) });
   if (exists) return;
+  const old = await db.query.itemCategories.findFirst({ where: eq(itemCategories.id, id), columns: { name: true } });
   await db.update(itemCategories).set({ name: v }).where(eq(itemCategories.id, id));
+  await audit("inventory.category_rename", { targetType: "inventory", targetId: id, details: { before: old?.name, after: v } });
   revalidateInventory();
 }
 
@@ -175,14 +186,17 @@ export async function moveCategory(id: number, dir: -1 | 1) {
     db.update(itemCategories).set({ sortOrder: other.sortOrder }).where(eq(itemCategories.id, me.id)),
     db.update(itemCategories).set({ sortOrder: me.sortOrder }).where(eq(itemCategories.id, other.id)),
   ]);
+  await audit("inventory.category_move", { targetType: "inventory", targetId: id, details: { name: me.name, direction: dir < 0 ? "上へ" : "下へ" } });
   revalidateInventory();
 }
 
 export async function deleteCategory(id: number) {
   await requireAuth();
   // 品目は「未分類」になる(FK は on delete set null)
+  const cat = await db.query.itemCategories.findFirst({ where: eq(itemCategories.id, id), columns: { name: true } });
   await db.update(inventoryItems).set({ categoryId: null }).where(eq(inventoryItems.categoryId, id));
   await db.delete(itemCategories).where(eq(itemCategories.id, id));
+  await audit("inventory.category_delete", { targetType: "inventory", targetId: id, details: { name: cat?.name } });
   revalidateInventory();
 }
 
@@ -266,6 +280,7 @@ export async function importItemsCsv(csvText: string): Promise<ImportState> {
         await moveStock(tx, { itemId, quantity: r.stock - current, kind: "adjust", date: today, note: "CSV 取り込み" });
     }
   });
+  await audit("inventory.import", { targetType: "inventory", details: { created, updated, skipped: errors.length } });
   revalidateInventory();
   return { created, updated, skipped: errors.length };
 }
@@ -292,6 +307,7 @@ export async function importSuppliersCsv(csvText: string): Promise<ImportState> 
       }
     }
   });
+  await audit("supplier.import", { targetType: "supplier", details: { created, updated, skipped: errors.length } });
   revalidatePath("/suppliers", "layout");
   revalidateInventory();
   return { created, updated, skipped: errors.length };

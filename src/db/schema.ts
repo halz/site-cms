@@ -261,7 +261,8 @@ export const checkins = sqliteTable(
   ],
 );
 
-// 操作履歴(チェックイン・当日予約の作成・メニュー変更など)。actor は "owner" か "customer:{id}"
+// 監査ログ(すべての操作・ログイン・書き出し・自動処理)。actor は "owner" / "staff" / "customer:{id}" / "system"。
+// category は action の接頭辞から決まる(src/lib/domain/audit.ts)。Godmode の「監査ログ」で絞り込む
 export const auditLogs = sqliteTable(
   "audit_logs",
   {
@@ -271,9 +272,10 @@ export const auditLogs = sqliteTable(
     targetType: text("target_type").notNull(),
     targetId: integer("target_id"),
     details: text("details", { mode: "json" }).$type<Record<string, unknown>>(),
+    category: text("category").notNull().default("system"),
     createdAt: createdAt(),
   },
-  (t) => [index("audit_logs_created_idx").on(t.createdAt)],
+  (t) => [index("audit_logs_created_idx").on(t.createdAt), index("audit_logs_category_idx").on(t.category, t.createdAt)],
 );
 
 export const PAYMENT_METHODS = ["cash", "card", "qr", "other"] as const;

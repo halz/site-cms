@@ -6,6 +6,8 @@ import { z } from "zod";
 import { db } from "@/db/client";
 import { menuMaterials, menus } from "@/db/schema";
 import { requireAuth } from "@/lib/auth";
+import { audit } from "@/lib/data/audit";
+import { diffFields, pickKeys } from "@/lib/domain/audit";
 import { normalizeSteps, type ServiceStep, stepsDuration } from "@/lib/domain/steps";
 import { isInvoiceNumber } from "@/lib/domain/receipt";
 import { hmToMin } from "@/lib/domain/time";
@@ -59,8 +61,15 @@ export async function saveShopSettings(_: SettingsState, fd: FormData): Promise<
   };
   if (Object.values(value.templates).some((t) => !t)) return { error: "文面テンプレートを空にはできません" };
   await saveSettings(value);
+  const { templates: tBefore, ...restBefore } = current;
+  const { templates: tAfter, ...restAfter } = value;
+  await audit("settings.shop", { targetType: "settings", details: { changes: { ...diffFields(restBefore, restAfter, { ignore: ["categoryColors"] }), ...prefixKeys("文面.", diffFields(tBefore, tAfter)) } } });
   revalidatePath("/", "layout");
   return { ok: true };
+}
+
+function prefixKeys<T>(prefix: string, o: Record<string, T>): Record<string, T> {
+  return Object.fromEntries(Object.entries(o).map(([k, v]) => [prefix + k, v]));
 }
 
 /** メニュー設定: カテゴリごとの色(タイムラインの予約ブロックの色) */
@@ -74,6 +83,7 @@ export async function saveCategoryColors(_: SettingsState, fd: FormData): Promis
     colors[c] = hex;
   }
   await saveSettings({ ...current, categoryColors: normalizeCategoryColors(colors) });
+  await audit("settings.colors", { targetType: "settings", details: { changes: diffFields(current.categoryColors, normalizeCategoryColors(colors)) } });
   revalidatePath("/", "layout");
   return { ok: true };
 }
@@ -144,8 +154,13 @@ export async function saveMenu(id: number | null, _: SettingsState, fd: FormData
         }
       : {}),
   };
-  if (id) await db.update(menus).set(values).where(eq(menus.id, id));
-  else await db.insert(menus).values(values);
+  if (id) {
+    await db.update(menus).set(values).where(eq(menus.id, id));
+    await audit("menu.update", { targetType: "menu", targetId: id, details: { name: values.name, changes: diffFields(pickKeys(current, Object.keys(values)), values) } });
+  } else {
+    const [row] = await db.insert(menus).values(values).returning({ id: menus.id });
+    await audit("menu.create", { targetType: "menu", targetId: row.id, details: { name: values.name, price: values.price, durationMin: values.durationMin } });
+  }
   revalidatePath("/settings/menus");
   return { ok: true };
 }
@@ -165,6 +180,7 @@ export async function reorderMenus(ids: number[]): Promise<SettingsState> {
   await db.transaction(async (tx) => {
     for (const [k, id] of order.entries()) await tx.update(menus).set({ sortOrder: k }).where(eq(menus.id, id));
   });
+  await audit("menu.reorder", { targetType: "menu", details: { order } });
   revalidatePath("/", "layout");
   return { ok: true };
 }
@@ -190,6 +206,7 @@ export async function createSubscriptionMenu(menuId: number): Promise<{ id: numb
     if (mats.length) await tx.insert(menuMaterials).values(mats.map((x) => ({ menuId: row.id, itemId: x.itemId, amount: x.amount })));
     return row;
   });
+  await audit("menu.subscription_create", { targetType: "menu", targetId: created.id, details: { from: { id: m.id, name: m.name }, materials: mats.length } });
   revalidatePath("/settings/menus");
   return { id: created.id };
 }
@@ -197,6 +214,7 @@ export async function createSubscriptionMenu(menuId: number): Promise<{ id: numb
 export async function toggleMenu(id: number, active: boolean) {
   await requireAuth();
   await db.update(menus).set({ active }).where(eq(menus.id, id));
+  await audit("menu.active", { targetType: "menu", targetId: id, details: { active } });
   revalidatePath("/settings/menus");
 }
 
@@ -208,11 +226,13 @@ export async function saveMenuMaterials(menuId: number, lines: { itemId: number;
     if (!Number.isInteger(l.itemId) || !Number.isFinite(l.amount) || l.amount <= 0) continue;
     valid.set(l.itemId, (valid.get(l.itemId) ?? 0) + l.amount);
   }
+  const before = await db.select({ itemId: menuMaterials.itemId, amount: menuMaterials.amount }).from(menuMaterials).where(eq(menuMaterials.menuId, menuId));
   await db.transaction(async (tx) => {
     await tx.delete(menuMaterials).where(eq(menuMaterials.menuId, menuId));
     if (valid.size)
       await tx.insert(menuMaterials).values([...valid].map(([itemId, amount]) => ({ menuId, itemId, amount })));
   });
+  await audit("menu.materials", { targetType: "menu", targetId: menuId, details: { before, after: [...valid].map(([itemId, amount]) => ({ itemId, amount })) } });
   revalidatePath("/settings/menus");
   return { ok: true };
 }

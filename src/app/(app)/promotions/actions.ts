@@ -7,6 +7,7 @@ import { z } from "zod";
 import { db } from "@/db/client";
 import { promotionItems, promotions, saleItems } from "@/db/schema";
 import { requireAuth } from "@/lib/auth";
+import { audit } from "@/lib/data/audit";
 import { isValidDate } from "@/lib/domain/time";
 
 export type PromotionFormState = { error?: string } | null;
@@ -49,7 +50,7 @@ export async function savePromotion(id: number | null, _: PromotionFormState, fd
   if (slots.length < 2) return { error: "2つ以上の枠で対象メニューを選んでください（例: カット と カラー）" };
 
   const values = { ...input, active: fd.get("active") === "on" };
-  await db.transaction(async (tx) => {
+  const savedId = await db.transaction(async (tx) => {
     let promotionId = id;
     if (promotionId) {
       await tx.update(promotions).set(values).where(eq(promotions.id, promotionId));
@@ -61,7 +62,9 @@ export async function savePromotion(id: number | null, _: PromotionFormState, fd
     await tx.insert(promotionItems).values(
       slots.flatMap((menuIds, slot) => [...new Set(menuIds)].map((menuId) => ({ promotionId: promotionId!, slot, menuId }))),
     );
+    return promotionId;
   });
+  await audit(id ? "promotion.update" : "promotion.create", { targetType: "promotion", targetId: savedId, details: { ...values, slots } });
   revalidatePath("/", "layout");
   redirect("/promotions");
 }
@@ -69,12 +72,14 @@ export async function savePromotion(id: number | null, _: PromotionFormState, fd
 export async function setPromotionActive(id: number, active: boolean) {
   await requireAuth();
   await db.update(promotions).set({ active }).where(eq(promotions.id, id));
+  await audit("promotion.active", { targetType: "promotion", targetId: id, details: { active } });
   revalidatePath("/", "layout");
 }
 
 /** 利用実績のあるプロモーションは売上の記録に残るため削除せず停止のみ */
 export async function deletePromotion(id: number) {
   await requireAuth();
+  const p = await db.query.promotions.findFirst({ where: eq(promotions.id, id), columns: { name: true } });
   const used = await db.query.saleItems.findFirst({ where: eq(saleItems.promotionId, id) });
   if (used) {
     await db.update(promotions).set({ active: false }).where(eq(promotions.id, id));
@@ -84,6 +89,7 @@ export async function deletePromotion(id: number) {
       await tx.delete(promotions).where(eq(promotions.id, id));
     });
   }
+  await audit(used ? "promotion.active" : "promotion.delete", { targetType: "promotion", targetId: id, details: { name: p?.name, ...(used ? { active: false, reason: "利用実績があるため削除せず停止" } : {}) } });
   revalidatePath("/", "layout");
   redirect("/promotions");
 }

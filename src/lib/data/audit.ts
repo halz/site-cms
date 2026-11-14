@@ -1,38 +1,42 @@
 import "server-only";
-import { and, desc, eq, gte, like, notLike } from "drizzle-orm";
+import { and, count, desc, eq, gte, inArray, like, lt, notLike, or, type SQL } from "drizzle-orm";
+import { headers } from "next/headers";
 import { db } from "@/db/client";
 import { auditLogs } from "@/db/schema";
+import { auditActor } from "@/lib/auth";
+import { ACTION_LABELS, type AuditActorKind, type AuditCategory, categoryOf } from "@/lib/domain/audit";
+import { addDays } from "@/lib/domain/time";
 
 type Exec = Pick<typeof db, "insert">;
 
+export type AuditTargetType =
+  | "reservation"
+  | "checkin"
+  | "customer"
+  | "cash"
+  | "settings"
+  | "inventory"
+  | "purchase"
+  | "stocktake"
+  | "supplier"
+  | "promotion"
+  | "menu"
+  | "staff"
+  | "message"
+  | "session"
+  | "export"
+  | "report"
+  | "system";
+
 export type AuditEntry = {
-  actor: string; // "owner" | "customer:{id}"
-  action: string; // checkin.self / checkin.staff / checkin.dismiss / reservation.walk_in / reservation.menus ...
-  targetType: "reservation" | "checkin" | "customer" | "cash" | "settings";
+  actor: string; // "owner" | "staff" | "customer:{id}" | "system"
+  action: string; // src/lib/domain/audit.ts の ACTION_LABELS
+  targetType: AuditTargetType;
   targetId?: number | null;
   details?: Record<string, unknown>;
 };
 
-export const ACTION_LABELS: Record<string, string> = {
-  "checkin.self": "お客様がチェックイン",
-  "checkin.staff": "スタッフがチェックイン",
-  "checkin.dismiss": "受付待ちを取り下げ",
-  "checkin.undo": "来店を取り消し(予約状態に戻す)",
-  "reservation.walk_in": "受付から当日の予約を作成",
-  "reservation.menus": "当日のメニューを変更",
-  "reservation.steps": "タイムラインで工程の分数を調整",
-  "sale.create": "会計",
-  "sale.update": "会計を修正",
-  "sale.void": "会計を削除",
-  "cash.add": "収入・支出を追加",
-  "cash.delete": "収入・支出を削除",
-  "permissions.update": "権限を変更",
-  "subscription.start": "サブスクを開始",
-  "subscription.suspend": "サブスクを停止（支払い未確認）",
-  "subscription.resume": "サブスクを再開",
-  "subscription.cancel": "サブスクを解約",
-  "subscription.cancel_by_customer": "お客様がサブスクを解約",
-};
+export { ACTION_LABELS };
 
 /** 会計の明細のスナップショット(履歴に残す形) */
 export type SaleSnapshot = {
@@ -55,7 +59,90 @@ export async function listSaleHistory(reservationId: number) {
 
 /** 操作履歴を 1 件記録する(トランザクション内でも使えるよう exec を受け取る) */
 export async function logAudit(e: AuditEntry, exec: Exec = db): Promise<void> {
-  await exec.insert(auditLogs).values({ actor: e.actor, action: e.action, targetType: e.targetType, targetId: e.targetId ?? null, details: e.details ?? null });
+  await exec.insert(auditLogs).values({
+    actor: e.actor,
+    action: e.action,
+    targetType: e.targetType,
+    targetId: e.targetId ?? null,
+    details: e.details ?? null,
+    category: categoryOf(e.action),
+  });
+}
+
+/** リクエスト元の IP と端末(ログインの記録用)。取れなければ空 */
+export async function requestMeta(): Promise<{ ip?: string; userAgent?: string }> {
+  try {
+    const h = await headers();
+    const ip = (h.get("x-forwarded-for") ?? h.get("x-real-ip") ?? "").split(",")[0].trim();
+    const ua = (h.get("user-agent") ?? "").slice(0, 200);
+    return { ...(ip ? { ip } : {}), ...(ua ? { userAgent: ua } : {}) };
+  } catch {
+    return {};
+  }
+}
+
+/**
+ * 操作を監査ログに残す。actor を省くとログイン中の管理者(owner / staff)。
+ * 記録に失敗しても元の操作は止めない(ログだけ出す)
+ */
+export async function audit(
+  action: string,
+  opts: { targetType: AuditTargetType; targetId?: number | null; details?: Record<string, unknown>; actor?: string; withRequest?: boolean } = { targetType: "system" },
+): Promise<void> {
+  try {
+    const actor = opts.actor ?? (await auditActor());
+    const details = opts.withRequest ? { ...(opts.details ?? {}), ...(await requestMeta()) } : opts.details;
+    await logAudit({ actor, action, targetType: opts.targetType, targetId: opts.targetId ?? null, details: details && Object.keys(details).length ? details : undefined });
+  } catch (e) {
+    console.error("[audit] failed to record", action, e);
+  }
+}
+
+export type AuditFilter = {
+  categories?: AuditCategory[];
+  from: string; // JST の日付
+  to: string;
+  actor?: AuditActorKind;
+  q?: string;
+};
+
+/** JST の日付の 0 時を UTC の ISO 文字列に */
+const jstStartIso = (date: string) => new Date(`${date}T00:00:00+09:00`).toISOString();
+
+function auditWhere(f: AuditFilter, withCategory = true): SQL | undefined {
+  const q = f.q?.trim();
+  const actorCond =
+    f.actor === "customer" ? like(auditLogs.actor, "customer:%") : f.actor ? eq(auditLogs.actor, f.actor) : undefined;
+  return and(
+    gte(auditLogs.createdAt, jstStartIso(f.from)),
+    lt(auditLogs.createdAt, jstStartIso(addDays(f.to, 1))),
+    withCategory && f.categories?.length ? inArray(auditLogs.category, f.categories) : undefined,
+    actorCond,
+    q ? or(like(auditLogs.action, `%${q}%`), like(auditLogs.details, `%${q}%`), ...actionsMatching(q).map((a) => eq(auditLogs.action, a))) : undefined,
+  );
+}
+
+/** 操作名(日本語)にキーワードを含む action */
+function actionsMatching(q: string): string[] {
+  return Object.entries(ACTION_LABELS)
+    .filter(([, label]) => label.includes(q))
+    .map(([a]) => a);
+}
+
+/** 監査ログの画面用: 絞り込み・ページ送り・カテゴリ別の件数(カテゴリ以外の条件で数える) */
+export async function listAuditPage(f: AuditFilter, page: number, pageSize = 100) {
+  const where = auditWhere(f);
+  const [rows, [{ n }], byCategory] = await Promise.all([
+    db.select().from(auditLogs).where(where).orderBy(desc(auditLogs.id)).limit(pageSize).offset((page - 1) * pageSize),
+    db.select({ n: count() }).from(auditLogs).where(where),
+    db.select({ category: auditLogs.category, n: count() }).from(auditLogs).where(auditWhere(f, false)).groupBy(auditLogs.category),
+  ]);
+  return { rows, total: n, byCategory: Object.fromEntries(byCategory.map((r) => [r.category, r.n])) as Partial<Record<AuditCategory, number>> };
+}
+
+/** CSV 書き出し用(上限 20,000 件) */
+export async function listAuditForExport(f: AuditFilter) {
+  return db.select().from(auditLogs).where(auditWhere(f)).orderBy(desc(auditLogs.id)).limit(20000);
 }
 
 /** 操作履歴。includeSales = false なら会計の作成・修正・削除(sale.*)と権限の変更(permissions.*)は除く(オーナー以外には見せない) */

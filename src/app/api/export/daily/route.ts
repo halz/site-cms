@@ -1,3 +1,4 @@
+import { audit } from "@/lib/data/audit";
 import { getDailySummaries } from "@/lib/data/reports";
 import { toDailyCsv } from "@/lib/domain/csv";
 import { csvResponse, exportRange } from "@/lib/domain/export-range";
@@ -6,5 +7,7 @@ import { csvResponse, exportRange } from "@/lib/domain/export-range";
 export async function GET(request: Request) {
   const range = exportRange(new URL(request.url).searchParams);
   if ("error" in range) return new Response(range.error, { status: 400 });
-  return csvResponse(toDailyCsv(await getDailySummaries(range.from, range.to)), `daily-${range.label}.csv`);
+  const days = await getDailySummaries(range.from, range.to);
+  await audit("export.daily", { targetType: "export", details: { from: range.from, to: range.to, days: days.length } });
+  return csvResponse(toDailyCsv(days), `daily-${range.label}.csv`);
 }

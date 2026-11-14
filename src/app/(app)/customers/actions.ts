@@ -7,6 +7,8 @@ import { z } from "zod";
 import { db } from "@/db/client";
 import { customers, kartes, lineMessages, messageTasks, reservationPhotos, reservations, sales } from "@/db/schema";
 import { requireAuth } from "@/lib/auth";
+import { audit } from "@/lib/data/audit";
+import { diffFields, pickKeys } from "@/lib/domain/audit";
 import { recordLineManual, sendLineToCustomer } from "@/lib/data/line-messages";
 import { looksGarbled, mapCustomerRows, parseCsv } from "@/lib/domain/csv-import";
 import { CustomerIndex, matchImportRow, nameFromProfile } from "@/lib/domain/customer-import";
@@ -48,10 +50,13 @@ export async function saveCustomer(id: number | null, _: CustomerFormState, fd: 
 
   let customerId = id;
   if (customerId) {
+    const before = await db.query.customers.findFirst({ where: eq(customers.id, customerId) });
     await db.update(customers).set(values).where(eq(customers.id, customerId));
+    await audit("customer.update", { targetType: "customer", targetId: customerId, details: { name: values.name, changes: diffFields(before ? pickKeys(before, Object.keys(values)) : null, values) } });
   } else {
     const [c] = await db.insert(customers).values(values).returning({ id: customers.id });
     customerId = c.id;
+    await audit("customer.create", { targetType: "customer", targetId: customerId, details: { name: values.name } });
   }
   revalidatePath("/customers");
   revalidatePath(`/customers/${customerId}`);
@@ -94,6 +99,7 @@ export async function mergeCustomer(fromId: number, fd: FormData) {
       .where(eq(customers.id, intoId));
     await tx.delete(customers).where(eq(customers.id, fromId));
   });
+  await audit("customer.merge", { targetType: "customer", targetId: intoId, details: { from: { id: fromId, name: from.name }, into: { id: intoId, name: into.name } } });
   revalidatePath("/", "layout");
   redirect(`/customers/${intoId}`);
 }
@@ -107,6 +113,7 @@ export async function sendCustomLine(customerId: number, _: LineSendState, fd: F
   if (!text) return { error: "メッセージを入力してください" };
   if (text.length > 5000) return { error: "メッセージは 5000 文字までです" };
   const r = await sendLineToCustomer(customerId, text, { kind: "custom" });
+  await audit("customer.line_send", { targetType: "customer", targetId: customerId, details: { ok: r.ok, ...(r.ok ? {} : { error: r.error }), text: text.slice(0, 500) } });
   revalidatePath(`/customers/${customerId}`);
   return r.ok ? { ok: true } : { error: r.error };
 }
@@ -120,6 +127,7 @@ export async function recordCustomLineChat(customerId: number, _: LineSendState,
   const c = await db.query.customers.findFirst({ where: eq(customers.id, customerId), columns: { id: true, lineUserId: true } });
   if (!c?.lineUserId) return { error: "このお客様は LINE と連携していません" };
   await recordLineManual(customerId, text, { kind: "custom" });
+  await audit("customer.line_chat", { targetType: "customer", targetId: customerId, details: { text: text.slice(0, 500) } });
   revalidatePath(`/customers/${customerId}`);
   return { ok: true };
 }
@@ -256,6 +264,7 @@ export async function importCustomersCsv(csvText: string): Promise<CustomerImpor
       }
     }
   });
+  await audit("customer.import", { targetType: "customer", details: { created, updated, skipped: errors.length } });
   revalidatePath("/customers");
   return { created, updated, skipped: errors.length, ...(lineRows.length ? { line } : {}) };
 }
@@ -302,6 +311,7 @@ export async function refreshLineProfiles(): Promise<RefreshLineState> {
       updated++;
     }
   }
+  await audit("customer.line_refresh", { targetType: "customer", details: { updated, renamed, failed, total: list.length } });
   revalidatePath("/customers");
   return { updated, renamed, failed, total: list.length };
 }
@@ -327,6 +337,7 @@ export async function sendBulkLine(_: BulkLineState, fd: FormData): Promise<Bulk
     if (r.ok) sent++;
     else failed.push({ name: c.name, error: r.error ?? "送信に失敗しました" });
   }
+  await audit("customer.line_bulk", { targetType: "customer", details: { targets: ids.length, sent, failed: failed.length, text: text.slice(0, 500) } });
   revalidatePath("/customers", "layout");
   return { sent, failed };
 }

@@ -1,6 +1,7 @@
 import { connection } from "next/server";
 import { asc } from "drizzle-orm";
 import { db } from "@/db/client";
+import { audit } from "@/lib/data/audit";
 import { customers } from "@/db/schema";
 import { CUSTOMER_TEMPLATE_HEADER, toCsv } from "@/lib/domain/csv-import";
 import { jstDate } from "@/lib/domain/time";
@@ -19,6 +20,7 @@ export async function GET(request: Request) {
     const list = await db.select().from(customers).orderBy(asc(customers.kana), asc(customers.name));
     rows = [CUSTOMER_TEMPLATE_HEADER, ...list.map((c) => [c.name, c.kana, c.phone, c.email, c.birthday, c.source, c.notes])];
   }
+  await audit("export.customers", { targetType: "export", details: { type, rows: rows.length - 1 } });
   return new Response(toCsv(rows), {
     headers: {
       "Content-Type": "text/csv; charset=utf-8",

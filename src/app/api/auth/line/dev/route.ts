@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { audit } from "@/lib/data/audit";
 import { NextResponse, type NextRequest } from "next/server";
 import { upsertLineCustomer } from "@/lib/line-login";
 import { safeBookPath, setMemberCookie } from "@/lib/member";
@@ -10,5 +11,6 @@ export async function GET(request: NextRequest) {
   const sub = "U" + createHash("sha256").update(name).digest("hex").slice(0, 32);
   const id = await upsertLineCustomer({ sub, name });
   await setMemberCookie(id);
+  await audit("member.login", { actor: `customer:${id}`, targetType: "customer", targetId: id, details: { via: "開発用" }, withRequest: true });
   return NextResponse.redirect(new URL(safeBookPath(request.nextUrl.searchParams.get("next")), request.url));
 }

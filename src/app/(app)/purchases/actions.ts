@@ -8,6 +8,7 @@ import { z } from "zod";
 import { db } from "@/db/client";
 import { inventoryItems, purchaseLines, purchaseSlips, stockMovements, suppliers } from "@/db/schema";
 import { requireAuth } from "@/lib/auth";
+import { audit } from "@/lib/data/audit";
 import { blobOptions, isBlobReady } from "@/lib/blob";
 import { moveStock } from "@/lib/data/inventory";
 import { matchItem, slipTotal } from "@/lib/domain/inventory";
@@ -65,6 +66,7 @@ export async function readSlip(fd: FormData): Promise<SlipReadResult> {
       : Promise.resolve({ error: "AI 読み取りが未設定です(ANTHROPIC_API_KEY)。内容を手入力してください" }),
   ]);
   const result: SlipReadResult = { photoUrl: photo.url, photoError: photo.error };
+  await audit("purchase.read", { targetType: "purchase", details: { photoSaved: Boolean(photo.url), ...("error" in ocr ? { ocrError: ocr.error } : { lines: ocr.data.lines.length, supplier: ocr.data.supplierName }) } });
   if ("error" in ocr) return { ...result, ocrError: ocr.error };
 
   const [sups, items] = await Promise.all([
@@ -157,6 +159,11 @@ export async function savePurchase(payload: SlipPayload): Promise<{ error: strin
     }
     return slip.id;
   });
+  await audit("purchase.save", {
+    targetType: "purchase",
+    targetId: slipId,
+    details: { purchaseDate: d.purchaseDate, supplierId: d.supplierId, slipNo: d.slipNo, source: d.source, total: d.total ?? slipTotal(lines), lines: lines.map((l) => ({ name: l.name, quantity: l.quantity, unitCost: l.unitCost })), updateCost: d.updateCost },
+  });
   revalidatePath("/purchases", "layout");
   revalidatePath("/inventory", "layout");
   revalidatePath("/reports/inventory");
@@ -166,6 +173,7 @@ export async function savePurchase(payload: SlipPayload): Promise<{ error: strin
 /** 伝票を削除し、加算した在庫を戻す */
 export async function deleteSlip(id: number) {
   await requireAuth();
+  const slip = await db.query.purchaseSlips.findFirst({ where: eq(purchaseSlips.id, id), columns: { purchaseDate: true, slipNo: true, total: true, supplierId: true } });
   await db.transaction(async (tx) => {
     const moves = await tx
       .select()
@@ -176,6 +184,7 @@ export async function deleteSlip(id: number) {
     }
     await tx.delete(purchaseSlips).where(eq(purchaseSlips.id, id));
   });
+  await audit("purchase.delete", { targetType: "purchase", targetId: id, details: { ...(slip ?? {}) } });
   revalidatePath("/purchases", "layout");
   revalidatePath("/inventory", "layout");
   revalidatePath("/reports/inventory");

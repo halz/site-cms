@@ -7,6 +7,8 @@ import { z } from "zod";
 import { db } from "@/db/client";
 import { suppliers } from "@/db/schema";
 import { requireAuth } from "@/lib/auth";
+import { audit } from "@/lib/data/audit";
+import { diffFields, pickKeys } from "@/lib/domain/audit";
 
 export type SupplierFormState = { error?: string } | null;
 
@@ -33,8 +35,14 @@ export async function saveSupplier(id: number | null, _: SupplierFormState, fd: 
   );
   if (!parsed.success) return { error: parsed.error.issues[0].message };
   let supplierId = id;
-  if (supplierId) await db.update(suppliers).set(parsed.data).where(eq(suppliers.id, supplierId));
-  else [{ id: supplierId }] = await db.insert(suppliers).values(parsed.data).returning({ id: suppliers.id });
+  if (supplierId) {
+    const before = await db.query.suppliers.findFirst({ where: eq(suppliers.id, supplierId) });
+    await db.update(suppliers).set(parsed.data).where(eq(suppliers.id, supplierId));
+    await audit("supplier.update", { targetType: "supplier", targetId: supplierId, details: { name: parsed.data.name, changes: diffFields(pickKeys(before, Object.keys(parsed.data)), parsed.data) } });
+  } else {
+    [{ id: supplierId }] = await db.insert(suppliers).values(parsed.data).returning({ id: suppliers.id });
+    await audit("supplier.create", { targetType: "supplier", targetId: supplierId, details: { name: parsed.data.name } });
+  }
   revalidatePath("/suppliers", "layout");
   revalidatePath("/inventory", "layout");
   redirect(`/suppliers/${supplierId}`);
@@ -46,6 +54,7 @@ export async function createSupplierQuick(name: string): Promise<{ id: number; n
   const v = name.trim();
   if (!v) return { error: "仕入先名を入力してください" };
   const [row] = await db.insert(suppliers).values({ name: v }).returning({ id: suppliers.id, name: suppliers.name });
+  await audit("supplier.create", { targetType: "supplier", targetId: row.id, details: { name: v, quick: true } });
   revalidatePath("/suppliers", "layout");
   return row;
 }
@@ -53,5 +62,6 @@ export async function createSupplierQuick(name: string): Promise<{ id: number; n
 export async function toggleSupplier(id: number, active: boolean) {
   await requireAuth();
   await db.update(suppliers).set({ active }).where(eq(suppliers.id, id));
+  await audit("supplier.active", { targetType: "supplier", targetId: id, details: { active } });
   revalidatePath("/suppliers", "layout");
 }
