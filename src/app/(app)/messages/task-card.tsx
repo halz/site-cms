@@ -2,7 +2,8 @@
 
 import { useState, useTransition } from "react";
 import { CopyButton } from "@/components/copy-button";
-import { markSent, sendEmail, sendLine, skipTask } from "./actions";
+import { SmsCounter } from "@/components/sms-counter";
+import { markSent, sendEmail, sendLine, sendSmsTask, skipTask } from "./actions";
 import { AvatarImage } from "@/components/avatar-image";
 
 export type TaskCardProps = {
@@ -13,6 +14,7 @@ export type TaskCardProps = {
   body: string;
   sub: string;
   smsHref: string | null;
+  canSmsApi: boolean; // SMSLINK で送れる(SMS 機能オン・接続済み・携帯番号あり)
   mailHref: string | null;
   canAutoEmail: boolean;
   canLine: boolean; // Push で送れる(トークン設定済み・LINE 連携済み)
@@ -37,6 +39,7 @@ export function TaskCard(t: TaskCardProps) {
         <p className="rounded-lg border border-border bg-hover px-3 py-2.5 text-[13px] leading-relaxed whitespace-pre-wrap text-soft">
           {t.body}
         </p>
+        {t.canSmsApi && <SmsCounter text={t.body} />}
         {error && <p className="text-[13px] text-danger">{error}</p>}
         <div className="flex flex-wrap gap-1.5">
           {t.chatUrl && (
@@ -63,7 +66,22 @@ export function TaskCard(t: TaskCardProps) {
               {pending ? "送信中…" : "LINE で送る"}
             </button>
           )}
-          {t.smsHref && (
+          {t.canSmsApi ? (
+            <button
+              type="button"
+              className={t.canLine ? "btn-secondary" : "btn-primary"}
+              disabled={pending}
+              title="SMSLINK から送ります（1 通ごとに料金がかかります）"
+              onClick={() =>
+                start(async () => {
+                  const res = await sendSmsTask(t.id);
+                  setError(res.error ?? null);
+                })
+              }
+            >
+              {pending ? "送信中…" : "SMS で送る"}
+            </button>
+          ) : t.smsHref && (
             // SMS アプリを開くと同時に送信済みにする(送らなかった場合は履歴から戻せる)
             <a href={t.smsHref} className={t.canLine ? "btn-secondary" : "btn-primary"} onClick={() => start(() => markSent(t.id, "sms"))}>
               SMSで送る

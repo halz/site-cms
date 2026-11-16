@@ -11,7 +11,8 @@ export async function proxy(request: NextRequest) {
     pathname === "/book" ||
     pathname.startsWith("/book/") ||
     pathname.startsWith("/api/auth/line/") ||
-    pathname.startsWith("/api/book/")
+    pathname.startsWith("/api/book/") ||
+    pathname.startsWith("/api/sms/webhook/") // SMSLINK からの配信結果(URL の秘密の値で確かめる)
   )
     return NextResponse.next();
 

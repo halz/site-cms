@@ -5,11 +5,12 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { db } from "@/db/client";
-import { customers, kartes, lineMessages, messageTasks, reservationPhotos, reservations, sales } from "@/db/schema";
+import { customers, kartes, lineMessages, messageTasks, reservationPhotos, reservations, sales, smsMessages } from "@/db/schema";
 import { requireAuth } from "@/lib/auth";
 import { audit } from "@/lib/data/audit";
 import { diffFields, pickKeys } from "@/lib/domain/audit";
 import { recordLineManual, sendLineToCustomer } from "@/lib/data/line-messages";
+import { sendSmsToCustomer } from "@/lib/data/sms";
 import { looksGarbled, mapCustomerRows, parseCsv } from "@/lib/domain/csv-import";
 import { CustomerIndex, matchImportRow, nameFromProfile } from "@/lib/domain/customer-import";
 import { fetchLineProfile, type LineProfileResult } from "@/lib/notify/line";
@@ -83,6 +84,7 @@ export async function mergeCustomer(fromId: number, fd: FormData) {
     await tx.update(messageTasks).set({ customerId: intoId }).where(eq(messageTasks.customerId, fromId));
     await tx.update(lineMessages).set({ customerId: intoId }).where(eq(lineMessages.customerId, fromId));
     await tx.update(reservationPhotos).set({ customerId: intoId }).where(eq(reservationPhotos.customerId, fromId));
+    await tx.update(smsMessages).set({ customerId: intoId }).where(eq(smsMessages.customerId, fromId));
     // unique 制約があるので、先に元の顧客から LINE を外す
     await tx.update(customers).set({ lineUserId: null }).where(eq(customers.id, fromId));
     await tx
@@ -130,6 +132,16 @@ export async function recordCustomLineChat(customerId: number, _: LineSendState,
   await audit("customer.line_chat", { targetType: "customer", targetId: customerId, details: { text: text.slice(0, 500) } });
   revalidatePath(`/customers/${customerId}`);
   return { ok: true };
+}
+
+/** 顧客詳細から SMSLINK で SMS を送る(SMS 機能がオン・接続設定済み・携帯番号ありのとき) */
+export async function sendCustomSms(customerId: number, _: LineSendState, fd: FormData): Promise<LineSendState> {
+  await requireAuth();
+  const text = String(fd.get("text") ?? "").trim();
+  if (!text) return { error: "メッセージを入力してください" };
+  const r = await sendSmsToCustomer(customerId, text, { kind: "custom" });
+  revalidatePath(`/customers/${customerId}`);
+  return r.ok ? { ok: true } : { error: r.error };
 }
 
 // ---- CSV インポート ----

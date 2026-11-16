@@ -5,8 +5,9 @@ import { reservations } from "@/db/schema";
 import { renderTemplate, type TemplateVars } from "@/lib/domain/template";
 import { formatDateJa, minToHm } from "@/lib/domain/time";
 import { shouldPushRequest } from "@/lib/domain/line-chat";
-import { getBookingSettings, getSettings } from "@/lib/settings";
+import { getBookingSettings, getSettings, getSmsSettings } from "@/lib/settings";
 import { recordLineDraft, sendLineToCustomer } from "./line-messages";
+import { sendSmsToCustomer } from "./sms";
 import { menuLabel } from "./reservations";
 
 export type NoticeKind = "requested" | "confirmed" | "declined" | "proposed";
@@ -61,7 +62,16 @@ export async function buildBookingNotice(
 export async function notifyBookingResult(reservationId: number, kind: NoticeKind, mypageUrl = "") {
   try {
     const n = await buildBookingNotice(reservationId, kind, mypageUrl);
-    if (!n?.lineLinked) return;
+    if (!n) return;
+    if (!n.lineLinked) {
+      // LINE 未連携のお客様: 設定でオンなら SMS(SMSLINK)で送る。携帯番号が無い・送れない状態なら何もしない
+      const sms = await getSmsSettings();
+      if (sms.enabled && sms.autoBookingNotice) {
+        const r = await sendSmsToCustomer(n.customerId, n.body, { kind, reservationId });
+        if (!r.ok) console.warn("予約のお知らせを SMS で送れませんでした", { reservationId, kind, error: r.error });
+      }
+      return;
+    }
     const b = await getBookingSettings();
     if (b.noticeMode === "push" && b.messagingToken) {
       await sendLineToCustomer(n.customerId, n.body, { kind, reservationId });

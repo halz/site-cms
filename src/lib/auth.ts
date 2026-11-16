@@ -1,9 +1,9 @@
 import "server-only";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import { mayEditSale, mayVoidSale } from "./domain/permissions";
+import { mayEditSale, mayManageSms, mayVoidSale } from "./domain/permissions";
 import { getSessionRole, SESSION_COOKIE, type SessionRole } from "./session";
-import { getPermissionSettings } from "./settings";
+import { getPermissionSettings, getSmsSettings } from "./settings";
 
 async function currentRole(): Promise<SessionRole | null> {
   const store = await cookies();
@@ -42,4 +42,10 @@ export async function canEditSale(): Promise<boolean> {
 export async function canVoidSale(): Promise<boolean> {
   const [role, p] = await Promise.all([currentRole(), getPermissionSettings()]);
   return mayVoidSale(role, p);
+}
+
+/** SMS 連携の設定を見る・変えられるか(Godmode、または SMS がオンで設定 → 権限でスタッフに許可されている) */
+export async function canManageSms(): Promise<boolean> {
+  const [role, p, s] = await Promise.all([currentRole(), getPermissionSettings(), getSmsSettings()]);
+  return mayManageSms(role, p, s.enabled);
 }

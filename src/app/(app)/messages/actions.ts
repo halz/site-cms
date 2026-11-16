@@ -7,6 +7,7 @@ import { messageTasks } from "@/db/schema";
 import { requireAuth } from "@/lib/auth";
 import { audit } from "@/lib/data/audit";
 import { sendLineToCustomer } from "@/lib/data/line-messages";
+import { sendSmsToCustomer } from "@/lib/data/sms";
 import { MESSAGE_KIND_LABELS } from "@/lib/data/messages";
 import { getChannels } from "@/lib/notify";
 import { getSettings } from "@/lib/settings";
@@ -65,5 +66,16 @@ export async function sendLine(id: number): Promise<{ error?: string }> {
     return { error: r.error };
   }
   await setStatus(id, "sent", "line", "message.line");
+  return {};
+}
+
+/** SMSLINK(API)で SMS を送る(SMS 機能がオン・接続設定済みのとき)。送れたら送信済みにする */
+export async function sendSmsTask(id: number): Promise<{ error?: string }> {
+  await requireAuth();
+  const task = await db.query.messageTasks.findFirst({ where: eq(messageTasks.id, id) });
+  if (!task || task.status !== "pending") return { error: "送信対象が見つかりません" };
+  const r = await sendSmsToCustomer(task.customerId, task.body, { kind: "task", reservationId: task.reservationId, messageTaskId: task.id });
+  if (!r.ok) return { error: r.error };
+  await setStatus(id, "sent", "sms", "message.sent");
   return {};
 }
