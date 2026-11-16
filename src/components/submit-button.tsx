@@ -13,7 +13,7 @@ export function SubmitButton({
   const keepPending = useKeepFormPending();
   const pending = status.pending || keepPending;
   return (
-    <button type="submit" className={className} disabled={pending || rest.disabled} {...rest}>
+    <button type="submit" className={className} {...rest} disabled={pending || rest.disabled}>
       {pending ? pendingText : children}
     </button>
   );

@@ -20,7 +20,7 @@ import {
 
 export type BadgeKey = "messages" | "checkout" | "lowStock" | "requests" | "waiting";
 /** 設定で丸ごとオン・オフできる機能(off のときはメニューに出さない)。god = オーナー(Godmode)だけに出すメニュー */
-export type Feature = "checkin" | "god";
+export type Feature = "checkin" | "god" | "sms";
 export type NavItem = {
   href: string;
   label: string;
@@ -72,6 +72,7 @@ export const NAV: NavGroup[] = [
       { href: "/settings/booking", label: "Web 予約", Icon: CalendarIcon },
       { href: "/settings/line", label: "LINE 連携", Icon: ChatIcon },
       { href: "/settings/checkin", label: "チェックイン", Icon: ScanIcon },
+      { href: "/settings/sms", label: "SMS 連携", Icon: ChatIcon, feature: "sms" },
       { href: "/settings/permissions", label: "権限", Icon: ShieldIcon, feature: "god" },
       { href: "/audit", label: "監査ログ", Icon: ClipboardIcon, feature: "god" },
     ],

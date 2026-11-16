@@ -220,3 +220,51 @@ export async function savePermissionSettings(value: PermissionSettings): Promise
     .values({ key: PERMISSIONS_KEY, value })
     .onConflictDoUpdate({ target: settings.key, set: { value } });
 }
+
+// ---- SMS(SMSLINK の API 版 CPaaS NOW)。値は DB に保存(LINE と同じく環境変数は使わない) ----
+const SMS_KEY = "sms";
+
+export const SMS_SANDBOX_URL = "https://sandbox.cpaasnow.com";
+
+export type SmsSettings = {
+  enabled: boolean; // SMS 機能そのもののオン・オフ(Godmode だけが切り替える)
+  env: "sandbox" | "production"; // 開発環境(本物は送られない) / 本番
+  productionUrl: string | null; // 契約時に案内される本番の URL(例: https://xxx.cpaasnow.com)
+  apiToken: string | null; // 管理画面の「設定」に出る API トークン
+  webhookSecret: string | null; // 配信結果の Webhook の URL に入れる推測できない値
+  monthlyLimit: number | null; // 月の上限(通数)。超えたら送らない
+  autoBookingNotice: boolean; // LINE 未連携のお客様に、予約の確定・お断り・日時提案を SMS で自動送信
+  autoReminder: boolean; // LINE 未連携のお客様に、前日のリマインドを毎朝 SMS で自動送信
+};
+
+export const DEFAULT_SMS: SmsSettings = {
+  enabled: false,
+  env: "sandbox",
+  productionUrl: null,
+  apiToken: null,
+  webhookSecret: null,
+  monthlyLimit: null,
+  autoBookingNotice: false,
+  autoReminder: false,
+};
+
+export async function getSmsSettings(): Promise<SmsSettings> {
+  const row = await db.query.settings.findFirst({ where: eq(settings.key, SMS_KEY) });
+  const saved = (row?.value ?? {}) as Partial<SmsSettings>;
+  return { ...DEFAULT_SMS, ...saved, env: saved.env === "production" ? "production" : "sandbox" };
+}
+
+export async function saveSmsSettings(value: SmsSettings): Promise<void> {
+  await db
+    .insert(settings)
+    .values({ key: SMS_KEY, value })
+    .onConflictDoUpdate({ target: settings.key, set: { value } });
+}
+
+/** SMS を送るための接続先とトークン。機能がオフ・未設定なら null */
+export function smsEndpoint(s: SmsSettings): { baseUrl: string; token: string } | null {
+  if (!s.enabled || !s.apiToken) return null;
+  const baseUrl = s.env === "production" ? s.productionUrl : SMS_SANDBOX_URL;
+  if (!baseUrl) return null;
+  return { baseUrl: baseUrl.replace(/\/+$/, ""), token: s.apiToken };
+}

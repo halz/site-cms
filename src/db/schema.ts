@@ -416,6 +416,37 @@ export const lineMessages = sqliteTable(
   (t) => [index("line_messages_customer_idx").on(t.customerId), index("line_messages_reservation_idx").on(t.reservationId)],
 );
 
+// SMS(SMSLINK の API 版 CPaaS NOW)で送った記録。結果は Webhook か結果取得 API で更新する
+export const SMS_KINDS = ["requested", "confirmed", "declined", "proposed", "task", "custom", "test"] as const;
+export type SmsKind = (typeof SMS_KINDS)[number];
+export const SMS_STATUSES = ["accepted", "delivered", "failed"] as const;
+export type SmsStatus = (typeof SMS_STATUSES)[number];
+
+export const smsMessages = sqliteTable(
+  "sms_messages",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    customerId: integer("customer_id").references(() => customers.id, { onDelete: "set null" }), // テスト送信は null
+    reservationId: integer("reservation_id").references(() => reservations.id, { onDelete: "set null" }),
+    messageTaskId: integer("message_task_id").references(() => messageTasks.id, { onDelete: "set null" }),
+    kind: text("kind", { enum: SMS_KINDS }).notNull(),
+    to: text("to").notNull(),
+    body: text("body").notNull(),
+    status: text("status", { enum: SMS_STATUSES }).notNull(),
+    deliveryOrderId: integer("delivery_order_id"),
+    carrier: text("carrier"),
+    usageCount: integer("usage_count"), // 課金される通数(届いたときに確定)
+    error: text("error"),
+    deliveredAt: text("delivered_at"),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index("sms_messages_customer_idx").on(t.customerId),
+    index("sms_messages_order_idx").on(t.deliveryOrderId),
+    index("sms_messages_created_idx").on(t.createdAt),
+  ],
+);
+
 export const settings = sqliteTable("settings", {
   key: text("key").primaryKey(),
   value: text("value", { mode: "json" }).notNull(),

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { audit } from "@/lib/data/audit";
 import { generateMessageTasks } from "@/lib/data/messages";
+import { refreshSmsStatuses, sendDueRemindersBySms } from "@/lib/data/sms";
 import { closeDay, getUnclosedDays } from "@/lib/data/reports";
 import { addDays, jstDate } from "@/lib/domain/time";
 
@@ -20,7 +21,11 @@ export async function GET(request: Request) {
   const toClose = [...new Set([...(await getUnclosedDays(today)), yesterday])];
   for (const d of toClose) await closeDay(d);
   const created = await generateMessageTasks(today);
-  await audit("system.daily", { actor: "system", targetType: "system", details: { today, closedDays: toClose, createdMessageTasks: created } });
+  // SMS(SMSLINK): 設定でオンならリマインドを自動送信し、送信中のまま残っている分の結果を確かめる
+  // (失敗しても日報の締めや連絡の作成には影響させない)
+  const smsReminders = await sendDueRemindersBySms(today).catch((e) => (console.error("SMS のリマインド送信に失敗", e), { sent: 0, failed: 0 }));
+  const smsUpdated = await refreshSmsStatuses().catch((e) => (console.error("SMS の結果確認に失敗", e), 0));
+  await audit("system.daily", { actor: "system", targetType: "system", details: { today, closedDays: toClose, createdMessageTasks: created, smsReminders, smsUpdated } });
 
-  return NextResponse.json({ today, closedDays: toClose, createdMessageTasks: created });
+  return NextResponse.json({ today, closedDays: toClose, createdMessageTasks: created, smsReminders, smsUpdated });
 }

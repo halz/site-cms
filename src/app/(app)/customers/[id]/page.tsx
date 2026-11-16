@@ -9,7 +9,10 @@ import { getCustomer, getCustomerHistory, getCustomerStats, listCustomersForPick
 import { listConsentsForCustomer } from "@/lib/data/consents";
 import { isLineMessagingReady, listLineMessages } from "@/lib/data/line-messages";
 import { chatManagerUrl } from "@/lib/domain/line-chat";
-import { getBookingSettings, getCheckinSettings } from "@/lib/settings";
+import { getBookingSettings, getCheckinSettings, getSmsSettings } from "@/lib/settings";
+import { listCustomerSms, smsReadyError } from "@/lib/data/sms";
+import { smsErrorLabel, SMS_STATUS_LABELS, toSmsNumber } from "@/lib/domain/sms";
+import { SmsMessageForm } from "./sms-message";
 import { staffCheckInCustomer } from "../../reception/actions";
 import { menuLabel, visitLabel } from "@/lib/data/reservations";
 import { yen } from "@/lib/domain/report";
@@ -22,6 +25,7 @@ import { CustomerSubscriptions } from "./subscriptions";
 
 export const metadata: Metadata = { title: "顧客カルテ" };
 
+const SMS_KIND_LABELS = { requested: "予約リクエスト受付", confirmed: "予約確定のお知らせ", declined: "お断りのお知らせ", proposed: "日時提案のお知らせ", task: "連絡", custom: "メッセージ", test: "テスト" } as const;
 const LINE_KIND_LABELS = { requested: "予約リクエスト受付のお知らせ", confirmed: "予約確定のお知らせ", declined: "お断りのお知らせ", proposed: "日時提案のお知らせ", task: "連絡", custom: "メッセージ", receipt: "レシート" } as const;
 const fmtSent = (iso: string) =>
   new Intl.DateTimeFormat("ja-JP", { timeZone: "Asia/Tokyo", month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" }).format(
@@ -38,7 +42,7 @@ export default async function CustomerPage({ params }: PageProps<"/customers/[id
     notFound();
   }
   const today = jstDate();
-  const [stats, history, others, lineReady, lineLog, b, consentList, checkin, subs, plans] = await Promise.all([
+  const [stats, history, others, lineReady, lineLog, b, consentList, checkin, subs, plans, smsSettings, smsLog] = await Promise.all([
     getCustomerStats(customer.id),
     getCustomerHistory(customer.id),
     customer.lineUserId ? listCustomersForPicker() : Promise.resolve([]),
@@ -49,7 +53,10 @@ export default async function CustomerPage({ params }: PageProps<"/customers/[id
     getCheckinSettings(),
     subscriptionsWithState(customer.id, today),
     listSubscriptionMenus(),
+    getSmsSettings(),
+    listCustomerSms(customer.id),
   ]);
+  const smsTo = toSmsNumber(customer.phone);
   // LINE ログインで登録された方が、以前から登録済みの方と同じ人かもしれない時のまとめ先候補(LINE 未連携の顧客)
   const lineIds = new Set(others.filter((o) => o.id !== customer.id && o.lineUserId).map((o) => o.id));
   const mergeTargets = others.filter((o) => o.id !== customer.id && !lineIds.has(o.id));
@@ -202,6 +209,31 @@ export default async function CustomerPage({ params }: PageProps<"/customers/[id
                           {m.status === "manual" && <span>チャット</span>}
                           {m.status === "draft" && <span className="text-warning">返信待ち</span>}
                           {m.status === "failed" && <span className="text-danger">送れませんでした: {m.error}</span>}
+                        </div>
+                        <p className="mt-0.5 line-clamp-3 whitespace-pre-wrap text-soft">{m.body}</p>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            </Section>
+          )}
+
+          {/* SMS(SMSLINK): 機能がオンで携帯番号があるとき。送った記録はオフでも残っていれば出す */}
+          {((smsSettings.enabled && smsTo) || smsLog.length > 0) && (
+            <Section title="SMS">
+              <div className="card space-y-3">
+                {smsSettings.enabled && smsTo && <SmsMessageForm customerId={customer.id} notReady={smsReadyError(smsSettings)} phone={smsTo} />}
+                {smsLog.length > 0 && (
+                  <ul className={`space-y-2 ${smsSettings.enabled && smsTo ? "border-t border-border pt-3" : ""}`}>
+                    {smsLog.map((m) => (
+                      <li key={m.id} className="text-[13px]">
+                        <div className="flex flex-wrap items-center gap-2 text-[12px] text-subtle">
+                          <span className="tabular-nums">{fmtSent(m.createdAt)}</span>
+                          <span>{SMS_KIND_LABELS[m.kind]}</span>
+                          <span className={m.status === "delivered" ? "text-success" : m.status === "failed" ? "text-danger" : ""}>{SMS_STATUS_LABELS[m.status]}</span>
+                          {m.status === "failed" && m.error && <span className="text-danger">{smsErrorLabel(m.error, m.error)}</span>}
+                          {m.usageCount != null && m.usageCount > 1 && <span className="tabular-nums">{m.usageCount} 通</span>}
                         </div>
                         <p className="mt-0.5 line-clamp-3 whitespace-pre-wrap text-soft">{m.body}</p>
                       </li>

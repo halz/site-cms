@@ -13,9 +13,10 @@ import { formatDateJa, jstDate, minToHm } from "@/lib/domain/time";
 import { listCustomersForPicker } from "@/lib/data/customers";
 import { isLineMessagingReady } from "@/lib/data/line-messages";
 import { chatManagerUrl } from "@/lib/domain/line-chat";
-import { getBookingSettings } from "@/lib/settings";
 import { getChannels } from "@/lib/notify";
-import { getSettings } from "@/lib/settings";
+import { smsReadyError } from "@/lib/data/sms";
+import { toSmsNumber } from "@/lib/domain/sms";
+import { getBookingSettings, getSettings, getSmsSettings } from "@/lib/settings";
 import { reopenTask } from "./actions";
 import { PickLine } from "./pick-line";
 import { TaskCard } from "./task-card";
@@ -34,19 +35,21 @@ export default async function MessagesPage() {
   await connection();
   const today = jstDate();
   await generateMessageTasks(today);
-  const [pending, done, s, lineReady, picker, b] = await Promise.all([
+  const [pending, done, s, lineReady, picker, b, smsSettings] = await Promise.all([
     getPendingTasks(today),
     getRecentDoneTasks(),
     getSettings(),
     isLineMessagingReady(),
     listCustomersForPicker(),
     getBookingSettings(),
+    getSmsSettings(),
   ]);
   const chatUrl = chatManagerUrl({ override: b.lineChatUrl, basicId: b.lineBasicId });
   const lineCustomers = picker.filter((c) => c.lineUserId).map(({ id, name, kana, phone }) => ({ id, name, kana, phone }));
   const channels = getChannels();
   const sms = channels.find((c) => c.id === "sms")!;
   const email = channels.find((c) => c.id === "email")!;
+  const smsApiReady = !smsReadyError(smsSettings);
 
   const groups = (Object.keys(MESSAGE_KIND_LABELS) as MessageKind[]).map((kind) => ({
     kind,
@@ -94,6 +97,7 @@ export default async function MessagesPage() {
                     body={t.body}
                     sub={sub(t)}
                     smsHref={sms.available(t.customer) ? sms.link!(t.customer, t.body, subject) : null}
+                    canSmsApi={smsApiReady && Boolean(toSmsNumber(t.customer.phone))}
                     mailHref={email.available(t.customer) ? email.link!(t.customer, t.body, subject) : null}
                     canAutoEmail={!!email.autoSend && email.available(t.customer)}
                     canLine={lineReady && !!t.customer.lineUserId}
