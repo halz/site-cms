@@ -64,6 +64,7 @@ export const LP_SECTIONS: { [T in LpSectionType]: { label: string; description: 
     variants: [
       { id: "center", label: "中央寄せ" },
       { id: "split", label: "左右分割" },
+      { id: "photo", label: "写真を大きく" },
     ],
   },
   concept: {
@@ -72,6 +73,7 @@ export const LP_SECTIONS: { [T in LpSectionType]: { label: string; description: 
     variants: [
       { id: "center", label: "中央寄せ" },
       { id: "side", label: "見出しを左に" },
+      { id: "photo", label: "写真付き" },
     ],
   },
   menu: {
@@ -79,6 +81,7 @@ export const LP_SECTIONS: { [T in LpSectionType]: { label: string; description: 
     description: "「設定 → メニュー・料金」の内容を自動で表示",
     variants: [
       { id: "list", label: "一覧表" },
+      { id: "columns", label: "2 列の一覧" },
       { id: "cards", label: "カード" },
     ],
   },
@@ -96,11 +99,19 @@ export const LP_SECTIONS: { [T in LpSectionType]: { label: string; description: 
     variants: [
       { id: "band", label: "色の帯" },
       { id: "card", label: "カード" },
+      { id: "split", label: "左右に並べる" },
     ],
   },
 };
 
 export const LP_SECTION_TYPES = Object.keys(LP_SECTIONS) as LpSectionType[];
+
+/** 写真を使うデザイン案(写真が未設定なら、編集画面で写真を選ぶよう案内する) */
+export function variantUsesImage(type: LpSectionType, variant: string): boolean {
+  if (type === "hero") return true; // 中央寄せは背景に、左右分割は右側に、写真を大きくは全面に敷く
+  if (type === "concept") return variant === "photo";
+  return false;
+}
 
 const isSectionType = (v: unknown): v is LpSectionType => typeof v === "string" && (LP_SECTION_TYPES as string[]).includes(v);
 
@@ -241,7 +252,7 @@ export function normalizeLpDoc(v: unknown): LpDoc {
 // ---- URL 名(スラッグ) ----
 
 /** 今後の機能で使う予定の名前(画像の置き場所・予約ページなど) */
-export const LP_RESERVED_SLUGS = ["site", "site-assets", "api", "book", "login", "lp", "admin"];
+export const LP_RESERVED_SLUGS = ["site", "site-assets", "api", "book", "login", "lp", "lp-editor", "lp-preview", "admin"];
 
 export const normalizeSlug = (v: string) => v.trim().toLowerCase();
 
@@ -339,3 +350,37 @@ export function offRedirectUrlError(url: string, lpHosts: string[]): string | nu
 export function offRedirectTarget(s: LpSettings): string | null {
   return !s.enabled && s.offRedirect ? s.offRedirectUrl : null;
 }
+
+// ---- 写真 ----
+
+/** 保存できる写真の大きさの上限(ブラウザで長辺 1920px に縮小してから送るので、ふつうは 0.3〜0.8MB) */
+export const LP_IMAGE_MAX_BYTES = 2 * 1024 * 1024;
+/** 1 つの LP に保存できる写真の数 */
+export const LP_IMAGE_MAX_PER_PAGE = 100;
+
+export type LpImageType = "image/jpeg" | "image/png" | "image/webp";
+
+/**
+ * 写真の形式をファイルの先頭のバイト列で判定する(送られてきた Content-Type は信用しない)。
+ * JPEG・PNG・WebP 以外(SVG・HTML など)は null = 受け付けない
+ */
+export function sniffImageType(b: Uint8Array): LpImageType | null {
+  if (b.length >= 3 && b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff) return "image/jpeg";
+  if (b.length >= 8 && [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a].every((v, i) => b[i] === v)) return "image/png";
+  const ascii = (from: number, to: number) => String.fromCharCode(...b.slice(from, to));
+  if (b.length >= 12 && ascii(0, 4) === "RIFF" && ascii(8, 12) === "WEBP") return "image/webp";
+  return null;
+}
+
+/** 写真を保存できない理由。問題なければ null */
+export function lpImageProblem(bytes: Uint8Array, countOnPage: number): string | null {
+  if (bytes.length === 0) return "写真を選んでください";
+  if (bytes.length > LP_IMAGE_MAX_BYTES) return "写真が大きすぎます（2MB まで）";
+  if (!sniffImageType(bytes)) return "JPEG・PNG・WebP の写真を選んでください";
+  if (countOnPage >= LP_IMAGE_MAX_PER_PAGE) return `1 つの LP に保存できる写真は ${LP_IMAGE_MAX_PER_PAGE} 枚までです`;
+  return null;
+}
+
+/** 写真の ID(推測できない 32 桁の英数字)と、その URL */
+export const LP_ASSET_ID_RE = /^[a-f0-9]{32}$/;
+export const lpAssetUrl = (id: string) => `/site-assets/${id}`;

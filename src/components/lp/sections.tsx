@@ -15,7 +15,8 @@ export type LpTextRender = (t: { sectionId: string; path: string; value: string;
 /** 公開ページ用: 空の文章は出さない。改行はそのまま改行にする */
 export const plainText: LpTextRender = ({ value, as: As, className = "" }) => (value.trim() ? <As className={`whitespace-pre-line ${className}`}>{value}</As> : null);
 
-type SectionProps<T extends LpSection["type"]> = { section: LpSectionOf<T>; data: LpData; text: LpTextRender };
+/** editing = 編集画面で描く(空のボタン・表示されないボタン・未設定の写真も、場所が分かるように出す) */
+type SectionProps<T extends LpSection["type"]> = { section: LpSectionOf<T>; data: LpData; text: LpTextRender; editing?: boolean };
 
 const WEEKDAYS = ["日", "月", "火", "水", "木", "金", "土"];
 
@@ -25,50 +26,90 @@ const sectionPad = "py-16 @3xl:py-24";
 const balance = "text-balance [word-break:auto-phrase]";
 const h2 = `text-[clamp(22px,4.2cqw,32px)] leading-[1.4] font-semibold tracking-[0.04em] ${balance}`;
 
-function Button({ button, data, tone = "accent", sectionId, text }: { button: LpButton; data: LpData; tone?: "accent" | "invert"; sectionId: string; text: LpTextRender }) {
+function Button({
+  button,
+  data,
+  tone = "accent",
+  sectionId,
+  text,
+  editing = false,
+}: {
+  button: LpButton;
+  data: LpData;
+  tone?: "accent" | "invert";
+  sectionId: string;
+  text: LpTextRender;
+  editing?: boolean;
+}) {
   const link = resolveButton(button, data);
-  if (!link) return null;
   const color = tone === "accent" ? "bg-(--lp-accent) text-(--lp-accent-fg)" : "bg-(--lp-accent-fg) text-(--lp-accent)";
+  const cls = `mt-2 inline-flex min-h-12 items-center justify-center rounded-full px-8 py-3 text-[15px] leading-tight font-semibold tracking-[0.06em] ${color}`;
+  if (!link) {
+    if (!editing) return null;
+    // 編集画面では、お客様には出ないボタンも薄く出して、文字を直せるようにする
+    return (
+      <span className={`${cls} opacity-45`} title="いまはお客様に表示されないボタンです（文字が空、または行き先が未設定）">
+        {text({ sectionId, path: "button.label", value: button.label, as: "span" })}
+      </span>
+    );
+  }
   return (
-    <a
-      href={link.href}
-      {...(link.external ? { target: "_blank", rel: "noopener noreferrer" } : {})}
-      className={`mt-2 inline-flex min-h-12 items-center justify-center rounded-full px-8 py-3 text-[15px] leading-tight font-semibold tracking-[0.06em] transition-opacity hover:opacity-85 ${color}`}
-    >
-      {text({ sectionId, path: "button.label", value: link.label, as: "span" })}
+    <a href={link.href} {...(link.external ? { target: "_blank", rel: "noopener noreferrer" } : {})} className={`${cls} transition-opacity hover:opacity-85`}>
+      {text({ sectionId, path: "button.label", value: editing ? button.label : link.label, as: "span" })}
     </a>
   );
 }
 
-/** 写真の枠。写真が無いときは配色に合わせた淡い面を出す */
-function Photo({ src, className = "" }: { src: string | null; className?: string }) {
+/** 写真の枠。写真が無いときは配色に合わせた淡い面を出す(編集画面では「写真を選ぶ」案内も) */
+function Photo({ src, className = "", editing = false }: { src: string | null; className?: string; editing?: boolean }) {
   return src ? (
     // eslint-disable-next-line @next/next/no-img-element -- お客様がアップロードした画像。サイズが決まっていないので img で出す
     <img src={src} alt="" className={`size-full object-cover ${className}`} />
   ) : (
-    <div className={`size-full bg-[linear-gradient(135deg,var(--lp-surface),var(--lp-line))] ${className}`} aria-hidden />
+    <div className={`flex size-full items-center justify-center bg-[linear-gradient(135deg,var(--lp-surface),var(--lp-line))] ${className}`} aria-hidden>
+      {editing && <span className="rounded-full bg-(--lp-bg)/80 px-4 py-2 text-[13px] text-(--lp-muted)">写真はサイドバーの「内容」で選べます</span>}
+    </div>
   );
 }
 
 // ---- メインビジュアル ----
 
-function Hero({ section: s, data, text }: SectionProps<"hero">) {
+function Hero({ section: s, data, text, editing }: SectionProps<"hero">) {
   const p = s.props;
-  const copy = (align: string) => (
-    <div className={`flex flex-col gap-5 ${align}`}>
-      {text({ sectionId: s.id, path: "eyebrow", value: p.eyebrow, as: "p", className: "text-[12px] leading-none font-medium tracking-[0.28em] text-(--lp-muted)" })}
-      {text({ sectionId: s.id, path: "title", value: p.title, as: "h1", className: `text-[clamp(30px,7.4cqw,60px)] leading-[1.3] font-semibold tracking-[0.03em] ${balance}` })}
-      {text({ sectionId: s.id, path: "lead", value: p.lead, as: "p", className: "max-w-xl text-[15px] leading-[2] text-pretty text-(--lp-muted) @3xl:text-[16px]" })}
-      <Button button={p.button} data={data} sectionId={s.id} text={text} />
-    </div>
-  );
+  // onPhoto = 写真の上に白い文字で載せる(「写真を大きく」)
+  const copy = (align: string, onPhoto = false) => {
+    const muted = onPhoto ? "text-white/85" : "text-(--lp-muted)";
+    return (
+      <div className={`flex flex-col gap-5 ${align}`}>
+        {text({ sectionId: s.id, path: "eyebrow", value: p.eyebrow, as: "p", className: `text-[12px] leading-none font-medium tracking-[0.28em] ${muted}` })}
+        {text({ sectionId: s.id, path: "title", value: p.title, as: "h1", className: `text-[clamp(30px,7.4cqw,60px)] leading-[1.3] font-semibold tracking-[0.03em] ${balance}` })}
+        {text({ sectionId: s.id, path: "lead", value: p.lead, as: "p", className: `max-w-xl text-[15px] leading-[2] text-pretty @3xl:text-[16px] ${muted}` })}
+        <Button button={p.button} data={data} sectionId={s.id} text={text} editing={editing} />
+      </div>
+    );
+  };
+  if (s.variant === "photo") {
+    return (
+      <section className="relative isolate overflow-hidden bg-(--lp-accent) text-white">
+        {p.image && (
+          <>
+            <div className="absolute inset-0 -z-20">
+              <Photo src={p.image} />
+            </div>
+            <div className="absolute inset-0 -z-10 bg-[linear-gradient(to_top,rgb(0_0_0/0.62),rgb(0_0_0/0.18)_60%,rgb(0_0_0/0.05))]" aria-hidden />
+          </>
+        )}
+        <div className={`${wrap} flex min-h-[520px] items-end pt-32 pb-14 @3xl:min-h-[680px] @3xl:pb-20`}>{copy("items-start text-left", true)}</div>
+      </section>
+    );
+  }
   if (s.variant === "split") {
     return (
       <section className="bg-(--lp-surface)">
         <div className="mx-auto grid w-full max-w-6xl @3xl:min-h-[560px] @3xl:grid-cols-2">
           <div className="flex items-center px-6 py-16 @3xl:px-12 @3xl:py-20">{copy("items-start text-left")}</div>
           <div className="aspect-[4/3] @3xl:aspect-auto">
-            <Photo src={p.image} />
+            <Photo src={p.image} editing={editing} />
           </div>
         </div>
       </section>
@@ -91,10 +132,26 @@ function Hero({ section: s, data, text }: SectionProps<"hero">) {
 
 // ---- コンセプト ----
 
-function Concept({ section: s, text }: SectionProps<"concept">) {
+function Concept({ section: s, text, editing }: SectionProps<"concept">) {
   const p = s.props;
   const heading = text({ sectionId: s.id, path: "heading", value: p.heading, as: "h2", className: h2 });
   const body = text({ sectionId: s.id, path: "body", value: p.body, as: "p", className: "text-[15px] leading-[2.1] @3xl:text-[16px]" });
+  if (s.variant === "photo") {
+    return (
+      <section className={sectionPad}>
+        <div className={`${wrap} grid items-center gap-8 @3xl:grid-cols-2 @3xl:gap-14`}>
+          <div className="aspect-[4/3] overflow-hidden rounded-2xl @3xl:aspect-[4/5]">
+            <Photo src={p.image} editing={editing} />
+          </div>
+          <div className="flex flex-col gap-6">
+            {heading}
+            <span className="h-px w-12 bg-(--lp-accent)" aria-hidden />
+            {body}
+          </div>
+        </div>
+      </section>
+    );
+  }
   if (s.variant === "side") {
     return (
       <section className={sectionPad}>
@@ -158,7 +215,7 @@ function Menu({ section: s, data, text }: SectionProps<"menu">) {
             ))}
           </div>
         ) : (
-          <div className="mx-auto flex w-full max-w-3xl flex-col gap-10">
+          <div className={s.variant === "columns" ? "grid w-full gap-10 @3xl:grid-cols-2 @3xl:gap-x-14" : "mx-auto flex w-full max-w-3xl flex-col gap-10"}>
             {groups.map((g) => (
               <div key={g.category}>
                 <h3 className="border-b border-(--lp-fg) pb-3 text-[13px] leading-none font-semibold tracking-[0.18em]">{g.label}</h3>
@@ -246,14 +303,31 @@ function Access({ section: s, data, text }: SectionProps<"access">) {
 
 // ---- 予約ボタン ----
 
-function Cta({ section: s, data, text }: SectionProps<"cta">) {
+function Cta({ section: s, data, text, editing }: SectionProps<"cta">) {
   const p = s.props;
+  const band = s.variant === "band";
+  const heading = text({ sectionId: s.id, path: "heading", value: p.heading, as: "h2", className: h2 });
+  const body = text({ sectionId: s.id, path: "body", value: p.body, as: "p", className: `max-w-xl text-[15px] ${band ? "opacity-85" : "text-(--lp-muted)"}` });
+  const button = <Button button={p.button} data={data} tone={band ? "invert" : "accent"} sectionId={s.id} text={text} editing={editing} />;
+  if (s.variant === "split") {
+    return (
+      <section className={`${sectionPad} bg-(--lp-surface)`}>
+        <div className={`${wrap} flex flex-col items-start gap-6 @3xl:flex-row @3xl:items-center @3xl:justify-between @3xl:gap-14`}>
+          <div className="flex flex-col gap-3">
+            {heading}
+            {body}
+          </div>
+          <div className="shrink-0">{button}</div>
+        </div>
+      </section>
+    );
+  }
   const card = s.variant === "card";
   const inner = (
     <>
-      {text({ sectionId: s.id, path: "heading", value: p.heading, as: "h2", className: h2 })}
-      {text({ sectionId: s.id, path: "body", value: p.body, as: "p", className: `max-w-xl text-[15px] ${card ? "text-(--lp-muted)" : "opacity-85"}` })}
-      <Button button={p.button} data={data} tone={card ? "accent" : "invert"} sectionId={s.id} text={text} />
+      {heading}
+      {body}
+      {button}
     </>
   );
   if (card) {
@@ -274,18 +348,18 @@ function Cta({ section: s, data, text }: SectionProps<"cta">) {
 
 // ---- 振り分け ----
 
-export function LpSectionView({ section, data, text }: { section: LpSection; data: LpData; text: LpTextRender }) {
+export function LpSectionView({ section, data, text, editing = false }: { section: LpSection; data: LpData; text: LpTextRender; editing?: boolean }) {
   switch (section.type) {
     case "hero":
-      return <Hero section={section} data={data} text={text} />;
+      return <Hero section={section} data={data} text={text} editing={editing} />;
     case "concept":
-      return <Concept section={section} data={data} text={text} />;
+      return <Concept section={section} data={data} text={text} editing={editing} />;
     case "menu":
-      return <Menu section={section} data={data} text={text} />;
+      return <Menu section={section} data={data} text={text} editing={editing} />;
     case "access":
-      return <Access section={section} data={data} text={text} />;
+      return <Access section={section} data={data} text={text} editing={editing} />;
     case "cta":
-      return <Cta section={section} data={data} text={text} />;
+      return <Cta section={section} data={data} text={text} editing={editing} />;
   }
 }
 

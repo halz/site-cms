@@ -1,0 +1,172 @@
+"use client";
+
+import { Fragment } from "react";
+import { ChevronDown, ChevronUp, PlusIcon, TrashIcon } from "@/components/icons";
+import { EditableText } from "@/components/lp/editable-text";
+import { CopyIcon, EyeIcon, EyeOffIcon } from "@/components/lp/editor-icons";
+import { LpRoot } from "@/components/lp/lp-view";
+import { LpFooter, LpSectionView, type LpTextRender } from "@/components/lp/sections";
+import { LP_MAX_SECTIONS, LP_SECTIONS, type LpData, type LpDoc, type LpSection } from "@/lib/domain/lp";
+import { setSectionProp } from "@/lib/domain/lp-edit";
+import type { EditorOps } from "./sidebar";
+import type { Device } from "./thumb";
+
+/** 文章の場所ごとの、空のときの案内と、改行できるか */
+const PLACEHOLDERS: Record<string, string> = {
+  eyebrow: "小見出し",
+  title: "キャッチコピーを入力",
+  lead: "説明文を入力",
+  heading: "見出しを入力",
+  body: "本文を入力",
+  note: "補足を入力（空なら表示しません）",
+  "button.label": "ボタンの文字",
+};
+const SINGLE_LINE = new Set(["eyebrow", "button.label"]);
+
+/** 実物と同じ部品で LP を描き、セクションの選択・文字の直接入力・追加の入口を重ねる */
+export function Canvas({ doc, data, device, selectedId, ops }: { doc: LpDoc; data: LpData; device: Device; selectedId: string | null; ops: EditorOps }) {
+  const text: LpTextRender = ({ sectionId, path, value, as, className }) => (
+    <EditableText
+      value={value}
+      as={as}
+      className={className}
+      placeholder={PLACEHOLDERS[path] ?? "文字を入力"}
+      multiline={!SINGLE_LINE.has(path)}
+      onChange={(v) => ops.apply((d) => setSectionProp(d, sectionId, path, v), `${sectionId}:${path}`)}
+    />
+  );
+  const full = doc.sections.length >= LP_MAX_SECTIONS;
+
+  return (
+    <div
+      className="min-h-0 flex-1 overflow-y-auto bg-muted p-3 lg:p-6"
+      onClick={() => ops.select(null)}
+      // 文字以外(セクションの余白・周りの灰色の部分)をクリックしたときは、選ぶ・選択を外すだけにする。
+      // ブラウザは近くの文字の欄にカーソルを入れてしまうため、それを止めて、入力中の欄からも抜ける
+      onMouseDown={(e) => {
+        if ((e.target as Element).closest("[contenteditable], a, button, input, textarea, select, label")) return;
+        e.preventDefault();
+        (document.activeElement as HTMLElement | null)?.blur?.();
+      }}
+      data-lp-canvas
+    >
+      <div className={`mx-auto transition-[width] duration-300 ease-out-3 ${device === "sp" ? "w-[390px] max-w-full" : "w-full max-w-[1280px]"}`}>
+        <div
+          className="overflow-hidden rounded-xl bg-white shadow-card"
+          // 編集中はボタン・リンクを押しても移動しない(文字を直すためにクリックするので)
+          onClickCapture={(e) => {
+            if ((e.target as Element).closest("a")) e.preventDefault();
+          }}
+        >
+          <LpRoot theme={doc.theme}>
+            {doc.sections.length === 0 && (
+              <div className="flex flex-col items-center gap-3 px-6 py-24 text-center font-sans">
+                <p className="text-[14px] text-(--lp-muted)">セクションがありません</p>
+                <button type="button" className="btn-primary" onClick={(e) => (e.stopPropagation(), ops.openAdd(0))}>
+                  <PlusIcon className="size-3" />
+                  セクションを追加
+                </button>
+              </div>
+            )}
+            {doc.sections.length > 0 && !full && <InsertSlot index={0} ops={ops} />}
+            {doc.sections.map((s, i) => (
+              <Fragment key={s.id}>
+                <SectionFrame section={s} index={i} count={doc.sections.length} selected={s.id === selectedId} ops={ops} full={full}>
+                  <LpSectionView section={s} data={data} text={text} editing />
+                </SectionFrame>
+                {!full && <InsertSlot index={i + 1} ops={ops} />}
+              </Fragment>
+            ))}
+            <div className="relative">
+              <LpFooter data={data} />
+              <span className="pointer-events-none absolute top-2 right-3 font-sans text-[11px] text-(--lp-muted)/70">フッター（店名・住所・電話は自動で入ります）</span>
+            </div>
+          </LpRoot>
+        </div>
+        <p className="mt-3 text-center text-[12px] text-subtle">文字はクリックすると、その場で書き換えられます。変更は自動で下書きに保存されます。</p>
+      </div>
+    </div>
+  );
+}
+
+function SectionFrame({
+  section: s,
+  index,
+  count,
+  selected,
+  ops,
+  full,
+  children,
+}: {
+  section: LpSection;
+  index: number;
+  count: number;
+  selected: boolean;
+  ops: EditorOps;
+  full: boolean;
+  children: React.ReactNode;
+}) {
+  const def = LP_SECTIONS[s.type];
+  const variant = def.variants.find((v) => v.id === s.variant)?.label;
+  const stop = (fn: () => void) => (e: React.MouseEvent) => {
+    e.stopPropagation();
+    fn();
+  };
+  return (
+    <div
+      id={`lp-sec-${s.id}`}
+      data-section-id={s.id}
+      data-selected={selected || undefined}
+      className="group/sec relative scroll-mt-4"
+      onClick={(e) => {
+        e.stopPropagation();
+        if (!selected) ops.select(s.id);
+      }}
+    >
+      <div className={s.hidden ? "opacity-35 saturate-50" : ""}>{children}</div>
+      {/* 選択中・マウスを乗せたときの枠 */}
+      <div className={`pointer-events-none absolute inset-0 z-20 ring-inset ${selected ? "ring-2 ring-primary" : "ring-primary/50 group-hover/sec:ring-1"}`} />
+      <span
+        className={`pointer-events-none absolute top-2 left-2 z-20 items-center gap-1 rounded-full px-2.5 py-1 font-sans text-[11px] leading-none font-medium text-primary-foreground shadow-primary ${selected ? "flex bg-primary" : "hidden bg-primary/80 group-hover/sec:flex"}`}
+      >
+        {def.label}
+        <span className="opacity-75">・{variant}</span>
+        {s.hidden && <span className="ml-1 rounded-full bg-white/25 px-1.5">非表示</span>}
+      </span>
+      {selected && (
+        <div className="absolute top-2 right-2 z-30 flex items-center gap-0.5 rounded-full bg-card p-1 font-sans text-foreground shadow-overlay" onClick={(e) => e.stopPropagation()}>
+          <button type="button" className="btn-icon-ghost" title="上へ" aria-label="上へ" disabled={index === 0} onClick={stop(() => ops.move(s.id, -1))}>
+            <ChevronUp />
+          </button>
+          <button type="button" className="btn-icon-ghost" title="下へ" aria-label="下へ" disabled={index === count - 1} onClick={stop(() => ops.move(s.id, 1))}>
+            <ChevronDown />
+          </button>
+          <button type="button" className="btn-icon-ghost" title="複製" aria-label="複製" disabled={full} onClick={stop(() => ops.duplicate(s.id))}>
+            <CopyIcon />
+          </button>
+          <button type="button" className="btn-icon-ghost" title={s.hidden ? "表示する" : "非表示にする"} aria-label={s.hidden ? "表示する" : "非表示にする"} onClick={stop(() => ops.setHidden(s.id, !s.hidden))}>
+            {s.hidden ? <EyeIcon /> : <EyeOffIcon />}
+          </button>
+          <button type="button" className="btn-icon-ghost text-danger hover:text-danger" title="削除" aria-label="削除" onClick={stop(() => ops.remove(s.id))}>
+            <TrashIcon />
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** セクションの境目に出る「ここに追加」 */
+function InsertSlot({ index, ops }: { index: number; ops: EditorOps }) {
+  return (
+    <div className="group/slot relative z-30 h-0" onClick={(e) => e.stopPropagation()}>
+      <div className="absolute inset-x-0 -top-3 flex h-6 items-center justify-center opacity-0 transition-opacity duration-150 group-hover/slot:opacity-100 focus-within:opacity-100">
+        <span className="absolute inset-x-0 top-1/2 h-0.5 -translate-y-1/2 bg-primary/70" aria-hidden />
+        <button type="button" className="relative flex items-center gap-1 rounded-full bg-primary px-3 py-1 font-sans text-[12px] leading-none text-primary-foreground shadow-primary" onClick={() => ops.openAdd(index)}>
+          <PlusIcon className="size-3" />
+          ここに追加
+        </button>
+      </div>
+    </div>
+  );
+}

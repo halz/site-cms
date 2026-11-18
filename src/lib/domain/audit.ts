@@ -126,6 +126,8 @@ export const ACTION_LABELS: Record<string, string> = {
   "promotion.delete": "プロモーションを削除",
   "lp.create": "LP を作成",
   "lp.update": "LP の設定を変更",
+  "lp.edit": "LP の内容を編集",
+  "lp.image": "LP に写真を追加",
   "lp.publish": "LP を公開",
   "lp.unpublish": "LP を非公開にする",
   "lp.home": "LP のホーム指定を変更",

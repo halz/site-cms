@@ -127,6 +127,13 @@
       "when": 1794978011327,
       "tag": "0017_lp_pages",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "6",
+      "when": 1794986450124,
+      "tag": "0018_lp_assets",
+      "breakpoints": true
     }
   ]
 }

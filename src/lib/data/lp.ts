@@ -1,9 +1,9 @@
 import "server-only";
-import { desc, eq, ne } from "drizzle-orm";
+import { and, count, desc, eq, gte, ne } from "drizzle-orm";
 import { unstable_cache } from "next/cache";
 import { db } from "@/db/client";
-import { lpPages, lpPageVersions } from "@/db/schema";
-import { type LpData, type LpDoc, normalizeLpDoc, offRedirectTarget } from "@/lib/domain/lp";
+import { auditLogs, lpAssets, lpPages, lpPageVersions } from "@/db/schema";
+import { LP_ASSET_ID_RE, lpAssetUrl, type LpData, type LpDoc, type LpImageType, normalizeLpDoc, offRedirectTarget } from "@/lib/domain/lp";
 import { getActiveMenus } from "@/lib/data/menus";
 import { listStaff } from "@/lib/data/staff";
 import { getLpSettings } from "@/lib/lp/settings";
@@ -44,13 +44,29 @@ export async function updateLpPage(id: number, v: Partial<Pick<Row, "title" | "s
   await db.update(lpPages).set({ ...v, updatedAt: nowIso() }).where(eq(lpPages.id, id));
 }
 
-/** 下書きを公開する(公開中の内容を置き換え、履歴に 1 件残す) */
-export async function publishLpPage(id: number, doc: LpDoc, actor: string): Promise<void> {
+/**
+ * 編集画面からの下書きの保存。読み込んだときから誰も保存していない(updatedAt が同じ)ときだけ保存する。
+ * 戻り値: 新しい updatedAt / "conflict" = ほかの画面で先に保存された / "missing" = 削除された
+ */
+export async function saveLpDraftIfUnchanged(id: number, draft: LpDoc, baseUpdatedAt: string): Promise<string | "conflict" | "missing"> {
+  const at = nowIso();
+  const rows = await db
+    .update(lpPages)
+    .set({ draft, updatedAt: at })
+    .where(and(eq(lpPages.id, id), eq(lpPages.updatedAt, baseUpdatedAt)))
+    .returning({ id: lpPages.id });
+  if (rows.length) return at;
+  return (await getLpPage(id)) ? "conflict" : "missing";
+}
+
+/** 下書きを公開する(公開中の内容を置き換え、履歴に 1 件残す)。新しい updatedAt を返す */
+export async function publishLpPage(id: number, doc: LpDoc, actor: string): Promise<string> {
   const at = nowIso();
   await db.transaction(async (tx) => {
-    await tx.update(lpPages).set({ published: doc, publishedAt: at, updatedAt: at }).where(eq(lpPages.id, id));
+    await tx.update(lpPages).set({ draft: doc, published: doc, publishedAt: at, updatedAt: at }).where(eq(lpPages.id, id));
     await tx.insert(lpPageVersions).values({ pageId: id, doc, actor });
   });
+  return at;
 }
 
 export async function unpublishLpPage(id: number): Promise<void> {
@@ -68,8 +84,37 @@ export async function setLpHome(id: number, on: boolean): Promise<void> {
 export async function deleteLpPage(id: number): Promise<void> {
   await db.transaction(async (tx) => {
     await tx.delete(lpPageVersions).where(eq(lpPageVersions.pageId, id));
+    await tx.delete(lpAssets).where(eq(lpAssets.pageId, id));
     await tx.delete(lpPages).where(eq(lpPages.id, id));
   });
+}
+
+// ---- 写真 ----
+
+export async function countLpAssets(pageId: number): Promise<number> {
+  const [{ n }] = await db.select({ n: count() }).from(lpAssets).where(eq(lpAssets.pageId, pageId));
+  return n;
+}
+
+/** 写真を保存して、その URL を返す */
+export async function insertLpAsset(pageId: number, contentType: LpImageType, data: Uint8Array): Promise<string> {
+  const id = Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, "0")).join("");
+  await db.insert(lpAssets).values({ id, pageId, contentType, size: data.length, data: Buffer.from(data) });
+  return lpAssetUrl(id);
+}
+
+export async function getLpAsset(id: string) {
+  if (!LP_ASSET_ID_RE.test(id)) return null;
+  return (await db.query.lpAssets.findFirst({ where: eq(lpAssets.id, id) })) ?? null;
+}
+
+/** 同じ人が同じ操作を最近(since 以降)記録したか。自動保存のたびに監査ログが増えないようにまとめるのに使う */
+export async function hasRecentAudit(action: string, targetId: number, actor: string, sinceIso: string): Promise<boolean> {
+  const row = await db.query.auditLogs.findFirst({
+    where: and(eq(auditLogs.action, action), eq(auditLogs.targetType, "lp"), eq(auditLogs.targetId, targetId), eq(auditLogs.actor, actor), gte(auditLogs.createdAt, sinceIso)),
+    columns: { id: true },
+  });
+  return row != null;
 }
 
 /** 「設定」から LP に自動で反映する内容(店舗情報・メニュー・スタッフ・Web 予約) */

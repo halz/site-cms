@@ -1,16 +1,14 @@
 "use server";
 
 import { revalidatePath, updateTag } from "next/cache";
-import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { auditActor } from "@/lib/auth";
 import { audit } from "@/lib/data/audit";
 import { createLpPage, deleteLpPage, findLpPageBySlug, getLpPage, LP_CACHE_TAG, publishLpPage, setLpHome, unpublishLpPage, updateLpPage } from "@/lib/data/lp";
 import { diffFields } from "@/lib/domain/audit";
 import { normalizeSlug, slugError, starterDoc } from "@/lib/domain/lp";
-import { isLpHost } from "@/lib/domain/lp-host";
 import { requireLpEdit, requireLpPublish } from "@/lib/lp/auth";
-import { getLpSettings, lpHosts, saveLpSettings } from "@/lib/lp/settings";
+import { rememberAdminOrigin } from "@/lib/lp/origin";
 
 export type LpFormState = { error?: string; ok?: string } | null;
 
@@ -27,19 +25,6 @@ function titleError(title: string): string | null {
   return title.length > 60 ? "LP の名前は 60 文字以内にしてください" : null;
 }
 
-/**
- * 管理画面の URL を覚えておく。独自ドメインの LP から Web 予約へ移るとき、このドメインの /book へ案内するため
- * (公開の操作は必ず管理画面のドメインから行うので、そのときのアクセス先を使う)
- */
-async function rememberAdminOrigin() {
-  const h = await headers();
-  const host = h.get("x-forwarded-host") ?? h.get("host");
-  if (!host || isLpHost(host, lpHosts())) return;
-  const origin = `${h.get("x-forwarded-proto") ?? "https"}://${host}`;
-  const s = await getLpSettings();
-  if (s.adminOrigin !== origin) await saveLpSettings({ ...s, adminOrigin: origin });
-}
-
 export async function createLp(_: LpFormState, fd: FormData): Promise<LpFormState> {
   await requireLpEdit();
   const title = text(fd, "title");
@@ -50,7 +35,7 @@ export async function createLp(_: LpFormState, fd: FormData): Promise<LpFormStat
   const id = await createLpPage({ title, slug, draft: starterDoc() });
   await audit("lp.create", { targetType: "lp", targetId: id, details: { title, slug } });
   refresh();
-  redirect(`/lp/${id}`);
+  redirect(`/lp-editor/${id}`);
 }
 
 /** LP の名前・URL 名・検索向けのタイトルと説明。公開中の LP の URL 名を変えるのは、公開できる人だけ */

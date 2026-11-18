@@ -1,5 +1,5 @@
 import { relations, sql } from "drizzle-orm";
-import { integer, real, sqliteTable, text, uniqueIndex, index } from "drizzle-orm/sqlite-core";
+import { blob, integer, real, sqliteTable, text, uniqueIndex, index } from "drizzle-orm/sqlite-core";
 import type { LpDoc } from "@/lib/domain/lp";
 
 // 日時の扱い:
@@ -748,4 +748,21 @@ export const lpPageVersions = sqliteTable(
     createdAt: createdAt(),
   },
   (t) => [index("lp_page_versions_page_idx").on(t.pageId)],
+);
+
+// LP の写真(ブラウザで縮小してから保存。/site-assets/[id] で配信し、CDN に長くキャッシュさせる)。
+// ID は推測されないランダムな文字列(下書きにだけ使っている写真を、番号を順にたどって見られないように)
+export const lpAssets = sqliteTable(
+  "lp_assets",
+  {
+    id: text("id").primaryKey(),
+    pageId: integer("page_id")
+      .notNull()
+      .references(() => lpPages.id, { onDelete: "cascade" }),
+    contentType: text("content_type").notNull(),
+    size: integer("size").notNull(),
+    data: blob("data", { mode: "buffer" }).notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [index("lp_assets_page_idx").on(t.pageId)],
 );

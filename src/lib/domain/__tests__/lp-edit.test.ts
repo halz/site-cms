@@ -1,0 +1,116 @@
+import { describe, expect, it } from "vitest";
+import { type LpDoc, LP_MAX_SECTIONS, starterDoc } from "../lp";
+import { commit, COALESCE_MS, duplicateSection, getSectionProp, initHistory, insertSection, moveSection, redo, removeSection, setHidden, setSectionProp, setTheme, setVariant, undo } from "../lp-edit";
+
+const ids = () => {
+  let n = 0;
+  return () => `s${++n}`;
+};
+const doc = () => starterDoc(ids()); // s1 = hero, s2 = concept, s3 = menu, s4 = access, s5 = cta
+const order = (d: LpDoc) => d.sections.map((s) => s.id);
+
+describe("LP の編集操作", () => {
+  it("文章を書き換える(入れ子の場所も)。元の doc は変えない", () => {
+    const d = doc();
+    const a = setSectionProp(d, "s1", "title", "新しい見出し");
+    const b = setSectionProp(a, "s1", "button.label", "予約する");
+    expect(getSectionProp(b.sections[0], "title")).toBe("新しい見出し");
+    expect(getSectionProp(b.sections[0], "button.label")).toBe("予約する");
+    expect(getSectionProp(b.sections[0], "button.kind")).toBe("booking");
+    expect(getSectionProp(d.sections[0], "title")).toBe("髪から、毎日を整える。");
+    expect(b.sections[1]).toBe(d.sections[1]); // ほかのセクションはそのまま
+  });
+
+  it("無い場所・型の違う値は書き込まない", () => {
+    const d = doc();
+    expect(setSectionProp(d, "s1", "nope", "x").sections[0]).toEqual(d.sections[0]);
+    expect(setSectionProp(d, "s1", "title", 123).sections[0]).toEqual(d.sections[0]);
+    expect(setSectionProp(d, "s1", "button.nope.deep", "x").sections[0]).toEqual(d.sections[0]);
+    expect(setSectionProp(d, "zz", "title", "x")).toEqual(d);
+  });
+
+  it("写真は文字と null を行き来できる", () => {
+    const d = setSectionProp(doc(), "s1", "image", "/site-assets/abc");
+    expect(getSectionProp(d.sections[0], "image")).toBe("/site-assets/abc");
+    expect(getSectionProp(setSectionProp(d, "s1", "image", null).sections[0], "image")).toBeNull();
+  });
+
+  it("デザイン案は、その種類にあるものだけ", () => {
+    const d = doc();
+    expect(setVariant(d, "s1", "split").sections[0].variant).toBe("split");
+    expect(setVariant(d, "s1", "cards").sections[0].variant).toBe("center");
+  });
+
+  it("非表示・配色", () => {
+    const d = setHidden(doc(), "s2", true);
+    expect(d.sections[1].hidden).toBe(true);
+    expect(setTheme(d, { palette: "sage" }).theme).toEqual({ palette: "sage", font: "sans" });
+  });
+
+  it("移動: 端では動かない", () => {
+    const d = doc();
+    expect(order(moveSection(d, "s2", -1))).toEqual(["s2", "s1", "s3", "s4", "s5"]);
+    expect(order(moveSection(d, "s5", 1))).toEqual(order(d));
+    expect(order(moveSection(d, "s1", -1))).toEqual(order(d));
+  });
+
+  it("複製はすぐ下に、別の ID で。内容は別物(片方を変えても、もう片方は変わらない)", () => {
+    const d = duplicateSection(doc(), "s2", "copy");
+    expect(order(d)).toEqual(["s1", "s2", "copy", "s3", "s4", "s5"]);
+    const e = setSectionProp(d, "copy", "heading", "別の見出し");
+    expect(getSectionProp(e.sections[1], "heading")).toBe("コンセプト");
+  });
+
+  it("追加は指定の位置に、削除はその 1 つだけ", () => {
+    const d = insertSection(doc(), 1, "cta", "new");
+    expect(order(d)).toEqual(["s1", "new", "s2", "s3", "s4", "s5"]);
+    expect(d.sections[1]).toMatchObject({ type: "cta", variant: "band", hidden: false });
+    expect(order(insertSection(doc(), 99, "menu", "end")).at(-1)).toBe("end");
+    expect(order(removeSection(d, "new"))).toEqual(["s1", "s2", "s3", "s4", "s5"]);
+  });
+
+  it("上限まで増やしたら、追加も複製もしない", () => {
+    let d = doc();
+    while (d.sections.length < LP_MAX_SECTIONS) d = insertSection(d, 0, "cta", `x${d.sections.length}`);
+    expect(insertSection(d, 0, "cta", "over")).toBe(d);
+    expect(duplicateSection(d, "s1", "over")).toBe(d);
+  });
+});
+
+describe("元に戻す・やり直す", () => {
+  it("同じ場所への続けての入力は 1 回分にまとめる", () => {
+    const d0 = doc();
+    let h = initHistory(d0);
+    h = commit(h, setSectionProp(d0, "s1", "title", "あ"), "s1:title", 1000);
+    h = commit(h, setSectionProp(h.present, "s1", "title", "あい"), "s1:title", 1500);
+    h = commit(h, setSectionProp(h.present, "s1", "title", "あいう"), "s1:title", 2000);
+    expect(h.past).toHaveLength(1);
+    h = undo(h);
+    expect(h.present).toBe(d0);
+    h = redo(h);
+    expect(getSectionProp(h.present.sections[0], "title")).toBe("あいう");
+  });
+
+  it("間が空いた入力、別の場所、key のない操作は別の 1 回", () => {
+    const d0 = doc();
+    let h = initHistory(d0);
+    h = commit(h, setSectionProp(d0, "s1", "title", "あ"), "s1:title", 1000);
+    h = commit(h, setSectionProp(h.present, "s1", "title", "あい"), "s1:title", 1000 + COALESCE_MS + 1);
+    h = commit(h, setSectionProp(h.present, "s1", "lead", "x"), "s1:lead", 1000 + COALESCE_MS + 2);
+    h = commit(h, moveSection(h.present, "s1", 1), null, 1000 + COALESCE_MS + 3);
+    h = commit(h, moveSection(h.present, "s1", 1), null, 1000 + COALESCE_MS + 4);
+    expect(h.past).toHaveLength(5);
+  });
+
+  it("新しい変更をすると、やり直しの分は消える。変化がなければ記録しない", () => {
+    const d0 = doc();
+    let h = commit(initHistory(d0), setHidden(d0, "s1", true), null, 1);
+    h = undo(h);
+    expect(h.future).toHaveLength(1);
+    h = commit(h, setHidden(h.present, "s2", true), null, 2);
+    expect(h.future).toHaveLength(0);
+    expect(commit(h, h.present, null, 3)).toBe(h);
+    expect(undo(initHistory(d0)).present).toBe(d0);
+    expect(redo(initHistory(d0)).present).toBe(d0);
+  });
+});

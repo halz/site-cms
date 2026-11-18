@@ -6,6 +6,8 @@
 
 /** 公開 LP のルート(src/app/site/[[...slug]])。管理画面のドメインでは /site/… で同じページを開ける */
 export const LP_BASE_PATH = "/site";
+/** LP の写真(src/app/site-assets/[id])。独自ドメインでも管理画面のドメインでも、ログインなしで開ける */
+export const LP_ASSET_PATH = "/site-assets";
 /** 2 階層のパスは LP に当たらないので、公開 LP の 404 画面になる */
 export const LP_NOT_FOUND_PATH = `${LP_BASE_PATH}/not-found/404`;
 
@@ -29,13 +31,14 @@ export function isLpHost(host: string | null | undefined, lpHosts: string[]): bo
 export function lpRewritePath(host: string | null | undefined, pathname: string, lpHosts: string[]): string | null {
   if (!isLpHost(host, lpHosts)) return null;
   if (pathname === "/" || pathname === "") return LP_BASE_PATH;
+  if (pathname.startsWith(`${LP_ASSET_PATH}/`)) return pathname; // LP の写真はそのまま出す
   const m = /^\/([a-z0-9]+(?:-[a-z0-9]+)*)\/?$/.exec(pathname);
   return m ? `${LP_BASE_PATH}/${m[1]}` : LP_NOT_FOUND_PATH;
 }
 
-/** 管理画面のドメインで、ログインなしで開ける公開 LP のパスか */
+/** 管理画面のドメインで、ログインなしで開ける公開 LP のパスか(LP と、その写真) */
 export function isPublicLpPath(pathname: string): boolean {
-  return pathname === LP_BASE_PATH || pathname.startsWith(`${LP_BASE_PATH}/`);
+  return pathname === LP_BASE_PATH || pathname.startsWith(`${LP_BASE_PATH}/`) || pathname.startsWith(`${LP_ASSET_PATH}/`);
 }
 
 /**

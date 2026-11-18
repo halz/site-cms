@@ -7,7 +7,7 @@ import { listLpPages } from "@/lib/data/lp";
 import { LP_STATUS_LABELS, lpStatus } from "@/lib/domain/lp";
 import { lpPublicUrl } from "@/lib/domain/lp-host";
 import { requireLpView } from "@/lib/lp/auth";
-import { lpUrlOptions } from "./public-origin";
+import { lpUrlOptions } from "@/lib/lp/origin";
 
 export const metadata: Metadata = { title: "LP 作成" };
 
@@ -81,8 +81,13 @@ export default async function LpListPage() {
                     プレビュー
                   </Link>
                   <Link href={`/lp/${p.id}`} className="btn-secondary">
-                    開く
+                    公開・設定
                   </Link>
+                  {access.edit && (
+                    <Link href={`/lp-editor/${p.id}`} className="btn-primary">
+                      編集
+                    </Link>
+                  )}
                 </div>
               </li>
             );

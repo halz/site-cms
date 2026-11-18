@@ -1,0 +1,61 @@
+// 編集画面だけで使う線アイコン(14px グリッド。src/components/icons.tsx と同じ描き方)
+type P = { className?: string };
+
+function Svg({ className = "", children }: P & { children: React.ReactNode }) {
+  const cls = /(^|\s)size-/.test(className) ? className : `size-3.5 ${className}`.trim();
+  return (
+    <svg viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth={1.4} strokeLinecap="round" strokeLinejoin="round" aria-hidden className={cls}>
+      {children}
+    </svg>
+  );
+}
+
+export const UndoIcon = (p: P) => (
+  <Svg {...p}>
+    <path d="M4.5 3 2 5.5 4.5 8" />
+    <path d="M2 5.5h6.2a3.3 3.3 0 0 1 0 6.6H6" />
+  </Svg>
+);
+export const RedoIcon = (p: P) => (
+  <Svg {...p}>
+    <path d="M9.5 3 12 5.5 9.5 8" />
+    <path d="M12 5.5H5.8a3.3 3.3 0 0 0 0 6.6H8" />
+  </Svg>
+);
+export const CopyIcon = (p: P) => (
+  <Svg {...p}>
+    <rect x="4.6" y="4.6" width="7.4" height="7.4" rx="1.4" />
+    <path d="M9.4 4.6V3.4A1.4 1.4 0 0 0 8 2H3.4A1.4 1.4 0 0 0 2 3.4V8a1.4 1.4 0 0 0 1.4 1.4h1.2" />
+  </Svg>
+);
+export const EyeIcon = (p: P) => (
+  <Svg {...p}>
+    <path d="M1.4 7S3.4 3 7 3s5.6 4 5.6 4-2 4-5.6 4S1.4 7 1.4 7Z" />
+    <circle cx="7" cy="7" r="1.6" />
+  </Svg>
+);
+export const EyeOffIcon = (p: P) => (
+  <Svg {...p}>
+    <path d="M5.6 3.2A5.6 5.6 0 0 1 7 3c3.6 0 5.6 4 5.6 4a9.6 9.6 0 0 1-1.5 2M9 10.6A5.4 5.4 0 0 1 7 11C3.4 11 1.4 7 1.4 7a9.7 9.7 0 0 1 2.2-2.6" />
+    <path d="M2 2l10 10" />
+  </Svg>
+);
+export const SmartphoneIcon = (p: P) => (
+  <Svg {...p}>
+    <rect x="3.6" y="1.4" width="6.8" height="11.2" rx="1.4" />
+    <path d="M6.2 10.6h1.6" />
+  </Svg>
+);
+export const ImageIcon = (p: P) => (
+  <Svg {...p}>
+    <rect x="1.6" y="2.4" width="10.8" height="9.2" rx="1.4" />
+    <circle cx="5" cy="5.6" r="1" />
+    <path d="m12.4 9.2-3-3-5.6 5.4" />
+  </Svg>
+);
+export const LayersIcon = (p: P) => (
+  <Svg {...p}>
+    <path d="M7 1.8 12.4 4.6 7 7.4 1.6 4.6Z" />
+    <path d="m1.6 7.2 5.4 2.8 5.4-2.8M1.6 9.6l5.4 2.8 5.4-2.8" />
+  </Svg>
+);

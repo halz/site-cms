@@ -11,7 +11,7 @@ import { lpPublicUrl } from "@/lib/domain/lp-host";
 import { requireLpView } from "@/lib/lp/auth";
 import { publishLp, setLpHomePage, unpublishLp } from "../actions";
 import { DeleteLpButton, LpInfoForm } from "../lp-forms";
-import { lpUrlOptions } from "../public-origin";
+import { lpUrlOptions } from "@/lib/lp/origin";
 
 export const metadata: Metadata = { title: "LP" };
 
@@ -34,9 +34,16 @@ export default async function LpDetailPage({ params }: PageProps<"/lp/[id]">) {
         back="/lp"
         meta={<Tag tone={status === "draft" ? "neutral" : status === "published" ? "green" : "amber"}>{LP_STATUS_LABELS[status]}</Tag>}
         action={
-          <Link href={`/lp-preview/${page.id}`} target="_blank" className="btn-secondary">
-            プレビュー
-          </Link>
+          <>
+            <Link href={`/lp-preview/${page.id}`} target="_blank" className="btn-secondary">
+              プレビュー
+            </Link>
+            {access.edit && (
+              <Link href={`/lp-editor/${page.id}`} className="btn-primary">
+                ページを編集
+              </Link>
+            )}
+          </>
         }
       />
 
@@ -99,7 +106,14 @@ export default async function LpDetailPage({ params }: PageProps<"/lp/[id]">) {
       <LpInfoForm page={{ id: page.id, title: page.title, slug: page.slug, metaTitle: page.draft.meta.title, metaDescription: page.draft.meta.description }} canEdit={access.edit} />
 
       <section className="card space-y-3">
-        <h2 className="section-title">ページの構成（下書き）</h2>
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="section-title mb-0">ページの構成（下書き）</h2>
+          {access.edit && (
+            <Link href={`/lp-editor/${page.id}`} className="btn-secondary">
+              編集画面を開く
+            </Link>
+          )}
+        </div>
         <ol className="list">
           {page.draft.sections.map((s, i) => {
             const def = LP_SECTIONS[s.type];
