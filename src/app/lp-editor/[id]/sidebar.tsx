@@ -515,6 +515,25 @@ function ContentFields({ section, data, ops, pageId }: { section: LpSection; dat
         </div>
       );
     }
+    case "map": {
+      const p = section.props;
+      return (
+        <div className="space-y-4">
+          <SocialStatus kind="map" data={data} />
+          <TextField label="見出し" value={p.heading} maxLength={80} onChange={(v) => set("heading", v)} />
+          <TextField label="補足（任意）" value={p.note} multiline rows={3} maxLength={400} onChange={(v) => set("note", v)} placeholder="例: 渋谷駅から徒歩 5 分。1 階にカフェがあるビルの 2 階です。" />
+          <Toggle label="住所を表示する" checked={p.showAddress} onChange={(v) => set("showAddress", v, false)} />
+          <TextField label="経路のボタンの文字" value={p.directionsLabel} maxLength={40} onChange={(v) => set("directionsLabel", v)} hint="空にすると経路のボタンを出しません。" />
+          <Toggle
+            label="「口コミを書く」ボタンを出す"
+            checked={p.showReview}
+            onChange={(v) => set("showReview", v, false)}
+            hint={data.reviewUrl ? "Google の口コミを書くページが開きます。" : "口コミのページが未設定のため、いまは表示されません（設定 → Instagram・Google で Google マップのお店を選んでください）。"}
+          />
+          {p.showReview && <TextField label="口コミのボタンの文字" value={p.reviewLabel} maxLength={40} onChange={(v) => set("reviewLabel", v)} />}
+        </div>
+      );
+    }
     case "instagram": {
       const p = section.props;
       const ig = data.instagram;
@@ -637,6 +656,47 @@ function ContentFields({ section, data, ops, pageId }: { section: LpSection; dat
 
 // ---- セクションを追加 ----
 
+/** 追加パネルの並び: Instagram・Google の情報を先にまとめて出す */
+const SOCIAL_TYPES: LpSectionType[] = ["instagram", "map"];
+const ADD_GROUPS: { title: string; note?: string; types: LpSectionType[] }[] = [
+  { title: "Instagram・Google の情報", note: "接続した Instagram の投稿や、Google マップの地図が自動で入ります。ボタンの行き先にも選べます。", types: SOCIAL_TYPES },
+  { title: "そのほかのセクション", types: LP_SECTION_TYPES.filter((t) => !SOCIAL_TYPES.includes(t)) },
+];
+
+/** Instagram・Google の接続の状態(セクションの追加・内容の欄に出す) */
+function SocialStatus({ kind, data, compact = false }: { kind: "instagram" | "map"; data: LpData; compact?: boolean }) {
+  const ig = data.instagram;
+  const ok = kind === "instagram" ? Boolean(ig) : Boolean(data.map.embedUrl || data.map.directionsUrl);
+  const text =
+    kind === "instagram"
+      ? ig
+        ? `@${ig.username} の投稿 ${ig.posts.length} 件を使えます`
+        : "Instagram が未接続です。接続するまで公開ページには出ません"
+      : data.map.embedUrl
+        ? data.reviewUrl
+          ? "お店の地図と口コミのページを使えます"
+          : "お店の地図を使えます（口コミのボタンは、Google マップのお店を選ぶと使えます）"
+        : data.map.directionsUrl
+          ? "経路のボタンを使えます（地図の埋め込みは提供側の設定がまだです）"
+          : "住所が未設定です（設定 → 店舗・営業時間）";
+  return (
+    <p className={`flex items-start gap-1.5 text-[12px] leading-relaxed ${ok ? "text-success" : "text-warning"} ${compact ? "mt-0.5" : ""}`}>
+      <span aria-hidden>{ok ? "●" : "○"}</span>
+      <span>
+        {text}
+        {!ok && kind === "instagram" && (
+          <>
+            {" "}
+            <Link href="/settings/social" target="_blank" className="text-foreground underline">
+              設定 → Instagram・Google
+            </Link>
+          </>
+        )}
+      </span>
+    </p>
+  );
+}
+
 function AddPanel({ doc, data, device, ops, index }: Common & { index: number }) {
   const full = doc.sections.length >= LP_MAX_SECTIONS;
   const where = index >= doc.sections.length ? "ページの最後" : index === 0 ? "ページの最初" : `${index} 番目と ${index + 1} 番目の間`;
@@ -645,11 +705,18 @@ function AddPanel({ doc, data, device, ops, index }: Common & { index: number })
       <PanelHeader title="セクションを追加" onBack={ops.closeAdd} backLabel="追加をやめる" />
       <div className="space-y-4 p-4">
         <p className="text-[12px] leading-relaxed text-soft">{full ? `セクションは ${LP_MAX_SECTIONS} 個までです。` : `選んだものを${where}に入れます。デザインはあとから変えられます。`}</p>
-        {LP_SECTION_TYPES.map((t) => (
-          <div key={t} className={full ? "pointer-events-none opacity-50" : ""}>
-            <SectionThumb section={newSection(t, `add-${t}`) as LpSection} data={data} theme={doc.theme} device={device} label={LP_SECTIONS[t].label} onClick={() => ops.insert(t)} />
-            <p className="mt-0.5 text-[12px] leading-relaxed text-subtle">{LP_SECTIONS[t].description}</p>
-          </div>
+        {ADD_GROUPS.map((g) => (
+          <section key={g.title} className="space-y-3" aria-label={g.title}>
+            <h3 className="text-[12px] font-medium tracking-wide text-soft">{g.title}</h3>
+            {g.note && <p className="-mt-1.5 text-[12px] leading-relaxed text-subtle">{g.note}</p>}
+            {g.types.map((t) => (
+              <div key={t} className={full ? "pointer-events-none opacity-50" : ""}>
+                <SectionThumb section={newSection(t, `add-${t}`) as LpSection} data={data} theme={doc.theme} device={device} label={LP_SECTIONS[t].label} onClick={() => ops.insert(t)} />
+                <p className="mt-0.5 text-[12px] leading-relaxed text-subtle">{LP_SECTIONS[t].description}</p>
+                {(t === "instagram" || t === "map") && <SocialStatus kind={t} data={data} compact />}
+              </div>
+            ))}
+          </section>
         ))}
       </div>
     </div>

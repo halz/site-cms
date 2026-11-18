@@ -182,6 +182,27 @@ describe("ボタンの行き先", () => {
     const hidden = { ...doc, sections: doc.sections.map((s) => (s.type === "cta" ? { ...s, hidden: true } : s)) };
     expect(sectionsWithHiddenButton(hidden, none).map((s) => s.type)).toEqual(["hero"]);
   });
+  it("Instagram・Google の行き先: 接続・設定があれば別タブで開き、無ければ出さない", () => {
+    const social = {
+      ...DATA,
+      instagram: { username: "rota.hair", profileUrl: "https://www.instagram.com/rota.hair/", posts: [] },
+      map: { embedUrl: null, directionsUrl: "https://www.google.com/maps/dir/?api=1&destination=x", live: true },
+      reviewUrl: "https://g.page/r/abc/review",
+    };
+    expect(resolveButton({ label: "フォロー", kind: "instagram", url: "" }, social)).toEqual({ href: "https://www.instagram.com/rota.hair/", label: "フォロー", external: true });
+    expect(resolveButton({ label: "経路", kind: "map", url: "" }, social)?.href).toContain("/maps/dir/");
+    expect(resolveButton({ label: "口コミ", kind: "review", url: "" }, social)?.href).toBe("https://g.page/r/abc/review");
+    expect(resolveButton({ label: "フォロー", kind: "instagram", url: "" }, DATA)).toBeNull();
+    expect(resolveButton({ label: "口コミ", kind: "review", url: "" }, { ...social, reviewUrl: null })).toBeNull();
+    const doc = starterDoc(ids());
+    const igHero = { ...doc, sections: doc.sections.map((s) => (s.type === "hero" ? { ...s, props: { ...s.props, button: { label: "見る", kind: "instagram" as const, url: "" } } } : s)) };
+    expect(sectionsWithHiddenButton(igHero, DATA).map((s) => s.type)).toEqual(["hero"]);
+    expect(sectionsWithHiddenButton(igHero, social)).toEqual([]);
+    // 保存値の正規化: 新しい行き先も受け付け、知らない行き先は既定に戻す
+    const n = normalizeLpDoc({ sections: [{ id: "h", type: "hero", props: { button: { label: "x", kind: "review" } } }, { id: "c", type: "cta", props: { button: { label: "y", kind: "evil" } } }] });
+    expect((n.sections[0].props as { button: { kind: string } }).button.kind).toBe("review");
+    expect((n.sections[1].props as { button: { kind: string } }).button.kind).toBe("booking");
+  });
   it("URL: 外のサイトは別タブで開く", () => {
     expect(resolveButton({ label: "Instagram", kind: "url", url: "https://instagram.com/x" }, DATA)).toEqual({ href: "https://instagram.com/x", label: "Instagram", external: true });
     expect(resolveButton({ label: "メニューへ", kind: "url", url: "#menu" }, DATA)).toEqual({ href: "#menu", label: "メニューへ", external: false });
@@ -215,6 +236,13 @@ describe("LP 機能のオン・オフと転送先", () => {
 });
 
 describe("Instagram・Google 連携のセクション", () => {
+  it("Google マップ: 既定値と正規化", () => {
+    const d = normalizeLpDoc({ sections: [{ id: "m", type: "map", variant: "split", props: { heading: "地図", showReview: "yes", reviewLabel: "x".repeat(60) } }, { id: "n", type: "map", variant: "nope" }] });
+    expect(d.sections[0]).toMatchObject({ type: "map", variant: "split", props: { heading: "地図", showAddress: true, showReview: false, directionsLabel: "Google マップで経路を見る" } });
+    expect((d.sections[0].props as { reviewLabel: string }).reviewLabel).toHaveLength(40);
+    expect(d.sections[1].variant).toBe("wide");
+  });
+
   it("Instagram: 並べる数は決まった数だけ。アクセスの地図は既定で出す(古い保存値にも)", () => {
     const d = normalizeLpDoc({
       sections: [

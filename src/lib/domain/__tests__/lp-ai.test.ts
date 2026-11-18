@@ -104,6 +104,20 @@ describe("一覧のあるセクション", () => {
     expect(part.props).toMatchObject({ heading: "Instagram", buttonLabel: "見に行く" });
   });
 
+  it("Google マップ: ボタンの文字・補足を直せる。行き先(地図・口コミの URL)は設定から入るので変わらない", () => {
+    const m = newSection("map", "m") as LpSectionOf<"map">;
+    expect(textParts(m).map((p) => p.path)).toEqual(["heading", "note", "directionsLabel", "reviewLabel"]);
+    const next = applyProposal(m, { variant: "card", heading: "アクセス", directionsLabel: "道順を見る", showReview: true, reviewLabel: "口コミを書く" }, null) as LpSectionOf<"map">;
+    expect(next).toMatchObject({ variant: "card", props: { heading: "アクセス", directionsLabel: "道順を見る", showReview: true, reviewLabel: "口コミを書く", showAddress: true } });
+    expect(proposalSchema("map").safeParse({ proposals: [{ summary: "a", fields: currentFields(m) }] }).success).toBe(true);
+  });
+
+  it("ボタンの行き先: Instagram・地図・口コミも AI の答えの形に含める", () => {
+    const h = { ...hero(), props: { ...hero().props, button: { label: "見る", kind: "instagram" as const, url: "" } } } as LpSectionOf<"hero">;
+    expect(proposalSchema("hero").safeParse({ proposals: [{ summary: "a", fields: currentFields(h) }] }).success).toBe(true);
+    expect((applyProposal(h, { buttonLabel: "フォローする" }, null) as LpSectionOf<"hero">).props.button).toEqual({ label: "フォローする", kind: "instagram", url: "" });
+  });
+
   it("アクセス: 地図の表示も AI が切り替えられる", () => {
     const a = newSection("access", "a") as LpSectionOf<"access">;
     expect(currentFields(a)).toMatchObject({ showMap: true });

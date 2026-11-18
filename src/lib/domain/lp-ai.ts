@@ -1,7 +1,7 @@
 // LP の AI 編集: AI に渡す内容と、AI の答えの形、答えを LP のセクションに当てはめる処理。DB・AI には触らない純関数。
 // AI が変えられるのは「文章」「デザイン案の選択」「表示の設定」だけ。写真・ボタンのリンク先 URL・載せるメニューの選択は変えない。
 import { z } from "zod";
-import { LP_SECTIONS, type LpData, type LpSection, type LpSectionType, normalizeLpDoc } from "./lp";
+import { LP_BUTTON_KINDS, LP_SECTIONS, type LpData, type LpSection, type LpSectionType, normalizeLpDoc } from "./lp";
 
 /** パーツ(1 か所の文章)の名前。編集画面の「どこを直すか」に出す。一覧の項目は textParts で番号ごとに足す */
 export const LP_TEXT_PARTS: { [T in LpSectionType]: { path: string; label: string }[] } = {
@@ -43,6 +43,12 @@ export const LP_TEXT_PARTS: { [T in LpSectionType]: { path: string; label: strin
     { path: "lead", label: "説明文" },
     { path: "buttonLabel", label: "ボタンの文字" },
   ],
+  map: [
+    { path: "heading", label: "見出し" },
+    { path: "note", label: "補足" },
+    { path: "directionsLabel", label: "経路のボタンの文字" },
+    { path: "reviewLabel", label: "口コミのボタンの文字" },
+  ],
   // お客様の声は、ご感想そのものを AI に書き換えさせない(見出しだけ)
   voices: [{ path: "heading", label: "見出し" }],
   faq: [{ path: "heading", label: "見出し" }],
@@ -82,7 +88,9 @@ export const LP_AI_INSTRUCTION_MAX = 300;
 
 const text = (d: string) => z.string().describe(d);
 const variant = (t: LpSectionType) => z.enum(LP_SECTIONS[t].variants.map((v) => v.id) as [string, ...string[]]).describe("デザイン案の ID");
-const buttonKind = z.enum(["booking", "tel", "url"]).describe("ボタンの行き先。booking = Web 予約、tel = 電話、url = 今の URL のまま");
+const buttonKind = z
+  .enum(LP_BUTTON_KINDS)
+  .describe("ボタンの行き先。booking = Web 予約、tel = 電話、url = 今の URL のまま、instagram = お店の Instagram、map = Google マップの経路、review = Google の口コミを書くページ");
 const items = <T extends z.ZodRawShape>(shape: T, d: string) => z.array(z.object(shape)).describe(`${d}。今の項目と同じ数・同じ順番で返す`);
 
 const PROPOSAL_FIELDS: { [T in LpSectionType]: z.ZodObject } = {
@@ -99,6 +107,15 @@ const PROPOSAL_FIELDS: { [T in LpSectionType]: z.ZodObject } = {
     lead: text("説明文(空でもよい)"),
     buttonLabel: text("フォローを促すボタンの文字"),
     showButton: z.boolean().describe("Instagram のプロフィールへのボタンを出すか"),
+  }),
+  map: z.object({
+    variant: variant("map"),
+    heading: text("見出し"),
+    note: text("補足(空でもよい。例: 駅からの道順)"),
+    directionsLabel: text("経路のボタンの文字"),
+    reviewLabel: text("口コミを書くボタンの文字"),
+    showAddress: z.boolean().describe("住所を表示するか"),
+    showReview: z.boolean().describe("口コミを書くボタンを出すか"),
   }),
   voices: z.object({ variant: variant("voices"), heading: text("見出し") }),
   faq: z.object({ variant: variant("faq"), heading: text("見出し"), items: items({ q: text("質問"), a: text("答え") }, "質問と答え") }),
@@ -143,6 +160,16 @@ export function currentFields(s: LpSection): Record<string, unknown> {
       return { variant: s.variant, heading: s.props.heading, lead: s.props.lead, images: pickItems(s.props.images, ["caption"]) };
     case "instagram":
       return { variant: s.variant, heading: s.props.heading, lead: s.props.lead, buttonLabel: s.props.buttonLabel, showButton: s.props.showButton };
+    case "map":
+      return {
+        variant: s.variant,
+        heading: s.props.heading,
+        note: s.props.note,
+        directionsLabel: s.props.directionsLabel,
+        reviewLabel: s.props.reviewLabel,
+        showAddress: s.props.showAddress,
+        showReview: s.props.showReview,
+      };
     case "voices":
       return { variant: s.variant, heading: s.props.heading };
     case "faq":

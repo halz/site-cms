@@ -4,7 +4,7 @@ import { useId, useRef, useState } from "react";
 import { ChevronDown, ChevronUp, PlusIcon, TrashIcon } from "@/components/icons";
 import { ImageIcon } from "@/components/lp/editor-icons";
 import { resizeImage } from "@/lib/image";
-import type { LpButton, LpData } from "@/lib/domain/lp";
+import type { LpButton, LpLinkData } from "@/lib/domain/lp";
 import { uploadImage } from "./actions";
 
 // サイドバーの入力欄(セクションの「内容」タブで使う)
@@ -56,10 +56,22 @@ export function Toggle({ label, checked, onChange, hint }: { label: string; chec
   );
 }
 
-const KIND_LABELS: Record<LpButton["kind"], string> = { booking: "Web 予約へ", tel: "お店に電話をかける", url: "ほかのページへ（URL）" };
+const KIND_LABELS: Record<LpButton["kind"], string> = {
+  booking: "Web 予約へ",
+  tel: "お店に電話をかける",
+  url: "ほかのページへ（URL）",
+  instagram: "Instagram（接続したアカウント）",
+  map: "Google マップ（お店までの経路）",
+  review: "Google の口コミを書くページ",
+};
+/** Instagram・Google の行き先は、選択肢の中でまとめて見せる */
+const KIND_GROUPS: { label: string; kinds: LpButton["kind"][] }[] = [
+  { label: "お店", kinds: ["booking", "tel", "url"] },
+  { label: "Instagram・Google", kinds: ["instagram", "map", "review"] },
+];
 
 /** ボタンの文字と行き先 */
-export function ButtonField({ value, onChange, data }: { value: LpButton; onChange: (path: "label" | "kind" | "url", v: string) => void; data: Pick<LpData, "shop" | "booking"> }) {
+export function ButtonField({ value, onChange, data }: { value: LpButton; onChange: (path: "label" | "kind" | "url", v: string) => void; data: LpLinkData }) {
   const id = useId();
   const hasPhone = data.shop.phone.replace(/[^\d+]/g, "") !== "";
   const note =
@@ -71,7 +83,15 @@ export function ButtonField({ value, onChange, data }: { value: LpButton; onChan
         ? "お店の電話番号が未設定のため、ボタンは表示されません（設定 → 店舗・営業時間）。"
         : value.kind === "url" && !value.url.trim()
           ? "URL を入力するとボタンが表示されます。"
-          : null;
+          : value.kind === "instagram" && !data.instagram
+            ? "Instagram が接続されていないため、ボタンは表示されません（設定 → Instagram・Google）。"
+            : value.kind === "map" && !data.map?.directionsUrl
+              ? "お店の住所が未設定のため、ボタンは表示されません（設定 → 店舗・営業時間）。"
+              : value.kind === "review" && !data.reviewUrl
+                ? "口コミのページが未設定のため、ボタンは表示されません（設定 → Instagram・Google で Google マップのお店を選んでください）。"
+                : null;
+  const dest =
+    value.kind === "instagram" && data.instagram ? `@${data.instagram.username} のプロフィールが開きます。` : value.kind === "map" && data.map?.directionsUrl ? "Google マップで、お店までの経路が開きます。" : value.kind === "review" && data.reviewUrl ? "Google の口コミを書くページが開きます。" : null;
   return (
     <fieldset className="space-y-3 rounded-lg border border-border p-3">
       <legend className="px-1 text-[12px] text-soft">ボタン</legend>
@@ -81,16 +101,21 @@ export function ButtonField({ value, onChange, data }: { value: LpButton; onChan
           押したときの行き先
         </label>
         <select id={id} className="field" value={value.kind} onChange={(e) => onChange("kind", e.target.value)}>
-          {(Object.keys(KIND_LABELS) as LpButton["kind"][]).map((k) => (
-            <option key={k} value={k}>
-              {KIND_LABELS[k]}
-            </option>
+          {KIND_GROUPS.map((g) => (
+            <optgroup key={g.label} label={g.label}>
+              {g.kinds.map((k) => (
+                <option key={k} value={k}>
+                  {KIND_LABELS[k]}
+                </option>
+              ))}
+            </optgroup>
           ))}
         </select>
       </div>
       {value.kind === "url" && (
         <TextField label="URL" value={value.url} maxLength={500} onChange={(v) => onChange("url", v)} placeholder="https://… または #menu" hint="Instagram やホットペッパーなど、ほかのページへ移ります（別のタブで開きます）。" />
       )}
+      {dest && <p className="text-[12px] leading-relaxed text-soft">{dest}</p>}
       {note && <p className="text-[12px] leading-relaxed text-warning">{note}</p>}
     </fieldset>
   );

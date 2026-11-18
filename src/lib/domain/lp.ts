@@ -38,7 +38,13 @@ export const DEFAULT_LP_THEME: LpTheme = { palette: "linen", font: "sans" };
 // ---- ボタンのリンク先 ----
 
 /** booking = Web 予約ページ / tel = 店の電話 / url = 任意の URL */
-export type LpButton = { label: string; kind: "booking" | "tel" | "url"; url: string };
+/**
+ * ボタンの行き先。booking = Web 予約 / tel = 電話 / url = 入力した URL /
+ * instagram = 接続した Instagram / map = Google マップの経路 / review = Google の口コミを書くページ(Instagram・Google 連携)
+ */
+export type LpButton = { label: string; kind: LpButtonKind; url: string };
+export const LP_BUTTON_KINDS = ["booking", "tel", "url", "instagram", "map", "review"] as const;
+export type LpButtonKind = (typeof LP_BUTTON_KINDS)[number];
 
 // ---- セクション ----
 
@@ -70,6 +76,8 @@ export type CampaignProps = {
 };
 export type FaqItem = { q: string; a: string };
 export type FaqProps = { heading: string; items: FaqItem[] };
+/** Google マップの地図と、経路・口コミのボタン(Instagram・Google 連携) */
+export type MapProps = { heading: string; note: string; showAddress: boolean; directionsLabel: string; showReview: boolean; reviewLabel: string };
 /** 接続した Instagram の新しい投稿を並べる(Instagram・Google 連携)。count = 並べる数 */
 export type InstagramProps = { heading: string; lead: string; count: number; showButton: boolean; buttonLabel: string };
 export const INSTAGRAM_COUNTS = [3, 6, 9, 12] as const;
@@ -83,6 +91,7 @@ export type LpSectionProps = {
   staff: StaffProps;
   gallery: GalleryProps;
   instagram: InstagramProps;
+  map: MapProps;
   voices: VoicesProps;
   faq: FaqProps;
   access: AccessProps;
@@ -166,6 +175,15 @@ export const LP_SECTIONS: { [T in LpSectionType]: { label: string; description: 
       { id: "scroll", label: "横に流す" },
     ],
   },
+  map: {
+    label: "Google マップ",
+    description: "お店の地図と、経路・口コミを書くボタン",
+    variants: [
+      { id: "wide", label: "地図を大きく" },
+      { id: "split", label: "地図と住所を並べる" },
+      { id: "card", label: "カード" },
+    ],
+  },
   voices: {
     label: "お客様の声",
     description: "いただいたご感想を、ご本人の了承を得て載せる",
@@ -232,6 +250,8 @@ export type LpData = {
   map: { embedUrl: string | null; directionsUrl: string | null; live: boolean };
   // 接続した Instagram の新しい投稿(未接続なら null)
   instagram: { username: string; profileUrl: string; posts: { id: string; src: string; permalink: string; alt: string }[] } | null;
+  // Google の口コミを書くページ(設定 → Instagram・Google。未設定なら null)
+  reviewUrl: string | null;
   // いま使える「プロモーション」(期間内・有効)。regularPrice = 通常価格の合計(対象メニューの最大)
   promotions: { id: number; name: string; setPrice: number; regularPrice: number; menuText: string; startDate: string | null; endDate: string | null }[];
 };
@@ -268,6 +288,7 @@ export function defaultProps<T extends LpSectionType>(type: T): LpSectionProps[T
     staff: { heading: "スタッフ紹介", lead: "", members: [] },
     gallery: { heading: "スタイルギャラリー", lead: "", images: [] },
     instagram: { heading: "Instagram", lead: "", count: 6, showButton: true, buttonLabel: "Instagram をフォロー" },
+    map: { heading: "地図", note: "", showAddress: true, directionsLabel: "Google マップで経路を見る", showReview: false, reviewLabel: "Google で口コミを書く" },
     // お客様の声は、実際のご感想だけを載せる(見本の声は入れない)
     voices: { heading: "お客様の声", note: "※ いただいたご感想を、ご本人の了承を得て掲載しています。", items: [] },
     faq: {
@@ -316,7 +337,7 @@ export function safeUrl(v: unknown): string {
 
 function normalizeButton(v: unknown, d: LpButton): LpButton {
   const o = obj(v);
-  const kind = o.kind === "tel" || o.kind === "url" || o.kind === "booking" ? o.kind : d.kind;
+  const kind = (LP_BUTTON_KINDS as readonly unknown[]).includes(o.kind) ? (o.kind as LpButtonKind) : d.kind;
   return { label: str(o.label, 40, d.label), kind, url: safeUrl(o.url) };
 }
 
@@ -343,6 +364,14 @@ function normalizeProps<T extends LpSectionType>(type: T, v: unknown): LpSection
       note: str(o.note, 400, d.note),
     }),
     access: (d) => ({ heading: str(o.heading, 80, d.heading), note: str(o.note, 400, d.note), showHours: bool(o.showHours, d.showHours), showMap: bool(o.showMap, d.showMap) }),
+    map: (d) => ({
+      heading: str(o.heading, 80, d.heading),
+      note: str(o.note, 400, d.note),
+      showAddress: bool(o.showAddress, d.showAddress),
+      directionsLabel: str(o.directionsLabel, 40, d.directionsLabel),
+      showReview: bool(o.showReview, d.showReview),
+      reviewLabel: str(o.reviewLabel, 40, d.reviewLabel),
+    }),
     instagram: (d) => ({
       heading: str(o.heading, 80, d.heading),
       lead: str(o.lead, 400, d.lead),
@@ -478,11 +507,14 @@ export function lpMeta(doc: LpDoc, pageTitle: string, shopName: string): { title
 
 export type LpResolvedLink = { href: string; label: string; external: boolean };
 
+/** ボタンの行き先を決めるのに使う内容(Instagram・地図・口コミは無くてもよい = そのボタンは出さない) */
+export type LpLinkData = Pick<LpData, "shop" | "booking"> & Partial<Pick<LpData, "map" | "instagram" | "reviewUrl">>;
+
 /**
- * ボタンの行き先。出せないとき(電話番号が未設定など)は null = ボタンを出さない。
+ * ボタンの行き先。出せないとき(電話番号が未設定・Instagram が未接続など)は null = ボタンを出さない。
  * Web 予約がオフのときの「予約」ボタンは、電話があれば電話にする。
  */
-export function resolveButton(b: LpButton, data: Pick<LpData, "shop" | "booking">): LpResolvedLink | null {
+export function resolveButton(b: LpButton, data: LpLinkData): LpResolvedLink | null {
   const label = b.label.trim();
   if (!label) return null;
   const tel = data.shop.phone.replace(/[^\d+]/g, "");
@@ -490,12 +522,15 @@ export function resolveButton(b: LpButton, data: Pick<LpData, "shop" | "booking"
     const href = safeUrl(b.url);
     return href ? { href, label, external: /^https?:/i.test(href) } : null;
   }
+  // Instagram・Google の行き先(連携の設定から自動で入る。外のサイトなので別のタブで開く)
+  const social = b.kind === "instagram" ? data.instagram?.profileUrl : b.kind === "map" ? data.map?.directionsUrl : b.kind === "review" ? data.reviewUrl : undefined;
+  if (b.kind === "instagram" || b.kind === "map" || b.kind === "review") return social ? { href: social, label, external: true } : null;
   if (b.kind === "booking" && data.booking.enabled) return { href: data.booking.url, label, external: false };
   return tel ? { href: `tel:${tel}`, label, external: false } : null;
 }
 
 /** 表示されないボタンのあるセクション(電話番号が未設定で Web 予約もオフ、など)。管理画面で知らせるために使う */
-export function sectionsWithHiddenButton(doc: LpDoc, data: Pick<LpData, "shop" | "booking">): LpSection[] {
+export function sectionsWithHiddenButton(doc: LpDoc, data: LpLinkData): LpSection[] {
   return doc.sections.filter(
     (s) => !s.hidden && (s.type === "hero" || s.type === "cta" || s.type === "campaign") && s.props.button.label.trim() !== "" && resolveButton(s.props.button, data) === null,
   );
