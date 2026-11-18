@@ -20,7 +20,18 @@ export default async function PurchasePage({ params }: PageProps<"/purchases/[id
 
   return (
     <div>
-      <PageHeader title="仕入伝票" back="/purchases" action={<DeleteSlipButton id={slip.id} />} />
+      <PageHeader
+        title="仕入伝票"
+        back="/purchases"
+        action={
+          <>
+            <Link href={`/purchases/${slip.id}/edit`} className="btn-secondary">
+              修正
+            </Link>
+            <DeleteSlipButton id={slip.id} />
+          </>
+        }
+      />
       <div className="grid items-start gap-5 lg:grid-cols-[360px_minmax(0,1fr)]">
         <Panel>
           <PanelSection>
