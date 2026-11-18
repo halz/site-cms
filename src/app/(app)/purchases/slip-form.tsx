@@ -30,7 +30,7 @@ export type SlipInitial = {
   purchaseDate: string;
   slipNo: string | null;
   note: string | null;
-  total: number;
+  total: number | null; // 明細の合計と同じなら null(修正後の明細から計算し直す)
   photoUrl: string | null;
   photoPreview: string | null;
   source: "manual" | "ocr";
@@ -40,8 +40,8 @@ export type SlipInitial = {
 /** 読み取れなかった(空の)欄の見た目 */
 const MISSING = "border-[var(--tag-amber-border)] bg-[var(--tag-amber-bg)] placeholder:text-[var(--tag-amber-text)]";
 
-function MissingHint() {
-  return <span className="mt-0.5 block text-[11px] text-[var(--tag-amber-text)]">読み取れませんでした。入力してください</span>;
+function MissingHint({ ocr }: { ocr: boolean }) {
+  return <span className="mt-0.5 block text-[11px] text-[var(--tag-amber-text)]">{ocr ? "読み取れませんでした。入力してください" : "入力してください"}</span>;
 }
 
 export function SlipForm({
@@ -68,7 +68,7 @@ export function SlipForm({
   const [purchaseDate, setPurchaseDate] = useState(initial?.purchaseDate ?? "");
   const [slipNo, setSlipNo] = useState(initial?.slipNo ?? "");
   const [note, setNote] = useState(initial?.note ?? "");
-  const [total, setTotal] = useState(initial ? String(initial.total) : "");
+  const [total, setTotal] = useState(initial?.total != null ? String(initial.total) : "");
   const [updateCost, setUpdateCost] = useState(true);
   const [lines, setLines] = useState<Line[]>(() =>
     initial?.lines.length
@@ -295,7 +295,7 @@ export function SlipForm({
                 今日
               </button>
             </div>
-            {mark && !purchaseDate && <MissingHint />}
+            {mark && !purchaseDate && <MissingHint ocr={ocrRead} />}
           </div>
           <div>
             <label className="label" htmlFor="supplier">
@@ -413,7 +413,7 @@ export function SlipForm({
                 <input
                   className={`field ${missName ? MISSING : ""}`}
                   aria-label={`伝票の品名（${idx + 1} 行目）`}
-                  placeholder={missName ? "品名を入力（読み取れませんでした）" : "伝票の品名"}
+                  placeholder={missName ? "品名を入力" : "伝票の品名"}
                   value={l.name}
                   onChange={(e) => update(l.key, { name: e.target.value })}
                 />
@@ -439,7 +439,7 @@ export function SlipForm({
                   />
                   <span className="text-right text-[14px] tabular-nums">{yen(amount)}</span>
                 </div>
-                {(missName || missQty || missCost) && <MissingHint />}
+                {(missName || missQty || missCost) && <MissingHint ocr={ocrRead} />}
                 {!l.itemId && l.name.trim() && (
                   <button
                     type="button"

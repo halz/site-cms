@@ -43,7 +43,8 @@ export default async function EditPurchasePage({ params }: PageProps<"/purchases
           purchaseDate: slip.purchaseDate,
           slipNo: slip.slipNo,
           note: slip.note,
-          total: slip.total,
+          // 合計を明細から自動で出していたときは空にして、修正後の明細から計算し直す(送料・値引きなどで違う値なら残す)
+          total: slip.total === slip.lines.reduce((a, l) => a + l.amount, 0) ? null : slip.total,
           photoUrl: slip.photoUrl,
           photoPreview: slip.photoUrl ? `/api/purchases/${slip.id}/photo` : null,
           source: slip.source === "ocr" ? "ocr" : "manual",
