@@ -70,10 +70,18 @@ export const StarIcon = (p: P) => (
     <path d="m7 1.8 1.6 3.3 3.6.5-2.6 2.5.6 3.6L7 10l-3.2 1.7.6-3.6-2.6-2.5 3.6-.5z" />
   </Svg>
 );
-/** Instagram・Google 連携(つながり) */
-export const LinkIcon = (p: P) => (
+/** Instagram 連携(角の丸い四角とレンズ) */
+export const InstagramIcon = (p: P) => (
   <Svg {...p}>
-    <path d="M6 8a2.6 2.6 0 0 0 3.7 0l1.8-1.8a2.6 2.6 0 0 0-3.7-3.7l-.6.6" />
-    <path d="M8 6a2.6 2.6 0 0 0-3.7 0L2.5 7.8a2.6 2.6 0 0 0 3.7 3.7l.6-.6" />
+    <rect x="2" y="2" width="10" height="10" rx="3" />
+    <circle cx="7" cy="7" r="2.3" />
+    <path d="M10 4h.01" />
+  </Svg>
+);
+/** Google 連携(地図のピン) */
+export const MapPinIcon = (p: P) => (
+  <Svg {...p}>
+    <path d="M7 12.5S3 8.9 3 5.9a4 4 0 1 1 8 0c0 3-4 6.6-4 6.6z" />
+    <circle cx="7" cy="5.9" r="1.4" />
   </Svg>
 );

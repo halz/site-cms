@@ -185,7 +185,7 @@ describe("ボタンの行き先", () => {
   it("Instagram・Google の行き先: 接続・設定があれば別タブで開き、無ければ出さない", () => {
     const social = {
       ...DATA,
-      instagram: { username: "rota.hair", profileUrl: "https://www.instagram.com/rota.hair/", posts: [] },
+      instagram: { username: "rota.hair", profileUrl: "https://www.instagram.com/rota.hair/", connected: false, posts: [] },
       map: { embedUrl: null, directionsUrl: "https://www.google.com/maps/dir/?api=1&destination=x", live: true },
       reviewUrl: "https://g.page/r/abc/review",
     };

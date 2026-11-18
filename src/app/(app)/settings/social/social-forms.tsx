@@ -8,6 +8,8 @@ import {
   chooseLocation,
   choosePlace,
   type PlaceCandidate,
+  saveAppSettings,
+  saveInstagramHandle,
   saveMapSettings,
   saveStaffInstagram,
   searchPlaces,
@@ -177,6 +179,78 @@ export function StaffInstagramForm({ staff, disabled }: { staff: { id: number; n
           <input name={`ig_${s.id}`} defaultValue={s.handle} className="field min-w-0 flex-1 font-mono" placeholder="アカウント名（任意）" aria-label={`${s.name}さんの Instagram`} disabled={disabled} />
         </label>
       ))}
+      <SubmitButton disabled={disabled}>保存</SubmitButton>
+      <Result state={state} />
+    </KeepForm>
+  );
+}
+
+export type AppFieldView = {
+  key: string;
+  label: string;
+  secret: boolean;
+  /** 画面で保存した値(秘密の値は伏せ字)。環境変数のときは null */
+  shown: string | null;
+  source: "screen" | "env" | null;
+  placeholder: string;
+  hint?: string;
+};
+
+/**
+ * 提供側の設定(アプリの ID・シークレット・API キー)。Godmode だけに出す。
+ * 空欄のまま保存すると今の値のまま。画面の値を消すと、環境変数があればそちらに戻る
+ */
+export function AppSettingsForm({ fields, note }: { fields: AppFieldView[]; note?: string }) {
+  const [state, action] = useActionState<SocialFormState, FormData>(saveAppSettings, null);
+  return (
+    <KeepForm action={action} className="space-y-3 rounded-lg border border-dashed border-border p-3">
+      <p className="text-[12px] font-medium">提供側の設定（Godmode だけが見られます）</p>
+      {note && <p className="text-[12px] leading-relaxed text-soft">{note}</p>}
+      {fields.map((f) => (
+        <div key={f.key} className="space-y-1">
+          <label className="block text-[12px] text-soft" htmlFor={`app-${f.key}`}>
+            {f.label}{" "}
+            {f.source === "screen" ? (
+              <span className="text-success">設定済み{f.shown ? `（${f.shown}）` : ""}</span>
+            ) : f.source === "env" ? (
+              <span className="text-success">環境変数で設定済み</span>
+            ) : (
+              <span className="text-warning">未設定</span>
+            )}
+          </label>
+          <input
+            id={`app-${f.key}`}
+            name={f.key}
+            type={f.secret ? "password" : "text"}
+            autoComplete="off"
+            spellCheck={false}
+            className="field font-mono"
+            placeholder={f.source ? "変更する場合だけ入力" : f.placeholder}
+          />
+          {f.hint && <p className="text-[12px] leading-relaxed text-subtle">{f.hint}</p>}
+          {f.source === "screen" && (
+            <label className="flex items-center gap-1.5 text-[12px] text-soft">
+              <input type="checkbox" name={`clear_${f.key}`} className="size-3.5 accent-[var(--accent)]" />
+              画面で入れた値を消す（環境変数があれば、そちらを使います）
+            </label>
+          )}
+        </div>
+      ))}
+      <SubmitButton>提供側の設定を保存</SubmitButton>
+      <Result state={state} />
+    </KeepForm>
+  );
+}
+
+/** お店の Instagram のアカウント名(接続しなくても、リンク・フォローのボタンに使える) */
+export function InstagramHandleForm({ handle, disabled }: { handle: string | null; disabled: boolean }) {
+  const [state, action] = useActionState<SocialFormState, FormData>(saveInstagramHandle, null);
+  return (
+    <KeepForm action={action} className="space-y-2">
+      <label className="flex items-center gap-2 text-[14px]">
+        <span className="text-subtle">@</span>
+        <input name="instagramHandle" defaultValue={handle ?? ""} className="field min-w-0 flex-1 font-mono" placeholder="アカウント名（例: rota.hair）" aria-label="お店の Instagram のアカウント名" disabled={disabled} />
+      </label>
       <SubmitButton disabled={disabled}>保存</SubmitButton>
       <Result state={state} />
     </KeepForm>

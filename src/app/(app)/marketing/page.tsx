@@ -6,7 +6,10 @@ import { connection } from "next/server";
 import { PageHeader } from "@/components/page-header";
 import { Section, Tag } from "@/components/ui";
 import { yen } from "@/lib/domain/report";
-import { lastMonths, METRIC_GROUP_LABELS, type MetricGroup, sourceTable } from "@/lib/domain/social";
+import { BOOKING_SOURCES, bookingLink, lastMonths, METRIC_GROUP_LABELS, type MetricGroup, sourceTable } from "@/lib/domain/social";
+import { CopyButton } from "@/components/copy-button";
+import { getLpSettings } from "@/lib/lp/settings";
+import { currentAdminOrigin } from "@/lib/lp/origin";
 import { jstDate } from "@/lib/domain/time";
 import { socialAccess } from "@/lib/social/access";
 import { fetchGoogleMetrics } from "@/lib/social/google";
@@ -37,7 +40,15 @@ export default async function MarketingPage({ searchParams }: PageProps<"/market
   const today = jstDate();
   const thisMonth = today.slice(0, 7);
   const month = typeof sp.m === "string" && /^\d{4}-(0[1-9]|1[0-2])$/.test(sp.m) && sp.m <= thisMonth ? sp.m : thisMonth;
-  const [rows, google, ig, reviews] = await Promise.all([bookingsBySource(`${month}-01`, monthEnd(month)), getConnection("google"), getConnection("instagram"), reviewSummary()]);
+  const [rows, google, ig, reviews, lp, origin] = await Promise.all([
+    bookingsBySource(`${month}-01`, monthEnd(month)),
+    getConnection("google"),
+    getConnection("instagram"),
+    reviewSummary(),
+    getLpSettings(),
+    currentAdminOrigin(),
+  ]);
+  const bookingOrigin = lp.adminOrigin ?? origin;
   const table = sourceTable(rows);
   const total = table.reduce((a, r) => ({ bookings: a.bookings + r.bookings, visited: a.visited + r.visited, sales: a.sales + r.sales }), { bookings: 0, visited: 0, sales: 0 });
 
@@ -102,12 +113,35 @@ export default async function MarketingPage({ searchParams }: PageProps<"/market
           </table>
         </div>
         <p className="mt-2 text-[12px] leading-relaxed text-soft">
-          予約日がこの月の Web 予約（お断りしたものを除く）。経路は、
-          <Link href="/settings/social" className="underline">
-            設定 → Instagram・Google
-          </Link>
-          の「経路つきの予約リンク」から来て予約したときに記録されます。売上は、その予約の会計の合計です。
+          予約日がこの月の Web 予約（お断りしたものを除く）。経路は、下の「経路つきの予約リンク」から来て予約したときに記録されます。売上は、その予約の会計の合計です。
         </p>
+      </Section>
+
+      <Section title="経路つきの予約リンク">
+        <div className="card space-y-3">
+          <p className="text-[12px] leading-relaxed text-soft">
+            それぞれの場所には、そこ用のリンクを貼ってください。このリンクから予約されると経路を記録し、初めてのお客様は「来店のきっかけ」にも自動で入ります。申請や設定は要りません。
+          </p>
+          {bookingOrigin ? (
+            <ul className="divide-y divide-border">
+              {BOOKING_SOURCES.map((b) => {
+                const url = bookingLink(bookingOrigin, b.key);
+                return (
+                  <li key={b.key} className="space-y-1 py-3 first:pt-0 last:pb-0">
+                    <p className="text-[14px] font-medium">{b.label}</p>
+                    <p className="text-[12px] text-soft">{b.where}</p>
+                    <div className="flex items-center gap-2">
+                      <code className="min-w-0 flex-1 truncate rounded bg-hover px-2 py-1.5 text-[12px]">{url}</code>
+                      <CopyButton text={url} label="コピー" />
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          ) : (
+            <p className="text-[13px] text-subtle">管理画面のドメインで開き直すと表示されます。</p>
+          )}
+        </div>
       </Section>
 
       <Section title="Google の口コミ" action={google?.locationName ? <Link href="/marketing/reviews" className="btn-secondary">口コミを見る</Link> : undefined}>
@@ -182,12 +216,13 @@ function Stat({ label, value, tone }: { label: string; value: string; tone?: "wa
   );
 }
 
-function NotConnected({ what }: { what: string }) {
+function NotConnected({ what }: { what: "Google ビジネスプロフィール" | "Instagram" }) {
+  const google = what !== "Instagram";
   return (
     <p className="card text-[13px] text-soft">
       <Tag>未接続</Tag>{" "}
-      <Link href="/settings/social" className="underline">
-        設定 → Instagram・Google
+      <Link href={google ? "/settings/google" : "/settings/instagram"} className="underline">
+        {google ? "設定 → Google 連携" : "設定 → Instagram 連携"}
       </Link>
       で{what}を接続すると表示されます。
     </p>

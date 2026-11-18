@@ -413,8 +413,8 @@ function ContentFields({ section, data, ops, pageId }: { section: LpSection; dat
                 設定 → 店舗・営業時間
               </Link>{" "}
               の内容がそのまま出ます。地図の場所は{" "}
-              <Link href="/settings/social" target="_blank" className="text-foreground underline">
-                設定 → Instagram・Google
+              <Link href="/settings/google" target="_blank" className="text-foreground underline">
+                設定 → Google 連携
               </Link>{" "}
               で選べます。
             </p>
@@ -491,8 +491,8 @@ function ContentFields({ section, data, ops, pageId }: { section: LpSection; dat
               設定 → スタッフ
             </Link>{" "}
             の内容がそのまま出ます。スタッフの Instagram は{" "}
-            <Link href="/settings/social" target="_blank" className="text-foreground underline">
-              設定 → Instagram・Google
+            <Link href="/settings/instagram" target="_blank" className="text-foreground underline">
+              設定 → Instagram 連携
             </Link>{" "}
             で入れられます。
           </p>
@@ -528,7 +528,7 @@ function ContentFields({ section, data, ops, pageId }: { section: LpSection; dat
             label="「口コミを書く」ボタンを出す"
             checked={p.showReview}
             onChange={(v) => set("showReview", v, false)}
-            hint={data.reviewUrl ? "Google の口コミを書くページが開きます。" : "口コミのページが未設定のため、いまは表示されません（設定 → Instagram・Google で Google マップのお店を選んでください）。"}
+            hint={data.reviewUrl ? "Google の口コミを書くページが開きます。" : "口コミのページが未設定のため、いまは表示されません（設定 → Google 連携 で Google マップのお店を選んでください）。"}
           />
           {p.showReview && <TextField label="口コミのボタンの文字" value={p.reviewLabel} maxLength={40} onChange={(v) => set("reviewLabel", v)} />}
         </div>
@@ -540,15 +540,17 @@ function ContentFields({ section, data, ops, pageId }: { section: LpSection; dat
       return (
         <div className="space-y-4">
           <div className={`rounded-lg border p-3 text-[12px] leading-relaxed ${ig ? "border-border text-soft" : "border-[var(--tag-orange-border)] bg-[var(--tag-orange-bg)] text-[var(--tag-orange-text)]"}`}>
-            {ig ? (
+            {ig?.connected ? (
               <>
                 @{ig.username} の新しい投稿を {Math.min(p.count, ig.posts.length)} 件表示しています。新しく投稿すると、1 時間ほどで自動で入れ替わります。
               </>
+            ) : ig ? (
+              <>@{ig.username} へのフォローのボタンだけを出しています。投稿を並べるには Instagram を接続してください。</>
             ) : (
-              <>Instagram がまだ接続されていません。接続するまで、公開ページにはこのセクションは出ません。</>
+              <>Instagram のアカウントが未設定です。アカウント名を入れるか接続するまで、公開ページにはこのセクションは出ません。</>
             )}{" "}
-            <Link href="/settings/social" target="_blank" className="text-foreground underline">
-              設定 → Instagram・Google
+            <Link href="/settings/instagram" target="_blank" className="text-foreground underline">
+              設定 → Instagram 連携
             </Link>
           </div>
           <TextField label="見出し" value={p.heading} maxLength={80} onChange={(v) => set("heading", v)} />
@@ -659,7 +661,7 @@ function ContentFields({ section, data, ops, pageId }: { section: LpSection; dat
 /** 追加パネルの並び: Instagram・Google の情報を先にまとめて出す */
 const SOCIAL_TYPES: LpSectionType[] = ["instagram", "map"];
 const ADD_GROUPS: { title: string; note?: string; types: LpSectionType[] }[] = [
-  { title: "Instagram・Google の情報", note: "接続した Instagram の投稿や、Google マップの地図が自動で入ります。ボタンの行き先にも選べます。", types: SOCIAL_TYPES },
+  { title: "Instagram・Google の情報", note: "Instagram の投稿や、Google マップの地図が自動で入ります。ボタンの行き先にも選べます。", types: SOCIAL_TYPES },
   { title: "そのほかのセクション", types: LP_SECTION_TYPES.filter((t) => !SOCIAL_TYPES.includes(t)) },
 ];
 
@@ -669,9 +671,11 @@ function SocialStatus({ kind, data, compact = false }: { kind: "instagram" | "ma
   const ok = kind === "instagram" ? Boolean(ig) : Boolean(data.map.embedUrl || data.map.directionsUrl);
   const text =
     kind === "instagram"
-      ? ig
+      ? ig?.connected
         ? `@${ig.username} の投稿 ${ig.posts.length} 件を使えます`
-        : "Instagram が未接続です。接続するまで公開ページには出ません"
+        : ig
+          ? `@${ig.username} へのリンク・フォローのボタンを使えます（投稿を並べるには接続が必要）`
+          : "Instagram が未設定です。アカウント名を入れるか接続すると使えます"
       : data.map.embedUrl
         ? data.reviewUrl
           ? "お店の地図と口コミのページを使えます"
@@ -687,8 +691,8 @@ function SocialStatus({ kind, data, compact = false }: { kind: "instagram" | "ma
         {!ok && kind === "instagram" && (
           <>
             {" "}
-            <Link href="/settings/social" target="_blank" className="text-foreground underline">
-              設定 → Instagram・Google
+            <Link href="/settings/instagram" target="_blank" className="text-foreground underline">
+              設定 → Instagram 連携
             </Link>
           </>
         )}

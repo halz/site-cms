@@ -84,11 +84,11 @@ export function ButtonField({ value, onChange, data }: { value: LpButton; onChan
         : value.kind === "url" && !value.url.trim()
           ? "URL を入力するとボタンが表示されます。"
           : value.kind === "instagram" && !data.instagram
-            ? "Instagram が接続されていないため、ボタンは表示されません（設定 → Instagram・Google）。"
+            ? "お店の Instagram が未設定のため、ボタンは表示されません（設定 → Instagram 連携 でアカウント名を入れてください）。"
             : value.kind === "map" && !data.map?.directionsUrl
               ? "お店の住所が未設定のため、ボタンは表示されません（設定 → 店舗・営業時間）。"
               : value.kind === "review" && !data.reviewUrl
-                ? "口コミのページが未設定のため、ボタンは表示されません（設定 → Instagram・Google で Google マップのお店を選んでください）。"
+                ? "口コミのページが未設定のため、ボタンは表示されません（設定 → Google 連携 で Google マップのお店を選んでください）。"
                 : null;
   const dest =
     value.kind === "instagram" && data.instagram ? `@${data.instagram.username} のプロフィールが開きます。` : value.kind === "map" && data.map?.directionsUrl ? "Google マップで、お店までの経路が開きます。" : value.kind === "review" && data.reviewUrl ? "Google の口コミを書くページが開きます。" : null;

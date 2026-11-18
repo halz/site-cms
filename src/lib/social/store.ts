@@ -2,7 +2,7 @@ import "server-only";
 import { and, count, desc, eq, gte, isNull, lt, lte, ne, or, sql, sum } from "drizzle-orm";
 import { db } from "@/db/client";
 import { customers, googleReviews, instagramMedia, reservations, reservationSources, sales, settings, socialConnections } from "@/db/schema";
-import { normalizeSocialSettings, type SocialSettings } from "@/lib/domain/social";
+import { normalizeSocialApps, normalizeSocialSettings, type SocialApps, type SocialSettings } from "@/lib/domain/social";
 
 // Instagram・Google 連携の保存先(設定・接続・取り込んだ投稿と口コミ・予約の経路)
 
@@ -16,6 +16,19 @@ export async function getSocialSettings(): Promise<SocialSettings> {
 
 export async function saveSocialSettings(value: SocialSettings): Promise<void> {
   await db.insert(settings).values({ key: KEY, value }).onConflictDoUpdate({ target: settings.key, set: { value } });
+}
+
+// ---- 提供側の設定(アプリの ID・シークレット・API キー。Godmode が画面で入れる) ----
+
+const APPS_KEY = "social_apps";
+
+export async function getSocialApps(): Promise<SocialApps> {
+  const row = await db.query.settings.findFirst({ where: eq(settings.key, APPS_KEY) });
+  return normalizeSocialApps(row?.value);
+}
+
+export async function saveSocialApps(value: SocialApps): Promise<void> {
+  await db.insert(settings).values({ key: APPS_KEY, value }).onConflictDoUpdate({ target: settings.key, set: { value } });
 }
 
 // ---- 接続 ----

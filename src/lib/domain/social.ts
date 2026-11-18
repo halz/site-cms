@@ -8,12 +8,13 @@
 
 export type SocialSettings = {
   placeId: string | null; // Google マップ上の店(Place ID。Google の規約で保存してよいのはこの ID だけ)
+  instagramHandle: string | null; // お店の Instagram のアカウント名(接続しなくても、リンク・ボタンに使える)
   reviewUrl: string | null; // 口コミを書いてもらう URL を手で入れたとき(空なら Place ID から作る)
   staffInstagram: Record<string, string>; // スタッフ ID → Instagram のアカウント名(@ なし)
   gbpAutoSync: boolean; // 毎朝、営業時間・臨時休業を Google に反映する
 };
 
-export const DEFAULT_SOCIAL_SETTINGS: SocialSettings = { placeId: null, reviewUrl: null, staffInstagram: {}, gbpAutoSync: false };
+export const DEFAULT_SOCIAL_SETTINGS: SocialSettings = { placeId: null, instagramHandle: null, reviewUrl: null, staffInstagram: {}, gbpAutoSync: false };
 
 const obj = (v: unknown): Record<string, unknown> => (v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : {});
 
@@ -55,8 +56,56 @@ export function normalizeSocialSettings(v: unknown): SocialSettings {
     if (/^\d+$/.test(k) && handle) staff[k] = handle;
   }
   const reviewUrl = typeof o.reviewUrl === "string" && !reviewUrlError(o.reviewUrl) ? o.reviewUrl : null;
-  return { placeId: isPlaceId(o.placeId) ? o.placeId : null, reviewUrl, staffInstagram: staff, gbpAutoSync: o.gbpAutoSync === true };
+  return {
+    placeId: isPlaceId(o.placeId) ? o.placeId : null,
+    instagramHandle: normalizeInstagramHandle(o.instagramHandle),
+    reviewUrl,
+    staffInstagram: staff,
+    gbpAutoSync: o.gbpAutoSync === true,
+  };
 }
+
+// ---- 提供側の設定(アプリの ID・シークレット・API キー) ----
+// Godmode(提供側)が画面で入れる。画面で入れていなければ環境変数を使う
+
+export const SOCIAL_APP_FIELDS = {
+  instagramAppId: { label: "Instagram アプリ ID", env: "INSTAGRAM_APP_ID", secret: false, re: /^\d{5,30}$/, format: "数字" },
+  instagramAppSecret: { label: "Instagram アプリシークレット", env: "INSTAGRAM_APP_SECRET", secret: true, re: /^[A-Za-z0-9]{16,100}$/, format: "英数字 16 文字以上" },
+  googleClientId: { label: "OAuth クライアント ID", env: "GOOGLE_OAUTH_CLIENT_ID", secret: false, re: /^[\w.-]{1,150}\.apps\.googleusercontent\.com$/, format: "….apps.googleusercontent.com" },
+  googleClientSecret: { label: "OAuth クライアントシークレット", env: "GOOGLE_OAUTH_CLIENT_SECRET", secret: true, re: /^[\w-]{10,100}$/, format: "英数字と - _ の 10 文字以上" },
+  mapsEmbedKey: { label: "地図の埋め込み用 API キー", env: "GOOGLE_MAPS_EMBED_KEY", secret: false, re: /^[\w-]{20,100}$/, format: "英数字と - _ の 20 文字以上" },
+  placesApiKey: { label: "お店の検索用 API キー", env: "GOOGLE_PLACES_API_KEY", secret: true, re: /^[\w-]{20,100}$/, format: "英数字と - _ の 20 文字以上" },
+} as const;
+
+export type SocialAppKey = keyof typeof SOCIAL_APP_FIELDS;
+export const SOCIAL_APP_KEYS = Object.keys(SOCIAL_APP_FIELDS) as SocialAppKey[];
+/** 画面で保存した値(入れていない項目は null) */
+export type SocialApps = Record<SocialAppKey, string | null>;
+export type AppValueSource = "screen" | "env" | null;
+/** 実際に使う値と、その出どころ(画面 > 環境変数) */
+export type ResolvedSocialApps = Record<SocialAppKey, { value: string | null; source: AppValueSource }>;
+
+export function socialAppError(key: SocialAppKey, v: string): string | null {
+  const f = SOCIAL_APP_FIELDS[key];
+  return f.re.test(v) ? null : `${f.label}の形が正しくありません（${f.format}）`;
+}
+
+export function normalizeSocialApps(v: unknown): SocialApps {
+  const o = obj(v);
+  return Object.fromEntries(SOCIAL_APP_KEYS.map((k) => [k, typeof o[k] === "string" && !socialAppError(k, o[k] as string) ? (o[k] as string) : null])) as SocialApps;
+}
+
+export function resolveSocialApps(saved: SocialApps, env: Record<string, string | undefined>): ResolvedSocialApps {
+  return Object.fromEntries(
+    SOCIAL_APP_KEYS.map((k) => {
+      const e = env[SOCIAL_APP_FIELDS[k].env]?.trim() || null;
+      return [k, saved[k] ? { value: saved[k], source: "screen" } : e ? { value: e, source: "env" } : { value: null, source: null }];
+    }),
+  ) as ResolvedSocialApps;
+}
+
+/** 画面に出すときの伏せ字(末尾 4 文字だけ) */
+export const maskSecret = (v: string | null) => (v ? `…${v.slice(-4)}` : null);
 
 // ---- Google マップ ----
 

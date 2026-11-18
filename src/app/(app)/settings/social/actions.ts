@@ -5,21 +5,23 @@ import { redirect } from "next/navigation";
 import { audit } from "@/lib/data/audit";
 import { LP_CACHE_TAG } from "@/lib/data/lp";
 import { listStaff } from "@/lib/data/staff";
-import { isPlaceId, normalizeInstagramHandle, reviewUrlError } from "@/lib/domain/social";
+import { isPlaceId, normalizeInstagramHandle, reviewUrlError, SOCIAL_APP_FIELDS, SOCIAL_APP_KEYS, socialAppError } from "@/lib/domain/social";
+import { requireGod } from "@/lib/auth";
 import { requireSocialManage } from "@/lib/social/access";
 import { placesApiKey } from "@/lib/social/config";
 import { chooseGoogleLocation, syncGoogleReviews } from "@/lib/social/google";
 import { applyGoogleBookingLink, applyGoogleHours } from "@/lib/social/google-sync";
 import { fetchJson, SocialApiError } from "@/lib/social/http";
 import { syncInstagram } from "@/lib/social/instagram";
-import { deleteConnection, getConnection, getSocialSettings, saveSocialSettings, type SocialProvider } from "@/lib/social/store";
+import { deleteConnection, getConnection, getSocialApps, getSocialSettings, saveSocialApps, saveSocialSettings, type SocialProvider } from "@/lib/social/store";
 
 export type SocialFormState = { error?: string; ok?: string } | null;
 
 const message = (e: unknown, fallback: string) => (e instanceof SocialApiError || e instanceof Error ? e.message : fallback);
 
 function done(ok: string, lp = false): SocialFormState {
-  revalidatePath("/settings/social");
+  revalidatePath("/settings/instagram");
+  revalidatePath("/settings/google");
   if (lp) updateTag(LP_CACHE_TAG); // 公開 LP に出る内容(地図・Instagram)が変わる
   return { ok };
 }
@@ -52,7 +54,7 @@ export type PlaceCandidate = { id: string; name: string; address: string };
 export async function searchPlaces(query: string): Promise<{ places?: PlaceCandidate[]; error?: string }> {
   try {
     await requireSocialManage();
-    const key = placesApiKey();
+    const key = await placesApiKey();
     if (!key) return { error: "お店の検索は提供側の設定（GOOGLE_PLACES_API_KEY）がまだのため使えません。Place ID を直接入れてください" };
     const q = query.trim().slice(0, 200);
     if (!q) return { error: "店名と住所を入れてください" };
@@ -80,6 +82,58 @@ export async function choosePlace(placeId: string): Promise<SocialFormState> {
   fd.set("placeId", placeId);
   fd.set("reviewUrl", (await getSocialSettings()).reviewUrl ?? "");
   return saveMapSettings(null, fd);
+}
+
+// ---- 提供側の設定(Godmode だけ) ----
+
+/**
+ * アプリの ID・シークレット・API キーを保存する(送られてきた項目だけ)。
+ * 空欄は「変えない」、clear_<項目> にチェックで画面の値を消す(環境変数があればそちらに戻る)。監査ログには項目名だけを残す
+ */
+export async function saveAppSettings(_: SocialFormState, fd: FormData): Promise<SocialFormState> {
+  try {
+    await requireGod();
+    const cur = await getSocialApps();
+    const next = { ...cur };
+    const changed: string[] = [];
+    for (const k of SOCIAL_APP_KEYS) {
+      if (!fd.has(k)) continue;
+      if (fd.get(`clear_${k}`) === "on") {
+        if (cur[k] !== null) changed.push(SOCIAL_APP_FIELDS[k].label);
+        next[k] = null;
+        continue;
+      }
+      const v = String(fd.get(k) ?? "").trim();
+      if (!v || v === cur[k]) continue;
+      const err = socialAppError(k, v);
+      if (err) return { error: err };
+      next[k] = v;
+      changed.push(SOCIAL_APP_FIELDS[k].label);
+    }
+    if (!changed.length) return { ok: "変更はありません" };
+    await saveSocialApps(next);
+    await audit("social.app_settings", { targetType: "system", details: { changed } });
+    return done("保存しました", true);
+  } catch (e) {
+    return { error: message(e, "保存できませんでした") };
+  }
+}
+
+// ---- お店の Instagram(リンクだけ。接続しなくても使える) ----
+
+export async function saveInstagramHandle(_: SocialFormState, fd: FormData): Promise<SocialFormState> {
+  try {
+    await requireSocialManage();
+    const raw = String(fd.get("instagramHandle") ?? "").trim();
+    const handle = raw ? normalizeInstagramHandle(raw) : null;
+    if (raw && !handle) return { error: "Instagram のアカウント名が正しくありません（英数字・ . ・ _ の 30 文字まで）" };
+    const s = await getSocialSettings();
+    await saveSocialSettings({ ...s, instagramHandle: handle });
+    await audit("social.settings", { targetType: "system", details: { instagramHandle: handle } });
+    return done("保存しました", true);
+  } catch (e) {
+    return { error: message(e, "保存できませんでした") };
+  }
 }
 
 // ---- スタッフの Instagram ----
@@ -131,7 +185,7 @@ export async function disconnect(provider: SocialProvider): Promise<SocialFormSt
   } catch (e) {
     return { error: message(e, "解除できませんでした") };
   }
-  redirect(`/settings/social?disconnected=${provider}`);
+  redirect(`/settings/${provider}?disconnected=1`);
 }
 
 export async function chooseLocation(_: SocialFormState, fd: FormData): Promise<SocialFormState> {

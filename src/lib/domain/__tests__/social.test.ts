@@ -6,6 +6,10 @@ import {
   directionsUrl,
   isPlaceId,
   lastMonths,
+  maskSecret,
+  normalizeSocialApps,
+  resolveSocialApps,
+  socialAppError,
   mapsEmbedUrl,
   mergeSpecialHours,
   monthlyMetrics,
@@ -51,7 +55,8 @@ describe("設定", () => {
 
   it("保存値の正規化: 壊れた値は捨てる", () => {
     const s = normalizeSocialSettings({ placeId: "x", reviewUrl: "javascript:alert(1)", staffInstagram: { "1": "@ok_name", abc: "x", "2": "bad name" }, gbpAutoSync: "yes" });
-    expect(s).toEqual({ placeId: null, reviewUrl: null, staffInstagram: { "1": "ok_name" }, gbpAutoSync: false });
+    expect(s).toEqual({ placeId: null, instagramHandle: null, reviewUrl: null, staffInstagram: { "1": "ok_name" }, gbpAutoSync: false });
+    expect(normalizeSocialSettings({ instagramHandle: "@Rota.Hair" }).instagramHandle).toBe("rota.hair");
     expect(normalizeSocialSettings({ placeId: PLACE, gbpAutoSync: true }).placeId).toBe(PLACE);
     expect(isPlaceId("short")).toBe(false);
   });
@@ -184,5 +189,28 @@ describe("Google ビジネスプロフィール: 口コミ・実績", () => {
     expect(p).toContain("本文なし");
     expect(p).not.toContain("返信の方針");
     expect(reviewAiPrompt({ shopName: "Rota", stars: 2, comment: "待たされた", instruction: "短めに" })).toContain("# 返信の方針\n短めに");
+  });
+});
+
+describe("提供側の設定(アプリの ID・キー)", () => {
+  const empty = normalizeSocialApps(undefined);
+  it("形の正しくない値は保存値として受け付けない", () => {
+    expect(socialAppError("instagramAppId", "12345678")).toBeNull();
+    expect(socialAppError("instagramAppId", "abc")).toMatch(/Instagram アプリ ID/);
+    expect(socialAppError("googleClientId", "1234-abc.apps.googleusercontent.com")).toBeNull();
+    expect(socialAppError("googleClientId", "evil.example.com")).toMatch(/googleusercontent/);
+    expect(socialAppError("mapsEmbedKey", "short")).toMatch(/20 文字以上/);
+    expect(normalizeSocialApps({ instagramAppId: "12345678", instagramAppSecret: "x", mapsEmbedKey: 42 })).toEqual({ ...empty, instagramAppId: "12345678" });
+  });
+  it("画面の値 > 環境変数。どちらも無ければ未設定", () => {
+    const saved = { ...empty, mapsEmbedKey: "AIzaScreenKey000000000000" };
+    const r = resolveSocialApps(saved, { GOOGLE_MAPS_EMBED_KEY: "AIzaEnvKey0000000000000000", GOOGLE_PLACES_API_KEY: " AIzaPlacesEnv0000000000000 ", INSTAGRAM_APP_ID: "" });
+    expect(r.mapsEmbedKey).toEqual({ value: "AIzaScreenKey000000000000", source: "screen" });
+    expect(r.placesApiKey).toEqual({ value: "AIzaPlacesEnv0000000000000", source: "env" });
+    expect(r.instagramAppId).toEqual({ value: null, source: null });
+  });
+  it("秘密の値は末尾 4 文字だけ見せる", () => {
+    expect(maskSecret("abcdefghijklmnop")).toBe("…mnop");
+    expect(maskSecret(null)).toBeNull();
   });
 });

@@ -18,7 +18,7 @@ import {
   UsersIcon,
   WalletIcon,
 } from "@/components/icons";
-import { LinkIcon, SparkleIcon, StarIcon } from "@/components/lp/editor-icons";
+import { InstagramIcon, MapPinIcon, SparkleIcon, StarIcon } from "@/components/lp/editor-icons";
 
 export type BadgeKey = "messages" | "checkout" | "lowStock" | "requests" | "waiting";
 /** 設定で丸ごとオン・オフできる機能(off のときはメニューに出さない)。god = オーナー(Godmode)だけに出すメニュー */
@@ -73,7 +73,8 @@ export const NAV: NavGroup[] = [
       { href: "/settings/staff", label: "スタッフ", Icon: UsersIcon },
       { href: "/promotions", label: "プロモーション", Icon: TagIcon },
       { href: "/lp", label: "LP 作成", Icon: MonitorIcon, feature: "lp" },
-      { href: "/settings/social", label: "Instagram・Google", Icon: LinkIcon, feature: "lp" },
+      { href: "/settings/instagram", label: "Instagram 連携", Icon: InstagramIcon, feature: "lp" },
+      { href: "/settings/google", label: "Google 連携", Icon: MapPinIcon, feature: "lp" },
       { href: "/settings/booking", label: "Web 予約", Icon: CalendarIcon },
       { href: "/settings/line", label: "LINE 連携", Icon: ChatIcon },
       { href: "/settings/checkin", label: "チェックイン", Icon: ScanIcon },

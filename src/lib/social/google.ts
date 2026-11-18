@@ -59,7 +59,7 @@ async function tokenRequest(app: AppCredentials, params: Record<string, string>)
 /** 使えるアクセストークン(期限が近ければ取り直して保存する) */
 async function accessToken(conn: Connection, force = false): Promise<string> {
   if (!force && conn.tokenExpiresAt && Date.parse(conn.tokenExpiresAt) > Date.now()) return conn.accessToken;
-  const app = googleApp();
+  const app = await googleApp();
   if (!app) throw new SocialApiError("Google 連携のアプリが設定されていません（提供側の設定）");
   if (!conn.refreshToken) throw new SocialApiError("Google の接続が切れました。もう一度接続してください");
   const t = await tokenRequest(app, { grant_type: "refresh_token", refresh_token: conn.refreshToken });
@@ -117,7 +117,7 @@ async function listLocations(conn: Connection): Promise<GoogleLocation[]> {
 
 /** 認可コードをトークンに換えて接続を保存し、お店が 1 つならそのお店を選ぶ */
 export async function connectGoogle(code: string, redirectUri: string): Promise<{ locations: number }> {
-  const app = googleApp();
+  const app = await googleApp();
   if (!app) throw new SocialApiError("Google 連携のアプリが設定されていません（提供側の設定）");
   const t = await tokenRequest(app, { grant_type: "authorization_code", code, redirect_uri: redirectUri });
   if (!t.refresh_token) throw new SocialApiError("Google から長期の許可を受け取れませんでした。もう一度接続してください");

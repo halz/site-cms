@@ -26,8 +26,8 @@ export default async function ReviewsPage({ searchParams }: PageProps<"/marketin
       <div className="mx-auto max-w-3xl space-y-6">
         <PageHeader title="Google の口コミ" back="/marketing" />
         <p className="card text-[13px] text-soft">
-          <Link href="/settings/social" className="underline">
-            設定 → Instagram・Google
+          <Link href="/settings/google" className="underline">
+            設定 → Google 連携
           </Link>
           で Google ビジネスプロフィールを接続すると、口コミの確認と返信ができます。
         </p>

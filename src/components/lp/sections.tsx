@@ -648,7 +648,9 @@ function Instagram({ section: s, data, text, editing }: SectionProps<"instagram"
   const p = s.props;
   const ig = data.instagram;
   const posts = (ig?.posts ?? []).slice(0, p.count);
-  if (!posts.length && !editing) return null;
+  // 投稿が無くても、アカウント名があれば「フォロー」のボタンだけの帯として出す(接続しない使い方)
+  const followOnly = Boolean(ig) && p.showButton && p.buttonLabel.trim() !== "";
+  if (!posts.length && !editing && !followOnly) return null;
   const scroll = s.variant === "scroll";
   const tile = (post: (typeof posts)[number]) => (
     <a href={post.permalink} target="_blank" rel="noopener noreferrer" className="block aspect-square overflow-hidden rounded-xl bg-(--lp-surface)" aria-label={post.alt ? `Instagram の投稿: ${post.alt}` : "Instagram の投稿"}>
@@ -664,8 +666,14 @@ function Instagram({ section: s, data, text, editing }: SectionProps<"instagram"
           {ig && <p className="text-[14px] text-(--lp-muted)">@{ig.username}</p>}
           {text({ sectionId: s.id, path: "lead", value: p.lead, as: "p", className: "max-w-2xl text-[15px] text-(--lp-muted)" })}
         </div>
-        {!posts.length && (
-          <EmptyHint>{ig ? "Instagram の投稿を取り込むと、ここに並びます（設定 → Instagram・Google で「今すぐ取り込む」）" : "設定 → Instagram・Google で Instagram を接続すると、新しい投稿が自動で並びます"}</EmptyHint>
+        {!posts.length && editing && (
+          <EmptyHint>
+            {ig?.connected
+              ? "Instagram の投稿を取り込むと、ここに並びます（設定 → Instagram 連携 で「今すぐ取り込む」）"
+              : ig
+                ? "投稿を並べるには、設定 → Instagram 連携 で Instagram を接続してください（いまはフォローのボタンだけが出ます）"
+                : "設定 → Instagram 連携 でアカウント名を入れるか接続すると、ここに出ます"}
+          </EmptyHint>
         )}
         {posts.length > 0 &&
           (scroll ? (

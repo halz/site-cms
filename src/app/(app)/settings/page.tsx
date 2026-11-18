@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { CalendarIcon, ChatIcon, ChevronRight, ClipboardIcon, ScanIcon, ScissorsIcon, TagIcon, UsersIcon } from "@/components/icons";
 import { PageHeader } from "@/components/page-header";
-import { LinkIcon } from "@/components/lp/editor-icons";
+import { InstagramIcon, MapPinIcon } from "@/components/lp/editor-icons";
 import { getSettings } from "@/lib/settings";
 import { socialAccess } from "@/lib/social/access";
 import { SettingsForm } from "./settings-form";
@@ -68,13 +68,22 @@ export default async function SettingsPage() {
           </Link>
         </li>
         {lp.view && (
-          <li>
-            <Link href="/settings/social" className="flex h-12 items-center gap-3 px-4 text-[14px] transition-colors hover:bg-hover">
-              <LinkIcon className="size-3.5 text-subtle" />
-              <span className="flex-1">Instagram・Google 連携（地図・口コミ・予約の経路）</span>
-              <ChevronRight className="size-3 text-subtle" />
-            </Link>
-          </li>
+          <>
+            <li>
+              <Link href="/settings/instagram" className="flex h-12 items-center gap-3 px-4 text-[14px] transition-colors hover:bg-hover">
+                <InstagramIcon className="size-3.5 text-subtle" />
+                <span className="flex-1">Instagram 連携（アカウント・投稿の取り込み・スタッフ）</span>
+                <ChevronRight className="size-3 text-subtle" />
+              </Link>
+            </li>
+            <li>
+              <Link href="/settings/google" className="flex h-12 items-center gap-3 px-4 text-[14px] transition-colors hover:bg-hover">
+                <MapPinIcon className="size-3.5 text-subtle" />
+                <span className="flex-1">Google 連携（地図・口コミ・ビジネスプロフィール）</span>
+                <ChevronRight className="size-3 text-subtle" />
+              </Link>
+            </li>
+          </>
         )}
       </ul>
       <SettingsForm settings={s} />

@@ -38,7 +38,7 @@ const expiresAt = (sec: number | undefined) => new Date(Date.now() + (sec ?? 60 
 
 /** 認可コードを 60 日のトークンに換えて、接続を保存する */
 export async function connectInstagram(code: string, redirectUri: string): Promise<{ username: string }> {
-  const app = instagramApp();
+  const app = await instagramApp();
   if (!app) throw new SocialApiError("Instagram 連携のアプリが設定されていません（提供側の設定）");
   const form = new URLSearchParams({ client_id: app.id, client_secret: app.secret, grant_type: "authorization_code", redirect_uri: redirectUri, code });
   const short = await fetchJson<TokenAnswer>("https://api.instagram.com/oauth/access_token", { method: "POST", body: form }, describe);

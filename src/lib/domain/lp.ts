@@ -248,8 +248,8 @@ export type LpData = {
   booking: { enabled: boolean; url: string };
   // Google マップ(地図の埋め込み URL・経路のリンク)。live = false は編集画面(地図の代わりに目印を出す)
   map: { embedUrl: string | null; directionsUrl: string | null; live: boolean };
-  // 接続した Instagram の新しい投稿(未接続なら null)
-  instagram: { username: string; profileUrl: string; posts: { id: string; src: string; permalink: string; alt: string }[] } | null;
+  // お店の Instagram。connected = 接続して投稿を取り込んでいる / false = アカウント名だけ(リンク・ボタンだけに使う)。どちらも無ければ null
+  instagram: { username: string; profileUrl: string; connected: boolean; posts: { id: string; src: string; permalink: string; alt: string }[] } | null;
   // Google の口コミを書くページ(設定 → Instagram・Google。未設定なら null)
   reviewUrl: string | null;
   // いま使える「プロモーション」(期間内・有効)。regularPrice = 通常価格の合計(対象メニューの最大)
