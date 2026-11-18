@@ -142,6 +142,7 @@ export const ACTION_LABELS: Record<string, string> = {
   "supplier.import": "仕入先を CSV で取り込み",
   "purchase.read": "仕入伝票を読み取り",
   "purchase.save": "仕入伝票を保存",
+  "purchase.update": "仕入伝票を修正",
   "purchase.delete": "仕入伝票を削除",
   "stocktake.start": "棚卸しを開始",
   "stocktake.count": "棚卸しで数を記録",

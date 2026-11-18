@@ -5,12 +5,13 @@ import { BarcodeScanner } from "@/components/barcode-scanner";
 import { CameraIcon, PlusIcon, ScanIcon, TrashIcon, UploadIcon } from "@/components/icons";
 import { FormError } from "@/components/page-header";
 import { slipTotal } from "@/lib/domain/inventory";
+import { slipMissing } from "@/lib/domain/slip-draft";
 import { yen } from "@/lib/domain/report";
 import { resizeImage } from "@/lib/image";
 import type { Option } from "../inventory/item-fields";
 import { QuickItemDialog, type CreatedItem } from "../inventory/quick-item-dialog";
 import { createSupplierQuick } from "../suppliers/actions";
-import { readSlip, savePurchase, type SlipReadResult } from "./actions";
+import { readSlip, savePurchase, updatePurchase, type SlipReadResult } from "./actions";
 
 type ItemOpt = { id: number; name: string; barcode: string | null; unit: string; cost: number };
 type Line = { key: number; itemId: number | null; name: string; quantity: string; unitCost: string };
@@ -22,6 +23,27 @@ const num = (s: string) => {
   return Number.isFinite(n) ? n : 0;
 };
 
+/** 保存済みの伝票を直すときの、今の内容 */
+export type SlipInitial = {
+  slipId: number;
+  supplierId: number | null;
+  purchaseDate: string;
+  slipNo: string | null;
+  note: string | null;
+  total: number | null; // 明細の合計と同じなら null(修正後の明細から計算し直す)
+  photoUrl: string | null;
+  photoPreview: string | null;
+  source: "manual" | "ocr";
+  lines: { itemId: number | null; name: string; quantity: number; unitCost: number }[];
+};
+
+/** 読み取れなかった(空の)欄の見た目 */
+const MISSING = "border-[var(--tag-amber-border)] bg-[var(--tag-amber-bg)] placeholder:text-[var(--tag-amber-text)]";
+
+function MissingHint({ ocr }: { ocr: boolean }) {
+  return <span className="mt-0.5 block text-[11px] text-[var(--tag-amber-text)]">{ocr ? "読み取れませんでした。入力してください" : "入力してください"}</span>;
+}
+
 export function SlipForm({
   suppliers: initialSuppliers,
   items: initialItems,
@@ -29,6 +51,7 @@ export function SlipForm({
   ocrEnabled,
   defaultSupplierId,
   today,
+  initial,
 }: {
   suppliers: Option[];
   items: ItemOpt[];
@@ -36,19 +59,31 @@ export function SlipForm({
   ocrEnabled: boolean;
   defaultSupplierId: number | null;
   today: string;
+  initial?: SlipInitial;
 }) {
   const [suppliers, setSuppliers] = useState(initialSuppliers);
   const [items, setItems] = useState(initialItems);
-  const [supplierId, setSupplierId] = useState<number | null>(defaultSupplierId);
+  const [supplierId, setSupplierId] = useState<number | null>(initial ? initial.supplierId : defaultSupplierId);
   const [ocrSupplierName, setOcrSupplierName] = useState<string | null>(null);
-  const [purchaseDate, setPurchaseDate] = useState("");
-  const [slipNo, setSlipNo] = useState("");
-  const [note, setNote] = useState("");
-  const [total, setTotal] = useState("");
+  const [purchaseDate, setPurchaseDate] = useState(initial?.purchaseDate ?? "");
+  const [slipNo, setSlipNo] = useState(initial?.slipNo ?? "");
+  const [note, setNote] = useState(initial?.note ?? "");
+  const [total, setTotal] = useState(initial?.total != null ? String(initial.total) : "");
   const [updateCost, setUpdateCost] = useState(true);
-  const [lines, setLines] = useState<Line[]>([newLine()]);
-  const [photo, setPhoto] = useState<{ preview: string; url: string | null } | null>(null);
-  const [source, setSource] = useState<"manual" | "ocr">("manual");
+  const [lines, setLines] = useState<Line[]>(() =>
+    initial?.lines.length
+      ? initial.lines.map((l) => newLine({ itemId: l.itemId, name: l.name, quantity: String(l.quantity), unitCost: String(l.unitCost) }))
+      : [newLine()],
+  );
+  const [photo, setPhoto] = useState<{ preview: string; url: string | null } | null>(
+    initial?.photoPreview ? { preview: initial.photoPreview, url: initial.photoUrl } : null,
+  );
+  const [source, setSource] = useState<"manual" | "ocr">(initial?.source ?? "manual");
+  // AI で読み取った直後と、保存しようとして足りなかったときは、空の必須欄を黄色にする
+  const [ocrRead, setOcrRead] = useState(false);
+  const [tried, setTried] = useState(false);
+  const [showPhoto, setShowPhoto] = useState(false);
+  const mark = ocrRead || tried;
   const [reading, setReading] = useState(false);
   const [notice, setNotice] = useState<{ tone: "ok" | "warn"; text: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -82,13 +117,19 @@ export function SlipForm({
         if (d.slipNo) setSlipNo(d.slipNo);
         if (d.total != null) setTotal(String(d.total));
         if (d.lines.length)
-          setLines(d.lines.map((l) => newLine({ itemId: l.itemId, name: l.name, quantity: String(l.quantity), unitCost: String(l.unitCost) })));
+          setLines(
+            d.lines.map((l) =>
+              newLine({ itemId: l.itemId, name: l.name ?? "", quantity: l.quantity == null ? "" : String(l.quantity), unitCost: l.unitCost == null ? "" : String(l.unitCost) }),
+            ),
+          );
+        setOcrRead(true);
+        setShowPhoto(d.missingCount > 0);
         const unmatched = d.lines.filter((l) => !l.itemId).length;
         setNotice({
-          tone: d.purchaseDate && !unmatched ? "ok" : "warn",
+          tone: d.missingCount === 0 && !unmatched ? "ok" : "warn",
           text:
             `AI が ${d.lines.length} 行を読み取りました。内容を確認してから保存してください。` +
-            (d.purchaseDate ? "" : " 購入日が読み取れなかったので入力してください。") +
+            (d.missingCount ? ` 読み取れなかった項目が ${d.missingCount} か所あります（黄色の欄）。写真を見ながら入力してください。` : "") +
             (unmatched ? ` 未登録の品目が ${unmatched} 行あります(「品目として登録」で在庫に反映できます)。` : ""),
         });
       } else {
@@ -127,9 +168,19 @@ export function SlipForm({
 
   function submit() {
     setError(null);
+    // 空の必須欄(購入日・品名・数量・単価)があれば保存しない。0 円は「0」と入れれば保存できる
+    const missing = slipMissing({ purchaseDate, lines });
+    if (missing.date || missing.rows.length) {
+      setTried(true);
+      setError(
+        [missing.date ? "購入日" : "", missing.rows.length ? `明細の ${missing.rows.join("・")} 行目（品名・数量・単価）` : ""].filter(Boolean).join("と") +
+          "が空です。黄色の欄を入力してください（無料の品は単価に 0 を入力）",
+      );
+      return;
+    }
     const filled = lines.filter((l) => l.name.trim() || l.itemId);
     startSave(async () => {
-      const res = await savePurchase({
+      const payload = {
         supplierId,
         purchaseDate,
         slipNo,
@@ -144,7 +195,8 @@ export function SlipForm({
           quantity: num(l.quantity),
           unitCost: Math.round(num(l.unitCost)),
         })),
-      });
+      };
+      const res = initial ? await updatePurchase(initial.slipId, payload) : await savePurchase(payload);
       if (res?.error) setError(res.error);
     });
   }
@@ -171,10 +223,15 @@ export function SlipForm({
         {(photo || reading) && (
           <div className="flex items-start gap-3">
             {photo && (
-              <a href={photo.preview} target="_blank" rel="noreferrer" className="shrink-0">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={photo.preview} alt="伝票の写真" className="h-28 w-auto rounded-lg border border-border object-cover" />
-              </a>
+              <div className="shrink-0 space-y-1.5">
+                <button type="button" onClick={() => setShowPhoto(true)} className="block" aria-label="伝票の写真を大きく表示">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={photo.preview} alt="伝票の写真" className="h-28 w-auto rounded-lg border border-border object-cover" />
+                </button>
+                <button type="button" className="btn-ghost h-7 px-2 text-[12px]" onClick={() => setShowPhoto((v) => !v)}>
+                  {showPhoto ? "写真を閉じる" : "写真を見ながら入力"}
+                </button>
+              </div>
             )}
             {reading && (
               <p className="flex items-center gap-2 text-[13px] text-soft">
@@ -198,6 +255,25 @@ export function SlipForm({
         )}
       </div>
 
+      {/* 写真を見ながら入力: 画面上部に固定。ピンチ・スクロールで拡大して見られる */}
+      {photo && showPhoto && (
+        <div className="sticky top-0 z-20 -mx-1 rounded-xl border border-line-strong bg-background/95 p-2 shadow-overlay backdrop-blur">
+          <div className="mb-1 flex items-center gap-2 text-[12px] text-soft">
+            <span className="flex-1">伝票の写真（スクロール・拡大して見比べながら入力できます）</span>
+            <a href={photo.preview} target="_blank" rel="noreferrer" className="btn-ghost h-7 px-2 text-[12px]">
+              別の画面で開く
+            </a>
+            <button type="button" className="btn-ghost h-7 px-2 text-[12px]" onClick={() => setShowPhoto(false)}>
+              閉じる
+            </button>
+          </div>
+          <div className="max-h-[42dvh] overflow-auto overscroll-contain rounded-lg border border-border bg-white" style={{ touchAction: "pan-x pan-y pinch-zoom" }}>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={photo.preview} alt="伝票の写真（拡大）" className="w-full max-w-none" />
+          </div>
+        </div>
+      )}
+
       {/* 伝票の見出し */}
       <div className="card space-y-3">
         <div className="grid gap-3 sm:grid-cols-2">
@@ -209,7 +285,7 @@ export function SlipForm({
               <input
                 id="purchaseDate"
                 type="date"
-                className="field"
+                className={`field ${mark && !purchaseDate ? MISSING : ""}`}
                 value={purchaseDate}
                 max={today}
                 onChange={(e) => setPurchaseDate(e.target.value)}
@@ -219,6 +295,7 @@ export function SlipForm({
                 今日
               </button>
             </div>
+            {mark && !purchaseDate && <MissingHint ocr={ocrRead} />}
           </div>
           <div>
             <label className="label" htmlFor="supplier">
@@ -226,7 +303,7 @@ export function SlipForm({
             </label>
             <select
               id="supplier"
-              className="field"
+              className={`field ${ocrRead && !supplierId ? MISSING : ""}`}
               value={supplierId ?? ""}
               onChange={(e) => setSupplierId(e.target.value ? Number(e.target.value) : null)}
             >
@@ -252,6 +329,7 @@ export function SlipForm({
                 ＋「{ocrSupplierName}」を仕入先に追加
               </button>
             )}
+            {ocrRead && !supplierId && !ocrSupplierName && <span className="mt-0.5 block text-[11px] text-[var(--tag-amber-text)]">読み取れませんでした。選んでください（任意）</span>}
           </div>
         </div>
         <div className="grid grid-cols-2 gap-3">
@@ -291,9 +369,14 @@ export function SlipForm({
           </button>
         </div>
         <ul className="list">
-          {lines.map((l) => {
+          {lines.map((l, idx) => {
             const amount = Math.round(num(l.quantity) * num(l.unitCost));
             const item = items.find((i) => i.id === l.itemId);
+            // 何か入っている行(AI 読み取りの行を含む)だけ、空の必須欄を黄色にする
+            const used = Boolean(l.name.trim() || l.itemId || l.quantity.trim() || l.unitCost.trim()) && (ocrRead || tried);
+            const missName = used && !l.name.trim() && !l.itemId;
+            const missQty = used && !l.quantity.trim();
+            const missCost = used && !l.unitCost.trim();
             return (
               <li key={l.key} className="space-y-2 p-3">
                 <div className="flex gap-2">
@@ -327,12 +410,19 @@ export function SlipForm({
                     <TrashIcon />
                   </button>
                 </div>
-                <input className="field" aria-label="伝票の品名" placeholder="伝票の品名" value={l.name} onChange={(e) => update(l.key, { name: e.target.value })} />
+                <input
+                  className={`field ${missName ? MISSING : ""}`}
+                  aria-label={`伝票の品名（${idx + 1} 行目）`}
+                  placeholder={missName ? "品名を入力" : "伝票の品名"}
+                  value={l.name}
+                  onChange={(e) => update(l.key, { name: e.target.value })}
+                />
                 <div className="grid grid-cols-[1fr_1.4fr_1.4fr] items-center gap-2">
                   <label className="flex items-center gap-1.5 text-[12px] text-soft">
                     <input
-                      className="field tabular-nums"
+                      className={`field tabular-nums ${missQty ? MISSING : ""}`}
                       inputMode="decimal"
+                      placeholder={missQty ? "要入力" : ""}
                       aria-label="数量"
                       value={l.quantity}
                       onChange={(e) => update(l.key, { quantity: e.target.value })}
@@ -340,15 +430,16 @@ export function SlipForm({
                     <span className="w-6 shrink-0">{item?.unit ?? ""}</span>
                   </label>
                   <input
-                    className="field tabular-nums"
+                    className={`field tabular-nums ${missCost ? MISSING : ""}`}
                     inputMode="numeric"
                     aria-label="単価"
-                    placeholder="単価"
+                    placeholder={missCost ? "単価を入力" : "単価"}
                     value={l.unitCost}
                     onChange={(e) => update(l.key, { unitCost: e.target.value })}
                   />
                   <span className="text-right text-[14px] tabular-nums">{yen(amount)}</span>
                 </div>
+                {(missName || missQty || missCost) && <MissingHint ocr={ocrRead} />}
                 {!l.itemId && l.name.trim() && (
                   <button
                     type="button"
@@ -381,7 +472,7 @@ export function SlipForm({
         </label>
         <FormError message={error} />
         <button type="button" className="btn-primary w-full sm:ml-auto sm:flex sm:w-fit sm:px-5" disabled={saving || reading} onClick={submit}>
-          {saving ? "保存中…" : "保存して在庫に反映"}
+          {saving ? "保存中…" : initial ? "修正を保存（在庫も直します）" : "保存して在庫に反映"}
         </button>
       </div>
 
