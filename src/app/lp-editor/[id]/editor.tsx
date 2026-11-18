@@ -298,7 +298,14 @@ export function LpEditor({ page, data, canPublish, publicUrl, ai }: { page: Edit
 
       <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
         <Canvas doc={doc} data={data} device={device} selectedId={selectedId} ops={ops} onFocusPart={setFocusedPart} />
-        <aside className="h-[46dvh] shrink-0 overflow-y-auto overscroll-contain border-t border-border bg-card lg:h-auto lg:w-[380px] lg:border-t-0 lg:border-l" aria-label="編集パネル">
+        {/*
+          スクロールバーの幅を常に確保する(scrollbar-gutter: stable)。確保しないと、デザイン案の縮小表示(幅から高さを決める)が
+          「スクロールバーが出る → 幅が狭まり低くなる → 収まって消える → 広がる」を繰り返し、パネルが震える
+        */}
+        <aside
+          className="h-[46dvh] shrink-0 overflow-y-auto overscroll-contain border-t border-border bg-card [scrollbar-gutter:stable] lg:h-auto lg:w-[380px] lg:border-t-0 lg:border-l"
+          aria-label="編集パネル"
+        >
           <Sidebar
             doc={doc}
             data={data}

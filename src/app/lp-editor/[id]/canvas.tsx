@@ -71,7 +71,8 @@ export function Canvas({
 
   return (
     <div
-      className="min-h-0 flex-1 overflow-y-auto bg-muted p-3 lg:p-6"
+      // スクロールバーの出入りで LP の幅が変わり、揺れないように(右のパネルと同じ)
+      className="min-h-0 flex-1 overflow-y-auto bg-muted p-3 [scrollbar-gutter:stable] lg:p-6"
       onClick={() => ops.select(null)}
       // 文字以外(セクションの余白・周りの灰色の部分)をクリックしたときは、選ぶ・選択を外すだけにする。
       // ブラウザは近くの文字の欄にカーソルを入れてしまうため、それを止めて、入力中の欄からも抜ける
