@@ -5,9 +5,10 @@ import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import { ChevronLeft, MonitorIcon } from "@/components/icons";
 import { RedoIcon, SmartphoneIcon, UndoIcon } from "@/components/lp/editor-icons";
 import { Tag } from "@/components/ui";
-import { type LpData, type LpDoc, type LpSectionType, LP_STATUS_LABELS, lpStatus, newSectionId } from "@/lib/domain/lp";
+import { type LpData, type LpDoc, type LpSection, type LpSectionType, LP_STATUS_LABELS, lpStatus, newSectionId } from "@/lib/domain/lp";
 import { commit, duplicateSection, initHistory, insertSection, moveSection, redo, removeSection, setHidden, undo } from "@/lib/domain/lp-edit";
 import { publishDraft, saveDraft } from "./actions";
+import type { AiInfo } from "./ai-panel";
 import { Canvas } from "./canvas";
 import { type EditorOps, Sidebar, type Tab } from "./sidebar";
 import type { Device } from "./thumb";
@@ -19,7 +20,7 @@ const AUTOSAVE_MS = 800;
 
 type Phase = "idle" | "saving" | "error" | "conflict";
 
-export function LpEditor({ page, data, canPublish, publicUrl }: { page: EditorPage; data: LpData; canPublish: boolean; publicUrl: string }) {
+export function LpEditor({ page, data, canPublish, publicUrl, ai }: { page: EditorPage; data: LpData; canPublish: boolean; publicUrl: string; ai: AiInfo | null }) {
   const router = useRouter();
   const [hist, setHist] = useState(() => initHistory(page.draft));
   const doc = hist.present;
@@ -32,6 +33,7 @@ export function LpEditor({ page, data, canPublish, publicUrl }: { page: EditorPa
   const [tab, setTab] = useState<Tab>("design");
   const [device, setDevice] = useState<Device>("pc");
   const [notice, setNotice] = useState<string | null>(null);
+  const [focusedPart, setFocusedPart] = useState<{ sectionId: string; path: string } | null>(null); // ページ上で最後にクリックした文章
   const [publishing, startPublish] = useTransition();
 
   // 保存の処理(タイマー・非同期)から最新の値を読むための控え
@@ -279,7 +281,7 @@ export function LpEditor({ page, data, canPublish, publicUrl }: { page: EditorPa
       )}
 
       <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
-        <Canvas doc={doc} data={data} device={device} selectedId={selectedId} ops={ops} />
+        <Canvas doc={doc} data={data} device={device} selectedId={selectedId} ops={ops} onFocusPart={setFocusedPart} />
         <aside className="h-[46dvh] shrink-0 overflow-y-auto overscroll-contain border-t border-border bg-card lg:h-auto lg:w-[380px] lg:border-t-0 lg:border-l" aria-label="編集パネル">
           <Sidebar
             doc={doc}
@@ -293,6 +295,12 @@ export function LpEditor({ page, data, canPublish, publicUrl }: { page: EditorPa
             onTab={setTab}
             publicUrl={publicUrl}
             isPublished={published != null}
+            ai={ai}
+            focusedPart={focusedPart}
+            onAiApply={(next: LpSection) => {
+              apply((d) => ({ ...d, sections: d.sections.map((s) => (s.id === next.id ? next : s)) }));
+              flash("AI の案を反映しました（「元に戻す」で戻せます）");
+            }}
           />
         </aside>
       </div>

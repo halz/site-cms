@@ -108,6 +108,14 @@ export async function getLpAsset(id: string) {
   return (await db.query.lpAssets.findFirst({ where: eq(lpAssets.id, id) })) ?? null;
 }
 
+/** 今月(日本時間)に LP の AI 編集を使った回数。監査ログの「lp.ai_edit」を数える */
+export async function countLpAiThisMonth(now = new Date()): Promise<number> {
+  const jst = new Date(now.getTime() + 9 * 3600_000);
+  const monthStartUtc = new Date(Date.UTC(jst.getUTCFullYear(), jst.getUTCMonth(), 1) - 9 * 3600_000).toISOString();
+  const [{ n }] = await db.select({ n: count() }).from(auditLogs).where(and(eq(auditLogs.action, "lp.ai_edit"), gte(auditLogs.createdAt, monthStartUtc)));
+  return n;
+}
+
 /** 同じ人が同じ操作を最近(since 以降)記録したか。自動保存のたびに監査ログが増えないようにまとめるのに使う */
 export async function hasRecentAudit(action: string, targetId: number, actor: string, sinceIso: string): Promise<boolean> {
   const row = await db.query.auditLogs.findFirst({

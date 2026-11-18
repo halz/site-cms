@@ -16,6 +16,7 @@ export function EditableText({
   placeholder,
   multiline,
   onChange,
+  onFocus,
 }: {
   value: string;
   as: "h1" | "h2" | "p" | "span";
@@ -23,6 +24,7 @@ export function EditableText({
   placeholder: string;
   multiline: boolean;
   onChange: (v: string) => void;
+  onFocus?: () => void;
 }) {
   const ref = useRef<HTMLElement>(null);
   useLayoutEffect(() => {
@@ -43,6 +45,7 @@ export function EditableText({
       aria-multiline={multiline}
       aria-label={placeholder}
       data-placeholder={placeholder}
+      onFocus={onFocus}
       className={`${className} cursor-text rounded-[3px] whitespace-pre-wrap outline-offset-4 empty:inline-block empty:min-w-[6em] empty:before:opacity-40 empty:before:content-[attr(data-placeholder)] hover:outline-1 hover:outline-primary/60 hover:outline-dashed focus:outline-2 focus:outline-primary focus:outline-solid`}
       onInput={(e: React.FormEvent<HTMLElement>) => {
         const el = e.currentTarget;

@@ -24,7 +24,21 @@ const PLACEHOLDERS: Record<string, string> = {
 const SINGLE_LINE = new Set(["eyebrow", "button.label"]);
 
 /** 実物と同じ部品で LP を描き、セクションの選択・文字の直接入力・追加の入口を重ねる */
-export function Canvas({ doc, data, device, selectedId, ops }: { doc: LpDoc; data: LpData; device: Device; selectedId: string | null; ops: EditorOps }) {
+export function Canvas({
+  doc,
+  data,
+  device,
+  selectedId,
+  ops,
+  onFocusPart,
+}: {
+  doc: LpDoc;
+  data: LpData;
+  device: Device;
+  selectedId: string | null;
+  ops: EditorOps;
+  onFocusPart: (p: { sectionId: string; path: string }) => void;
+}) {
   const text: LpTextRender = ({ sectionId, path, value, as, className }) => (
     <EditableText
       value={value}
@@ -33,6 +47,7 @@ export function Canvas({ doc, data, device, selectedId, ops }: { doc: LpDoc; dat
       placeholder={PLACEHOLDERS[path] ?? "文字を入力"}
       multiline={!SINGLE_LINE.has(path)}
       onChange={(v) => ops.apply((d) => setSectionProp(d, sectionId, path, v), `${sectionId}:${path}`)}
+      onFocus={() => onFocusPart({ sectionId, path })}
     />
   );
   const full = doc.sections.length >= LP_MAX_SECTIONS;

@@ -58,12 +58,12 @@ export async function readSlip(fd: FormData): Promise<SlipReadResult> {
 
   const [photo, ocr] = await Promise.all([
     savePhoto(file),
-    isOcrEnabled()
+    (await isOcrEnabled())
       ? file
           .arrayBuffer()
           .then((buf) => readSlipImage({ base64: Buffer.from(buf).toString("base64"), mediaType: file.type as MediaType }))
           .then((data) => ({ data }), (e: unknown) => ({ error: ocrErrorMessage(e) }))
-      : Promise.resolve({ error: "AI 読み取りが未設定です(ANTHROPIC_API_KEY)。内容を手入力してください" }),
+      : Promise.resolve({ error: "AI 読み取りの接続先が未設定です（設定 → AI 連携）。内容を手入力してください" }),
   ]);
   const result: SlipReadResult = { photoUrl: photo.url, photoError: photo.error };
   await audit("purchase.read", { targetType: "purchase", details: { photoSaved: Boolean(photo.url), ...("error" in ocr ? { ocrError: ocr.error } : { lines: ocr.data.lines.length, supplier: ocr.data.supplierName }) } });

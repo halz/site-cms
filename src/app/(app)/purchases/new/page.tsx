@@ -23,7 +23,7 @@ export default async function NewPurchasePage({ searchParams }: PageProps<"/purc
         suppliers={active.map((s) => ({ id: s.id, name: s.name }))}
         items={items.map((i) => ({ id: i.id, name: i.name, barcode: i.barcode, unit: i.unit, cost: i.cost }))}
         categories={categories}
-        ocrEnabled={isOcrEnabled()}
+        ocrEnabled={await isOcrEnabled()}
         defaultSupplierId={defaultSupplierId}
         today={jstDate()}
       />

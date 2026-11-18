@@ -1,10 +1,11 @@
 import "server-only";
-import Anthropic from "@anthropic-ai/sdk";
-import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { z } from "zod";
+import { AiError, generateJson } from "@/lib/ai/client";
+import { isAiFeatureReady } from "@/lib/ai/settings";
 
-// 伝票(納品書・請求書・レシート)の写真から仕入情報を読み取る。Claude の画像入力 + 構造化出力
-// ANTHROPIC_API_KEY が未設定なら使えない(画面は手入力にフォールバック)
+// 伝票(納品書・請求書・レシート)の写真から仕入情報を読み取る。AI の画像入力 + 決まった形の答え(JSON)
+// 接続先とモデルは「設定 → AI 連携」で選ぶ(既定は Anthropic の Sonnet。キーは設定画面か ANTHROPIC_API_KEY)。
+// 接続先の設定が済んでいなければ使えない(画面は手入力にフォールバック)
 
 export const SlipSchema = z.object({
   supplierName: z.string().nullable().describe("発行元(仕入先)の会社・店舗名。不明なら null"),
@@ -25,10 +26,8 @@ export const SlipSchema = z.object({
 });
 export type SlipOcr = z.infer<typeof SlipSchema>;
 
-const MODEL = "claude-sonnet-5-5"; // 伝票の読み取りは速さとコスト重視で Sonnet の最新版
-
-export function isOcrEnabled() {
-  return Boolean(process.env.ANTHROPIC_API_KEY);
+export async function isOcrEnabled() {
+  return isAiFeatureReady("ocr");
 }
 
 const SYSTEM = `あなたは日本の美容室の仕入伝票を読み取るアシスタントです。
@@ -36,39 +35,19 @@ const SYSTEM = `あなたは日本の美容室の仕入伝票を読み取るア�
 写っている文字だけを根拠に項目を埋め、読めない・存在しない項目は null にしてください。推測で値を作らないこと。
 金額はすべて円の整数。単価が税抜表記で合計が税込の場合は、明細は伝票の表記どおりで構いません。`;
 
-export async function readSlipImage(image: { base64: string; mediaType: "image/jpeg" | "image/png" | "image/webp" }) {
-  const client = new Anthropic();
-  const res = await client.beta.messages.parse({
-    model: MODEL,
-    max_tokens: 16000,
-    betas: ["server-side-fallback-2026-07-01"],
-    fallbacks: "default",
-    output_config: { effort: "medium", format: betaZodOutputFormat(SlipSchema) },
+export async function readSlipImage(image: { base64: string; mediaType: "image/jpeg" | "image/png" | "image/webp" }): Promise<SlipOcr> {
+  return generateJson({
+    feature: "ocr",
     system: SYSTEM,
-    messages: [
-      {
-        role: "user",
-        content: [
-          { type: "image", source: { type: "base64", media_type: image.mediaType, data: image.base64 } },
-          { type: "text", text: "この伝票から仕入先・購入日・伝票番号・合計・明細を読み取ってください。" },
-        ],
-      },
-    ],
+    prompt: "この伝票から仕入先・購入日・伝票番号・合計・明細を読み取ってください。",
+    images: [image],
+    schema: SlipSchema,
+    schemaName: "purchase_slip",
   });
-  if (res.stop_reason === "refusal") throw new OcrError("この画像は読み取れませんでした");
-  if (res.stop_reason === "max_tokens" || !res.parsed_output) throw new OcrError("読み取り結果を解釈できませんでした");
-  return res.parsed_output;
 }
 
-export class OcrError extends Error {}
-
-/** 画面に出すエラー文言(API の種類ごと) */
+/** 画面に出すエラー文言 */
 export function ocrErrorMessage(e: unknown): string {
-  if (e instanceof OcrError) return e.message;
-  if (e instanceof Anthropic.AuthenticationError) return "AI の API キーが無効です。Vercel の ANTHROPIC_API_KEY を確認してください";
-  if (e instanceof Anthropic.RateLimitError) return "AI が混み合っています。少し待ってからもう一度お試しください";
-  if (e instanceof Anthropic.BadRequestError) return "画像を読み込めませんでした。撮り直してください";
-  if (e instanceof Anthropic.APIConnectionError) return "AI に接続できませんでした。通信状況を確認してください";
-  if (e instanceof Anthropic.APIError) return `AI の読み取りに失敗しました(${e.status})`;
+  if (e instanceof AiError) return e.message;
   return "読み取りに失敗しました";
 }

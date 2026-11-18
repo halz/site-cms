@@ -22,6 +22,7 @@ import { setSectionProp, setTheme, setVariant } from "@/lib/domain/lp-edit";
 import { yen } from "@/lib/domain/report";
 import { minToHm } from "@/lib/domain/time";
 import { MENU_CATEGORIES, MENU_CATEGORY_LABELS } from "@/lib/labels";
+import { type AiInfo, AiPanel } from "./ai-panel";
 import { ButtonField, ImageField, TextField, Toggle } from "./fields";
 import { type Device, SectionThumb } from "./thumb";
 
@@ -37,13 +38,15 @@ export type EditorOps = {
   setHidden: (id: string, hidden: boolean) => void;
 };
 
-export type Tab = "design" | "content";
+export type Tab = "design" | "content" | "ai";
 
 type Common = { doc: LpDoc; data: LpData; device: Device; pageId: number; ops: EditorOps };
+/** AI の情報(LP の AI 編集が使えないときは null)と、ページ上で最後にクリックした文章の場所 */
+type AiProps = { ai: AiInfo | null; focusedPart: { sectionId: string; path: string } | null; onAiApply: (next: LpSection) => void };
 
 const variantLabel = (s: LpSection) => LP_SECTIONS[s.type].variants.find((v) => v.id === s.variant)?.label ?? "";
 
-export function Sidebar(props: Common & { selected: LpSection | null; adding: number | null; tab: Tab; onTab: (t: Tab) => void; publicUrl: string; isPublished: boolean }) {
+export function Sidebar(props: Common & AiProps & { selected: LpSection | null; adding: number | null; tab: Tab; onTab: (t: Tab) => void; publicUrl: string; isPublished: boolean }) {
   if (props.adding !== null) return <AddPanel {...props} index={props.adding} />;
   if (props.selected) return <SectionPanel {...props} section={props.selected} />;
   return <PagePanel {...props} />;
@@ -176,21 +179,34 @@ function PagePanel({ doc, data, device, ops, pageId, publicUrl, isPublished }: C
 
 // ---- セクションを選んでいるとき ----
 
-function SectionPanel({ doc, data, device, ops, pageId, section: s, tab, onTab }: Common & { section: LpSection; tab: Tab; onTab: (t: Tab) => void }) {
+function SectionPanel({
+  doc,
+  data,
+  device,
+  ops,
+  pageId,
+  section: s,
+  tab: tabProp,
+  onTab,
+  ai,
+  focusedPart,
+  onAiApply,
+}: Common & AiProps & { section: LpSection; tab: Tab; onTab: (t: Tab) => void }) {
   const def = LP_SECTIONS[s.type];
   const i = doc.sections.findIndex((x) => x.id === s.id);
+  const tab = tabProp === "ai" && !ai ? "design" : tabProp;
+  const tabs: [Tab, string][] = [
+    ["design", "デザイン"],
+    ["content", "内容"],
+    ...(ai ? ([["ai", "AI に頼む"]] as [Tab, string][]) : []),
+  ];
   return (
     <div className="flex min-h-full flex-col">
       <PanelHeader title={def.label} onBack={() => ops.select(null)} backLabel="ページ全体に戻る">
         {s.hidden && <span className="chip border border-border text-subtle">非表示</span>}
       </PanelHeader>
       <div className="sticky top-12 z-10 flex gap-1 border-b border-border bg-card px-3 py-2" role="tablist">
-        {(
-          [
-            ["design", "デザイン"],
-            ["content", "内容"],
-          ] as const
-        ).map(([id, label]) => (
+        {tabs.map(([id, label]) => (
           <button
             key={id}
             type="button"
@@ -221,6 +237,18 @@ function SectionPanel({ doc, data, device, ops, pageId, section: s, tab, onTab }
               />
             ))}
           </div>
+        ) : tab === "ai" && ai ? (
+          <AiPanel
+            key={s.id}
+            pageId={pageId}
+            section={s}
+            data={data}
+            theme={doc.theme}
+            device={device}
+            info={ai}
+            initialPart={focusedPart?.sectionId === s.id ? focusedPart.path : null}
+            onApply={onAiApply}
+          />
         ) : (
           <ContentFields section={s} data={data} ops={ops} pageId={pageId} />
         )}
