@@ -20,6 +20,7 @@ export type AuditTargetType =
   | "stocktake"
   | "supplier"
   | "promotion"
+  | "lp"
   | "menu"
   | "staff"
   | "message"

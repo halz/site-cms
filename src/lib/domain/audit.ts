@@ -41,6 +41,7 @@ const PREFIX_CATEGORY: Record<string, AuditCategory> = {
   cash: "business",
   report: "business",
   promotion: "business",
+  lp: "business",
   export: "business",
   inventory: "inventory",
   purchase: "inventory",
@@ -123,6 +124,12 @@ export const ACTION_LABELS: Record<string, string> = {
   "promotion.update": "プロモーションを変更",
   "promotion.active": "プロモーションの有効・停止を切り替え",
   "promotion.delete": "プロモーションを削除",
+  "lp.create": "LP を作成",
+  "lp.update": "LP の設定を変更",
+  "lp.publish": "LP を公開",
+  "lp.unpublish": "LP を非公開にする",
+  "lp.home": "LP のホーム指定を変更",
+  "lp.delete": "LP を削除",
   "export.sales": "会計明細を CSV で書き出し",
   "export.daily": "日報を CSV で書き出し",
   "export.cash": "収入・支出を CSV で書き出し",
@@ -170,6 +177,8 @@ export const ACTION_LABELS: Record<string, string> = {
   "settings.consent": "同意書の設定を変更",
   "settings.sms": "SMS 連携の設定を変更",
   "settings.sms_feature": "SMS 送信の機能をオン・オフ",
+  "settings.lp_feature": "LP 作成の機能をオン・オフ",
+  "settings.lp_redirect": "LP がオフの間の転送先を変更",
   "menu.create": "メニューを追加",
   "menu.update": "メニューを変更",
   "menu.reorder": "メニューの並びを変更",
@@ -281,6 +290,8 @@ export function auditTargetHref(action: string, targetType: string, targetId: nu
       return `/suppliers/${targetId}`;
     case "promotion":
       return `/promotions/${targetId}`;
+    case "lp":
+      return action === "lp.delete" ? null : `/lp/${targetId}`;
     case "menu":
       return "/settings/menus";
     default:
@@ -373,6 +384,13 @@ export const AUDIT_FIELD_LABELS: Record<string, string> = {
   autoBookingNotice: "予約の連絡を自動で SMS",
   autoReminder: "リマインドを自動で SMS",
   webhookSecret: "Webhook の URL",
+  slug: "URL 名",
+  title: "名前",
+  metaTitle: "検索結果のタイトル",
+  metaDescription: "検索結果の説明",
+  home: "ホーム",
+  offRedirect: "オフの間は転送する",
+  offRedirectUrl: "転送先の URL",
   questions: "事前アンケート",
   autoOpenKarte: "カルテを自動で開く",
   sound: "通知音",

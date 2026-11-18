@@ -1,5 +1,6 @@
 import { relations, sql } from "drizzle-orm";
 import { integer, real, sqliteTable, text, uniqueIndex, index } from "drizzle-orm/sqlite-core";
+import type { LpDoc } from "@/lib/domain/lp";
 
 // 日時の扱い:
 // - 予約は「日付(YYYY-MM-DD, JST)」+「開始/終了(0時からの分)」で持つ。タイムライン表示と重複判定が単純になる
@@ -714,3 +715,37 @@ export const menuMaterialsRelations = relations(menuMaterials, ({ one }) => ({
   menu: one(menus, { fields: [menuMaterials.menuId], references: [menus.id] }),
   item: one(inventoryItems, { fields: [menuMaterials.itemId], references: [inventoryItems.id] }),
 }));
+
+// ---- LP(ランディングページ)。有料機能(Godmode でオン・オフ) ----
+// 内容(セクションの並び・文章・配色)は JSON。draft = 編集中の下書き、published = お客様に見えている内容(null = 非公開)
+
+export const lpPages = sqliteTable(
+  "lp_pages",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    title: text("title").notNull(), // 管理画面での名前
+    slug: text("slug").notNull(), // URL 名(半角の英小文字・数字・ハイフン)
+    isHome: integer("is_home", { mode: "boolean" }).notNull().default(false), // 独自ドメインのトップ(/)に出す。1 件だけ
+    draft: text("draft", { mode: "json" }).$type<LpDoc>().notNull(),
+    published: text("published", { mode: "json" }).$type<LpDoc>(),
+    publishedAt: text("published_at"),
+    createdAt: createdAt(),
+    updatedAt: text("updated_at").notNull(),
+  },
+  (t) => [uniqueIndex("lp_pages_slug_idx").on(t.slug)],
+);
+
+// 公開のたびの履歴(前の版に戻すため)
+export const lpPageVersions = sqliteTable(
+  "lp_page_versions",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    pageId: integer("page_id")
+      .notNull()
+      .references(() => lpPages.id, { onDelete: "cascade" }),
+    doc: text("doc", { mode: "json" }).$type<LpDoc>().notNull(),
+    actor: text("actor").notNull(), // owner / staff
+    createdAt: createdAt(),
+  },
+  (t) => [index("lp_page_versions_page_idx").on(t.pageId)],
+);

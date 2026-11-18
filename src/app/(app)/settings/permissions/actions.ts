@@ -15,6 +15,8 @@ export async function savePermissions(_: PermissionsState, fd: FormData): Promis
     staffCanEditSale: fd.get("staffCanEditSale") === "on",
     staffCanVoidSale: fd.get("staffCanVoidSale") === "on",
     staffCanManageSms: fd.get("staffCanManageSms") === "on",
+    staffCanEditLp: fd.get("staffCanEditLp") === "on",
+    staffCanPublishLp: fd.get("staffCanPublishLp") === "on",
   };
   await savePermissionSettings(after);
   if (JSON.stringify(before) !== JSON.stringify(after)) {

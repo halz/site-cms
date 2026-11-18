@@ -7,6 +7,7 @@ import {
   ChatIcon,
   GearIcon,
   HomeIcon,
+  MonitorIcon,
   ReceiptIcon,
   ScanIcon,
   ScissorsIcon,
@@ -20,7 +21,7 @@ import {
 
 export type BadgeKey = "messages" | "checkout" | "lowStock" | "requests" | "waiting";
 /** 設定で丸ごとオン・オフできる機能(off のときはメニューに出さない)。god = オーナー(Godmode)だけに出すメニュー */
-export type Feature = "checkin" | "god" | "sms";
+export type Feature = "checkin" | "god" | "sms" | "lp";
 export type NavItem = {
   href: string;
   label: string;
@@ -69,6 +70,7 @@ export const NAV: NavGroup[] = [
       { href: "/settings/menus", label: "メニュー・料金", Icon: ScissorsIcon },
       { href: "/settings/staff", label: "スタッフ", Icon: UsersIcon },
       { href: "/promotions", label: "プロモーション", Icon: TagIcon },
+      { href: "/lp", label: "LP 作成", Icon: MonitorIcon, feature: "lp" },
       { href: "/settings/booking", label: "Web 予約", Icon: CalendarIcon },
       { href: "/settings/line", label: "LINE 連携", Icon: ChatIcon },
       { href: "/settings/checkin", label: "チェックイン", Icon: ScanIcon },

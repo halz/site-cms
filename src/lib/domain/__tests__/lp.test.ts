@@ -1,0 +1,169 @@
+import { describe, expect, it } from "vitest";
+import {
+  DEFAULT_LP_SETTINGS,
+  LP_SECTIONS,
+  LP_SECTION_TYPES,
+  type LpData,
+  type LpDoc,
+  lpMeta,
+  lpStatus,
+  newSection,
+  normalizeLpDoc,
+  normalizeLpSettings,
+  offRedirectTarget,
+  offRedirectUrlError,
+  resolveButton,
+  safeUrl,
+  sectionsWithHiddenButton,
+  slugError,
+  starterDoc,
+} from "../lp";
+
+const ids = () => {
+  let n = 0;
+  return () => `s${++n}`;
+};
+
+const DATA: Pick<LpData, "shop" | "booking"> = {
+  shop: { name: "Rota Hair", phone: "03-1234-5678", address: "", openMin: 600, closeMin: 1140, closedWeekdays: [] },
+  booking: { enabled: true, url: "https://app.example.com/book" },
+};
+
+describe("LP の内容", () => {
+  it("最初の内容は、正規化しても変わらない", () => {
+    const doc = starterDoc(ids());
+    expect(doc.sections.map((s) => s.type)).toEqual(["hero", "concept", "menu", "access", "cta"]);
+    expect(normalizeLpDoc(JSON.parse(JSON.stringify(doc)))).toEqual(doc);
+  });
+
+  it("どの種類も、先頭のデザイン案が既定", () => {
+    for (const t of LP_SECTION_TYPES) expect(newSection(t, "x").variant).toBe(LP_SECTIONS[t].variants[0].id);
+  });
+
+  it("壊れた値は既定値で埋め、知らない種類のセクションは捨てる", () => {
+    const doc = normalizeLpDoc({
+      theme: { palette: "neon", font: "serif" },
+      sections: [
+        { id: "a", type: "hero", variant: "nope", props: { title: 123, button: { kind: "javascript", url: "javascript:alert(1)" } } },
+        { id: "b", type: "unknown", props: {} },
+        { id: "a", type: "cta", hidden: true, props: { heading: "予約", button: { label: "電話する", kind: "tel" } } },
+        "broken",
+      ],
+    });
+    expect(doc.theme).toEqual({ palette: "linen", font: "serif" });
+    expect(doc.sections).toHaveLength(2);
+    const [hero, cta] = doc.sections;
+    expect(hero).toMatchObject({ id: "a", type: "hero", variant: "center", hidden: false });
+    expect(hero.type === "hero" && hero.props.title).toBe("髪から、毎日を整える。");
+    expect(hero.type === "hero" && hero.props.button).toEqual({ label: "ご予約はこちら", kind: "booking", url: "" });
+    // 同じ ID が 2 つあれば、後のほうを付け直す
+    expect(cta.id).not.toBe("a");
+    expect(cta).toMatchObject({ type: "cta", hidden: true, props: { heading: "予約", button: { label: "電話する", kind: "tel", url: "" } } });
+    expect(normalizeLpDoc(null)).toEqual({ v: 1, meta: { title: "", description: "" }, theme: { palette: "linen", font: "sans" }, sections: [] });
+  });
+
+  it("長すぎる文章は切る", () => {
+    const doc = normalizeLpDoc({ meta: { title: "あ".repeat(100) }, sections: [{ type: "hero", props: { title: "い".repeat(500) } }] });
+    expect(doc.meta.title).toHaveLength(70);
+    expect(doc.sections[0].type === "hero" && doc.sections[0].props.title).toHaveLength(120);
+  });
+
+  it("URL は http / https とサイト内のパスだけ通す", () => {
+    expect(safeUrl("https://example.com/a?b=1")).toBe("https://example.com/a?b=1");
+    expect(safeUrl("/book")).toBe("/book");
+    expect(safeUrl("#menu")).toBe("#menu");
+    expect(safeUrl("javascript:alert(1)")).toBe("");
+    expect(safeUrl("//evil.example.com")).toBe("");
+    expect(safeUrl("data:text/html,x")).toBe("");
+    expect(safeUrl(null)).toBe("");
+  });
+
+  it("状態: 未公開 / 公開中 / 公開中で未公開の変更あり", () => {
+    const draft = starterDoc(ids());
+    expect(lpStatus({ draft, published: null })).toBe("draft");
+    expect(lpStatus({ draft, published: JSON.parse(JSON.stringify(draft)) })).toBe("published");
+    const changed: LpDoc = { ...draft, theme: { ...draft.theme, font: "serif" } };
+    expect(lpStatus({ draft: changed, published: draft })).toBe("changed");
+  });
+
+  it("検索向けのタイトルと説明: 未入力なら LP の名前・店名・メインビジュアルの文章から作る", () => {
+    const doc = starterDoc(ids());
+    expect(lpMeta(doc, "春のキャンペーン", "Rota Hair")).toEqual({
+      title: "春のキャンペーン | Rota Hair",
+      description: "ひとりひとりの髪質と暮らしに合わせて、扱いやすく長持ちするスタイルをご提案します。",
+    });
+    expect(lpMeta({ ...doc, meta: { title: "自分で決めた題", description: "自分で書いた説明" } }, "春", "Rota Hair")).toEqual({ title: "自分で決めた題", description: "自分で書いた説明" });
+  });
+});
+
+describe("URL 名", () => {
+  it("半角の英小文字・数字・ハイフンだけ", () => {
+    expect(slugError("spring-campaign")).toBeNull();
+    expect(slugError("2026")).toBeNull();
+    expect(slugError("")).toMatch("入力してください");
+    expect(slugError("Spring")).toMatch("英小文字");
+    expect(slugError("春")).toMatch("英小文字");
+    expect(slugError("a--b")).toMatch("英小文字");
+    expect(slugError("-a")).toMatch("英小文字");
+    expect(slugError("a/b")).toMatch("英小文字");
+    expect(slugError("a".repeat(41))).toMatch("40 文字");
+  });
+  it("仕組みで使う名前は使えない", () => {
+    expect(slugError("site")).toMatch("使えません");
+    expect(slugError("book")).toMatch("使えません");
+    expect(slugError("booking")).toBeNull();
+  });
+});
+
+describe("ボタンの行き先", () => {
+  it("予約: Web 予約がオンなら予約ページ、オフなら電話", () => {
+    const b = { label: "ご予約はこちら", kind: "booking" as const, url: "" };
+    expect(resolveButton(b, DATA)).toEqual({ href: "https://app.example.com/book", label: "ご予約はこちら", external: false });
+    expect(resolveButton(b, { ...DATA, booking: { ...DATA.booking, enabled: false } })).toEqual({ href: "tel:0312345678", label: "ご予約はこちら", external: false });
+  });
+  it("出せないときはボタンを出さない(電話番号が未設定・URL が不正・文字が空)", () => {
+    const noPhone = { ...DATA, shop: { ...DATA.shop, phone: "" } };
+    expect(resolveButton({ label: "電話する", kind: "tel", url: "" }, noPhone)).toBeNull();
+    expect(resolveButton({ label: "予約", kind: "booking", url: "" }, { ...noPhone, booking: { ...DATA.booking, enabled: false } })).toBeNull();
+    expect(resolveButton({ label: "見る", kind: "url", url: "javascript:alert(1)" }, DATA)).toBeNull();
+    expect(resolveButton({ label: "  ", kind: "tel", url: "" }, DATA)).toBeNull();
+  });
+  it("表示されないボタンのあるセクションを見つける(非表示のセクションは数えない)", () => {
+    const doc = starterDoc(ids());
+    expect(sectionsWithHiddenButton(doc, DATA)).toEqual([]);
+    const none = { shop: { ...DATA.shop, phone: "" }, booking: { ...DATA.booking, enabled: false } };
+    expect(sectionsWithHiddenButton(doc, none).map((s) => s.type)).toEqual(["hero", "cta"]);
+    const hidden = { ...doc, sections: doc.sections.map((s) => (s.type === "cta" ? { ...s, hidden: true } : s)) };
+    expect(sectionsWithHiddenButton(hidden, none).map((s) => s.type)).toEqual(["hero"]);
+  });
+  it("URL: 外のサイトは別タブで開く", () => {
+    expect(resolveButton({ label: "Instagram", kind: "url", url: "https://instagram.com/x" }, DATA)).toEqual({ href: "https://instagram.com/x", label: "Instagram", external: true });
+    expect(resolveButton({ label: "メニューへ", kind: "url", url: "#menu" }, DATA)).toEqual({ href: "#menu", label: "メニューへ", external: false });
+  });
+});
+
+describe("LP 機能のオン・オフと転送先", () => {
+  it("既定はオフで、転送もしない(404)", () => {
+    expect(normalizeLpSettings(undefined)).toEqual(DEFAULT_LP_SETTINGS);
+    expect(offRedirectTarget(DEFAULT_LP_SETTINGS)).toBeNull();
+  });
+  it("オフ + 転送が有効 + URL があるときだけ転送する", () => {
+    const s = normalizeLpSettings({ enabled: false, offRedirect: true, offRedirectUrl: "https://example.com/closed", adminOrigin: "https://app.example.com/settings" });
+    expect(s).toEqual({ enabled: false, offRedirect: true, offRedirectUrl: "https://example.com/closed", adminOrigin: "https://app.example.com" });
+    expect(offRedirectTarget(s)).toBe("https://example.com/closed");
+    expect(offRedirectTarget({ ...s, enabled: true })).toBeNull(); // オンの間は転送しない
+    expect(offRedirectTarget({ ...s, offRedirect: false })).toBeNull();
+    expect(offRedirectTarget({ ...s, offRedirectUrl: null })).toBeNull();
+  });
+  it("不正な URL は保存値から落とす", () => {
+    expect(normalizeLpSettings({ offRedirect: true, offRedirectUrl: "javascript:alert(1)" }).offRedirectUrl).toBeNull();
+    expect(normalizeLpSettings({ enabled: "true" }).enabled).toBe(false);
+  });
+  it("転送先は http(s) の URL。LP のドメイン自身には転送できない", () => {
+    expect(offRedirectUrlError("https://example.com/", ["lp.example.jp"])).toBeNull();
+    expect(offRedirectUrlError("", [])).toMatch("http");
+    expect(offRedirectUrlError("example.com", [])).toMatch("http");
+    expect(offRedirectUrlError("ftp://example.com", [])).toMatch("http");
+    expect(offRedirectUrlError("https://LP.example.jp/x", ["lp.example.jp"])).toMatch("自身");
+  });
+});

@@ -35,6 +35,20 @@ export function PermissionsForm({ p }: { p: PermissionSettings }) {
           </span>
         </span>
       </label>
+      <label className="flex items-start gap-2 text-[14px]">
+        <input type="checkbox" name="staffCanEditLp" defaultChecked={p.staffCanEditLp} className="mt-0.5 size-4 accent-[var(--accent)]" />
+        <span>
+          LP の編集
+          <span className="block text-[12px] leading-relaxed text-soft">LP を作成し、内容を編集できるようにします（下書きまで。お客様側には反映されません）。LP 作成の機能がオンのときだけ有効です。</span>
+        </span>
+      </label>
+      <label className="flex items-start gap-2 text-[14px]">
+        <input type="checkbox" name="staffCanPublishLp" defaultChecked={p.staffCanPublishLp} className="mt-0.5 size-4 accent-[var(--accent)]" />
+        <span>
+          LP の公開
+          <span className="block text-[12px] leading-relaxed text-soft">LP の公開・非公開・削除と、トップに出す LP（ホーム）の切り替えをできるようにします。LP 作成の機能がオンのときだけ有効です。</span>
+        </span>
+      </label>
       <FormError message={state?.error} />
       {state?.ok && <p className="text-[13px] text-success">{state.ok}</p>}
       <SubmitButton className="btn-primary" pendingText="保存中…">
@@ -44,8 +58,8 @@ export function PermissionsForm({ p }: { p: PermissionSettings }) {
   );
 }
 
-/** 機能のオン・オフ(Godmode だけ)。いまは SMS 送信だけ */
-export function FeatureToggles({ smsEnabled }: { smsEnabled: boolean }) {
+/** 機能のオン・オフ(Godmode だけ)。SMS 送信と、children で渡すほかの機能(LP 作成) */
+export function FeatureToggles({ smsEnabled, children }: { smsEnabled: boolean; children?: React.ReactNode }) {
   const [state, setState] = useState<PermissionsState>(null);
   const [on, setOn] = useState(smsEnabled);
   const [pending, start] = useTransition();
@@ -75,6 +89,7 @@ export function FeatureToggles({ smsEnabled }: { smsEnabled: boolean }) {
       </label>
       {state?.ok && <p className="text-[13px] text-success">{state.ok}</p>}
       <FormError message={state?.error} />
+      {children}
     </section>
   );
 }
