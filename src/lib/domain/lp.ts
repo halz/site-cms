@@ -47,8 +47,42 @@ export type ConceptProps = { heading: string; body: string; image: string | null
 export type MenuProps = { heading: string; lead: string; hiddenMenuIds: number[]; showDuration: boolean; note: string };
 export type AccessProps = { heading: string; note: string; showHours: boolean };
 export type CtaProps = { heading: string; body: string; button: LpButton };
+export type ReasonItem = { title: string; body: string };
+export type ReasonsProps = { heading: string; lead: string; items: ReasonItem[] };
+/** スタッフの名前・役職は「設定 → スタッフ」から。LP では写真・紹介文・表示するかだけを持つ */
+export type StaffMember = { staffId: number; hidden: boolean; photo: string | null; bio: string };
+export type StaffProps = { heading: string; lead: string; members: StaffMember[] };
+export type GalleryImage = { src: string; caption: string };
+export type GalleryProps = { heading: string; lead: string; images: GalleryImage[] };
+export type VoiceItem = { text: string; name: string; attribute: string };
+export type VoicesProps = { heading: string; note: string; items: VoiceItem[] };
+/** キャンペーン: 自由に書く告知と、「プロモーション」から自動で出すセット価格の一覧 */
+export type CampaignProps = {
+  eyebrow: string;
+  title: string;
+  body: string;
+  period: string;
+  button: LpButton;
+  image: string | null;
+  showPromotions: boolean;
+  hiddenPromotionIds: number[];
+};
+export type FaqItem = { q: string; a: string };
+export type FaqProps = { heading: string; items: FaqItem[] };
 
-export type LpSectionProps = { hero: HeroProps; concept: ConceptProps; menu: MenuProps; access: AccessProps; cta: CtaProps };
+export type LpSectionProps = {
+  hero: HeroProps;
+  concept: ConceptProps;
+  reasons: ReasonsProps;
+  menu: MenuProps;
+  campaign: CampaignProps;
+  staff: StaffProps;
+  gallery: GalleryProps;
+  voices: VoicesProps;
+  faq: FaqProps;
+  access: AccessProps;
+  cta: CtaProps;
+};
 export type LpSectionType = keyof LpSectionProps;
 
 export type LpSectionOf<T extends LpSectionType> = { id: string; type: T; variant: string; hidden: boolean; props: LpSectionProps[T] };
@@ -76,6 +110,15 @@ export const LP_SECTIONS: { [T in LpSectionType]: { label: string; description: 
       { id: "photo", label: "写真付き" },
     ],
   },
+  reasons: {
+    label: "選ばれる理由",
+    description: "お店の強みを 3〜6 つ並べる",
+    variants: [
+      { id: "cards", label: "カード" },
+      { id: "numbered", label: "番号付き" },
+      { id: "split", label: "見出しを左に" },
+    ],
+  },
   menu: {
     label: "メニュー・料金",
     description: "「設定 → メニュー・料金」の内容を自動で表示",
@@ -83,6 +126,47 @@ export const LP_SECTIONS: { [T in LpSectionType]: { label: string; description: 
       { id: "list", label: "一覧表" },
       { id: "columns", label: "2 列の一覧" },
       { id: "cards", label: "カード" },
+    ],
+  },
+  campaign: {
+    label: "キャンペーン",
+    description: "期間限定の告知と、「プロモーション」のセット価格を自動で表示",
+    variants: [
+      { id: "banner", label: "色の帯" },
+      { id: "card", label: "カード" },
+      { id: "image", label: "写真と並べる" },
+    ],
+  },
+  staff: {
+    label: "スタッフ紹介",
+    description: "「設定 → スタッフ」の名前・役職に、写真と紹介文を添えて表示",
+    variants: [
+      { id: "circle", label: "丸い写真" },
+      { id: "cards", label: "大きなカード" },
+    ],
+  },
+  gallery: {
+    label: "ギャラリー",
+    description: "スタイルや店内の写真を並べる",
+    variants: [
+      { id: "grid", label: "グリッド" },
+      { id: "scroll", label: "横に流す" },
+    ],
+  },
+  voices: {
+    label: "お客様の声",
+    description: "いただいたご感想を、ご本人の了承を得て載せる",
+    variants: [
+      { id: "cards", label: "カード" },
+      { id: "bubbles", label: "吹き出し" },
+    ],
+  },
+  faq: {
+    label: "よくある質問",
+    description: "質問と答えを並べる",
+    variants: [
+      { id: "accordion", label: "開いて読む" },
+      { id: "list", label: "すべて表示" },
     ],
   },
   access: {
@@ -110,8 +194,12 @@ export const LP_SECTION_TYPES = Object.keys(LP_SECTIONS) as LpSectionType[];
 export function variantUsesImage(type: LpSectionType, variant: string): boolean {
   if (type === "hero") return true; // 中央寄せは背景に、左右分割は右側に、写真を大きくは全面に敷く
   if (type === "concept") return variant === "photo";
+  if (type === "campaign") return variant === "image";
   return false;
 }
+
+/** 一覧のあるセクションの、項目の数の上限 */
+export const LP_LIST_MAX = { reasons: 6, gallery: 24, voices: 12, faq: 20, members: 100 } as const;
 
 const isSectionType = (v: unknown): v is LpSectionType => typeof v === "string" && (LP_SECTION_TYPES as string[]).includes(v);
 
@@ -126,6 +214,8 @@ export type LpData = {
   menus: { id: number; name: string; category: string; price: number; durationMin: number; description: string | null }[];
   staff: { id: number; name: string; role: string | null }[];
   booking: { enabled: boolean; url: string };
+  // いま使える「プロモーション」(期間内・有効)。regularPrice = 通常価格の合計(対象メニューの最大)
+  promotions: { id: number; name: string; setPrice: number; regularPrice: number; menuText: string; startDate: string | null; endDate: string | null }[];
 };
 
 // ---- 既定値 ----
@@ -146,7 +236,28 @@ export function defaultProps<T extends LpSectionType>(type: T): LpSectionProps[T
       body: "丁寧なカウンセリングで、なりたいイメージと普段のお手入れをうかがいます。\nご自宅でも再現しやすいスタイルを大切にしています。",
       image: null,
     },
+    reasons: {
+      heading: "選ばれる理由",
+      lead: "",
+      items: [
+        { title: "丁寧なカウンセリング", body: "なりたいイメージと普段のお手入れをうかがってから施術します。" },
+        { title: "髪と頭皮へのやさしさ", body: "髪や頭皮の状態に合わせて、薬剤や施術の方法を選びます。" },
+        { title: "おうちで再現しやすく", body: "ご自宅でのスタイリングやお手入れのしかたもお伝えします。" },
+      ],
+    },
     menu: { heading: "メニュー・料金", lead: "", hiddenMenuIds: [], showDuration: false, note: "表示は税込価格です。髪の長さや状態によって変わる場合があります。" },
+    campaign: { eyebrow: "CAMPAIGN", title: "期間限定キャンペーン", body: "", period: "", button: { ...BOOKING_BUTTON }, image: null, showPromotions: true, hiddenPromotionIds: [] },
+    staff: { heading: "スタッフ紹介", lead: "", members: [] },
+    gallery: { heading: "スタイルギャラリー", lead: "", images: [] },
+    // お客様の声は、実際のご感想だけを載せる(見本の声は入れない)
+    voices: { heading: "お客様の声", note: "※ いただいたご感想を、ご本人の了承を得て掲載しています。", items: [] },
+    faq: {
+      heading: "よくある質問",
+      items: [
+        { q: "初めてでも大丈夫ですか？", a: "はい。ご希望やお悩みをうかがってから施術しますので、安心してお越しください。" },
+        { q: "予約の変更やキャンセルはできますか？", a: "お電話、または Web 予約のマイページから承ります。" },
+      ],
+    },
     access: { heading: "アクセス・営業時間", note: "", showHours: true },
     cta: { heading: "ご予約をお待ちしております", body: "Web から 24 時間いつでもご予約いただけます。", button: { ...BOOKING_BUTTON } },
   };
@@ -191,6 +302,13 @@ function normalizeButton(v: unknown, d: LpButton): LpButton {
 }
 
 const image = (v: unknown): string | null => safeUrl(v) || null;
+const ids = (v: unknown, max = 500): number[] => (Array.isArray(v) ? [...new Set(v.filter((n): n is number => Number.isInteger(n) && (n as number) > 0))].slice(0, max) : []);
+/** 一覧の項目を正規化する(配列でなければ空。上限を超えた分は捨てる) */
+const list = <T,>(v: unknown, max: number, fn: (o: Record<string, unknown>) => T | null): T[] =>
+  (Array.isArray(v) ? v : [])
+    .slice(0, max)
+    .map((x) => fn(obj(x)))
+    .filter((x): x is T => x !== null);
 
 function normalizeProps<T extends LpSectionType>(type: T, v: unknown): LpSectionProps[T] {
   const o = obj(v);
@@ -201,12 +319,57 @@ function normalizeProps<T extends LpSectionType>(type: T, v: unknown): LpSection
     menu: (d) => ({
       heading: str(o.heading, 80, d.heading),
       lead: str(o.lead, 400, d.lead),
-      hiddenMenuIds: Array.isArray(o.hiddenMenuIds) ? [...new Set(o.hiddenMenuIds.filter((n): n is number => Number.isInteger(n) && (n as number) > 0))].slice(0, 500) : [],
+      hiddenMenuIds: ids(o.hiddenMenuIds),
       showDuration: bool(o.showDuration, d.showDuration),
       note: str(o.note, 400, d.note),
     }),
     access: (d) => ({ heading: str(o.heading, 80, d.heading), note: str(o.note, 400, d.note), showHours: bool(o.showHours, d.showHours) }),
     cta: (d) => ({ heading: str(o.heading, 120, d.heading), body: str(o.body, 400, d.body), button: normalizeButton(o.button, d.button) }),
+    reasons: (d) => ({
+      heading: str(o.heading, 80, d.heading),
+      lead: str(o.lead, 400, d.lead),
+      items: Array.isArray(o.items) ? list(o.items, LP_LIST_MAX.reasons, (x) => ({ title: str(x.title, 60), body: str(x.body, 400) })) : d.items,
+    }),
+    staff: (d) => {
+      const seen = new Set<number>();
+      return {
+        heading: str(o.heading, 80, d.heading),
+        lead: str(o.lead, 400, d.lead),
+        members: list(o.members, LP_LIST_MAX.members, (x) => {
+          const id = Number.isInteger(x.staffId) && (x.staffId as number) > 0 ? (x.staffId as number) : null;
+          if (id === null || seen.has(id)) return null;
+          seen.add(id);
+          return { staffId: id, hidden: bool(x.hidden, false), photo: image(x.photo), bio: str(x.bio, 400) };
+        }),
+      };
+    },
+    gallery: (d) => ({
+      heading: str(o.heading, 80, d.heading),
+      lead: str(o.lead, 400, d.lead),
+      images: list(o.images, LP_LIST_MAX.gallery, (x) => {
+        const src = image(x.src);
+        return src ? { src, caption: str(x.caption, 80) } : null;
+      }),
+    }),
+    voices: (d) => ({
+      heading: str(o.heading, 80, d.heading),
+      note: str(o.note, 200, d.note),
+      items: list(o.items, LP_LIST_MAX.voices, (x) => ({ text: str(x.text, 600), name: str(x.name, 40), attribute: str(x.attribute, 40) })),
+    }),
+    campaign: (d) => ({
+      eyebrow: str(o.eyebrow, 60, d.eyebrow),
+      title: str(o.title, 120, d.title),
+      body: str(o.body, 600, d.body),
+      period: str(o.period, 80, d.period),
+      button: normalizeButton(o.button, d.button),
+      image: image(o.image),
+      showPromotions: bool(o.showPromotions, d.showPromotions),
+      hiddenPromotionIds: ids(o.hiddenPromotionIds),
+    }),
+    faq: (d) => ({
+      heading: str(o.heading, 80, d.heading),
+      items: Array.isArray(o.items) ? list(o.items, LP_LIST_MAX.faq, (x) => ({ q: str(x.q, 200), a: str(x.a, 1000) })) : d.items,
+    }),
   };
   return (build[type] as (d: LpSectionProps[LpSectionType]) => LpSectionProps[T])(d);
 }
@@ -307,7 +470,26 @@ export function resolveButton(b: LpButton, data: Pick<LpData, "shop" | "booking"
 
 /** 表示されないボタンのあるセクション(電話番号が未設定で Web 予約もオフ、など)。管理画面で知らせるために使う */
 export function sectionsWithHiddenButton(doc: LpDoc, data: Pick<LpData, "shop" | "booking">): LpSection[] {
-  return doc.sections.filter((s) => !s.hidden && (s.type === "hero" || s.type === "cta") && s.props.button.label.trim() !== "" && resolveButton(s.props.button, data) === null);
+  return doc.sections.filter(
+    (s) => !s.hidden && (s.type === "hero" || s.type === "cta" || s.type === "campaign") && s.props.button.label.trim() !== "" && resolveButton(s.props.button, data) === null,
+  );
+}
+
+/** スタッフ紹介に出すスタッフ(「設定 → スタッフ」の並び順。LP で非表示にした人は除く)と、LP で足した写真・紹介文 */
+export function staffForLp(props: StaffProps, staff: LpData["staff"]): { id: number; name: string; role: string | null; photo: string | null; bio: string }[] {
+  return staff
+    .map((st) => {
+      const m = props.members.find((x) => x.staffId === st.id);
+      return m?.hidden ? null : { ...st, photo: m?.photo ?? null, bio: m?.bio ?? "" };
+    })
+    .filter((x): x is NonNullable<typeof x> => x !== null);
+}
+
+/** スタッフ 1 人分の LP の設定を変える(まだ無ければ作る) */
+export function upsertMember(props: StaffProps, staffId: number, patch: Partial<Omit<StaffMember, "staffId">>): StaffMember[] {
+  const cur = props.members.find((m) => m.staffId === staffId) ?? { staffId, hidden: false, photo: null, bio: "" };
+  const next = { ...cur, ...patch };
+  return props.members.some((m) => m.staffId === staffId) ? props.members.map((m) => (m.staffId === staffId ? next : m)) : [...props.members, next];
 }
 
 // ---- 機能のオン・オフ(Godmode)と、オフの間の転送先 ----

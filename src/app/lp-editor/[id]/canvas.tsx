@@ -21,7 +21,24 @@ const PLACEHOLDERS: Record<string, string> = {
   note: "補足を入力（空なら表示しません）",
   "button.label": "ボタンの文字",
 };
-const SINGLE_LINE = new Set(["eyebrow", "button.label"]);
+const SINGLE_LINE = new Set(["eyebrow", "button.label", "period"]);
+/** 一覧の項目(items.0.title など)の、空のときの案内と、1 行だけの項目 */
+const ITEM_PLACEHOLDERS: Record<string, string> = {
+  title: "見出しを入力",
+  body: "説明を入力",
+  text: "ご感想を入力",
+  name: "お名前（例: K 様）",
+  attribute: "年代・メニュー（例: 30代・カラー）",
+  q: "質問を入力",
+  a: "答えを入力",
+  caption: "写真の説明（空なら表示しません）",
+};
+const ITEM_SINGLE_LINE = new Set(["title", "name", "attribute", "caption"]);
+const isItemPath = (path: string) => /\.\d+\./.test(path);
+const lastKey = (path: string) => path.split(".").at(-1) ?? path;
+const placeholderFor = (path: string) =>
+  isItemPath(path) ? (ITEM_PLACEHOLDERS[lastKey(path)] ?? "文字を入力") : path === "period" ? "期間（例: 3月31日まで）" : (PLACEHOLDERS[path] ?? "文字を入力");
+const isSingleLine = (path: string) => (isItemPath(path) ? ITEM_SINGLE_LINE.has(lastKey(path)) : SINGLE_LINE.has(path));
 
 /** 実物と同じ部品で LP を描き、セクションの選択・文字の直接入力・追加の入口を重ねる */
 export function Canvas({
@@ -44,8 +61,8 @@ export function Canvas({
       value={value}
       as={as}
       className={className}
-      placeholder={PLACEHOLDERS[path] ?? "文字を入力"}
-      multiline={!SINGLE_LINE.has(path)}
+      placeholder={placeholderFor(path)}
+      multiline={!isSingleLine(path)}
       onChange={(v) => ops.apply((d) => setSectionProp(d, sectionId, path, v), `${sectionId}:${path}`)}
       onFocus={() => onFocusPart({ sectionId, path })}
     />

@@ -1,10 +1,14 @@
 import "server-only";
-import { and, count, desc, eq, gte, ne } from "drizzle-orm";
+import { and, count, desc, eq, gte, inArray, ne } from "drizzle-orm";
 import { unstable_cache } from "next/cache";
 import { db } from "@/db/client";
 import { auditLogs, lpAssets, lpPages, lpPageVersions } from "@/db/schema";
+import { AUTO_CHECKPOINT_KEEP, isVersionKind, type LpVersionKind } from "@/lib/domain/lp-history";
 import { LP_ASSET_ID_RE, lpAssetUrl, type LpData, type LpDoc, type LpImageType, normalizeLpDoc, offRedirectTarget } from "@/lib/domain/lp";
 import { getActiveMenus } from "@/lib/data/menus";
+import { getPromotions, toRule } from "@/lib/data/promotions";
+import { isPromoAvailable } from "@/lib/domain/promotions";
+import { jstDate } from "@/lib/domain/time";
 import { listStaff } from "@/lib/data/staff";
 import { getLpSettings } from "@/lib/lp/settings";
 import { getBookingSettings, getSettings } from "@/lib/settings";
@@ -64,7 +68,7 @@ export async function publishLpPage(id: number, doc: LpDoc, actor: string): Prom
   const at = nowIso();
   await db.transaction(async (tx) => {
     await tx.update(lpPages).set({ draft: doc, published: doc, publishedAt: at, updatedAt: at }).where(eq(lpPages.id, id));
-    await tx.insert(lpPageVersions).values({ pageId: id, doc, actor });
+    await tx.insert(lpPageVersions).values({ pageId: id, doc, actor, kind: "publish" });
   });
   return at;
 }
@@ -87,6 +91,51 @@ export async function deleteLpPage(id: number): Promise<void> {
     await tx.delete(lpAssets).where(eq(lpAssets.pageId, id));
     await tx.delete(lpPages).where(eq(lpPages.id, id));
   });
+}
+
+// ---- 履歴(公開した版と保存点) ----
+
+export async function insertLpVersion(pageId: number, doc: LpDoc, actor: string, kind: LpVersionKind, label: string | null = null): Promise<number> {
+  const [row] = await db.insert(lpPageVersions).values({ pageId, doc, actor, kind, label }).returning({ id: lpPageVersions.id });
+  return row.id;
+}
+
+export type LpVersionSummary = { id: number; kind: LpVersionKind; label: string | null; actor: string; createdAt: string; sections: number };
+
+/** 履歴の一覧(新しい順。内容は含めない) */
+export async function listLpVersions(pageId: number, limit = 100): Promise<LpVersionSummary[]> {
+  const rows = await db.select().from(lpPageVersions).where(eq(lpPageVersions.pageId, pageId)).orderBy(desc(lpPageVersions.id)).limit(limit);
+  return rows.map((r) => ({
+    id: r.id,
+    kind: isVersionKind(r.kind) ? r.kind : "publish",
+    label: r.label,
+    actor: r.actor,
+    createdAt: r.createdAt,
+    sections: normalizeLpDoc(r.doc).sections.length,
+  }));
+}
+
+export async function getLpVersion(pageId: number, versionId: number) {
+  if (!Number.isInteger(versionId) || versionId <= 0) return null;
+  const row = await db.query.lpPageVersions.findFirst({ where: and(eq(lpPageVersions.id, versionId), eq(lpPageVersions.pageId, pageId)) });
+  return row ? { ...row, kind: isVersionKind(row.kind) ? row.kind : ("publish" as const), doc: normalizeLpDoc(row.doc) } : null;
+}
+
+/** いちばん新しい履歴の日時(無ければ null) */
+export async function latestLpVersionAt(pageId: number): Promise<string | null> {
+  const row = await db.query.lpPageVersions.findFirst({ where: eq(lpPageVersions.pageId, pageId), orderBy: [desc(lpPageVersions.id)], columns: { createdAt: true } });
+  return row?.createdAt ?? null;
+}
+
+/** 自動の保存点は新しい AUTO_CHECKPOINT_KEEP 個だけ残す(公開した版・手で作った保存点は消さない) */
+export async function pruneAutoVersions(pageId: number, keep = AUTO_CHECKPOINT_KEEP): Promise<void> {
+  const rows = await db
+    .select({ id: lpPageVersions.id })
+    .from(lpPageVersions)
+    .where(and(eq(lpPageVersions.pageId, pageId), eq(lpPageVersions.kind, "auto")))
+    .orderBy(desc(lpPageVersions.id));
+  const old = rows.slice(keep).map((r) => r.id);
+  if (old.length) await db.delete(lpPageVersions).where(inArray(lpPageVersions.id, old));
 }
 
 // ---- 写真 ----
@@ -127,13 +176,30 @@ export async function hasRecentAudit(action: string, targetId: number, actor: st
 
 /** 「設定」から LP に自動で反映する内容(店舗情報・メニュー・スタッフ・Web 予約) */
 export async function loadLpData(): Promise<LpData> {
-  const [shop, booking, menus, staff, lp] = await Promise.all([getSettings(), getBookingSettings(), getActiveMenus(), listStaff(), getLpSettings()]);
+  const [shop, booking, menus, staff, lp, promos] = await Promise.all([getSettings(), getBookingSettings(), getActiveMenus(), listStaff(), getLpSettings(), getPromotions()]);
+  const today = jstDate();
   return {
     shop: { name: shop.shopName, phone: shop.shopPhone, address: shop.shopAddress, openMin: shop.openMin, closeMin: shop.closeMin, closedWeekdays: shop.closedWeekdays },
     menus: menus.map((m) => ({ id: m.id, name: m.name, category: m.category, price: m.price, durationMin: m.durationMin, description: m.description })),
     staff: staff.map((s) => ({ id: s.id, name: s.name, role: s.role })),
     // 独自ドメインの LP からは管理画面のドメインの予約ページへ移る(LINE ログインの戻り先がそのドメインのため)
     booking: { enabled: booking.enabled, url: `${lp.adminOrigin ?? ""}/book` },
+    // いま使えるプロモーションだけ(停止中・期間外は出さない)
+    promotions: promos
+      .filter((p) => isPromoAvailable(toRule(p), today))
+      .map((p) => {
+        const rule = toRule(p);
+        const menuOf = (id: number) => p.items.find((i) => i.menuId === id)?.menu;
+        return {
+          id: p.id,
+          name: p.name,
+          setPrice: p.setPrice,
+          regularPrice: rule.slots.reduce((sum, slot) => sum + Math.max(0, ...slot.map((id) => menuOf(id)?.price ?? 0)), 0),
+          menuText: rule.slots.map((slot) => slot.map((id) => menuOf(id)?.name ?? "").filter(Boolean).join(" / ")).join(" ＋ "),
+          startDate: p.startDate,
+          endDate: p.endDate,
+        };
+      }),
   };
 }
 

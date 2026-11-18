@@ -6,7 +6,7 @@ import { audit } from "@/lib/data/audit";
 import { countLpAiThisMonth, getLpPage, loadLpData } from "@/lib/data/lp";
 import { lpAiRemaining } from "@/lib/domain/ai";
 import { type LpSection, normalizeLpDoc } from "@/lib/domain/lp";
-import { applyProposal, LP_AI_INSTRUCTION_MAX, LP_AI_SYSTEM, LP_TEXT_PARTS, lpAiPrompt, proposalSchema } from "@/lib/domain/lp-ai";
+import { applyProposal, LP_AI_INSTRUCTION_MAX, LP_AI_SYSTEM, lpAiPrompt, proposalSchema, textParts } from "@/lib/domain/lp-ai";
 import { requireLpEdit } from "@/lib/lp/auth";
 
 export type AiSuggestResult = { ok: true; proposals: { summary: string; section: LpSection }[]; remaining: number | null } | { error: string };
@@ -28,7 +28,7 @@ export async function aiSuggest(pageId: number, input: { section: LpSection; par
     // 画面から来た内容は信用せず、保存のときと同じ検査を通す
     const [section] = normalizeLpDoc({ sections: [input.section] }).sections;
     if (!section) return { error: "セクションを読み取れませんでした" };
-    const part = input.part && LP_TEXT_PARTS[section.type].some((p) => p.path === input.part) ? input.part : null;
+    const part = input.part && textParts(section).some((p) => p.path === input.part) ? input.part : null;
 
     const [page, data] = await Promise.all([getLpPage(pageId), loadLpData()]);
     if (!page) return { error: "この LP は削除されています" };

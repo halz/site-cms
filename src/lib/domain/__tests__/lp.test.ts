@@ -16,7 +16,9 @@ import {
   safeUrl,
   sectionsWithHiddenButton,
   slugError,
+  staffForLp,
   starterDoc,
+  upsertMember,
 } from "../lp";
 
 const ids = () => {
@@ -60,6 +62,50 @@ describe("LP の内容", () => {
     expect(cta.id).not.toBe("a");
     expect(cta).toMatchObject({ type: "cta", hidden: true, props: { heading: "予約", button: { label: "電話する", kind: "tel", url: "" } } });
     expect(normalizeLpDoc(null)).toEqual({ v: 1, meta: { title: "", description: "" }, theme: { palette: "linen", font: "sans" }, sections: [] });
+  });
+
+  it("新しいセクションも、既定値から正規化して変わらない", () => {
+    for (const t of LP_SECTION_TYPES) {
+      const sec = newSection(t, "x");
+      expect(normalizeLpDoc({ sections: [JSON.parse(JSON.stringify(sec))] }).sections[0]).toEqual(sec);
+    }
+  });
+
+  it("一覧: 上限を超えた項目・壊れた項目・危ない URL の写真は捨てる", () => {
+    const doc = normalizeLpDoc({
+      sections: [
+        { type: "reasons", props: { items: Array.from({ length: 10 }, (_, i) => ({ title: `理由${i}`, body: 1 })) } },
+        { type: "gallery", props: { images: [{ src: "javascript:x", caption: "a" }, { src: "/site-assets/abc", caption: 5 }, "broken"] } },
+        { type: "staff", props: { members: [{ staffId: 1, bio: "a" }, { staffId: 1, bio: "dup" }, { staffId: -1 }, { staffId: 2, hidden: true, photo: "javascript:x" }] } },
+        { type: "campaign", props: { hiddenPromotionIds: [1, 1, "2", 3] } },
+        { type: "voices", props: {} },
+      ],
+    });
+    const [reasons, gallery, staff, campaign, voices] = doc.sections;
+    expect(reasons.type === "reasons" && reasons.props.items).toHaveLength(6);
+    expect(reasons.type === "reasons" && reasons.props.items[0]).toEqual({ title: "理由0", body: "" });
+    expect(gallery.type === "gallery" && gallery.props.images).toEqual([{ src: "/site-assets/abc", caption: "" }]);
+    expect(staff.type === "staff" && staff.props.members).toEqual([
+      { staffId: 1, hidden: false, photo: null, bio: "a" },
+      { staffId: 2, hidden: true, photo: null, bio: "" },
+    ]);
+    expect(campaign.type === "campaign" && campaign.props.hiddenPromotionIds).toEqual([1, 3]);
+    expect(voices.type === "voices" && voices.props.items).toEqual([]); // お客様の声は見本を入れない
+  });
+
+  it("スタッフ紹介: 設定の並び順で、非表示の人は除き、LP の写真・紹介文を添える", () => {
+    const staff = [
+      { id: 1, name: "佐藤", role: "店長" },
+      { id: 2, name: "鈴木", role: null },
+      { id: 3, name: "田中", role: "スタイリスト" },
+    ];
+    const props = { heading: "", lead: "", members: [{ staffId: 3, hidden: false, photo: "/site-assets/a", bio: "よろしく" }, { staffId: 2, hidden: true, photo: null, bio: "" }] };
+    expect(staffForLp(props, staff)).toEqual([
+      { id: 1, name: "佐藤", role: "店長", photo: null, bio: "" },
+      { id: 3, name: "田中", role: "スタイリスト", photo: "/site-assets/a", bio: "よろしく" },
+    ]);
+    expect(upsertMember(props, 1, { bio: "新しい" })).toEqual([...props.members, { staffId: 1, hidden: false, photo: null, bio: "新しい" }]);
+    expect(upsertMember(props, 2, { hidden: false })[1]).toEqual({ staffId: 2, hidden: false, photo: null, bio: "" });
   });
 
   it("長すぎる文章は切る", () => {

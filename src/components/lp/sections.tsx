@@ -1,7 +1,7 @@
 // LP のセクション(種類 × デザイン案)。フックは使わない(サーバーでもブラウザでも描ける)。
 // 色は LpView が渡す CSS 変数(--lp-*)、幅の切り替えはコンテナクエリ(@3xl: = 枠の幅 768px 以上)。
 import type { ReactNode } from "react";
-import { type LpButton, type LpData, type LpSection, type LpSectionOf, resolveButton } from "@/lib/domain/lp";
+import { type LpButton, type LpData, type LpSection, type LpSectionOf, resolveButton, staffForLp } from "@/lib/domain/lp";
 import { yen } from "@/lib/domain/report";
 import { minToHm } from "@/lib/domain/time";
 import { MENU_CATEGORIES, MENU_CATEGORY_LABELS } from "@/lib/labels";
@@ -346,6 +346,368 @@ function Cta({ section: s, data, text, editing }: SectionProps<"cta">) {
   );
 }
 
+
+// ---- 一覧のあるセクションで使う小物 ----
+
+/** 編集画面で、空の一覧の場所を示す(公開ページでは出さない) */
+function EmptyHint({ children }: { children: ReactNode }) {
+  return <p className="rounded-2xl border border-dashed border-(--lp-line) px-6 py-10 text-center text-[14px] text-(--lp-muted)">{children}</p>;
+}
+
+/** 写真が無い人の丸(名前の 1 文字目) */
+function Initial({ name, className = "" }: { name: string; className?: string }) {
+  return (
+    <span className={`flex items-center justify-center bg-(--lp-surface) text-[clamp(20px,3cqw,28px)] font-semibold text-(--lp-muted) ${className}`} aria-hidden>
+      {name.trim().slice(0, 1) || "・"}
+    </span>
+  );
+}
+
+const pad2 = (n: number) => String(n).padStart(2, "0");
+const itemTitle = "text-[17px] leading-snug font-semibold tracking-[0.02em]";
+const itemBody = "text-[14px] leading-[1.9] text-(--lp-muted)";
+
+// ---- 選ばれる理由 ----
+
+/** 一覧の項目: 公開ページでは中身の空の項目を出さない(編集画面では、番号を保ったまま全部出して埋められるようにする) */
+function shownItems<T extends Record<string, unknown>>(items: T[], editing: boolean | undefined, filled: (x: T) => boolean): { item: T; i: number }[] {
+  return items.map((item, i) => ({ item, i })).filter((x) => editing || filled(x.item));
+}
+
+/** 少ない数でも左に寄らず、真ん中にそろう並べ方(カード) */
+const centeredCards = "flex flex-wrap justify-center gap-4";
+const cardWidth = "w-full @2xl:w-[calc(50%-8px)] @4xl:w-[calc(33.333%-11px)]";
+
+function Reasons({ section: s, text, editing }: SectionProps<"reasons">) {
+  const p = s.props;
+  const items = shownItems(p.items, editing, (x) => Boolean(x.title.trim() || x.body.trim()));
+  if (!items.length && !editing) return null;
+  const head = (align: string) => (
+    <div className={`flex flex-col gap-4 ${align}`}>
+      {text({ sectionId: s.id, path: "heading", value: p.heading, as: "h2", className: h2 })}
+      {text({ sectionId: s.id, path: "lead", value: p.lead, as: "p", className: "max-w-2xl text-[15px] text-(--lp-muted)" })}
+    </div>
+  );
+  const title = (i: number, value: string) => text({ sectionId: s.id, path: `items.${i}.title`, value, as: "p", className: itemTitle });
+  const body = (i: number, value: string) => text({ sectionId: s.id, path: `items.${i}.body`, value, as: "p", className: itemBody });
+  const empty = !p.items.length && <EmptyHint>理由はサイドバーの「内容」で追加できます</EmptyHint>;
+
+  if (s.variant === "numbered") {
+    return (
+      <section className={sectionPad}>
+        <div className={`${wrap} flex flex-col gap-10`}>
+          {head("items-center text-center")}
+          {empty}
+          <ol className="mx-auto flex w-full max-w-3xl flex-col">
+            {items.map(({ item: it, i }, n) => (
+              <li key={i} className="grid grid-cols-[3.2em_1fr] gap-4 border-b border-(--lp-line) py-6 first:border-t">
+                <span className="text-[28px] leading-none font-semibold text-(--lp-accent) tabular-nums">{pad2(n + 1)}</span>
+                <div className="flex flex-col gap-2">
+                  {title(i, it.title)}
+                  {body(i, it.body)}
+                </div>
+              </li>
+            ))}
+          </ol>
+        </div>
+      </section>
+    );
+  }
+  if (s.variant === "split") {
+    return (
+      <section className={sectionPad}>
+        <div className={`${wrap} grid gap-8 @3xl:grid-cols-[2fr_3fr] @3xl:gap-14`}>
+          <div className="border-t-2 border-(--lp-accent) pt-5">{head("items-start text-left")}</div>
+          <div className="flex flex-col gap-8 @3xl:pt-5">
+            {empty}
+            {items.map(({ item: it, i }, n) => (
+              <div key={i} className="flex flex-col gap-2">
+                <p className="text-[12px] leading-none font-semibold tracking-[0.2em] text-(--lp-accent)">POINT {pad2(n + 1)}</p>
+                {title(i, it.title)}
+                {body(i, it.body)}
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+    );
+  }
+  return (
+    <section className={sectionPad}>
+      <div className={`${wrap} flex flex-col gap-10`}>
+        {head("items-center text-center")}
+        {empty}
+        <ul className={centeredCards}>
+          {items.map(({ item: it, i }, n) => (
+            <li key={i} className={`flex flex-col gap-3 rounded-2xl bg-(--lp-surface) p-6 @3xl:p-8 ${cardWidth}`}>
+              <span className="text-[13px] leading-none font-semibold tracking-[0.2em] text-(--lp-accent) tabular-nums">{pad2(n + 1)}</span>
+              {title(i, it.title)}
+              {body(i, it.body)}
+            </li>
+          ))}
+        </ul>
+      </div>
+    </section>
+  );
+}
+
+// ---- スタッフ紹介(名前・役職は「設定 → スタッフ」から) ----
+
+function Staff({ section: s, data, text, editing }: SectionProps<"staff">) {
+  const p = s.props;
+  const people = staffForLp(p, data.staff);
+  if (!people.length && !editing) return null;
+  const cards = s.variant === "cards";
+  return (
+    <section className={sectionPad}>
+      <div className={`${wrap} flex flex-col gap-10`}>
+        <div className="flex flex-col items-center gap-4 text-center">
+          {text({ sectionId: s.id, path: "heading", value: p.heading, as: "h2", className: h2 })}
+          {text({ sectionId: s.id, path: "lead", value: p.lead, as: "p", className: "max-w-2xl text-[15px] text-(--lp-muted)" })}
+        </div>
+        {!people.length && <EmptyHint>スタッフは「設定 → スタッフ」で登録すると表示されます</EmptyHint>}
+        <ul className={cards ? centeredCards : "flex flex-wrap justify-center gap-x-6 gap-y-10"}>
+          {people.map((m) => (
+            <li
+              key={m.id}
+              className={cards ? `flex flex-col overflow-hidden rounded-2xl bg-(--lp-surface) ${cardWidth}` : "flex w-[calc(50%-12px)] flex-col items-center gap-3 text-center @3xl:w-[calc(33.333%-16px)] @5xl:w-[calc(25%-18px)]"}
+            >
+              {cards ? (
+                <div className="aspect-[4/5]">{m.photo ? <Photo src={m.photo} /> : <Initial name={m.name} className="size-full text-[48px]" />}</div>
+              ) : (
+                <div className="size-28 overflow-hidden rounded-full @3xl:size-36">{m.photo ? <Photo src={m.photo} /> : <Initial name={m.name} className="size-full" />}</div>
+              )}
+              <div className={cards ? "flex flex-col gap-1.5 p-5" : "flex flex-col gap-1"}>
+                <p className="text-[17px] leading-snug font-semibold">{m.name}</p>
+                {m.role && <p className="text-[12px] tracking-[0.12em] text-(--lp-muted)">{m.role}</p>}
+                {m.bio && <p className={`mt-1 text-[13px] leading-[1.8] whitespace-pre-line text-(--lp-muted) ${cards ? "" : "max-w-[18em]"}`}>{m.bio}</p>}
+              </div>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </section>
+  );
+}
+
+// ---- ギャラリー ----
+
+function Gallery({ section: s, text, editing }: SectionProps<"gallery">) {
+  const p = s.props;
+  if (!p.images.length && !editing) return null;
+  const caption = (i: number, value: string) => text({ sectionId: s.id, path: `images.${i}.caption`, value, as: "p", className: "mt-2 text-[12px] leading-snug text-(--lp-muted)" });
+  const scroll = s.variant === "scroll";
+  return (
+    <section className={sectionPad}>
+      <div className={`${scroll ? "w-full" : wrap} flex flex-col gap-10`}>
+        <div className={`${scroll ? wrap : ""} flex flex-col items-center gap-4 text-center`}>
+          {text({ sectionId: s.id, path: "heading", value: p.heading, as: "h2", className: h2 })}
+          {text({ sectionId: s.id, path: "lead", value: p.lead, as: "p", className: "max-w-2xl text-[15px] text-(--lp-muted)" })}
+        </div>
+        {!p.images.length && (
+          <div className={scroll ? wrap : ""}>
+            <EmptyHint>写真はサイドバーの「内容」で追加できます</EmptyHint>
+          </div>
+        )}
+        {scroll ? (
+          <ul className="flex snap-x snap-mandatory gap-3 overflow-x-auto px-6 pb-2 @3xl:px-10">
+            {p.images.map((im, i) => (
+              <li key={i} className="w-[72%] shrink-0 snap-start @3xl:w-[340px]">
+                <div className="aspect-[4/5] overflow-hidden rounded-2xl">
+                  <Photo src={im.src} />
+                </div>
+                {caption(i, im.caption)}
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <ul className="flex flex-wrap justify-center gap-2 @3xl:gap-3">
+            {p.images.map((im, i) => (
+              <li key={i} className="w-[calc(50%-4px)] @3xl:w-[calc(33.333%-8px)]">
+                <div className="aspect-square overflow-hidden rounded-xl">
+                  <Photo src={im.src} />
+                </div>
+                {caption(i, im.caption)}
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+    </section>
+  );
+}
+
+// ---- お客様の声(実際のご感想だけ。見本の声は入れない) ----
+
+function Voices({ section: s, text, editing }: SectionProps<"voices">) {
+  const p = s.props;
+  const items = shownItems(p.items, editing, (x) => Boolean(x.text.trim()));
+  if (!items.length && !editing) return null;
+  const quote = (i: number, value: string) => text({ sectionId: s.id, path: `items.${i}.text`, value, as: "p", className: "text-[15px] leading-[1.9]" });
+  const who = (i: number, name: string, attribute: string) => (
+    <p className="flex flex-wrap items-baseline gap-x-2 text-[13px]">
+      {text({ sectionId: s.id, path: `items.${i}.name`, value: name, as: "span", className: "font-semibold" })}
+      {text({ sectionId: s.id, path: `items.${i}.attribute`, value: attribute, as: "span", className: "text-(--lp-muted)" })}
+    </p>
+  );
+  return (
+    <section className={`${sectionPad} bg-(--lp-surface)`}>
+      <div className={`${wrap} flex flex-col gap-10`}>
+        {text({ sectionId: s.id, path: "heading", value: p.heading, as: "h2", className: `${h2} text-center` })}
+        {!p.items.length && <EmptyHint>実際にいただいたご感想を、ご本人の了承を得て、サイドバーの「内容」で追加してください</EmptyHint>}
+        {s.variant === "bubbles" ? (
+          <ul className="mx-auto flex w-full max-w-3xl flex-col gap-8">
+            {items.map(({ item: v, i }) => (
+              <li key={i} className={`flex items-end gap-3 ${i % 2 ? "flex-row-reverse text-right" : ""}`}>
+                <Initial name={v.name} className="size-11 shrink-0 rounded-full bg-(--lp-bg) text-[16px]" />
+                <div className="flex max-w-[85%] flex-col gap-2">
+                  <div className={`rounded-3xl bg-(--lp-bg) px-5 py-4 text-left ${i % 2 ? "rounded-br-md" : "rounded-bl-md"}`}>{quote(i, v.text)}</div>
+                  <div className={i % 2 ? "self-end" : ""}>{who(i, v.name, v.attribute)}</div>
+                </div>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <ul className={centeredCards}>
+            {items.map(({ item: v, i }) => (
+              <li key={i} className={`flex flex-col gap-4 rounded-2xl bg-(--lp-bg) p-6 ${cardWidth}`}>
+                <span className="text-[40px] leading-[0.6] text-(--lp-accent)" aria-hidden>
+                  “
+                </span>
+                {quote(i, v.text)}
+                <div className="mt-auto border-t border-(--lp-line) pt-3">{who(i, v.name, v.attribute)}</div>
+              </li>
+            ))}
+          </ul>
+        )}
+        {text({ sectionId: s.id, path: "note", value: p.note, as: "p", className: "text-center text-[12px] text-(--lp-muted)" })}
+      </div>
+    </section>
+  );
+}
+
+// ---- キャンペーン(自由に書く告知 + 「プロモーション」のセット価格) ----
+
+function Campaign({ section: s, data, text, editing }: SectionProps<"campaign">) {
+  const p = s.props;
+  const promos = p.showPromotions ? data.promotions.filter((x) => !p.hiddenPromotionIds.includes(x.id)) : [];
+  const banner = s.variant === "banner";
+  const muted = banner ? "opacity-85" : "text-(--lp-muted)";
+  const list = (
+    <>
+      {promos.length > 0 && (
+        <ul className="flex w-full flex-col gap-2 text-left">
+          {promos.map((x) => (
+            <li key={x.id} className={`flex flex-wrap items-center gap-x-4 gap-y-1 rounded-2xl px-5 py-4 ${banner ? "bg-(--lp-accent-fg) text-(--lp-fg)" : "bg-(--lp-bg)"}`}>
+              <div className="min-w-0 flex-1">
+                <p className="text-[15px] font-semibold">{x.name}</p>
+                <p className="text-[12px] text-(--lp-muted)">{x.menuText}</p>
+              </div>
+              <p className="flex items-baseline gap-2 tabular-nums">
+                {x.regularPrice > x.setPrice && <span className="text-[13px] text-(--lp-muted) line-through">{yen(x.regularPrice)}</span>}
+                <span className="text-[20px] font-semibold text-(--lp-accent)">{yen(x.setPrice)}</span>
+              </p>
+            </li>
+          ))}
+        </ul>
+      )}
+      {editing && p.showPromotions && !data.promotions.length && (
+        <p className={`text-[13px] ${muted}`}>（いま使えるプロモーションはありません。「プロモーション」で作ると、ここに自動で出ます）</p>
+      )}
+    </>
+  );
+  const copy = (align: string) => (
+    <div className={`flex w-full flex-col gap-4 ${align}`}>
+      {text({ sectionId: s.id, path: "eyebrow", value: p.eyebrow, as: "p", className: `text-[12px] leading-none font-semibold tracking-[0.28em] ${banner ? "opacity-80" : "text-(--lp-accent)"}` })}
+      {text({ sectionId: s.id, path: "title", value: p.title, as: "h2", className: `text-[clamp(24px,5cqw,40px)] leading-[1.35] font-semibold tracking-[0.03em] ${balance}` })}
+      {text({ sectionId: s.id, path: "period", value: p.period, as: "p", className: `inline-block self-auto rounded-full border px-4 py-1 text-[13px] ${banner ? "border-(--lp-accent-fg)/50" : "border-(--lp-line)"}` })}
+      {text({ sectionId: s.id, path: "body", value: p.body, as: "p", className: `max-w-xl text-[15px] leading-[1.9] ${muted}` })}
+      {list}
+      <Button button={p.button} data={data} tone={banner ? "invert" : "accent"} sectionId={s.id} text={text} editing={editing} />
+    </div>
+  );
+  if (s.variant === "image") {
+    return (
+      <section className={sectionPad}>
+        <div className={`${wrap} grid items-center gap-8 @3xl:grid-cols-2 @3xl:gap-14`}>
+          <div className="aspect-[4/3] overflow-hidden rounded-2xl @3xl:aspect-square">
+            <Photo src={p.image} editing={editing} />
+          </div>
+          {copy("items-start text-left")}
+        </div>
+      </section>
+    );
+  }
+  if (s.variant === "card") {
+    return (
+      <section className={sectionPad}>
+        <div className={wrap}>
+          <div className="mx-auto flex max-w-3xl flex-col items-center rounded-3xl border-2 border-(--lp-accent) bg-(--lp-surface) px-6 py-12 text-center @3xl:px-14">{copy("items-center text-center")}</div>
+        </div>
+      </section>
+    );
+  }
+  return (
+    <section className="bg-(--lp-accent) text-(--lp-accent-fg)">
+      <div className={`${wrap} mx-auto flex max-w-3xl flex-col items-center py-16 text-center @3xl:py-20`}>{copy("items-center text-center")}</div>
+    </section>
+  );
+}
+
+// ---- よくある質問 ----
+
+function Faq({ section: s, text, editing }: SectionProps<"faq">) {
+  const p = s.props;
+  const items = shownItems(p.items, editing, (x) => Boolean(x.q.trim()));
+  if (!items.length && !editing) return null;
+  const q = (i: number, value: string) => text({ sectionId: s.id, path: `items.${i}.q`, value, as: "span", className: "text-[15px] leading-relaxed font-semibold" });
+  const a = (i: number, value: string) => text({ sectionId: s.id, path: `items.${i}.a`, value, as: "p", className: "text-[14px] leading-[1.9] text-(--lp-muted)" });
+  const mark = (c: string, accent: boolean) => (
+    <span className={`mt-0.5 shrink-0 text-[15px] leading-relaxed font-semibold ${accent ? "text-(--lp-accent)" : "text-(--lp-muted)"}`} aria-hidden>
+      {c}
+    </span>
+  );
+  return (
+    <section className={sectionPad}>
+      <div className={`${wrap} flex flex-col gap-10`}>
+        {text({ sectionId: s.id, path: "heading", value: p.heading, as: "h2", className: `${h2} text-center` })}
+        {!p.items.length && <EmptyHint>質問はサイドバーの「内容」で追加できます</EmptyHint>}
+        <div className="mx-auto flex w-full max-w-3xl flex-col">
+          {items.map(({ item: it, i }) =>
+            // 開いて読むデザインは、公開ページでは押すと開く。編集画面では、文字を直せるよう開いたまま出す
+            s.variant === "accordion" && !editing ? (
+              <details key={i} className="group border-b border-(--lp-line) first:border-t">
+                <summary className="flex cursor-pointer list-none items-start gap-3 py-5 [&::-webkit-details-marker]:hidden">
+                  {mark("Q", true)}
+                  <span className="flex-1">{q(i, it.q)}</span>
+                  <span className="mt-1 text-(--lp-muted) transition-transform group-open:rotate-45" aria-hidden>
+                    ＋
+                  </span>
+                </summary>
+                <div className="flex gap-3 pb-5">
+                  {mark("A", false)}
+                  <div className="flex-1">{a(i, it.a)}</div>
+                </div>
+              </details>
+            ) : (
+              <div key={i} className="flex flex-col gap-3 border-b border-(--lp-line) py-5 first:border-t">
+                <div className="flex gap-3">
+                  {mark("Q", true)}
+                  <span className="flex-1">{q(i, it.q)}</span>
+                </div>
+                <div className="flex gap-3">
+                  {mark("A", false)}
+                  <div className="flex-1">{a(i, it.a)}</div>
+                </div>
+              </div>
+            ),
+          )}
+        </div>
+      </div>
+    </section>
+  );
+}
+
 // ---- 振り分け ----
 
 export function LpSectionView({ section, data, text, editing = false }: { section: LpSection; data: LpData; text: LpTextRender; editing?: boolean }) {
@@ -360,6 +722,18 @@ export function LpSectionView({ section, data, text, editing = false }: { sectio
       return <Access section={section} data={data} text={text} editing={editing} />;
     case "cta":
       return <Cta section={section} data={data} text={text} editing={editing} />;
+    case "reasons":
+      return <Reasons section={section} data={data} text={text} editing={editing} />;
+    case "staff":
+      return <Staff section={section} data={data} text={text} editing={editing} />;
+    case "gallery":
+      return <Gallery section={section} data={data} text={text} editing={editing} />;
+    case "voices":
+      return <Voices section={section} data={data} text={text} editing={editing} />;
+    case "campaign":
+      return <Campaign section={section} data={data} text={text} editing={editing} />;
+    case "faq":
+      return <Faq section={section} data={data} text={text} editing={editing} />;
   }
 }
 

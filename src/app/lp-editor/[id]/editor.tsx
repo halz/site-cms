@@ -2,12 +2,12 @@
 
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, useTransition } from "react";
-import { ChevronLeft, MonitorIcon } from "@/components/icons";
+import { ChevronLeft, ClockIcon, MonitorIcon } from "@/components/icons";
 import { RedoIcon, SmartphoneIcon, UndoIcon } from "@/components/lp/editor-icons";
 import { Tag } from "@/components/ui";
 import { type LpData, type LpDoc, type LpSection, type LpSectionType, LP_STATUS_LABELS, lpStatus, newSectionId } from "@/lib/domain/lp";
 import { commit, duplicateSection, initHistory, insertSection, moveSection, redo, removeSection, setHidden, undo } from "@/lib/domain/lp-edit";
-import { publishDraft, saveDraft } from "./actions";
+import { createCheckpoint, publishDraft, saveDraft } from "./actions";
 import type { AiInfo } from "./ai-panel";
 import { Canvas } from "./canvas";
 import { type EditorOps, Sidebar, type Tab } from "./sidebar";
@@ -34,6 +34,7 @@ export function LpEditor({ page, data, canPublish, publicUrl, ai }: { page: Edit
   const [device, setDevice] = useState<Device>("pc");
   const [notice, setNotice] = useState<string | null>(null);
   const [focusedPart, setFocusedPart] = useState<{ sectionId: string; path: string } | null>(null); // ページ上で最後にクリックした文章
+  const [historyOpen, setHistoryOpen] = useState(false);
   const [publishing, startPublish] = useTransition();
 
   // 保存の処理(タイマー・非同期)から最新の値を読むための控え
@@ -115,11 +116,13 @@ export function LpEditor({ page, data, canPublish, publicUrl, ai }: { page: Edit
     select: (id, opts) => {
       setSelectedId(id);
       setAdding(null);
+      setHistoryOpen(false);
       if (id && opts?.scroll) scrollTo(id);
     },
     openAdd: (index) => {
       setAdding(index);
       setSelectedId(null);
+      setHistoryOpen(false);
     },
     closeAdd: () => setAdding(null),
     insert: (type: LpSectionType) => {
@@ -260,6 +263,19 @@ export function LpEditor({ page, data, canPublish, publicUrl, ai }: { page: Edit
           <button type="button" className="btn-icon-ghost" aria-label="やり直す" title="やり直す（⌘/Ctrl + Shift + Z）" disabled={!hist.future.length} onClick={() => setHist(redo)}>
             <RedoIcon />
           </button>
+          <button
+            type="button"
+            className={`btn-ghost ${historyOpen ? "bg-hover-strong text-foreground" : ""}`}
+            aria-pressed={historyOpen}
+            onClick={() => {
+              setHistoryOpen((v) => !v);
+              setSelectedId(null);
+              setAdding(null);
+            }}
+          >
+            <ClockIcon />
+            <span className="hidden md:inline">履歴</span>
+          </button>
           <a href={`/lp-preview/${page.id}`} target="_blank" rel="noopener" className="btn-secondary hidden sm:inline-flex" onClick={() => void saveNow()}>
             プレビュー
           </a>
@@ -298,9 +314,22 @@ export function LpEditor({ page, data, canPublish, publicUrl, ai }: { page: Edit
             ai={ai}
             focusedPart={focusedPart}
             onAiApply={(next: LpSection) => {
+              // 反映する前の内容を、履歴に「AI で変える前」として残す(元に戻すが効かなくなった後でも戻せるように)
+              void createCheckpoint(page.id, docRef.current, "ai", "AI の案を反映する前");
               apply((d) => ({ ...d, sections: d.sections.map((s) => (s.id === next.id ? next : s)) }));
               flash("AI の案を反映しました（「元に戻す」で戻せます）");
             }}
+            history={
+              historyOpen
+                ? {
+                    onRestore: (restored, when) => {
+                      apply(() => restored);
+                      flash(`${when} の版に戻しました（下書き。公開するまでお客様側は変わりません）`);
+                    },
+                    onClose: () => setHistoryOpen(false),
+                  }
+                : null
+            }
           />
         </aside>
       </div>

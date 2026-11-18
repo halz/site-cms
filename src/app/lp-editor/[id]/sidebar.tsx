@@ -5,6 +5,7 @@ import { ChevronDown, ChevronLeft, ChevronUp, PlusIcon, TrashIcon } from "@/comp
 import { CopyIcon, EyeIcon, EyeOffIcon } from "@/components/lp/editor-icons";
 import {
   LP_FONTS,
+  LP_LIST_MAX,
   LP_MAX_SECTIONS,
   LP_PALETTE_IDS,
   LP_PALETTES,
@@ -17,13 +18,15 @@ import {
   type LpSectionOf,
   type LpSectionType,
   newSection,
+  upsertMember,
 } from "@/lib/domain/lp";
 import { setSectionProp, setTheme, setVariant } from "@/lib/domain/lp-edit";
 import { yen } from "@/lib/domain/report";
 import { minToHm } from "@/lib/domain/time";
 import { MENU_CATEGORIES, MENU_CATEGORY_LABELS } from "@/lib/labels";
 import { type AiInfo, AiPanel } from "./ai-panel";
-import { ButtonField, ImageField, TextField, Toggle } from "./fields";
+import { HistoryPanel } from "./history-panel";
+import { ButtonField, GalleryField, ImageField, ListEditor, TextField, Toggle } from "./fields";
 import { type Device, SectionThumb } from "./thumb";
 
 export type EditorOps = {
@@ -46,7 +49,19 @@ type AiProps = { ai: AiInfo | null; focusedPart: { sectionId: string; path: stri
 
 const variantLabel = (s: LpSection) => LP_SECTIONS[s.type].variants.find((v) => v.id === s.variant)?.label ?? "";
 
-export function Sidebar(props: Common & AiProps & { selected: LpSection | null; adding: number | null; tab: Tab; onTab: (t: Tab) => void; publicUrl: string; isPublished: boolean }) {
+export function Sidebar(
+  props: Common &
+    AiProps & {
+      selected: LpSection | null;
+      adding: number | null;
+      tab: Tab;
+      onTab: (t: Tab) => void;
+      publicUrl: string;
+      isPublished: boolean;
+      history: { onRestore: (doc: LpDoc, when: string) => void; onClose: () => void } | null;
+    },
+) {
+  if (props.history) return <HistoryPanel pageId={props.pageId} doc={props.doc} onRestore={props.history.onRestore} onClose={props.history.onClose} />;
   if (props.adding !== null) return <AddPanel {...props} index={props.adding} />;
   if (props.selected) return <SectionPanel {...props} section={props.selected} />;
   return <PagePanel {...props} />;
@@ -283,7 +298,7 @@ function ContentFields({ section, data, ops, pageId }: { section: LpSection; dat
   // 文字の入力は、続けて打った分を「元に戻す」1 回にまとめる(key)。切り替え・選択は毎回 1 回
   const set = (path: string, v: unknown, typing = true) => ops.apply((d) => setSectionProp(d, section.id, path, v), typing ? `${section.id}:${path}` : null);
   const image = (hint: string) => {
-    const s = section as LpSectionOf<"hero"> | LpSectionOf<"concept">;
+    const s = section as LpSectionOf<"hero"> | LpSectionOf<"concept"> | LpSectionOf<"campaign">;
     return <ImageField pageId={pageId} value={s.props.image} onChange={(url) => set("image", url, false)} hint={hint} />;
   };
 
@@ -397,6 +412,161 @@ function ContentFields({ section, data, ops, pageId }: { section: LpSection; dat
           <TextField label="見出し" value={p.heading} multiline rows={2} maxLength={120} onChange={(v) => set("heading", v)} />
           <TextField label="説明文" value={p.body} multiline rows={3} maxLength={400} onChange={(v) => set("body", v)} />
           <ButtonField value={p.button} data={data} onChange={(k, v) => set(`button.${k}`, v, k !== "kind")} />
+        </div>
+      );
+    }
+    case "reasons": {
+      const p = section.props;
+      return (
+        <div className="space-y-4">
+          <TextField label="見出し" value={p.heading} maxLength={80} onChange={(v) => set("heading", v)} />
+          <TextField label="説明文（任意）" value={p.lead} multiline rows={2} maxLength={400} onChange={(v) => set("lead", v)} />
+          <ListEditor
+            items={p.items}
+            max={LP_LIST_MAX.reasons}
+            itemLabel={(i) => `理由 ${i + 1}`}
+            addLabel="理由を追加"
+            fields={[
+              { key: "title", label: "見出し", maxLength: 60 },
+              { key: "body", label: "説明", multiline: true, rows: 3, maxLength: 400 },
+            ]}
+            newItem={() => ({ title: "", body: "" })}
+            onText={(i, k, v) => set(`items.${i}.${k}`, v)}
+            onItems={(items) => set("items", items, false)}
+          />
+        </div>
+      );
+    }
+    case "staff": {
+      const p = section.props;
+      const member = (id: number) => p.members.find((m) => m.staffId === id);
+      const patch = (id: number, x: Parameters<typeof upsertMember>[2], typing = false) =>
+        ops.apply((d) => setSectionProp(d, section.id, "members", upsertMember(p, id, x)), typing ? `${section.id}:members.${id}` : null);
+      return (
+        <div className="space-y-4">
+          <TextField label="見出し" value={p.heading} maxLength={80} onChange={(v) => set("heading", v)} />
+          <TextField label="説明文（任意）" value={p.lead} multiline rows={2} maxLength={400} onChange={(v) => set("lead", v)} />
+          {data.staff.length === 0 && <p className="text-[12px] text-subtle">スタッフが登録されていません。</p>}
+          {data.staff.map((st) => {
+            const m = member(st.id);
+            return (
+              <fieldset key={st.id} className="space-y-2.5 rounded-lg border border-border p-3">
+                <div className="flex items-center gap-2">
+                  <legend className="flex-1 text-[13px] font-medium">
+                    {st.name}
+                    {st.role && <span className="ml-2 text-[12px] font-normal text-subtle">{st.role}</span>}
+                  </legend>
+                  <Toggle label="表示する" checked={!m?.hidden} onChange={(v) => patch(st.id, { hidden: !v })} />
+                </div>
+                {!m?.hidden && (
+                  <>
+                    <ImageField compact pageId={pageId} value={m?.photo ?? null} onChange={(url) => patch(st.id, { photo: url })} />
+                    <TextField label="紹介文（任意）" value={m?.bio ?? ""} multiline rows={3} maxLength={400} onChange={(v) => patch(st.id, { bio: v }, true)} />
+                  </>
+                )}
+              </fieldset>
+            );
+          })}
+          <p className="text-[12px] leading-relaxed text-soft">
+            名前・役職・並び順は{" "}
+            <Link href="/settings/staff" target="_blank" className="text-foreground underline">
+              設定 → スタッフ
+            </Link>{" "}
+            の内容がそのまま出ます。
+          </p>
+        </div>
+      );
+    }
+    case "gallery": {
+      const p = section.props;
+      return (
+        <div className="space-y-4">
+          <TextField label="見出し" value={p.heading} maxLength={80} onChange={(v) => set("heading", v)} />
+          <TextField label="説明文（任意）" value={p.lead} multiline rows={2} maxLength={400} onChange={(v) => set("lead", v)} />
+          <GalleryField pageId={pageId} images={p.images} max={LP_LIST_MAX.gallery} onCaption={(i, v) => set(`images.${i}.caption`, v)} onImages={(images) => set("images", images, false)} />
+        </div>
+      );
+    }
+    case "voices": {
+      const p = section.props;
+      return (
+        <div className="space-y-4">
+          <p className="banner-warning text-[12px]">実際にいただいたご感想を、ご本人の了承を得て載せてください。作った声や、内容を変えた声は載せないでください。</p>
+          <TextField label="見出し" value={p.heading} maxLength={80} onChange={(v) => set("heading", v)} />
+          <ListEditor
+            items={p.items}
+            max={LP_LIST_MAX.voices}
+            itemLabel={(i) => `お客様の声 ${i + 1}`}
+            addLabel="お客様の声を追加"
+            fields={[
+              { key: "text", label: "ご感想", multiline: true, rows: 4, maxLength: 600 },
+              { key: "name", label: "お名前（例: K 様）", maxLength: 40 },
+              { key: "attribute", label: "年代・メニュー（任意。例: 30代・カラー）", maxLength: 40 },
+            ]}
+            newItem={() => ({ text: "", name: "", attribute: "" })}
+            onText={(i, k, v) => set(`items.${i}.${k}`, v)}
+            onItems={(items) => set("items", items, false)}
+          />
+          <TextField label="注記" value={p.note} maxLength={200} onChange={(v) => set("note", v)} />
+        </div>
+      );
+    }
+    case "campaign": {
+      const p = section.props;
+      const togglePromo = (id: number, show: boolean) => set("hiddenPromotionIds", show ? p.hiddenPromotionIds.filter((x) => x !== id) : [...p.hiddenPromotionIds, id], false);
+      return (
+        <div className="space-y-4">
+          <TextField label="小見出し" value={p.eyebrow} maxLength={60} onChange={(v) => set("eyebrow", v)} placeholder="例: CAMPAIGN" />
+          <TextField label="タイトル" value={p.title} multiline rows={2} maxLength={120} onChange={(v) => set("title", v)} />
+          <TextField label="期間（任意）" value={p.period} maxLength={80} onChange={(v) => set("period", v)} placeholder="例: 3月31日（火）まで" />
+          <TextField label="説明文（任意）" value={p.body} multiline rows={4} maxLength={600} onChange={(v) => set("body", v)} />
+          <ButtonField value={p.button} data={data} onChange={(k, v) => set(`button.${k}`, v, k !== "kind")} />
+          {section.variant === "image" ? (
+            image("写真は文章の横（スマホでは上）に出ます。")
+          ) : (
+            <p className="text-[12px] text-soft">写真を載せるには、デザインを「写真と並べる」にしてください。</p>
+          )}
+          <fieldset className="space-y-2 rounded-lg border border-border p-3">
+            <legend className="px-1 text-[12px] text-soft">プロモーション（セット価格）</legend>
+            <Toggle label="いま使えるプロモーションを自動で表示する" checked={p.showPromotions} onChange={(v) => set("showPromotions", v, false)} />
+            {p.showPromotions &&
+              data.promotions.map((x) => (
+                <label key={x.id} className="flex items-center gap-2 text-[13px]">
+                  <input type="checkbox" checked={!p.hiddenPromotionIds.includes(x.id)} onChange={(e) => togglePromo(x.id, e.target.checked)} className="size-4 accent-[var(--accent)]" />
+                  <span className="min-w-0 flex-1 truncate">{x.name}</span>
+                  <span className="text-[12px] text-subtle tabular-nums">{yen(x.setPrice)}</span>
+                </label>
+              ))}
+            {p.showPromotions && !data.promotions.length && <p className="text-[12px] text-subtle">いま使えるプロモーションはありません。</p>}
+            <p className="pt-1 text-[12px] leading-relaxed text-soft">
+              停止中・期間外のものは出ません。内容は{" "}
+              <Link href="/promotions" target="_blank" className="text-foreground underline">
+                プロモーション
+              </Link>{" "}
+              で変えられます。
+            </p>
+          </fieldset>
+        </div>
+      );
+    }
+    case "faq": {
+      const p = section.props;
+      return (
+        <div className="space-y-4">
+          <TextField label="見出し" value={p.heading} maxLength={80} onChange={(v) => set("heading", v)} />
+          <ListEditor
+            items={p.items}
+            max={LP_LIST_MAX.faq}
+            itemLabel={(i) => `質問 ${i + 1}`}
+            addLabel="質問を追加"
+            fields={[
+              { key: "q", label: "質問", maxLength: 200 },
+              { key: "a", label: "答え", multiline: true, rows: 3, maxLength: 1000 },
+            ]}
+            newItem={() => ({ q: "", a: "" })}
+            onText={(i, k, v) => set(`items.${i}.${k}`, v)}
+            onItems={(items) => set("items", items, false)}
+          />
         </div>
       );
     }

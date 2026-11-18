@@ -29,6 +29,17 @@ describe("LP の編集操作", () => {
     expect(setSectionProp(d, "zz", "title", "x")).toEqual(d);
   });
 
+  it("一覧の項目も番号でたどって書き換える(ほかの項目はそのまま)", () => {
+    const d = insertSection(doc(), 1, "reasons", "r");
+    const e = setSectionProp(d, "r", "items.1.title", "新しい理由");
+    expect(getSectionProp(e.sections[1], "items.1.title")).toBe("新しい理由");
+    expect(getSectionProp(e.sections[1], "items.0.title")).toBe(getSectionProp(d.sections[1], "items.0.title"));
+    expect(setSectionProp(d, "r", "items.9.title", "x")).toEqual(d); // 無い番号
+    expect(setSectionProp(d, "r", "items.x.title", "x")).toEqual(d);
+    expect(setSectionProp(d, "r", "items", "not array")).toEqual(d); // 配列を文字にはしない
+    expect(setSectionProp(d, "r", "items.0", null)).toEqual(d); // 項目を null にはしない
+  });
+
   it("写真は文字と null を行き来できる", () => {
     const d = setSectionProp(doc(), "s1", "image", "/site-assets/abc");
     expect(getSectionProp(d.sections[0], "image")).toBe("/site-assets/abc");

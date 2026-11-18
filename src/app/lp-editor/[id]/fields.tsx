@@ -1,7 +1,7 @@
 "use client";
 
 import { useId, useRef, useState } from "react";
-import { TrashIcon } from "@/components/icons";
+import { ChevronDown, ChevronUp, PlusIcon, TrashIcon } from "@/components/icons";
 import { ImageIcon } from "@/components/lp/editor-icons";
 import { resizeImage } from "@/lib/image";
 import type { LpButton, LpData } from "@/lib/domain/lp";
@@ -96,41 +96,64 @@ export function ButtonField({ value, onChange, data }: { value: LpButton; onChan
   );
 }
 
-/** 写真を選ぶ(ブラウザで長辺 1920px の JPEG に縮小してから保存する) */
-export function ImageField({ pageId, value, onChange, hint }: { pageId: number; value: string | null; onChange: (url: string | null) => void; hint?: string }) {
-  const input = useRef<HTMLInputElement>(null);
+/** 写真を保存する(ブラウザで長辺 1920px の JPEG に縮小してから送る)。保存できた URL を返す(失敗は null で、error に理由) */
+export function useLpImageUpload(pageId: number) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-
-  async function upload(file: File) {
-    setBusy(true);
-    setError(null);
+  async function upload(file: File): Promise<string | null> {
     try {
       const blob = await resizeImage(file, 1920, 0.85);
       const fd = new FormData();
       fd.append("file", blob, "photo.jpg");
       const r = await uploadImage(pageId, fd);
-      if ("error" in r) setError(r.error);
-      else onChange(r.url);
+      if ("error" in r) {
+        setError(r.error);
+        return null;
+      }
+      return r.url;
     } catch {
       setError("写真を読み込めませんでした。別の写真でお試しください");
-    } finally {
-      setBusy(false);
-      if (input.current) input.current.value = "";
+      return null;
     }
   }
+  /** 選んだファイルを順に保存する */
+  async function uploadAll(files: File[], onEach: (url: string) => void) {
+    setBusy(true);
+    setError(null);
+    try {
+      for (const f of files) {
+        const url = await upload(f);
+        if (url) onEach(url);
+      }
+    } finally {
+      setBusy(false);
+    }
+  }
+  return { busy, error, uploadAll };
+}
+
+const IMAGE_ACCEPT = "image/jpeg,image/png,image/webp,image/heic,image/heif";
+
+/** 写真を選ぶ(1 枚) */
+export function ImageField({ pageId, value, onChange, hint, compact = false }: { pageId: number; value: string | null; onChange: (url: string | null) => void; hint?: string; compact?: boolean }) {
+  const input = useRef<HTMLInputElement>(null);
+  const { busy, error, uploadAll } = useLpImageUpload(pageId);
+  const upload = (file: File) =>
+    uploadAll([file], onChange).finally(() => {
+      if (input.current) input.current.value = "";
+    });
 
   return (
     <div className="space-y-2">
-      <p className="label mb-0">写真</p>
-      <div className="relative flex aspect-[16/10] items-center justify-center overflow-hidden rounded-lg border border-border bg-muted">
+      {!compact && <p className="label mb-0">写真</p>}
+      <div className={`relative flex items-center justify-center overflow-hidden rounded-lg border border-border bg-muted ${compact ? "size-20" : "aspect-[16/10]"}`}>
         {value ? (
           // eslint-disable-next-line @next/next/no-img-element -- アップロードした写真の確認
           <img src={value} alt="選んだ写真" className="size-full object-cover" />
         ) : (
           <span className="flex flex-col items-center gap-1.5 text-[12px] text-subtle">
             <ImageIcon className="size-5" />
-            写真はまだありません
+            {!compact && "写真はまだありません"}
           </span>
         )}
         {busy && <span className="absolute inset-0 flex items-center justify-center bg-background/70 text-[13px]">保存中…</span>}
@@ -150,7 +173,7 @@ export function ImageField({ pageId, value, onChange, hint }: { pageId: number; 
       <input
         ref={input}
         type="file"
-        accept="image/jpeg,image/png,image/webp,image/heic,image/heif"
+        accept={IMAGE_ACCEPT}
         className="hidden"
         aria-label="写真を選ぶ"
         onChange={(e) => {
@@ -159,6 +182,141 @@ export function ImageField({ pageId, value, onChange, hint }: { pageId: number; 
         }}
       />
       {hint && <p className="text-[12px] leading-relaxed text-soft">{hint}</p>}
+      {error && <p className="text-[12px] leading-relaxed text-danger">{error}</p>}
+    </div>
+  );
+}
+
+export type ListFieldDef = { key: string; label: string; multiline?: boolean; rows?: number; maxLength?: number; placeholder?: string };
+
+/**
+ * 一覧の編集(選ばれる理由・お客様の声・よくある質問など)。項目ごとに入力欄を並べ、追加・上下の移動・削除ができる。
+ * 文字の入力は onText(項目の番号, 項目名, 値)、並びの変更は onItems(新しい一覧)
+ */
+export function ListEditor<T extends Record<string, string>>({
+  items,
+  max,
+  itemLabel,
+  addLabel,
+  fields,
+  newItem,
+  onText,
+  onItems,
+}: {
+  items: T[];
+  max: number;
+  itemLabel: (i: number) => string;
+  addLabel: string;
+  fields: ListFieldDef[];
+  newItem: () => T;
+  onText: (i: number, key: string, v: string) => void;
+  onItems: (items: T[]) => void;
+}) {
+  const move = (i: number, d: number) => {
+    const j = i + d;
+    if (j < 0 || j >= items.length) return;
+    const next = [...items];
+    [next[i], next[j]] = [next[j], next[i]];
+    onItems(next);
+  };
+  return (
+    <div className="space-y-3">
+      {items.map((it, i) => (
+        <fieldset key={i} className="space-y-2.5 rounded-lg border border-border p-3">
+          <div className="flex items-center gap-1">
+            <legend className="flex-1 text-[12px] font-medium text-soft">{itemLabel(i)}</legend>
+            <button type="button" className="btn-icon-ghost" aria-label={`${itemLabel(i)}を上へ`} disabled={i === 0} onClick={() => move(i, -1)}>
+              <ChevronUp />
+            </button>
+            <button type="button" className="btn-icon-ghost" aria-label={`${itemLabel(i)}を下へ`} disabled={i === items.length - 1} onClick={() => move(i, 1)}>
+              <ChevronDown />
+            </button>
+            <button type="button" className="btn-icon-ghost text-danger hover:text-danger" aria-label={`${itemLabel(i)}を削除`} onClick={() => onItems(items.filter((_, j) => j !== i))}>
+              <TrashIcon />
+            </button>
+          </div>
+          {fields.map((f) => (
+            <TextField key={f.key} label={f.label} value={it[f.key] ?? ""} multiline={f.multiline} rows={f.rows} maxLength={f.maxLength} placeholder={f.placeholder} onChange={(v) => onText(i, f.key, v)} />
+          ))}
+        </fieldset>
+      ))}
+      <button type="button" className="btn-secondary w-full" disabled={items.length >= max} onClick={() => onItems([...items, newItem()])}>
+        <PlusIcon className="size-3" />
+        {items.length >= max ? `${max} 件までです` : addLabel}
+      </button>
+    </div>
+  );
+}
+
+/** ギャラリーの写真(複数をまとめて追加・説明・並べ替え・削除) */
+export function GalleryField({
+  pageId,
+  images,
+  max,
+  onCaption,
+  onImages,
+}: {
+  pageId: number;
+  images: { src: string; caption: string }[];
+  max: number;
+  onCaption: (i: number, v: string) => void;
+  onImages: (images: { src: string; caption: string }[]) => void;
+}) {
+  const input = useRef<HTMLInputElement>(null);
+  const { busy, error, uploadAll } = useLpImageUpload(pageId);
+  const move = (i: number, d: number) => {
+    const j = i + d;
+    if (j < 0 || j >= images.length) return;
+    const next = [...images];
+    [next[i], next[j]] = [next[j], next[i]];
+    onImages(next);
+  };
+  return (
+    <div className="space-y-3">
+      {images.map((im, i) => (
+        <div key={`${im.src}-${i}`} className="flex gap-3 rounded-lg border border-border p-2">
+          {/* eslint-disable-next-line @next/next/no-img-element -- アップロードした写真の確認 */}
+          <img src={im.src} alt="" className="size-20 shrink-0 rounded-md object-cover" />
+          <div className="min-w-0 flex-1 space-y-1.5">
+            <input className="field" aria-label={`写真 ${i + 1} の説明`} value={im.caption} maxLength={80} placeholder="説明（任意）" onChange={(e) => onCaption(i, e.target.value)} />
+            <div className="flex items-center gap-1">
+              <button type="button" className="btn-icon-ghost" aria-label={`写真 ${i + 1} を前へ`} disabled={i === 0} onClick={() => move(i, -1)}>
+                <ChevronUp />
+              </button>
+              <button type="button" className="btn-icon-ghost" aria-label={`写真 ${i + 1} を後ろへ`} disabled={i === images.length - 1} onClick={() => move(i, 1)}>
+                <ChevronDown />
+              </button>
+              <button type="button" className="btn-icon-ghost ml-auto text-danger hover:text-danger" aria-label={`写真 ${i + 1} を外す`} onClick={() => onImages(images.filter((_, j) => j !== i))}>
+                <TrashIcon />
+              </button>
+            </div>
+          </div>
+        </div>
+      ))}
+      <button type="button" className="btn-secondary w-full" disabled={busy || images.length >= max} onClick={() => input.current?.click()}>
+        <ImageIcon />
+        {busy ? "保存中…" : images.length >= max ? `${max} 枚までです` : "写真を追加（複数選べます）"}
+      </button>
+      <input
+        ref={input}
+        type="file"
+        multiple
+        accept={IMAGE_ACCEPT}
+        className="hidden"
+        aria-label="ギャラリーに写真を追加"
+        onChange={(e) => {
+          const files = Array.from(e.target.files ?? []).slice(0, Math.max(0, max - images.length));
+          // 保存できた順に足していく(途中で失敗しても、それまでの写真は残す)
+          let acc = images;
+          if (files.length)
+            void uploadAll(files, (url) => {
+              acc = [...acc, { src: url, caption: "" }];
+              onImages(acc);
+            }).finally(() => {
+              if (input.current) input.current.value = "";
+            });
+        }}
+      />
       {error && <p className="text-[12px] leading-relaxed text-danger">{error}</p>}
     </div>
   );

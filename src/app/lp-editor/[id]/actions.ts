@@ -3,8 +3,23 @@
 import { updateTag } from "next/cache";
 import { auditActor } from "@/lib/auth";
 import { audit } from "@/lib/data/audit";
-import { countLpAssets, getLpPage, hasRecentAudit, insertLpAsset, LP_CACHE_TAG, publishLpPage, saveLpDraftIfUnchanged } from "@/lib/data/lp";
+import {
+  countLpAssets,
+  getLpPage,
+  getLpVersion,
+  hasRecentAudit,
+  insertLpAsset,
+  insertLpVersion,
+  latestLpVersionAt,
+  listLpVersions,
+  LP_CACHE_TAG,
+  type LpVersionSummary,
+  pruneAutoVersions,
+  publishLpPage,
+  saveLpDraftIfUnchanged,
+} from "@/lib/data/lp";
 import { type LpDoc, lpImageProblem, normalizeLpDoc, sniffImageType } from "@/lib/domain/lp";
+import { checkpointLabel, shouldAutoCheckpoint } from "@/lib/domain/lp-history";
 import { requireLpEdit } from "@/lib/lp/auth";
 import { rememberAdminOrigin } from "@/lib/lp/origin";
 
@@ -20,10 +35,18 @@ export async function saveDraft(id: number, doc: LpDoc, base: string): Promise<S
   try {
     await requireLpEdit();
     const draft = normalizeLpDoc(doc);
+    const actor = await auditActor();
+    // 最後の履歴から 30 分以上たっていたら、書き換える前の下書きを自動の保存点に残す
+    const page = await getLpPage(id);
+    if (!page) return { error: "この LP は削除されています" };
+    if (page.updatedAt !== base) return { conflict: true };
+    if (shouldAutoCheckpoint(await latestLpVersionAt(id))) {
+      await insertLpVersion(id, page.draft, actor, "auto");
+      await pruneAutoVersions(id);
+    }
     const r = await saveLpDraftIfUnchanged(id, draft, base);
     if (r === "conflict") return { conflict: true };
     if (r === "missing") return { error: "この LP は削除されています" };
-    const actor = await auditActor();
     if (!(await hasRecentAudit("lp.edit", id, actor, new Date(Date.now() - EDIT_AUDIT_WINDOW_MS).toISOString()))) {
       const page = await getLpPage(id);
       await audit("lp.edit", { targetType: "lp", targetId: id, details: { title: page?.title, sections: draft.sections.length } });
@@ -69,6 +92,50 @@ export async function uploadImage(id: number, fd: FormData): Promise<UploadResul
     const url = await insertLpAsset(id, sniffImageType(bytes)!, bytes);
     await audit("lp.image", { targetType: "lp", targetId: id, details: { title: page.title, size: bytes.length } });
     return { ok: true, url };
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+// ---- 履歴(保存点と、以前の版に戻す) ----
+
+export async function listVersions(pageId: number): Promise<LpVersionSummary[]> {
+  await requireLpEdit();
+  return listLpVersions(pageId);
+}
+
+/**
+ * 保存点を作る。manual = 手で作る(名前を付けられる) / ai = AI の案を反映する前(画面が自動で作る)。
+ * doc = いまの編集中の内容(まだ保存していない変更も含めて残す)
+ */
+export async function createCheckpoint(pageId: number, doc: LpDoc, kind: "manual" | "ai", label?: string): Promise<{ ok: true } | { error: string }> {
+  try {
+    await requireLpEdit();
+    const page = await getLpPage(pageId);
+    if (!page) return { error: "この LP は削除されています" };
+    const name = checkpointLabel(label);
+    await insertLpVersion(pageId, normalizeLpDoc(doc), await auditActor(), kind, name);
+    if (kind === "manual") await audit("lp.checkpoint", { targetType: "lp", targetId: pageId, details: { title: page.title, label: name } });
+    return { ok: true };
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+/**
+ * 以前の版を読み出す(編集画面で下書きに戻す)。戻す前のいまの内容は「戻す前」の保存点に残す。
+ * 下書きを置き換えるだけで、公開中のページは変わらない(公開は別に行う)
+ */
+export async function restoreVersion(pageId: number, versionId: number, current: LpDoc): Promise<{ ok: true; doc: LpDoc } | { error: string }> {
+  try {
+    await requireLpEdit();
+    const [page, v] = await Promise.all([getLpPage(pageId), getLpVersion(pageId, versionId)]);
+    if (!page) return { error: "この LP は削除されています" };
+    if (!v) return { error: "その版は見つかりませんでした（古い自動の保存点は消えることがあります）" };
+    const actor = await auditActor();
+    await insertLpVersion(pageId, normalizeLpDoc(current), actor, "restore");
+    await audit("lp.restore", { targetType: "lp", targetId: pageId, details: { title: page.title, versionId, kind: v.kind, versionAt: v.createdAt } });
+    return { ok: true, doc: v.doc };
   } catch (e) {
     return fail(e);
   }

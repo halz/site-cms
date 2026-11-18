@@ -3,7 +3,7 @@
 import { useId, useState, useTransition } from "react";
 import { SparkleIcon } from "@/components/lp/editor-icons";
 import { type LpData, type LpSection, LP_SECTIONS, type LpTheme } from "@/lib/domain/lp";
-import { LP_AI_INSTRUCTION_MAX, LP_AI_QUICK_PROMPTS, LP_TEXT_PARTS } from "@/lib/domain/lp-ai";
+import { LP_AI_INSTRUCTION_MAX, LP_AI_QUICK_PROMPTS, textParts } from "@/lib/domain/lp-ai";
 import { aiSuggest } from "./ai-actions";
 import { type Device, SectionThumb } from "./thumb";
 
@@ -33,7 +33,7 @@ export function AiPanel({
   onApply: (next: LpSection) => void;
 }) {
   const id = useId();
-  const parts = LP_TEXT_PARTS[section.type];
+  const parts = textParts(section);
   const [part, setPart] = useState<string | null>(initialPart);
   const [instruction, setInstruction] = useState("");
   const [result, setResult] = useState<{ summary: string; section: LpSection }[] | null>(null);
@@ -64,7 +64,8 @@ export function AiPanel({
   return (
     <div className="space-y-4">
       <p className="text-[12px] leading-relaxed text-soft">
-        AI に「{LP_SECTIONS[section.type].label}」の案を 3 つ作ってもらい、選んで反映します。写真・リンク先・載せるメニューは変わりません。
+        AI に「{LP_SECTIONS[section.type].label}」の案を 3 つ作ってもらい、選んで反映します。写真・リンク先・載せるメニュー・期間は変わりません。一覧の項目は、増やしたり消したりせず言い回しだけを直します。
+        {section.type === "voices" && " お客様の声は、ご感想そのものは AI で書き換えません（見出しだけ）。"}
       </p>
 
       <div>

@@ -735,7 +735,7 @@ export const lpPages = sqliteTable(
   (t) => [uniqueIndex("lp_pages_slug_idx").on(t.slug)],
 );
 
-// 公開のたびの履歴(前の版に戻すため)
+// 公開した版と、編集中の保存点(前の版に戻すため)
 export const lpPageVersions = sqliteTable(
   "lp_page_versions",
   {
@@ -745,6 +745,9 @@ export const lpPageVersions = sqliteTable(
       .references(() => lpPages.id, { onDelete: "cascade" }),
     doc: text("doc", { mode: "json" }).$type<LpDoc>().notNull(),
     actor: text("actor").notNull(), // owner / staff
+    // publish = 公開した版 / auto = 編集中の自動の保存点 / manual = 手で作った保存点 / ai = AI の案を反映する前 / restore = 以前の版に戻す前
+    kind: text("kind").notNull().default("publish"),
+    label: text("label"), // 手で作った保存点の名前など(任意)
     createdAt: createdAt(),
   },
   (t) => [index("lp_page_versions_page_idx").on(t.pageId)],

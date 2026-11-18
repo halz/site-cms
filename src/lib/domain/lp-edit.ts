@@ -11,17 +11,31 @@ const mapSection = (doc: LpDoc, id: string, fn: (s: LpSection) => LpSection): Lp
 export function setSectionProp(doc: LpDoc, id: string, path: string, value: unknown): LpDoc {
   const keys = path.split(".");
   const set = (o: unknown, i: number): unknown => {
-    if (!o || typeof o !== "object" || Array.isArray(o)) return o;
-    const cur = o as Record<string, unknown>;
+    if (!o || typeof o !== "object") return o;
     const k = keys[i];
+    // 一覧の項目は番号でたどる(例: "items.1.title")
+    const isArr = Array.isArray(o);
+    if (isArr && !/^\d+$/.test(k)) return o;
+    const cur = o as Record<string, unknown>;
     if (!(k in cur)) return o;
+    const replace = (v: unknown) => {
+      if (isArr) {
+        const copy = [...(o as unknown[])];
+        copy[Number(k)] = v;
+        return copy;
+      }
+      return { ...cur, [k]: v };
+    };
     if (i === keys.length - 1) {
       const before = cur[k];
       // 文字は文字、真偽は真偽、配列は配列、写真(null か文字)だけ置き換えられる
-      const ok = typeof before === typeof value || (before === null && typeof value === "string") || (typeof before === "string" && value === null) || (Array.isArray(before) && Array.isArray(value));
-      return ok ? { ...cur, [k]: value } : o;
+      const ok =
+        (typeof before === typeof value && Array.isArray(before) === Array.isArray(value) && (before === null) === (value === null)) ||
+        (before === null && typeof value === "string") ||
+        (typeof before === "string" && value === null);
+      return ok ? replace(value) : o;
     }
-    return { ...cur, [k]: set(cur[k], i + 1) };
+    return replace(set(cur[k], i + 1));
   };
   return mapSection(doc, id, (s) => ({ ...s, props: set(s.props, 0) }) as LpSection);
 }

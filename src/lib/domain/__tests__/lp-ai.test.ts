@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { type LpSectionOf, starterDoc } from "../lp";
-import { applyProposal, currentFields, LP_TEXT_PARTS, lpAiPrompt, partField, proposalSchema } from "../lp-ai";
+import { LP_SECTION_TYPES, type LpSection, type LpSectionOf, newSection, starterDoc } from "../lp";
+import { applyProposal, currentFields, LP_TEXT_PARTS, lpAiPrompt, partField, proposalSchema, textParts } from "../lp-ai";
 
 const ids = () => {
   let n = 0;
@@ -50,7 +50,64 @@ describe("AI の案を当てはめる", () => {
   });
 });
 
+describe("一覧のあるセクション", () => {
+  const reasons = () => newSection("reasons", "r") as LpSectionOf<"reasons">;
+
+  it("項目の言い回しだけを変える。AI が増やした項目は使わない(数は今のまま)", () => {
+    const r = reasons();
+    const ans = { variant: "numbered", heading: "選ばれる 3 つの理由", lead: "", items: [{ title: "A", body: "a" }, { title: "B", body: "b" }, { title: "C", body: "c" }, { title: "D(増やした)", body: "d" }] };
+    const next = applyProposal(r, ans, null) as LpSectionOf<"reasons">;
+    expect(next.variant).toBe("numbered");
+    expect(next.props.items).toEqual([{ title: "A", body: "a" }, { title: "B", body: "b" }, { title: "C", body: "c" }]);
+  });
+
+  it("AI の項目が足りなければ、足りない項目は今のまま", () => {
+    const r = reasons();
+    const next = applyProposal(r, { items: [{ title: "A", body: "a" }] }, null) as LpSectionOf<"reasons">;
+    expect(next.props.items[0]).toEqual({ title: "A", body: "a" });
+    expect(next.props.items.slice(1)).toEqual(r.props.items.slice(1));
+  });
+
+  it("項目 1 か所だけを指定できる", () => {
+    const r = reasons();
+    expect(textParts(r).map((p) => p.path)).toContain("items.2.body");
+    expect(textParts(r).find((p) => p.path === "items.1.title")?.label).toBe("理由 2 の見出し");
+    const next = applyProposal(r, { heading: "変えない", items: [{ title: "X", body: "X" }, { title: "新しい見出し", body: "変えない" }] }, "items.1.title") as LpSectionOf<"reasons">;
+    expect(next.props.heading).toBe(r.props.heading);
+    expect(next.props.items[1]).toEqual({ title: "新しい見出し", body: r.props.items[1].body });
+    expect(next.props.items[0]).toEqual(r.props.items[0]);
+  });
+
+  it("ギャラリー: 説明だけを変え、写真の URL は変えない", () => {
+    const g = { ...newSection("gallery", "g"), props: { heading: "h", lead: "", images: [{ src: "/site-assets/a", caption: "" }] } } as LpSectionOf<"gallery">;
+    const next = applyProposal(g, { images: [{ caption: "春のボブ", src: "javascript:x" }] }, null) as LpSectionOf<"gallery">;
+    expect(next.props.images).toEqual([{ src: "/site-assets/a", caption: "春のボブ" }]);
+  });
+
+  it("お客様の声: ご感想は AI に見せず、変えない(見出しだけ)", () => {
+    const v = { ...newSection("voices", "v"), props: { heading: "お客様の声", note: "n", items: [{ text: "本物の声", name: "K 様", attribute: "" }] } } as LpSectionOf<"voices">;
+    expect(currentFields(v)).toEqual({ variant: "cards", heading: "お客様の声" });
+    expect(textParts(v).map((p) => p.path)).toEqual(["heading"]);
+    const next = applyProposal(v, { heading: "ご感想", items: [{ text: "作った声", name: "X", attribute: "" }] }, null) as LpSectionOf<"voices">;
+    expect(next.props.heading).toBe("ご感想");
+    expect(next.props.items).toEqual(v.props.items);
+  });
+
+  it("キャンペーン: 期間・写真・プロモーションの選択は変えない", () => {
+    const c = { ...newSection("campaign", "c"), props: { ...newSection("campaign", "c").props, period: "3月31日まで", image: "/site-assets/a", hiddenPromotionIds: [2] } } as LpSectionOf<"campaign">;
+    const next = applyProposal(c, { title: "春のカラー 20% オフ", period: "12月31日まで", showPromotions: false }, null) as LpSectionOf<"campaign">;
+    expect(next.props).toMatchObject({ title: "春のカラー 20% オフ", period: "3月31日まで", image: "/site-assets/a", hiddenPromotionIds: [2], showPromotions: true });
+  });
+});
+
 describe("AI に渡すもの", () => {
+  it("新しい種類も含め、どの種類にも答えの形がある", () => {
+    for (const t of LP_SECTION_TYPES) {
+      const s = newSection(t, "x") as LpSection;
+      expect(proposalSchema(t).safeParse({ proposals: [{ summary: "x", fields: currentFields(s) }] }).success).toBe(true);
+      for (const p of textParts(s)) expect(getAtPath(currentFields(s), partField(p.path))).toBeTypeOf("string");
+    }
+  });
   it("どの種類にも、パーツの一覧と答えの形がある", () => {
     for (const s of doc().sections) {
       expect(LP_TEXT_PARTS[s.type].length).toBeGreaterThan(0);
@@ -69,3 +126,7 @@ describe("AI に渡すもの", () => {
     expect(p).not.toContain("あ".repeat(301));
   });
 });
+
+function getAtPath(o: unknown, path: string): unknown {
+  return path.split(".").reduce<unknown>((x, k) => (x && typeof x === "object" ? (x as Record<string, unknown>)[k] : undefined), o);
+}
