@@ -93,6 +93,23 @@ describe("一覧のあるセクション", () => {
     expect(next.props.items).toEqual(v.props.items);
   });
 
+  it("Instagram: ボタンの文字は props にそのまま入る(button は作らない)。並べる数は AI では変えない", () => {
+    const ig = newSection("instagram", "i") as LpSectionOf<"instagram">;
+    expect(textParts(ig).map((p) => p.path)).toEqual(["heading", "lead", "buttonLabel"]);
+    const next = applyProposal(ig, { variant: "scroll", heading: "最新のスタイル", buttonLabel: "フォローする", showButton: false, count: 12 }, null) as LpSectionOf<"instagram">;
+    expect(next.props).toEqual({ heading: "最新のスタイル", lead: "", count: 6, showButton: false, buttonLabel: "フォローする" });
+    expect(next.variant).toBe("scroll");
+    expect("button" in next.props).toBe(false);
+    const part = applyProposal(ig, { heading: "X", buttonLabel: "見に行く" }, "buttonLabel") as LpSectionOf<"instagram">;
+    expect(part.props).toMatchObject({ heading: "Instagram", buttonLabel: "見に行く" });
+  });
+
+  it("アクセス: 地図の表示も AI が切り替えられる", () => {
+    const a = newSection("access", "a") as LpSectionOf<"access">;
+    expect(currentFields(a)).toMatchObject({ showMap: true });
+    expect((applyProposal(a, { showMap: false, variant: "map" }, null) as LpSectionOf<"access">).props.showMap).toBe(false);
+  });
+
   it("キャンペーン: 期間・写真・プロモーションの選択は変えない", () => {
     const c = { ...newSection("campaign", "c"), props: { ...newSection("campaign", "c").props, period: "3月31日まで", image: "/site-assets/a", hiddenPromotionIds: [2] } } as LpSectionOf<"campaign">;
     const next = applyProposal(c, { title: "春のカラー 20% オフ", period: "12月31日まで", showPromotions: false }, null) as LpSectionOf<"campaign">;

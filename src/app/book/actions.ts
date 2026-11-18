@@ -21,6 +21,7 @@ import { stepsOf } from "@/lib/domain/steps";
 import { isValidDate, jstDate, jstMinutes } from "@/lib/domain/time";
 import { clearMemberCookie, getMember } from "@/lib/member";
 import { getBookingSettings, getSettings } from "@/lib/settings";
+import { recordBookingSource } from "@/lib/social/booking-source";
 
 export type BookState = { error?: string; slotTaken?: boolean } | null;
 
@@ -129,6 +130,8 @@ export async function submitBooking(_: BookState, fd: FormData): Promise<BookSta
     { behavior: "immediate" },
   );
   if (!id) return { slotTaken: true, error: "申し訳ありません。この時間はちょうど埋まってしまいました。別の時間をお選びください" };
+  // Instagram・Google などの経路つきリンクから来た予約なら、経路を記録する(口コミ・集客の画面で数える)
+  await recordBookingSource(id, member.id);
   await audit("booking.request", {
     actor: `customer:${member.id}`,
     targetType: "reservation",

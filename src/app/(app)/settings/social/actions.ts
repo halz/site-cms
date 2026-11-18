@@ -1,0 +1,184 @@
+"use server";
+
+import { revalidatePath, updateTag } from "next/cache";
+import { redirect } from "next/navigation";
+import { audit } from "@/lib/data/audit";
+import { LP_CACHE_TAG } from "@/lib/data/lp";
+import { listStaff } from "@/lib/data/staff";
+import { isPlaceId, normalizeInstagramHandle, reviewUrlError } from "@/lib/domain/social";
+import { requireSocialManage } from "@/lib/social/access";
+import { placesApiKey } from "@/lib/social/config";
+import { chooseGoogleLocation, syncGoogleReviews } from "@/lib/social/google";
+import { applyGoogleBookingLink, applyGoogleHours } from "@/lib/social/google-sync";
+import { fetchJson, SocialApiError } from "@/lib/social/http";
+import { syncInstagram } from "@/lib/social/instagram";
+import { deleteConnection, getConnection, getSocialSettings, saveSocialSettings, type SocialProvider } from "@/lib/social/store";
+
+export type SocialFormState = { error?: string; ok?: string } | null;
+
+const message = (e: unknown, fallback: string) => (e instanceof SocialApiError || e instanceof Error ? e.message : fallback);
+
+function done(ok: string, lp = false): SocialFormState {
+  revalidatePath("/settings/social");
+  if (lp) updateTag(LP_CACHE_TAG); // 公開 LP に出る内容(地図・Instagram)が変わる
+  return { ok };
+}
+
+// ---- Google マップ(地図・口コミの URL) ----
+
+export async function saveMapSettings(_: SocialFormState, fd: FormData): Promise<SocialFormState> {
+  try {
+    await requireSocialManage();
+    const s = await getSocialSettings();
+    const placeId = String(fd.get("placeId") ?? "").trim();
+    const reviewUrl = String(fd.get("reviewUrl") ?? "").trim();
+    if (placeId && !isPlaceId(placeId)) return { error: "Place ID の形になっていません（英数字と - _ の 10 文字以上）" };
+    if (reviewUrl) {
+      const err = reviewUrlError(reviewUrl);
+      if (err) return { error: err };
+    }
+    const next = { ...s, placeId: placeId || null, reviewUrl: reviewUrl || null };
+    await saveSocialSettings(next);
+    await audit("social.settings", { targetType: "system", details: { placeId: next.placeId, reviewUrl: next.reviewUrl } });
+    return done("保存しました", true);
+  } catch (e) {
+    return { error: message(e, "保存できませんでした") };
+  }
+}
+
+export type PlaceCandidate = { id: string; name: string; address: string };
+
+/** Google マップでお店を探す(Places API の Text Search。結果は保存しない。選んだ Place ID だけを保存する) */
+export async function searchPlaces(query: string): Promise<{ places?: PlaceCandidate[]; error?: string }> {
+  try {
+    await requireSocialManage();
+    const key = placesApiKey();
+    if (!key) return { error: "お店の検索は提供側の設定（GOOGLE_PLACES_API_KEY）がまだのため使えません。Place ID を直接入れてください" };
+    const q = query.trim().slice(0, 200);
+    if (!q) return { error: "店名と住所を入れてください" };
+    const r = await fetchJson<{ places?: { id?: string; displayName?: { text?: string }; formattedAddress?: string }[] }>(
+      "https://places.googleapis.com/v1/places:searchText",
+      {
+        method: "POST",
+        headers: { "content-type": "application/json", "x-goog-api-key": key, "x-goog-fieldmask": "places.id,places.displayName,places.formattedAddress" },
+        body: JSON.stringify({ textQuery: q, languageCode: "ja", regionCode: "JP", pageSize: 5 }),
+      },
+      (status) => (status === 403 ? "お店の検索が許可されていません（提供側の API キーの設定）" : `Google がエラーを返しました（${status}）`),
+    );
+    const places = (r.places ?? [])
+      .filter((p) => isPlaceId(p.id))
+      .slice(0, 5)
+      .map((p) => ({ id: p.id!, name: p.displayName?.text ?? "", address: p.formattedAddress ?? "" }));
+    return places.length ? { places } : { error: "見つかりませんでした。店名と住所を変えてお試しください" };
+  } catch (e) {
+    return { error: message(e, "検索できませんでした") };
+  }
+}
+
+export async function choosePlace(placeId: string): Promise<SocialFormState> {
+  const fd = new FormData();
+  fd.set("placeId", placeId);
+  fd.set("reviewUrl", (await getSocialSettings()).reviewUrl ?? "");
+  return saveMapSettings(null, fd);
+}
+
+// ---- スタッフの Instagram ----
+
+export async function saveStaffInstagram(_: SocialFormState, fd: FormData): Promise<SocialFormState> {
+  try {
+    await requireSocialManage();
+    const s = await getSocialSettings();
+    const staff = await listStaff();
+    const map: Record<string, string> = {};
+    for (const st of staff) {
+      const raw = String(fd.get(`ig_${st.id}`) ?? "").trim();
+      if (!raw) continue;
+      const h = normalizeInstagramHandle(raw);
+      if (!h) return { error: `${st.name}さんの Instagram のアカウント名が正しくありません（英数字・ . ・ _ の 30 文字まで）` };
+      map[String(st.id)] = h;
+    }
+    await saveSocialSettings({ ...s, staffInstagram: map });
+    await audit("social.settings", { targetType: "system", details: { staffInstagram: map } });
+    return done("保存しました", true);
+  } catch (e) {
+    return { error: message(e, "保存できませんでした") };
+  }
+}
+
+// ---- 接続 ----
+
+export async function syncNow(provider: SocialProvider): Promise<SocialFormState> {
+  try {
+    await requireSocialManage();
+    const r = provider === "instagram" ? await syncInstagram({ force: true }) : await syncGoogleReviews({ force: true });
+    if (!r.ok) return { error: r.error };
+    await audit("social.sync", { targetType: "system", details: { provider, ...("added" in r ? { added: r.added } : {}), ...("count" in r && r.count != null ? { count: r.count } : {}) } });
+    return done("取り込みました", provider === "instagram");
+  } catch (e) {
+    return { error: message(e, "取り込めませんでした") };
+  }
+}
+
+/** 接続を解除する。画面の表示が「接続する前」に変わるので、結果は画面の上に出す(redirect) */
+export async function disconnect(provider: SocialProvider): Promise<SocialFormState> {
+  try {
+    await requireSocialManage();
+    const conn = await getConnection(provider);
+    if (!conn) return { ok: "接続されていません" };
+    await deleteConnection(provider);
+    await audit("social.disconnect", { targetType: "system", details: { provider, account: conn.accountName } });
+    done("接続を解除しました", true);
+  } catch (e) {
+    return { error: message(e, "解除できませんでした") };
+  }
+  redirect(`/settings/social?disconnected=${provider}`);
+}
+
+export async function chooseLocation(_: SocialFormState, fd: FormData): Promise<SocialFormState> {
+  try {
+    await requireSocialManage();
+    const c = await chooseGoogleLocation(String(fd.get("location") ?? ""));
+    await audit("social.location", { targetType: "system", details: { location: c.title, account: c.accountName } });
+    await syncGoogleReviews({ force: true });
+    return done(`「${c.title}」を選びました`, true);
+  } catch (e) {
+    return { error: message(e, "選べませんでした") };
+  }
+}
+
+// ---- Google への反映 ----
+
+export async function pushHoursToGoogle(): Promise<SocialFormState> {
+  try {
+    await requireSocialManage();
+    const r = await applyGoogleHours();
+    if (!r.changed) return done("Google の営業時間はすでに同じです");
+    await audit("social.google_hours", { targetType: "system", details: { regularChanged: r.regularChanged, specialAdd: r.specialAdd, specialRemove: r.specialRemove } });
+    return done("Google に反映しました（Google での反映には少し時間がかかることがあります）");
+  } catch (e) {
+    return { error: message(e, "Google に反映できませんでした") };
+  }
+}
+
+export async function setAutoSync(on: boolean): Promise<SocialFormState> {
+  try {
+    await requireSocialManage();
+    const s = await getSocialSettings();
+    await saveSocialSettings({ ...s, gbpAutoSync: on });
+    await audit("social.settings", { targetType: "system", details: { gbpAutoSync: on } });
+    return done(on ? "毎朝 Google に反映します" : "毎朝の反映を止めました");
+  } catch (e) {
+    return { error: message(e, "保存できませんでした") };
+  }
+}
+
+export async function pushBookingLink(): Promise<SocialFormState> {
+  try {
+    await requireSocialManage();
+    const r = await applyGoogleBookingLink();
+    if (r.result !== "unchanged") await audit("social.google_booking", { targetType: "system", details: { uri: r.uri, result: r.result } });
+    return done(r.result === "unchanged" ? "すでにこの予約ページが設定されています" : "Google の「予約」ボタンに予約ページを設定しました");
+  } catch (e) {
+    return { error: message(e, "設定できませんでした") };
+  }
+}

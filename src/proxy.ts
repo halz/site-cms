@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { isPublicLpPath, lpRewritePath, parseLpHosts } from "@/lib/domain/lp-host";
+import { BOOKING_SOURCE_COOKIE, BOOKING_SOURCE_DAYS, parseBookingSource } from "@/lib/domain/social";
 import { SESSION_COOKIE, verifySessionToken } from "@/lib/session";
 
 export async function proxy(request: NextRequest) {
@@ -8,6 +9,16 @@ export async function proxy(request: NextRequest) {
   // LP の独自ドメイン(環境変数 LP_HOST)では公開 LP だけを出す。管理画面・予約ページは出さない(それ以外のパスは LP の 404)
   const lpPath = lpRewritePath(request.headers.get("x-forwarded-host") ?? request.headers.get("host"), pathname, parseLpHosts(process.env.LP_HOST));
   if (lpPath) return NextResponse.rewrite(new URL(lpPath, request.url));
+
+  // 予約ページに経路つき(/book?from=instagram など)で来たら、どこから来たかを Cookie に覚える(予約したときに記録する)
+  if (pathname === "/book") {
+    const from = parseBookingSource(request.nextUrl.searchParams.get("from"));
+    if (from) {
+      const res = NextResponse.next();
+      res.cookies.set(BOOKING_SOURCE_COOKIE, from, { path: "/", maxAge: BOOKING_SOURCE_DAYS * 86400, httpOnly: true, sameSite: "lax", secure: request.nextUrl.protocol === "https:" });
+      return res;
+    }
+  }
 
   // cron は CRON_SECRET で個別に認証する。お客様向けの予約ページと LINE ログインは管理者ログイン不要
   if (

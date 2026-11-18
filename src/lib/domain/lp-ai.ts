@@ -38,6 +38,11 @@ export const LP_TEXT_PARTS: { [T in LpSectionType]: { path: string; label: strin
     { path: "heading", label: "見出し" },
     { path: "lead", label: "説明文" },
   ],
+  instagram: [
+    { path: "heading", label: "見出し" },
+    { path: "lead", label: "説明文" },
+    { path: "buttonLabel", label: "ボタンの文字" },
+  ],
   // お客様の声は、ご感想そのものを AI に書き換えさせない(見出しだけ)
   voices: [{ path: "heading", label: "見出し" }],
   faq: [{ path: "heading", label: "見出し" }],
@@ -88,9 +93,22 @@ const PROPOSAL_FIELDS: { [T in LpSectionType]: z.ZodObject } = {
   campaign: z.object({ variant: variant("campaign"), eyebrow: text("小見出し"), title: text("タイトル"), body: text("説明文"), buttonLabel: text("ボタンの文字"), buttonKind }),
   staff: z.object({ variant: variant("staff"), heading: text("見出し"), lead: text("説明文(空でもよい)") }),
   gallery: z.object({ variant: variant("gallery"), heading: text("見出し"), lead: text("説明文(空でもよい)"), images: items({ caption: text("写真の説明(空でもよい)") }, "写真の説明") }),
+  instagram: z.object({
+    variant: variant("instagram"),
+    heading: text("見出し"),
+    lead: text("説明文(空でもよい)"),
+    buttonLabel: text("フォローを促すボタンの文字"),
+    showButton: z.boolean().describe("Instagram のプロフィールへのボタンを出すか"),
+  }),
   voices: z.object({ variant: variant("voices"), heading: text("見出し") }),
   faq: z.object({ variant: variant("faq"), heading: text("見出し"), items: items({ q: text("質問"), a: text("答え") }, "質問と答え") }),
-  access: z.object({ variant: variant("access"), heading: text("見出し"), note: text("補足(空でもよい)"), showHours: z.boolean().describe("営業時間・定休日を表示するか") }),
+  access: z.object({
+    variant: variant("access"),
+    heading: text("見出し"),
+    note: text("補足(空でもよい)"),
+    showHours: z.boolean().describe("営業時間・定休日を表示するか"),
+    showMap: z.boolean().describe("Google マップの地図を表示するか"),
+  }),
   cta: z.object({ variant: variant("cta"), heading: text("見出し"), body: text("説明文"), buttonLabel: text("ボタンの文字"), buttonKind }),
 };
 
@@ -123,12 +141,14 @@ export function currentFields(s: LpSection): Record<string, unknown> {
       return { variant: s.variant, heading: s.props.heading, lead: s.props.lead };
     case "gallery":
       return { variant: s.variant, heading: s.props.heading, lead: s.props.lead, images: pickItems(s.props.images, ["caption"]) };
+    case "instagram":
+      return { variant: s.variant, heading: s.props.heading, lead: s.props.lead, buttonLabel: s.props.buttonLabel, showButton: s.props.showButton };
     case "voices":
       return { variant: s.variant, heading: s.props.heading };
     case "faq":
       return { variant: s.variant, heading: s.props.heading, items: pickItems(s.props.items, ["q", "a"]) };
     case "access":
-      return { variant: s.variant, heading: s.props.heading, note: s.props.note, showHours: s.props.showHours };
+      return { variant: s.variant, heading: s.props.heading, note: s.props.note, showHours: s.props.showHours, showMap: s.props.showMap };
     case "cta":
       return { variant: s.variant, heading: s.props.heading, body: s.props.body, buttonLabel: s.props.button.label, buttonKind: s.props.button.kind };
   }
@@ -175,8 +195,9 @@ export function applyProposal(section: LpSection, fields: Record<string, unknown
   const props: Record<string, unknown> = { ...p };
   for (const [k, v] of Object.entries(merged)) {
     if (k === "variant") continue;
-    if (k === "buttonLabel") props.button = { ...(props.button as object), label: v };
-    else if (k === "buttonKind") props.button = { ...(props.button as object), kind: kind(v) };
+    // button を持つセクション(メインビジュアルなど)のボタンの文字・行き先。Instagram の buttonLabel はそのまま props に入れる
+    if (k === "buttonLabel" && button) props.button = { ...(props.button as object), label: v };
+    else if (k === "buttonKind" && button) props.button = { ...(props.button as object), kind: kind(v) };
     // 一覧は、項目ごとに AI が変えてよい項目だけを重ねる(写真の URL などは今のまま)
     else if (Array.isArray(v)) props[k] = (p[k] as Record<string, unknown>[]).map((item, i) => ({ ...item, ...(v[i] as object) }));
     else props[k] = v;

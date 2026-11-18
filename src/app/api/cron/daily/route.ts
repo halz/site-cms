@@ -4,6 +4,7 @@ import { generateMessageTasks } from "@/lib/data/messages";
 import { refreshSmsStatuses, sendDueRemindersBySms } from "@/lib/data/sms";
 import { closeDay, getUnclosedDays } from "@/lib/data/reports";
 import { addDays, jstDate } from "@/lib/domain/time";
+import { runDailySocial } from "@/lib/social/daily";
 
 /**
  * 毎朝の定期処理(Vercel Cron から呼ばれる)
@@ -25,7 +26,9 @@ export async function GET(request: Request) {
   // (失敗しても日報の締めや連絡の作成には影響させない)
   const smsReminders = await sendDueRemindersBySms(today).catch((e) => (console.error("SMS のリマインド送信に失敗", e), { sent: 0, failed: 0 }));
   const smsUpdated = await refreshSmsStatuses().catch((e) => (console.error("SMS の結果確認に失敗", e), 0));
-  await audit("system.daily", { actor: "system", targetType: "system", details: { today, closedDays: toClose, createdMessageTasks: created, smsReminders, smsUpdated } });
+  // Instagram・Google 連携(LP 作成がオンのとき): 投稿・口コミの取り込み、トークンの延長、営業時間の反映
+  const social = await runDailySocial().catch((e) => (console.error("Instagram・Google の定期処理に失敗", e), { error: true }));
+  await audit("system.daily", { actor: "system", targetType: "system", details: { today, closedDays: toClose, createdMessageTasks: created, smsReminders, smsUpdated, social } });
 
-  return NextResponse.json({ today, closedDays: toClose, createdMessageTasks: created, smsReminders, smsUpdated });
+  return NextResponse.json({ today, closedDays: toClose, createdMessageTasks: created, smsReminders, smsUpdated, social });
 }

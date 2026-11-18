@@ -45,7 +45,8 @@ export type LpButton = { label: string; kind: "booking" | "tel" | "url"; url: st
 export type HeroProps = { eyebrow: string; title: string; lead: string; button: LpButton; image: string | null };
 export type ConceptProps = { heading: string; body: string; image: string | null };
 export type MenuProps = { heading: string; lead: string; hiddenMenuIds: number[]; showDuration: boolean; note: string };
-export type AccessProps = { heading: string; note: string; showHours: boolean };
+/** showMap = Google マップの地図と「経路を見る」を出す(Instagram・Google 連携。住所が設定されているとき) */
+export type AccessProps = { heading: string; note: string; showHours: boolean; showMap: boolean };
 export type CtaProps = { heading: string; body: string; button: LpButton };
 export type ReasonItem = { title: string; body: string };
 export type ReasonsProps = { heading: string; lead: string; items: ReasonItem[] };
@@ -69,6 +70,9 @@ export type CampaignProps = {
 };
 export type FaqItem = { q: string; a: string };
 export type FaqProps = { heading: string; items: FaqItem[] };
+/** 接続した Instagram の新しい投稿を並べる(Instagram・Google 連携)。count = 並べる数 */
+export type InstagramProps = { heading: string; lead: string; count: number; showButton: boolean; buttonLabel: string };
+export const INSTAGRAM_COUNTS = [3, 6, 9, 12] as const;
 
 export type LpSectionProps = {
   hero: HeroProps;
@@ -78,6 +82,7 @@ export type LpSectionProps = {
   campaign: CampaignProps;
   staff: StaffProps;
   gallery: GalleryProps;
+  instagram: InstagramProps;
   voices: VoicesProps;
   faq: FaqProps;
   access: AccessProps;
@@ -153,6 +158,14 @@ export const LP_SECTIONS: { [T in LpSectionType]: { label: string; description: 
       { id: "scroll", label: "横に流す" },
     ],
   },
+  instagram: {
+    label: "Instagram",
+    description: "接続した Instagram の新しい投稿を自動で並べる",
+    variants: [
+      { id: "grid", label: "グリッド" },
+      { id: "scroll", label: "横に流す" },
+    ],
+  },
   voices: {
     label: "お客様の声",
     description: "いただいたご感想を、ご本人の了承を得て載せる",
@@ -175,6 +188,7 @@ export const LP_SECTIONS: { [T in LpSectionType]: { label: string; description: 
     variants: [
       { id: "simple", label: "シンプル" },
       { id: "card", label: "カード" },
+      { id: "map", label: "地図を大きく" },
     ],
   },
   cta: {
@@ -212,8 +226,12 @@ export type LpDoc = { v: 1; meta: { title: string; description: string }; theme:
 export type LpData = {
   shop: { name: string; phone: string; address: string; openMin: number; closeMin: number; closedWeekdays: number[] };
   menus: { id: number; name: string; category: string; price: number; durationMin: number; description: string | null }[];
-  staff: { id: number; name: string; role: string | null }[];
+  staff: { id: number; name: string; role: string | null; instagram: string | null }[];
   booking: { enabled: boolean; url: string };
+  // Google マップ(地図の埋め込み URL・経路のリンク)。live = false は編集画面(地図の代わりに目印を出す)
+  map: { embedUrl: string | null; directionsUrl: string | null; live: boolean };
+  // 接続した Instagram の新しい投稿(未接続なら null)
+  instagram: { username: string; profileUrl: string; posts: { id: string; src: string; permalink: string; alt: string }[] } | null;
   // いま使える「プロモーション」(期間内・有効)。regularPrice = 通常価格の合計(対象メニューの最大)
   promotions: { id: number; name: string; setPrice: number; regularPrice: number; menuText: string; startDate: string | null; endDate: string | null }[];
 };
@@ -249,6 +267,7 @@ export function defaultProps<T extends LpSectionType>(type: T): LpSectionProps[T
     campaign: { eyebrow: "CAMPAIGN", title: "期間限定キャンペーン", body: "", period: "", button: { ...BOOKING_BUTTON }, image: null, showPromotions: true, hiddenPromotionIds: [] },
     staff: { heading: "スタッフ紹介", lead: "", members: [] },
     gallery: { heading: "スタイルギャラリー", lead: "", images: [] },
+    instagram: { heading: "Instagram", lead: "", count: 6, showButton: true, buttonLabel: "Instagram をフォロー" },
     // お客様の声は、実際のご感想だけを載せる(見本の声は入れない)
     voices: { heading: "お客様の声", note: "※ いただいたご感想を、ご本人の了承を得て掲載しています。", items: [] },
     faq: {
@@ -258,7 +277,7 @@ export function defaultProps<T extends LpSectionType>(type: T): LpSectionProps[T
         { q: "予約の変更やキャンセルはできますか？", a: "お電話、または Web 予約のマイページから承ります。" },
       ],
     },
-    access: { heading: "アクセス・営業時間", note: "", showHours: true },
+    access: { heading: "アクセス・営業時間", note: "", showHours: true, showMap: true },
     cta: { heading: "ご予約をお待ちしております", body: "Web から 24 時間いつでもご予約いただけます。", button: { ...BOOKING_BUTTON } },
   };
   return all[type];
@@ -323,7 +342,14 @@ function normalizeProps<T extends LpSectionType>(type: T, v: unknown): LpSection
       showDuration: bool(o.showDuration, d.showDuration),
       note: str(o.note, 400, d.note),
     }),
-    access: (d) => ({ heading: str(o.heading, 80, d.heading), note: str(o.note, 400, d.note), showHours: bool(o.showHours, d.showHours) }),
+    access: (d) => ({ heading: str(o.heading, 80, d.heading), note: str(o.note, 400, d.note), showHours: bool(o.showHours, d.showHours), showMap: bool(o.showMap, d.showMap) }),
+    instagram: (d) => ({
+      heading: str(o.heading, 80, d.heading),
+      lead: str(o.lead, 400, d.lead),
+      count: (INSTAGRAM_COUNTS as readonly number[]).includes(o.count as number) ? (o.count as number) : d.count,
+      showButton: bool(o.showButton, d.showButton),
+      buttonLabel: str(o.buttonLabel, 40, d.buttonLabel),
+    }),
     cta: (d) => ({ heading: str(o.heading, 120, d.heading), body: str(o.body, 400, d.body), button: normalizeButton(o.button, d.button) }),
     reasons: (d) => ({
       heading: str(o.heading, 80, d.heading),
@@ -476,7 +502,7 @@ export function sectionsWithHiddenButton(doc: LpDoc, data: Pick<LpData, "shop" |
 }
 
 /** スタッフ紹介に出すスタッフ(「設定 → スタッフ」の並び順。LP で非表示にした人は除く)と、LP で足した写真・紹介文 */
-export function staffForLp(props: StaffProps, staff: LpData["staff"]): { id: number; name: string; role: string | null; photo: string | null; bio: string }[] {
+export function staffForLp(props: StaffProps, staff: LpData["staff"]): { id: number; name: string; role: string | null; instagram: string | null; photo: string | null; bio: string }[] {
   return staff
     .map((st) => {
       const m = props.members.find((x) => x.staffId === st.id);

@@ -1,0 +1,188 @@
+import { describe, expect, it } from "vitest";
+import {
+  bookingLink,
+  closedDatesFromBlocks,
+  describeRegularHours,
+  directionsUrl,
+  isPlaceId,
+  lastMonths,
+  mapsEmbedUrl,
+  mergeSpecialHours,
+  monthlyMetrics,
+  normalizeInstagramHandle,
+  normalizeSocialSettings,
+  parseBookingSource,
+  regularHoursDiff,
+  reviewAiPrompt,
+  reviewUrlError,
+  reviewUrlFor,
+  sourceTable,
+  specialHoursDiff,
+  starNumber,
+  toGoogleRegularHours,
+  withBookingSource,
+} from "../social";
+
+const PLACE = "ChIJN1t_tDeuEmsRUsoyG83frY4";
+const shop = { openMin: 600, closeMin: 1140, closedWeekdays: [2] }; // 10:00〜19:00、火曜定休
+
+describe("設定", () => {
+  it("Instagram のアカウント名: @・URL を受け付け、使えない文字は null", () => {
+    expect(normalizeInstagramHandle("@Rota.Hair")).toBe("rota.hair");
+    expect(normalizeInstagramHandle("https://www.instagram.com/rota_hair/?hl=ja")).toBe("rota_hair");
+    expect(normalizeInstagramHandle("instagram.com/abc")).toBe("abc");
+    expect(normalizeInstagramHandle("bad name")).toBeNull();
+    expect(normalizeInstagramHandle(".dot")).toBeNull();
+    expect(normalizeInstagramHandle("a".repeat(31))).toBeNull();
+    expect(normalizeInstagramHandle(42)).toBeNull();
+  });
+
+  it("口コミの URL は https の Google のページだけ", () => {
+    expect(reviewUrlError("https://g.page/r/abc/review")).toBeNull();
+    expect(reviewUrlError("https://search.google.com/local/writereview?placeid=x")).toBeNull();
+    expect(reviewUrlError("https://maps.app.goo.gl/xyz")).toBeNull();
+    expect(reviewUrlError("http://g.page/r/abc")).toMatch(/https/);
+    expect(reviewUrlError("https://evil.example.com/google.com")).toMatch(/Google/);
+    expect(reviewUrlError("https://google.com.evil.example")).toMatch(/Google/);
+    expect(reviewUrlError("https://google.com.example.net/x")).toMatch(/Google/);
+    expect(reviewUrlError("https://www.google.co.jp/maps/place/x")).toBeNull();
+    expect(reviewUrlError("not a url")).toMatch(/URL/);
+  });
+
+  it("保存値の正規化: 壊れた値は捨てる", () => {
+    const s = normalizeSocialSettings({ placeId: "x", reviewUrl: "javascript:alert(1)", staffInstagram: { "1": "@ok_name", abc: "x", "2": "bad name" }, gbpAutoSync: "yes" });
+    expect(s).toEqual({ placeId: null, reviewUrl: null, staffInstagram: { "1": "ok_name" }, gbpAutoSync: false });
+    expect(normalizeSocialSettings({ placeId: PLACE, gbpAutoSync: true }).placeId).toBe(PLACE);
+    expect(isPlaceId("short")).toBe(false);
+  });
+});
+
+describe("Google マップ", () => {
+  it("口コミの URL: 手入力 > ビジネスプロフィール > Place ID", () => {
+    expect(reviewUrlFor({ placeId: PLACE, reviewUrl: "https://g.page/r/a/review" }, "https://g.page/r/b/review")).toBe("https://g.page/r/a/review");
+    expect(reviewUrlFor({ placeId: PLACE, reviewUrl: null }, "https://g.page/r/b/review")).toBe("https://g.page/r/b/review");
+    expect(reviewUrlFor({ placeId: PLACE, reviewUrl: null })).toBe(`https://search.google.com/local/writereview?placeid=${PLACE}`);
+    expect(reviewUrlFor({ placeId: null, reviewUrl: null })).toBeNull();
+  });
+
+  it("地図: キーと場所があるときだけ。Place ID があればそれを使う", () => {
+    expect(mapsEmbedUrl(null, { placeId: PLACE, name: "店", address: "東京" })).toBeNull();
+    expect(mapsEmbedUrl("KEY", { placeId: null, name: "店", address: "" })).toBeNull();
+    const u = new URL(mapsEmbedUrl("KEY", { placeId: PLACE, name: "店", address: "東京" })!);
+    expect(u.origin + u.pathname).toBe("https://www.google.com/maps/embed/v1/place");
+    expect(u.searchParams.get("q")).toBe(`place_id:${PLACE}`);
+    expect(u.searchParams.get("key")).toBe("KEY");
+    expect(new URL(mapsEmbedUrl("KEY", { placeId: null, name: "Rota", address: "渋谷区1-2" })!).searchParams.get("q")).toBe("Rota 渋谷区1-2");
+  });
+
+  it("経路のリンク(キー不要)", () => {
+    expect(directionsUrl({ placeId: null, name: "店", address: "" })).toBeNull();
+    const u = new URL(directionsUrl({ placeId: PLACE, name: "Rota", address: "渋谷区1-2" })!);
+    expect(u.searchParams.get("api")).toBe("1");
+    expect(u.searchParams.get("destination")).toBe("Rota 渋谷区1-2");
+    expect(u.searchParams.get("destination_place_id")).toBe(PLACE);
+  });
+});
+
+describe("予約の経路", () => {
+  it("決まった経路だけ受け付ける", () => {
+    expect(parseBookingSource("instagram")).toBe("instagram");
+    expect(parseBookingSource("evil")).toBeNull();
+    expect(parseBookingSource(null)).toBeNull();
+    expect(bookingLink("https://a.example/", "google")).toBe("https://a.example/book?from=google");
+  });
+
+  it("LP の予約ボタンに from=lp を付ける(すでにあれば変えない)", () => {
+    expect(withBookingSource("https://a.example/book", "lp")).toBe("https://a.example/book?from=lp");
+    expect(withBookingSource("/book?x=1", "lp")).toBe("/book?x=1&from=lp");
+    expect(withBookingSource("/book?from=google", "lp")).toBe("/book?from=google");
+    expect(withBookingSource("", "lp")).toBe("");
+  });
+
+  it("経路ごとの表: 0 件の経路も決まった順に、最後に経路なし", () => {
+    const t = sourceTable([
+      { source: "google", bookings: 2, visited: 1, sales: 8000 },
+      { source: null, bookings: 3, visited: 3, sales: 15000 },
+    ]);
+    expect(t.map((r) => r.source)).toEqual(["instagram", "google", "lp", "line", "qr", ""]);
+    expect(t[1]).toMatchObject({ bookings: 2, visited: 1, sales: 8000 });
+    expect(t[0]).toMatchObject({ bookings: 0, sales: 0 });
+    expect(t[5]).toMatchObject({ label: "リンクを使わない Web 予約", bookings: 3 });
+  });
+});
+
+describe("Google ビジネスプロフィール: 営業時間", () => {
+  it("営業時間 → regularHours(定休日は入れない)", () => {
+    const { periods } = toGoogleRegularHours(shop);
+    expect(periods).toHaveLength(6);
+    expect(periods.find((p) => p.openDay === "TUESDAY")).toBeUndefined();
+    expect(periods[0]).toEqual({ openDay: "SUNDAY", openTime: { hours: 10, minutes: 0 }, closeDay: "SUNDAY", closeTime: { hours: 19, minutes: 0 } });
+    expect(describeRegularHours(periods)[2]).toBe("休み");
+    expect(describeRegularHours(periods)[1]).toBe("10:00〜19:00");
+  });
+
+  it("Google との比べ: 同じなら changed なし、Google が未設定ならすべて changed", () => {
+    expect(regularHoursDiff(toGoogleRegularHours(shop).periods, shop).every((r) => !r.changed)).toBe(true);
+    // Google では月曜が 20 時まで(分の省略にも対応)
+    const g = toGoogleRegularHours(shop).periods.map((p) => (p.openDay === "MONDAY" ? { ...p, openTime: { hours: 10 }, closeTime: { hours: 20 } } : p));
+    const diff = regularHoursDiff(g, shop);
+    expect(diff.filter((r) => r.changed).map((r) => r.day)).toEqual(["月"]);
+    expect(diff[1]).toMatchObject({ google: "10:00〜20:00", ours: "10:00〜19:00" });
+    expect(regularHoursDiff(undefined, shop).every((r) => r.changed && r.google === "未設定")).toBe(true);
+  });
+
+  it("臨時休業: 終日ふさいだ日だけ(定休日・一部だけの枠は除く)", () => {
+    const blocks = [
+      { date: "2026-12-01", startMin: 600, endMin: 1140 }, // 火曜 = 定休日
+      { date: "2026-12-03", startMin: 0, endMin: 1440 },
+      { date: "2026-12-04", startMin: 600, endMin: 720 }, // 一部だけ
+      { date: "2026-12-03", startMin: 600, endMin: 1140 },
+    ];
+    expect(closedDatesFromBlocks(blocks, shop)).toEqual(["2026-12-03"]);
+  });
+
+  it("臨時休業の反映: 期間内は管理画面に合わせ、期間外の Google の設定は残す", () => {
+    const google = [
+      { startDate: { year: 2026, month: 11, day: 1 }, closed: true }, // 期間より前
+      { startDate: { year: 2026, month: 12, day: 5 }, closed: true }, // Google だけの休み → 外す
+      { startDate: { year: 2027, month: 6, day: 1 }, closed: true }, // 期間より後
+    ];
+    const merged = mergeSpecialHours(google, ["2026-12-03"], "2026-11-18", "2027-02-16");
+    expect(merged.map((p) => `${p.startDate.year}-${p.startDate.month}-${p.startDate.day}`)).toEqual(["2026-11-1", "2026-12-3", "2027-6-1"]);
+    expect(specialHoursDiff(google, ["2026-12-03"], "2026-11-18", "2027-02-16")).toEqual({ add: ["2026-12-03"], remove: ["2026-12-05"] });
+  });
+});
+
+describe("Google ビジネスプロフィール: 口コミ・実績", () => {
+  it("星の数", () => {
+    expect(starNumber("FIVE")).toBe(5);
+    expect(starNumber("ONE")).toBe(1);
+    expect(starNumber("STAR_RATING_UNSPECIFIED")).toBe(0);
+    expect(starNumber(undefined)).toBe(0);
+  });
+
+  it("直近の月(年をまたぐ)", () => {
+    expect(lastMonths("2026-02-10", 4)).toEqual(["2025-11", "2025-12", "2026-01", "2026-02"]);
+  });
+
+  it("日ごとの値を月ごとに合計し、表示の項目にまとめる", () => {
+    const series = [
+      { dailyMetric: "BUSINESS_IMPRESSIONS_MOBILE_MAPS", timeSeries: { datedValues: [{ date: { year: 2026, month: 10, day: 1 }, value: "10" }, { date: { year: 2026, month: 11, day: 2 }, value: "5" }] } },
+      { dailyMetric: "BUSINESS_IMPRESSIONS_DESKTOP_SEARCH", timeSeries: { datedValues: [{ date: { year: 2026, month: 11, day: 3 }, value: "7" }] } },
+      { dailyMetric: "CALL_CLICKS", timeSeries: { datedValues: [{ date: { year: 2026, month: 11, day: 3 } }] } }, // 値なし = 0
+      { dailyMetric: "UNKNOWN", timeSeries: { datedValues: [{ date: { year: 2026, month: 11, day: 3 }, value: "99" }] } },
+    ];
+    expect(monthlyMetrics(series, ["2026-10", "2026-11"])).toEqual([
+      { month: "2026-10", values: { views: 10, calls: 0, directions: 0, website: 0 } },
+      { month: "2026-11", values: { views: 12, calls: 0, directions: 0, website: 0 } },
+    ]);
+  });
+
+  it("AI への依頼文: 投稿者の名前は入れない・本文なしにも対応", () => {
+    const p = reviewAiPrompt({ shopName: "Rota Hair", stars: 4, comment: "", instruction: "" });
+    expect(p).toContain("★★★★☆");
+    expect(p).toContain("本文なし");
+    expect(p).not.toContain("返信の方針");
+    expect(reviewAiPrompt({ shopName: "Rota", stars: 2, comment: "待たされた", instruction: "短めに" })).toContain("# 返信の方針\n短めに");
+  });
+});

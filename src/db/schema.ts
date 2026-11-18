@@ -769,3 +769,69 @@ export const lpAssets = sqliteTable(
   },
   (t) => [index("lp_assets_page_idx").on(t.pageId)],
 );
+
+// ---- Instagram・Google 連携(LP 作成に含まれる機能) ----
+
+// 接続したアカウント(provider ごとに 1 つ)。アプリ(Meta・Google Cloud)は提供側の 1 つを全店で使い、
+// ここには各店がログインして許可したときのトークンだけを持つ(画面には出さない・監査ログにも残さない)
+export const socialConnections = sqliteTable("social_connections", {
+  provider: text("provider", { enum: ["instagram", "google"] }).primaryKey(),
+  accountId: text("account_id").notNull(), // Instagram のユーザー ID / Google の accounts/xxx
+  accountName: text("account_name").notNull(), // Instagram の @名前 / Google のアカウント名
+  locationName: text("location_name"), // Google: 選んだお店(locations/xxx)
+  locationTitle: text("location_title"), // Google: お店の名前
+  accessToken: text("access_token").notNull(),
+  refreshToken: text("refresh_token"), // Google: アクセストークンを取り直すためのトークン
+  tokenExpiresAt: text("token_expires_at"), // アクセストークンの期限(ISO)
+  meta: text("meta", { mode: "json" }).$type<Record<string, unknown>>(), // フォロワー数・口コミ用 URL など(表示用)
+  lastSyncAt: text("last_sync_at"), // 投稿・口コミを最後に取り込んだ日時
+  syncStartedAt: text("sync_started_at"), // 取り込み中の目印(同時に何度も取り込まないため)
+  lastError: text("last_error"), // 直近の失敗(画面に出す)
+  connectedAt: text("connected_at").notNull(),
+  updatedAt: text("updated_at").notNull(),
+});
+
+// Instagram の投稿の写真(Instagram の画像 URL は期限が切れるので、取り込んで /site-assets/ig/[id] で配信する)。
+// 切断しても消さない(ギャラリーに取り込んだ写真が消えないように)
+export const instagramMedia = sqliteTable(
+  "instagram_media",
+  {
+    id: text("id").primaryKey(), // Instagram のメディア ID
+    mediaType: text("media_type").notNull(), // IMAGE / VIDEO / CAROUSEL_ALBUM
+    caption: text("caption"),
+    permalink: text("permalink").notNull(),
+    postedAt: text("posted_at").notNull(),
+    contentType: text("content_type").notNull(),
+    data: blob("data", { mode: "buffer" }).notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [index("instagram_media_posted_idx").on(t.postedAt)],
+);
+
+// Google の口コミ(Business Profile API から取り込む。返信もここに写す)
+export const googleReviews = sqliteTable(
+  "google_reviews",
+  {
+    id: text("id").primaryKey(), // reviewId
+    name: text("name").notNull(), // accounts/x/locations/y/reviews/z(返信に使う)
+    stars: integer("stars").notNull(),
+    comment: text("comment"),
+    reviewerName: text("reviewer_name"),
+    createTime: text("create_time").notNull(),
+    updateTime: text("update_time").notNull(),
+    replyComment: text("reply_comment"),
+    replyUpdateTime: text("reply_update_time"),
+    seenAt: text("seen_at"), // 管理画面で見た日時(null = 新着)
+    fetchedAt: text("fetched_at").notNull(),
+  },
+  (t) => [index("google_reviews_update_idx").on(t.updateTime)],
+);
+
+// Web 予約がどこから来たか(/book?from=instagram などのリンクから来て予約したとき)
+export const reservationSources = sqliteTable("reservation_sources", {
+  reservationId: integer("reservation_id")
+    .primaryKey()
+    .references(() => reservations.id, { onDelete: "cascade" }),
+  source: text("source").notNull(),
+  createdAt: createdAt(),
+});

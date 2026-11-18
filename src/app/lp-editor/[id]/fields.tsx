@@ -321,3 +321,76 @@ export function GalleryField({
     </div>
   );
 }
+
+/**
+ * ギャラリーに Instagram の投稿を取り込む(Instagram・Google 連携)。
+ * 取り込んだ写真は /site-assets/ig/… のまま使う(Instagram を切断しても消えない)
+ */
+export function InstagramPicker({
+  posts,
+  current,
+  room,
+  onAdd,
+}: {
+  posts: { id: string; src: string; alt: string }[];
+  current: string[];
+  room: number;
+  onAdd: (items: { src: string; caption: string }[]) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const [picked, setPicked] = useState<string[]>([]);
+  const choices = posts.filter((p) => !current.includes(p.src));
+  if (!posts.length) return null;
+  const toggle = (src: string) => setPicked((x) => (x.includes(src) ? x.filter((s) => s !== src) : x.length < room ? [...x, src] : x));
+  if (!open)
+    return (
+      <button type="button" className="btn-secondary w-full" onClick={() => setOpen(true)} disabled={room <= 0}>
+        Instagram の投稿から選ぶ
+      </button>
+    );
+  return (
+    <div className="space-y-2 rounded-lg border border-border p-3">
+      <p className="text-[12px] text-soft">取り込む投稿を選んでください（あと {room} 枚まで）</p>
+      {choices.length === 0 ? (
+        <p className="text-[12px] text-subtle">取り込める投稿はすべて追加済みです。</p>
+      ) : (
+        <div className="grid grid-cols-4 gap-1.5">
+          {choices.map((p) => {
+            const on = picked.includes(p.src);
+            return (
+              <button
+                key={p.id}
+                type="button"
+                aria-pressed={on}
+                aria-label={p.alt || "Instagram の投稿"}
+                onClick={() => toggle(p.src)}
+                className={`relative aspect-square overflow-hidden rounded-md border-2 ${on ? "border-primary" : "border-transparent"}`}
+              >
+                {/* eslint-disable-next-line @next/next/no-img-element -- 取り込んだ Instagram の写真 */}
+                <img src={p.src} alt="" className="size-full object-cover" />
+                {on && <span className="absolute top-1 right-1 size-3 rounded-full bg-primary ring-2 ring-white" />}
+              </button>
+            );
+          })}
+        </div>
+      )}
+      <div className="flex gap-2">
+        <button
+          type="button"
+          className="btn-primary flex-1"
+          disabled={!picked.length}
+          onClick={() => {
+            onAdd(picked.map((src) => ({ src, caption: "" })));
+            setPicked([]);
+            setOpen(false);
+          }}
+        >
+          {picked.length ? `${picked.length} 枚を追加` : "追加"}
+        </button>
+        <button type="button" className="btn-secondary" onClick={() => (setPicked([]), setOpen(false))}>
+          閉じる
+        </button>
+      </div>
+    </div>
+  );
+}

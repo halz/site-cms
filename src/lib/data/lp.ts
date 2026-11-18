@@ -10,6 +10,8 @@ import { getPromotions, toRule } from "@/lib/data/promotions";
 import { isPromoAvailable } from "@/lib/domain/promotions";
 import { jstDate } from "@/lib/domain/time";
 import { listStaff } from "@/lib/data/staff";
+import { withBookingSource } from "@/lib/domain/social";
+import { loadSocialLpData } from "@/lib/social/lp-data";
 import { getLpSettings } from "@/lib/lp/settings";
 import { getBookingSettings, getSettings } from "@/lib/settings";
 
@@ -157,11 +159,11 @@ export async function getLpAsset(id: string) {
   return (await db.query.lpAssets.findFirst({ where: eq(lpAssets.id, id) })) ?? null;
 }
 
-/** 今月(日本時間)に LP の AI 編集を使った回数。監査ログの「lp.ai_edit」を数える */
+/** 今月(日本時間)に LP の AI 編集を使った回数。監査ログの「lp.ai_edit」と、口コミの返信の AI 下書き「social.review_ai」を数える */
 export async function countLpAiThisMonth(now = new Date()): Promise<number> {
   const jst = new Date(now.getTime() + 9 * 3600_000);
   const monthStartUtc = new Date(Date.UTC(jst.getUTCFullYear(), jst.getUTCMonth(), 1) - 9 * 3600_000).toISOString();
-  const [{ n }] = await db.select({ n: count() }).from(auditLogs).where(and(eq(auditLogs.action, "lp.ai_edit"), gte(auditLogs.createdAt, monthStartUtc)));
+  const [{ n }] = await db.select({ n: count() }).from(auditLogs).where(and(inArray(auditLogs.action, ["lp.ai_edit", "social.review_ai"]), gte(auditLogs.createdAt, monthStartUtc)));
   return n;
 }
 
@@ -178,12 +180,16 @@ export async function hasRecentAudit(action: string, targetId: number, actor: st
 export async function loadLpData(): Promise<LpData> {
   const [shop, booking, menus, staff, lp, promos] = await Promise.all([getSettings(), getBookingSettings(), getActiveMenus(), listStaff(), getLpSettings(), getPromotions()]);
   const today = jstDate();
+  const social = await loadSocialLpData({ name: shop.shopName, address: shop.shopAddress });
   return {
     shop: { name: shop.shopName, phone: shop.shopPhone, address: shop.shopAddress, openMin: shop.openMin, closeMin: shop.closeMin, closedWeekdays: shop.closedWeekdays },
     menus: menus.map((m) => ({ id: m.id, name: m.name, category: m.category, price: m.price, durationMin: m.durationMin, description: m.description })),
-    staff: staff.map((s) => ({ id: s.id, name: s.name, role: s.role })),
-    // 独自ドメインの LP からは管理画面のドメインの予約ページへ移る(LINE ログインの戻り先がそのドメインのため)
-    booking: { enabled: booking.enabled, url: `${lp.adminOrigin ?? ""}/book` },
+    staff: staff.map((s) => ({ id: s.id, name: s.name, role: s.role, instagram: social.staffInstagram[String(s.id)] ?? null })),
+    // 独自ドメインの LP からは管理画面のドメインの予約ページへ移る(LINE ログインの戻り先がそのドメインのため)。
+    // ?from=lp で「LP から来た予約」として数える(口コミ・集客の画面)
+    booking: { enabled: booking.enabled, url: withBookingSource(`${lp.adminOrigin ?? ""}/book`, "lp") },
+    map: social.map,
+    instagram: social.instagram,
     // いま使えるプロモーションだけ(停止中・期間外は出さない)
     promotions: promos
       .filter((p) => isPromoAvailable(toRule(p), today))

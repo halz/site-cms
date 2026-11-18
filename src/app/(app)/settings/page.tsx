@@ -3,7 +3,9 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { CalendarIcon, ChatIcon, ChevronRight, ClipboardIcon, ScanIcon, ScissorsIcon, TagIcon, UsersIcon } from "@/components/icons";
 import { PageHeader } from "@/components/page-header";
+import { LinkIcon } from "@/components/lp/editor-icons";
 import { getSettings } from "@/lib/settings";
+import { socialAccess } from "@/lib/social/access";
 import { SettingsForm } from "./settings-form";
 
 export const metadata: Metadata = { title: "設定" };
@@ -11,7 +13,7 @@ export const metadata: Metadata = { title: "設定" };
 export default async function SettingsPage() {
   // DB の最新状態を毎回表示する(ビルド時に静的生成させない)
   await connection();
-  const s = await getSettings();
+  const [s, lp] = await Promise.all([getSettings(), socialAccess()]);
   return (
     <div className="mx-auto max-w-3xl space-y-4">
       <PageHeader title="設定" />
@@ -65,6 +67,15 @@ export default async function SettingsPage() {
             <ChevronRight className="size-3 text-subtle" />
           </Link>
         </li>
+        {lp.view && (
+          <li>
+            <Link href="/settings/social" className="flex h-12 items-center gap-3 px-4 text-[14px] transition-colors hover:bg-hover">
+              <LinkIcon className="size-3.5 text-subtle" />
+              <span className="flex-1">Instagram・Google 連携（地図・口コミ・予約の経路）</span>
+              <ChevronRight className="size-3 text-subtle" />
+            </Link>
+          </li>
+        )}
       </ul>
       <SettingsForm settings={s} />
     </div>

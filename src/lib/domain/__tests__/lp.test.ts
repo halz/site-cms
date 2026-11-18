@@ -95,14 +95,14 @@ describe("LP の内容", () => {
 
   it("スタッフ紹介: 設定の並び順で、非表示の人は除き、LP の写真・紹介文を添える", () => {
     const staff = [
-      { id: 1, name: "佐藤", role: "店長" },
-      { id: 2, name: "鈴木", role: null },
-      { id: 3, name: "田中", role: "スタイリスト" },
+      { id: 1, name: "佐藤", role: "店長", instagram: null },
+      { id: 2, name: "鈴木", role: null, instagram: null },
+      { id: 3, name: "田中", role: "スタイリスト", instagram: "tanaka.hair" },
     ];
     const props = { heading: "", lead: "", members: [{ staffId: 3, hidden: false, photo: "/site-assets/a", bio: "よろしく" }, { staffId: 2, hidden: true, photo: null, bio: "" }] };
     expect(staffForLp(props, staff)).toEqual([
-      { id: 1, name: "佐藤", role: "店長", photo: null, bio: "" },
-      { id: 3, name: "田中", role: "スタイリスト", photo: "/site-assets/a", bio: "よろしく" },
+      { id: 1, name: "佐藤", role: "店長", instagram: null, photo: null, bio: "" },
+      { id: 3, name: "田中", role: "スタイリスト", instagram: "tanaka.hair", photo: "/site-assets/a", bio: "よろしく" },
     ]);
     expect(upsertMember(props, 1, { bio: "新しい" })).toEqual([...props.members, { staffId: 1, hidden: false, photo: null, bio: "新しい" }]);
     expect(upsertMember(props, 2, { hidden: false })[1]).toEqual({ staffId: 2, hidden: false, photo: null, bio: "" });
@@ -211,5 +211,21 @@ describe("LP 機能のオン・オフと転送先", () => {
     expect(offRedirectUrlError("example.com", [])).toMatch("http");
     expect(offRedirectUrlError("ftp://example.com", [])).toMatch("http");
     expect(offRedirectUrlError("https://LP.example.jp/x", ["lp.example.jp"])).toMatch("自身");
+  });
+});
+
+describe("Instagram・Google 連携のセクション", () => {
+  it("Instagram: 並べる数は決まった数だけ。アクセスの地図は既定で出す(古い保存値にも)", () => {
+    const d = normalizeLpDoc({
+      sections: [
+        { id: "a", type: "instagram", variant: "scroll", props: { heading: "IG", count: 7, showButton: "yes", buttonLabel: "x".repeat(60) } },
+        { id: "b", type: "access", variant: "map", props: { heading: "アクセス" } },
+        { id: "c", type: "instagram", variant: "nope", props: { count: 12 } },
+      ],
+    });
+    expect(d.sections[0]).toMatchObject({ type: "instagram", variant: "scroll", props: { heading: "IG", count: 6, showButton: true } });
+    expect((d.sections[0].props as { buttonLabel: string }).buttonLabel).toHaveLength(40);
+    expect(d.sections[1]).toMatchObject({ variant: "map", props: { showMap: true, showHours: true } });
+    expect(d.sections[2]).toMatchObject({ variant: "grid", props: { count: 12 } });
   });
 });

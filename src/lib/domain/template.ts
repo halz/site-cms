@@ -21,4 +21,5 @@ export const TEMPLATE_VARIABLES: Record<string, string> = {
   origDate: "提案前のご希望日（Web 予約の日時提案）",
   origTime: "提案前のご希望時刻（Web 予約の日時提案）",
   url: "お客様のマイページ URL（Web 予約の日時提案）",
+  reviewUrl: "Google の口コミを書くページの URL（設定 → Instagram・Google。LP 作成がオンのとき）",
 };

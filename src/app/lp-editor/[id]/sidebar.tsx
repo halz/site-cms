@@ -4,6 +4,7 @@ import Link from "next/link";
 import { ChevronDown, ChevronLeft, ChevronUp, PlusIcon, TrashIcon } from "@/components/icons";
 import { CopyIcon, EyeIcon, EyeOffIcon } from "@/components/lp/editor-icons";
 import {
+  INSTAGRAM_COUNTS,
   LP_FONTS,
   LP_LIST_MAX,
   LP_MAX_SECTIONS,
@@ -26,7 +27,7 @@ import { minToHm } from "@/lib/domain/time";
 import { MENU_CATEGORIES, MENU_CATEGORY_LABELS } from "@/lib/labels";
 import { type AiInfo, AiPanel } from "./ai-panel";
 import { HistoryPanel } from "./history-panel";
-import { ButtonField, GalleryField, ImageField, ListEditor, TextField, Toggle } from "./fields";
+import { ButtonField, GalleryField, ImageField, InstagramPicker, ListEditor, TextField, Toggle } from "./fields";
 import { type Device, SectionThumb } from "./thumb";
 
 export type EditorOps = {
@@ -388,6 +389,18 @@ function ContentFields({ section, data, ops, pageId }: { section: LpSection; dat
           <TextField label="見出し" value={p.heading} maxLength={80} onChange={(v) => set("heading", v)} />
           <TextField label="補足（任意）" value={p.note} multiline rows={3} maxLength={400} onChange={(v) => set("note", v)} placeholder="例: 駅から徒歩 3 分。駐車場はありません。" />
           <Toggle label="営業時間・定休日を表示する" checked={p.showHours} onChange={(v) => set("showHours", v, false)} />
+          <Toggle
+            label="Google マップの地図を表示する"
+            checked={p.showMap}
+            onChange={(v) => set("showMap", v, false)}
+            hint={
+              !data.map.embedUrl && !data.map.directionsUrl
+                ? "住所を設定すると、地図と「経路を見る」が出ます。"
+                : !data.map.embedUrl
+                  ? "地図の埋め込みは提供側の設定がまだのため、「経路を見る」のリンクだけが出ます。"
+                  : "編集画面では地図の代わりに目印を出します。プレビュー・公開ページで本物の地図が出ます。"
+            }
+          />
           <div className="space-y-1.5 rounded-lg border border-border p-3 text-[12px]">
             {rows.map(([k, v]) => (
               <p key={k} className="flex gap-3">
@@ -399,7 +412,11 @@ function ContentFields({ section, data, ops, pageId }: { section: LpSection; dat
               <Link href="/settings" target="_blank" className="text-foreground underline">
                 設定 → 店舗・営業時間
               </Link>{" "}
-              の内容がそのまま出ます。
+              の内容がそのまま出ます。地図の場所は{" "}
+              <Link href="/settings/social" target="_blank" className="text-foreground underline">
+                設定 → Instagram・Google
+              </Link>{" "}
+              で選べます。
             </p>
           </div>
         </div>
@@ -460,6 +477,7 @@ function ContentFields({ section, data, ops, pageId }: { section: LpSection; dat
                 </div>
                 {!m?.hidden && (
                   <>
+                    {st.instagram && <p className="text-[12px] text-soft">Instagram: @{st.instagram}</p>}
                     <ImageField compact pageId={pageId} value={m?.photo ?? null} onChange={(url) => patch(st.id, { photo: url })} />
                     <TextField label="紹介文（任意）" value={m?.bio ?? ""} multiline rows={3} maxLength={400} onChange={(v) => patch(st.id, { bio: v }, true)} />
                   </>
@@ -472,7 +490,11 @@ function ContentFields({ section, data, ops, pageId }: { section: LpSection; dat
             <Link href="/settings/staff" target="_blank" className="text-foreground underline">
               設定 → スタッフ
             </Link>{" "}
-            の内容がそのまま出ます。
+            の内容がそのまま出ます。スタッフの Instagram は{" "}
+            <Link href="/settings/social" target="_blank" className="text-foreground underline">
+              設定 → Instagram・Google
+            </Link>{" "}
+            で入れられます。
           </p>
         </div>
       );
@@ -484,6 +506,46 @@ function ContentFields({ section, data, ops, pageId }: { section: LpSection; dat
           <TextField label="見出し" value={p.heading} maxLength={80} onChange={(v) => set("heading", v)} />
           <TextField label="説明文（任意）" value={p.lead} multiline rows={2} maxLength={400} onChange={(v) => set("lead", v)} />
           <GalleryField pageId={pageId} images={p.images} max={LP_LIST_MAX.gallery} onCaption={(i, v) => set(`images.${i}.caption`, v)} onImages={(images) => set("images", images, false)} />
+          <InstagramPicker
+            posts={data.instagram?.posts ?? []}
+            current={p.images.map((im) => im.src)}
+            room={LP_LIST_MAX.gallery - p.images.length}
+            onAdd={(items) => set("images", [...p.images, ...items], false)}
+          />
+        </div>
+      );
+    }
+    case "instagram": {
+      const p = section.props;
+      const ig = data.instagram;
+      return (
+        <div className="space-y-4">
+          <div className={`rounded-lg border p-3 text-[12px] leading-relaxed ${ig ? "border-border text-soft" : "border-[var(--tag-orange-border)] bg-[var(--tag-orange-bg)] text-[var(--tag-orange-text)]"}`}>
+            {ig ? (
+              <>
+                @{ig.username} の新しい投稿を {Math.min(p.count, ig.posts.length)} 件表示しています。新しく投稿すると、1 時間ほどで自動で入れ替わります。
+              </>
+            ) : (
+              <>Instagram がまだ接続されていません。接続するまで、公開ページにはこのセクションは出ません。</>
+            )}{" "}
+            <Link href="/settings/social" target="_blank" className="text-foreground underline">
+              設定 → Instagram・Google
+            </Link>
+          </div>
+          <TextField label="見出し" value={p.heading} maxLength={80} onChange={(v) => set("heading", v)} />
+          <TextField label="説明文（任意）" value={p.lead} multiline rows={2} maxLength={400} onChange={(v) => set("lead", v)} />
+          <fieldset className="space-y-1.5">
+            <legend className="mb-1 text-[12px] text-soft">並べる数</legend>
+            <div className="flex gap-1.5">
+              {INSTAGRAM_COUNTS.map((n) => (
+                <button key={n} type="button" aria-pressed={p.count === n} onClick={() => set("count", n, false)} className={`h-9 flex-1 rounded-lg border text-[13px] ${p.count === n ? "border-primary bg-primary/10 font-medium" : "border-border"}`}>
+                  {n} 件
+                </button>
+              ))}
+            </div>
+          </fieldset>
+          <Toggle label="Instagram へのボタンを出す" checked={p.showButton} onChange={(v) => set("showButton", v, false)} />
+          {p.showButton && <TextField label="ボタンの文字" value={p.buttonLabel} maxLength={40} onChange={(v) => set("buttonLabel", v)} />}
         </div>
       );
     }

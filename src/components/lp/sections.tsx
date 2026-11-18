@@ -3,6 +3,7 @@
 import type { ReactNode } from "react";
 import { type LpButton, type LpData, type LpSection, type LpSectionOf, resolveButton, staffForLp } from "@/lib/domain/lp";
 import { yen } from "@/lib/domain/report";
+import { instagramProfileUrl } from "@/lib/domain/social";
 import { minToHm } from "@/lib/domain/time";
 import { MENU_CATEGORIES, MENU_CATEGORY_LABELS } from "@/lib/labels";
 
@@ -256,9 +257,45 @@ function shopRows(data: LpData, showHours: boolean): { label: string; value: Rea
   ];
 }
 
+/**
+ * Google マップの地図。編集画面(live = false)では、地図を読み込まず目印だけを出す
+ * (縮小表示がいくつも並ぶため・クリックでセクションを選べるようにするため)
+ */
+function MapFrame({ data, className }: { data: LpData; className: string }) {
+  const { embedUrl, live } = data.map;
+  if (!embedUrl) return null;
+  if (!live)
+    return (
+      <div className={`${className} flex flex-col items-center justify-center gap-2 bg-(--lp-surface) text-(--lp-muted)`}>
+        <svg viewBox="0 0 24 24" className="size-8" fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+          <path d="M12 21s-6.5-6.2-6.5-11.2a6.5 6.5 0 1 1 13 0C18.5 14.8 12 21 12 21z" />
+          <circle cx="12" cy="9.8" r="2.3" />
+        </svg>
+        <span className="text-[12px]">Google マップ（公開ページで表示）</span>
+      </div>
+    );
+  return <iframe src={embedUrl} title={`${data.shop.name}の地図`} loading="lazy" referrerPolicy="no-referrer-when-downgrade" allowFullScreen className={`${className} border-0 bg-(--lp-surface)`} />;
+}
+
+function Directions({ data }: { data: LpData }) {
+  if (!data.map.directionsUrl) return null;
+  return (
+    <a
+      href={data.map.directionsUrl}
+      target="_blank"
+      rel="noopener noreferrer"
+      className="inline-flex items-center gap-1.5 self-start text-[14px] font-semibold text-(--lp-accent) underline decoration-(--lp-line) underline-offset-4"
+    >
+      Google マップで経路を見る
+      <span aria-hidden>→</span>
+    </a>
+  );
+}
+
 function Access({ section: s, data, text }: SectionProps<"access">) {
   const p = s.props;
   const rows = shopRows(data, p.showHours);
+  const showMap = p.showMap && Boolean(data.map.embedUrl || data.map.directionsUrl);
   const list = (
     <dl className="w-full">
       {rows.map((r) => (
@@ -279,6 +316,27 @@ function Access({ section: s, data, text }: SectionProps<"access">) {
             {heading}
             <p className="text-[17px] leading-none font-semibold tracking-[0.08em]">{data.shop.name}</p>
             <div className="w-full text-left">{list}</div>
+            {showMap && <MapFrame data={data} className="aspect-[4/3] w-full overflow-hidden rounded-2xl @3xl:aspect-[16/9]" />}
+            {showMap && <Directions data={data} />}
+            {note}
+          </div>
+        </div>
+      </section>
+    );
+  }
+  if (s.variant === "map") {
+    // 地図を横いっぱいに大きく出し、その下に店の情報
+    return (
+      <section className={sectionPad}>
+        <div className={`${wrap} flex flex-col gap-8`}>
+          <div className="flex flex-col items-center gap-3 text-center">
+            {heading}
+            <p className="text-[15px] text-(--lp-muted)">{data.shop.name}</p>
+          </div>
+          {showMap && <MapFrame data={data} className="aspect-[4/3] w-full overflow-hidden rounded-2xl @3xl:aspect-[21/9]" />}
+          <div className="mx-auto flex w-full max-w-3xl flex-col gap-5">
+            {list}
+            {showMap && <Directions data={data} />}
             {note}
           </div>
         </div>
@@ -294,6 +352,8 @@ function Access({ section: s, data, text }: SectionProps<"access">) {
         </div>
         <div className="flex flex-col gap-5">
           {list}
+          {showMap && <MapFrame data={data} className="aspect-[4/3] w-full overflow-hidden rounded-2xl" />}
+          {showMap && <Directions data={data} />}
           {note}
         </div>
       </div>
@@ -480,11 +540,80 @@ function Staff({ section: s, data, text, editing }: SectionProps<"staff">) {
               <div className={cards ? "flex flex-col gap-1.5 p-5" : "flex flex-col gap-1"}>
                 <p className="text-[17px] leading-snug font-semibold">{m.name}</p>
                 {m.role && <p className="text-[12px] tracking-[0.12em] text-(--lp-muted)">{m.role}</p>}
+                {m.instagram && (
+                  <a
+                    href={instagramProfileUrl(m.instagram)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-[12px] text-(--lp-accent) underline decoration-(--lp-line) underline-offset-4"
+                    aria-label={`${m.name}の Instagram（@${m.instagram}）`}
+                  >
+                    @{m.instagram}
+                  </a>
+                )}
                 {m.bio && <p className={`mt-1 text-[13px] leading-[1.8] whitespace-pre-line text-(--lp-muted) ${cards ? "" : "max-w-[18em]"}`}>{m.bio}</p>}
               </div>
             </li>
           ))}
         </ul>
+      </div>
+    </section>
+  );
+}
+
+// ---- Instagram(接続した Instagram の新しい投稿。Instagram・Google 連携) ----
+
+function Instagram({ section: s, data, text, editing }: SectionProps<"instagram">) {
+  const p = s.props;
+  const ig = data.instagram;
+  const posts = (ig?.posts ?? []).slice(0, p.count);
+  if (!posts.length && !editing) return null;
+  const scroll = s.variant === "scroll";
+  const tile = (post: (typeof posts)[number]) => (
+    <a href={post.permalink} target="_blank" rel="noopener noreferrer" className="block aspect-square overflow-hidden rounded-xl bg-(--lp-surface)" aria-label={post.alt ? `Instagram の投稿: ${post.alt}` : "Instagram の投稿"}>
+      {/* eslint-disable-next-line @next/next/no-img-element -- 取り込んだ写真をそのまま出す */}
+      <img src={post.src} alt={post.alt} loading="lazy" className="size-full object-cover transition-transform duration-300 hover:scale-[1.03]" />
+    </a>
+  );
+  return (
+    <section className={sectionPad}>
+      <div className={`${scroll ? "" : wrap} flex flex-col gap-8`}>
+        <div className={`flex flex-col items-center gap-3 text-center ${scroll ? wrap : ""}`}>
+          {text({ sectionId: s.id, path: "heading", value: p.heading, as: "h2", className: h2 })}
+          {ig && <p className="text-[14px] text-(--lp-muted)">@{ig.username}</p>}
+          {text({ sectionId: s.id, path: "lead", value: p.lead, as: "p", className: "max-w-2xl text-[15px] text-(--lp-muted)" })}
+        </div>
+        {!posts.length && (
+          <EmptyHint>{ig ? "Instagram の投稿を取り込むと、ここに並びます（設定 → Instagram・Google で「今すぐ取り込む」）" : "設定 → Instagram・Google で Instagram を接続すると、新しい投稿が自動で並びます"}</EmptyHint>
+        )}
+        {posts.length > 0 &&
+          (scroll ? (
+            <ul className="flex snap-x snap-mandatory gap-3 overflow-x-auto px-6 pb-2 @3xl:px-10">
+              {posts.map((post) => (
+                <li key={post.id} className="w-[60%] shrink-0 snap-start @3xl:w-[280px]">
+                  {tile(post)}
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <ul className="grid grid-cols-3 gap-1.5 @3xl:gap-3">
+              {posts.map((post) => (
+                <li key={post.id}>{tile(post)}</li>
+              ))}
+            </ul>
+          ))}
+        {ig && p.showButton && (editing || p.buttonLabel.trim()) && (
+          <div className={`flex justify-center ${scroll ? wrap : ""}`}>
+            <a
+              href={ig.profileUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex min-h-12 items-center justify-center rounded-full border border-(--lp-accent) px-8 py-3 text-[15px] leading-tight font-semibold tracking-[0.06em] text-(--lp-accent) transition-opacity hover:opacity-85"
+            >
+              {text({ sectionId: s.id, path: "buttonLabel", value: p.buttonLabel, as: "span" })}
+            </a>
+          </div>
+        )}
       </div>
     </section>
   );
@@ -734,6 +863,8 @@ export function LpSectionView({ section, data, text, editing = false }: { sectio
       return <Campaign section={section} data={data} text={text} editing={editing} />;
     case "faq":
       return <Faq section={section} data={data} text={text} editing={editing} />;
+    case "instagram":
+      return <Instagram section={section} data={data} text={text} editing={editing} />;
   }
 }
 

@@ -141,6 +141,13 @@
       "when": 1794995399488,
       "tag": "0019_lp_versions_kind",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "6",
+      "when": 1795003153568,
+      "tag": "0020_social_integrations",
+      "breakpoints": true
     }
   ]
 }

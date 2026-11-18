@@ -25,7 +25,8 @@ export default async function LpEditorPage({ params }: PageProps<"/lp-editor/[id
   return (
     <LpEditor
       page={{ id: page.id, title: page.title, updatedAt: page.updatedAt, draft: page.draft, published: page.published }}
-      data={data}
+      // 編集画面では地図を読み込まず目印を出す(縮小表示がいくつも並ぶため)
+      data={{ ...data, map: { ...data.map, live: false } }}
       canPublish={access.publish}
       ai={aiOn ? { remaining: lpAiRemaining(ai, used), provider: AI_PROVIDER_LABELS[ai.features.lp.provider], model: ai.features.lp.model } : null}
       publicUrl={lpPublicUrl(page, urlOpts)}

@@ -1,8 +1,10 @@
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
+import { after } from "next/server";
 import { LpView } from "@/components/lp/lp-view";
 import { getPublicLp } from "@/lib/data/lp";
 import { LP_PALETTES, lpMeta } from "@/lib/domain/lp";
+import { syncInstagram } from "@/lib/social/instagram";
 
 // 公開 LP。独自ドメインでは proxy が / と /<URL 名> をここへ振り向ける。管理画面のドメインでは /site/… で開ける。
 //   /site          → 「ホーム」に指定した LP
@@ -37,6 +39,8 @@ export default async function LpPublicPage({ params }: Props) {
     notFound();
   }
   if (lp.kind !== "ok") notFound();
+  // Instagram のセクションがあれば、1 時間以上たった投稿を表示のあとで取り込み直す(お客様の表示は待たせない)
+  if (lp.data.instagram && lp.doc.sections.some((s) => s.type === "instagram" && !s.hidden)) after(() => syncInstagram({ staleMinutes: 60 }));
   return (
     <>
       {/* 管理画面の配色(端末がダークモードだと暗い地色)が LP の外側に出ないよう、ページの地色を LP の配色に合わせる */}
