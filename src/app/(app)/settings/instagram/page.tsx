@@ -118,8 +118,29 @@ export default async function InstagramSettingsPage({ searchParams }: PageProps<
         status={ig ? <Tag tone="green">接続中</Tag> : app ? <Tag>未接続</Tag> : <Tag tone="orange">提供側の設定がまだ</Tag>}
       >
         {god && (
+          // Meta のアプリ作成では、用途の一覧に Threads しか出てこないことがある(Threads は別の API で、この連携には使わない)
+          <details className="rounded-lg border border-border p-3 text-[12px] leading-relaxed">
+            <summary className="cursor-pointer font-medium">Meta のアプリの作り方（用途に「Threads」しか出てこないとき）</summary>
+            <ol className="mt-2 list-decimal space-y-1 pl-5 text-soft">
+              <li>
+                <a href="https://developers.facebook.com/apps" target="_blank" rel="noopener noreferrer" className="underline">
+                  Meta for Developers のアプリ一覧
+                </a>
+                で「アプリを作成」
+              </li>
+              <li>ユースケース（用途）では「Threads」ではなく、一覧の下の「その他」を選ぶ（「Instagram でメッセージとコンテンツを管理」が出ていれば、それでも可）</li>
+              <li>アプリの種類で「ビジネス」を選び、アプリ名と連絡先メールを入れて作成</li>
+              <li>ダッシュボードの製品の一覧で「Instagram」の「設定」を押す →「Instagram ログインによる API 設定」が追加される</li>
+              <li>「Instagram ビジネスログインを設定」でリダイレクト URL に下の戻り先 URL を登録</li>
+              <li>同じ画面の「Instagram アプリ ID」「Instagram アプリシークレット」を下に入れる（アプリ全体の ID とは別の値です）</li>
+              <li>審査前に試すときは、「アプリの役割」でお店の Instagram をテスターに追加し、Instagram 側で招待を承認する</li>
+            </ol>
+            <p className="mt-2 text-subtle">すでに Threads 用に作ったアプリには Instagram を追加できないことがあります。そのときは上の手順で新しくアプリを作ってください。</p>
+          </details>
+        )}
+        {god && (
           <AppSettingsForm
-            note="Meta for Developers のアプリの「Instagram」→「Instagram ログインの API」の値です。"
+            note="Meta for Developers のアプリの「Instagram」→「Instagram ログインによる API 設定」にある Instagram アプリ ID・シークレットです。"
             fields={appFields(apps, [
               { key: "instagramAppId", placeholder: "例: 1234567890123456" },
               { key: "instagramAppSecret", placeholder: "Instagram アプリシークレット" },
