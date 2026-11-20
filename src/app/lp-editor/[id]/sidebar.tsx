@@ -4,6 +4,8 @@ import Link from "next/link";
 import { ChevronDown, ChevronLeft, ChevronUp, PlusIcon, TrashIcon } from "@/components/icons";
 import { CopyIcon, EyeIcon, EyeOffIcon } from "@/components/lp/editor-icons";
 import {
+  REVIEW_COUNTS,
+  REVIEW_POOL,
   INSTAGRAM_COUNTS,
   LP_FONTS,
   LP_LIST_MAX,
@@ -515,6 +517,47 @@ function ContentFields({ section, data, ops, pageId }: { section: LpSection; dat
         </div>
       );
     }
+    case "reviews": {
+      const p = section.props;
+      return (
+        <div className="space-y-4">
+          <SocialStatus kind="reviews" data={data} />
+          <TextField label="見出し" value={p.heading} maxLength={80} onChange={(v) => set("heading", v)} />
+          <TextField label="説明文（任意）" value={p.lead} multiline rows={2} maxLength={400} onChange={(v) => set("lead", v)} />
+          <fieldset className="space-y-1.5">
+            <legend className="mb-1 text-[12px] text-soft">並べる数</legend>
+            <div className="flex gap-1.5">
+              {REVIEW_COUNTS.map((n) => (
+                <button key={n} type="button" aria-pressed={p.count === n} onClick={() => set("count", n, false)} className={`h-9 flex-1 rounded-lg border text-[13px] ${p.count === n ? "border-primary bg-primary/10 font-medium" : "border-border"}`}>
+                  {n} 件
+                </button>
+              ))}
+            </div>
+          </fieldset>
+          <fieldset className="space-y-1.5">
+            <legend className="mb-1 text-[12px] text-soft">並べ方</legend>
+            {(
+              [
+                ["rating", "評価の高い順", `新しい口コミ ${REVIEW_POOL} 件の中から、星の多い順に並べます。`],
+                ["recent", "新しい順", "届いた順に並べます。"],
+              ] as const
+            ).map(([v, label, hint]) => (
+              <label key={v} className="flex items-start gap-2 text-[13px]">
+                <input type="radio" name={`sort-${section.id}`} checked={p.sort === v} onChange={() => set("sort", v, false)} className="mt-0.5 size-4 accent-[var(--accent)]" />
+                <span>
+                  {label}
+                  <span className="block text-[12px] text-soft">{hint}</span>
+                </span>
+              </label>
+            ))}
+          </fieldset>
+          <Toggle label="平均の評価と件数を出す" checked={p.showSummary} onChange={(v) => set("showSummary", v, false)} hint="評価の高い順に並べるときは、全体の評価も一緒に出すと、見る人に公平です。" />
+          <Toggle label="投稿者の名前を出す" checked={p.showNames} onChange={(v) => set("showNames", v, false)} hint="出さないときは「Google のユーザー」と表示します。" />
+          <TextField label="Google へのリンクの文字" value={p.linkLabel} maxLength={40} onChange={(v) => set("linkLabel", v)} hint="空にするとリンクを出しません。" />
+          <p className="text-[12px] leading-relaxed text-soft">口コミの本文はそのまま出します（AI でも書き換えません）。新しい口コミは毎朝取り込まれます。</p>
+        </div>
+      );
+    }
     case "map": {
       const p = section.props;
       return (
@@ -659,18 +702,25 @@ function ContentFields({ section, data, ops, pageId }: { section: LpSection; dat
 // ---- セクションを追加 ----
 
 /** 追加パネルの並び: Instagram・Google の情報を先にまとめて出す */
-const SOCIAL_TYPES: LpSectionType[] = ["instagram", "map"];
+const SOCIAL_TYPES: LpSectionType[] = ["instagram", "reviews", "map"];
 const ADD_GROUPS: { title: string; note?: string; types: LpSectionType[] }[] = [
-  { title: "Instagram・Google の情報", note: "Instagram の投稿や、Google マップの地図が自動で入ります。ボタンの行き先にも選べます。", types: SOCIAL_TYPES },
+  { title: "Instagram・Google の情報", note: "Instagram の新しい投稿、Google の口コミ、Google マップの地図が自動で入ります。ボタンの行き先にも選べます。", types: SOCIAL_TYPES },
   { title: "そのほかのセクション", types: LP_SECTION_TYPES.filter((t) => !SOCIAL_TYPES.includes(t)) },
 ];
 
 /** Instagram・Google の接続の状態(セクションの追加・内容の欄に出す) */
-function SocialStatus({ kind, data, compact = false }: { kind: "instagram" | "map"; data: LpData; compact?: boolean }) {
+function SocialStatus({ kind, data, compact = false }: { kind: "instagram" | "map" | "reviews"; data: LpData; compact?: boolean }) {
   const ig = data.instagram;
-  const ok = kind === "instagram" ? Boolean(ig) : Boolean(data.map.embedUrl || data.map.directionsUrl);
+  const g = data.googleReviews;
+  const ok = kind === "instagram" ? Boolean(ig) : kind === "reviews" ? Boolean(g?.items.length) : Boolean(data.map.embedUrl || data.map.directionsUrl);
   const text =
-    kind === "instagram"
+    kind === "reviews"
+      ? g
+        ? g.items.length
+          ? `本文のある口コミ ${g.items.length} 件から並べます${g.average != null ? `（平均 ★${g.average.toFixed(1)}）` : ""}`
+          : "本文のある口コミがまだありません"
+        : "Google ビジネスプロフィールが未接続です（提供側の Google の承認が必要）"
+      : kind === "instagram"
       ? ig?.connected
         ? `@${ig.username} の投稿 ${ig.posts.length} 件を使えます`
         : ig
@@ -688,11 +738,11 @@ function SocialStatus({ kind, data, compact = false }: { kind: "instagram" | "ma
       <span aria-hidden>{ok ? "●" : "○"}</span>
       <span>
         {text}
-        {!ok && kind === "instagram" && (
+        {!ok && kind !== "map" && (
           <>
             {" "}
-            <Link href="/settings/instagram" target="_blank" className="text-foreground underline">
-              設定 → Instagram 連携
+            <Link href={kind === "instagram" ? "/settings/instagram" : "/settings/google"} target="_blank" className="text-foreground underline">
+              {kind === "instagram" ? "設定 → Instagram 連携" : "設定 → Google 連携"}
             </Link>
           </>
         )}
@@ -717,7 +767,7 @@ function AddPanel({ doc, data, device, ops, index }: Common & { index: number })
               <div key={t} className={full ? "pointer-events-none opacity-50" : ""}>
                 <SectionThumb section={newSection(t, `add-${t}`) as LpSection} data={data} theme={doc.theme} device={device} label={LP_SECTIONS[t].label} onClick={() => ops.insert(t)} />
                 <p className="mt-0.5 text-[12px] leading-relaxed text-subtle">{LP_SECTIONS[t].description}</p>
-                {(t === "instagram" || t === "map") && <SocialStatus kind={t} data={data} compact />}
+                {(t === "instagram" || t === "map" || t === "reviews") && <SocialStatus kind={t} data={data} compact />}
               </div>
             ))}
           </section>

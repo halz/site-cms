@@ -43,6 +43,12 @@ export const LP_TEXT_PARTS: { [T in LpSectionType]: { path: string; label: strin
     { path: "lead", label: "説明文" },
     { path: "buttonLabel", label: "ボタンの文字" },
   ],
+  // Google の口コミの本文は AI に見せない・変えない(見出し・説明・リンクの文字だけ)
+  reviews: [
+    { path: "heading", label: "見出し" },
+    { path: "lead", label: "説明文" },
+    { path: "linkLabel", label: "Google へのリンクの文字" },
+  ],
   map: [
     { path: "heading", label: "見出し" },
     { path: "note", label: "補足" },
@@ -108,6 +114,12 @@ const PROPOSAL_FIELDS: { [T in LpSectionType]: z.ZodObject } = {
     buttonLabel: text("フォローを促すボタンの文字"),
     showButton: z.boolean().describe("Instagram のプロフィールへのボタンを出すか"),
   }),
+  reviews: z.object({
+    variant: variant("reviews"),
+    heading: text("見出し"),
+    lead: text("説明文(空でもよい)"),
+    linkLabel: text("Google ですべての口コミを見るリンクの文字"),
+  }),
   map: z.object({
     variant: variant("map"),
     heading: text("見出し"),
@@ -160,6 +172,8 @@ export function currentFields(s: LpSection): Record<string, unknown> {
       return { variant: s.variant, heading: s.props.heading, lead: s.props.lead, images: pickItems(s.props.images, ["caption"]) };
     case "instagram":
       return { variant: s.variant, heading: s.props.heading, lead: s.props.lead, buttonLabel: s.props.buttonLabel, showButton: s.props.showButton };
+    case "reviews":
+      return { variant: s.variant, heading: s.props.heading, lead: s.props.lead, linkLabel: s.props.linkLabel };
     case "map":
       return {
         variant: s.variant,

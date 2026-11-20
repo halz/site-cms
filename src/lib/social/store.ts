@@ -1,5 +1,5 @@
 import "server-only";
-import { and, count, desc, eq, gte, isNull, lt, lte, ne, or, sql, sum } from "drizzle-orm";
+import { and, count, desc, eq, gte, isNotNull, isNull, lt, lte, ne, or, sql, sum } from "drizzle-orm";
 import { db } from "@/db/client";
 import { customers, googleReviews, instagramMedia, reservations, reservationSources, sales, settings, socialConnections } from "@/db/schema";
 import { normalizeSocialApps, normalizeSocialSettings, type SocialApps, type SocialSettings } from "@/lib/domain/social";
@@ -142,6 +142,16 @@ export async function listReviews(filter: "all" | "unreplied" = "all", limit = 2
     .select()
     .from(googleReviews)
     .where(filter === "unreplied" ? isNull(googleReviews.replyComment) : undefined)
+    .orderBy(desc(googleReviews.createTime))
+    .limit(limit);
+}
+
+/** LP に出す口コミ: 本文のあるものを新しい順に */
+export async function latestReviewsWithText(limit: number): Promise<ReviewRow[]> {
+  return db
+    .select()
+    .from(googleReviews)
+    .where(and(isNotNull(googleReviews.comment), ne(googleReviews.comment, "")))
     .orderBy(desc(googleReviews.createTime))
     .limit(limit);
 }

@@ -81,13 +81,22 @@ async function call<T>(conn: Connection, url: string, init: RequestInit = {}): P
   }
 }
 
-export type GoogleLocation = { account: string; accountName: string; location: string; title: string; address: string; placeId: string | null; newReviewUri: string | null };
+export type GoogleLocation = {
+  account: string;
+  accountName: string;
+  location: string;
+  title: string;
+  address: string;
+  placeId: string | null;
+  newReviewUri: string | null;
+  mapsUri?: string | null;
+};
 
 type ApiLocation = {
   name: string;
   title?: string;
   storefrontAddress?: { administrativeArea?: string; locality?: string; addressLines?: string[] };
-  metadata?: { placeId?: string; newReviewUri?: string };
+  metadata?: { placeId?: string; newReviewUri?: string; mapsUri?: string };
   regularHours?: { periods?: GPeriod[] };
   specialHours?: { specialHourPeriods?: GSpecialPeriod[] };
 };
@@ -109,6 +118,7 @@ async function listLocations(conn: Connection): Promise<GoogleLocation[]> {
         address: addressOf(l),
         placeId: isPlaceId(l.metadata?.placeId) ? l.metadata!.placeId! : null,
         newReviewUri: l.metadata?.newReviewUri ?? null,
+        mapsUri: l.metadata?.mapsUri && /^https:\/\/(maps\.google\.com|www\.google\.com\/maps|maps\.app\.goo\.gl)\//.test(l.metadata.mapsUri) ? l.metadata.mapsUri : null,
       });
     }
   }
@@ -149,7 +159,7 @@ export async function connectGoogle(code: string, redirectUri: string): Promise<
     accessToken: draft.accessToken,
     refreshToken: draft.refreshToken,
     tokenExpiresAt: draft.tokenExpiresAt,
-    meta: { candidates: locations, placeId: one?.placeId ?? null, newReviewUri: one?.newReviewUri ?? null },
+    meta: { candidates: locations, placeId: one?.placeId ?? null, newReviewUri: one?.newReviewUri ?? null, mapsUri: one?.mapsUri ?? null },
   });
   return { locations: locations.length };
 }
@@ -165,7 +175,7 @@ export async function chooseGoogleLocation(location: string): Promise<GoogleLoca
     accountName: c.accountName,
     locationName: c.location,
     locationTitle: c.title,
-    meta: { ...(conn.meta ?? {}), placeId: c.placeId, newReviewUri: c.newReviewUri },
+    meta: { ...(conn.meta ?? {}), placeId: c.placeId, newReviewUri: c.newReviewUri, mapsUri: c.mapsUri ?? null },
     lastSyncAt: null,
   });
   return c;

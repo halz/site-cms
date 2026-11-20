@@ -78,6 +78,14 @@ export type FaqItem = { q: string; a: string };
 export type FaqProps = { heading: string; items: FaqItem[] };
 /** Google マップの地図と、経路・口コミのボタン(Instagram・Google 連携) */
 export type MapProps = { heading: string; note: string; showAddress: boolean; directionsLabel: string; showReview: boolean; reviewLabel: string };
+/**
+ * Google の口コミをカードで並べる(Google ビジネスプロフィールから取り込んだ口コミ)。
+ * sort = rating: 新しい口コミ(REVIEW_POOL 件)の中から評価の高い順 / recent: 新しい順。count = 並べる数
+ */
+export type ReviewsProps = { heading: string; lead: string; count: number; sort: "rating" | "recent"; showSummary: boolean; showNames: boolean; linkLabel: string };
+export const REVIEW_COUNTS = [3, 6] as const;
+/** 「評価の高い順」で選ぶ元にする、新しい口コミの数(古い口コミばかりにならないように) */
+export const REVIEW_POOL = 20;
 /** 接続した Instagram の新しい投稿を並べる(Instagram・Google 連携)。count = 並べる数 */
 export type InstagramProps = { heading: string; lead: string; count: number; showButton: boolean; buttonLabel: string };
 export const INSTAGRAM_COUNTS = [3, 6, 9, 12] as const;
@@ -91,6 +99,7 @@ export type LpSectionProps = {
   staff: StaffProps;
   gallery: GalleryProps;
   instagram: InstagramProps;
+  reviews: ReviewsProps;
   map: MapProps;
   voices: VoicesProps;
   faq: FaqProps;
@@ -175,6 +184,14 @@ export const LP_SECTIONS: { [T in LpSectionType]: { label: string; description: 
       { id: "scroll", label: "横に流す" },
     ],
   },
+  reviews: {
+    label: "Google の口コミ",
+    description: "Google の口コミを、評価の高い順(または新しい順)にカードで並べる",
+    variants: [
+      { id: "cards", label: "カード" },
+      { id: "scroll", label: "横に流す" },
+    ],
+  },
   map: {
     label: "Google マップ",
     description: "お店の地図と、経路・口コミを書くボタン",
@@ -250,11 +267,22 @@ export type LpData = {
   map: { embedUrl: string | null; directionsUrl: string | null; live: boolean };
   // お店の Instagram。connected = 接続して投稿を取り込んでいる / false = アカウント名だけ(リンク・ボタンだけに使う)。どちらも無ければ null
   instagram: { username: string; profileUrl: string; connected: boolean; posts: { id: string; src: string; permalink: string; alt: string }[] } | null;
-  // Google の口コミを書くページ(設定 → Instagram・Google。未設定なら null)
+  // Google の口コミを書くページ(設定 → Google 連携。未設定なら null)
   reviewUrl: string | null;
+  // Google の口コミ(ビジネスプロフィールを接続して取り込んだもの。新しい順に REVIEW_POOL 件まで、本文のあるものだけ)。未接続なら null
+  googleReviews: { average: number | null; total: number | null; url: string | null; items: LpReview[] } | null;
   // いま使える「プロモーション」(期間内・有効)。regularPrice = 通常価格の合計(対象メニューの最大)
   promotions: { id: number; name: string; setPrice: number; regularPrice: number; menuText: string; startDate: string | null; endDate: string | null }[];
 };
+
+export type LpReview = { id: string; stars: number; text: string; name: string | null; date: string };
+
+/** 口コミセクションに出す口コミ(評価の高い順 = 星の多い順、同じなら新しい順) */
+export function pickReviews(items: LpReview[], sort: ReviewsProps["sort"], count: number): LpReview[] {
+  const pool = [...items].sort((a, b) => b.date.localeCompare(a.date)).slice(0, REVIEW_POOL);
+  if (sort === "rating") pool.sort((a, b) => b.stars - a.stars || b.date.localeCompare(a.date));
+  return pool.slice(0, count);
+}
 
 // ---- 既定値 ----
 
@@ -287,7 +315,9 @@ export function defaultProps<T extends LpSectionType>(type: T): LpSectionProps[T
     campaign: { eyebrow: "CAMPAIGN", title: "期間限定キャンペーン", body: "", period: "", button: { ...BOOKING_BUTTON }, image: null, showPromotions: true, hiddenPromotionIds: [] },
     staff: { heading: "スタッフ紹介", lead: "", members: [] },
     gallery: { heading: "スタイルギャラリー", lead: "", images: [] },
-    instagram: { heading: "Instagram", lead: "", count: 6, showButton: true, buttonLabel: "Instagram をフォロー" },
+    // Instagram は新しい投稿 3 件を並べるのが基本(並べる数はあとから変えられる)
+    instagram: { heading: "Instagram", lead: "", count: 3, showButton: true, buttonLabel: "Instagram をフォロー" },
+    reviews: { heading: "Google の口コミ", lead: "", count: 3, sort: "rating", showSummary: true, showNames: true, linkLabel: "Google ですべての口コミを見る" },
     map: { heading: "地図", note: "", showAddress: true, directionsLabel: "Google マップで経路を見る", showReview: false, reviewLabel: "Google で口コミを書く" },
     // お客様の声は、実際のご感想だけを載せる(見本の声は入れない)
     voices: { heading: "お客様の声", note: "※ いただいたご感想を、ご本人の了承を得て掲載しています。", items: [] },
@@ -371,6 +401,15 @@ function normalizeProps<T extends LpSectionType>(type: T, v: unknown): LpSection
       directionsLabel: str(o.directionsLabel, 40, d.directionsLabel),
       showReview: bool(o.showReview, d.showReview),
       reviewLabel: str(o.reviewLabel, 40, d.reviewLabel),
+    }),
+    reviews: (d) => ({
+      heading: str(o.heading, 80, d.heading),
+      lead: str(o.lead, 400, d.lead),
+      count: (REVIEW_COUNTS as readonly number[]).includes(o.count as number) ? (o.count as number) : d.count,
+      sort: o.sort === "recent" || o.sort === "rating" ? o.sort : d.sort,
+      showSummary: bool(o.showSummary, d.showSummary),
+      showNames: bool(o.showNames, d.showNames),
+      linkLabel: str(o.linkLabel, 40, d.linkLabel),
     }),
     instagram: (d) => ({
       heading: str(o.heading, 80, d.heading),

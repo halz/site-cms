@@ -132,6 +132,14 @@ export function mapsEmbedUrl(key: string | null | undefined, p: Place): string |
   return `https://www.google.com/maps/embed/v1/place?${new URLSearchParams({ key, q, language: "ja", region: "JP" })}`;
 }
 
+/** Google マップでお店を開くリンク(Maps URLs。キー不要。口コミの一覧もここから見られる) */
+export function googleMapsPlaceUrl(p: Place): string | null {
+  if (!p.placeId && !p.address.trim()) return null;
+  const q = new URLSearchParams({ api: "1", query: [p.name, p.address].map((x) => x.trim()).filter(Boolean).join(" ") || p.name });
+  if (p.placeId) q.set("query_place_id", p.placeId);
+  return `https://www.google.com/maps/search/?${q}`;
+}
+
 /** Google マップで経路を調べるリンク(Maps URLs。キー不要) */
 export function directionsUrl(p: Place): string | null {
   const dest = [p.name, p.address].map((x) => x.trim()).filter(Boolean).join(" ");

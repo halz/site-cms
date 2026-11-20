@@ -191,6 +191,7 @@ export async function loadLpData(): Promise<LpData> {
     map: social.map,
     instagram: social.instagram,
     reviewUrl: social.reviewUrl,
+    googleReviews: social.googleReviews,
     // いま使えるプロモーションだけ(停止中・期間外は出さない)
     promotions: promos
       .filter((p) => isPromoAvailable(toRule(p), today))

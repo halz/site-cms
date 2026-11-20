@@ -18,7 +18,7 @@ import {
   slugError,
   staffForLp,
   starterDoc,
-  upsertMember,
+  upsertMember, pickReviews,
 } from "../lp";
 
 const ids = () => {
@@ -236,6 +236,23 @@ describe("LP 機能のオン・オフと転送先", () => {
 });
 
 describe("Instagram・Google 連携のセクション", () => {
+  it("Google の口コミ: 新しい 20 件の中から評価の高い順(同じ星なら新しい順)。新しい順も選べる", () => {
+    const r = (id: string, stars: number, date: string) => ({ id, stars, text: id, name: null, date });
+    const items = [r("a", 3, "2026-11-10"), r("b", 5, "2026-10-01"), r("c", 5, "2026-11-01"), r("d", 4, "2026-11-15"), r("e", 1, "2026-11-16")];
+    expect(pickReviews(items, "rating", 3).map((x) => x.id)).toEqual(["c", "b", "d"]);
+    expect(pickReviews(items, "recent", 3).map((x) => x.id)).toEqual(["e", "d", "a"]);
+    // 古い口コミ(新しい 20 件より前)は、星が多くても選ばない
+    const many = [...Array.from({ length: 20 }, (_, i) => r(`n${i}`, 4, `2026-11-${String(i + 1).padStart(2, "0")}`)), r("old", 5, "2020-01-01")];
+    expect(pickReviews(many, "rating", 3).map((x) => x.id)).not.toContain("old");
+  });
+  it("Google の口コミ: 既定値と正規化", () => {
+    const d = normalizeLpDoc({ sections: [{ id: "r", type: "reviews", variant: "scroll", props: { count: 9, sort: "evil", showNames: false } }, { id: "s", type: "reviews" }] });
+    expect(d.sections[0]).toMatchObject({ type: "reviews", variant: "scroll", props: { count: 3, sort: "rating", showNames: false, showSummary: true } });
+    expect(d.sections[1]).toMatchObject({ variant: "cards", props: { heading: "Google の口コミ", count: 3, sort: "rating" } });
+  });
+  it("Instagram: 新しく足すと、新しい投稿 3 件を並べる", () => {
+    expect(newSection("instagram", "i").props).toMatchObject({ count: 3 });
+  });
   it("Google マップ: 既定値と正規化", () => {
     const d = normalizeLpDoc({ sections: [{ id: "m", type: "map", variant: "split", props: { heading: "地図", showReview: "yes", reviewLabel: "x".repeat(60) } }, { id: "n", type: "map", variant: "nope" }] });
     expect(d.sections[0]).toMatchObject({ type: "map", variant: "split", props: { heading: "地図", showAddress: true, showReview: false, directionsLabel: "Google マップで経路を見る" } });
@@ -251,7 +268,8 @@ describe("Instagram・Google 連携のセクション", () => {
         { id: "c", type: "instagram", variant: "nope", props: { count: 12 } },
       ],
     });
-    expect(d.sections[0]).toMatchObject({ type: "instagram", variant: "scroll", props: { heading: "IG", count: 6, showButton: true } });
+    // 並べる数が決まった数でなければ、既定の 3 件(新しい投稿 3 つ)
+    expect(d.sections[0]).toMatchObject({ type: "instagram", variant: "scroll", props: { heading: "IG", count: 3, showButton: true } });
     expect((d.sections[0].props as { buttonLabel: string }).buttonLabel).toHaveLength(40);
     expect(d.sections[1]).toMatchObject({ variant: "map", props: { showMap: true, showHours: true } });
     expect(d.sections[2]).toMatchObject({ variant: "grid", props: { count: 12 } });

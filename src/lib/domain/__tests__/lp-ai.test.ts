@@ -97,7 +97,7 @@ describe("一覧のあるセクション", () => {
     const ig = newSection("instagram", "i") as LpSectionOf<"instagram">;
     expect(textParts(ig).map((p) => p.path)).toEqual(["heading", "lead", "buttonLabel"]);
     const next = applyProposal(ig, { variant: "scroll", heading: "最新のスタイル", buttonLabel: "フォローする", showButton: false, count: 12 }, null) as LpSectionOf<"instagram">;
-    expect(next.props).toEqual({ heading: "最新のスタイル", lead: "", count: 6, showButton: false, buttonLabel: "フォローする" });
+    expect(next.props).toEqual({ heading: "最新のスタイル", lead: "", count: 3, showButton: false, buttonLabel: "フォローする" });
     expect(next.variant).toBe("scroll");
     expect("button" in next.props).toBe(false);
     const part = applyProposal(ig, { heading: "X", buttonLabel: "見に行く" }, "buttonLabel") as LpSectionOf<"instagram">;
@@ -116,6 +116,14 @@ describe("一覧のあるセクション", () => {
     const h = { ...hero(), props: { ...hero().props, button: { label: "見る", kind: "instagram" as const, url: "" } } } as LpSectionOf<"hero">;
     expect(proposalSchema("hero").safeParse({ proposals: [{ summary: "a", fields: currentFields(h) }] }).success).toBe(true);
     expect((applyProposal(h, { buttonLabel: "フォローする" }, null) as LpSectionOf<"hero">).props.button).toEqual({ label: "フォローする", kind: "instagram", url: "" });
+  });
+
+  it("Google の口コミ: AI が直せるのは見出し・説明・リンクの文字だけ。並べ方・名前の表示は変えない", () => {
+    const r = { ...newSection("reviews", "r"), props: { ...newSection("reviews", "r").props, showNames: false, sort: "recent" as const } } as LpSectionOf<"reviews">;
+    expect(textParts(r).map((p) => p.path)).toEqual(["heading", "lead", "linkLabel"]);
+    expect(currentFields(r)).toEqual({ variant: "cards", heading: "Google の口コミ", lead: "", linkLabel: "Google ですべての口コミを見る" });
+    const next = applyProposal(r, { variant: "scroll", heading: "お客様の評価", linkLabel: "口コミをもっと見る", showNames: true, sort: "rating" }, null) as LpSectionOf<"reviews">;
+    expect(next).toMatchObject({ variant: "scroll", props: { heading: "お客様の評価", linkLabel: "口コミをもっと見る", showNames: false, sort: "recent" } });
   });
 
   it("アクセス: 地図の表示も AI が切り替えられる", () => {
