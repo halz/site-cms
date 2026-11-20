@@ -69,8 +69,10 @@ export function normalizeSocialSettings(v: unknown): SocialSettings {
 // Godmode(提供側)が画面で入れる。画面で入れていなければ環境変数を使う
 
 export const SOCIAL_APP_FIELDS = {
-  instagramAppId: { label: "Instagram アプリ ID", env: "INSTAGRAM_APP_ID", secret: false, re: /^\d{5,30}$/, format: "数字" },
-  instagramAppSecret: { label: "Instagram アプリシークレット", env: "INSTAGRAM_APP_SECRET", secret: true, re: /^[A-Za-z0-9]{16,100}$/, format: "英数字 16 文字以上" },
+  // Instagram は「Instagram API(統合ログイン)」= Facebook ログイン for Business を使う(新しいアプリでは Instagram ログインの API は使えない)
+  metaAppId: { label: "Meta アプリ ID", env: "META_APP_ID", secret: false, re: /^\d{5,30}$/, format: "数字" },
+  metaAppSecret: { label: "Meta アプリシークレット", env: "META_APP_SECRET", secret: true, re: /^[A-Fa-f0-9]{16,64}$/, format: "英数字（0-9・a-f）" },
+  metaConfigId: { label: "設定 ID（config_id）", env: "META_LOGIN_CONFIG_ID", secret: false, re: /^\d{5,30}$/, format: "数字" },
   googleClientId: { label: "OAuth クライアント ID", env: "GOOGLE_OAUTH_CLIENT_ID", secret: false, re: /^[\w.-]{1,150}\.apps\.googleusercontent\.com$/, format: "….apps.googleusercontent.com" },
   googleClientSecret: { label: "OAuth クライアントシークレット", env: "GOOGLE_OAUTH_CLIENT_SECRET", secret: true, re: /^[\w-]{10,100}$/, format: "英数字と - _ の 10 文字以上" },
   mapsEmbedKey: { label: "地図の埋め込み用 API キー", env: "GOOGLE_MAPS_EMBED_KEY", secret: false, re: /^[\w-]{20,100}$/, format: "英数字と - _ の 20 文字以上" },

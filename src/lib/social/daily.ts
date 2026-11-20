@@ -8,7 +8,7 @@ import { getConnection, getSocialSettings } from "./store";
 
 /**
  * 毎朝の定期処理(cron)から呼ぶ。LP 作成がオンのときだけ。
- * Instagram の投稿の取り込み(トークンの延長も)・Google の口コミの取り込み・(オンなら)営業時間の反映。失敗しても例外は投げない
+ * Instagram の投稿の取り込み・Google の口コミの取り込み・(オンなら)営業時間の反映。失敗しても例外は投げない
  */
 export async function runDailySocial(): Promise<Record<string, unknown>> {
   if (!(await getLpSettings()).enabled) return { skipped: "lp_off" };

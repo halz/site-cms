@@ -15,7 +15,8 @@ import { getConnection, getSocialSettings, listInstagramPosts } from "@/lib/soci
 import { socialRedirectUri } from "@/lib/social/urls";
 import { disconnect, syncNow } from "../social/actions";
 import { appFields, ConnectBanners, dt, IntegrationCard, Row } from "../social/parts";
-import { ActionButton, AppSettingsForm, InstagramHandleForm, StaffInstagramForm } from "../social/social-forms";
+import { ActionButton, AppSettingsForm, InstagramAccountPicker, InstagramHandleForm, StaffInstagramForm } from "../social/social-forms";
+import type { InstagramAccount } from "@/lib/social/instagram";
 
 export const metadata: Metadata = { title: "Instagram 連携" };
 
@@ -44,6 +45,7 @@ export default async function InstagramSettingsPage({ searchParams }: PageProps<
   const app = await instagramApp(apps);
   const bookingOrigin = lp.adminOrigin ?? origin;
   const handle = ig?.accountName ?? s.instagramHandle;
+  const accounts = ((ig?.meta?.accounts ?? []) as InstagramAccount[]).filter((a) => a.id && a.username);
 
   return (
     <div className="mx-auto max-w-3xl space-y-6">
@@ -107,49 +109,49 @@ export default async function InstagramSettingsPage({ searchParams }: PageProps<
         ]}
         data={[
           "受け取る: プロフィール（アカウント名・フォロワー数・投稿数）と、投稿（写真・キャプション・投稿へのリンク）",
-          "送る: なし（投稿・コメント・DM はしません。使う権限は instagram_business_basic だけ）",
-          "接続の期限は 60 日。毎朝自動で延長します",
+          "送る: なし（投稿・コメント・DM はしません。読み取りに使う権限は instagram_basic だけ）",
+          "接続の期限は、Meta のアプリの設定（config_id）で決まります。切れたら、もう一度接続してください",
         ]}
         prep={[
-          "提供側: Meta for Developers のアプリ（Instagram ログインの API）と、戻り先 URL の登録",
-          "提供側: アプリの審査前は、アプリの「Instagram テスター」に追加したアカウントだけ接続できます。全店で使うにはアプリ審査（アドバンスアクセス）が必要です",
-          "お店: プロアカウント（ビジネス・クリエイター）の Instagram",
+          "提供側: Meta for Developers のアプリ（ユースケース「Instagram でメッセージとコンテンツを管理」→「Instagram API（統合ログイン）」）と、戻り先 URL の登録",
+          "提供側: アプリの審査前は、アプリの「Instagram テスター」に追加したアカウントだけ接続できます。全店で使うにはアプリ審査（アドバンスアクセス）とライブモードが必要です",
+          "お店: プロアカウント（ビジネス・クリエイター）の Instagram。ログインは Instagram でも Facebook でもできます",
         ]}
         status={ig ? <Tag tone="green">接続中</Tag> : app ? <Tag>未接続</Tag> : <Tag tone="orange">提供側の設定がまだ</Tag>}
       >
         {god && (
-          // Meta のアプリ作成では、用途の一覧に Threads しか出てこないことがある(Threads は別の API で、この連携には使わない)
+          // 新しい Meta アプリでは「Instagram ログインの API」は使えない。「Instagram API(統合ログイン)」= Facebook ログイン for Business を使う
           <details className="rounded-lg border border-border p-3 text-[12px] leading-relaxed">
-            <summary className="cursor-pointer font-medium">Meta のアプリの作り方（用途に「Threads」しか出てこないとき）</summary>
+            <summary className="cursor-pointer font-medium">Meta のアプリの作り方（Instagram API・統合ログイン）</summary>
             <ol className="mt-2 list-decimal space-y-1 pl-5 text-soft">
               <li>
                 <a href="https://developers.facebook.com/apps" target="_blank" rel="noopener noreferrer" className="underline">
                   Meta for Developers のアプリ一覧
                 </a>
-                で「アプリを作成」
+                で「アプリを作成」し、ビジネスポートフォリオにつなぐ（統合ログインは、ビジネスポートフォリオのアプリだけで使えます）
               </li>
-              <li>ユースケース（用途）では「Threads」ではなく、一覧の下の「その他」を選ぶ（「Instagram でメッセージとコンテンツを管理」が出ていれば、それでも可）</li>
-              <li>アプリの種類で「ビジネス」を選び、アプリ名と連絡先メールを入れて作成</li>
-              <li>ダッシュボードの製品の一覧で「Instagram」の「設定」を押す →「Instagram ログインによる API 設定」が追加される</li>
-              <li>「Instagram ビジネスログインを設定」でリダイレクト URL に下の戻り先 URL を登録</li>
-              <li>同じ画面の「Instagram アプリ ID」「Instagram アプリシークレット」を下に入れる（アプリ全体の ID とは別の値です）</li>
-              <li>審査前に試すときは、「アプリの役割」でお店の Instagram をテスターに追加し、Instagram 側で招待を承認する</li>
+              <li>ユースケースは「Instagram でメッセージとコンテンツを管理」を選ぶ（「Threads」は別のもので、この連携には使いません）</li>
+              <li>ユースケースの「カスタマイズ」→「Instagram API（統合ログイン）」で「新しい設定を作成」。権限は instagram_basic と、必須の instagram_manage_messages だけにし、広告アカウント・ads_management・ads_read などは外す</li>
+              <li>同じ画面のリダイレクト URL に、下の戻り先 URL を登録して保存</li>
+              <li>設定 ID（config_id）と、「アプリの設定 → ベーシック」のアプリ ID・app secret を下に入れる</li>
+              <li>審査前に試すときは、「アクセストークンを生成」の「アカウントを追加」でお店の Instagram を「Instagram テスター」に招待し、Instagram の Web 版（設定 → ウェブサイトのアクセス許可 → アプリとウェブサイト → テスターへの招待）で承認する</li>
             </ol>
-            <p className="mt-2 text-subtle">すでに Threads 用に作ったアプリには Instagram を追加できないことがあります。そのときは上の手順で新しくアプリを作ってください。</p>
+            <p className="mt-2 text-subtle">他のお店のアカウントもつなぐには、アプリ審査で各権限のアドバンスアクセスを受け、アプリをライブモードにします。</p>
           </details>
         )}
         {god && (
           <AppSettingsForm
-            note="Meta for Developers のアプリの「Instagram」→「Instagram ログインによる API 設定」にある Instagram アプリ ID・シークレットです。"
+            note="Meta アプリ本体の ID・シークレット（アプリの設定 → ベーシック）と、「Instagram API（統合ログイン）」の設定 ID です。Instagram アプリ ID ではありません。"
             fields={appFields(apps, [
-              { key: "instagramAppId", placeholder: "例: 1234567890123456" },
-              { key: "instagramAppSecret", placeholder: "Instagram アプリシークレット" },
+              { key: "metaAppId", placeholder: "例: 1675445680894425" },
+              { key: "metaAppSecret", placeholder: "app secret（32 桁の英数字）" },
+              { key: "metaConfigId", placeholder: "例: 1975910693388878" },
             ])}
           />
         )}
         {god && redirectUri && (
           <div className="space-y-1">
-            <p className="text-[12px] text-soft">アプリの「リダイレクト URI（戻り先 URL）」に、次の URL を登録してください。</p>
+            <p className="text-[12px] text-soft">「Instagram API（統合ログイン）」の設定のリダイレクト URL に、次の URL を登録してください。</p>
             <div className="flex items-center gap-2">
               <code className="min-w-0 flex-1 truncate rounded bg-hover px-2 py-1.5 text-[12px]">{redirectUri}</code>
               <CopyButton text={redirectUri} label="コピー" />
@@ -157,7 +159,7 @@ export default async function InstagramSettingsPage({ searchParams }: PageProps<
           </div>
         )}
         {!app ? (
-          <p className="text-[13px] text-soft">提供側の設定（アプリ ID・シークレット）がまだのため、接続できません。</p>
+          <p className="text-[13px] text-soft">提供側の設定（アプリ ID・シークレット・設定 ID）がまだのため、接続できません。</p>
         ) : !ig ? (
           !ro && (
             <a href="/api/social/instagram/connect" className="btn-primary inline-flex">
@@ -173,9 +175,11 @@ export default async function InstagramSettingsPage({ searchParams }: PageProps<
               <Row label="フォロワー">{typeof ig.meta?.followers === "number" ? `${ig.meta.followers.toLocaleString()} 人` : "—"}</Row>
               <Row label="取り込んだ投稿">{posts.length} 件</Row>
               <Row label="最後の取り込み">{dt(ig.lastSyncAt)}</Row>
-              <Row label="接続の期限">{ig.tokenExpiresAt ? `${dt(ig.tokenExpiresAt)}（毎朝自動で延長）` : "—"}</Row>
+              <Row label="接続の期限">{ig.tokenExpiresAt ? dt(ig.tokenExpiresAt) : "期限なし"}</Row>
               <Row label="状態">{ig.lastError ? <span className="text-danger">{ig.lastError}</span> : <Tag tone="green">接続中</Tag>}</Row>
             </div>
+            {/* お店がログインで複数の Instagram アカウントを共有したときは、使うアカウントを選べる */}
+            {!ro && accounts.length > 1 && <InstagramAccountPicker accounts={accounts} current={ig.accountId} />}
             {!ro && (
               <div className="flex flex-wrap gap-3">
                 <ActionButton run={syncNow.bind(null, "instagram")} label="今すぐ取り込む" pendingLabel="取り込み中…" />

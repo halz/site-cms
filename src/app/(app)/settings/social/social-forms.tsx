@@ -5,6 +5,7 @@ import { KeepForm } from "@/components/keep-form";
 import { FormError } from "@/components/page-header";
 import { SubmitButton } from "@/components/submit-button";
 import {
+  chooseIgAccount,
   chooseLocation,
   choosePlace,
   type PlaceCandidate,
@@ -252,6 +253,25 @@ export function InstagramHandleForm({ handle, disabled }: { handle: string | nul
         <input name="instagramHandle" defaultValue={handle ?? ""} className="field min-w-0 flex-1 font-mono" placeholder="アカウント名（例: rota.hair）" aria-label="お店の Instagram のアカウント名" disabled={disabled} />
       </label>
       <SubmitButton disabled={disabled}>保存</SubmitButton>
+      <Result state={state} />
+    </KeepForm>
+  );
+}
+
+/** お店がログインで複数の Instagram アカウントを共有したとき、使うアカウントを選ぶ */
+export function InstagramAccountPicker({ accounts, current }: { accounts: { id: string; username: string }[]; current: string }) {
+  const [state, action] = useActionState<SocialFormState, FormData>(chooseIgAccount, null);
+  return (
+    <KeepForm action={action} className="space-y-2">
+      <fieldset className="space-y-1.5">
+        <legend className="mb-1 text-[13px] font-medium">使う Instagram アカウント</legend>
+        {accounts.map((a) => (
+          <label key={a.id} className="flex items-center gap-2 text-[14px]">
+            <input type="radio" name="account" value={a.id} defaultChecked={a.id === current} className="size-4 accent-[var(--accent)]" />@{a.username}
+          </label>
+        ))}
+      </fieldset>
+      <SubmitButton className="btn-secondary">このアカウントを使う</SubmitButton>
       <Result state={state} />
     </KeepForm>
   );

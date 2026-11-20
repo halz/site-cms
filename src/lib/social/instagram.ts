@@ -1,89 +1,100 @@
 import "server-only";
+import { createHmac } from "node:crypto";
 import { sniffImageType } from "@/lib/domain/lp";
-import { instagramApp, metaGraphVersion, type AppCredentials } from "./config";
+import { instagramApp, metaGraphVersion, type MetaAppCredentials } from "./config";
 import { fetchBytes, fetchJson, SocialApiError } from "./http";
-import { claimSync, finishSync, getConnection, insertInstagramMedia, knownMediaIds, saveConnection, updateConnection, updateInstagramMediaMeta } from "./store";
+import { claimSync, type Connection, finishSync, getConnection, insertInstagramMedia, knownMediaIds, saveConnection, updateConnection, updateInstagramMediaMeta } from "./store";
 
-// Instagram(Instagram ログインの API)。店のアカウントはプロアカウント(ビジネス・クリエイター)が必要。
-// 使う権限は instagram_business_basic だけ(プロフィールと投稿を読む)。
-// トークン: 1 時間のトークン → 60 日のトークンに交換。期限が近づいたら延長する(60 日放っておくと延長できず、つなぎ直しになる)
+// Instagram(「Instagram API(統合ログイン)」= Facebook ログイン for Business)。
+// 新しい Meta アプリでは「Instagram ログインの API」は使えないため、こちらを使う。
+//   ログイン: www.facebook.com/dialog/oauth に Meta アプリ ID と設定 ID(config_id)を付けて送り出す
+//   トークン: 戻ってきたコードを、サーバーから graph.facebook.com でビジネス連携のシステムユーザーのトークン(SUAT)に換える
+//   アカウント: /me/assigned_instagram_accounts(お店がログイン中に共有した Instagram プロアカウント)
+//   取得: graph.facebook.com/<Instagram アカウント ID> と /media(読むだけ。権限は instagram_basic)
+// トークンの期限は設定(config_id)で決まる。切れたら、つなぎ直してもらう
 
-const SCOPE = "instagram_business_basic";
 /** LP に並べる・ギャラリーに取り込める投稿の数(新しい順) */
 export const INSTAGRAM_FETCH_LIMIT = 24;
 const IMAGE_MAX_BYTES = 6 * 1024 * 1024;
-/** 期限まで 30 日を切ったら延長する */
-const REFRESH_BEFORE_DAYS = 30;
 
-const graph = (path: string, params: Record<string, string>) => `https://graph.instagram.com/${metaGraphVersion()}${path}?${new URLSearchParams(params)}`;
+/** graph.facebook.com の URL。appsecret_proof(トークンとアプリシークレットの署名)を付けて、トークンだけでは呼べないようにする */
+function graph(path: string, token: string, params: Record<string, string>, secret: string | null): string {
+  const q = new URLSearchParams({ ...params, access_token: token });
+  if (secret) q.set("appsecret_proof", createHmac("sha256", secret).update(token).digest("hex"));
+  return `https://graph.facebook.com/${metaGraphVersion()}${path}?${q}`;
+}
+
+const RECONNECT = "Instagram の接続が切れました（期限切れ・お店側での連携の解除など）。もう一度接続してください";
 
 function describe(status: number, body: unknown): string {
   const e = (body as { error?: { code?: number; message?: string; error_subcode?: number } } | null)?.error;
-  if (status === 400 && e?.code === 190) return "Instagram の接続の期限が切れました。もう一度接続してください";
-  if (e?.code === 4 || e?.code === 17 || status === 429) return "Instagram の呼び出し回数の上限に達しました。しばらくしてからお試しください";
-  if (status === 400 && /redirect_uri/i.test(e?.message ?? "")) return "Instagram のアプリに、この管理画面の戻り先 URL が登録されていません（提供側の設定）";
-  return `Instagram がエラーを返しました（${status}）`;
+  if (e?.code === 190 || status === 401) return RECONNECT;
+  if (e?.code === 4 || e?.code === 17 || e?.code === 32 || status === 429) return "Instagram の呼び出し回数の上限に達しました。しばらくしてからお試しください";
+  if (/redirect_uri/i.test(e?.message ?? "")) return "Meta のアプリに、この管理画面の戻り先 URL が登録されていません（提供側の設定）";
+  if (e?.code === 10 || e?.code === 200) return "Instagram の読み取りが許可されていません（Meta のアプリの権限 instagram_basic・テスターの承認を確かめてください）";
+  return `Instagram（Meta）がエラーを返しました（${status}）`;
 }
 
-export function instagramAuthorizeUrl(app: AppCredentials, redirectUri: string, state: string): string {
-  const q = new URLSearchParams({ client_id: app.id, redirect_uri: redirectUri, response_type: "code", scope: SCOPE, state });
-  return `https://www.instagram.com/oauth/authorize?${q}`;
+/** ログインの URL(Facebook ログイン for Business の画面。Instagram でも Facebook でもログインできる) */
+export function instagramAuthorizeUrl(app: MetaAppCredentials, redirectUri: string, state: string): string {
+  const q = new URLSearchParams({ client_id: app.id, config_id: app.configId, redirect_uri: redirectUri, response_type: "code", state });
+  return `https://www.facebook.com/dialog/oauth?${q}`;
 }
 
-type TokenAnswer = { access_token?: string; user_id?: string | number; data?: { access_token?: string; user_id?: string | number }[] };
-type LongToken = { access_token: string; expires_in?: number };
-type Profile = { user_id?: string; id?: string; username?: string; name?: string; account_type?: string; followers_count?: number; media_count?: number };
+type TokenAnswer = { access_token?: string; token_type?: string; expires_in?: number };
+type Account = { id: string; username?: string };
+type Profile = { id?: string; username?: string; name?: string; followers_count?: number; media_count?: number };
 
-const expiresAt = (sec: number | undefined) => new Date(Date.now() + (sec ?? 60 * 86400) * 1000).toISOString();
+export type InstagramAccount = { id: string; username: string };
 
-/** 認可コードを 60 日のトークンに換えて、接続を保存する */
+/** 認可コードをトークンに換えて、お店が共有した Instagram アカウントを確かめ、接続を保存する(複数あれば 1 つ目) */
 export async function connectInstagram(code: string, redirectUri: string): Promise<{ username: string }> {
   const app = await instagramApp();
   if (!app) throw new SocialApiError("Instagram 連携のアプリが設定されていません（提供側の設定）");
-  const form = new URLSearchParams({ client_id: app.id, client_secret: app.secret, grant_type: "authorization_code", redirect_uri: redirectUri, code });
-  const short = await fetchJson<TokenAnswer>("https://api.instagram.com/oauth/access_token", { method: "POST", body: form }, describe);
-  const first = short.data?.[0] ?? short;
-  if (!first.access_token) throw new SocialApiError("Instagram からトークンを受け取れませんでした");
-  const long = await fetchJson<LongToken>(
-    `https://graph.instagram.com/access_token?${new URLSearchParams({ grant_type: "ig_exchange_token", client_secret: app.secret, access_token: first.access_token })}`,
+  const t = await fetchJson<TokenAnswer>(
+    `https://graph.facebook.com/${metaGraphVersion()}/oauth/access_token?${new URLSearchParams({ client_id: app.id, client_secret: app.secret, redirect_uri: redirectUri, code })}`,
     {},
     describe,
   );
-  const profile = await fetchProfile(long.access_token);
-  if (profile.account_type && !["BUSINESS", "MEDIA_CREATOR", "CREATOR"].includes(profile.account_type)) {
-    throw new SocialApiError("プロアカウント（ビジネス・クリエイター）の Instagram だけ接続できます。Instagram のアプリの設定でプロアカウントに切り替えてください");
-  }
-  const username = profile.username ?? "";
+  if (!t.access_token) throw new SocialApiError("Meta からトークンを受け取れませんでした。もう一度接続してください");
+  const token = t.access_token;
+  const me = await fetchJson<{ client_business_id?: string; id?: string }>(graph("/me", token, { fields: "client_business_id" }, app.secret), {}, describe);
+  const assigned = await fetchJson<{ data?: Account[] }>(graph("/me/assigned_instagram_accounts", token, { fields: "id,username" }, app.secret), {}, describe);
+  const accounts: InstagramAccount[] = (assigned.data ?? []).filter((a) => /^\d{1,40}$/.test(a.id)).map((a) => ({ id: a.id, username: a.username ?? "" }));
+  if (!accounts.length) throw new SocialApiError("Instagram のアカウントが共有されていません。ログインの途中で、お店の Instagram（プロアカウント）を選んでください");
+  const first = accounts[0];
+  const profile = await fetchProfile(first.id, token, app.secret);
   await saveConnection({
     provider: "instagram",
-    accountId: String(profile.user_id ?? profile.id ?? first.user_id ?? ""),
-    accountName: username,
+    accountId: first.id,
+    accountName: profile.username ?? first.username,
     locationName: null,
     locationTitle: null,
-    accessToken: long.access_token,
+    accessToken: token,
     refreshToken: null,
-    tokenExpiresAt: expiresAt(long.expires_in),
-    meta: { followers: profile.followers_count ?? null, mediaCount: profile.media_count ?? null, name: profile.name ?? null },
+    tokenExpiresAt: t.expires_in ? new Date(Date.now() + t.expires_in * 1000).toISOString() : null, // 期限なしのトークンなら null
+    meta: { clientBusinessId: me.client_business_id ?? null, accounts, followers: profile.followers_count ?? null, mediaCount: profile.media_count ?? null, name: profile.name ?? null },
   });
-  return { username };
+  return { username: profile.username ?? first.username };
 }
 
-async function fetchProfile(token: string): Promise<Profile> {
-  return fetchJson<Profile>(graph("/me", { fields: "user_id,username,name,account_type,followers_count,media_count", access_token: token }), {}, describe);
+async function fetchProfile(igId: string, token: string, secret: string | null): Promise<Profile> {
+  return fetchJson<Profile>(graph(`/${igId}`, token, { fields: "id,username,name,followers_count,media_count" }, secret), {}, describe);
 }
 
-/** 期限が近いトークンを延長する(延長できたら新しいトークン) */
-async function freshToken(conn: { accessToken: string; tokenExpiresAt: string | null }): Promise<string> {
-  const exp = conn.tokenExpiresAt ? Date.parse(conn.tokenExpiresAt) : 0;
-  if (exp && exp < Date.now()) throw new SocialApiError("Instagram の接続の期限が切れました。もう一度接続してください");
-  if (exp && exp - Date.now() > REFRESH_BEFORE_DAYS * 86400_000) return conn.accessToken;
-  const r = await fetchJson<LongToken>(
-    `https://graph.instagram.com/refresh_access_token?${new URLSearchParams({ grant_type: "ig_refresh_token", access_token: conn.accessToken })}`,
-    {},
-    describe,
-  );
-  await updateConnection("instagram", { accessToken: r.access_token, tokenExpiresAt: expiresAt(r.expires_in) });
-  return r.access_token;
+/** 共有された Instagram アカウントが複数あるとき、使うアカウントを選ぶ(次の取り込みから) */
+export async function chooseInstagramAccount(id: string): Promise<InstagramAccount> {
+  const conn = await getConnection("instagram");
+  const accounts = ((conn?.meta?.accounts ?? []) as InstagramAccount[]).filter((a) => a.id === id);
+  if (!conn || !accounts.length) throw new SocialApiError("アカウントを選び直してください");
+  await updateConnection("instagram", { accountId: accounts[0].id, accountName: accounts[0].username, lastSyncAt: null });
+  return accounts[0];
+}
+
+/** 使えるトークン(期限のあるトークンが切れていたら、つなぎ直してもらう) */
+function usableToken(conn: Connection): string {
+  if (conn.tokenExpiresAt && Date.parse(conn.tokenExpiresAt) < Date.now()) throw new SocialApiError(RECONNECT);
+  return conn.accessToken;
 }
 
 type Media = {
@@ -110,7 +121,7 @@ function imageOf(m: Media): string | null {
 export type SyncResult = { ok: true; added: number } | { ok: false; error: string } | { ok: true; skipped: true };
 
 /**
- * 新しい投稿の写真を取り込み、フォロワー数などを更新する。トークンの延長もここで行う。
+ * 新しい投稿の写真を取り込み、フォロワー数などを更新する。
  * staleMinutes 分以内に取り込んだばかりなら何もしない(force = 今すぐ)
  */
 export async function syncInstagram(opts: { force?: boolean; staleMinutes?: number } = {}): Promise<SyncResult> {
@@ -118,14 +129,16 @@ export async function syncInstagram(opts: { force?: boolean; staleMinutes?: numb
   if (!conn) return { ok: false, error: "Instagram は接続されていません" };
   if (!(await claimSync("instagram", opts.staleMinutes ?? 60, opts.force))) return { ok: true, skipped: true };
   try {
-    const token = await freshToken(conn);
-    const profile = await fetchProfile(token);
+    const token = usableToken(conn);
+    const secret = (await instagramApp())?.secret ?? null;
+    const profile = await fetchProfile(conn.accountId, token, secret);
     const list = await fetchJson<{ data?: Media[] }>(
-      graph("/me/media", {
-        fields: "id,caption,media_type,media_url,thumbnail_url,permalink,timestamp,children{media_type,media_url,thumbnail_url}",
-        limit: String(INSTAGRAM_FETCH_LIMIT),
-        access_token: token,
-      }),
+      graph(
+        `/${conn.accountId}/media`,
+        token,
+        { fields: "id,caption,media_type,media_url,thumbnail_url,permalink,timestamp,children{media_type,media_url,thumbnail_url}", limit: String(INSTAGRAM_FETCH_LIMIT) },
+        secret,
+      ),
       {},
       describe,
     );

@@ -195,19 +195,22 @@ describe("Google ビジネスプロフィール: 口コミ・実績", () => {
 describe("提供側の設定(アプリの ID・キー)", () => {
   const empty = normalizeSocialApps(undefined);
   it("形の正しくない値は保存値として受け付けない", () => {
-    expect(socialAppError("instagramAppId", "12345678")).toBeNull();
-    expect(socialAppError("instagramAppId", "abc")).toMatch(/Instagram アプリ ID/);
+    expect(socialAppError("metaAppId", "1675445680894425")).toBeNull();
+    expect(socialAppError("metaAppId", "abc")).toMatch(/Meta アプリ ID/);
+    expect(socialAppError("metaAppSecret", "0123456789abcdef0123456789abcdef")).toBeNull();
+    expect(socialAppError("metaAppSecret", "not-a-secret!")).toMatch(/Meta アプリシークレット/);
+    expect(socialAppError("metaConfigId", "1975910693388878")).toBeNull();
     expect(socialAppError("googleClientId", "1234-abc.apps.googleusercontent.com")).toBeNull();
     expect(socialAppError("googleClientId", "evil.example.com")).toMatch(/googleusercontent/);
     expect(socialAppError("mapsEmbedKey", "short")).toMatch(/20 文字以上/);
-    expect(normalizeSocialApps({ instagramAppId: "12345678", instagramAppSecret: "x", mapsEmbedKey: 42 })).toEqual({ ...empty, instagramAppId: "12345678" });
+    expect(normalizeSocialApps({ metaAppId: "12345678", metaAppSecret: "x", mapsEmbedKey: 42 })).toEqual({ ...empty, metaAppId: "12345678" });
   });
   it("画面の値 > 環境変数。どちらも無ければ未設定", () => {
     const saved = { ...empty, mapsEmbedKey: "AIzaScreenKey000000000000" };
     const r = resolveSocialApps(saved, { GOOGLE_MAPS_EMBED_KEY: "AIzaEnvKey0000000000000000", GOOGLE_PLACES_API_KEY: " AIzaPlacesEnv0000000000000 ", INSTAGRAM_APP_ID: "" });
     expect(r.mapsEmbedKey).toEqual({ value: "AIzaScreenKey000000000000", source: "screen" });
     expect(r.placesApiKey).toEqual({ value: "AIzaPlacesEnv0000000000000", source: "env" });
-    expect(r.instagramAppId).toEqual({ value: null, source: null });
+    expect(r.metaAppId).toEqual({ value: null, source: null });
   });
   it("秘密の値は末尾 4 文字だけ見せる", () => {
     expect(maskSecret("abcdefghijklmnop")).toBe("…mnop");

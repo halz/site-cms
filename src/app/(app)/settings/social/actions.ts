@@ -12,7 +12,7 @@ import { placesApiKey } from "@/lib/social/config";
 import { chooseGoogleLocation, syncGoogleReviews } from "@/lib/social/google";
 import { applyGoogleBookingLink, applyGoogleHours } from "@/lib/social/google-sync";
 import { fetchJson, SocialApiError } from "@/lib/social/http";
-import { syncInstagram } from "@/lib/social/instagram";
+import { chooseInstagramAccount, syncInstagram } from "@/lib/social/instagram";
 import { deleteConnection, getConnection, getSocialApps, getSocialSettings, saveSocialApps, saveSocialSettings, type SocialProvider } from "@/lib/social/store";
 
 export type SocialFormState = { error?: string; ok?: string } | null;
@@ -195,6 +195,19 @@ export async function chooseLocation(_: SocialFormState, fd: FormData): Promise<
     await audit("social.location", { targetType: "system", details: { location: c.title, account: c.accountName } });
     await syncGoogleReviews({ force: true });
     return done(`「${c.title}」を選びました`, true);
+  } catch (e) {
+    return { error: message(e, "選べませんでした") };
+  }
+}
+
+/** 共有された Instagram アカウントのうち、使うアカウントを選ぶ */
+export async function chooseIgAccount(_: SocialFormState, fd: FormData): Promise<SocialFormState> {
+  try {
+    await requireSocialManage();
+    const a = await chooseInstagramAccount(String(fd.get("account") ?? ""));
+    await audit("social.location", { targetType: "system", details: { provider: "instagram", account: a.username } });
+    await syncInstagram({ force: true });
+    return done(`@${a.username} を使います`, true);
   } catch (e) {
     return { error: message(e, "選べませんでした") };
   }
