@@ -55,7 +55,8 @@ describe("LP の編集操作", () => {
   it("非表示・配色", () => {
     const d = setHidden(doc(), "s2", true);
     expect(d.sections[1].hidden).toBe(true);
-    expect(setTheme(d, { palette: "sage" }).theme).toEqual({ palette: "sage", font: "sans" });
+    expect(setTheme(d, { palette: "sage" }).theme).toEqual({ palette: "sage", font: "sans", motion: "subtle" });
+    expect(setTheme(d, { motion: "none" }).theme).toEqual({ palette: "linen", font: "sans", motion: "none" });
   });
 
   it("移動: 端では動かない", () => {

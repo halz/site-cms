@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   DEFAULT_LP_SETTINGS,
   LP_SECTIONS,
+  LP_MOTION_IDS,
   LP_SECTION_TYPES,
   type LpData,
   type LpDoc,
@@ -44,7 +45,7 @@ describe("LP の内容", () => {
 
   it("壊れた値は既定値で埋め、知らない種類のセクションは捨てる", () => {
     const doc = normalizeLpDoc({
-      theme: { palette: "neon", font: "serif" },
+      theme: { palette: "neon", font: "serif", motion: "spin" },
       sections: [
         { id: "a", type: "hero", variant: "nope", props: { title: 123, button: { kind: "javascript", url: "javascript:alert(1)" } } },
         { id: "b", type: "unknown", props: {} },
@@ -52,7 +53,7 @@ describe("LP の内容", () => {
         "broken",
       ],
     });
-    expect(doc.theme).toEqual({ palette: "linen", font: "serif" });
+    expect(doc.theme).toEqual({ palette: "linen", font: "serif", motion: "subtle" });
     expect(doc.sections).toHaveLength(2);
     const [hero, cta] = doc.sections;
     expect(hero).toMatchObject({ id: "a", type: "hero", variant: "center", hidden: false });
@@ -61,7 +62,13 @@ describe("LP の内容", () => {
     // 同じ ID が 2 つあれば、後のほうを付け直す
     expect(cta.id).not.toBe("a");
     expect(cta).toMatchObject({ type: "cta", hidden: true, props: { heading: "予約", button: { label: "電話する", kind: "tel", url: "" } } });
-    expect(normalizeLpDoc(null)).toEqual({ v: 1, meta: { title: "", description: "" }, theme: { palette: "linen", font: "sans" }, sections: [] });
+    expect(normalizeLpDoc(null)).toEqual({ v: 1, meta: { title: "", description: "" }, theme: { palette: "linen", font: "sans", motion: "subtle" }, sections: [] });
+  });
+
+  it("動き: なし・上品・軽やかを保つ。設定の無い(前に作った)ページは「上品」", () => {
+    for (const motion of LP_MOTION_IDS) expect(normalizeLpDoc({ theme: { palette: "sage", font: "sans", motion } }).theme.motion).toBe(motion);
+    expect(normalizeLpDoc({ theme: { palette: "sage", font: "sans" } }).theme).toEqual({ palette: "sage", font: "sans", motion: "subtle" });
+    expect(LP_MOTION_IDS).toEqual(["none", "subtle", "lively"]);
   });
 
   it("新しいセクションも、既定値から正規化して変わらない", () => {

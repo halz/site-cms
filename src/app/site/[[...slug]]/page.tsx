@@ -45,7 +45,7 @@ export default async function LpPublicPage({ params }: Props) {
     <>
       {/* 管理画面の配色(端末がダークモードだと暗い地色)が LP の外側に出ないよう、ページの地色を LP の配色に合わせる */}
       <style>{`html{color-scheme:light}body{background:${LP_PALETTES[lp.doc.theme.palette].bg}}`}</style>
-      <LpView doc={lp.doc} data={lp.data} className="min-h-dvh" />
+      <LpView doc={lp.doc} data={lp.data} className="min-h-dvh" motion />
     </>
   );
 }

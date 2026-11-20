@@ -1,0 +1,219 @@
+/*
+ * LP の動き(公開ページ・プレビューだけ。編集画面・デザイン案の縮小表示では動かさない)。
+ * LpRoot に data-lp-motion="subtle | lively" が付いたときだけ効く。
+ *
+ * 方針は .claude/skills/motion-design(LottieFiles の Motion Design Skill)に沿う:
+ *   - 1 つのページで 1 つの性格を通す。subtle = 上品(Premium: ゆっくり・行き過ぎない)/ lively = 軽やか(Playful: 少しはずむ)
+ *   - 時間は性格ごとの 3 段(上品 350 / 500 / 800ms、軽やか 150 / 250 / 400ms)から選ぶ
+ *   - 現れるときは減速する曲線(ease-out)。押したときの戻りは性格の基本の曲線
+ *   - 動かすのは transform と opacity だけ(レイアウトを動かさない)
+ *   - 主役が先: メインビジュアルは「小見出し → 見出し → 説明 → ボタン」、ほかは「見出しのかたまり → 一覧」の順。
+ *     方向は下からにそろえ、一覧の時間差は合計 500ms 未満(6 つ目以降は同時)
+ *   - 主の動き(文字・カード)に、従の動き(写真がゆっくり落ち着く・飾り線が引かれる)を重ねる。ずっと続く動きは付けない(5 秒を超える動きは止められる必要があるため)
+ *   - スマホは時間 0.8 倍・時間差 0.7 倍。「視差効果を減らす」設定の端末では、位置を動かさず短いフェードだけ
+ *
+ * いつ動くか:
+ *   - 最初のセクション: 読み込んだときに CSS だけで動く(スクリプトを待たない・ちらつかない)
+ *   - 2 つ目から: lp-motion.tsx が、画面に入ったセクションに data-lp-in を付けたときに動く。
+ *     スクリプトが動くまで(data-lp-motion-ready が付くまで)は何も隠さない。最初から見えているセクション(data-lp-static)は動かさない
+ */
+
+[data-lp-motion] {
+  --lpm-k: 1; /* 時間の倍率 */
+  --lpm-sk: 1; /* 時間差の倍率 */
+  --lpm-line-from: 0;
+  --lpm-drop: -6px;
+}
+[data-lp-motion="subtle"] {
+  --lpm-enter: cubic-bezier(0.33, 1, 0.68, 1); /* ease-out-cubic */
+  --lpm-ease: cubic-bezier(0.4, 0, 0.2, 1); /* Premium の基本の曲線 */
+  --lpm-block: 800ms;
+  --lpm-shift: 20px;
+  --lpm-item: 500ms;
+  --lpm-item-shift: 12px;
+  --lpm-item-scale: 0.98;
+  --lpm-stagger: 80ms;
+  --lpm-lead: 120ms;
+  --lpm-hero: 800ms;
+  --lpm-hero-shift: 16px;
+  --lpm-hero-stagger: 140ms;
+  --lpm-hero-lead: 150ms;
+  --lpm-settle: 1600ms;
+  --lpm-settle-scale: 1.06;
+  --lpm-quick: 350ms;
+  --lpm-hover: 1.02;
+  --lpm-press: 0.98;
+  --lpm-release: 180ms;
+}
+[data-lp-motion="lively"] {
+  --lpm-enter: cubic-bezier(0.34, 1.56, 0.64, 1); /* ease-out-back(1 割ほど行き過ぎて戻る) */
+  --lpm-ease: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --lpm-block: 400ms;
+  --lpm-shift: 32px;
+  --lpm-item: 250ms;
+  --lpm-item-shift: 24px;
+  --lpm-item-scale: 0.94;
+  --lpm-stagger: 60ms;
+  --lpm-lead: 80ms;
+  --lpm-hero: 400ms;
+  --lpm-hero-shift: 28px;
+  --lpm-hero-stagger: 100ms;
+  --lpm-hero-lead: 100ms;
+  --lpm-settle: 900ms;
+  --lpm-settle-scale: 1.08;
+  --lpm-quick: 250ms;
+  --lpm-hover: 1.04;
+  --lpm-press: 0.95;
+  --lpm-release: 260ms;
+}
+@media (max-width: 767px) {
+  [data-lp-motion] {
+    --lpm-k: 0.8;
+    --lpm-sk: 0.7;
+  }
+}
+/* 「視差効果を減らす」: 位置・大きさを動かさず、半分の時間のフェードだけ。時間差もなし */
+@media (prefers-reduced-motion: reduce) {
+  [data-lp-motion] {
+    --lpm-enter: ease-out;
+    --lpm-ease: ease-out;
+    --lpm-k: 0.5;
+    --lpm-sk: 0;
+    --lpm-shift: 0px;
+    --lpm-item-shift: 0px;
+    --lpm-item-scale: 1;
+    --lpm-hero-shift: 0px;
+    --lpm-settle-scale: 1;
+    --lpm-line-from: 1;
+    --lpm-drop: 0px;
+    --lpm-hover: 1;
+    --lpm-press: 1;
+  }
+}
+
+@keyframes lpm-rise {
+  from {
+    opacity: 0;
+    transform: translate3d(0, var(--lpm-shift), 0);
+  }
+}
+@keyframes lpm-item {
+  from {
+    opacity: 0;
+    transform: translate3d(0, var(--lpm-item-shift), 0) scale(var(--lpm-item-scale));
+  }
+}
+/* 横に流す一覧: 縦に動かすと一時的に縦のスクロールバーが出るので、大きさとフェードだけ */
+@keyframes lpm-pop {
+  from {
+    opacity: 0;
+    transform: scale(var(--lpm-item-scale));
+  }
+}
+@keyframes lpm-hero {
+  from {
+    opacity: 0;
+    transform: translate3d(0, var(--lpm-hero-shift), 0);
+  }
+}
+@keyframes lpm-settle {
+  from {
+    transform: scale(var(--lpm-settle-scale));
+  }
+}
+@keyframes lpm-line {
+  from {
+    transform: scaleX(var(--lpm-line-from));
+  }
+}
+@keyframes lpm-drop {
+  from {
+    opacity: 0;
+    transform: translate3d(0, var(--lpm-drop), 0);
+  }
+}
+
+/* 一覧の何番目か(6 つ目以降は同じ時間に出す) */
+[data-lp-motion] :is(ul, ol, [data-lpm-stagger], [data-lpm-hero]) > :nth-child(2) {
+  --lpm-i: 1;
+}
+[data-lp-motion] :is(ul, ol, [data-lpm-stagger], [data-lpm-hero]) > :nth-child(3) {
+  --lpm-i: 2;
+}
+[data-lp-motion] :is(ul, ol, [data-lpm-stagger], [data-lpm-hero]) > :nth-child(4) {
+  --lpm-i: 3;
+}
+[data-lp-motion] :is(ul, ol, [data-lpm-stagger], [data-lpm-hero]) > :nth-child(5) {
+  --lpm-i: 4;
+}
+[data-lp-motion] :is(ul, ol, [data-lpm-stagger], [data-lpm-hero]) > :nth-child(n + 6) {
+  --lpm-i: 5;
+}
+
+@media screen {
+  /* まだ画面に入っていないセクションは隠しておく(スクリプトが動いてから) */
+  [data-lp-motion-ready] > section:not(:first-of-type):not([data-lp-in]):not([data-lp-static]) > div:not(.absolute) {
+    opacity: 0;
+  }
+
+  /* セクションの中身のかたまり: 下から現れる(メインビジュアルは文字ごとに動かすので除く) */
+  :is([data-lp-motion] > section:first-of-type, [data-lp-motion] > section[data-lp-in]) > div:not(.absolute):not(:has([data-lpm-hero])) {
+    animation: lpm-rise calc(var(--lpm-block) * var(--lpm-k)) var(--lpm-enter) backwards;
+  }
+
+  /* 一覧(カード・メニュー・写真など): 見出しのあとに、順に現れる */
+  :is([data-lp-motion] > section:first-of-type, [data-lp-motion] > section[data-lp-in]) :is(ul, ol, [data-lpm-stagger]) > * {
+    animation: lpm-item calc(var(--lpm-item) * var(--lpm-k)) var(--lpm-enter) backwards;
+    animation-delay: calc(var(--lpm-lead) * var(--lpm-k) + var(--lpm-i, 0) * var(--lpm-stagger) * var(--lpm-sk));
+  }
+  :is([data-lp-motion] > section:first-of-type, [data-lp-motion] > section[data-lp-in]) [data-lpm-row] > * {
+    animation-name: lpm-pop;
+  }
+
+  /* メインビジュアル: 小見出し → 見出し → 説明 → ボタン。写真は少し大きい状態からゆっくり落ち着く */
+  :is([data-lp-motion] > section:first-of-type, [data-lp-motion] > section[data-lp-in]) [data-lpm-hero] > * {
+    animation: lpm-hero calc(var(--lpm-hero) * var(--lpm-k)) var(--lpm-enter) backwards;
+    animation-delay: calc(var(--lpm-hero-lead) * var(--lpm-k) + var(--lpm-i, 0) * var(--lpm-hero-stagger) * var(--lpm-sk));
+  }
+  :is([data-lp-motion] > section:first-of-type, [data-lp-motion] > section[data-lp-in]) [data-lpm-settle] {
+    animation: lpm-settle calc(var(--lpm-settle) * var(--lpm-k)) cubic-bezier(0.33, 1, 0.68, 1) backwards;
+  }
+
+  /* 見出しの下の飾り線: 見出しのあとに引かれる */
+  :is([data-lp-motion] > section:first-of-type, [data-lp-motion] > section[data-lp-in]) [data-lpm-line] {
+    animation: lpm-line calc(var(--lpm-item) * var(--lpm-k)) var(--lpm-ease) backwards;
+    animation-delay: calc(var(--lpm-lead) * 2 * var(--lpm-k));
+    transform-origin: left center;
+  }
+  [data-lp-motion] [data-lpm-line="center"] {
+    transform-origin: center;
+  }
+
+  /* よくある質問: 開いた答えが上からそっと出る */
+  [data-lp-motion] details[open] > :not(summary) {
+    animation: lpm-drop calc(var(--lpm-quick) * var(--lpm-k)) var(--lpm-enter) backwards;
+  }
+}
+
+/* ボタン: 指を乗せると少し大きく(すぐに)、押すと少し縮む。離したときはゆっくり戻る */
+[data-lp-motion] [data-lp-btn] {
+  transition:
+    transform var(--lpm-release) var(--lpm-ease),
+    opacity var(--lpm-release) var(--lpm-ease);
+}
+@media (hover: hover) {
+  [data-lp-motion] [data-lp-btn]:hover {
+    transform: scale(var(--lpm-hover));
+    transition-duration: 90ms;
+  }
+}
+[data-lp-motion] [data-lp-btn]:active {
+  transform: scale(var(--lpm-press));
+  transition-duration: 80ms;
+}
+
+/* 編集画面の「動き」の選択肢の見本: 指を乗せる・選ぶと、その動きで 3 本の線が現れる */
+:is(button:hover, button:focus-visible) > .lpm-demo[data-lp-motion] [data-lpm-stagger] > * {
+  animation: lpm-item calc(var(--lpm-item) * var(--lpm-k)) var(--lpm-enter) backwards;
+  animation-delay: calc(var(--lpm-i, 0) * var(--lpm-stagger) * var(--lpm-sk));
+}

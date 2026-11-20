@@ -1,5 +1,7 @@
 // LP のセクション(種類 × デザイン案)。フックは使わない(サーバーでもブラウザでも描ける)。
 // 色は LpView が渡す CSS 変数(--lp-*)、幅の切り替えはコンテナクエリ(@3xl: = 枠の幅 768px 以上)。
+// 動き(lp-motion.css)の目印: data-lpm-hero(順に出す文字)・data-lpm-settle(落ち着く写真)・data-lpm-line(引かれる線)・
+// data-lpm-stagger(ul・ol 以外の一覧)・data-lpm-row(横に流す一覧)・data-lp-btn(ボタン)。セクションの中身と ul・ol の一覧には目印なしで動きが付く
 import type { ReactNode } from "react";
 import { type LpButton, type LpData, type LpReview, type LpSection, type LpSectionOf, pickReviews, resolveButton, staffForLp } from "@/lib/domain/lp";
 import { yen } from "@/lib/domain/report";
@@ -55,7 +57,7 @@ function Button({
     );
   }
   return (
-    <a href={link.href} {...(link.external ? { target: "_blank", rel: "noopener noreferrer" } : {})} className={`${cls} transition-opacity hover:opacity-85`}>
+    <a href={link.href} {...(link.external ? { target: "_blank", rel: "noopener noreferrer" } : {})} className={`${cls} transition-opacity hover:opacity-85`} data-lp-btn>
       {text({ sectionId, path: "button.label", value: editing ? button.label : link.label, as: "span" })}
     </a>
   );
@@ -81,7 +83,7 @@ function Hero({ section: s, data, text, editing }: SectionProps<"hero">) {
   const copy = (align: string, onPhoto = false) => {
     const muted = onPhoto ? "text-white/85" : "text-(--lp-muted)";
     return (
-      <div className={`flex flex-col gap-5 ${align}`}>
+      <div className={`flex flex-col gap-5 ${align}`} data-lpm-hero>
         {text({ sectionId: s.id, path: "eyebrow", value: p.eyebrow, as: "p", className: `text-[12px] leading-none font-medium tracking-[0.28em] ${muted}` })}
         {text({ sectionId: s.id, path: "title", value: p.title, as: "h1", className: `text-[clamp(30px,7.4cqw,60px)] leading-[1.3] font-semibold tracking-[0.03em] ${balance}` })}
         {text({ sectionId: s.id, path: "lead", value: p.lead, as: "p", className: `max-w-xl text-[15px] leading-[2] text-pretty @3xl:text-[16px] ${muted}` })}
@@ -94,7 +96,7 @@ function Hero({ section: s, data, text, editing }: SectionProps<"hero">) {
       <section className="relative isolate overflow-hidden bg-(--lp-accent) text-white">
         {p.image && (
           <>
-            <div className="absolute inset-0 -z-20">
+            <div className="absolute inset-0 -z-20" data-lpm-settle>
               <Photo src={p.image} />
             </div>
             <div className="absolute inset-0 -z-10 bg-[linear-gradient(to_top,rgb(0_0_0/0.62),rgb(0_0_0/0.18)_60%,rgb(0_0_0/0.05))]" aria-hidden />
@@ -109,8 +111,10 @@ function Hero({ section: s, data, text, editing }: SectionProps<"hero">) {
       <section className="bg-(--lp-surface)">
         <div className="mx-auto grid w-full max-w-6xl @3xl:min-h-[560px] @3xl:grid-cols-2">
           <div className="flex items-center px-6 py-16 @3xl:px-12 @3xl:py-20">{copy("items-start text-left")}</div>
-          <div className="aspect-[4/3] @3xl:aspect-auto">
-            <Photo src={p.image} editing={editing} />
+          <div className="aspect-[4/3] overflow-hidden @3xl:aspect-auto">
+            <div className="size-full" data-lpm-settle>
+              <Photo src={p.image} editing={editing} />
+            </div>
           </div>
         </div>
       </section>
@@ -120,7 +124,7 @@ function Hero({ section: s, data, text, editing }: SectionProps<"hero">) {
     <section className="relative isolate overflow-hidden bg-(--lp-surface)">
       {p.image && (
         <>
-          <div className="absolute inset-0 -z-20">
+          <div className="absolute inset-0 -z-20" data-lpm-settle>
             <Photo src={p.image} />
           </div>
           <div className="absolute inset-0 -z-10 bg-(--lp-bg)/75" aria-hidden />
@@ -146,7 +150,7 @@ function Concept({ section: s, text, editing }: SectionProps<"concept">) {
           </div>
           <div className="flex flex-col gap-6">
             {heading}
-            <span className="h-px w-12 bg-(--lp-accent)" aria-hidden />
+            <span className="h-px w-12 bg-(--lp-accent)" aria-hidden data-lpm-line />
             {body}
           </div>
         </div>
@@ -167,7 +171,7 @@ function Concept({ section: s, text, editing }: SectionProps<"concept">) {
     <section className={sectionPad}>
       <div className={`${wrap} flex flex-col items-center gap-7 text-center`}>
         {heading}
-        <span className="h-px w-12 bg-(--lp-accent)" aria-hidden />
+        <span className="h-px w-12 bg-(--lp-accent)" aria-hidden data-lpm-line="center" />
         <div className="max-w-2xl">{body}</div>
       </div>
     </section>
@@ -478,7 +482,7 @@ function Reasons({ section: s, text, editing }: SectionProps<"reasons">) {
       <section className={sectionPad}>
         <div className={`${wrap} grid gap-8 @3xl:grid-cols-[2fr_3fr] @3xl:gap-14`}>
           <div className="border-t-2 border-(--lp-accent) pt-5">{head("items-start text-left")}</div>
-          <div className="flex flex-col gap-8 @3xl:pt-5">
+          <div className="flex flex-col gap-8 @3xl:pt-5" data-lpm-stagger>
             {empty}
             {items.map(({ item: it, i }, n) => (
               <div key={i} className="flex flex-col gap-2">
@@ -614,7 +618,7 @@ function GoogleReviews({ section: s, data, text, editing }: SectionProps<"review
         )}
         {items.length > 0 &&
           (scroll ? (
-            <ul className="flex snap-x snap-mandatory gap-3 overflow-x-auto px-6 pb-2 @3xl:px-10">
+            <ul className="flex snap-x snap-mandatory gap-3 overflow-x-auto px-6 pb-2 @3xl:px-10" data-lpm-row>
               {items.map((r) => (
                 <li key={r.id} className="w-[80%] shrink-0 snap-start @3xl:w-[340px]">
                   {card(r)}
@@ -657,7 +661,7 @@ function GoogleMap({ section: s, data, text, editing }: SectionProps<"map">) {
     if ((!href || !value.trim()) && !editing) return null;
     const label = text({ sectionId: s.id, path, value, as: "span" });
     return href ? (
-      <a href={href} target="_blank" rel="noopener noreferrer" className={`${pill} ${cls}`}>
+      <a href={href} target="_blank" rel="noopener noreferrer" className={`${pill} ${cls}`} data-lp-btn>
         {label}
       </a>
     ) : (
@@ -760,7 +764,7 @@ function Instagram({ section: s, data, text, editing }: SectionProps<"instagram"
         )}
         {posts.length > 0 &&
           (scroll ? (
-            <ul className="flex snap-x snap-mandatory gap-3 overflow-x-auto px-6 pb-2 @3xl:px-10">
+            <ul className="flex snap-x snap-mandatory gap-3 overflow-x-auto px-6 pb-2 @3xl:px-10" data-lpm-row>
               {posts.map((post) => (
                 <li key={post.id} className="w-[60%] shrink-0 snap-start @3xl:w-[280px]">
                   {tile(post)}
@@ -781,6 +785,7 @@ function Instagram({ section: s, data, text, editing }: SectionProps<"instagram"
               target="_blank"
               rel="noopener noreferrer"
               className="inline-flex min-h-12 items-center justify-center rounded-full border border-(--lp-accent) px-8 py-3 text-[15px] leading-tight font-semibold tracking-[0.06em] text-(--lp-accent) transition-opacity hover:opacity-85"
+              data-lp-btn
             >
               {text({ sectionId: s.id, path: "buttonLabel", value: p.buttonLabel, as: "span" })}
             </a>
@@ -811,7 +816,7 @@ function Gallery({ section: s, text, editing }: SectionProps<"gallery">) {
           </div>
         )}
         {scroll ? (
-          <ul className="flex snap-x snap-mandatory gap-3 overflow-x-auto px-6 pb-2 @3xl:px-10">
+          <ul className="flex snap-x snap-mandatory gap-3 overflow-x-auto px-6 pb-2 @3xl:px-10" data-lpm-row>
             {p.images.map((im, i) => (
               <li key={i} className="w-[72%] shrink-0 snap-start @3xl:w-[340px]">
                 <div className="aspect-[4/5] overflow-hidden rounded-2xl">
@@ -973,7 +978,7 @@ function Faq({ section: s, text, editing }: SectionProps<"faq">) {
       <div className={`${wrap} flex flex-col gap-10`}>
         {text({ sectionId: s.id, path: "heading", value: p.heading, as: "h2", className: `${h2} text-center` })}
         {!p.items.length && <EmptyHint>質問はサイドバーの「内容」で追加できます</EmptyHint>}
-        <div className="mx-auto flex w-full max-w-3xl flex-col">
+        <div className="mx-auto flex w-full max-w-3xl flex-col" data-lpm-stagger>
           {items.map(({ item: it, i }) =>
             // 開いて読むデザインは、公開ページでは押すと開く。編集画面では、文字を直せるよう開いたまま出す
             s.variant === "accordion" && !editing ? (

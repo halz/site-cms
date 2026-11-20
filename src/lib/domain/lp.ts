@@ -32,8 +32,20 @@ export const LP_FONTS = {
 } as const;
 export type LpFontId = keyof typeof LP_FONTS;
 
-export type LpTheme = { palette: LpPaletteId; font: LpFontId };
-export const DEFAULT_LP_THEME: LpTheme = { palette: "linen", font: "sans" };
+/**
+ * 公開ページの動き(.claude/skills/motion-design の「動きの性格」から、美容室に合う 2 つ)。
+ * subtle = 上品(Premium: ゆっくり・はずまない)/ lively = 軽やか(Playful: 少しはずむ)。編集画面では動かさない
+ */
+export const LP_MOTIONS = {
+  none: { label: "なし", hint: "動きを付けません" },
+  subtle: { label: "上品", hint: "ゆっくり、ふわっと現れます（おすすめ）" },
+  lively: { label: "軽やか", hint: "少しはずむように現れます" },
+} as const;
+export type LpMotionId = keyof typeof LP_MOTIONS;
+export const LP_MOTION_IDS = Object.keys(LP_MOTIONS) as LpMotionId[];
+
+export type LpTheme = { palette: LpPaletteId; font: LpFontId; motion: LpMotionId };
+export const DEFAULT_LP_THEME: LpTheme = { palette: "linen", font: "sans", motion: "subtle" };
 
 // ---- ボタンのリンク先 ----
 
@@ -498,6 +510,8 @@ export function normalizeLpDoc(v: unknown): LpDoc {
     theme: {
       palette: (LP_PALETTE_IDS as string[]).includes(theme.palette as string) ? (theme.palette as LpPaletteId) : DEFAULT_LP_THEME.palette,
       font: theme.font === "serif" ? "serif" : "sans",
+      // 動きの設定が無い(この設定ができる前に作った)ページは「上品」
+      motion: (LP_MOTION_IDS as string[]).includes(theme.motion as string) ? (theme.motion as LpMotionId) : DEFAULT_LP_THEME.motion,
     },
     sections: (Array.isArray(o.sections) ? o.sections : [])
       .slice(0, LP_MAX_SECTIONS)

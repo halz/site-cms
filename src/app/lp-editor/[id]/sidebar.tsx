@@ -10,6 +10,8 @@ import {
   LP_FONTS,
   LP_LIST_MAX,
   LP_MAX_SECTIONS,
+  LP_MOTION_IDS,
+  LP_MOTIONS,
   LP_PALETTE_IDS,
   LP_PALETTES,
   LP_SECTION_TYPES,
@@ -140,6 +142,38 @@ function PagePanel({ doc, data, device, ops, pageId, publicUrl, isPublished }: C
               );
             })}
           </div>
+        </section>
+
+        <section className="space-y-2">
+          <h3 className="section-title">動き</h3>
+          {/* 公開ページで、画面に入った部分がふわっと現れる(lp-motion.css)。指を乗せると見本が動く */}
+          <div className="grid grid-cols-3 gap-1.5">
+            {LP_MOTION_IDS.map((id) => {
+              const active = doc.theme.motion === id;
+              return (
+                <button
+                  key={id}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => ops.apply((d) => setTheme(d, { motion: id }))}
+                  className={`rounded-lg border px-3 py-2.5 text-left transition-colors ${active ? "border-primary bg-accent-soft ring-1 ring-primary" : "border-border hover:bg-hover"}`}
+                >
+                  <span className="lpm-demo block" {...(id === "none" ? {} : { "data-lp-motion": id })} aria-hidden>
+                    <span className="flex flex-col gap-1" data-lpm-stagger>
+                      <span className="h-1 w-4/5 rounded-full bg-current opacity-40" />
+                      <span className="h-1 w-3/5 rounded-full bg-current opacity-25" />
+                      <span className="h-1 w-2/5 rounded-full bg-current opacity-25" />
+                    </span>
+                  </span>
+                  <span className="mt-2 block text-[13px]">{LP_MOTIONS[id].label}</span>
+                </button>
+              );
+            })}
+          </div>
+          <p className="text-[12px] leading-relaxed text-soft">
+            {LP_MOTIONS[doc.theme.motion].hint}
+            {doc.theme.motion !== "none" && "。編集画面では動きません。上の「プレビュー」で確かめられます"}
+          </p>
         </section>
 
         <section className="space-y-2">

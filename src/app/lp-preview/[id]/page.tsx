@@ -38,7 +38,7 @@ export default async function LpPreviewPage({ params, searchParams }: PageProps<
         </Link>
       </div>
       <div className="flex-1">
-        <LpView doc={version?.doc ?? page.draft} data={data} />
+        <LpView doc={version?.doc ?? page.draft} data={data} motion />
       </div>
     </div>
   );
