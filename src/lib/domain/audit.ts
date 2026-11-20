@@ -154,6 +154,7 @@ export const ACTION_LABELS: Record<string, string> = {
   "supplier.active": "仕入先の使用・停止を切り替え",
   // 設定
   "settings.shop": "店舗情報・営業時間を変更",
+  "settings.favicon": "アイコン（ファビコン）を変更",
   "settings.colors": "カテゴリの色を変更",
   "settings.booking": "Web 予約の設定を変更",
   "settings.line_login": "LINE ログインの設定を変更",

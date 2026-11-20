@@ -268,3 +268,36 @@ export function smsEndpoint(s: SmsSettings): { baseUrl: string; token: string } 
   if (!baseUrl) return null;
   return { baseUrl: baseUrl.replace(/\/+$/, ""), token: s.apiToken };
 }
+
+// ---- サイトのアイコン(ファビコン) ----
+// 画像はブラウザで 192×192 の PNG にしてから保存する。毎ページの metadata は軽い版(更新時刻)だけを読む
+const FAVICON_KEY = "favicon";
+const FAVICON_VERSION_KEY = "favicon_version";
+
+export type FaviconData = { data: string; updatedAt: string };
+
+export async function getFavicon(): Promise<FaviconData | null> {
+  const row = await db.query.settings.findFirst({ where: eq(settings.key, FAVICON_KEY) });
+  const v = row?.value as Partial<FaviconData> | null | undefined;
+  return v?.data && v.updatedAt ? { data: v.data, updatedAt: v.updatedAt } : null;
+}
+
+/** 今のアイコンの版(更新時刻)。未設定なら null */
+export async function getFaviconVersion(): Promise<string | null> {
+  const row = await db.query.settings.findFirst({ where: eq(settings.key, FAVICON_VERSION_KEY) });
+  return typeof row?.value === "string" ? row.value : null;
+}
+
+/** アイコンを保存する(null で既定に戻す) */
+export async function saveFavicon(value: FaviconData | null): Promise<void> {
+  if (!value) {
+    await db.delete(settings).where(eq(settings.key, FAVICON_KEY));
+    await db.delete(settings).where(eq(settings.key, FAVICON_VERSION_KEY));
+    return;
+  }
+  for (const [key, v] of [
+    [FAVICON_KEY, value],
+    [FAVICON_VERSION_KEY, value.updatedAt],
+  ] as const)
+    await db.insert(settings).values({ key, value: v }).onConflictDoUpdate({ target: settings.key, set: { value: v } });
+}
