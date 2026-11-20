@@ -1,12 +1,19 @@
 import type { Metadata, Viewport } from "next";
 import { GeistSans } from "geist/font/sans";
+import { getFaviconVersion } from "@/lib/settings";
 import "./globals.css";
 
-export const metadata: Metadata = {
-  title: { default: "Rota Hair 管理", template: "%s | Rota Hair 管理" },
-  description: "Rota Hair バックオフィス",
-  robots: { index: false, follow: false },
-};
+export async function generateMetadata(): Promise<Metadata> {
+  // 設定でアイコンを変えていればそれを、なければ既定の /icon.svg を使う(?v= で変更をすぐ反映)
+  const v = await getFaviconVersion().catch(() => null);
+  const icon = v ? `/api/favicon?v=${encodeURIComponent(v)}` : "/icon.svg";
+  return {
+    title: { default: "Rota Hair 管理", template: "%s | Rota Hair 管理" },
+    description: "Rota Hair バックオフィス",
+    robots: { index: false, follow: false },
+    icons: { icon, apple: v ? icon : undefined },
+  };
+}
 
 export const viewport: Viewport = {
   width: "device-width",
