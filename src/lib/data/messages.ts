@@ -6,7 +6,6 @@ import { findRevisitCandidates, isBirthdayMonth, type VisitInfo } from "@/lib/do
 import { renderTemplate } from "@/lib/domain/template";
 import { addDays, formatDateJa, minToHm } from "@/lib/domain/time";
 import { getSettings } from "@/lib/settings";
-import { currentReviewUrl } from "@/lib/social/review-url";
 import { menuLabel, visitLabel } from "./reservations";
 
 type NewTask = typeof messageTasks.$inferInsert;
@@ -17,8 +16,7 @@ type NewTask = typeof messageTasks.$inferInsert;
  */
 export async function generateMessageTasks(today: string): Promise<number> {
   const s = await getSettings();
-  // {reviewUrl}: Google の口コミを書くページ(Instagram・Google 連携。設定が無ければ空)
-  const base = { shop: s.shopName, shopPhone: s.shopPhone, reviewUrl: await currentReviewUrl() };
+  const base = { shop: s.shopName, shopPhone: s.shopPhone };
   const tasks: NewTask[] = [];
 
   // 1. 前日リマインド: 明日の予約

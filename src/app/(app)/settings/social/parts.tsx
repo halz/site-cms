@@ -27,9 +27,12 @@ export function IntegrationCard({
   data,
   prep,
   status,
+  id,
   children,
 }: {
   title: string;
+  /** ページ内リンクの行き先 */
+  id?: string;
   approval: Approval;
   can: string[];
   data: string[];
@@ -39,7 +42,7 @@ export function IntegrationCard({
 }) {
   const a = APPROVAL[approval];
   return (
-    <section className="card space-y-4" aria-label={title}>
+    <section className="card scroll-mt-4 space-y-4" aria-label={title} id={id}>
       <div className="flex flex-wrap items-center gap-2">
         <h3 className="text-[15px] font-semibold">{title}</h3>
         <Tag tone={a.tone}>{a.label}</Tag>

@@ -124,18 +124,14 @@ export function PlaceSearch({ initialQuery, disabled }: { initialQuery: string; 
   );
 }
 
-/** Place ID と口コミの URL を手で入れる */
-export function MapSettingsForm({ placeId, reviewUrl, disabled }: { placeId: string | null; reviewUrl: string | null; disabled: boolean }) {
+/** Place ID を手で入れる */
+export function MapSettingsForm({ placeId, disabled }: { placeId: string | null; disabled: boolean }) {
   const [state, action] = useActionState<SocialFormState, FormData>(saveMapSettings, null);
   return (
     <KeepForm action={action} className="space-y-3">
       <label className="block text-[12px] text-soft">
         Place ID（Google マップ上のお店の ID）
         <input name="placeId" defaultValue={placeId ?? ""} className="field mt-0.5 font-mono" placeholder="ChIJ…" disabled={disabled} />
-      </label>
-      <label className="block text-[12px] text-soft">
-        口コミを書いてもらう URL（任意。空なら Place ID から自動で作ります）
-        <input name="reviewUrl" type="url" defaultValue={reviewUrl ?? ""} className="field mt-0.5 font-mono" placeholder="https://g.page/r/…/review" disabled={disabled} />
       </label>
       <SubmitButton disabled={disabled}>保存</SubmitButton>
       <Result state={state} />

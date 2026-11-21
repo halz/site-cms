@@ -648,16 +648,15 @@ function GoogleReviews({ section: s, data, text, editing }: SectionProps<"review
   );
 }
 
-// ---- Google マップ(地図と、経路・口コミのボタン。Instagram・Google 連携) ----
+// ---- Google マップ(地図と、経路のボタン。Instagram・Google 連携) ----
 
 function GoogleMap({ section: s, data, text, editing }: SectionProps<"map">) {
   const p = s.props;
   const { embedUrl, directionsUrl } = data.map;
-  const review = p.showReview ? data.reviewUrl : null;
   if (!embedUrl && !directionsUrl && !editing) return null;
   const pill = "inline-flex min-h-12 items-center justify-center rounded-full px-7 py-3 text-[15px] leading-tight font-semibold tracking-[0.04em] transition-opacity hover:opacity-85";
   // 行き先が無いボタンは、公開ページでは出さない(編集画面では薄く出して、文字を直せるようにする)
-  const linkButton = (href: string | null, path: "directionsLabel" | "reviewLabel", value: string, cls: string) => {
+  const linkButton = (href: string | null, path: "directionsLabel", value: string, cls: string) => {
     if ((!href || !value.trim()) && !editing) return null;
     const label = text({ sectionId: s.id, path, value, as: "span" });
     return href ? (
@@ -673,7 +672,6 @@ function GoogleMap({ section: s, data, text, editing }: SectionProps<"map">) {
   const buttons = (
     <div className={`flex flex-wrap gap-3 ${s.variant === "split" ? "" : "justify-center"}`}>
       {linkButton(directionsUrl, "directionsLabel", p.directionsLabel, "bg-(--lp-accent) text-(--lp-accent-fg)")}
-      {p.showReview && linkButton(review, "reviewLabel", p.reviewLabel, "border border-(--lp-accent) text-(--lp-accent)")}
     </div>
   );
   const heading = text({ sectionId: s.id, path: "heading", value: p.heading, as: "h2", className: h2 });

@@ -190,7 +190,6 @@ export async function loadLpData(): Promise<LpData> {
     booking: { enabled: booking.enabled, url: withBookingSource(`${lp.adminOrigin ?? ""}/book`, "lp") },
     map: social.map,
     instagram: social.instagram,
-    reviewUrl: social.reviewUrl,
     googleReviews: social.googleReviews,
     // いま使えるプロモーションだけ(停止中・期間外は出さない)
     promotions: promos

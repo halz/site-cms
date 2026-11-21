@@ -62,12 +62,11 @@ const KIND_LABELS: Record<LpButton["kind"], string> = {
   url: "ほかのページへ（URL）",
   instagram: "Instagram（接続したアカウント）",
   map: "Google マップ（お店までの経路）",
-  review: "Google の口コミを書くページ",
 };
 /** Instagram・Google の行き先は、選択肢の中でまとめて見せる */
 const KIND_GROUPS: { label: string; kinds: LpButton["kind"][] }[] = [
   { label: "お店", kinds: ["booking", "tel", "url"] },
-  { label: "Instagram・Google", kinds: ["instagram", "map", "review"] },
+  { label: "Instagram・Google", kinds: ["instagram", "map"] },
 ];
 
 /** ボタンの文字と行き先 */
@@ -87,11 +86,9 @@ export function ButtonField({ value, onChange, data }: { value: LpButton; onChan
             ? "お店の Instagram が未設定のため、ボタンは表示されません（設定 → Instagram 連携 でアカウント名を入れてください）。"
             : value.kind === "map" && !data.map?.directionsUrl
               ? "お店の住所が未設定のため、ボタンは表示されません（設定 → 店舗・営業時間）。"
-              : value.kind === "review" && !data.reviewUrl
-                ? "口コミのページが未設定のため、ボタンは表示されません（設定 → Google 連携 で Google マップのお店を選んでください）。"
-                : null;
+              : null;
   const dest =
-    value.kind === "instagram" && data.instagram ? `@${data.instagram.username} のプロフィールが開きます。` : value.kind === "map" && data.map?.directionsUrl ? "Google マップで、お店までの経路が開きます。" : value.kind === "review" && data.reviewUrl ? "Google の口コミを書くページが開きます。" : null;
+    value.kind === "instagram" && data.instagram ? `@${data.instagram.username} のプロフィールが開きます。` : value.kind === "map" && data.map?.directionsUrl ? "Google マップで、お店までの経路が開きます。" : null;
   return (
     <fieldset className="space-y-3 rounded-lg border border-border p-3">
       <legend className="px-1 text-[12px] text-soft">ボタン</legend>

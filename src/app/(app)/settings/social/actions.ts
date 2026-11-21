@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { audit } from "@/lib/data/audit";
 import { LP_CACHE_TAG } from "@/lib/data/lp";
 import { listStaff } from "@/lib/data/staff";
-import { isPlaceId, normalizeInstagramHandle, reviewUrlError, SOCIAL_APP_FIELDS, SOCIAL_APP_KEYS, socialAppError } from "@/lib/domain/social";
+import { isPlaceId, normalizeInstagramHandle, SOCIAL_APP_FIELDS, SOCIAL_APP_KEYS, socialAppError } from "@/lib/domain/social";
 import { requireGod } from "@/lib/auth";
 import { requireSocialManage } from "@/lib/social/access";
 import { placesApiKey } from "@/lib/social/config";
@@ -26,22 +26,17 @@ function done(ok: string, lp = false): SocialFormState {
   return { ok };
 }
 
-// ---- Google マップ(地図・口コミの URL) ----
+// ---- Google マップ(地図に出すお店) ----
 
 export async function saveMapSettings(_: SocialFormState, fd: FormData): Promise<SocialFormState> {
   try {
     await requireSocialManage();
     const s = await getSocialSettings();
     const placeId = String(fd.get("placeId") ?? "").trim();
-    const reviewUrl = String(fd.get("reviewUrl") ?? "").trim();
     if (placeId && !isPlaceId(placeId)) return { error: "Place ID の形になっていません（英数字と - _ の 10 文字以上）" };
-    if (reviewUrl) {
-      const err = reviewUrlError(reviewUrl);
-      if (err) return { error: err };
-    }
-    const next = { ...s, placeId: placeId || null, reviewUrl: reviewUrl || null };
+    const next = { ...s, placeId: placeId || null };
     await saveSocialSettings(next);
-    await audit("social.settings", { targetType: "system", details: { placeId: next.placeId, reviewUrl: next.reviewUrl } });
+    await audit("social.settings", { targetType: "system", details: { placeId: next.placeId } });
     return done("保存しました", true);
   } catch (e) {
     return { error: message(e, "保存できませんでした") };
@@ -80,7 +75,6 @@ export async function searchPlaces(query: string): Promise<{ places?: PlaceCandi
 export async function choosePlace(placeId: string): Promise<SocialFormState> {
   const fd = new FormData();
   fd.set("placeId", placeId);
-  fd.set("reviewUrl", (await getSocialSettings()).reviewUrl ?? "");
   return saveMapSettings(null, fd);
 }
 

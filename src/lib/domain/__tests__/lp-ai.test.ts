@@ -104,11 +104,11 @@ describe("一覧のあるセクション", () => {
     expect(part.props).toMatchObject({ heading: "Instagram", buttonLabel: "見に行く" });
   });
 
-  it("Google マップ: ボタンの文字・補足を直せる。行き先(地図・口コミの URL)は設定から入るので変わらない", () => {
+  it("Google マップ: ボタンの文字・補足を直せる。行き先(地図の URL)は設定から入るので変わらない", () => {
     const m = newSection("map", "m") as LpSectionOf<"map">;
-    expect(textParts(m).map((p) => p.path)).toEqual(["heading", "note", "directionsLabel", "reviewLabel"]);
-    const next = applyProposal(m, { variant: "card", heading: "アクセス", directionsLabel: "道順を見る", showReview: true, reviewLabel: "口コミを書く" }, null) as LpSectionOf<"map">;
-    expect(next).toMatchObject({ variant: "card", props: { heading: "アクセス", directionsLabel: "道順を見る", showReview: true, reviewLabel: "口コミを書く", showAddress: true } });
+    expect(textParts(m).map((p) => p.path)).toEqual(["heading", "note", "directionsLabel"]);
+    const next = applyProposal(m, { variant: "card", heading: "アクセス", directionsLabel: "道順を見る" }, null) as LpSectionOf<"map">;
+    expect(next).toMatchObject({ variant: "card", props: { heading: "アクセス", directionsLabel: "道順を見る", showAddress: true } });
     expect(proposalSchema("map").safeParse({ proposals: [{ summary: "a", fields: currentFields(m) }] }).success).toBe(true);
   });
 

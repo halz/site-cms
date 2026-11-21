@@ -52,10 +52,10 @@ export const DEFAULT_LP_THEME: LpTheme = { palette: "linen", font: "sans", motio
 /** booking = Web 予約ページ / tel = 店の電話 / url = 任意の URL */
 /**
  * ボタンの行き先。booking = Web 予約 / tel = 電話 / url = 入力した URL /
- * instagram = 接続した Instagram / map = Google マップの経路 / review = Google の口コミを書くページ(Instagram・Google 連携)
+ * instagram = お店の Instagram / map = Google マップの経路(Instagram・Google 連携)
  */
 export type LpButton = { label: string; kind: LpButtonKind; url: string };
-export const LP_BUTTON_KINDS = ["booking", "tel", "url", "instagram", "map", "review"] as const;
+export const LP_BUTTON_KINDS = ["booking", "tel", "url", "instagram", "map"] as const;
 export type LpButtonKind = (typeof LP_BUTTON_KINDS)[number];
 
 // ---- セクション ----
@@ -89,7 +89,7 @@ export type CampaignProps = {
 export type FaqItem = { q: string; a: string };
 export type FaqProps = { heading: string; items: FaqItem[] };
 /** Google マップの地図と、経路・口コミのボタン(Instagram・Google 連携) */
-export type MapProps = { heading: string; note: string; showAddress: boolean; directionsLabel: string; showReview: boolean; reviewLabel: string };
+export type MapProps = { heading: string; note: string; showAddress: boolean; directionsLabel: string };
 /**
  * Google の口コミをカードで並べる(Google ビジネスプロフィールから取り込んだ口コミ)。
  * sort = rating: 新しい口コミ(REVIEW_POOL 件)の中から評価の高い順 / recent: 新しい順。count = 並べる数
@@ -206,7 +206,7 @@ export const LP_SECTIONS: { [T in LpSectionType]: { label: string; description: 
   },
   map: {
     label: "Google マップ",
-    description: "お店の地図と、経路・口コミを書くボタン",
+    description: "お店の地図と、経路のボタン",
     variants: [
       { id: "wide", label: "地図を大きく" },
       { id: "split", label: "地図と住所を並べる" },
@@ -279,8 +279,6 @@ export type LpData = {
   map: { embedUrl: string | null; directionsUrl: string | null; live: boolean };
   // お店の Instagram。connected = 接続して投稿を取り込んでいる / false = アカウント名だけ(リンク・ボタンだけに使う)。どちらも無ければ null
   instagram: { username: string; profileUrl: string; connected: boolean; posts: { id: string; src: string; permalink: string; alt: string }[] } | null;
-  // Google の口コミを書くページ(設定 → Google 連携。未設定なら null)
-  reviewUrl: string | null;
   // Google の口コミ(ビジネスプロフィールを接続して取り込んだもの。新しい順に REVIEW_POOL 件まで、本文のあるものだけ)。未接続なら null
   googleReviews: { average: number | null; total: number | null; url: string | null; items: LpReview[] } | null;
   // いま使える「プロモーション」(期間内・有効)。regularPrice = 通常価格の合計(対象メニューの最大)
@@ -330,7 +328,7 @@ export function defaultProps<T extends LpSectionType>(type: T): LpSectionProps[T
     // Instagram は新しい投稿 3 件を並べるのが基本(並べる数はあとから変えられる)
     instagram: { heading: "Instagram", lead: "", count: 3, showButton: true, buttonLabel: "Instagram をフォロー" },
     reviews: { heading: "Google の口コミ", lead: "", count: 3, sort: "rating", showSummary: true, showNames: true, linkLabel: "Google ですべての口コミを見る" },
-    map: { heading: "地図", note: "", showAddress: true, directionsLabel: "Google マップで経路を見る", showReview: false, reviewLabel: "Google で口コミを書く" },
+    map: { heading: "地図", note: "", showAddress: true, directionsLabel: "Google マップで経路を見る" },
     // お客様の声は、実際のご感想だけを載せる(見本の声は入れない)
     voices: { heading: "お客様の声", note: "※ いただいたご感想を、ご本人の了承を得て掲載しています。", items: [] },
     faq: {
@@ -379,6 +377,8 @@ export function safeUrl(v: unknown): string {
 
 function normalizeButton(v: unknown, d: LpButton): LpButton {
   const o = obj(v);
+  // 以前の「Google の口コミを書くページ」(review)のボタンは、文字ごと既定のボタンに戻す(「口コミを書く」の文字のまま予約に飛ばないように)
+  if (o.kind === "review") return { ...d };
   const kind = (LP_BUTTON_KINDS as readonly unknown[]).includes(o.kind) ? (o.kind as LpButtonKind) : d.kind;
   return { label: str(o.label, 40, d.label), kind, url: safeUrl(o.url) };
 }
@@ -411,8 +411,6 @@ function normalizeProps<T extends LpSectionType>(type: T, v: unknown): LpSection
       note: str(o.note, 400, d.note),
       showAddress: bool(o.showAddress, d.showAddress),
       directionsLabel: str(o.directionsLabel, 40, d.directionsLabel),
-      showReview: bool(o.showReview, d.showReview),
-      reviewLabel: str(o.reviewLabel, 40, d.reviewLabel),
     }),
     reviews: (d) => ({
       heading: str(o.heading, 80, d.heading),
@@ -560,8 +558,8 @@ export function lpMeta(doc: LpDoc, pageTitle: string, shopName: string): { title
 
 export type LpResolvedLink = { href: string; label: string; external: boolean };
 
-/** ボタンの行き先を決めるのに使う内容(Instagram・地図・口コミは無くてもよい = そのボタンは出さない) */
-export type LpLinkData = Pick<LpData, "shop" | "booking"> & Partial<Pick<LpData, "map" | "instagram" | "reviewUrl">>;
+/** ボタンの行き先を決めるのに使う内容(Instagram・地図は無くてもよい = そのボタンは出さない) */
+export type LpLinkData = Pick<LpData, "shop" | "booking"> & Partial<Pick<LpData, "map" | "instagram">>;
 
 /**
  * ボタンの行き先。出せないとき(電話番号が未設定・Instagram が未接続など)は null = ボタンを出さない。
@@ -576,8 +574,10 @@ export function resolveButton(b: LpButton, data: LpLinkData): LpResolvedLink | n
     return href ? { href, label, external: /^https?:/i.test(href) } : null;
   }
   // Instagram・Google の行き先(連携の設定から自動で入る。外のサイトなので別のタブで開く)
-  const social = b.kind === "instagram" ? data.instagram?.profileUrl : b.kind === "map" ? data.map?.directionsUrl : b.kind === "review" ? data.reviewUrl : undefined;
-  if (b.kind === "instagram" || b.kind === "map" || b.kind === "review") return social ? { href: social, label, external: true } : null;
+  if (b.kind === "instagram" || b.kind === "map") {
+    const social = b.kind === "instagram" ? data.instagram?.profileUrl : data.map?.directionsUrl;
+    return social ? { href: social, label, external: true } : null;
+  }
   if (b.kind === "booking" && data.booking.enabled) return { href: data.booking.url, label, external: false };
   return tel ? { href: `tel:${tel}`, label, external: false } : null;
 }

@@ -422,7 +422,7 @@ export const AUDIT_FIELD_LABELS: Record<string, string> = {
   locations: "お店の数",
   location: "お店",
   placeId: "Google マップの場所（Place ID）",
-  reviewUrl: "口コミを書いてもらう URL",
+  reviewUrl: "口コミを書いてもらう URL", // 以前の設定の記録を読むため(この設定はなくした)
   staffInstagram: "スタッフの Instagram",
   instagramHandle: "お店の Instagram",
   changed: "変えた項目",

@@ -1,5 +1,5 @@
 // Instagram・Google 連携(LP 作成に含まれる機能)の純関数。DB・外部 API には触らない。
-//   - Google マップ: 地図の埋め込み・経路の案内・口コミを書いてもらうページ
+//   - Google マップ: 地図の埋め込み・経路の案内
 //   - 予約の経路: /book?from=<経路> で来た予約に、どこから来たかを記録する
 //   - Google ビジネスプロフィール: 営業時間・臨時休業の形の変換、口コミの星、実績の項目
 //   - Instagram: アカウント名の正規化
@@ -9,32 +9,16 @@
 export type SocialSettings = {
   placeId: string | null; // Google マップ上の店(Place ID。Google の規約で保存してよいのはこの ID だけ)
   instagramHandle: string | null; // お店の Instagram のアカウント名(接続しなくても、リンク・ボタンに使える)
-  reviewUrl: string | null; // 口コミを書いてもらう URL を手で入れたとき(空なら Place ID から作る)
   staffInstagram: Record<string, string>; // スタッフ ID → Instagram のアカウント名(@ なし)
   gbpAutoSync: boolean; // 毎朝、営業時間・臨時休業を Google に反映する
 };
 
-export const DEFAULT_SOCIAL_SETTINGS: SocialSettings = { placeId: null, instagramHandle: null, reviewUrl: null, staffInstagram: {}, gbpAutoSync: false };
+export const DEFAULT_SOCIAL_SETTINGS: SocialSettings = { placeId: null, instagramHandle: null, staffInstagram: {}, gbpAutoSync: false };
 
 const obj = (v: unknown): Record<string, unknown> => (v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : {});
 
 /** Place ID の形(英数字と - _。Google の ID は 27 文字前後だが、長いものもある) */
 export const isPlaceId = (v: unknown): v is string => typeof v === "string" && /^[A-Za-z0-9_-]{10,300}$/.test(v);
-
-/** 口コミの URL として受け付けるもの(https の Google のページだけ) */
-export function reviewUrlError(v: string): string | null {
-  let u: URL;
-  try {
-    u = new URL(v);
-  } catch {
-    return "URL の形になっていません";
-  }
-  if (u.protocol !== "https:") return "https:// で始まる URL を入れてください";
-  const host = u.hostname.toLowerCase();
-  // google.com / google.co.jp とそのサブドメイン(search.google.com など)、Google の短縮 URL だけ(google.com.example.net のような偽物は通さない)
-  const google = host === "g.page" || host === "maps.app.goo.gl" || host === "goo.gl" || /^(?:[a-z0-9-]+\.)*google\.(?:com|co\.jp)$/.test(host);
-  return google ? null : "Google の口コミのページ（g.page や google.com）の URL を入れてください";
-}
 
 /** Instagram のアカウント名。@・URL の形も受け付け、使える文字(英数字 . _ 30 文字まで)でなければ null */
 export function normalizeInstagramHandle(v: unknown): string | null {
@@ -55,11 +39,9 @@ export function normalizeSocialSettings(v: unknown): SocialSettings {
     const handle = normalizeInstagramHandle(h);
     if (/^\d+$/.test(k) && handle) staff[k] = handle;
   }
-  const reviewUrl = typeof o.reviewUrl === "string" && !reviewUrlError(o.reviewUrl) ? o.reviewUrl : null;
   return {
     placeId: isPlaceId(o.placeId) ? o.placeId : null,
     instagramHandle: normalizeInstagramHandle(o.instagramHandle),
-    reviewUrl,
     staffInstagram: staff,
     gbpAutoSync: o.gbpAutoSync === true,
   };
@@ -110,13 +92,6 @@ export function resolveSocialApps(saved: SocialApps, env: Record<string, string 
 export const maskSecret = (v: string | null) => (v ? `…${v.slice(-4)}` : null);
 
 // ---- Google マップ ----
-
-/** 口コミを書いてもらうページ。手で入れた URL > Google ビジネスプロフィールの URL > Place ID から作る URL */
-export function reviewUrlFor(s: Pick<SocialSettings, "placeId" | "reviewUrl">, profileReviewUri?: string | null): string | null {
-  if (s.reviewUrl) return s.reviewUrl;
-  if (profileReviewUri && !reviewUrlError(profileReviewUri)) return profileReviewUri;
-  return s.placeId ? `https://search.google.com/local/writereview?placeid=${encodeURIComponent(s.placeId)}` : null;
-}
 
 type Place = { placeId: string | null; name: string; address: string };
 

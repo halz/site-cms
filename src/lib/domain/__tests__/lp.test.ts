@@ -194,21 +194,27 @@ describe("ボタンの行き先", () => {
       ...DATA,
       instagram: { username: "rota.hair", profileUrl: "https://www.instagram.com/rota.hair/", connected: false, posts: [] },
       map: { embedUrl: null, directionsUrl: "https://www.google.com/maps/dir/?api=1&destination=x", live: true },
-      reviewUrl: "https://g.page/r/abc/review",
     };
     expect(resolveButton({ label: "フォロー", kind: "instagram", url: "" }, social)).toEqual({ href: "https://www.instagram.com/rota.hair/", label: "フォロー", external: true });
     expect(resolveButton({ label: "経路", kind: "map", url: "" }, social)?.href).toContain("/maps/dir/");
-    expect(resolveButton({ label: "口コミ", kind: "review", url: "" }, social)?.href).toBe("https://g.page/r/abc/review");
     expect(resolveButton({ label: "フォロー", kind: "instagram", url: "" }, DATA)).toBeNull();
-    expect(resolveButton({ label: "口コミ", kind: "review", url: "" }, { ...social, reviewUrl: null })).toBeNull();
+    expect(resolveButton({ label: "経路", kind: "map", url: "" }, { ...social, map: undefined })).toBeNull();
     const doc = starterDoc(ids());
     const igHero = { ...doc, sections: doc.sections.map((s) => (s.type === "hero" ? { ...s, props: { ...s.props, button: { label: "見る", kind: "instagram" as const, url: "" } } } : s)) };
     expect(sectionsWithHiddenButton(igHero, DATA).map((s) => s.type)).toEqual(["hero"]);
     expect(sectionsWithHiddenButton(igHero, social)).toEqual([]);
-    // 保存値の正規化: 新しい行き先も受け付け、知らない行き先は既定に戻す
-    const n = normalizeLpDoc({ sections: [{ id: "h", type: "hero", props: { button: { label: "x", kind: "review" } } }, { id: "c", type: "cta", props: { button: { label: "y", kind: "evil" } } }] });
-    expect((n.sections[0].props as { button: { kind: string } }).button.kind).toBe("review");
-    expect((n.sections[1].props as { button: { kind: string } }).button.kind).toBe("booking");
+    // 保存値の正規化: Instagram・地図の行き先は受け付け、知らない行き先は既定に戻す。
+    // 以前の「口コミを書くページ」(review)は、文字ごと既定のボタンに戻す(「口コミを書く」の文字で予約に飛ばないように)
+    const n = normalizeLpDoc({
+      sections: [
+        { id: "h", type: "hero", props: { button: { label: "x", kind: "map" } } },
+        { id: "c", type: "cta", props: { button: { label: "y", kind: "evil" } } },
+        { id: "d", type: "cta", props: { button: { label: "Google で口コミを書く", kind: "review" } } },
+      ],
+    });
+    expect((n.sections[0].props as { button: { kind: string } }).button.kind).toBe("map");
+    expect((n.sections[1].props as { button: { kind: string; label: string } }).button).toMatchObject({ kind: "booking", label: "y" });
+    expect((n.sections[2].props as { button: { kind: string; label: string } }).button).toEqual({ kind: "booking", label: "ご予約はこちら", url: "" });
   });
   it("URL: 外のサイトは別タブで開く", () => {
     expect(resolveButton({ label: "Instagram", kind: "url", url: "https://instagram.com/x" }, DATA)).toEqual({ href: "https://instagram.com/x", label: "Instagram", external: true });
@@ -261,9 +267,9 @@ describe("Instagram・Google 連携のセクション", () => {
     expect(newSection("instagram", "i").props).toMatchObject({ count: 3 });
   });
   it("Google マップ: 既定値と正規化", () => {
-    const d = normalizeLpDoc({ sections: [{ id: "m", type: "map", variant: "split", props: { heading: "地図", showReview: "yes", reviewLabel: "x".repeat(60) } }, { id: "n", type: "map", variant: "nope" }] });
-    expect(d.sections[0]).toMatchObject({ type: "map", variant: "split", props: { heading: "地図", showAddress: true, showReview: false, directionsLabel: "Google マップで経路を見る" } });
-    expect((d.sections[0].props as { reviewLabel: string }).reviewLabel).toHaveLength(40);
+    // 以前の「口コミを書く」ボタンの設定(showReview・reviewLabel)は捨てる
+    const d = normalizeLpDoc({ sections: [{ id: "m", type: "map", variant: "split", props: { heading: "地図", showReview: true, reviewLabel: "口コミを書く" } }, { id: "n", type: "map", variant: "nope" }] });
+    expect(d.sections[0]).toEqual({ id: "m", type: "map", variant: "split", hidden: false, props: { heading: "地図", note: "", showAddress: true, directionsLabel: "Google マップで経路を見る" } });
     expect(d.sections[1].variant).toBe("wide");
   });
 

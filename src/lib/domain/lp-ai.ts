@@ -53,7 +53,6 @@ export const LP_TEXT_PARTS: { [T in LpSectionType]: { path: string; label: strin
     { path: "heading", label: "見出し" },
     { path: "note", label: "補足" },
     { path: "directionsLabel", label: "経路のボタンの文字" },
-    { path: "reviewLabel", label: "口コミのボタンの文字" },
   ],
   // お客様の声は、ご感想そのものを AI に書き換えさせない(見出しだけ)
   voices: [{ path: "heading", label: "見出し" }],
@@ -96,7 +95,7 @@ const text = (d: string) => z.string().describe(d);
 const variant = (t: LpSectionType) => z.enum(LP_SECTIONS[t].variants.map((v) => v.id) as [string, ...string[]]).describe("デザイン案の ID");
 const buttonKind = z
   .enum(LP_BUTTON_KINDS)
-  .describe("ボタンの行き先。booking = Web 予約、tel = 電話、url = 今の URL のまま、instagram = お店の Instagram、map = Google マップの経路、review = Google の口コミを書くページ");
+  .describe("ボタンの行き先。booking = Web 予約、tel = 電話、url = 今の URL のまま、instagram = お店の Instagram、map = Google マップの経路");
 const items = <T extends z.ZodRawShape>(shape: T, d: string) => z.array(z.object(shape)).describe(`${d}。今の項目と同じ数・同じ順番で返す`);
 
 const PROPOSAL_FIELDS: { [T in LpSectionType]: z.ZodObject } = {
@@ -125,9 +124,7 @@ const PROPOSAL_FIELDS: { [T in LpSectionType]: z.ZodObject } = {
     heading: text("見出し"),
     note: text("補足(空でもよい。例: 駅からの道順)"),
     directionsLabel: text("経路のボタンの文字"),
-    reviewLabel: text("口コミを書くボタンの文字"),
     showAddress: z.boolean().describe("住所を表示するか"),
-    showReview: z.boolean().describe("口コミを書くボタンを出すか"),
   }),
   voices: z.object({ variant: variant("voices"), heading: text("見出し") }),
   faq: z.object({ variant: variant("faq"), heading: text("見出し"), items: items({ q: text("質問"), a: text("答え") }, "質問と答え") }),
@@ -180,9 +177,7 @@ export function currentFields(s: LpSection): Record<string, unknown> {
         heading: s.props.heading,
         note: s.props.note,
         directionsLabel: s.props.directionsLabel,
-        reviewLabel: s.props.reviewLabel,
         showAddress: s.props.showAddress,
-        showReview: s.props.showReview,
       };
     case "voices":
       return { variant: s.variant, heading: s.props.heading };

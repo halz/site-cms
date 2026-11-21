@@ -601,13 +601,6 @@ function ContentFields({ section, data, ops, pageId }: { section: LpSection; dat
           <TextField label="補足（任意）" value={p.note} multiline rows={3} maxLength={400} onChange={(v) => set("note", v)} placeholder="例: 渋谷駅から徒歩 5 分。1 階にカフェがあるビルの 2 階です。" />
           <Toggle label="住所を表示する" checked={p.showAddress} onChange={(v) => set("showAddress", v, false)} />
           <TextField label="経路のボタンの文字" value={p.directionsLabel} maxLength={40} onChange={(v) => set("directionsLabel", v)} hint="空にすると経路のボタンを出しません。" />
-          <Toggle
-            label="「口コミを書く」ボタンを出す"
-            checked={p.showReview}
-            onChange={(v) => set("showReview", v, false)}
-            hint={data.reviewUrl ? "Google の口コミを書くページが開きます。" : "口コミのページが未設定のため、いまは表示されません（設定 → Google 連携 で Google マップのお店を選んでください）。"}
-          />
-          {p.showReview && <TextField label="口コミのボタンの文字" value={p.reviewLabel} maxLength={40} onChange={(v) => set("reviewLabel", v)} />}
         </div>
       );
     }
@@ -761,9 +754,7 @@ function SocialStatus({ kind, data, compact = false }: { kind: "instagram" | "ma
           ? `@${ig.username} へのリンク・フォローのボタンを使えます（投稿を並べるには接続が必要）`
           : "Instagram が未設定です。アカウント名を入れるか接続すると使えます"
       : data.map.embedUrl
-        ? data.reviewUrl
-          ? "お店の地図と口コミのページを使えます"
-          : "お店の地図を使えます（口コミのボタンは、Google マップのお店を選ぶと使えます）"
+        ? "お店の地図と経路のボタンを使えます"
         : data.map.directionsUrl
           ? "経路のボタンを使えます（地図の埋め込みは提供側の設定がまだです）"
           : "住所が未設定です（設定 → 店舗・営業時間）";

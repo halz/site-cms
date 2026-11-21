@@ -18,8 +18,6 @@ import {
   parseBookingSource,
   regularHoursDiff,
   reviewAiPrompt,
-  reviewUrlError,
-  reviewUrlFor,
   sourceTable,
   specialHoursDiff,
   starNumber,
@@ -41,21 +39,10 @@ describe("設定", () => {
     expect(normalizeInstagramHandle(42)).toBeNull();
   });
 
-  it("口コミの URL は https の Google のページだけ", () => {
-    expect(reviewUrlError("https://g.page/r/abc/review")).toBeNull();
-    expect(reviewUrlError("https://search.google.com/local/writereview?placeid=x")).toBeNull();
-    expect(reviewUrlError("https://maps.app.goo.gl/xyz")).toBeNull();
-    expect(reviewUrlError("http://g.page/r/abc")).toMatch(/https/);
-    expect(reviewUrlError("https://evil.example.com/google.com")).toMatch(/Google/);
-    expect(reviewUrlError("https://google.com.evil.example")).toMatch(/Google/);
-    expect(reviewUrlError("https://google.com.example.net/x")).toMatch(/Google/);
-    expect(reviewUrlError("https://www.google.co.jp/maps/place/x")).toBeNull();
-    expect(reviewUrlError("not a url")).toMatch(/URL/);
-  });
-
   it("保存値の正規化: 壊れた値は捨てる", () => {
-    const s = normalizeSocialSettings({ placeId: "x", reviewUrl: "javascript:alert(1)", staffInstagram: { "1": "@ok_name", abc: "x", "2": "bad name" }, gbpAutoSync: "yes" });
-    expect(s).toEqual({ placeId: null, instagramHandle: null, reviewUrl: null, staffInstagram: { "1": "ok_name" }, gbpAutoSync: false });
+    // 以前の「口コミを書いてもらう URL」(reviewUrl)は使わないので捨てる
+    const s = normalizeSocialSettings({ placeId: "x", reviewUrl: "https://g.page/r/abc/review", staffInstagram: { "1": "@ok_name", abc: "x", "2": "bad name" }, gbpAutoSync: "yes" });
+    expect(s).toEqual({ placeId: null, instagramHandle: null, staffInstagram: { "1": "ok_name" }, gbpAutoSync: false });
     expect(normalizeSocialSettings({ instagramHandle: "@Rota.Hair" }).instagramHandle).toBe("rota.hair");
     expect(normalizeSocialSettings({ placeId: PLACE, gbpAutoSync: true }).placeId).toBe(PLACE);
     expect(isPlaceId("short")).toBe(false);
@@ -63,13 +50,6 @@ describe("設定", () => {
 });
 
 describe("Google マップ", () => {
-  it("口コミの URL: 手入力 > ビジネスプロフィール > Place ID", () => {
-    expect(reviewUrlFor({ placeId: PLACE, reviewUrl: "https://g.page/r/a/review" }, "https://g.page/r/b/review")).toBe("https://g.page/r/a/review");
-    expect(reviewUrlFor({ placeId: PLACE, reviewUrl: null }, "https://g.page/r/b/review")).toBe("https://g.page/r/b/review");
-    expect(reviewUrlFor({ placeId: PLACE, reviewUrl: null })).toBe(`https://search.google.com/local/writereview?placeid=${PLACE}`);
-    expect(reviewUrlFor({ placeId: null, reviewUrl: null })).toBeNull();
-  });
-
   it("地図: キーと場所があるときだけ。Place ID があればそれを使う", () => {
     expect(mapsEmbedUrl(null, { placeId: PLACE, name: "店", address: "東京" })).toBeNull();
     expect(mapsEmbedUrl("KEY", { placeId: null, name: "店", address: "" })).toBeNull();

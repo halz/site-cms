@@ -1,12 +1,12 @@
 import "server-only";
-import { directionsUrl, googleMapsPlaceUrl, instagramProfileUrl, mapsEmbedUrl, reviewUrlFor } from "@/lib/domain/social";
+import { directionsUrl, googleMapsPlaceUrl, instagramProfileUrl, mapsEmbedUrl } from "@/lib/domain/social";
 import { type LpData, REVIEW_POOL } from "@/lib/domain/lp";
 import { mapsEmbedKey } from "./config";
 import { INSTAGRAM_FETCH_LIMIT } from "./instagram";
 import { getConnection, getSocialSettings, latestReviewsWithText, listInstagramPosts, reviewSummary } from "./store";
 
 /** LP に自動で入る Instagram・Google の内容(地図・Instagram の投稿・スタッフの Instagram) */
-export async function loadSocialLpData(shop: { name: string; address: string }): Promise<Pick<LpData, "map" | "instagram" | "reviewUrl" | "googleReviews"> & { staffInstagram: Record<string, string> }> {
+export async function loadSocialLpData(shop: { name: string; address: string }): Promise<Pick<LpData, "map" | "instagram" | "googleReviews"> & { staffInstagram: Record<string, string> }> {
   const [s, ig, google, embedKey] = await Promise.all([getSocialSettings(), getConnection("instagram"), getConnection("google"), mapsEmbedKey()]);
   const placeId = s.placeId ?? ((google?.meta?.placeId as string | null | undefined) ?? null);
   const place = { placeId, name: shop.name, address: shop.address };
@@ -36,7 +36,6 @@ export async function loadSocialLpData(shop: { name: string; address: string }):
           items: reviews.map((r) => ({ id: r.id, stars: r.stars, text: r.comment ?? "", name: r.reviewerName, date: r.createTime })),
         }
       : null,
-    reviewUrl: reviewUrlFor({ placeId, reviewUrl: s.reviewUrl }, (google?.meta?.newReviewUri as string | null | undefined) ?? null),
     staffInstagram: s.staffInstagram,
   };
 }
