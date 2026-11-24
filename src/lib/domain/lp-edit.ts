@@ -1,6 +1,6 @@
 // LP 編集画面の操作(セクションの追加・移動・複製・削除、文章の書き換え、元に戻す)。DB には触らない純関数。
 // どれも元の doc を変えずに新しい doc を返す(React の state にそのまま入れられる)。
-import { LP_MAX_SECTIONS, LP_SECTIONS, type LpDoc, type LpSection, type LpSectionType, type LpParallax, type LpTheme, newSection } from "./lp";
+import { LP_HEADER_LINK_MAX, LP_MAX_SECTIONS, LP_SECTIONS, type LpDoc, type LpHeader, type LpParallax, type LpSection, type LpSectionType, type LpTheme, newSection } from "./lp";
 
 const mapSection = (doc: LpDoc, id: string, fn: (s: LpSection) => LpSection): LpDoc => ({ ...doc, sections: doc.sections.map((s) => (s.id === id ? fn(s) : s)) });
 
@@ -57,6 +57,27 @@ export function setTheme(doc: LpDoc, theme: Partial<LpTheme>): LpDoc {
   return { ...doc, theme: { ...doc.theme, ...theme } };
 }
 
+/** ヘッダーの設定の一部を変える */
+export function setHeader(doc: LpDoc, patch: Partial<LpHeader>): LpDoc {
+  return { ...doc, header: { ...doc.header, ...patch } };
+}
+
+/** ヘッダーのページ内のリンクを足す・外す(上限を超えては足さない) */
+export function toggleHeaderLink(doc: LpDoc, sectionId: string, on: boolean): LpDoc {
+  const has = doc.header.links.some((l) => l.sectionId === sectionId);
+  if (on === has) return doc;
+  if (on) {
+    if (doc.header.links.length >= LP_HEADER_LINK_MAX || !doc.sections.some((s) => s.id === sectionId)) return doc;
+    return setHeader(doc, { links: [...doc.header.links, { sectionId, label: "" }] });
+  }
+  return setHeader(doc, { links: doc.header.links.filter((l) => l.sectionId !== sectionId) });
+}
+
+/** ヘッダーのページ内のリンクの名前(空なら既定の名前) */
+export function setHeaderLinkLabel(doc: LpDoc, sectionId: string, label: string): LpDoc {
+  return setHeader(doc, { links: doc.header.links.map((l) => (l.sectionId === sectionId ? { ...l, label: label.slice(0, 16) } : l)) });
+}
+
 /** パララックスの調整(背景の写真の位置・大きさ、カードの透過度)の一部を変える */
 export function setParallax(doc: LpDoc, patch: Partial<LpParallax>): LpDoc {
   return setTheme(doc, { parallax: { ...doc.theme.parallax, ...patch } });
@@ -81,7 +102,8 @@ export function duplicateSection(doc: LpDoc, id: string, newId: string): LpDoc {
 }
 
 export function removeSection(doc: LpDoc, id: string): LpDoc {
-  return { ...doc, sections: doc.sections.filter((s) => s.id !== id) };
+  // ヘッダーのページ内のリンクも外す(元に戻すと一緒に戻る)
+  return { ...doc, sections: doc.sections.filter((s) => s.id !== id), header: { ...doc.header, links: doc.header.links.filter((l) => l.sectionId !== id) } };
 }
 
 /** index の位置(0 = 先頭、sections.length = 最後)に新しいセクションを入れる。上限に達していれば何もしない */

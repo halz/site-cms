@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
+  DEFAULT_LP_HEADER,
   DEFAULT_LP_PARALLAX,
+  headerHoursText,
+  headerLinks,
+  headerView,
   DEFAULT_LP_SETTINGS,
   LP_SECTIONS,
   LP_LAYOUT_IDS,
@@ -65,7 +69,7 @@ describe("LP の内容", () => {
     // 同じ ID が 2 つあれば、後のほうを付け直す
     expect(cta.id).not.toBe("a");
     expect(cta).toMatchObject({ type: "cta", hidden: true, props: { heading: "予約", button: { label: "電話する", kind: "tel", url: "" } } });
-    expect(normalizeLpDoc(null)).toEqual({ v: 1, meta: { title: "", description: "" }, theme: { palette: "linen", font: "sans", motion: "subtle", layout: "standard", parallax: { focusX: 50, focusY: 50, zoom: 100, cardClear: 0, cardBlur: true } }, sections: [] });
+    expect(normalizeLpDoc(null)).toEqual({ v: 1, meta: { title: "", description: "" }, theme: { palette: "linen", font: "sans", motion: "subtle", layout: "standard", parallax: { focusX: 50, focusY: 50, zoom: 100, cardClear: 0, cardBlur: true } }, header: DEFAULT_LP_HEADER, sections: [] });
   });
 
   it("動き: なし・上品・軽やかを保つ。設定の無い(前に作った)ページは「上品」", () => {
@@ -177,6 +181,83 @@ describe("LP の内容", () => {
       description: "ひとりひとりの髪質と暮らしに合わせて、扱いやすく長持ちするスタイルをご提案します。",
     });
     expect(lpMeta({ ...doc, meta: { title: "自分で決めた題", description: "自分で書いた説明" } }, "春", "Rota Hair")).toEqual({ title: "自分で決めた題", description: "自分で書いた説明" });
+  });
+});
+
+describe("ヘッダー", () => {
+  const sec = (type: string, id: string, hidden = false) => ({ id, type, variant: "", hidden, props: {} });
+  const sections = [sec("hero", "h"), sec("concept", "c"), sec("menu", "m"), sec("staff", "st", true), sec("access", "a"), sec("cta", "x")];
+
+  it("設定の無い(以前に作った)ページ: 既定のヘッダーと、よく見られるセクションへのリンク(非表示は除く・3 つまで)", () => {
+    const d = normalizeLpDoc({ sections });
+    expect(d.header).toEqual({ ...DEFAULT_LP_HEADER, links: [{ sectionId: "m", label: "" }, { sectionId: "a", label: "" }] });
+    expect(DEFAULT_LP_HEADER).toMatchObject({ enabled: true, show: "hero", style: "bar", tone: "glass", brand: "name", showButton: true, phone: false, progress: false });
+  });
+
+  it("新しい LP: メニューとアクセスへのリンクつき", () => {
+    const d = starterDoc((() => { let n = 0; return () => `s${++n}`; })());
+    expect(d.header.enabled).toBe(true);
+    expect(headerLinks(d).map((l) => l.label)).toEqual(["メニュー", "アクセス"]);
+  });
+
+  it("壊れた値は既定に、無くなったセクション・重なったリンクは捨て、5 つまで", () => {
+    const h = normalizeLpDoc({
+      sections,
+      header: {
+        enabled: false,
+        show: "sometimes",
+        style: "float",
+        tone: "neon",
+        brand: "logo",
+        logo: "javascript:alert(1)",
+        links: [{ sectionId: "m", label: "メニューと料金のご案内です" }, { sectionId: "m", label: "重なり" }, { sectionId: "gone" }, { sectionId: "h" }, { sectionId: "c" }, { sectionId: "a" }, { sectionId: "x" }, { sectionId: "st" }],
+        showButton: "yes",
+        button: { label: "Web 予約", kind: "tel" },
+        phone: true,
+        hours: 1,
+        progress: true,
+      },
+    }).header;
+    expect(h).toMatchObject({ enabled: false, show: "hero", style: "float", tone: "glass", brand: "logo", logo: null, showButton: true, button: { label: "Web 予約", kind: "tel", url: "" }, phone: true, instagram: false, hours: false, progress: true });
+    expect(h.links.map((l) => l.sectionId)).toEqual(["m", "h", "c", "a", "x"]);
+    expect(h.links[0].label).toBe("メニューと料金のご案内です".slice(0, 16));
+  });
+
+  it("出すリンク: ページの順・非表示のセクションは出さない・名前が空なら既定の名前", () => {
+    const d = normalizeLpDoc({ sections, header: { links: [{ sectionId: "a", label: "" }, { sectionId: "st", label: "スタッフ" }, { sectionId: "m", label: "料金" }] } });
+    expect(headerLinks(d)).toEqual([
+      { id: "m", label: "料金" },
+      { id: "a", label: "アクセス" },
+    ]);
+  });
+
+  it("ヘッダーの中身: 選んだものだけを決めて渡す(お店の情報をまるごと渡さない)", () => {
+    const data = {
+      shop: { name: " Rota Hair ", phone: "03-1234-5678", address: "東京都", openMin: 600, closeMin: 1140, closedWeekdays: [2] },
+      menus: [],
+      staff: [{ id: 1, name: "非表示の人", role: null, instagram: null }],
+      booking: { enabled: true, url: "/book?from=lp" },
+      map: { embedUrl: null, directionsUrl: null, live: true },
+      instagram: { username: "rota", profileUrl: "https://www.instagram.com/rota/", connected: false, posts: [] },
+      googleReviews: null,
+      promotions: [],
+    };
+    const v = headerView({ ...DEFAULT_LP_HEADER, brand: "logo", logo: "/site-assets/x", phone: true, instagram: true, hours: true }, data);
+    expect(v).toEqual({
+      name: "Rota Hair",
+      logo: "/site-assets/x",
+      cta: { href: "/book?from=lp", label: "予約する", external: false },
+      tel: { href: "tel:0312345678", number: "03-1234-5678" },
+      instagram: "https://www.instagram.com/rota/",
+      hours: "10:00〜19:00・火曜定休",
+    });
+    expect(JSON.stringify(v)).not.toContain("非表示の人");
+    expect(headerView({ ...DEFAULT_LP_HEADER, showButton: false }, { ...data, shop: { ...data.shop, phone: "" } })).toMatchObject({ logo: null, cta: null, tel: null, instagram: null, hours: null });
+  });
+
+  it("営業時間の表示", () => {
+    expect(headerHoursText({ name: "", phone: "", address: "", openMin: 600, closeMin: 1140, closedWeekdays: [4, 2] })).toBe("10:00〜19:00・火・木曜定休");
+    expect(headerHoursText({ name: "", phone: "", address: "", openMin: 570, closeMin: 1230, closedWeekdays: [] })).toBe("9:30〜20:30");
   });
 });
 

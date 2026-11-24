@@ -302,7 +302,7 @@ const isSectionType = (v: unknown): v is LpSectionType => typeof v === "string" 
 // ---- LP 全体 ----
 
 /** meta = 検索結果や SNS に出るタイトルと説明(空なら LP の名前と店名から作る) */
-export type LpDoc = { v: 1; meta: { title: string; description: string }; theme: LpTheme; sections: LpSection[] };
+export type LpDoc = { v: 1; meta: { title: string; description: string }; theme: LpTheme; header: LpHeader; sections: LpSection[] };
 
 /** 「設定」から自動で反映する内容(公開ページを出すときに読む) */
 export type LpData = {
@@ -383,16 +383,153 @@ export function newSection<T extends LpSectionType>(type: T, id: string): LpSect
   return { id, type, variant: LP_SECTIONS[type].variants[0].id, hidden: false, props: defaultProps(type) };
 }
 
+// ---- ヘッダー(スクロールすると上に出る帯。中身・出し方・見た目を選べる。lp-header.tsx / lp-header.css) ----
+
+/** いつ出すか */
+export const LP_HEADER_SHOWS = {
+  hero: { label: "最初の画面を過ぎたら", hint: "最初のセクション（メインビジュアル）を読み終えて、下へ進んだところで出ます（おすすめ）" },
+  up: { label: "上へ戻るときだけ", hint: "下へ読み進めている間は隠れ、少し上へ戻ると出ます。読むのを邪魔しません" },
+  always: { label: "いつも", hint: "ページを開いたときから、いつも上に出しておきます" },
+} as const;
+export type LpHeaderShow = keyof typeof LP_HEADER_SHOWS;
+export const LP_HEADER_SHOW_IDS = Object.keys(LP_HEADER_SHOWS) as LpHeaderShow[];
+
+/** 形 */
+export const LP_HEADER_STYLES = {
+  bar: { label: "帯", hint: "画面の幅いっぱいの帯" },
+  float: { label: "浮かぶカプセル", hint: "角の丸い帯が、上から少し離れて浮かびます" },
+} as const;
+export type LpHeaderStyle = keyof typeof LP_HEADER_STYLES;
+export const LP_HEADER_STYLE_IDS = Object.keys(LP_HEADER_STYLES) as LpHeaderStyle[];
+
+/** 色(配色に合わせる) */
+export const LP_HEADER_TONES = {
+  glass: { label: "すりガラス", hint: "後ろが少し透けて見えます" },
+  base: { label: "地の色", hint: "ページの地の色で、しっかり塗ります" },
+  accent: { label: "強調の色", hint: "配色の強調の色で塗り、文字を白くします" },
+} as const;
+export type LpHeaderTone = keyof typeof LP_HEADER_TONES;
+export const LP_HEADER_TONE_IDS = Object.keys(LP_HEADER_TONES) as LpHeaderTone[];
+
+/** ページ内のリンクの数の上限(スマホではメニューにまとめる) */
+export const LP_HEADER_LINK_MAX = 5;
+/** ページ内のリンクの短い名前(既定。ヘッダーの中で書き換えられる) */
+export const LP_HEADER_LINK_LABELS: Record<LpSectionType, string> = {
+  hero: "トップ",
+  concept: "コンセプト",
+  reasons: "選ばれる理由",
+  menu: "メニュー",
+  campaign: "キャンペーン",
+  staff: "スタッフ",
+  gallery: "ギャラリー",
+  instagram: "Instagram",
+  reviews: "口コミ",
+  map: "地図",
+  voices: "お客様の声",
+  faq: "よくある質問",
+  access: "アクセス",
+  cta: "ご予約",
+};
+
+export type LpHeaderLink = { sectionId: string; label: string };
+export type LpHeader = {
+  /** スクロールしたときに上にヘッダーを出す */
+  enabled: boolean;
+  show: LpHeaderShow;
+  style: LpHeaderStyle;
+  tone: LpHeaderTone;
+  /** 左に出すもの: 店名の文字 / ロゴの画像(画像が無ければ店名) */
+  brand: "name" | "logo";
+  logo: string | null;
+  /** ページ内のリンク(並びはページの順) */
+  links: LpHeaderLink[];
+  /** 予約などのボタン(showButton = false なら出さない) */
+  showButton: boolean;
+  button: LpButton;
+  /** 電話をかけるボタン / Instagram のボタン / 営業時間 / 読み進みのバー */
+  phone: boolean;
+  instagram: boolean;
+  hours: boolean;
+  progress: boolean;
+};
+export const DEFAULT_LP_HEADER: LpHeader = {
+  enabled: true,
+  show: "hero",
+  style: "bar",
+  tone: "glass",
+  brand: "name",
+  logo: null,
+  links: [],
+  showButton: true,
+  button: { label: "予約する", kind: "booking", url: "" },
+  phone: false,
+  instagram: false,
+  hours: false,
+  progress: false,
+};
+
+/** 既定のページ内のリンク(メニュー・スタッフ・アクセスなど、よく見られるものを 3 つまで) */
+export function defaultHeaderLinks(sections: LpSection[]): LpHeaderLink[] {
+  const want: LpSectionType[] = ["menu", "staff", "gallery", "access", "map"];
+  return sections
+    .filter((s) => !s.hidden && want.includes(s.type))
+    .slice(0, 3)
+    .map((s) => ({ sectionId: s.id, label: "" }));
+}
+
+/** ヘッダーに出すページ内のリンク(ページの順。消した・非表示のセクションへのリンクは出さない。名前が空なら既定の名前) */
+export function headerLinks(doc: Pick<LpDoc, "header" | "sections">): { id: string; label: string }[] {
+  const byId = new Map(doc.header.links.map((l) => [l.sectionId, l.label.trim()]));
+  return doc.sections.filter((s) => !s.hidden && byId.has(s.id)).map((s) => ({ id: s.id, label: byId.get(s.id) || LP_HEADER_LINK_LABELS[s.type] }));
+}
+
+/**
+ * ヘッダーに出す中身(サーバーで決めて、ヘッダーの部品にはこれだけを渡す)。
+ * ヘッダーの部品はブラウザで動くので、LpData をそのまま渡すと、非表示のスタッフ・メニューなども HTML に載ってしまうため
+ */
+export type LpHeaderView = {
+  name: string;
+  logo: string | null;
+  cta: LpResolvedLink | null;
+  tel: { href: string; number: string } | null;
+  instagram: string | null;
+  hours: string | null;
+};
+export function headerView(h: LpHeader, data: LpData): LpHeaderView {
+  const tel = data.shop.phone.replace(/[^\d+]/g, "");
+  return {
+    name: data.shop.name.trim(),
+    logo: h.brand === "logo" ? h.logo : null,
+    cta: h.showButton ? resolveButton(h.button, data) : null,
+    tel: h.phone && tel ? { href: `tel:${tel}`, number: data.shop.phone } : null,
+    instagram: h.instagram ? (data.instagram?.profileUrl ?? null) : null,
+    hours: h.hours ? headerHoursText(data.shop) : null,
+  };
+}
+
+/** ページ内のリンクの行き先(公開ページの目印・編集画面のセクションの枠の id) */
+export const lpSectionAnchor = (id: string) => `lp-sec-${id}`;
+
+/** ヘッダーに出す営業時間(例: 「10:00〜19:00・火曜定休」) */
+export function headerHoursText(shop: LpData["shop"]): string {
+  const hm = (m: number) => `${Math.floor(m / 60)}:${String(m % 60).padStart(2, "0")}`;
+  const days = ["日", "月", "火", "水", "木", "金", "土"];
+  const closed = [...shop.closedWeekdays].sort((a, b) => a - b).map((d) => days[d]).filter(Boolean);
+  return `${hm(shop.openMin)}〜${hm(shop.closeMin)}${closed.length ? `・${closed.join("・")}曜定休` : ""}`;
+}
+
 /** セクションの ID(LP の中で重ならなければよい) */
 export const newSectionId = () => crypto.randomUUID().replace(/-/g, "").slice(0, 10);
 
 /** 新しく作った LP の最初の内容 */
 export function starterDoc(ids: () => string = newSectionId): LpDoc {
+  const sections = (["hero", "concept", "menu", "access", "cta"] as const).map((t) => newSection(t, ids()) as LpSection);
   return {
     v: 1,
     meta: { title: "", description: "" },
     theme: { ...DEFAULT_LP_THEME },
-    sections: (["hero", "concept", "menu", "access", "cta"] as const).map((t) => newSection(t, ids()) as LpSection),
+    header: { ...DEFAULT_LP_HEADER, links: defaultHeaderLinks(sections) },
+    sections,
   };
 }
 
@@ -556,11 +693,46 @@ function normalizeParallax(v: unknown): LpParallax {
   };
 }
 
+function normalizeHeader(v: unknown, sections: LpSection[]): LpHeader {
+  // ヘッダーの設定が無い(この設定ができる前に作った)ページは、既定のヘッダー(よく見られるセクションへのリンクつき)
+  if (v === undefined) return { ...DEFAULT_LP_HEADER, links: defaultHeaderLinks(sections) };
+  const o = obj(v);
+  const d = DEFAULT_LP_HEADER;
+  const pick = <T extends string>(x: unknown, ids: readonly T[], fallback: T): T => ((ids as readonly string[]).includes(x as string) ? (x as T) : fallback);
+  const ids = new Set(sections.map((s) => s.id));
+  const seen = new Set<string>();
+  const links = (Array.isArray(o.links) ? o.links : [])
+    .map((l) => obj(l))
+    .map((l) => ({ sectionId: str(l.sectionId, 40), label: str(l.label, 16) }))
+    // 無くなったセクション・重なりは捨てる
+    .filter((l) => ids.has(l.sectionId) && !seen.has(l.sectionId) && seen.add(l.sectionId))
+    .slice(0, LP_HEADER_LINK_MAX);
+  return {
+    enabled: bool(o.enabled, d.enabled),
+    show: pick(o.show, LP_HEADER_SHOW_IDS, d.show),
+    style: pick(o.style, LP_HEADER_STYLE_IDS, d.style),
+    tone: pick(o.tone, LP_HEADER_TONE_IDS, d.tone),
+    brand: o.brand === "logo" ? "logo" : "name",
+    logo: image(o.logo),
+    links,
+    showButton: bool(o.showButton, d.showButton),
+    button: normalizeButton(o.button, d.button),
+    phone: bool(o.phone, d.phone),
+    instagram: bool(o.instagram, d.instagram),
+    hours: bool(o.hours, d.hours),
+    progress: bool(o.progress, d.progress),
+  };
+}
+
 export function normalizeLpDoc(v: unknown): LpDoc {
   const o = obj(v);
   const theme = obj(o.theme);
   const meta = obj(o.meta);
   const used = new Set<string>();
+  const sections = (Array.isArray(o.sections) ? o.sections : [])
+    .slice(0, LP_MAX_SECTIONS)
+    .map((s) => normalizeSection(s, used))
+    .filter((s): s is LpSection => s !== null);
   return {
     v: 1,
     meta: { title: str(meta.title, 70), description: str(meta.description, 200) },
@@ -572,10 +744,8 @@ export function normalizeLpDoc(v: unknown): LpDoc {
       layout: theme.layout === "parallax" ? "parallax" : "standard",
       parallax: normalizeParallax(theme.parallax),
     },
-    sections: (Array.isArray(o.sections) ? o.sections : [])
-      .slice(0, LP_MAX_SECTIONS)
-      .map((s) => normalizeSection(s, used))
-      .filter((s): s is LpSection => s !== null),
+    header: normalizeHeader(o.header, sections),
+    sections,
   };
 }
 

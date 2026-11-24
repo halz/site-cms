@@ -8,6 +8,7 @@ import {
   REVIEW_POOL,
   INSTAGRAM_COUNTS,
   LP_FONTS,
+  LP_HEADER_SHOWS,
   LP_LIST_MAX,
   LP_MAX_SECTIONS,
   LP_LAYOUT_IDS,
@@ -33,6 +34,7 @@ import { yen } from "@/lib/domain/report";
 import { minToHm } from "@/lib/domain/time";
 import { MENU_CATEGORIES, MENU_CATEGORY_LABELS } from "@/lib/labels";
 import { type AiInfo, AiPanel } from "./ai-panel";
+import { HeaderPanel } from "./header-panel";
 import { HistoryPanel } from "./history-panel";
 import { BackdropCropper, ParallaxSettings } from "./parallax-settings";
 import { ButtonField, GalleryField, ImageField, InstagramPicker, ListEditor, TextField, Toggle } from "./fields";
@@ -52,6 +54,9 @@ export type EditorOps = {
 
 export type Tab = "design" | "content" | "ai";
 
+/** 「選んでいるもの」がヘッダーのときの目印(セクションの ID とは重ならない) */
+export const HEADER_ID = "__header";
+
 type Common = { doc: LpDoc; data: LpData; device: Device; pageId: number; ops: EditorOps };
 /** AI の情報(LP の AI 編集が使えないときは null)と、ページ上で最後にクリックした文章の場所 */
 type AiProps = { ai: AiInfo | null; focusedPart: { sectionId: string; path: string } | null; onAiApply: (next: LpSection) => void };
@@ -62,6 +67,8 @@ export function Sidebar(
   props: Common &
     AiProps & {
       selected: LpSection | null;
+      /** ヘッダーの設定を開いている */
+      headerOpen?: boolean;
       adding: number | null;
       tab: Tab;
       onTab: (t: Tab) => void;
@@ -73,6 +80,13 @@ export function Sidebar(
   if (props.history) return <HistoryPanel pageId={props.pageId} doc={props.doc} onRestore={props.history.onRestore} onClose={props.history.onClose} />;
   if (props.adding !== null) return <AddPanel {...props} index={props.adding} />;
   if (props.selected) return <SectionPanel {...props} section={props.selected} />;
+  if (props.headerOpen)
+    return (
+      <div>
+        <PanelHeader title="ヘッダー" onBack={() => props.ops.select(null)} backLabel="ページ全体に戻る" />
+        <HeaderPanel doc={props.doc} data={props.data} ops={props.ops} pageId={props.pageId} />
+      </div>
+    );
   return <PagePanel {...props} />;
 }
 
@@ -228,6 +242,11 @@ function PagePanel({ doc, data, device, ops, pageId, publicUrl, isPublished }: C
 
         <section className="space-y-2">
           <h3 className="section-title">ページの構成</h3>
+          {/* ヘッダー(スクロールすると上に出る帯)。押すと設定を開く */}
+          <button type="button" className="flex w-full items-center gap-2 rounded-lg border border-border px-3 py-2.5 text-left text-[13px] hover:bg-hover" onClick={() => ops.select(HEADER_ID)} data-open-header>
+            <span className="flex-1 font-medium">ヘッダー</span>
+            <span className="text-[12px] text-subtle">{doc.header.enabled ? LP_HEADER_SHOWS[doc.header.show].label : "出さない"}</span>
+          </button>
           <ol className="list">
             {doc.sections.map((s, i) => (
               <li key={s.id} className="flex items-center gap-1 py-1 pr-1 pl-3">

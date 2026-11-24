@@ -26,7 +26,8 @@ export default async function LpPreviewPage({ params, searchParams }: PageProps<
   const when = version ? new Date(version.createdAt).toLocaleString("ja-JP", { timeZone: "Asia/Tokyo", year: "numeric", month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" }) : null;
   return (
     <div className="flex min-h-dvh flex-col">
-      <div className="sticky top-0 z-30 flex items-center gap-3 border-b border-border bg-background/95 px-4 py-2 text-[13px] backdrop-blur">
+      {/* 高さを決めておき、LP のヘッダーはこの帯のすぐ下に止める(--lp-sticky-top) */}
+      <div className="sticky top-0 z-30 flex h-12 shrink-0 items-center gap-3 border-b border-border bg-background/95 px-4 text-[13px] backdrop-blur">
         <span className="chip border" style={{ color: "var(--tag-amber-text)", background: "var(--tag-amber-bg)", borderColor: "var(--tag-amber-border)" }}>
           {version ? "履歴の版" : "下書きのプレビュー"}
         </span>
@@ -37,7 +38,7 @@ export default async function LpPreviewPage({ params, searchParams }: PageProps<
           管理画面へ戻る
         </Link>
       </div>
-      <div className="flex-1">
+      <div className="flex-1" style={{ "--lp-sticky-top": "48px" } as React.CSSProperties}>
         <LpView doc={version?.doc ?? page.draft} data={data} motion />
       </div>
     </div>

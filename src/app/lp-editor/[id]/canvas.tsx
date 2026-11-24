@@ -4,11 +4,12 @@ import { Fragment } from "react";
 import { ChevronDown, ChevronUp, PlusIcon, TrashIcon } from "@/components/icons";
 import { EditableText } from "@/components/lp/editable-text";
 import { CopyIcon, EyeIcon, EyeOffIcon } from "@/components/lp/editor-icons";
+import { LpHeader } from "@/components/lp/lp-header";
 import { LpRoot } from "@/components/lp/lp-view";
 import { LpFooter, LpSectionView, type LpTextRender } from "@/components/lp/sections";
-import { LP_MAX_SECTIONS, LP_SECTIONS, type LpData, type LpDoc, type LpSection, parallaxBackdrop } from "@/lib/domain/lp";
+import { headerLinks, headerView, LP_MAX_SECTIONS, LP_SECTIONS, type LpData, type LpDoc, type LpSection, lpSectionAnchor, parallaxBackdrop } from "@/lib/domain/lp";
 import { setSectionProp } from "@/lib/domain/lp-edit";
-import type { EditorOps } from "./sidebar";
+import { type EditorOps, HEADER_ID } from "./sidebar";
 import type { Device } from "./thumb";
 
 /** 文章の場所ごとの、空のときの案内と、改行できるか */
@@ -98,6 +99,20 @@ export function Canvas({
           }}
         >
           <LpRoot theme={doc.theme} layout={doc.theme.layout} backdrop={backdrop}>
+            {/* ヘッダー: 押すとヘッダーの設定を開く(開いている間はいつも出す)。リンクを押すと、そのセクションまでスクロールする */}
+            {doc.header.enabled && (
+              <LpHeader
+                header={doc.header}
+                view={headerView(doc.header, data)}
+                links={headerLinks(doc)}
+                motion={doc.theme.motion}
+                editing={{
+                  selected: selectedId === HEADER_ID,
+                  onEdit: () => ops.select(HEADER_ID),
+                  onJump: (id) => document.getElementById(lpSectionAnchor(id))?.scrollIntoView({ behavior: "smooth", block: "start" }),
+                }}
+              />
+            )}
             {doc.sections.length === 0 && (
               <div className="flex flex-col items-center gap-3 px-6 py-24 text-center font-sans">
                 <p className="text-[14px] text-(--lp-muted)">セクションがありません</p>

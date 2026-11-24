@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { type LpDoc, LP_MAX_SECTIONS, starterDoc } from "../lp";
-import { commit, COALESCE_MS, duplicateSection, getSectionProp, initHistory, insertSection, moveSection, redo, removeSection, setHidden, setParallax, setSectionProp, setTheme, setVariant, undo } from "../lp-edit";
+import { headerLinks, type LpDoc, LP_HEADER_LINK_MAX, LP_MAX_SECTIONS, starterDoc } from "../lp";
+import { commit, COALESCE_MS, duplicateSection, getSectionProp, initHistory, insertSection, moveSection, redo, removeSection, setHeader, toggleHeaderLink, setHeaderLinkLabel, setHidden, setParallax, setSectionProp, setTheme, setVariant, undo } from "../lp-edit";
 
 const ids = () => {
   let n = 0;
@@ -92,6 +92,35 @@ describe("LP の編集操作", () => {
     while (d.sections.length < LP_MAX_SECTIONS) d = insertSection(d, 0, "cta", `x${d.sections.length}`);
     expect(insertSection(d, 0, "cta", "over")).toBe(d);
     expect(duplicateSection(d, "s1", "over")).toBe(d);
+  });
+});
+
+describe("ヘッダーの編集", () => {
+  it("設定の一部を変える(元の doc は変えない)", () => {
+    const d = doc();
+    const a = setHeader(d, { style: "float", tone: "accent" });
+    expect(a.header).toMatchObject({ style: "float", tone: "accent", show: "hero", enabled: true });
+    expect(d.header.style).toBe("bar");
+  });
+
+  it("ページ内のリンクを足す・外す・名前を変える。上限・無いセクションには足さない", () => {
+    const d = doc(); // 最初のリンク: s3(メニュー)・s4(アクセス)
+    expect(d.header.links.map((l) => l.sectionId)).toEqual(["s3", "s4"]);
+    let a = toggleHeaderLink(d, "s2", true);
+    expect(headerLinks(a).map((l) => l.id)).toEqual(["s2", "s3", "s4"]); // ページの順
+    expect(toggleHeaderLink(a, "s2", true)).toBe(a); // すでにある
+    expect(toggleHeaderLink(a, "nope", true)).toBe(a);
+    a = setHeaderLinkLabel(a, "s3", "料金のご案内（カット・カラー・パーマ）");
+    expect(a.header.links.find((l) => l.sectionId === "s3")?.label).toBe("料金のご案内（カット・カラー・パーマ）".slice(0, 16));
+    a = toggleHeaderLink(a, "s4", false);
+    expect(a.header.links.map((l) => l.sectionId)).toEqual(["s3", "s2"]);
+    for (const id of ["s1", "s4", "s5"]) a = toggleHeaderLink(a, id, true);
+    expect(a.header.links).toHaveLength(LP_HEADER_LINK_MAX);
+  });
+
+  it("セクションを消すと、そのセクションへのリンクも外れる", () => {
+    const d = doc();
+    expect(removeSection(d, "s3").header.links.map((l) => l.sectionId)).toEqual(["s4"]);
   });
 });
 

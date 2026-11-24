@@ -1,8 +1,9 @@
 // LP の表示。公開ページ・プレビュー・編集画面で同じ部品を使う(フックを使わないので、サーバーでもブラウザでも描ける)。
 // 幅の切り替えはコンテナクエリ(@3xl: など)で行う。編集画面の「スマホ表示」でも、画面幅ではなく枠の幅で切り替わる。
-import type { CSSProperties, ReactNode } from "react";
-import { LP_FONTS, LP_PALETTES, type LpData, type LpDoc, type LpLayoutId, type LpMotionId, type LpTheme, parallaxBackdrop } from "@/lib/domain/lp";
+import { type CSSProperties, Fragment, type ReactNode } from "react";
+import { headerLinks, headerView, LP_FONTS, LP_PALETTES, type LpData, type LpDoc, type LpLayoutId, type LpMotionId, type LpTheme, lpSectionAnchor, parallaxBackdrop } from "@/lib/domain/lp";
 import { parallaxVars } from "@/lib/domain/lp-parallax";
+import { LpHeader } from "./lp-header";
 import { LpMotion } from "./lp-motion";
 import { LpFooter, LpSectionView, plainText, type LpTextRender } from "./sections";
 
@@ -82,9 +83,14 @@ function LpBackdrop({ src }: { src: string | null }) {
   );
 }
 
-/** motion = 設定の動きを付ける(公開ページ・プレビュー) */
+/**
+ * motion = 設定の動きを付ける(公開ページ・プレビュー)。
+ * ヘッダー(スクロールすると上に出る帯)があれば先頭に置き、ページ内のリンクの行き先のセクションの前に目印(lp-anchor)を置く
+ */
 export function LpView({ doc, data, text = plainText, className = "", motion = false }: { doc: LpDoc; data: LpData; text?: LpTextRender; className?: string; motion?: boolean }) {
   const moving = motion && doc.theme.motion !== "none";
+  const links = doc.header.enabled ? headerLinks(doc) : [];
+  const anchored = new Set(links.map((l) => l.id));
   return (
     <>
       <LpRoot
@@ -94,10 +100,14 @@ export function LpView({ doc, data, text = plainText, className = "", motion = f
         layout={doc.theme.layout}
         backdrop={parallaxBackdrop(doc.sections)}
       >
+        {doc.header.enabled && <LpHeader header={doc.header} view={headerView(doc.header, data)} links={links} motion={doc.theme.motion} />}
         {doc.sections
           .filter((s) => !s.hidden)
           .map((s) => (
-            <LpSectionView key={s.id} section={s} data={data} text={text} />
+            <Fragment key={s.id}>
+              {anchored.has(s.id) && <span id={lpSectionAnchor(s.id)} className="lp-anchor" aria-hidden />}
+              <LpSectionView section={s} data={data} text={text} />
+            </Fragment>
           ))}
         <LpFooter data={data} />
       </LpRoot>
