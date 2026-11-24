@@ -56,6 +56,8 @@ export function LpRoot({
       data-lp-backdrop={parallax ? (backdrop ? "photo" : "color") : undefined}
       data-lp-card-clear={clear ? "" : undefined}
       data-lp-card-glass={clear && theme.parallax.cardBlur ? "" : undefined}
+      // パララックスの背景の動き(奥行き)。カードの動きと違い、編集画面でも出す(lp-parallax.css)
+      data-lpp-depth={parallax && theme.motion !== "none" ? theme.motion : undefined}
     >
       {parallax && <LpBackdrop src={backdrop} />}
       {children}

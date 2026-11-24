@@ -219,7 +219,10 @@ function PagePanel({ doc, data, device, ops, pageId, publicUrl, isPublished }: C
           </div>
           <p className="text-[12px] leading-relaxed text-soft">
             {LP_MOTIONS[doc.theme.motion].hint}
-            {doc.theme.motion !== "none" && "。編集画面では動きません。上の「プレビュー」で確かめられます"}
+            {doc.theme.motion !== "none" &&
+              (doc.theme.layout === "parallax"
+                ? "。編集画面ではパララックスの背景の動きだけが出ます。カードの動きは上の「プレビュー」で確かめられます"
+                : "。編集画面では動きません。上の「プレビュー」で確かめられます")}
           </p>
         </section>
 

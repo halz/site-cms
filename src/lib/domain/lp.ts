@@ -50,7 +50,10 @@ export const LP_MOTION_IDS = Object.keys(LP_MOTIONS) as LpMotionId[];
  */
 export const LP_LAYOUTS = {
   standard: { label: "標準", hint: "セクションを上から順に並べます" },
-  parallax: { label: "パララックス", hint: "メインビジュアルの写真をページの背景に固定し、ほかのセクションをカードにして重ねます。スクロールすると、カードが背景の上を流れます" },
+  parallax: {
+    label: "パララックス",
+    hint: "メインビジュアルの写真をページの背景に固定し、ほかのセクションをカードにして重ねます。スクロールすると、背景は奥でゆっくり動き、カードは起き上がるように手前を流れます（動きが「なし」のときは背景を固定するだけ）",
+  },
 } as const;
 export type LpLayoutId = keyof typeof LP_LAYOUTS;
 export const LP_LAYOUT_IDS = Object.keys(LP_LAYOUTS) as LpLayoutId[];
