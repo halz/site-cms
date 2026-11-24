@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   DEFAULT_LP_SETTINGS,
   LP_SECTIONS,
+  LP_LAYOUT_IDS,
   LP_MOTION_IDS,
   LP_SECTION_TYPES,
   type LpData,
@@ -11,6 +12,7 @@ import {
   newSection,
   normalizeLpDoc,
   normalizeLpSettings,
+  parallaxBackdrop,
   offRedirectTarget,
   offRedirectUrlError,
   resolveButton,
@@ -53,7 +55,7 @@ describe("LP の内容", () => {
         "broken",
       ],
     });
-    expect(doc.theme).toEqual({ palette: "linen", font: "serif", motion: "subtle" });
+    expect(doc.theme).toEqual({ palette: "linen", font: "serif", motion: "subtle", layout: "standard" });
     expect(doc.sections).toHaveLength(2);
     const [hero, cta] = doc.sections;
     expect(hero).toMatchObject({ id: "a", type: "hero", variant: "center", hidden: false });
@@ -62,13 +64,31 @@ describe("LP の内容", () => {
     // 同じ ID が 2 つあれば、後のほうを付け直す
     expect(cta.id).not.toBe("a");
     expect(cta).toMatchObject({ type: "cta", hidden: true, props: { heading: "予約", button: { label: "電話する", kind: "tel", url: "" } } });
-    expect(normalizeLpDoc(null)).toEqual({ v: 1, meta: { title: "", description: "" }, theme: { palette: "linen", font: "sans", motion: "subtle" }, sections: [] });
+    expect(normalizeLpDoc(null)).toEqual({ v: 1, meta: { title: "", description: "" }, theme: { palette: "linen", font: "sans", motion: "subtle", layout: "standard" }, sections: [] });
   });
 
   it("動き: なし・上品・軽やかを保つ。設定の無い(前に作った)ページは「上品」", () => {
     for (const motion of LP_MOTION_IDS) expect(normalizeLpDoc({ theme: { palette: "sage", font: "sans", motion } }).theme.motion).toBe(motion);
-    expect(normalizeLpDoc({ theme: { palette: "sage", font: "sans" } }).theme).toEqual({ palette: "sage", font: "sans", motion: "subtle" });
+    expect(normalizeLpDoc({ theme: { palette: "sage", font: "sans" } }).theme).toEqual({ palette: "sage", font: "sans", motion: "subtle", layout: "standard" });
     expect(LP_MOTION_IDS).toEqual(["none", "subtle", "lively"]);
+  });
+
+  it("レイアウト: 標準・パララックス。設定の無い・知らない値は標準", () => {
+    expect(normalizeLpDoc({ theme: { layout: "parallax" } }).theme.layout).toBe("parallax");
+    expect(normalizeLpDoc({ theme: { layout: "3d" } }).theme.layout).toBe("standard");
+    expect(LP_LAYOUT_IDS).toEqual(["standard", "parallax"]);
+  });
+
+  it("パララックスの背景: 最初に表示するセクションがメインビジュアルで、写真があるときだけ、その写真", () => {
+    const d = starterDoc(ids());
+    const withPhoto = d.sections.map((s) => (s.type === "hero" ? { ...s, props: { ...s.props, image: "/site-assets/abc" } } : s)) as LpDoc["sections"];
+    expect(parallaxBackdrop(withPhoto)).toBe("/site-assets/abc");
+    expect(parallaxBackdrop(d.sections)).toBeNull(); // 写真が無い
+    // メインビジュアルを非表示にすると、最初に表示するのはコンセプト → 背景の写真は無し(配色の色)
+    expect(parallaxBackdrop(withPhoto.map((s) => (s.type === "hero" ? { ...s, hidden: true } : s)) as LpDoc["sections"])).toBeNull();
+    // メインビジュアルが 2 番目なら使わない
+    expect(parallaxBackdrop([withPhoto[1], withPhoto[0]])).toBeNull();
+    expect(parallaxBackdrop([])).toBeNull();
   });
 
   it("新しいセクションも、既定値から正規化して変わらない", () => {

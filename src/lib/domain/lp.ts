@@ -44,8 +44,19 @@ export const LP_MOTIONS = {
 export type LpMotionId = keyof typeof LP_MOTIONS;
 export const LP_MOTION_IDS = Object.keys(LP_MOTIONS) as LpMotionId[];
 
-export type LpTheme = { palette: LpPaletteId; font: LpFontId; motion: LpMotionId };
-export const DEFAULT_LP_THEME: LpTheme = { palette: "linen", font: "sans", motion: "subtle" };
+/**
+ * ページの組み方。parallax = 最初のセクション(メインビジュアル)の写真をページの背景として固定し、
+ * ほかのセクションをカードにして重ねる(lp-parallax.css)。写真が無いときは配色の色を背景にする
+ */
+export const LP_LAYOUTS = {
+  standard: { label: "標準", hint: "セクションを上から順に並べます" },
+  parallax: { label: "パララックス", hint: "メインビジュアルの写真をページの背景に固定し、ほかのセクションをカードにして重ねます。スクロールすると、カードが背景の上を流れます" },
+} as const;
+export type LpLayoutId = keyof typeof LP_LAYOUTS;
+export const LP_LAYOUT_IDS = Object.keys(LP_LAYOUTS) as LpLayoutId[];
+
+export type LpTheme = { palette: LpPaletteId; font: LpFontId; motion: LpMotionId; layout: LpLayoutId };
+export const DEFAULT_LP_THEME: LpTheme = { palette: "linen", font: "sans", motion: "subtle", layout: "standard" };
 
 // ---- ボタンのリンク先 ----
 
@@ -361,6 +372,15 @@ export function starterDoc(ids: () => string = newSectionId): LpDoc {
   };
 }
 
+/**
+ * パララックスの背景にする写真: 最初に表示するセクションがメインビジュアルで、写真があるときはその写真。
+ * それ以外は null(配色の色を背景にし、最初のセクションもカードにする)
+ */
+export function parallaxBackdrop(sections: LpSection[]): string | null {
+  const first = sections.find((s) => !s.hidden);
+  return first?.type === "hero" && first.props.image ? first.props.image : null;
+}
+
 // ---- 保存値の正規化(壊れた値・古い値が入っていても画面が落ちないようにする) ----
 
 const str = (v: unknown, max: number, fallback = ""): string => (typeof v === "string" ? v.slice(0, max) : fallback);
@@ -510,6 +530,7 @@ export function normalizeLpDoc(v: unknown): LpDoc {
       font: theme.font === "serif" ? "serif" : "sans",
       // 動きの設定が無い(この設定ができる前に作った)ページは「上品」
       motion: (LP_MOTION_IDS as string[]).includes(theme.motion as string) ? (theme.motion as LpMotionId) : DEFAULT_LP_THEME.motion,
+      layout: theme.layout === "parallax" ? "parallax" : "standard",
     },
     sections: (Array.isArray(o.sections) ? o.sections : [])
       .slice(0, LP_MAX_SECTIONS)

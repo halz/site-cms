@@ -6,7 +6,7 @@ import { EditableText } from "@/components/lp/editable-text";
 import { CopyIcon, EyeIcon, EyeOffIcon } from "@/components/lp/editor-icons";
 import { LpRoot } from "@/components/lp/lp-view";
 import { LpFooter, LpSectionView, type LpTextRender } from "@/components/lp/sections";
-import { LP_MAX_SECTIONS, LP_SECTIONS, type LpData, type LpDoc, type LpSection } from "@/lib/domain/lp";
+import { LP_MAX_SECTIONS, LP_SECTIONS, type LpData, type LpDoc, type LpSection, parallaxBackdrop } from "@/lib/domain/lp";
 import { setSectionProp } from "@/lib/domain/lp-edit";
 import type { EditorOps } from "./sidebar";
 import type { Device } from "./thumb";
@@ -68,11 +68,16 @@ export function Canvas({
     />
   );
   const full = doc.sections.length >= LP_MAX_SECTIONS;
+  // パララックス: 背景の写真と、背景を見せる「窓」になる最初のセクション(メインビジュアルに写真があるとき)。ほかの枠はカードにする
+  const parallax = doc.theme.layout === "parallax";
+  const backdrop = parallax ? parallaxBackdrop(doc.sections) : null;
+  const windowId = backdrop ? doc.sections.find((s) => !s.hidden)?.id : undefined;
 
   return (
     <div
-      // スクロールバーの出入りで LP の幅が変わり、揺れないように(右のパネルと同じ)
-      className="min-h-0 flex-1 overflow-y-auto bg-muted p-3 [scrollbar-gutter:stable] lg:p-6"
+      // スクロールバーの出入りで LP の幅が変わり、揺れないように(右のパネルと同じ)。
+      // 上の余白は内側の mt で取る(枠の padding だと、パララックスの背景が枠の上端より padding の分だけ下で止まるため)
+      className="min-h-0 flex-1 overflow-y-auto bg-muted px-3 pb-3 [scrollbar-gutter:stable] lg:px-6 lg:pb-6"
       onClick={() => ops.select(null)}
       // 文字以外(セクションの余白・周りの灰色の部分)をクリックしたときは、選ぶ・選択を外すだけにする。
       // ブラウザは近くの文字の欄にカーソルを入れてしまうため、それを止めて、入力中の欄からも抜ける
@@ -83,15 +88,16 @@ export function Canvas({
       }}
       data-lp-canvas
     >
-      <div className={`mx-auto transition-[width] duration-300 ease-out-3 ${device === "sp" ? "w-[390px] max-w-full" : "w-full max-w-[1280px]"}`}>
+      <div className={`mx-auto mt-3 transition-[width] duration-300 ease-out-3 lg:mt-6 ${device === "sp" ? "w-[390px] max-w-full" : "w-full max-w-[1280px]"}`}>
         <div
-          className="overflow-hidden rounded-xl bg-white shadow-card"
+          // overflow-clip: 角を丸く切りつつ、パララックスの背景(sticky)がこの枠ではなく、外のスクロールに合わせて止まるように
+          className="overflow-clip rounded-xl bg-white shadow-card"
           // 編集中はボタン・リンクを押しても移動しない(文字を直すためにクリックするので)
           onClickCapture={(e) => {
             if ((e.target as Element).closest("a")) e.preventDefault();
           }}
         >
-          <LpRoot theme={doc.theme}>
+          <LpRoot theme={doc.theme} layout={doc.theme.layout} backdrop={backdrop}>
             {doc.sections.length === 0 && (
               <div className="flex flex-col items-center gap-3 px-6 py-24 text-center font-sans">
                 <p className="text-[14px] text-(--lp-muted)">セクションがありません</p>
@@ -104,13 +110,21 @@ export function Canvas({
             {doc.sections.length > 0 && !full && <InsertSlot index={0} ops={ops} />}
             {doc.sections.map((s, i) => (
               <Fragment key={s.id}>
-                <SectionFrame section={s} index={i} count={doc.sections.length} selected={s.id === selectedId} ops={ops} full={full}>
+                <SectionFrame
+                  section={s}
+                  index={i}
+                  count={doc.sections.length}
+                  selected={s.id === selectedId}
+                  ops={ops}
+                  full={full}
+                  card={parallax ? (s.id === windowId ? "first" : "rest") : undefined}
+                >
                   <LpSectionView section={s} data={data} text={text} editing />
                 </SectionFrame>
                 {!full && <InsertSlot index={i + 1} ops={ops} />}
               </Fragment>
             ))}
-            <div className="relative">
+            <div className="relative" data-lp-card={parallax ? "footer" : undefined}>
               <LpFooter data={data} />
               <span className="pointer-events-none absolute top-2 right-3 font-sans text-[11px] text-(--lp-muted)/70">フッター（店名・住所・電話は自動で入ります）</span>
             </div>
@@ -129,6 +143,7 @@ function SectionFrame({
   selected,
   ops,
   full,
+  card,
   children,
 }: {
   section: LpSection;
@@ -137,6 +152,8 @@ function SectionFrame({
   selected: boolean;
   ops: EditorOps;
   full: boolean;
+  /** パララックスのとき: first = 背景を見せる窓 / rest = カード */
+  card?: "first" | "rest";
   children: React.ReactNode;
 }) {
   const def = LP_SECTIONS[s.type];
@@ -150,6 +167,7 @@ function SectionFrame({
       id={`lp-sec-${s.id}`}
       data-section-id={s.id}
       data-selected={selected || undefined}
+      data-lp-card={card}
       className="group/sec relative scroll-mt-4"
       onClick={(e) => {
         e.stopPropagation();

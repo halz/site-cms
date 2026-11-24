@@ -1,5 +1,6 @@
 // LP のセクション(種類 × デザイン案)。フックは使わない(サーバーでもブラウザでも描ける)。
 // 色は LpView が渡す CSS 変数(--lp-*)、幅の切り替えはコンテナクエリ(@3xl: = 枠の幅 768px 以上)。
+// パララックス(lp-parallax.css)の目印: data-lp-bg-photo(メインビジュアルの背景の写真)・data-lp-bg-scrim(写真の上の、文字を読みやすくする幕)・data-lp-split-text / data-lp-split-photo(左右分割の左右)。
 // 動き(lp-motion.css)の目印: data-lpm-hero(順に出す文字)・data-lpm-settle(落ち着く写真)・data-lpm-line(引かれる線)・
 // data-lpm-stagger(ul・ol 以外の一覧)・data-lpm-row(横に流す一覧)・data-lp-btn(ボタン)。セクションの中身と ul・ol の一覧には目印なしで動きが付く
 import type { ReactNode } from "react";
@@ -96,10 +97,10 @@ function Hero({ section: s, data, text, editing }: SectionProps<"hero">) {
       <section className="relative isolate overflow-hidden bg-(--lp-accent) text-white">
         {p.image && (
           <>
-            <div className="absolute inset-0 -z-20" data-lpm-settle>
+            <div className="absolute inset-0 -z-20" data-lpm-settle data-lp-bg-photo>
               <Photo src={p.image} />
             </div>
-            <div className="absolute inset-0 -z-10 bg-[linear-gradient(to_top,rgb(0_0_0/0.62),rgb(0_0_0/0.18)_60%,rgb(0_0_0/0.05))]" aria-hidden />
+            <div className="absolute inset-0 -z-10 bg-[linear-gradient(to_top,rgb(0_0_0/0.62),rgb(0_0_0/0.18)_60%,rgb(0_0_0/0.05))]" aria-hidden data-lp-bg-scrim />
           </>
         )}
         <div className={`${wrap} flex min-h-[520px] items-end pt-32 pb-14 @3xl:min-h-[680px] @3xl:pb-20`}>{copy("items-start text-left", true)}</div>
@@ -110,8 +111,10 @@ function Hero({ section: s, data, text, editing }: SectionProps<"hero">) {
     return (
       <section className="bg-(--lp-surface)">
         <div className="mx-auto grid w-full max-w-6xl @3xl:min-h-[560px] @3xl:grid-cols-2">
-          <div className="flex items-center px-6 py-16 @3xl:px-12 @3xl:py-20">{copy("items-start text-left")}</div>
-          <div className="aspect-[4/3] overflow-hidden @3xl:aspect-auto">
+          <div className="flex items-center px-6 py-16 @3xl:px-12 @3xl:py-20" data-lp-split-text>
+            {copy("items-start text-left")}
+          </div>
+          <div className="aspect-[4/3] overflow-hidden @3xl:aspect-auto" data-lp-split-photo>
             <div className="size-full" data-lpm-settle>
               <Photo src={p.image} editing={editing} />
             </div>
@@ -124,10 +127,10 @@ function Hero({ section: s, data, text, editing }: SectionProps<"hero">) {
     <section className="relative isolate overflow-hidden bg-(--lp-surface)">
       {p.image && (
         <>
-          <div className="absolute inset-0 -z-20" data-lpm-settle>
+          <div className="absolute inset-0 -z-20" data-lpm-settle data-lp-bg-photo>
             <Photo src={p.image} />
           </div>
-          <div className="absolute inset-0 -z-10 bg-(--lp-bg)/75" aria-hidden />
+          <div className="absolute inset-0 -z-10 bg-(--lp-bg)/75" aria-hidden data-lp-bg-scrim />
         </>
       )}
       <div className={`${wrap} flex min-h-[460px] items-center justify-center py-20 @3xl:min-h-[600px]`}>{copy("items-center text-center")}</div>

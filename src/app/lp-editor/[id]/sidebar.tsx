@@ -10,6 +10,8 @@ import {
   LP_FONTS,
   LP_LIST_MAX,
   LP_MAX_SECTIONS,
+  LP_LAYOUT_IDS,
+  LP_LAYOUTS,
   LP_MOTION_IDS,
   LP_MOTIONS,
   LP_PALETTE_IDS,
@@ -23,6 +25,7 @@ import {
   type LpSectionOf,
   type LpSectionType,
   newSection,
+  parallaxBackdrop,
   upsertMember,
 } from "@/lib/domain/lp";
 import { setSectionProp, setTheme, setVariant } from "@/lib/domain/lp-edit";
@@ -142,6 +145,48 @@ function PagePanel({ doc, data, device, ops, pageId, publicUrl, isPublished }: C
               );
             })}
           </div>
+        </section>
+
+        <section className="space-y-2">
+          <h3 className="section-title">レイアウト</h3>
+          <div className="grid grid-cols-2 gap-1.5">
+            {LP_LAYOUT_IDS.map((id) => {
+              const active = doc.theme.layout === id;
+              return (
+                <button
+                  key={id}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => ops.apply((d) => setTheme(d, { layout: id }))}
+                  className={`rounded-lg border px-3 py-2.5 text-left transition-colors ${active ? "border-primary bg-accent-soft ring-1 ring-primary" : "border-border hover:bg-hover"}`}
+                >
+                  {/* 見本: 標準 = 帯が縦に並ぶ / パララックス = 背景の上にカードが浮く */}
+                  <span
+                    className={`relative block h-12 overflow-hidden rounded-md ${id === "parallax" ? "bg-[linear-gradient(160deg,#9db4c8,#5b6f86)]" : "bg-muted"}`}
+                    aria-hidden
+                  >
+                    {id === "parallax" ? (
+                      <>
+                        <span className="absolute inset-x-2 top-5 h-3 rounded-[3px] bg-white shadow-[0_3px_6px_rgb(0_0_0/0.35)]" />
+                        <span className="absolute inset-x-2 top-9.5 h-3 rounded-[3px] bg-white shadow-[0_3px_6px_rgb(0_0_0/0.35)]" />
+                      </>
+                    ) : (
+                      <>
+                        <span className="absolute inset-x-0 top-0 h-4 bg-current opacity-25" />
+                        <span className="absolute inset-x-0 top-5 h-3 bg-current opacity-12" />
+                        <span className="absolute inset-x-0 top-9 h-3 bg-current opacity-20" />
+                      </>
+                    )}
+                  </span>
+                  <span className="mt-2 block text-[13px]">{LP_LAYOUTS[id].label}</span>
+                </button>
+              );
+            })}
+          </div>
+          <p className="text-[12px] leading-relaxed text-soft">{LP_LAYOUTS[doc.theme.layout].hint}</p>
+          {doc.theme.layout === "parallax" && !parallaxBackdrop(doc.sections) && (
+            <p className="text-[12px] leading-relaxed text-warning">最初のセクションがメインビジュアルで、写真を設定すると、その写真がページの背景になります（いまは配色の色を背景にしています）。</p>
+          )}
         </section>
 
         <section className="space-y-2">
