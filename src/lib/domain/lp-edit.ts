@@ -1,6 +1,6 @@
 // LP 編集画面の操作(セクションの追加・移動・複製・削除、文章の書き換え、元に戻す)。DB には触らない純関数。
 // どれも元の doc を変えずに新しい doc を返す(React の state にそのまま入れられる)。
-import { LP_MAX_SECTIONS, LP_SECTIONS, type LpDoc, type LpSection, type LpSectionType, type LpTheme, newSection } from "./lp";
+import { LP_MAX_SECTIONS, LP_SECTIONS, type LpDoc, type LpSection, type LpSectionType, type LpParallax, type LpTheme, newSection } from "./lp";
 
 const mapSection = (doc: LpDoc, id: string, fn: (s: LpSection) => LpSection): LpDoc => ({ ...doc, sections: doc.sections.map((s) => (s.id === id ? fn(s) : s)) });
 
@@ -55,6 +55,11 @@ export function setHidden(doc: LpDoc, id: string, hidden: boolean): LpDoc {
 
 export function setTheme(doc: LpDoc, theme: Partial<LpTheme>): LpDoc {
   return { ...doc, theme: { ...doc.theme, ...theme } };
+}
+
+/** パララックスの調整(背景の写真の位置・大きさ、カードの透過度)の一部を変える */
+export function setParallax(doc: LpDoc, patch: Partial<LpParallax>): LpDoc {
+  return setTheme(doc, { parallax: { ...doc.theme.parallax, ...patch } });
 }
 
 /** 上(delta = -1)・下(+1)へ動かす。端なら何もしない */

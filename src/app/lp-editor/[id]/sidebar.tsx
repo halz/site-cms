@@ -34,6 +34,7 @@ import { minToHm } from "@/lib/domain/time";
 import { MENU_CATEGORIES, MENU_CATEGORY_LABELS } from "@/lib/labels";
 import { type AiInfo, AiPanel } from "./ai-panel";
 import { HistoryPanel } from "./history-panel";
+import { BackdropCropper, ParallaxSettings } from "./parallax-settings";
 import { ButtonField, GalleryField, ImageField, InstagramPicker, ListEditor, TextField, Toggle } from "./fields";
 import { type Device, SectionThumb } from "./thumb";
 
@@ -187,6 +188,7 @@ function PagePanel({ doc, data, device, ops, pageId, publicUrl, isPublished }: C
           {doc.theme.layout === "parallax" && !parallaxBackdrop(doc.sections) && (
             <p className="text-[12px] leading-relaxed text-warning">最初のセクションがメインビジュアルで、写真を設定すると、その写真がページの背景になります（いまは配色の色を背景にしています）。</p>
           )}
+          {doc.theme.layout === "parallax" && <ParallaxSettings doc={doc} ops={ops} />}
         </section>
 
         <section className="space-y-2">
@@ -347,7 +349,7 @@ function SectionPanel({
             onApply={onAiApply}
           />
         ) : (
-          <ContentFields section={s} data={data} ops={ops} pageId={pageId} />
+          <ContentFields doc={doc} section={s} data={data} ops={ops} pageId={pageId} />
         )}
       </div>
 
@@ -376,7 +378,7 @@ function SectionPanel({
 }
 
 /** セクションの種類ごとの「内容」 */
-function ContentFields({ section, data, ops, pageId }: { section: LpSection; data: LpData; ops: EditorOps; pageId: number }) {
+function ContentFields({ doc, section, data, ops, pageId }: { doc: LpDoc; section: LpSection; data: LpData; ops: EditorOps; pageId: number }) {
   // 文字の入力は、続けて打った分を「元に戻す」1 回にまとめる(key)。切り替え・選択は毎回 1 回
   const set = (path: string, v: unknown, typing = true) => ops.apply((d) => setSectionProp(d, section.id, path, v), typing ? `${section.id}:${path}` : null);
   const image = (hint: string) => {
@@ -395,6 +397,14 @@ function ContentFields({ section, data, ops, pageId }: { section: LpSection; dat
           <TextField label="説明文" value={p.lead} multiline rows={4} maxLength={400} onChange={(v) => set("lead", v)} />
           <ButtonField value={p.button} data={data} onChange={(k, v) => set(`button.${k}`, v, k !== "kind")} />
           {image(imageHint)}
+          {/* パララックスで、この写真がページの背景になっているとき: 背景としての位置・大きさ(ページ全体の「レイアウト」と同じ) */}
+          {doc.theme.layout === "parallax" && p.image && parallaxBackdrop(doc.sections) === p.image && doc.sections.find((x) => !x.hidden)?.id === section.id && (
+            <div className="space-y-2 rounded-lg border border-border p-3" data-hero-backdrop>
+              <h4 className="text-[13px] font-medium">パララックスの背景としての位置と大きさ</h4>
+              <BackdropCropper src={p.image} value={doc.theme.parallax} ops={ops} />
+              <p className="text-[12px] leading-relaxed text-soft">カードの透過度は、ページ全体の「レイアウト」で変えられます。</p>
+            </div>
+          )}
         </div>
       );
     }

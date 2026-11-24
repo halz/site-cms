@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  DEFAULT_LP_PARALLAX,
   DEFAULT_LP_SETTINGS,
   LP_SECTIONS,
   LP_LAYOUT_IDS,
@@ -55,7 +56,7 @@ describe("LP の内容", () => {
         "broken",
       ],
     });
-    expect(doc.theme).toEqual({ palette: "linen", font: "serif", motion: "subtle", layout: "standard" });
+    expect(doc.theme).toEqual({ palette: "linen", font: "serif", motion: "subtle", layout: "standard", parallax: { focusX: 50, focusY: 50, zoom: 100, cardClear: 0, cardBlur: true } });
     expect(doc.sections).toHaveLength(2);
     const [hero, cta] = doc.sections;
     expect(hero).toMatchObject({ id: "a", type: "hero", variant: "center", hidden: false });
@@ -64,17 +65,27 @@ describe("LP の内容", () => {
     // 同じ ID が 2 つあれば、後のほうを付け直す
     expect(cta.id).not.toBe("a");
     expect(cta).toMatchObject({ type: "cta", hidden: true, props: { heading: "予約", button: { label: "電話する", kind: "tel", url: "" } } });
-    expect(normalizeLpDoc(null)).toEqual({ v: 1, meta: { title: "", description: "" }, theme: { palette: "linen", font: "sans", motion: "subtle", layout: "standard" }, sections: [] });
+    expect(normalizeLpDoc(null)).toEqual({ v: 1, meta: { title: "", description: "" }, theme: { palette: "linen", font: "sans", motion: "subtle", layout: "standard", parallax: { focusX: 50, focusY: 50, zoom: 100, cardClear: 0, cardBlur: true } }, sections: [] });
   });
 
   it("動き: なし・上品・軽やかを保つ。設定の無い(前に作った)ページは「上品」", () => {
     for (const motion of LP_MOTION_IDS) expect(normalizeLpDoc({ theme: { palette: "sage", font: "sans", motion } }).theme.motion).toBe(motion);
-    expect(normalizeLpDoc({ theme: { palette: "sage", font: "sans" } }).theme).toEqual({ palette: "sage", font: "sans", motion: "subtle", layout: "standard" });
+    expect(normalizeLpDoc({ theme: { palette: "sage", font: "sans" } }).theme).toEqual({ palette: "sage", font: "sans", motion: "subtle", layout: "standard", parallax: { focusX: 50, focusY: 50, zoom: 100, cardClear: 0, cardBlur: true } });
     expect(LP_MOTION_IDS).toEqual(["none", "subtle", "lively"]);
   });
 
   it("レイアウト: 標準・パララックス。設定の無い・知らない値は標準", () => {
     expect(normalizeLpDoc({ theme: { layout: "parallax" } }).theme.layout).toBe("parallax");
+  });
+
+  it("パララックスの調整: 範囲の外は端に、数でない値は既定に、小数は整数に丸める", () => {
+    const t = (parallax: unknown) => normalizeLpDoc({ theme: { layout: "parallax", parallax } }).theme.parallax;
+    expect(t(undefined)).toEqual(DEFAULT_LP_PARALLAX);
+    expect(t({ focusX: 12.6, focusY: 80, zoom: 175, cardClear: 35, cardBlur: false })).toEqual({ focusX: 13, focusY: 80, zoom: 175, cardClear: 35, cardBlur: false });
+    expect(t({ focusX: -5, focusY: 140, zoom: 40, cardClear: 95 })).toEqual({ focusX: 0, focusY: 100, zoom: 100, cardClear: 60, cardBlur: true });
+    expect(t({ focusX: "30", zoom: 999, cardClear: Number.NaN, cardBlur: "yes" })).toEqual({ focusX: 50, focusY: 50, zoom: 250, cardClear: 0, cardBlur: true });
+    // 標準のレイアウトでも、調整の値は残す(パララックスに戻したときにそのまま使う)
+    expect(normalizeLpDoc({ theme: { layout: "standard", parallax: { zoom: 150 } } }).theme.parallax.zoom).toBe(150);
     expect(normalizeLpDoc({ theme: { layout: "3d" } }).theme.layout).toBe("standard");
     expect(LP_LAYOUT_IDS).toEqual(["standard", "parallax"]);
   });

@@ -55,8 +55,29 @@ export const LP_LAYOUTS = {
 export type LpLayoutId = keyof typeof LP_LAYOUTS;
 export const LP_LAYOUT_IDS = Object.keys(LP_LAYOUTS) as LpLayoutId[];
 
-export type LpTheme = { palette: LpPaletteId; font: LpFontId; motion: LpMotionId; layout: LpLayoutId };
-export const DEFAULT_LP_THEME: LpTheme = { palette: "linen", font: "sans", motion: "subtle", layout: "standard" };
+/**
+ * パララックスの調整(lp-parallax.css)。
+ * 背景の写真は画面の形(PC は横長・スマホは縦長)に合わせて切り取るので、切り取る枠を 1 つに決めるのではなく、
+ * 「必ず見せる点」(focus)と「大きさ」(zoom)で決める。どの画面でも focus の点が見える範囲に入る
+ */
+export type LpParallax = {
+  /** 必ず見せる点(写真の左上 0・右下 100 の %) */
+  focusX: number;
+  focusY: number;
+  /** 写真の大きさ(%)。100 = 画面いっぱい(はみ出す分を切り取る)。上げると、focus のまわりを拡大して切り取る */
+  zoom: number;
+  /** カードの透過度(%)。0 = 透けない */
+  cardClear: number;
+  /** 透けた背景をぼかす(すりガラス)。文字が読みやすくなる */
+  cardBlur: boolean;
+};
+export const LP_PARALLAX_ZOOM = { min: 100, max: 250 } as const;
+/** 透過度の上限(これより透けると、写真によっては文字が読めなくなる) */
+export const LP_PARALLAX_CLEAR_MAX = 60;
+export const DEFAULT_LP_PARALLAX: LpParallax = { focusX: 50, focusY: 50, zoom: 100, cardClear: 0, cardBlur: true };
+
+export type LpTheme = { palette: LpPaletteId; font: LpFontId; motion: LpMotionId; layout: LpLayoutId; parallax: LpParallax };
+export const DEFAULT_LP_THEME: LpTheme = { palette: "linen", font: "sans", motion: "subtle", layout: "standard", parallax: DEFAULT_LP_PARALLAX };
 
 // ---- ボタンのリンク先 ----
 
@@ -517,6 +538,21 @@ function normalizeSection(v: unknown, used: Set<string>): LpSection | null {
   } as LpSection;
 }
 
+/** 範囲の外・数でない値は、範囲の端か既定の値にする(整数に丸める) */
+const clampInt = (v: unknown, min: number, max: number, fallback: number) => (typeof v === "number" && Number.isFinite(v) ? Math.min(max, Math.max(min, Math.round(v))) : fallback);
+
+function normalizeParallax(v: unknown): LpParallax {
+  const o = obj(v);
+  const d = DEFAULT_LP_PARALLAX;
+  return {
+    focusX: clampInt(o.focusX, 0, 100, d.focusX),
+    focusY: clampInt(o.focusY, 0, 100, d.focusY),
+    zoom: clampInt(o.zoom, LP_PARALLAX_ZOOM.min, LP_PARALLAX_ZOOM.max, d.zoom),
+    cardClear: clampInt(o.cardClear, 0, LP_PARALLAX_CLEAR_MAX, d.cardClear),
+    cardBlur: bool(o.cardBlur, d.cardBlur),
+  };
+}
+
 export function normalizeLpDoc(v: unknown): LpDoc {
   const o = obj(v);
   const theme = obj(o.theme);
@@ -531,6 +567,7 @@ export function normalizeLpDoc(v: unknown): LpDoc {
       // 動きの設定が無い(この設定ができる前に作った)ページは「上品」
       motion: (LP_MOTION_IDS as string[]).includes(theme.motion as string) ? (theme.motion as LpMotionId) : DEFAULT_LP_THEME.motion,
       layout: theme.layout === "parallax" ? "parallax" : "standard",
+      parallax: normalizeParallax(theme.parallax),
     },
     sections: (Array.isArray(o.sections) ? o.sections : [])
       .slice(0, LP_MAX_SECTIONS)

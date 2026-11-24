@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { type LpDoc, LP_MAX_SECTIONS, starterDoc } from "../lp";
-import { commit, COALESCE_MS, duplicateSection, getSectionProp, initHistory, insertSection, moveSection, redo, removeSection, setHidden, setSectionProp, setTheme, setVariant, undo } from "../lp-edit";
+import { commit, COALESCE_MS, duplicateSection, getSectionProp, initHistory, insertSection, moveSection, redo, removeSection, setHidden, setParallax, setSectionProp, setTheme, setVariant, undo } from "../lp-edit";
 
 const ids = () => {
   let n = 0;
@@ -55,9 +55,14 @@ describe("LP の編集操作", () => {
   it("非表示・配色", () => {
     const d = setHidden(doc(), "s2", true);
     expect(d.sections[1].hidden).toBe(true);
-    expect(setTheme(d, { palette: "sage" }).theme).toEqual({ palette: "sage", font: "sans", motion: "subtle", layout: "standard" });
-    expect(setTheme(d, { motion: "none" }).theme).toEqual({ palette: "linen", font: "sans", motion: "none", layout: "standard" });
+    expect(setTheme(d, { palette: "sage" }).theme).toEqual({ palette: "sage", font: "sans", motion: "subtle", layout: "standard", parallax: { focusX: 50, focusY: 50, zoom: 100, cardClear: 0, cardBlur: true } });
+    expect(setTheme(d, { motion: "none" }).theme).toEqual({ palette: "linen", font: "sans", motion: "none", layout: "standard", parallax: { focusX: 50, focusY: 50, zoom: 100, cardClear: 0, cardBlur: true } });
     expect(setTheme(d, { layout: "parallax" }).theme.layout).toBe("parallax");
+    // パララックスの調整は一部だけ変えられ、ほかの値と元の内容は変わらない
+    const a = setParallax(d, { zoom: 150 });
+    expect(a.theme.parallax).toEqual({ focusX: 50, focusY: 50, zoom: 150, cardClear: 0, cardBlur: true });
+    expect(setParallax(a, { cardClear: 30, cardBlur: false }).theme.parallax).toEqual({ focusX: 50, focusY: 50, zoom: 150, cardClear: 30, cardBlur: false });
+    expect(d.theme.parallax.zoom).toBe(100);
   });
 
   it("移動: 端では動かない", () => {
