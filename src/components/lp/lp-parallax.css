@@ -134,13 +134,26 @@
   -webkit-mask-image: linear-gradient(to top, transparent, #000 clamp(48px, 10%, 96px));
   mask-image: linear-gradient(to top, transparent, #000 clamp(48px, 10%, 96px));
 }
-/* 窓は画面の高さ近くまで広げて、背景をしっかり見せる */
+/* 窓の高さ。
+   スマホ(枠の幅 768px 未満): 幅に合わせて決める(幅 390px で約 560px。画面の 7 割まで)。文字の上に写真が少し見える程度にし、
+   次のカードの頭が最初の画面に見えるようにする(画面の高さで決めると、文字の上が写真だけの大きな空きになるため。
+   編集画面のスマホ表示でも、PC の画面の高さに引きずられない)
+   PC: 画面の高さ近くまで広げて、背景をしっかり見せる */
 :is(
     [data-lp-layout="parallax"][data-lp-backdrop="photo"] > section:first-of-type,
     [data-lp-layout="parallax"][data-lp-backdrop="photo"] > [data-lp-card="first"] section
   )
   > div:not(.absolute) {
-  min-height: min(88lvh, 920px);
+  min-height: min(144cqw, 72svh);
+}
+@container (min-width: 768px) {
+  :is(
+      [data-lp-layout="parallax"][data-lp-backdrop="photo"] > section:first-of-type,
+      [data-lp-layout="parallax"][data-lp-backdrop="photo"] > [data-lp-card="first"] section
+    )
+    > div:not(.absolute) {
+    min-height: min(88lvh, 920px);
+  }
 }
 /* 「左右分割」: 写真の側は空けて背景を見せ、文字の側をすりガラスのカードにする */
 :is(
@@ -164,7 +177,7 @@
   box-shadow: 0 28px 60px -28px rgb(0 0 0 / 0.45);
 }
 /* スマホ(枠の幅 768px 未満)の「左右分割」は上下に並ぶ。写真の側を空けたままだと、文字のカードの下に大きな空きができるので、
-   写真の側は消し、文字のカードを窓の下に寄せる(上に背景の写真が見え、次のカードと同じ間隔で続く) */
+   写真の側は消し、文字のカードの上に写真を少しだけ(幅の 4 割の高さ)見せる。次のカードとは同じ間隔で続く */
 @container (max-width: 767px) {
   :is(
       [data-lp-layout="parallax"][data-lp-backdrop="photo"] > section:first-of-type,
@@ -179,6 +192,8 @@
     )
     > div:has(> [data-lp-split-text]) {
     align-content: end;
+    min-height: 0;
+    padding-top: 40cqw;
   }
   :is(
       [data-lp-layout="parallax"][data-lp-backdrop="photo"] > section:first-of-type,
