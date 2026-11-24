@@ -17,8 +17,8 @@ export const SlipSchema = z.object({
       z.object({
         name: z.string().describe("品名(伝票の表記のまま。色番号・容量も含める)"),
         janCode: z.string().nullable().describe("JAN/バーコードの数字が書かれていれば。なければ null"),
-        quantity: z.number().describe("数量。不明なら 1"),
-        unitCost: z.number().nullable().describe("税込の単価(円)。税抜しかなければ税抜で"),
+        quantity: z.number().nullable().describe("数量。読めなければ null"),
+        unitCost: z.number().nullable().describe("税込の単価(円)。税抜しかなければ税抜で。読めなければ null"),
         amount: z.number().nullable().describe("その行の金額(円)"),
       }),
     )

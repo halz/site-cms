@@ -11,7 +11,7 @@ import { diffFields, pickKeys } from "@/lib/domain/audit";
 import { normalizeSteps, type ServiceStep, stepsDuration } from "@/lib/domain/steps";
 import { isInvoiceNumber } from "@/lib/domain/receipt";
 import { hmToMin } from "@/lib/domain/time";
-import { getSettings, saveSettings, type ShopSettings } from "@/lib/settings";
+import { getFaviconVersion, getSettings, saveFavicon, saveSettings, type ShopSettings } from "@/lib/settings";
 import { MENU_CATEGORIES, normalizeCategoryColors, normalizeColor } from "@/lib/labels";
 
 export type SettingsState = { error?: string; ok?: boolean } | null;
@@ -66,6 +66,33 @@ export async function saveShopSettings(_: SettingsState, fd: FormData): Promise<
   await audit("settings.shop", { targetType: "settings", details: { changes: { ...diffFields(restBefore, restAfter, { ignore: ["categoryColors"] }), ...prefixKeys("文面.", diffFields(tBefore, tAfter)) } } });
   revalidatePath("/", "layout");
   return { ok: true };
+}
+
+const PNG_MAGIC = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
+const FAVICON_MAX_BYTES = 200 * 1024;
+
+/** サイトのアイコン(ファビコン)を保存する。画像はブラウザで 192×192 の PNG にしてから送られてくる */
+export async function saveFaviconImage(_: SettingsState, fd: FormData): Promise<SettingsState> {
+  await requireAuth();
+  const file = fd.get("icon");
+  if (!(file instanceof File) || file.size === 0) return { error: "画像を選んでください" };
+  if (file.size > FAVICON_MAX_BYTES) return { error: "画像が大きすぎます（200KB まで）" };
+  const buf = Buffer.from(await file.arrayBuffer());
+  if (!PNG_MAGIC.every((b, i) => buf[i] === b)) return { error: "PNG 画像として読み取れませんでした。別の画像を選んでください" };
+  const had = Boolean(await getFaviconVersion());
+  await saveFavicon({ data: buf.toString("base64"), updatedAt: new Date().toISOString() });
+  await audit("settings.favicon", { targetType: "settings", details: { change: had ? "変更" : "設定", bytes: buf.length } });
+  revalidatePath("/", "layout");
+  return { ok: true };
+}
+
+/** アイコンを既定(R のアイコン)に戻す */
+export async function resetFaviconImage(): Promise<void> {
+  await requireAuth();
+  if (!(await getFaviconVersion())) return;
+  await saveFavicon(null);
+  await audit("settings.favicon", { targetType: "settings", details: { change: "既定に戻す" } });
+  revalidatePath("/", "layout");
 }
 
 function prefixKeys<T>(prefix: string, o: Record<string, T>): Record<string, T> {

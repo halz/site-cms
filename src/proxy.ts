@@ -23,6 +23,7 @@ export async function proxy(request: NextRequest) {
   // cron は CRON_SECRET で個別に認証する。お客様向けの予約ページと LINE ログインは管理者ログイン不要
   if (
     pathname === "/login" ||
+    pathname === "/api/favicon" || // 設定で変えたサイトのアイコン
     pathname.startsWith("/api/cron") ||
     pathname === "/book" ||
     pathname.startsWith("/book/") ||

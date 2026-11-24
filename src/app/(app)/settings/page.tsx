@@ -4,8 +4,9 @@ import Link from "next/link";
 import { CalendarIcon, ChatIcon, ChevronRight, ClipboardIcon, ScanIcon, ScissorsIcon, TagIcon, UsersIcon } from "@/components/icons";
 import { PageHeader } from "@/components/page-header";
 import { InstagramIcon, MapPinIcon } from "@/components/lp/editor-icons";
-import { getSettings } from "@/lib/settings";
+import { getFaviconVersion, getSettings } from "@/lib/settings";
 import { socialAccess } from "@/lib/social/access";
+import { FaviconForm } from "./favicon-form";
 import { SettingsForm } from "./settings-form";
 
 export const metadata: Metadata = { title: "設定" };
@@ -13,7 +14,7 @@ export const metadata: Metadata = { title: "設定" };
 export default async function SettingsPage() {
   // DB の最新状態を毎回表示する(ビルド時に静的生成させない)
   await connection();
-  const [s, lp] = await Promise.all([getSettings(), socialAccess()]);
+  const [s, lp, iconVersion] = await Promise.all([getSettings(), socialAccess(), getFaviconVersion()]);
   return (
     <div className="mx-auto max-w-3xl space-y-4">
       <PageHeader title="設定" />
@@ -86,6 +87,7 @@ export default async function SettingsPage() {
           </>
         )}
       </ul>
+      <FaviconForm current={iconVersion ? `/api/favicon?v=${encodeURIComponent(iconVersion)}` : "/icon.svg"} custom={Boolean(iconVersion)} />
       <SettingsForm settings={s} />
     </div>
   );

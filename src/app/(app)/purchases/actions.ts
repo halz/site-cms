@@ -1,7 +1,7 @@
 "use server";
 
 import { put } from "@vercel/blob";
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
@@ -9,9 +9,11 @@ import { db } from "@/db/client";
 import { inventoryItems, purchaseLines, purchaseSlips, stockMovements, suppliers } from "@/db/schema";
 import { requireAuth } from "@/lib/auth";
 import { audit } from "@/lib/data/audit";
+import { diffFields } from "@/lib/domain/audit";
 import { blobOptions, isBlobReady } from "@/lib/blob";
 import { moveStock } from "@/lib/data/inventory";
-import { matchItem, slipTotal } from "@/lib/domain/inventory";
+import { slipTotal } from "@/lib/domain/inventory";
+import { toSlipDraft, type SlipDraft } from "@/lib/domain/slip-draft";
 import { isValidDate, jstDate } from "@/lib/domain/time";
 import { isOcrEnabled, ocrErrorMessage, readSlipImage } from "@/lib/ocr";
 
@@ -22,14 +24,7 @@ export type SlipReadResult = {
   photoUrl: string | null;
   photoError?: string;
   ocrError?: string;
-  draft?: {
-    supplierId: number | null;
-    supplierName: string | null;
-    purchaseDate: string | null;
-    slipNo: string | null;
-    total: number | null;
-    lines: { itemId: number | null; name: string; quantity: number; unitCost: number }[];
-  };
+  draft?: SlipDraft; // 読み取れなかった項目は null(画面で黄色の欄にする)
 };
 
 async function savePhoto(file: File): Promise<{ url: string | null; error?: string }> {
@@ -76,25 +71,7 @@ export async function readSlip(fd: FormData): Promise<SlipReadResult> {
       .from(inventoryItems)
       .where(eq(inventoryItems.active, true)),
   ]);
-  const o = ocr.data;
-  const sup = o.supplierName ? matchItem(o.supplierName, sups) : null;
-  return {
-    ...result,
-    draft: {
-      supplierId: sup?.id ?? null,
-      supplierName: o.supplierName,
-      purchaseDate: o.purchaseDate && isValidDate(o.purchaseDate) ? o.purchaseDate : null,
-      slipNo: o.slipNo,
-      total: o.total,
-      lines: o.lines.map((l) => {
-        const jan = l.janCode?.replace(/\D/g, "");
-        const item = (jan && items.find((i) => i.barcode === jan)) || matchItem(l.name, items);
-        const quantity = l.quantity > 0 ? l.quantity : 1;
-        const unitCost = l.unitCost ?? (l.amount != null ? Math.round(l.amount / quantity) : 0);
-        return { itemId: item?.id ?? null, name: l.name, quantity, unitCost: Math.round(unitCost) };
-      }),
-    },
-  };
+  return { ...result, draft: toSlipDraft(ocr.data, sups, items) };
 }
 
 const SlipInput = z.object({
@@ -168,6 +145,74 @@ export async function savePurchase(payload: SlipPayload): Promise<{ error: strin
   revalidatePath("/inventory", "layout");
   revalidatePath("/reports/inventory");
   redirect(`/purchases/${slipId}`);
+}
+
+/**
+ * 保存済みの伝票を直す(読み取れなかった部分の手入力・打ち間違いの修正)。
+ * この伝票で加算した在庫(仕入の動き)を取り消してから、修正後の明細で加算し直す。修正前の仕入の動きは残さない
+ */
+export async function updatePurchase(id: number, payload: SlipPayload): Promise<{ error: string }> {
+  await requireAuth();
+  const parsed = SlipInput.safeParse(payload);
+  if (!parsed.success) return { error: parsed.error.issues[0].message };
+  const d = parsed.data;
+  const lines = d.lines.map((l) => ({ ...l, amount: Math.round(l.quantity * l.unitCost) }));
+  const before = await db.query.purchaseSlips.findFirst({ where: eq(purchaseSlips.id, id), with: { lines: { orderBy: (l, { asc }) => [asc(l.id)] } } });
+  if (!before) return { error: "伝票が見つかりません（削除された可能性があります）" };
+
+  await db.transaction(async (tx) => {
+    // 1. この伝票で入れた在庫を戻し、その記録を消す
+    const moves = await tx
+      .select()
+      .from(stockMovements)
+      .where(and(eq(stockMovements.kind, "purchase"), eq(stockMovements.refId, id)));
+    for (const m of moves) {
+      await tx
+        .update(inventoryItems)
+        .set({ stock: sql`round(${inventoryItems.stock} - ${m.quantity}, 4)` })
+        .where(eq(inventoryItems.id, m.itemId));
+    }
+    await tx.delete(stockMovements).where(and(eq(stockMovements.kind, "purchase"), eq(stockMovements.refId, id)));
+    // 2. 見出しと明細を書き換え、修正後の明細で在庫を加算し直す
+    await tx
+      .update(purchaseSlips)
+      .set({ supplierId: d.supplierId, purchaseDate: d.purchaseDate, slipNo: d.slipNo, note: d.note, photoUrl: d.photoUrl, source: d.source, total: d.total ?? slipTotal(lines) })
+      .where(eq(purchaseSlips.id, id));
+    await tx.delete(purchaseLines).where(eq(purchaseLines.slipId, id));
+    await tx.insert(purchaseLines).values(lines.map((l) => ({ ...l, slipId: id })));
+    for (const l of lines) {
+      if (!l.itemId) continue;
+      await moveStock(tx, { itemId: l.itemId, quantity: l.quantity, kind: "purchase", date: d.purchaseDate, refId: id });
+      const patch: Partial<typeof inventoryItems.$inferInsert> = {};
+      if (d.updateCost && l.unitCost > 0) patch.cost = l.unitCost;
+      if (d.supplierId) patch.supplierId = d.supplierId;
+      if (Object.keys(patch).length) await tx.update(inventoryItems).set(patch).where(eq(inventoryItems.id, l.itemId));
+    }
+  });
+
+  const head = (x: { supplierId: number | null; purchaseDate: string; slipNo: string | null; note: string | null; total: number; photoUrl: string | null }) => ({
+    supplierId: x.supplierId,
+    purchaseDate: x.purchaseDate,
+    slipNo: x.slipNo,
+    note: x.note,
+    total: x.total,
+    photo: Boolean(x.photoUrl),
+  });
+  const brief = (ls: { name: string; itemId: number | null; quantity: number; unitCost: number }[]) => ls.map((l) => ({ name: l.name, itemId: l.itemId, quantity: l.quantity, unitCost: l.unitCost }));
+  await audit("purchase.update", {
+    targetType: "purchase",
+    targetId: id,
+    details: {
+      changes: diffFields(head(before), head({ ...d, total: d.total ?? slipTotal(lines) })),
+      linesBefore: brief(before.lines),
+      linesAfter: brief(lines),
+      updateCost: d.updateCost,
+    },
+  });
+  revalidatePath("/purchases", "layout");
+  revalidatePath("/inventory", "layout");
+  revalidatePath("/reports/inventory");
+  redirect(`/purchases/${id}`);
 }
 
 /** 伝票を削除し、加算した在庫を戻す */
