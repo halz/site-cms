@@ -9,6 +9,7 @@ import { promotionItems, promotions, saleItems } from "@/db/schema";
 import { requireAuth } from "@/lib/auth";
 import { audit } from "@/lib/data/audit";
 import { isValidDate } from "@/lib/domain/time";
+import { invalidateLpInAction } from "@/lp/public";
 
 export type PromotionFormState = { error?: string } | null;
 
@@ -65,6 +66,7 @@ export async function savePromotion(id: number | null, _: PromotionFormState, fd
     return promotionId;
   });
   await audit(id ? "promotion.update" : "promotion.create", { targetType: "promotion", targetId: savedId, details: { ...values, slots } });
+  invalidateLpInAction(); // 公開 LP に出る内容なので、すぐ反映する
   revalidatePath("/", "layout");
   redirect("/promotions");
 }
@@ -73,6 +75,7 @@ export async function setPromotionActive(id: number, active: boolean) {
   await requireAuth();
   await db.update(promotions).set({ active }).where(eq(promotions.id, id));
   await audit("promotion.active", { targetType: "promotion", targetId: id, details: { active } });
+  invalidateLpInAction(); // 公開 LP に出る内容なので、すぐ反映する
   revalidatePath("/", "layout");
 }
 
@@ -90,6 +93,7 @@ export async function deletePromotion(id: number) {
     });
   }
   await audit(used ? "promotion.active" : "promotion.delete", { targetType: "promotion", targetId: id, details: { name: p?.name, ...(used ? { active: false, reason: "利用実績があるため削除せず停止" } : {}) } });
+  invalidateLpInAction(); // 公開 LP に出る内容なので、すぐ反映する
   revalidatePath("/", "layout");
   redirect("/promotions");
 }

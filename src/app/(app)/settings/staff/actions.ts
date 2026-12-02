@@ -8,6 +8,7 @@ import { staff } from "@/db/schema";
 import { requireAuth } from "@/lib/auth";
 import { audit } from "@/lib/data/audit";
 import { diffFields, pickKeys } from "@/lib/domain/audit";
+import { invalidateLpInAction } from "@/lp/public";
 
 export type StaffState = { error?: string; ok?: boolean } | null;
 
@@ -30,6 +31,7 @@ export async function saveStaff(id: number | null, _: StaffState, fd: FormData):
     const [row] = await db.insert(staff).values(values).returning({ id: staff.id });
     await audit("staff.create", { targetType: "staff", targetId: row.id, details: { name: values.name, role: values.role } });
   }
+  invalidateLpInAction(); // 公開 LP に出る内容なので、すぐ反映する
   revalidatePath("/", "layout");
   return { ok: true };
 }
@@ -38,6 +40,7 @@ export async function toggleStaff(id: number, active: boolean) {
   await requireAuth();
   await db.update(staff).set({ active }).where(eq(staff.id, id));
   await audit("staff.active", { targetType: "staff", targetId: id, details: { active } });
+  invalidateLpInAction(); // 公開 LP に出る内容なので、すぐ反映する
   revalidatePath("/", "layout");
 }
 
@@ -54,5 +57,6 @@ export async function moveStaff(id: number, dir: -1 | 1) {
     }
   });
   await audit("staff.move", { targetType: "staff", targetId: id, details: { name: list[i].name, direction: dir < 0 ? "上へ" : "下へ" } });
+  invalidateLpInAction(); // 公開 LP に出る内容なので、すぐ反映する
   revalidatePath("/", "layout");
 }

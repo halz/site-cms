@@ -13,6 +13,7 @@ import { isAllowedChatUrl, isLiffId } from "@/lib/domain/line-chat";
 import { DEFAULT_QUESTIONS, MAX_QUESTIONS, normalizeQuestions, type Question } from "@/lib/domain/booking-form";
 import { addDays, hmToMin, isValidDate } from "@/lib/domain/time";
 import { type BookingSettings, getBookingSettings, saveBookingSettings } from "@/lib/settings";
+import { invalidateLpInAction } from "@/lp/public";
 
 /** Web 予約・LINE の設定を保存し、変わった項目を監査ログに残す(トークン・シークレットの値は残さない) */
 async function saveBookingWithAudit(action: string, before: BookingSettings, after: BookingSettings) {
@@ -38,6 +39,7 @@ export async function saveBookingRules(_: BookingFormState, fd: FormData): Promi
   if (!parsed.success) return { error: parsed.error.issues[0].message };
   const s = await getBookingSettings();
   await saveBookingWithAudit("settings.booking", s, { ...s, ...parsed.data, enabled: fd.get("enabled") === "on", sameDayByPhone: fd.get("sameDayByPhone") === "on" });
+  invalidateLpInAction(); // 公開 LP に出る内容なので、すぐ反映する
   revalidatePath("/settings/booking");
   revalidatePath("/settings/line");
   revalidatePath("/book", "layout");

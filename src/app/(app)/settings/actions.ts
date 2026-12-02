@@ -13,6 +13,7 @@ import { isInvoiceNumber } from "@/lib/domain/receipt";
 import { hmToMin } from "@/lib/domain/time";
 import { getFaviconVersion, getSettings, saveFavicon, saveSettings, type ShopSettings } from "@/lib/settings";
 import { MENU_CATEGORIES, normalizeCategoryColors, normalizeColor } from "@/lib/labels";
+import { invalidateLpInAction } from "@/lp/public";
 
 export type SettingsState = { error?: string; ok?: boolean } | null;
 
@@ -64,6 +65,7 @@ export async function saveShopSettings(_: SettingsState, fd: FormData): Promise<
   const { templates: tBefore, ...restBefore } = current;
   const { templates: tAfter, ...restAfter } = value;
   await audit("settings.shop", { targetType: "settings", details: { changes: { ...diffFields(restBefore, restAfter, { ignore: ["categoryColors"] }), ...prefixKeys("文面.", diffFields(tBefore, tAfter)) } } });
+  invalidateLpInAction(); // 公開 LP に出る内容なので、すぐ反映する
   revalidatePath("/", "layout");
   return { ok: true };
 }
@@ -188,6 +190,7 @@ export async function saveMenu(id: number | null, _: SettingsState, fd: FormData
     const [row] = await db.insert(menus).values(values).returning({ id: menus.id });
     await audit("menu.create", { targetType: "menu", targetId: row.id, details: { name: values.name, price: values.price, durationMin: values.durationMin } });
   }
+  invalidateLpInAction(); // 公開 LP に出る内容なので、すぐ反映する
   revalidatePath("/settings/menus");
   return { ok: true };
 }
@@ -208,6 +211,7 @@ export async function reorderMenus(ids: number[]): Promise<SettingsState> {
     for (const [k, id] of order.entries()) await tx.update(menus).set({ sortOrder: k }).where(eq(menus.id, id));
   });
   await audit("menu.reorder", { targetType: "menu", details: { order } });
+  invalidateLpInAction(); // 公開 LP に出る内容なので、すぐ反映する
   revalidatePath("/", "layout");
   return { ok: true };
 }
@@ -242,6 +246,7 @@ export async function toggleMenu(id: number, active: boolean) {
   await requireAuth();
   await db.update(menus).set({ active }).where(eq(menus.id, id));
   await audit("menu.active", { targetType: "menu", targetId: id, details: { active } });
+  invalidateLpInAction(); // 公開 LP に出る内容なので、すぐ反映する
   revalidatePath("/settings/menus");
 }
 
