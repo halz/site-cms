@@ -17,6 +17,9 @@ import {
   newSection,
   normalizeLpDoc,
   normalizeLpSettings,
+  bookingUrlError,
+  LP_BUSINESS_KIND_MAX,
+  lpPersona,
   parallaxBackdrop,
   offRedirectTarget,
   offRedirectUrlError,
@@ -341,7 +344,7 @@ describe("LP 機能のオン・オフと転送先", () => {
   });
   it("オフ + 転送が有効 + URL があるときだけ転送する", () => {
     const s = normalizeLpSettings({ enabled: false, offRedirect: true, offRedirectUrl: "https://example.com/closed", adminOrigin: "https://app.example.com/settings" });
-    expect(s).toEqual({ enabled: false, offRedirect: true, offRedirectUrl: "https://example.com/closed", adminOrigin: "https://app.example.com" });
+    expect(s).toEqual({ enabled: false, offRedirect: true, offRedirectUrl: "https://example.com/closed", adminOrigin: "https://app.example.com", businessKind: "", bookingUrl: null });
     expect(offRedirectTarget(s)).toBe("https://example.com/closed");
     expect(offRedirectTarget({ ...s, enabled: true })).toBeNull(); // オンの間は転送しない
     expect(offRedirectTarget({ ...s, offRedirect: false })).toBeNull();
@@ -350,6 +353,23 @@ describe("LP 機能のオン・オフと転送先", () => {
   it("不正な URL は保存値から落とす", () => {
     expect(normalizeLpSettings({ offRedirect: true, offRedirectUrl: "javascript:alert(1)" }).offRedirectUrl).toBeNull();
     expect(normalizeLpSettings({ enabled: "true" }).enabled).toBe(false);
+  });
+  it("業種と予約ボタンの行き先: 以前の保存値(項目なし)は空。業種は前後の空白を除き 20 文字まで、URL は http(s) だけ", () => {
+    expect(normalizeLpSettings({ enabled: true })).toMatchObject({ businessKind: "", bookingUrl: null });
+    expect(normalizeLpSettings({ businessKind: "  カフェ  ", bookingUrl: "https://reserve.example.com/shop/1" })).toMatchObject({ businessKind: "カフェ", bookingUrl: "https://reserve.example.com/shop/1" });
+    expect(normalizeLpSettings({ businessKind: "あ".repeat(30) }).businessKind).toHaveLength(LP_BUSINESS_KIND_MAX);
+    expect(normalizeLpSettings({ businessKind: 5, bookingUrl: "javascript:alert(1)" })).toMatchObject({ businessKind: "", bookingUrl: null });
+  });
+  it("予約ボタンの行き先の入力: 空は OK(使わない)。http(s) 以外はエラー", () => {
+    expect(bookingUrlError("")).toBeNull();
+    expect(bookingUrlError("https://example.com/r")).toBeNull();
+    expect(bookingUrlError("example.com")).toMatch("http");
+    expect(bookingUrlError("tel:0312345678")).toMatch("http");
+  });
+  it("AI への前提: 業種が空ならアプリの既定", () => {
+    expect(lpPersona("", "美容室")).toBe("日本の美容室");
+    expect(lpPersona(" カフェ ", "お店")).toBe("日本のカフェ");
+    expect(lpPersona("", "お店")).toBe("日本のお店");
   });
   it("転送先は http(s) の URL。LP のドメイン自身には転送できない", () => {
     expect(offRedirectUrlError("https://example.com/", ["lp.example.jp"])).toBeNull();
@@ -398,5 +418,17 @@ describe("Instagram・Google 連携のセクション", () => {
     expect((d.sections[0].props as { buttonLabel: string }).buttonLabel).toHaveLength(40);
     expect(d.sections[1]).toMatchObject({ variant: "map", props: { showMap: true, showHours: true } });
     expect(d.sections[2]).toMatchObject({ variant: "grid", props: { count: 12 } });
+  });
+});
+
+describe("予約ボタンの行き先(外部の予約サイト・Web 予約なし)", () => {
+  const shop = { name: "店", phone: "", address: "", openMin: 600, closeMin: 1140, closedWeekdays: [] };
+  const button = { label: "予約する", kind: "booking" as const, url: "" };
+  it("外部の予約サイトの URL があれば、そこを新しいタブではなくそのまま開く", () => {
+    expect(resolveButton(button, { shop, booking: { enabled: true, url: "https://reserve.example.com/1" } })).toEqual({ href: "https://reserve.example.com/1", label: "予約する", external: false });
+  });
+  it("予約のページが無く、電話があれば電話。どちらも無ければボタンを出さない", () => {
+    expect(resolveButton(button, { shop: { ...shop, phone: "03-1234-5678" }, booking: { enabled: false, url: "" } })).toEqual({ href: "tel:0312345678", label: "予約する", external: false });
+    expect(resolveButton(button, { shop, booking: { enabled: false, url: "" } })).toBeNull();
   });
 });

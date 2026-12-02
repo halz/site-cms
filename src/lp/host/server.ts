@@ -12,6 +12,7 @@ import { AI_PROVIDER_LABELS, lpAiRemaining } from "@/lib/domain/ai";
 import { mayEditLp, mayPublishLp } from "@/lib/domain/permissions";
 import { getSessionRole, SESSION_COOKIE } from "@/lib/session";
 import { getPermissionSettings } from "@/lib/settings";
+import { lpPersona } from "@/lp/core/doc";
 import type { LpHost } from "@/lp/core/ports";
 import { getLpSettings } from "@/lp/server/settings";
 import { data } from "./data";
@@ -57,7 +58,7 @@ export const lpHost: LpHost = {
     },
     generate: (input) => generateJson({ feature: "lp", ...input }),
     // サロンの管理画面は美容室。CMS モードは業種を問わない
-    persona: async () => (lpFeatures().alwaysOn ? "日本のお店" : "日本の美容室"),
+    persona: async () => lpPersona((await getLpSettings()).businessKind, lpFeatures().alwaysOn ? "お店" : "美容室"),
   },
 
   data,

@@ -493,9 +493,14 @@ export type LpSettings = {
   offRedirect: boolean; // オフの間、公開ページへのアクセスを別の URL に転送する(オフなら 404)
   offRedirectUrl: string | null;
   adminOrigin: string | null; // 管理画面の URL(独自ドメインの LP から Web 予約へ移るときに使う)。公開の操作のたびに記録する
+  businessKind: string; // 業種(例: 美容室・カフェ)。AI への前提「日本の◯◯」に使う。空ならアプリの既定
+  bookingUrl: string | null; // 予約ボタンの行き先(外部の予約サイト)。空なら、サロンの管理画面では Web 予約のページ
 };
 
-export const DEFAULT_LP_SETTINGS: LpSettings = { enabled: false, offRedirect: false, offRedirectUrl: null, adminOrigin: null };
+/** 業種の文字数の上限 */
+export const LP_BUSINESS_KIND_MAX = 20;
+
+export const DEFAULT_LP_SETTINGS: LpSettings = { enabled: false, offRedirect: false, offRedirectUrl: null, adminOrigin: null, businessKind: "", bookingUrl: null };
 
 const httpUrl = (v: unknown): string | null => {
   const s = typeof v === "string" ? v.trim() : "";
@@ -511,7 +516,25 @@ const httpUrl = (v: unknown): string | null => {
 export function normalizeLpSettings(v: unknown): LpSettings {
   const o = obj(v);
   const origin = httpUrl(o.adminOrigin);
-  return { enabled: o.enabled === true, offRedirect: o.offRedirect === true, offRedirectUrl: httpUrl(o.offRedirectUrl), adminOrigin: origin ? new URL(origin).origin : null };
+  return {
+    enabled: o.enabled === true,
+    offRedirect: o.offRedirect === true,
+    offRedirectUrl: httpUrl(o.offRedirectUrl),
+    adminOrigin: origin ? new URL(origin).origin : null,
+    businessKind: str(o.businessKind, LP_BUSINESS_KIND_MAX).trim(),
+    bookingUrl: httpUrl(o.bookingUrl),
+  };
+}
+
+/** 予約ボタンの行き先 URL の入力エラー(空は「使わない」なので OK)。問題なければ null */
+export function bookingUrlError(url: string): string | null {
+  if (!url.trim()) return null;
+  return httpUrl(url) ? null : "予約ボタンの行き先は http:// か https:// で始まる URL を入力してください";
+}
+
+/** AI への前提「日本の◯◯」。業種が空ならアプリの既定(サロンの管理画面は美容室、CMS モードはお店) */
+export function lpPersona(businessKind: string, fallback: string): string {
+  return `日本の${businessKind.trim() || fallback}`;
 }
 
 /** 転送先 URL の入力エラー。LP のドメイン自身へは転送できない(転送が終わらなくなる)。問題なければ null */

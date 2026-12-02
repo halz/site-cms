@@ -29,7 +29,8 @@ export type LpAuditAction =
   | "lp.publish"
   | "lp.unpublish"
   | "lp.home"
-  | "lp.delete";
+  | "lp.delete"
+  | "lp.settings";
 
 /** AI 編集の状態。ready = 設定が済んでいて使える / remaining = 今月あと何回使えるか(null = 上限なし) */
 export type LpAiStatus = { ready: boolean; remaining: number | null; provider: string; providerLabel: string; model: string };
@@ -41,7 +42,8 @@ export interface LpHost {
     actor(): Promise<string>;
   };
   audit: {
-    record(action: LpAuditAction, entry: { pageId: number; details?: Record<string, unknown> }): Promise<void>;
+    /** pageId = どの LP の操作か(LP 全体の設定なら null) */
+    record(action: LpAuditAction, entry: { pageId: number | null; details?: Record<string, unknown> }): Promise<void>;
     /** 同じ人が同じ操作を最近(since 以降)記録したか。自動保存のたびに記録が増えないようにまとめるのに使う */
     recent(action: LpAuditAction, pageId: number, actor: string, sinceIso: string): Promise<boolean>;
   };
@@ -72,6 +74,8 @@ export type LpFeatures = {
   alwaysOn: boolean;
   /** このアプリが用意できるお店のデータ。使うデータがそろわない種類のセクションは、追加の画面に出さない */
   sources: readonly LpSourceName[];
+  /** このアプリに予約のページがある(予約ボタンの行き先の既定)。無ければ、予約ボタンは外部の予約サイトか電話へ */
+  webBooking: boolean;
 };
 
 /** 載っているアプリについての決まった値(関数ではないので、編集画面のブラウザ側からもそのまま読める。実装は src/lp/host/site.ts) */

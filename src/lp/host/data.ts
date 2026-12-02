@@ -1,6 +1,5 @@
 import "server-only";
 import { after } from "next/server";
-import { isCmsMode } from "@/lib/app-mode";
 import { getActiveMenus } from "@/lib/data/menus";
 import { getPromotions, toRule } from "@/lib/data/promotions";
 import { listStaff } from "@/lib/data/staff";
@@ -24,7 +23,7 @@ export const data: LpHost["data"] = {
   async load({ live }) {
     // このアプリに無いデータ(CMS モードのメニュー・スタッフ・プロモーション)は読まず、空にする。サロンの Web 予約も CMS モードには無い
     const has = (n: LpSourceName) => lpFeatures().sources.includes(n);
-    const webBooking = !isCmsMode();
+    const { webBooking } = lpFeatures();
     const [shop, booking, menus, staff, lp, promos] = await Promise.all([
       getSettings(),
       webBooking ? getBookingSettings() : null,
@@ -41,7 +40,12 @@ export const data: LpHost["data"] = {
       staff: staff.map((s) => mapStaff(s, social.staffInstagram[String(s.id)] ?? null)),
       // 独自ドメインの LP からは管理画面のドメインの予約ページへ移る(LINE ログインの戻り先がそのドメインのため)。
       // ?from=lp で「LP から来た予約」として数える(口コミ・集客の画面)
-      booking: booking ? { enabled: booking.enabled, url: withBookingSource(`${lp.adminOrigin ?? ""}/book`, "lp") } : { enabled: false, url: "" },
+      // 予約ボタンの行き先: 外部の予約サイト(LP の設定)があればそこ。無ければ Web 予約(サロンの管理画面だけ)
+      booking: lp.bookingUrl
+        ? { enabled: true, url: lp.bookingUrl }
+        : booking
+          ? { enabled: booking.enabled, url: withBookingSource(`${lp.adminOrigin ?? ""}/book`, "lp") }
+          : { enabled: false, url: "" },
       map: { ...social.map, live },
       instagram: social.instagram,
       googleReviews: social.googleReviews,

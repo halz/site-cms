@@ -4,7 +4,10 @@ import { PlusIcon, Tag, Toolbar } from "@/lp/host/ui";
 import { listLpPages } from "@/lp/server/store";
 import { LP_STATUS_LABELS, lpStatus } from "@/lp/core/doc";
 import { lpPublicUrl } from "@/lp/core/routing";
+import { LpSiteSettingsForm } from "@/lp/editor/site-settings-form";
+import { lpHost } from "@/lp/host/server";
 import { requireLpView } from "@/lp/server/guards";
+import { getLpSettings } from "@/lp/server/settings";
 import { lpUrlOptions } from "@/lp/server/origin";
 
 export const metadata: Metadata = { title: "LP 作成" };
@@ -13,7 +16,10 @@ const dateTime = (iso: string) => new Date(iso).toLocaleString("ja-JP", { timeZo
 
 export default async function LpListPage() {
   const access = await requireLpView();
-  const [pages, urlOpts] = await Promise.all([listLpPages(), lpUrlOptions()]);
+  const [pages, urlOpts, settings] = await Promise.all([listLpPages(), lpUrlOptions(), getLpSettings()]);
+  // サイトの設定(業種・予約ボタンの行き先)。LP がアプリの中心のとき(CMS モード)は「店舗情報」の画面に出す
+  const features = lpHost.features();
+  const siteSettingsHere = !features.alwaysOn;
   const custom = urlOpts.lpHosts[0];
   const noHome = pages.length > 0 && !pages.some((p) => p.isHome && p.published);
 
@@ -92,6 +98,8 @@ export default async function LpListPage() {
           })}
         </ul>
       )}
+
+      {siteSettingsHere && <LpSiteSettingsForm value={settings} webBooking={features.webBooking} canEdit={access.publish} />}
     </div>
   );
 }

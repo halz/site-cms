@@ -11,5 +11,5 @@ const CMS_SOURCES: readonly LpSourceName[] = ["shop", "booking", "map", "instagr
 /** 環境変数(APP_MODE)で決まるので、使うたびに読む */
 export function lpFeatures(): LpFeatures {
   const cms = isCmsMode();
-  return { alwaysOn: cms, sources: cms ? CMS_SOURCES : ALL_SOURCES };
+  return { alwaysOn: cms, sources: cms ? CMS_SOURCES : ALL_SOURCES, webBooking: !cms };
 }
