@@ -4,11 +4,11 @@ import { revalidatePath, updateTag } from "next/cache";
 import { redirect } from "next/navigation";
 import { auditActor } from "@/lib/auth";
 import { audit } from "@/lib/data/audit";
-import { createLpPage, deleteLpPage, findLpPageBySlug, getLpPage, LP_CACHE_TAG, publishLpPage, setLpHome, unpublishLpPage, updateLpPage } from "@/lib/data/lp";
+import { createLpPage, deleteLpPage, findLpPageBySlug, getLpPage, LP_CACHE_TAG, publishLpPage, setLpHome, unpublishLpPage, updateLpPage } from "@/lp/server/store";
 import { diffFields } from "@/lib/domain/audit";
-import { normalizeSlug, slugError, starterDoc } from "@/lib/domain/lp";
-import { requireLpEdit, requireLpPublish } from "@/lib/lp/auth";
-import { rememberAdminOrigin } from "@/lib/lp/origin";
+import { normalizeSlug, slugError, starterDoc } from "@/lp/core/doc";
+import { requireLpEdit, requireLpPublish } from "@/lp/server/guards";
+import { rememberAdminOrigin } from "@/lp/server/origin";
 
 export type LpFormState = { error?: string; ok?: string } | null;
 

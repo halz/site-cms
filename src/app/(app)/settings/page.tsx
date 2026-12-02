@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { CalendarIcon, ChatIcon, ChevronRight, ClipboardIcon, ScanIcon, ScissorsIcon, TagIcon, UsersIcon } from "@/components/icons";
 import { PageHeader } from "@/components/page-header";
-import { InstagramIcon, MapPinIcon } from "@/components/lp/editor-icons";
+import { InstagramIcon, MapPinIcon } from "@/components/editor-icons";
 import { getFaviconVersion, getSettings } from "@/lib/settings";
 import { socialAccess } from "@/lib/social/access";
 import { FaviconForm } from "./favicon-form";

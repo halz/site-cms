@@ -1,5 +1,5 @@
 import "server-only";
-import { lpAccess, type LpAccess } from "@/lib/lp/auth";
+import { lpAccess, type LpAccess } from "@/lp/server/guards";
 
 // Instagram・Google 連携は「LP 作成」に含まれる機能。LP 作成がオンのときだけ使える。
 //   見る(口コミ・集客の画面)   … LP を開ける人(編集か公開の権限)

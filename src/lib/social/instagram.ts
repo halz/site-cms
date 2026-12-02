@@ -1,6 +1,6 @@
 import "server-only";
 import { createHmac } from "node:crypto";
-import { sniffImageType } from "@/lib/domain/lp";
+import { sniffImageType } from "@/lp/core/doc";
 import { instagramApp, metaGraphVersion, type MetaAppCredentials } from "./config";
 import { fetchBytes, fetchJson, SocialApiError } from "./http";
 import { claimSync, type Connection, finishSync, getConnection, insertInstagramMedia, knownMediaIds, saveConnection, updateConnection, updateInstagramMediaMeta } from "./store";

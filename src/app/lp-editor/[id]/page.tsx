@@ -2,12 +2,12 @@ import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { connection } from "next/server";
 import { getAiSettings, isAiFeatureReady } from "@/lib/ai/settings";
-import { countLpAiThisMonth, getLpPage, loadLpData } from "@/lib/data/lp";
+import { countLpAiThisMonth, getLpPage, loadLpData } from "@/lp/server/store";
 import { AI_PROVIDER_LABELS, lpAiRemaining } from "@/lib/domain/ai";
-import { lpPublicUrl } from "@/lib/domain/lp-host";
-import { requireLpView } from "@/lib/lp/auth";
-import { lpUrlOptions } from "@/lib/lp/origin";
-import { LpEditor } from "./editor";
+import { lpPublicUrl } from "@/lp/core/routing";
+import { requireLpView } from "@/lp/server/guards";
+import { lpUrlOptions } from "@/lp/server/origin";
+import { LpEditor } from "@/lp/editor/editor";
 
 export const metadata: Metadata = { title: "LP を編集" };
 

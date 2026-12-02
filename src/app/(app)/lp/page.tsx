@@ -3,11 +3,11 @@ import Link from "next/link";
 import { PlusIcon } from "@/components/icons";
 import { Toolbar } from "@/components/page-header";
 import { Tag } from "@/components/ui";
-import { listLpPages } from "@/lib/data/lp";
-import { LP_STATUS_LABELS, lpStatus } from "@/lib/domain/lp";
-import { lpPublicUrl } from "@/lib/domain/lp-host";
-import { requireLpView } from "@/lib/lp/auth";
-import { lpUrlOptions } from "@/lib/lp/origin";
+import { listLpPages } from "@/lp/server/store";
+import { LP_STATUS_LABELS, lpStatus } from "@/lp/core/doc";
+import { lpPublicUrl } from "@/lp/core/routing";
+import { requireLpView } from "@/lp/server/guards";
+import { lpUrlOptions } from "@/lp/server/origin";
 
 export const metadata: Metadata = { title: "LP 作成" };
 

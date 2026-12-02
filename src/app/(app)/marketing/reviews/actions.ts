@@ -5,7 +5,7 @@ import { z } from "zod";
 import { AiError, generateJson } from "@/lib/ai/client";
 import { getAiSettings, isAiFeatureReady } from "@/lib/ai/settings";
 import { audit } from "@/lib/data/audit";
-import { countLpAiThisMonth } from "@/lib/data/lp";
+import { countLpAiThisMonth } from "@/lp/server/store";
 import { lpAiRemaining } from "@/lib/domain/ai";
 import { REVIEW_AI_SYSTEM, REVIEW_REPLY_MAX, reviewAiPrompt } from "@/lib/domain/social";
 import { getSettings } from "@/lib/settings";

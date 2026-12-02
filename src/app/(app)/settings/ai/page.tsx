@@ -4,9 +4,9 @@ import { redirect } from "next/navigation";
 import { PageHeader } from "@/components/page-header";
 import { isGodMode } from "@/lib/auth";
 import { getAiSettings } from "@/lib/ai/settings";
-import { countLpAiThisMonth } from "@/lib/data/lp";
+import { countLpAiThisMonth } from "@/lp/server/store";
 import { AI_FEATURES, AI_PROVIDERS, AI_SECRET_FIELDS, type AiProviderId, isProviderReady, maskSecret } from "@/lib/domain/ai";
-import { getLpSettings } from "@/lib/lp/settings";
+import { getLpSettings } from "@/lp/server/settings";
 import { CredentialsForm, type CredentialsView, FeatureForm } from "./ai-forms";
 
 export const metadata: Metadata = { title: "AI 連携" };

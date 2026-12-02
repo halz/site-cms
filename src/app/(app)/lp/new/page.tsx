@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { PageHeader } from "@/components/page-header";
-import { requireLpView } from "@/lib/lp/auth";
+import { requireLpView } from "@/lp/server/guards";
 import { LpCreateForm } from "../lp-forms";
 
 export const metadata: Metadata = { title: "LP を作成" };

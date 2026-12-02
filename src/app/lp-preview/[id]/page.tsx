@@ -2,10 +2,10 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
-import { LpView } from "@/components/lp/lp-view";
-import { getLpPage, getLpVersion, loadLpData } from "@/lib/data/lp";
-import { LP_VERSION_KIND_LABELS } from "@/lib/domain/lp-history";
-import { requireLpView } from "@/lib/lp/auth";
+import { LpView } from "@/lp/ui/lp-view";
+import { getLpPage, getLpVersion, loadLpData } from "@/lp/server/store";
+import { LP_VERSION_KIND_LABELS } from "@/lp/core/history";
+import { requireLpView } from "@/lp/server/guards";
 
 export const metadata: Metadata = { title: "LP のプレビュー" };
 

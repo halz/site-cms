@@ -1,0 +1,431 @@
+/*
+ * LP のレイアウト「パララックス」(LpRoot に data-lp-layout="parallax")。
+ *   - 最初のセクション(メインビジュアル)の写真を、ページの背景として画面に固定する(.lp-backdrop)。
+ *     position: sticky で固定するので、公開ページ(ページのスクロール)でも編集画面(枠の中のスクロール)でも同じに動く。
+ *     background-attachment: fixed は iPhone で効かないため使わない
+ *   - メインビジュアルは背景を見せる「窓」になる(自分の写真は消して、文字と薄い幕だけを残す)
+ *   - ほかのセクションは、背景の上に浮いたカードにする(角丸・影)。カードの間から背景が見える
+ *   - メインビジュアルに写真が無い(または最初のセクションがメインビジュアルでない)ときは、配色の色を背景にして、全部をカードにする
+ *
+ * 動き(.claude/skills/motion-design: 上品 = Premium・軽やか = Playful。背景は奥・カードは手前の 2 層。文字だけを別の速さで動かすことはしない):
+ *   - 背景(奥): 最初の 1 画面分で 80px(軽やかは 96px)上へずれ、薄い幕が濃くなる。さらにページの終わりまでかけて、
+ *     必ず見せる点に向かってゆっくり寄っていく(8%・軽やかは 12%)。カードより遅く動くので、奥にあるように見える
+ *   - カード(手前): 下から入ってくるときは、奥へ倒れて小さく沈んだ状態から起き上がり、上へ出ていくときは少し倒れて奥へ下がる
+ *     (画面の高さの 4.5 割の間だけ。読んでいる間は動かさない)。スマホは 7.5 割の大きさ
+ *   - 読み込み時、背景の写真は少し大きい状態からゆっくり落ち着く(lp-motion.css の lpm-settle)
+ *   - スクロール連動は CSS(animation-timeline)で動かす。対応しないブラウザ(古い Safari・Firefox)では、
+ *     lp-motion.tsx が同じ計算で CSS 変数を書き(data-lpp-js)、下の「スクリプトで動かすとき」の指定で動かす
+ *   - 背景の動き(data-lpp-depth)は編集画面でも出す(枠の中のスクロールに合わせる)。カードの動きは公開ページ・プレビューだけ
+ *   - 動きが「なし」: 背景を固定するだけ。「視差効果を減らす」設定: 背景も固定しない(ページと一緒に流れる)
+ *
+ * 調整(theme.parallax。LpRoot が CSS 変数で渡す):
+ *   - 背景の写真: 必ず見せる点(--lpp-fx / --lpp-fy、0〜1)と大きさ(--lpp-zoom、1〜2.5)。計算は src/lp/core/parallax.ts と同じ
+ *   - カードの透過度(--lpp-card-alpha = 不透明度。data-lp-card-clear)と、透けた背景のぼかし(data-lp-card-glass)。
+ *     カードの地の色(--lp-bg・--lp-surface・--lp-accent)だけを透かし、中のボタン・小さなカード・文字は透かさない
+ *
+ * 編集画面では、セクションが枠(data-lp-card="first | rest")に包まれているので、枠のほうをカードの形(角丸・影・余白)にし、
+ * 色(と透過・ぼかし)は中のセクションに付ける
+ */
+
+[data-lp-layout="parallax"] {
+  --lpp-gutter: 12px;
+  --lpp-gap: 14px;
+  --lpp-radius: 22px;
+  --lpp-blur: 14px;
+  --lpp-m: 0.75; /* カードの動きの大きさ(スマホは 7.5 割) */
+  /* カードを透かすとき、中の部品は元の色に戻す(ここで元の色を覚えておく) */
+  --lpp-solid-bg: var(--lp-bg);
+  --lpp-solid-surface: var(--lp-surface);
+  --lpp-solid-accent: var(--lp-accent);
+  position: relative;
+  display: flow-root; /* 最後のカードの下の余白が外へ抜けないように */
+  isolation: isolate;
+}
+@container (min-width: 768px) {
+  [data-lp-layout="parallax"] > * {
+    --lpp-gutter: 32px;
+    --lpp-gap: 28px;
+    --lpp-radius: 28px;
+    --lpp-blur: 18px;
+    --lpp-m: 1;
+  }
+}
+@container (min-width: 1200px) {
+  [data-lp-layout="parallax"] > * {
+    --lpp-gutter: 48px;
+    --lpp-gap: 36px;
+    --lpp-radius: 32px;
+  }
+}
+
+/* ---- 背景(画面に固定) ---- */
+.lp-backdrop {
+  position: sticky;
+  top: 0;
+  z-index: 0;
+  height: 100lvh;
+  margin-bottom: -100lvh; /* 背景の高さの分だけ、後のセクションを上に重ねる */
+  /* clip: はみ出しは切るが、スクロールする枠にはしない(hidden だと、中のスクロール連動の動きが、ページではなくこの枠のスクロールを見てしまう) */
+  overflow: hidden;
+  overflow: clip;
+  pointer-events: none;
+}
+.lp-backdrop-layer {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: -120px; /* 上へずらしたときに下が空かないよう、少し長く */
+  left: 0;
+}
+/* 大きさ(--lpp-zoom)の分だけ層より大きな枠に、写真を枠いっぱいに敷き(はみ出す分は切り取る)、
+   必ず見せる点(--lpp-fx / --lpp-fy)で、枠の位置と写真の位置を合わせる。どの画面の形でも、その点が見える範囲に入る */
+.lp-backdrop-img {
+  position: absolute;
+  display: block;
+  top: calc((100% - 100% * var(--lpp-zoom, 1)) * var(--lpp-fy, 0.5));
+  left: calc((100% - 100% * var(--lpp-zoom, 1)) * var(--lpp-fx, 0.5));
+  width: calc(100% * var(--lpp-zoom, 1));
+  max-width: none;
+  height: calc(100% * var(--lpp-zoom, 1));
+  object-fit: cover;
+  object-position: calc(var(--lpp-fx, 0.5) * 100%) calc(var(--lpp-fy, 0.5) * 100%);
+}
+/* 写真が無いとき: 配色の色で、奥行きのあるぼかし */
+.lp-backdrop-fill {
+  width: 100%;
+  height: 100%;
+  background:
+    radial-gradient(90% 70% at 12% 8%, color-mix(in srgb, var(--lp-accent) 30%, transparent), transparent 65%),
+    radial-gradient(80% 60% at 92% 70%, color-mix(in srgb, var(--lp-accent) 22%, transparent), transparent 60%),
+    linear-gradient(170deg, var(--lp-surface), var(--lp-line));
+}
+/* 薄い幕(カードを引き立てる)。動きがあるときは、スクロールに合わせて濃くなる */
+.lp-backdrop-shade {
+  position: absolute;
+  inset: 0;
+  background: rgb(0 0 0 / 0.26);
+  opacity: 0.45;
+}
+
+/* ---- メインビジュアル(背景を見せる窓) ---- */
+:is(
+    [data-lp-layout="parallax"][data-lp-backdrop="photo"] > section:first-of-type,
+    [data-lp-layout="parallax"][data-lp-backdrop="photo"] > [data-lp-card="first"] section
+  ) {
+  position: relative;
+  z-index: 1;
+  background: transparent;
+}
+/* 自分の写真は消す(同じ写真が背景にある)。文字を読みやすくする幕は残す */
+:is(
+    [data-lp-layout="parallax"][data-lp-backdrop="photo"] > section:first-of-type,
+    [data-lp-layout="parallax"][data-lp-backdrop="photo"] > [data-lp-card="first"] section
+  )
+  [data-lp-bg-photo] {
+  display: none;
+}
+/* 文字を読みやすくする幕は、窓の下の端で消す(幕の切れ目が線にならず、下の背景の写真とそのままつながる)。
+   消すのは文字より下の余白の分だけなので、文字の読みやすさは変わらない */
+:is(
+    [data-lp-layout="parallax"][data-lp-backdrop="photo"] > section:first-of-type,
+    [data-lp-layout="parallax"][data-lp-backdrop="photo"] > [data-lp-card="first"] section
+  )
+  [data-lp-bg-scrim] {
+  -webkit-mask-image: linear-gradient(to top, transparent, #000 clamp(48px, 10%, 96px));
+  mask-image: linear-gradient(to top, transparent, #000 clamp(48px, 10%, 96px));
+}
+/* 窓の高さ。
+   スマホ(枠の幅 768px 未満): 幅に合わせて決める(幅 390px で約 560px。画面の 7 割まで)。文字の上に写真が少し見える程度にし、
+   次のカードの頭が最初の画面に見えるようにする(画面の高さで決めると、文字の上が写真だけの大きな空きになるため。
+   編集画面のスマホ表示でも、PC の画面の高さに引きずられない)
+   PC: 画面の高さ近くまで広げて、背景をしっかり見せる */
+:is(
+    [data-lp-layout="parallax"][data-lp-backdrop="photo"] > section:first-of-type,
+    [data-lp-layout="parallax"][data-lp-backdrop="photo"] > [data-lp-card="first"] section
+  )
+  > div:not(.absolute) {
+  min-height: min(144cqw, 72svh);
+}
+@container (min-width: 768px) {
+  :is(
+      [data-lp-layout="parallax"][data-lp-backdrop="photo"] > section:first-of-type,
+      [data-lp-layout="parallax"][data-lp-backdrop="photo"] > [data-lp-card="first"] section
+    )
+    > div:not(.absolute) {
+    min-height: min(88lvh, 920px);
+  }
+}
+/* 「左右分割」: 写真の側は空けて背景を見せ、文字の側をすりガラスのカードにする */
+:is(
+    [data-lp-layout="parallax"][data-lp-backdrop="photo"] > section:first-of-type,
+    [data-lp-layout="parallax"][data-lp-backdrop="photo"] > [data-lp-card="first"] section
+  )
+  [data-lp-split-photo] {
+  visibility: hidden;
+}
+:is(
+    [data-lp-layout="parallax"][data-lp-backdrop="photo"] > section:first-of-type,
+    [data-lp-layout="parallax"][data-lp-backdrop="photo"] > [data-lp-card="first"] section
+  )
+  [data-lp-split-text] {
+  align-self: center;
+  margin: var(--lpp-gap) var(--lpp-gutter);
+  border-radius: var(--lpp-radius);
+  background: color-mix(in srgb, var(--lp-surface) 86%, transparent);
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+  box-shadow: 0 28px 60px -28px rgb(0 0 0 / 0.45);
+}
+/* スマホ(枠の幅 768px 未満)の「左右分割」は上下に並ぶ。写真の側を空けたままだと、文字のカードの下に大きな空きができるので、
+   写真の側は消し、文字のカードの上に写真を少しだけ(幅の 4 割の高さ)見せる。次のカードとは同じ間隔で続く */
+@container (max-width: 767px) {
+  :is(
+      [data-lp-layout="parallax"][data-lp-backdrop="photo"] > section:first-of-type,
+      [data-lp-layout="parallax"][data-lp-backdrop="photo"] > [data-lp-card="first"] section
+    )
+    [data-lp-split-photo] {
+    display: none;
+  }
+  :is(
+      [data-lp-layout="parallax"][data-lp-backdrop="photo"] > section:first-of-type,
+      [data-lp-layout="parallax"][data-lp-backdrop="photo"] > [data-lp-card="first"] section
+    )
+    > div:has(> [data-lp-split-text]) {
+    align-content: end;
+    min-height: 0;
+    padding-top: 40cqw;
+  }
+  :is(
+      [data-lp-layout="parallax"][data-lp-backdrop="photo"] > section:first-of-type,
+      [data-lp-layout="parallax"][data-lp-backdrop="photo"] > [data-lp-card="first"] section
+    )
+    [data-lp-split-text] {
+    margin-bottom: 0;
+  }
+}
+
+/* ---- カード(メインビジュアル以外のセクションと、ページの最後の店名) ---- */
+:is(
+    [data-lp-layout="parallax"]:not([data-lp-backdrop="photo"]) > section,
+    [data-lp-layout="parallax"][data-lp-backdrop="photo"] > section:not(:first-of-type),
+    [data-lp-layout="parallax"] > footer,
+    [data-lp-layout="parallax"] > [data-lp-card="rest"],
+    [data-lp-layout="parallax"] > [data-lp-card="footer"]
+  ) {
+  position: relative;
+  z-index: 1;
+  width: min(calc(100% - 2 * var(--lpp-gutter)), 1180px);
+  /* 下の余白は付けない(ページの最後のカードだけ下に余白を付ける。:is() は中の一番強いセレクタの強さになるので、ここで margin-bottom を書くと下の指定に勝ってしまう) */
+  margin-top: var(--lpp-gap);
+  margin-inline: auto;
+  border-radius: var(--lpp-radius);
+  overflow: clip;
+  box-shadow:
+    0 30px 64px -30px rgb(0 0 0 / 0.5),
+    0 10px 24px -14px rgb(0 0 0 / 0.22);
+}
+:is([data-lp-layout="parallax"] > footer, [data-lp-layout="parallax"] > [data-lp-card="footer"]) {
+  margin-bottom: var(--lpp-gap);
+  border-top: 0;
+}
+/* カードの地の色(セクションが自分の色を持つときは、そちらが勝つよう、Tailwind の色より弱い層に置く)。
+   編集画面では、枠ではなく中のセクションに付ける(透かすとき、枠とセクションの色が重ならないように) */
+@layer components {
+  :is(
+      [data-lp-layout="parallax"]:not([data-lp-backdrop="photo"]) > section,
+      [data-lp-layout="parallax"][data-lp-backdrop="photo"] > section:not(:first-of-type),
+      [data-lp-layout="parallax"] > footer,
+      [data-lp-layout="parallax"] > [data-lp-card="rest"] section,
+      [data-lp-layout="parallax"] > [data-lp-card="footer"] footer
+    ) {
+    background-color: var(--lp-bg);
+  }
+}
+
+/* ---- カードの透過度(data-lp-card-clear) ----
+   カード自身の地の色だけを --lpp-card-alpha の濃さにする(セクションの色は Tailwind の bg-(--lp-surface) などなので、色の変数を差し替える)。
+   1 つ下の階層で元の色に戻すので、中のボタン・小さなカード・文字は透けない */
+:is(
+    [data-lp-card-clear]:not([data-lp-backdrop="photo"]) > section,
+    [data-lp-card-clear][data-lp-backdrop="photo"] > section:not(:first-of-type),
+    [data-lp-card-clear] > footer,
+    [data-lp-card-clear] > [data-lp-card="rest"] section,
+    [data-lp-card-clear] > [data-lp-card="footer"] footer
+  ) {
+  --lp-bg: color-mix(in srgb, var(--lpp-solid-bg) var(--lpp-card-alpha, 100%), transparent);
+  --lp-surface: color-mix(in srgb, var(--lpp-solid-surface) var(--lpp-card-alpha, 100%), transparent);
+  --lp-accent: color-mix(in srgb, var(--lpp-solid-accent) var(--lpp-card-alpha, 100%), transparent);
+}
+:is(
+    [data-lp-card-clear]:not([data-lp-backdrop="photo"]) > section,
+    [data-lp-card-clear][data-lp-backdrop="photo"] > section:not(:first-of-type),
+    [data-lp-card-clear] > footer,
+    [data-lp-card-clear] > [data-lp-card="rest"] section,
+    [data-lp-card-clear] > [data-lp-card="footer"] footer
+  )
+  > * {
+  --lp-bg: var(--lpp-solid-bg);
+  --lp-surface: var(--lpp-solid-surface);
+  --lp-accent: var(--lpp-solid-accent);
+}
+/* 透けた背景をぼかす(すりガラス)。写真の細かい模様が文字の後ろでうるさくならないように */
+:is(
+    [data-lp-card-glass]:not([data-lp-backdrop="photo"]) > section,
+    [data-lp-card-glass][data-lp-backdrop="photo"] > section:not(:first-of-type),
+    [data-lp-card-glass] > footer,
+    [data-lp-card-glass] > [data-lp-card="rest"] section,
+    [data-lp-card-glass] > [data-lp-card="footer"] footer
+  ) {
+  -webkit-backdrop-filter: blur(var(--lpp-blur)) saturate(1.15);
+  backdrop-filter: blur(var(--lpp-blur)) saturate(1.15);
+}
+
+/* ---- 動き ----
+   data-lpp-depth = 背景の動き(動きが「なし」以外。編集画面でも)/ data-lp-motion = カードの動き(公開ページ・プレビュー)/
+   data-lpp-js = スクロール連動に対応しないブラウザで、lp-motion.tsx が動かしている */
+[data-lpp-depth="subtle"] {
+  --lpp-drift: -80px; /* 背景: 最初の 1 画面分で上へ */
+  --lpp-push: 0.08; /* 背景: ページの終わりまでに寄る分 */
+  --lpp-rise: 80px; /* カード: 入ってくるときの沈み */
+  --lpp-tilt: 14deg; /* カード: 入ってくるときの倒れ */
+  --lpp-lift: 0.9; /* カード: 入ってくるときの大きさ */
+  --lpp-sink: -24px; /* カード: 出ていくときの位置 */
+  --lpp-tilt-out: 8deg;
+  --lpp-recede: 0.92;
+}
+[data-lpp-depth="lively"] {
+  --lpp-drift: -96px;
+  --lpp-push: 0.12;
+  --lpp-rise: 110px;
+  --lpp-tilt: 20deg;
+  --lpp-lift: 0.86;
+  --lpp-sink: -32px;
+  --lpp-tilt-out: 11deg;
+  --lpp-recede: 0.9;
+}
+/* 背景は、必ず見せる点に向かって寄る */
+[data-lpp-depth] .lp-backdrop-layer {
+  transform-origin: calc(var(--lpp-fx, 0.5) * 100%) calc(var(--lpp-fy, 0.5) * 100%);
+}
+@keyframes lpp-drift {
+  to {
+    translate: 0 var(--lpp-drift);
+  }
+}
+@keyframes lpp-push {
+  to {
+    scale: calc(1 + var(--lpp-push));
+  }
+}
+@keyframes lpp-shade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+/* カード: 奥へ倒れて小さく沈んだ状態から起き上がる / 少し倒れて奥へ下がる */
+@keyframes lpp-card-in {
+  from {
+    transform: perspective(1000px) translate3d(0, calc(var(--lpp-rise) * var(--lpp-m)), 0) rotateX(calc(var(--lpp-tilt) * var(--lpp-m)))
+      scale(calc(1 - (1 - var(--lpp-lift)) * var(--lpp-m)));
+  }
+  to {
+    transform: perspective(1000px) translate3d(0, 0, 0) rotateX(0deg) scale(1);
+  }
+}
+@keyframes lpp-card-out {
+  from {
+    transform: perspective(1000px) translate3d(0, 0, 0) rotateX(0deg) scale(1);
+  }
+  to {
+    transform: perspective(1000px) translate3d(0, calc(var(--lpp-sink) * var(--lpp-m)), 0) rotateX(calc(var(--lpp-tilt-out) * var(--lpp-m)))
+      scale(calc(1 - (1 - var(--lpp-recede)) * var(--lpp-m)));
+  }
+}
+@media screen {
+  /* 読み込み時、背景の写真がゆっくり落ち着く(メインビジュアルの写真の代わり) */
+  [data-lp-motion][data-lp-layout="parallax"][data-lp-backdrop="photo"] .lp-backdrop-img {
+    animation: lpm-settle calc(var(--lpm-settle) * var(--lpm-k)) cubic-bezier(0.33, 1, 0.68, 1) backwards;
+  }
+}
+@supports (animation-timeline: scroll()) {
+  @media screen and (prefers-reduced-motion: no-preference) {
+    /* 背景: 最初の 1 画面分で上へ(translate)、ページの終わりまでかけて寄る(scale)。2 つの動きを別のプロパティにして重ねる */
+    [data-lpp-depth]:not([data-lpp-js]) .lp-backdrop-layer {
+      animation:
+        lpp-drift linear both,
+        lpp-push linear both;
+      animation-timeline: scroll(nearest), scroll(nearest);
+      animation-range: 0 100lvh, normal;
+    }
+    [data-lpp-depth]:not([data-lpp-js]) .lp-backdrop-shade {
+      animation: lpp-shade linear both;
+      animation-timeline: scroll(nearest);
+      animation-range: 0 100lvh;
+    }
+    /* カード: 上端が画面の下から 4.5 割上がるまでに起き上がり、下端が画面の上から 4.5 割を切ったら奥へ下がる */
+    :is(
+        [data-lp-motion][data-lp-layout="parallax"]:not([data-lpp-js]):not([data-lp-backdrop="photo"]) > section,
+        [data-lp-motion][data-lp-layout="parallax"]:not([data-lpp-js])[data-lp-backdrop="photo"] > section:not(:first-of-type),
+        [data-lp-motion][data-lp-layout="parallax"]:not([data-lpp-js]) > footer
+      ) {
+      animation:
+        lpp-card-in cubic-bezier(0.5, 1, 0.89, 1) backwards,
+        lpp-card-out cubic-bezier(0.11, 0, 0.5, 0) forwards;
+      animation-timeline: view(), view();
+      animation-range:
+        cover 0% cover 45vh,
+        cover calc(100% - 45vh) cover 100%;
+    }
+  }
+}
+/* スクリプトで動かすとき(lp-motion.tsx が、背景に --lpp-p1(最初の 1 画面の進み)・--lpp-pall(ページ全体の進み)、
+   カードに --lpp-in(起き上がり)・--lpp-out(下がり)を 0〜1 で書く。曲線はスクリプトの側でかける) */
+@media screen and (prefers-reduced-motion: no-preference) {
+  [data-lpp-js][data-lpp-depth] .lp-backdrop-layer {
+    translate: 0 calc(var(--lpp-p1, 0) * var(--lpp-drift));
+    scale: calc(1 + var(--lpp-pall, 0) * var(--lpp-push));
+  }
+  [data-lpp-js][data-lpp-depth] .lp-backdrop-shade {
+    opacity: var(--lpp-p1, 0);
+  }
+  /* data-lpp-rest = 起き上がりきって、まだ下がり始めていない(動かさないので transform を付けない。文字がにじまないように) */
+  :is(
+      [data-lpp-js][data-lp-motion]:not([data-lp-backdrop="photo"]) > section,
+      [data-lpp-js][data-lp-motion][data-lp-backdrop="photo"] > section:not(:first-of-type),
+      [data-lpp-js][data-lp-motion] > footer
+    ):not([data-lpp-rest]) {
+    --lpp-k-in: calc((1 - var(--lpp-in, 1)) * var(--lpp-m));
+    --lpp-k-out: calc(var(--lpp-out, 0) * var(--lpp-m));
+    transform: perspective(1000px) translate3d(0, calc(var(--lpp-k-in) * var(--lpp-rise) + var(--lpp-k-out) * var(--lpp-sink)), 0)
+      rotateX(calc(var(--lpp-k-in) * var(--lpp-tilt) + var(--lpp-k-out) * var(--lpp-tilt-out)))
+      scale(calc(1 - var(--lpp-k-in) * (1 - var(--lpp-lift)) - var(--lpp-k-out) * (1 - var(--lpp-recede))));
+  }
+}
+/* 「視差効果を減らす」: 背景も固定しない(ページと一緒に流れる) */
+@media (prefers-reduced-motion: reduce) {
+  .lp-backdrop {
+    position: absolute;
+    top: 0;
+    right: 0;
+    left: 0;
+    margin-bottom: 0;
+  }
+}
+@media print {
+  .lp-backdrop {
+    display: none;
+  }
+}
+/* 「透明度を下げる」設定の端末と印刷では、カードを透かさない */
+@media (prefers-reduced-transparency: reduce), print {
+  [data-lp-card-clear] {
+    --lpp-card-alpha: 100% !important;
+  }
+  [data-lp-card-glass] * {
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+  }
+}

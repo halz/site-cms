@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { after } from "next/server";
-import { LpView } from "@/components/lp/lp-view";
-import { getPublicLp } from "@/lib/data/lp";
-import { LP_PALETTES, lpMeta } from "@/lib/domain/lp";
+import { LpView } from "@/lp/ui/lp-view";
+import { getPublicLp } from "@/lp/server/store";
+import { LP_PALETTES, lpMeta } from "@/lp/core/doc";
 import { syncInstagram } from "@/lib/social/instagram";
 
 // 公開 LP。独自ドメインでは proxy が / と /<URL 名> をここへ振り向ける。管理画面のドメインでは /site/… で開ける。

@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { revalidateTag } from "next/cache";
 import { audit } from "@/lib/data/audit";
-import { LP_CACHE_TAG } from "@/lib/data/lp";
+import { LP_CACHE_TAG } from "@/lp/server/store";
 import { socialAccess } from "@/lib/social/access";
 import { connectGoogle, syncGoogleReviews } from "@/lib/social/google";
 import { SocialApiError } from "@/lib/social/http";

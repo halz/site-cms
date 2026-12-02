@@ -1,7 +1,7 @@
 import "server-only";
 import { getBlocksInRange } from "@/lib/data/booking";
-import { getLpSettings } from "@/lib/lp/settings";
-import { currentAdminOrigin } from "@/lib/lp/origin";
+import { getLpSettings } from "@/lp/server/settings";
+import { currentAdminOrigin } from "@/lp/server/origin";
 import {
   bookingLink,
   closedDatesFromBlocks,

@@ -1,0 +1,418 @@
+"use client";
+
+import { useId, useRef, useState } from "react";
+import { ChevronDown, ChevronUp, PlusIcon, TrashIcon } from "@/components/icons";
+import { ImageIcon } from "@/components/editor-icons";
+import { resizeImage } from "@/lib/image";
+import type { LpButton, LpLinkData } from "@/lp/core/doc";
+import { uploadImage } from "./actions";
+
+// サイドバーの入力欄(セクションの「内容」タブで使う)
+
+export function TextField({
+  label,
+  value,
+  onChange,
+  multiline = false,
+  rows = 3,
+  placeholder,
+  maxLength,
+  hint,
+}: {
+  label: string;
+  value: string;
+  onChange: (v: string) => void;
+  multiline?: boolean;
+  rows?: number;
+  placeholder?: string;
+  maxLength?: number;
+  hint?: string;
+}) {
+  const id = useId();
+  return (
+    <div>
+      <label className="label" htmlFor={id}>
+        {label}
+      </label>
+      {multiline ? (
+        <textarea id={id} className="field" rows={rows} value={value} maxLength={maxLength} placeholder={placeholder} onChange={(e) => onChange(e.target.value)} />
+      ) : (
+        <input id={id} className="field" value={value} maxLength={maxLength} placeholder={placeholder} onChange={(e) => onChange(e.target.value)} />
+      )}
+      {hint && <p className="mt-1.5 text-[12px] leading-relaxed text-soft">{hint}</p>}
+    </div>
+  );
+}
+
+export function Toggle({ label, checked, onChange, hint }: { label: string; checked: boolean; onChange: (v: boolean) => void; hint?: string }) {
+  return (
+    <label className="flex items-start gap-2 text-[13px]">
+      <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} className="mt-0.5 size-4 accent-[var(--accent)]" />
+      <span>
+        {label}
+        {hint && <span className="block text-[12px] leading-relaxed text-soft">{hint}</span>}
+      </span>
+    </label>
+  );
+}
+
+const KIND_LABELS: Record<LpButton["kind"], string> = {
+  booking: "Web 予約へ",
+  tel: "お店に電話をかける",
+  url: "ほかのページへ（URL）",
+  instagram: "Instagram（接続したアカウント）",
+  map: "Google マップ（お店までの経路）",
+};
+/** Instagram・Google の行き先は、選択肢の中でまとめて見せる */
+const KIND_GROUPS: { label: string; kinds: LpButton["kind"][] }[] = [
+  { label: "お店", kinds: ["booking", "tel", "url"] },
+  { label: "Instagram・Google", kinds: ["instagram", "map"] },
+];
+
+/** ボタンの文字と行き先 */
+export function ButtonField({ value, onChange, data }: { value: LpButton; onChange: (path: "label" | "kind" | "url", v: string) => void; data: LpLinkData }) {
+  const id = useId();
+  const hasPhone = data.shop.phone.replace(/[^\d+]/g, "") !== "";
+  const note =
+    value.kind === "booking" && !data.booking.enabled
+      ? hasPhone
+        ? "Web 予約がオフのため、いまは「電話をかける」ボタンとして表示されます。"
+        : "Web 予約がオフで、お店の電話番号も未設定のため、ボタンは表示されません。"
+      : value.kind === "tel" && !hasPhone
+        ? "お店の電話番号が未設定のため、ボタンは表示されません（設定 → 店舗・営業時間）。"
+        : value.kind === "url" && !value.url.trim()
+          ? "URL を入力するとボタンが表示されます。"
+          : value.kind === "instagram" && !data.instagram
+            ? "お店の Instagram が未設定のため、ボタンは表示されません（設定 → Instagram 連携 でアカウント名を入れてください）。"
+            : value.kind === "map" && !data.map?.directionsUrl
+              ? "お店の住所が未設定のため、ボタンは表示されません（設定 → 店舗・営業時間）。"
+              : null;
+  const dest =
+    value.kind === "instagram" && data.instagram ? `@${data.instagram.username} のプロフィールが開きます。` : value.kind === "map" && data.map?.directionsUrl ? "Google マップで、お店までの経路が開きます。" : null;
+  return (
+    <fieldset className="space-y-3 rounded-lg border border-border p-3">
+      <legend className="px-1 text-[12px] text-soft">ボタン</legend>
+      <TextField label="ボタンの文字" value={value.label} maxLength={40} onChange={(v) => onChange("label", v)} placeholder="例: ご予約はこちら" hint="空にするとボタンを出しません。" />
+      <div>
+        <label className="label" htmlFor={id}>
+          押したときの行き先
+        </label>
+        <select id={id} className="field" value={value.kind} onChange={(e) => onChange("kind", e.target.value)}>
+          {KIND_GROUPS.map((g) => (
+            <optgroup key={g.label} label={g.label}>
+              {g.kinds.map((k) => (
+                <option key={k} value={k}>
+                  {KIND_LABELS[k]}
+                </option>
+              ))}
+            </optgroup>
+          ))}
+        </select>
+      </div>
+      {value.kind === "url" && (
+        <TextField label="URL" value={value.url} maxLength={500} onChange={(v) => onChange("url", v)} placeholder="https://… または #menu" hint="Instagram やホットペッパーなど、ほかのページへ移ります（別のタブで開きます）。" />
+      )}
+      {dest && <p className="text-[12px] leading-relaxed text-soft">{dest}</p>}
+      {note && <p className="text-[12px] leading-relaxed text-warning">{note}</p>}
+    </fieldset>
+  );
+}
+
+/** 写真を保存する(ブラウザで長辺 1920px の JPEG に縮小してから送る)。保存できた URL を返す(失敗は null で、error に理由) */
+export function useLpImageUpload(pageId: number) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  async function upload(file: File): Promise<string | null> {
+    try {
+      const blob = await resizeImage(file, 1920, 0.85);
+      const fd = new FormData();
+      fd.append("file", blob, "photo.jpg");
+      const r = await uploadImage(pageId, fd);
+      if ("error" in r) {
+        setError(r.error);
+        return null;
+      }
+      return r.url;
+    } catch {
+      setError("写真を読み込めませんでした。別の写真でお試しください");
+      return null;
+    }
+  }
+  /** 選んだファイルを順に保存する */
+  async function uploadAll(files: File[], onEach: (url: string) => void) {
+    setBusy(true);
+    setError(null);
+    try {
+      for (const f of files) {
+        const url = await upload(f);
+        if (url) onEach(url);
+      }
+    } finally {
+      setBusy(false);
+    }
+  }
+  return { busy, error, uploadAll };
+}
+
+const IMAGE_ACCEPT = "image/jpeg,image/png,image/webp,image/heic,image/heif";
+
+/** 写真を選ぶ(1 枚) */
+export function ImageField({ pageId, value, onChange, hint, compact = false }: { pageId: number; value: string | null; onChange: (url: string | null) => void; hint?: string; compact?: boolean }) {
+  const input = useRef<HTMLInputElement>(null);
+  const { busy, error, uploadAll } = useLpImageUpload(pageId);
+  const upload = (file: File) =>
+    uploadAll([file], onChange).finally(() => {
+      if (input.current) input.current.value = "";
+    });
+
+  return (
+    <div className="space-y-2">
+      {!compact && <p className="label mb-0">写真</p>}
+      <div className={`relative flex items-center justify-center overflow-hidden rounded-lg border border-border bg-muted ${compact ? "size-20" : "aspect-[16/10]"}`}>
+        {value ? (
+          // eslint-disable-next-line @next/next/no-img-element -- アップロードした写真の確認
+          <img src={value} alt="選んだ写真" className="size-full object-cover" />
+        ) : (
+          <span className="flex flex-col items-center gap-1.5 text-[12px] text-subtle">
+            <ImageIcon className="size-5" />
+            {!compact && "写真はまだありません"}
+          </span>
+        )}
+        {busy && <span className="absolute inset-0 flex items-center justify-center bg-background/70 text-[13px]">保存中…</span>}
+      </div>
+      <div className="flex flex-wrap gap-1.5">
+        <button type="button" className="btn-secondary" disabled={busy} onClick={() => input.current?.click()}>
+          <ImageIcon />
+          {value ? "写真を変える" : "写真を選ぶ"}
+        </button>
+        {value && (
+          <button type="button" className="btn-ghost" disabled={busy} onClick={() => onChange(null)}>
+            <TrashIcon />
+            写真を外す
+          </button>
+        )}
+      </div>
+      <input
+        ref={input}
+        type="file"
+        accept={IMAGE_ACCEPT}
+        className="hidden"
+        aria-label="写真を選ぶ"
+        onChange={(e) => {
+          const f = e.target.files?.[0];
+          if (f) void upload(f);
+        }}
+      />
+      {hint && <p className="text-[12px] leading-relaxed text-soft">{hint}</p>}
+      {error && <p className="text-[12px] leading-relaxed text-danger">{error}</p>}
+    </div>
+  );
+}
+
+export type ListFieldDef = { key: string; label: string; multiline?: boolean; rows?: number; maxLength?: number; placeholder?: string };
+
+/**
+ * 一覧の編集(選ばれる理由・お客様の声・よくある質問など)。項目ごとに入力欄を並べ、追加・上下の移動・削除ができる。
+ * 文字の入力は onText(項目の番号, 項目名, 値)、並びの変更は onItems(新しい一覧)
+ */
+export function ListEditor<T extends Record<string, string>>({
+  items,
+  max,
+  itemLabel,
+  addLabel,
+  fields,
+  newItem,
+  onText,
+  onItems,
+}: {
+  items: T[];
+  max: number;
+  itemLabel: (i: number) => string;
+  addLabel: string;
+  fields: ListFieldDef[];
+  newItem: () => T;
+  onText: (i: number, key: string, v: string) => void;
+  onItems: (items: T[]) => void;
+}) {
+  const move = (i: number, d: number) => {
+    const j = i + d;
+    if (j < 0 || j >= items.length) return;
+    const next = [...items];
+    [next[i], next[j]] = [next[j], next[i]];
+    onItems(next);
+  };
+  return (
+    <div className="space-y-3">
+      {items.map((it, i) => (
+        <fieldset key={i} className="space-y-2.5 rounded-lg border border-border p-3">
+          <div className="flex items-center gap-1">
+            <legend className="flex-1 text-[12px] font-medium text-soft">{itemLabel(i)}</legend>
+            <button type="button" className="btn-icon-ghost" aria-label={`${itemLabel(i)}を上へ`} disabled={i === 0} onClick={() => move(i, -1)}>
+              <ChevronUp />
+            </button>
+            <button type="button" className="btn-icon-ghost" aria-label={`${itemLabel(i)}を下へ`} disabled={i === items.length - 1} onClick={() => move(i, 1)}>
+              <ChevronDown />
+            </button>
+            <button type="button" className="btn-icon-ghost text-danger hover:text-danger" aria-label={`${itemLabel(i)}を削除`} onClick={() => onItems(items.filter((_, j) => j !== i))}>
+              <TrashIcon />
+            </button>
+          </div>
+          {fields.map((f) => (
+            <TextField key={f.key} label={f.label} value={it[f.key] ?? ""} multiline={f.multiline} rows={f.rows} maxLength={f.maxLength} placeholder={f.placeholder} onChange={(v) => onText(i, f.key, v)} />
+          ))}
+        </fieldset>
+      ))}
+      <button type="button" className="btn-secondary w-full" disabled={items.length >= max} onClick={() => onItems([...items, newItem()])}>
+        <PlusIcon className="size-3" />
+        {items.length >= max ? `${max} 件までです` : addLabel}
+      </button>
+    </div>
+  );
+}
+
+/** ギャラリーの写真(複数をまとめて追加・説明・並べ替え・削除) */
+export function GalleryField({
+  pageId,
+  images,
+  max,
+  onCaption,
+  onImages,
+}: {
+  pageId: number;
+  images: { src: string; caption: string }[];
+  max: number;
+  onCaption: (i: number, v: string) => void;
+  onImages: (images: { src: string; caption: string }[]) => void;
+}) {
+  const input = useRef<HTMLInputElement>(null);
+  const { busy, error, uploadAll } = useLpImageUpload(pageId);
+  const move = (i: number, d: number) => {
+    const j = i + d;
+    if (j < 0 || j >= images.length) return;
+    const next = [...images];
+    [next[i], next[j]] = [next[j], next[i]];
+    onImages(next);
+  };
+  return (
+    <div className="space-y-3">
+      {images.map((im, i) => (
+        <div key={`${im.src}-${i}`} className="flex gap-3 rounded-lg border border-border p-2">
+          {/* eslint-disable-next-line @next/next/no-img-element -- アップロードした写真の確認 */}
+          <img src={im.src} alt="" className="size-20 shrink-0 rounded-md object-cover" />
+          <div className="min-w-0 flex-1 space-y-1.5">
+            <input className="field" aria-label={`写真 ${i + 1} の説明`} value={im.caption} maxLength={80} placeholder="説明（任意）" onChange={(e) => onCaption(i, e.target.value)} />
+            <div className="flex items-center gap-1">
+              <button type="button" className="btn-icon-ghost" aria-label={`写真 ${i + 1} を前へ`} disabled={i === 0} onClick={() => move(i, -1)}>
+                <ChevronUp />
+              </button>
+              <button type="button" className="btn-icon-ghost" aria-label={`写真 ${i + 1} を後ろへ`} disabled={i === images.length - 1} onClick={() => move(i, 1)}>
+                <ChevronDown />
+              </button>
+              <button type="button" className="btn-icon-ghost ml-auto text-danger hover:text-danger" aria-label={`写真 ${i + 1} を外す`} onClick={() => onImages(images.filter((_, j) => j !== i))}>
+                <TrashIcon />
+              </button>
+            </div>
+          </div>
+        </div>
+      ))}
+      <button type="button" className="btn-secondary w-full" disabled={busy || images.length >= max} onClick={() => input.current?.click()}>
+        <ImageIcon />
+        {busy ? "保存中…" : images.length >= max ? `${max} 枚までです` : "写真を追加（複数選べます）"}
+      </button>
+      <input
+        ref={input}
+        type="file"
+        multiple
+        accept={IMAGE_ACCEPT}
+        className="hidden"
+        aria-label="ギャラリーに写真を追加"
+        onChange={(e) => {
+          const files = Array.from(e.target.files ?? []).slice(0, Math.max(0, max - images.length));
+          // 保存できた順に足していく(途中で失敗しても、それまでの写真は残す)
+          let acc = images;
+          if (files.length)
+            void uploadAll(files, (url) => {
+              acc = [...acc, { src: url, caption: "" }];
+              onImages(acc);
+            }).finally(() => {
+              if (input.current) input.current.value = "";
+            });
+        }}
+      />
+      {error && <p className="text-[12px] leading-relaxed text-danger">{error}</p>}
+    </div>
+  );
+}
+
+/**
+ * ギャラリーに Instagram の投稿を取り込む(Instagram・Google 連携)。
+ * 取り込んだ写真は /site-assets/ig/… のまま使う(Instagram を切断しても消えない)
+ */
+export function InstagramPicker({
+  posts,
+  current,
+  room,
+  onAdd,
+}: {
+  posts: { id: string; src: string; alt: string }[];
+  current: string[];
+  room: number;
+  onAdd: (items: { src: string; caption: string }[]) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const [picked, setPicked] = useState<string[]>([]);
+  const choices = posts.filter((p) => !current.includes(p.src));
+  if (!posts.length) return null;
+  const toggle = (src: string) => setPicked((x) => (x.includes(src) ? x.filter((s) => s !== src) : x.length < room ? [...x, src] : x));
+  if (!open)
+    return (
+      <button type="button" className="btn-secondary w-full" onClick={() => setOpen(true)} disabled={room <= 0}>
+        Instagram の投稿から選ぶ
+      </button>
+    );
+  return (
+    <div className="space-y-2 rounded-lg border border-border p-3">
+      <p className="text-[12px] text-soft">取り込む投稿を選んでください（あと {room} 枚まで）</p>
+      {choices.length === 0 ? (
+        <p className="text-[12px] text-subtle">取り込める投稿はすべて追加済みです。</p>
+      ) : (
+        <div className="grid grid-cols-4 gap-1.5">
+          {choices.map((p) => {
+            const on = picked.includes(p.src);
+            return (
+              <button
+                key={p.id}
+                type="button"
+                aria-pressed={on}
+                aria-label={p.alt || "Instagram の投稿"}
+                onClick={() => toggle(p.src)}
+                className={`relative aspect-square overflow-hidden rounded-md border-2 ${on ? "border-primary" : "border-transparent"}`}
+              >
+                {/* eslint-disable-next-line @next/next/no-img-element -- 取り込んだ Instagram の写真 */}
+                <img src={p.src} alt="" className="size-full object-cover" />
+                {on && <span className="absolute top-1 right-1 size-3 rounded-full bg-primary ring-2 ring-white" />}
+              </button>
+            );
+          })}
+        </div>
+      )}
+      <div className="flex gap-2">
+        <button
+          type="button"
+          className="btn-primary flex-1"
+          disabled={!picked.length}
+          onClick={() => {
+            onAdd(picked.map((src) => ({ src, caption: "" })));
+            setPicked([]);
+            setOpen(false);
+          }}
+        >
+          {picked.length ? `${picked.length} 枚を追加` : "追加"}
+        </button>
+        <button type="button" className="btn-secondary" onClick={() => (setPicked([]), setOpen(false))}>
+          閉じる
+        </button>
+      </div>
+    </div>
+  );
+}

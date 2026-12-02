@@ -1,4 +1,4 @@
-import { getLpAsset } from "@/lib/data/lp";
+import { getLpAsset } from "@/lp/server/store";
 
 // LP の写真。ID は推測できない値で、内容は変わらない(差し替えると別の ID になる)ので、ブラウザと CDN に 1 年キャッシュさせる。
 // proxy の認証対象外(独自ドメインの LP からも読むため)

@@ -1,6 +1,6 @@
 import "server-only";
 import { directionsUrl, googleMapsPlaceUrl, instagramProfileUrl, mapsEmbedUrl } from "@/lib/domain/social";
-import { type LpData, REVIEW_POOL } from "@/lib/domain/lp";
+import { type LpData, REVIEW_POOL } from "@/lp/core/doc";
 import { mapsEmbedKey } from "./config";
 import { INSTAGRAM_FETCH_LIMIT } from "./instagram";
 import { getConnection, getSocialSettings, latestReviewsWithText, listInstagramPosts, reviewSummary } from "./store";

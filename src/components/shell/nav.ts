@@ -18,7 +18,7 @@ import {
   UsersIcon,
   WalletIcon,
 } from "@/components/icons";
-import { InstagramIcon, MapPinIcon, SparkleIcon, StarIcon } from "@/components/lp/editor-icons";
+import { InstagramIcon, MapPinIcon, SparkleIcon, StarIcon } from "@/components/editor-icons";
 
 export type BadgeKey = "messages" | "checkout" | "lowStock" | "requests" | "waiting";
 /** 設定で丸ごとオン・オフできる機能(off のときはメニューに出さない)。god = オーナー(Godmode)だけに出すメニュー */

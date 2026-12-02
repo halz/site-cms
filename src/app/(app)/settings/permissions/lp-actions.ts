@@ -3,10 +3,10 @@
 import { revalidatePath, updateTag } from "next/cache";
 import { requireGod } from "@/lib/auth";
 import { audit } from "@/lib/data/audit";
-import { LP_CACHE_TAG } from "@/lib/data/lp";
-import { offRedirectUrlError } from "@/lib/domain/lp";
-import { currentAdminOrigin } from "@/lib/lp/origin";
-import { getLpSettings, lpHosts, saveLpSettings } from "@/lib/lp/settings";
+import { LP_CACHE_TAG } from "@/lp/server/store";
+import { offRedirectUrlError } from "@/lp/core/doc";
+import { currentAdminOrigin } from "@/lp/server/origin";
+import { getLpSettings, lpHosts, saveLpSettings } from "@/lp/server/settings";
 import type { PermissionsState } from "./actions";
 
 function refresh() {

@@ -1,5 +1,5 @@
 import "server-only";
-import { currentAdminOrigin } from "@/lib/lp/origin";
+import { currentAdminOrigin } from "@/lp/server/origin";
 
 /** ログインから戻ってくる URL(提供側のアプリに、店ごとの管理画面のドメインで登録しておく)。LP の独自ドメインからは null */
 export async function socialRedirectUri(provider: "instagram" | "google"): Promise<string | null> {

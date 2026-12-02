@@ -5,13 +5,13 @@ import { CopyButton } from "@/components/copy-button";
 import { PageHeader } from "@/components/page-header";
 import { SubmitButton } from "@/components/submit-button";
 import { Tag } from "@/components/ui";
-import { getLpPage, loadLpData } from "@/lib/data/lp";
-import { LP_SECTIONS, LP_STATUS_LABELS, lpStatus, sectionsWithHiddenButton } from "@/lib/domain/lp";
-import { lpPublicUrl } from "@/lib/domain/lp-host";
-import { requireLpView } from "@/lib/lp/auth";
+import { getLpPage, loadLpData } from "@/lp/server/store";
+import { LP_SECTIONS, LP_STATUS_LABELS, lpStatus, sectionsWithHiddenButton } from "@/lp/core/doc";
+import { lpPublicUrl } from "@/lp/core/routing";
+import { requireLpView } from "@/lp/server/guards";
 import { publishLp, setLpHomePage, unpublishLp } from "../actions";
 import { DeleteLpButton, LpInfoForm } from "../lp-forms";
-import { lpUrlOptions } from "@/lib/lp/origin";
+import { lpUrlOptions } from "@/lp/server/origin";
 
 export const metadata: Metadata = { title: "LP" };
 

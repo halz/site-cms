@@ -1,7 +1,7 @@
 @import "tailwindcss";
-@import "../components/lp/lp-motion.css";
-@import "../components/lp/lp-parallax.css";
-@import "../components/lp/lp-header.css";
+@import "../lp/ui/lp-motion.css";
+@import "../lp/ui/lp-parallax.css";
+@import "../lp/ui/lp-header.css";
 
 /*
  * デザイントークン

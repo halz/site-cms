@@ -3,7 +3,7 @@
 import { revalidatePath, updateTag } from "next/cache";
 import { redirect } from "next/navigation";
 import { audit } from "@/lib/data/audit";
-import { LP_CACHE_TAG } from "@/lib/data/lp";
+import { LP_CACHE_TAG } from "@/lp/server/store";
 import { listStaff } from "@/lib/data/staff";
 import { isPlaceId, normalizeInstagramHandle, SOCIAL_APP_FIELDS, SOCIAL_APP_KEYS, socialAppError } from "@/lib/domain/social";
 import { requireGod } from "@/lib/auth";
