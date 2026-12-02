@@ -1,3 +1,5 @@
+import { redirect } from "next/navigation";
+import { CMS_HOME, isCmsMode } from "@/lib/app-mode";
 import Link from "next/link";
 import { DateNav, dateHref } from "@/components/date-nav";
 import { ArrowRightIcon, CalendarIcon, CheckIcon, ChevronRight, ClockIcon, PlusIcon, WalletIcon, YenIcon } from "@/components/icons";
@@ -25,6 +27,8 @@ import { getBookingSettings, getSettings } from "@/lib/settings";
 import { AvatarImage } from "@/components/avatar-image";
 
 export default async function DashboardPage({ searchParams }: PageProps<"/">) {
+  // CMS モード(サイトの管理画面)にダッシュボードは無い。ふつうは入口(proxy)で LP 作成へ移るが、サーバーの中での移動に備えて
+  if (isCmsMode()) redirect(CMS_HOME);
   const sp = await searchParams;
   const today = jstDate();
   const date = typeof sp.date === "string" && isValidDate(sp.date) ? sp.date : today;
