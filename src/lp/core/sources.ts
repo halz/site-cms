@@ -1,0 +1,28 @@
+// お店のデータ(載っているアプリから LP に自動で入る内容)の形。DB には触らない。
+// セクションは、使うデータの名前(needs)を定義に書く。実際の中身は、差し込み口(src/lp/core/ports.ts の data.load)が用意する
+
+export type LpReview = { id: string; stars: number; text: string; name: string | null; date: string };
+
+/** 「設定」から自動で反映する内容(公開ページを出すときに読む)。名前つきのデータの集まり */
+export type LpSources = {
+  shop: { name: string; phone: string; address: string; openMin: number; closeMin: number; closedWeekdays: number[] };
+  menus: { id: number; name: string; category: string; price: number; durationMin: number; description: string | null }[];
+  staff: { id: number; name: string; role: string | null; instagram: string | null }[];
+  booking: { enabled: boolean; url: string };
+  // Google マップ(地図の埋め込み URL・経路のリンク)。live = false は編集画面(地図の代わりに目印を出す)
+  map: { embedUrl: string | null; directionsUrl: string | null; live: boolean };
+  // お店の Instagram。connected = 接続して投稿を取り込んでいる / false = アカウント名だけ(リンク・ボタンだけに使う)。どちらも無ければ null
+  instagram: { username: string; profileUrl: string; connected: boolean; posts: { id: string; src: string; permalink: string; alt: string }[] } | null;
+  // Google の口コミ(ビジネスプロフィールを接続して取り込んだもの。新しい順に REVIEW_POOL 件まで、本文のあるものだけ)。未接続なら null
+  googleReviews: { average: number | null; total: number | null; url: string | null; items: LpReview[] } | null;
+  // いま使える「プロモーション」(期間内・有効)。regularPrice = 通常価格の合計(対象メニューの最大)
+  promotions: { id: number; name: string; setPrice: number; regularPrice: number; menuText: string; startDate: string | null; endDate: string | null }[];
+};
+/** 以前の名前(LpSources と同じ) */
+export type LpData = LpSources;
+
+/** お店のデータの名前 */
+export type LpSourceName = keyof LpSources;
+
+/** ボタンの行き先を決めるのに使う内容(Instagram・地図は無くてもよい = そのボタンは出さない)。どのセクションにも渡す */
+export type LpLinkData = Pick<LpSources, "shop" | "booking"> & Partial<Pick<LpSources, "map" | "instagram">>;

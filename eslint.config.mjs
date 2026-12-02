@@ -6,6 +6,7 @@ import nextTs from "eslint-config-next/typescript";
 // LP を別のアプリへ切り出せるように、読み込んでよい向きを決めている(くわしくは src/lp/core/ports.ts)。
 // LP のルート(画面の入口)は src/app に残し、LP の側として扱う
 const LP_SHELLS = ["src/app/lp-editor/**", "src/app/lp-preview/**", "src/app/site/**", "src/app/site-assets/**", "src/app/(app)/lp/**"];
+const IMPURE = "react($|/)|react-dom($|/)|next($|/)|drizzle-orm($|/)|server-only$";
 const restrict = (regex, message) => ({ "no-restricted-imports": ["error", { patterns: [{ regex, message }] }] });
 
 const lpBoundaries = [
@@ -24,10 +25,16 @@ const lpBoundaries = [
     rules: restrict("^@/(?!lp/)", "LP の中からサロンの機能を直接読みません。src/lp/host(差し込み口)を通します"),
   },
   {
-    // 3. core は純粋な処理だけ(画面・サーバー・DB・サロンの機能を読まない)
+    // 3. core は純粋な処理だけ(画面・サーバー・DB・サロンの機能を読まない)。セクションの定義(defs.ts・def.ts)は読んでよい
     name: "lp/core-is-pure",
     files: ["src/lp/core/**/*.ts"],
-    rules: restrict("^(@/(?!lp/core/)|react($|/)|react-dom($|/)|next($|/)|drizzle-orm($|/)|server-only$)", "src/lp/core は純粋な処理だけを置きます(画面・サーバー・DB・サロンの機能を読みません)"),
+    rules: restrict("^(@/(?!lp/(core/|sections/(defs$|.*/def$)))|" + IMPURE + ")", "src/lp/core は純粋な処理だけを置きます(画面・サーバー・DB・サロンの機能を読みません)"),
+  },
+  {
+    // 3'. セクションの定義(def.ts・defs.ts)も純粋な処理だけ。表示(view.tsx)・編集フォーム(fields.tsx)・zod(ai-schema.ts)を読まない
+    name: "lp/section-defs-are-pure",
+    files: ["src/lp/sections/**/def.ts", "src/lp/sections/defs.ts"],
+    rules: restrict("^(@/(?!lp/core/)|\\.{1,2}/(?!.*/def$)|zod($|/)|" + IMPURE + ")", "セクションの定義(def.ts)は純粋な処理だけを置きます(画面の部品・zod・サーバーの処理を読みません)"),
   },
 ];
 

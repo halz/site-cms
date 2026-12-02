@@ -1,0 +1,45 @@
+// セクションの種類 1 つ分の定義の形。種類ごとの定義は src/lp/sections/<パック>/<種類>/def.ts に 1 つずつ置き、
+// src/lp/sections/defs.ts でまとめて登録する。種類を足すときは、定義(def.ts)・表示(view.tsx)・編集フォーム(fields.tsx)・
+// AI の答えの形(ai-schema.ts)の 4 つを足して、それぞれの対応表に 1 行足す(足し忘れは型のエラーになる)。
+// ここ(def.ts)は純粋な処理だけ。画面の部品や zod は置かない(公開ページに編集用のコードを入れないため)
+import type { LpVariant } from "./kit";
+import type { LpSourceName } from "./sources";
+
+/** AI が書き直してよい一覧(項目の数は変えない)。key = props の中の一覧の名前 / name = 画面に出す項目の呼び名 */
+export type AiListPart = { key: string; name: string; fields: readonly { key: string; label: string }[] };
+
+/**
+ * T = 種類の名前 / P = 内容(props)の型 / N = 使うお店のデータの名前
+ */
+export type SectionDef<T extends string, P, N extends LpSourceName = never> = {
+  type: T;
+  /** 名前と説明(セクションを追加する画面に出す) */
+  label: string;
+  description: string;
+  /** デザイン案。先頭が既定。同じ種類のデザイン案は同じ内容(props)を使うので、差し替えても内容は残る */
+  variants: readonly [LpVariant, ...LpVariant[]];
+  /** 新しく置いたときの内容 */
+  defaults: () => P;
+  /** 保存値の正規化。o = 保存されていた値 / d = 既定の内容。壊れた値・古い値は既定に戻す */
+  normalize: (o: Record<string, unknown>, d: P) => P;
+  /** 使うお店のデータ(メニュー・スタッフなど)の名前。店舗情報と予約(ボタンの行き先)はどのセクションにも渡るので書かなくてよい */
+  needs: readonly N[];
+  /** ヘッダーのページ内リンクの短い名前(既定)。headerLinkDefault = 新しいページのヘッダーに、はじめからリンクを置く */
+  headerLinkLabel: string;
+  headerLinkDefault?: true;
+  /** ボタン(props.button)を持つ。行き先が未設定で表示されないとき、管理画面で知らせる */
+  hasButton?: true;
+  /** パララックスの背景にする写真(ページの最初のセクションのとき)。無ければ null */
+  backdropImage?: (p: P) => string | null;
+  /** 検索結果などに出す説明(ページの説明が未入力のときに使う) */
+  metaDescription?: (p: P) => string;
+  /** 写真を使うデザイン案か(写真が未設定なら、編集画面で写真を選ぶよう案内する) */
+  usesImage?: (variant: string) => boolean;
+  /** セクションを追加する画面での分類。integration = 「Instagram・Google の情報」 */
+  addGroup?: "integration";
+  /** AI 編集: text = 直してもらえる文章の場所 / list = 書き直してよい一覧 / current = AI に見せる「今の内容」(AI が変えてよい項目だけ) */
+  ai: { text: readonly { path: string; label: string }[]; list?: AiListPart; current: (p: P) => Record<string, unknown> };
+};
+
+/** 定義を書くときに使う(型を確かめるだけで、中身は変えない) */
+export const defineSection = <T extends string, P, N extends LpSourceName = never>(d: SectionDef<T, P, N>): SectionDef<T, P, N> => d;

@@ -2,6 +2,11 @@
 // LP = セクションを縦に並べたもの。セクションは「種類・デザイン案(variant)・内容(props)」を持つ。
 // デザイン案を差し替えても内容はそのまま残る(同じ種類のデザイン案は同じ props を使う)。
 
+import { LP_SECTION_ORDER, LP_STARTER_SECTIONS, SECTION_DEFS } from "@/lp/sections/defs";
+import { bool, image, type LpButton, type LpVariant, normalizeButton, obj, safeUrl, str } from "./kit";
+import type { SectionDef } from "./section-def";
+import type { LpData, LpLinkData, LpSourceName } from "./sources";
+
 // ---- 配色・書体 ----
 
 export type LpPalette = {
@@ -82,220 +87,51 @@ export const DEFAULT_LP_PARALLAX: LpParallax = { focusX: 50, focusY: 50, zoom: 1
 export type LpTheme = { palette: LpPaletteId; font: LpFontId; motion: LpMotionId; layout: LpLayoutId; parallax: LpParallax };
 export const DEFAULT_LP_THEME: LpTheme = { palette: "linen", font: "sans", motion: "subtle", layout: "standard", parallax: DEFAULT_LP_PARALLAX };
 
-// ---- ボタンのリンク先 ----
+// ---- ボタンのリンク先(型と部品は kit.ts) ----
 
-/** booking = Web 予約ページ / tel = 店の電話 / url = 任意の URL */
-/**
- * ボタンの行き先。booking = Web 予約 / tel = 電話 / url = 入力した URL /
- * instagram = お店の Instagram / map = Google マップの経路(Instagram・Google 連携)
- */
-export type LpButton = { label: string; kind: LpButtonKind; url: string };
-export const LP_BUTTON_KINDS = ["booking", "tel", "url", "instagram", "map"] as const;
-export type LpButtonKind = (typeof LP_BUTTON_KINDS)[number];
+export { LP_BUTTON_KINDS, LP_LIST_MAX, safeUrl, type LpButton, type LpButtonKind, type LpVariant } from "./kit";
 
-// ---- セクション ----
+// ---- セクション(種類ごとの定義は src/lp/sections/<パック>/<種類>/def.ts。ここでは登録された定義から型と一覧を作る) ----
 
-export type HeroProps = { eyebrow: string; title: string; lead: string; button: LpButton; image: string | null };
-export type ConceptProps = { heading: string; body: string; image: string | null };
-export type MenuProps = { heading: string; lead: string; hiddenMenuIds: number[]; showDuration: boolean; note: string };
-/** showMap = Google マップの地図と「経路を見る」を出す(Instagram・Google 連携。住所が設定されているとき) */
-export type AccessProps = { heading: string; note: string; showHours: boolean; showMap: boolean };
-export type CtaProps = { heading: string; body: string; button: LpButton };
-export type ReasonItem = { title: string; body: string };
-export type ReasonsProps = { heading: string; lead: string; items: ReasonItem[] };
-/** スタッフの名前・役職は「設定 → スタッフ」から。LP では写真・紹介文・表示するかだけを持つ */
-export type StaffMember = { staffId: number; hidden: boolean; photo: string | null; bio: string };
-export type StaffProps = { heading: string; lead: string; members: StaffMember[] };
-export type GalleryImage = { src: string; caption: string };
-export type GalleryProps = { heading: string; lead: string; images: GalleryImage[] };
-export type VoiceItem = { text: string; name: string; attribute: string };
-export type VoicesProps = { heading: string; note: string; items: VoiceItem[] };
-/** キャンペーン: 自由に書く告知と、「プロモーション」から自動で出すセット価格の一覧 */
-export type CampaignProps = {
-  eyebrow: string;
-  title: string;
-  body: string;
-  period: string;
-  button: LpButton;
-  image: string | null;
-  showPromotions: boolean;
-  hiddenPromotionIds: number[];
-};
-export type FaqItem = { q: string; a: string };
-export type FaqProps = { heading: string; items: FaqItem[] };
-/** Google マップの地図と、経路・口コミのボタン(Instagram・Google 連携) */
-export type MapProps = { heading: string; note: string; showAddress: boolean; directionsLabel: string };
-/**
- * Google の口コミをカードで並べる(Google ビジネスプロフィールから取り込んだ口コミ)。
- * sort = rating: 新しい口コミ(REVIEW_POOL 件)の中から評価の高い順 / recent: 新しい順。count = 並べる数
- */
-export type ReviewsProps = { heading: string; lead: string; count: number; sort: "rating" | "recent"; showSummary: boolean; showNames: boolean; linkLabel: string };
-export const REVIEW_COUNTS = [3, 6] as const;
-/** 「評価の高い順」で選ぶ元にする、新しい口コミの数(古い口コミばかりにならないように) */
-export const REVIEW_POOL = 20;
-/** 接続した Instagram の新しい投稿を並べる(Instagram・Google 連携)。count = 並べる数 */
-export type InstagramProps = { heading: string; lead: string; count: number; showButton: boolean; buttonLabel: string };
-export const INSTAGRAM_COUNTS = [3, 6, 9, 12] as const;
+export type { AccessProps } from "@/lp/sections/core/access/def";
+export type { ConceptProps } from "@/lp/sections/core/concept/def";
+export type { CtaProps } from "@/lp/sections/core/cta/def";
+export type { FaqItem, FaqProps } from "@/lp/sections/core/faq/def";
+export type { GalleryImage, GalleryProps } from "@/lp/sections/core/gallery/def";
+export type { HeroProps } from "@/lp/sections/core/hero/def";
+export type { MapProps } from "@/lp/sections/core/map/def";
+export type { ReasonItem, ReasonsProps } from "@/lp/sections/core/reasons/def";
+export type { VoiceItem, VoicesProps } from "@/lp/sections/core/voices/def";
+export type { CampaignProps } from "@/lp/sections/salon/campaign/def";
+export type { MenuProps } from "@/lp/sections/salon/menu/def";
+export { staffForLp, upsertMember, type StaffMember, type StaffProps } from "@/lp/sections/salon/staff/def";
+export { INSTAGRAM_COUNTS, type InstagramProps } from "@/lp/sections/social/instagram/def";
+export { pickReviews, REVIEW_COUNTS, REVIEW_POOL, type ReviewsProps } from "@/lp/sections/social/reviews/def";
 
-export type LpSectionProps = {
-  hero: HeroProps;
-  concept: ConceptProps;
-  reasons: ReasonsProps;
-  menu: MenuProps;
-  campaign: CampaignProps;
-  staff: StaffProps;
-  gallery: GalleryProps;
-  instagram: InstagramProps;
-  reviews: ReviewsProps;
-  map: MapProps;
-  voices: VoicesProps;
-  faq: FaqProps;
-  access: AccessProps;
-  cta: CtaProps;
-};
-export type LpSectionType = keyof LpSectionProps;
+type Defs = typeof SECTION_DEFS;
+/** 種類の名前と、種類ごとの内容(props)の型。登録された定義から決まる */
+export type LpSectionType = keyof Defs;
+export type LpSectionProps = { [T in LpSectionType]: ReturnType<Defs[T]["defaults"]> };
 
 export type LpSectionOf<T extends LpSectionType> = { id: string; type: T; variant: string; hidden: boolean; props: LpSectionProps[T] };
 export type LpSection = { [T in LpSectionType]: LpSectionOf<T> }[LpSectionType];
 
-export type LpVariant = { id: string; label: string };
+/** 種類を問わずに定義を使うときの形(内容は種類ごとに違うので、使う側で種類に合わせる) */
+type AnySectionDef = SectionDef<LpSectionType, Record<string, unknown>, LpSourceName>;
+/** その種類の定義 */
+export const sectionDef = (type: LpSectionType): AnySectionDef => SECTION_DEFS[type] as unknown as AnySectionDef;
+
+export const LP_SECTION_TYPES: LpSectionType[] = [...LP_SECTION_ORDER];
 
 /** セクションの種類ごとの名前とデザイン案。先頭のデザイン案が既定 */
-export const LP_SECTIONS: { [T in LpSectionType]: { label: string; description: string; variants: LpVariant[] } } = {
-  hero: {
-    label: "メインビジュアル",
-    description: "ページの最初に出す、キャッチコピーと予約ボタン",
-    variants: [
-      { id: "center", label: "中央寄せ" },
-      { id: "split", label: "左右分割" },
-      { id: "photo", label: "写真を大きく" },
-    ],
-  },
-  concept: {
-    label: "コンセプト",
-    description: "お店の考え方やこだわりを伝える文章",
-    variants: [
-      { id: "center", label: "中央寄せ" },
-      { id: "side", label: "見出しを左に" },
-      { id: "photo", label: "写真付き" },
-    ],
-  },
-  reasons: {
-    label: "選ばれる理由",
-    description: "お店の強みを 3〜6 つ並べる",
-    variants: [
-      { id: "cards", label: "カード" },
-      { id: "numbered", label: "番号付き" },
-      { id: "split", label: "見出しを左に" },
-    ],
-  },
-  menu: {
-    label: "メニュー・料金",
-    description: "「設定 → メニュー・料金」の内容を自動で表示",
-    variants: [
-      { id: "list", label: "一覧表" },
-      { id: "columns", label: "2 列の一覧" },
-      { id: "cards", label: "カード" },
-    ],
-  },
-  campaign: {
-    label: "キャンペーン",
-    description: "期間限定の告知と、「プロモーション」のセット価格を自動で表示",
-    variants: [
-      { id: "banner", label: "色の帯" },
-      { id: "card", label: "カード" },
-      { id: "image", label: "写真と並べる" },
-    ],
-  },
-  staff: {
-    label: "スタッフ紹介",
-    description: "「設定 → スタッフ」の名前・役職に、写真と紹介文を添えて表示",
-    variants: [
-      { id: "circle", label: "丸い写真" },
-      { id: "cards", label: "大きなカード" },
-    ],
-  },
-  gallery: {
-    label: "ギャラリー",
-    description: "スタイルや店内の写真を並べる",
-    variants: [
-      { id: "grid", label: "グリッド" },
-      { id: "scroll", label: "横に流す" },
-    ],
-  },
-  instagram: {
-    label: "Instagram",
-    description: "接続した Instagram の新しい投稿を自動で並べる",
-    variants: [
-      { id: "grid", label: "グリッド" },
-      { id: "scroll", label: "横に流す" },
-    ],
-  },
-  reviews: {
-    label: "Google の口コミ",
-    description: "Google の口コミを、評価の高い順(または新しい順)にカードで並べる",
-    variants: [
-      { id: "cards", label: "カード" },
-      { id: "scroll", label: "横に流す" },
-    ],
-  },
-  map: {
-    label: "Google マップ",
-    description: "お店の地図と、経路のボタン",
-    variants: [
-      { id: "wide", label: "地図を大きく" },
-      { id: "split", label: "地図と住所を並べる" },
-      { id: "card", label: "カード" },
-    ],
-  },
-  voices: {
-    label: "お客様の声",
-    description: "いただいたご感想を、ご本人の了承を得て載せる",
-    variants: [
-      { id: "cards", label: "カード" },
-      { id: "bubbles", label: "吹き出し" },
-    ],
-  },
-  faq: {
-    label: "よくある質問",
-    description: "質問と答えを並べる",
-    variants: [
-      { id: "accordion", label: "開いて読む" },
-      { id: "list", label: "すべて表示" },
-    ],
-  },
-  access: {
-    label: "アクセス・営業時間",
-    description: "「設定 → 店舗・営業時間」の住所・電話・営業時間を自動で表示",
-    variants: [
-      { id: "simple", label: "シンプル" },
-      { id: "card", label: "カード" },
-      { id: "map", label: "地図を大きく" },
-    ],
-  },
-  cta: {
-    label: "予約ボタン",
-    description: "予約や問い合わせへ進んでもらう帯",
-    variants: [
-      { id: "band", label: "色の帯" },
-      { id: "card", label: "カード" },
-      { id: "split", label: "左右に並べる" },
-    ],
-  },
+export const LP_SECTIONS = Object.fromEntries(LP_SECTION_TYPES.map((t) => [t, { label: SECTION_DEFS[t].label, description: SECTION_DEFS[t].description, variants: [...SECTION_DEFS[t].variants] }])) as {
+  [T in LpSectionType]: { label: string; description: string; variants: LpVariant[] };
 };
-
-export const LP_SECTION_TYPES = Object.keys(LP_SECTIONS) as LpSectionType[];
 
 /** 写真を使うデザイン案(写真が未設定なら、編集画面で写真を選ぶよう案内する) */
 export function variantUsesImage(type: LpSectionType, variant: string): boolean {
-  if (type === "hero") return true; // 中央寄せは背景に、左右分割は右側に、写真を大きくは全面に敷く
-  if (type === "concept") return variant === "photo";
-  if (type === "campaign") return variant === "image";
-  return false;
+  return sectionDef(type).usesImage?.(variant) ?? false;
 }
-
-/** 一覧のあるセクションの、項目の数の上限 */
-export const LP_LIST_MAX = { reasons: 6, gallery: 24, voices: 12, faq: 20, members: 100 } as const;
 
 const isSectionType = (v: unknown): v is LpSectionType => typeof v === "string" && (LP_SECTION_TYPES as string[]).includes(v);
 
@@ -304,79 +140,13 @@ const isSectionType = (v: unknown): v is LpSectionType => typeof v === "string" 
 /** meta = 検索結果や SNS に出るタイトルと説明(空なら LP の名前と店名から作る) */
 export type LpDoc = { v: 1; meta: { title: string; description: string }; theme: LpTheme; header: LpHeader; sections: LpSection[] };
 
-/** 「設定」から自動で反映する内容(公開ページを出すときに読む) */
-export type LpData = {
-  shop: { name: string; phone: string; address: string; openMin: number; closeMin: number; closedWeekdays: number[] };
-  menus: { id: number; name: string; category: string; price: number; durationMin: number; description: string | null }[];
-  staff: { id: number; name: string; role: string | null; instagram: string | null }[];
-  booking: { enabled: boolean; url: string };
-  // Google マップ(地図の埋め込み URL・経路のリンク)。live = false は編集画面(地図の代わりに目印を出す)
-  map: { embedUrl: string | null; directionsUrl: string | null; live: boolean };
-  // お店の Instagram。connected = 接続して投稿を取り込んでいる / false = アカウント名だけ(リンク・ボタンだけに使う)。どちらも無ければ null
-  instagram: { username: string; profileUrl: string; connected: boolean; posts: { id: string; src: string; permalink: string; alt: string }[] } | null;
-  // Google の口コミ(ビジネスプロフィールを接続して取り込んだもの。新しい順に REVIEW_POOL 件まで、本文のあるものだけ)。未接続なら null
-  googleReviews: { average: number | null; total: number | null; url: string | null; items: LpReview[] } | null;
-  // いま使える「プロモーション」(期間内・有効)。regularPrice = 通常価格の合計(対象メニューの最大)
-  promotions: { id: number; name: string; setPrice: number; regularPrice: number; menuText: string; startDate: string | null; endDate: string | null }[];
-};
-
-export type LpReview = { id: string; stars: number; text: string; name: string | null; date: string };
-
-/** 口コミセクションに出す口コミ(評価の高い順 = 星の多い順、同じなら新しい順) */
-export function pickReviews(items: LpReview[], sort: ReviewsProps["sort"], count: number): LpReview[] {
-  const pool = [...items].sort((a, b) => b.date.localeCompare(a.date)).slice(0, REVIEW_POOL);
-  if (sort === "rating") pool.sort((a, b) => b.stars - a.stars || b.date.localeCompare(a.date));
-  return pool.slice(0, count);
-}
+// お店のデータ(「設定」から自動で反映する内容)の形は sources.ts
+export type { LpData, LpLinkData, LpReview, LpSourceName, LpSources } from "./sources";
 
 // ---- 既定値 ----
 
-const BOOKING_BUTTON: LpButton = { label: "ご予約はこちら", kind: "booking", url: "" };
-
 export function defaultProps<T extends LpSectionType>(type: T): LpSectionProps[T] {
-  const all: LpSectionProps = {
-    hero: {
-      eyebrow: "HAIR SALON",
-      title: "髪から、毎日を整える。",
-      lead: "ひとりひとりの髪質と暮らしに合わせて、扱いやすく長持ちするスタイルをご提案します。",
-      button: { ...BOOKING_BUTTON },
-      image: null,
-    },
-    concept: {
-      heading: "コンセプト",
-      body: "丁寧なカウンセリングで、なりたいイメージと普段のお手入れをうかがいます。\nご自宅でも再現しやすいスタイルを大切にしています。",
-      image: null,
-    },
-    reasons: {
-      heading: "選ばれる理由",
-      lead: "",
-      items: [
-        { title: "丁寧なカウンセリング", body: "なりたいイメージと普段のお手入れをうかがってから施術します。" },
-        { title: "髪と頭皮へのやさしさ", body: "髪や頭皮の状態に合わせて、薬剤や施術の方法を選びます。" },
-        { title: "おうちで再現しやすく", body: "ご自宅でのスタイリングやお手入れのしかたもお伝えします。" },
-      ],
-    },
-    menu: { heading: "メニュー・料金", lead: "", hiddenMenuIds: [], showDuration: false, note: "表示は税込価格です。髪の長さや状態によって変わる場合があります。" },
-    campaign: { eyebrow: "CAMPAIGN", title: "期間限定キャンペーン", body: "", period: "", button: { ...BOOKING_BUTTON }, image: null, showPromotions: true, hiddenPromotionIds: [] },
-    staff: { heading: "スタッフ紹介", lead: "", members: [] },
-    gallery: { heading: "スタイルギャラリー", lead: "", images: [] },
-    // Instagram は新しい投稿 3 件を並べるのが基本(並べる数はあとから変えられる)
-    instagram: { heading: "Instagram", lead: "", count: 3, showButton: true, buttonLabel: "Instagram をフォロー" },
-    reviews: { heading: "Google の口コミ", lead: "", count: 3, sort: "rating", showSummary: true, showNames: true, linkLabel: "Google ですべての口コミを見る" },
-    map: { heading: "地図", note: "", showAddress: true, directionsLabel: "Google マップで経路を見る" },
-    // お客様の声は、実際のご感想だけを載せる(見本の声は入れない)
-    voices: { heading: "お客様の声", note: "※ いただいたご感想を、ご本人の了承を得て掲載しています。", items: [] },
-    faq: {
-      heading: "よくある質問",
-      items: [
-        { q: "初めてでも大丈夫ですか？", a: "はい。ご希望やお悩みをうかがってから施術しますので、安心してお越しください。" },
-        { q: "予約の変更やキャンセルはできますか？", a: "お電話、または Web 予約のマイページから承ります。" },
-      ],
-    },
-    access: { heading: "アクセス・営業時間", note: "", showHours: true, showMap: true },
-    cta: { heading: "ご予約をお待ちしております", body: "Web から 24 時間いつでもご予約いただけます。", button: { ...BOOKING_BUTTON } },
-  };
-  return all[type];
+  return sectionDef(type).defaults() as LpSectionProps[T];
 }
 
 export function newSection<T extends LpSectionType>(type: T, id: string): LpSectionOf<T> {
@@ -414,22 +184,7 @@ export const LP_HEADER_TONE_IDS = Object.keys(LP_HEADER_TONES) as LpHeaderTone[]
 /** ページ内のリンクの数の上限(スマホではメニューにまとめる) */
 export const LP_HEADER_LINK_MAX = 5;
 /** ページ内のリンクの短い名前(既定。ヘッダーの中で書き換えられる) */
-export const LP_HEADER_LINK_LABELS: Record<LpSectionType, string> = {
-  hero: "トップ",
-  concept: "コンセプト",
-  reasons: "選ばれる理由",
-  menu: "メニュー",
-  campaign: "キャンペーン",
-  staff: "スタッフ",
-  gallery: "ギャラリー",
-  instagram: "Instagram",
-  reviews: "口コミ",
-  map: "地図",
-  voices: "お客様の声",
-  faq: "よくある質問",
-  access: "アクセス",
-  cta: "ご予約",
-};
+export const LP_HEADER_LINK_LABELS = Object.fromEntries(LP_SECTION_TYPES.map((t) => [t, SECTION_DEFS[t].headerLinkLabel])) as Record<LpSectionType, string>;
 
 export type LpHeaderLink = { sectionId: string; label: string };
 export type LpHeader = {
@@ -470,9 +225,8 @@ export const DEFAULT_LP_HEADER: LpHeader = {
 
 /** 既定のページ内のリンク(メニュー・スタッフ・アクセスなど、よく見られるものを 3 つまで) */
 export function defaultHeaderLinks(sections: LpSection[]): LpHeaderLink[] {
-  const want: LpSectionType[] = ["menu", "staff", "gallery", "access", "map"];
   return sections
-    .filter((s) => !s.hidden && want.includes(s.type))
+    .filter((s) => !s.hidden && sectionDef(s.type).headerLinkDefault)
     .slice(0, 3)
     .map((s) => ({ sectionId: s.id, label: "" }));
 }
@@ -523,7 +277,7 @@ export const newSectionId = () => crypto.randomUUID().replace(/-/g, "").slice(0,
 
 /** 新しく作った LP の最初の内容 */
 export function starterDoc(ids: () => string = newSectionId): LpDoc {
-  const sections = (["hero", "concept", "menu", "access", "cta"] as const).map((t) => newSection(t, ids()) as LpSection);
+  const sections = LP_STARTER_SECTIONS.map((t) => newSection(t, ids()) as LpSection);
   return {
     v: 1,
     meta: { title: "", description: "" },
@@ -539,124 +293,14 @@ export function starterDoc(ids: () => string = newSectionId): LpDoc {
  */
 export function parallaxBackdrop(sections: LpSection[]): string | null {
   const first = sections.find((s) => !s.hidden);
-  return first?.type === "hero" && first.props.image ? first.props.image : null;
+  return (first && sectionDef(first.type).backdropImage?.(first.props)) || null;
 }
 
 // ---- 保存値の正規化(壊れた値・古い値が入っていても画面が落ちないようにする) ----
 
-const str = (v: unknown, max: number, fallback = ""): string => (typeof v === "string" ? v.slice(0, max) : fallback);
-const bool = (v: unknown, fallback: boolean): boolean => (typeof v === "boolean" ? v : fallback);
-const obj = (v: unknown): Record<string, unknown> => (v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : {});
-
-/** ボタンや画像に使ってよい URL(http / https、またはサイト内の / と # 始まり)。それ以外は空にする */
-export function safeUrl(v: unknown): string {
-  const s = typeof v === "string" ? v.trim().slice(0, 500) : "";
-  if (/^https?:\/\/[^\s]+$/i.test(s)) return s;
-  if (/^[/#][^\s]*$/.test(s) && !s.startsWith("//")) return s;
-  return "";
-}
-
-function normalizeButton(v: unknown, d: LpButton): LpButton {
-  const o = obj(v);
-  // 以前の「Google の口コミを書くページ」(review)のボタンは、文字ごと既定のボタンに戻す(「口コミを書く」の文字のまま予約に飛ばないように)
-  if (o.kind === "review") return { ...d };
-  const kind = (LP_BUTTON_KINDS as readonly unknown[]).includes(o.kind) ? (o.kind as LpButtonKind) : d.kind;
-  return { label: str(o.label, 40, d.label), kind, url: safeUrl(o.url) };
-}
-
-const image = (v: unknown): string | null => safeUrl(v) || null;
-const ids = (v: unknown, max = 500): number[] => (Array.isArray(v) ? [...new Set(v.filter((n): n is number => Number.isInteger(n) && (n as number) > 0))].slice(0, max) : []);
-/** 一覧の項目を正規化する(配列でなければ空。上限を超えた分は捨てる) */
-const list = <T,>(v: unknown, max: number, fn: (o: Record<string, unknown>) => T | null): T[] =>
-  (Array.isArray(v) ? v : [])
-    .slice(0, max)
-    .map((x) => fn(obj(x)))
-    .filter((x): x is T => x !== null);
-
 function normalizeProps<T extends LpSectionType>(type: T, v: unknown): LpSectionProps[T] {
-  const o = obj(v);
-  const d = defaultProps(type) as LpSectionProps[LpSectionType];
-  const build: { [K in LpSectionType]: (d: LpSectionProps[K]) => LpSectionProps[K] } = {
-    hero: (d) => ({ eyebrow: str(o.eyebrow, 60, d.eyebrow), title: str(o.title, 120, d.title), lead: str(o.lead, 400, d.lead), button: normalizeButton(o.button, d.button), image: image(o.image) }),
-    concept: (d) => ({ heading: str(o.heading, 80, d.heading), body: str(o.body, 2000, d.body), image: image(o.image) }),
-    menu: (d) => ({
-      heading: str(o.heading, 80, d.heading),
-      lead: str(o.lead, 400, d.lead),
-      hiddenMenuIds: ids(o.hiddenMenuIds),
-      showDuration: bool(o.showDuration, d.showDuration),
-      note: str(o.note, 400, d.note),
-    }),
-    access: (d) => ({ heading: str(o.heading, 80, d.heading), note: str(o.note, 400, d.note), showHours: bool(o.showHours, d.showHours), showMap: bool(o.showMap, d.showMap) }),
-    map: (d) => ({
-      heading: str(o.heading, 80, d.heading),
-      note: str(o.note, 400, d.note),
-      showAddress: bool(o.showAddress, d.showAddress),
-      directionsLabel: str(o.directionsLabel, 40, d.directionsLabel),
-    }),
-    reviews: (d) => ({
-      heading: str(o.heading, 80, d.heading),
-      lead: str(o.lead, 400, d.lead),
-      count: (REVIEW_COUNTS as readonly number[]).includes(o.count as number) ? (o.count as number) : d.count,
-      sort: o.sort === "recent" || o.sort === "rating" ? o.sort : d.sort,
-      showSummary: bool(o.showSummary, d.showSummary),
-      showNames: bool(o.showNames, d.showNames),
-      linkLabel: str(o.linkLabel, 40, d.linkLabel),
-    }),
-    instagram: (d) => ({
-      heading: str(o.heading, 80, d.heading),
-      lead: str(o.lead, 400, d.lead),
-      count: (INSTAGRAM_COUNTS as readonly number[]).includes(o.count as number) ? (o.count as number) : d.count,
-      showButton: bool(o.showButton, d.showButton),
-      buttonLabel: str(o.buttonLabel, 40, d.buttonLabel),
-    }),
-    cta: (d) => ({ heading: str(o.heading, 120, d.heading), body: str(o.body, 400, d.body), button: normalizeButton(o.button, d.button) }),
-    reasons: (d) => ({
-      heading: str(o.heading, 80, d.heading),
-      lead: str(o.lead, 400, d.lead),
-      items: Array.isArray(o.items) ? list(o.items, LP_LIST_MAX.reasons, (x) => ({ title: str(x.title, 60), body: str(x.body, 400) })) : d.items,
-    }),
-    staff: (d) => {
-      const seen = new Set<number>();
-      return {
-        heading: str(o.heading, 80, d.heading),
-        lead: str(o.lead, 400, d.lead),
-        members: list(o.members, LP_LIST_MAX.members, (x) => {
-          const id = Number.isInteger(x.staffId) && (x.staffId as number) > 0 ? (x.staffId as number) : null;
-          if (id === null || seen.has(id)) return null;
-          seen.add(id);
-          return { staffId: id, hidden: bool(x.hidden, false), photo: image(x.photo), bio: str(x.bio, 400) };
-        }),
-      };
-    },
-    gallery: (d) => ({
-      heading: str(o.heading, 80, d.heading),
-      lead: str(o.lead, 400, d.lead),
-      images: list(o.images, LP_LIST_MAX.gallery, (x) => {
-        const src = image(x.src);
-        return src ? { src, caption: str(x.caption, 80) } : null;
-      }),
-    }),
-    voices: (d) => ({
-      heading: str(o.heading, 80, d.heading),
-      note: str(o.note, 200, d.note),
-      items: list(o.items, LP_LIST_MAX.voices, (x) => ({ text: str(x.text, 600), name: str(x.name, 40), attribute: str(x.attribute, 40) })),
-    }),
-    campaign: (d) => ({
-      eyebrow: str(o.eyebrow, 60, d.eyebrow),
-      title: str(o.title, 120, d.title),
-      body: str(o.body, 600, d.body),
-      period: str(o.period, 80, d.period),
-      button: normalizeButton(o.button, d.button),
-      image: image(o.image),
-      showPromotions: bool(o.showPromotions, d.showPromotions),
-      hiddenPromotionIds: ids(o.hiddenPromotionIds),
-    }),
-    faq: (d) => ({
-      heading: str(o.heading, 80, d.heading),
-      items: Array.isArray(o.items) ? list(o.items, LP_LIST_MAX.faq, (x) => ({ q: str(x.q, 200), a: str(x.a, 1000) })) : d.items,
-    }),
-  };
-  return (build[type] as (d: LpSectionProps[LpSectionType]) => LpSectionProps[T])(d);
+  const def = sectionDef(type);
+  return def.normalize(obj(v), def.defaults()) as LpSectionProps[T];
 }
 
 export const LP_MAX_SECTIONS = 40;
@@ -778,19 +422,17 @@ export function lpStatus(page: { draft: unknown; published: unknown | null }): L
 
 /** 検索結果などに出すタイトルと説明(未入力なら LP の名前と店名から作る) */
 export function lpMeta(doc: LpDoc, pageTitle: string, shopName: string): { title: string; description: string } {
-  const hero = doc.sections.find((s) => s.type === "hero" && !s.hidden) as LpSectionOf<"hero"> | undefined;
+  // 説明に使える文章を持つセクション(メインビジュアルの説明文)のうち、最初に表示されるもの
+  const lead = doc.sections.find((x) => !x.hidden && sectionDef(x.type).metaDescription);
   return {
     title: doc.meta.title.trim() || [pageTitle.trim(), shopName.trim()].filter(Boolean).join(" | "),
-    description: doc.meta.description.trim() || (hero?.props.lead ?? "").replace(/\s+/g, " ").trim().slice(0, 160),
+    description: doc.meta.description.trim() || ((lead && sectionDef(lead.type).metaDescription?.(lead.props)) ?? "").replace(/\s+/g, " ").trim().slice(0, 160),
   };
 }
 
 // ---- ボタンのリンク先を決める ----
 
 export type LpResolvedLink = { href: string; label: string; external: boolean };
-
-/** ボタンの行き先を決めるのに使う内容(Instagram・地図は無くてもよい = そのボタンは出さない) */
-export type LpLinkData = Pick<LpData, "shop" | "booking"> & Partial<Pick<LpData, "map" | "instagram">>;
 
 /**
  * ボタンの行き先。出せないとき(電話番号が未設定・Instagram が未接続など)は null = ボタンを出さない。
@@ -815,26 +457,11 @@ export function resolveButton(b: LpButton, data: LpLinkData): LpResolvedLink | n
 
 /** 表示されないボタンのあるセクション(電話番号が未設定で Web 予約もオフ、など)。管理画面で知らせるために使う */
 export function sectionsWithHiddenButton(doc: LpDoc, data: LpLinkData): LpSection[] {
-  return doc.sections.filter(
-    (s) => !s.hidden && (s.type === "hero" || s.type === "cta" || s.type === "campaign") && s.props.button.label.trim() !== "" && resolveButton(s.props.button, data) === null,
-  );
-}
-
-/** スタッフ紹介に出すスタッフ(「設定 → スタッフ」の並び順。LP で非表示にした人は除く)と、LP で足した写真・紹介文 */
-export function staffForLp(props: StaffProps, staff: LpData["staff"]): { id: number; name: string; role: string | null; instagram: string | null; photo: string | null; bio: string }[] {
-  return staff
-    .map((st) => {
-      const m = props.members.find((x) => x.staffId === st.id);
-      return m?.hidden ? null : { ...st, photo: m?.photo ?? null, bio: m?.bio ?? "" };
-    })
-    .filter((x): x is NonNullable<typeof x> => x !== null);
-}
-
-/** スタッフ 1 人分の LP の設定を変える(まだ無ければ作る) */
-export function upsertMember(props: StaffProps, staffId: number, patch: Partial<Omit<StaffMember, "staffId">>): StaffMember[] {
-  const cur = props.members.find((m) => m.staffId === staffId) ?? { staffId, hidden: false, photo: null, bio: "" };
-  const next = { ...cur, ...patch };
-  return props.members.some((m) => m.staffId === staffId) ? props.members.map((m) => (m.staffId === staffId ? next : m)) : [...props.members, next];
+  return doc.sections.filter((s) => {
+    if (s.hidden || !sectionDef(s.type).hasButton) return false;
+    const { button } = s.props as { button: LpButton };
+    return button.label.trim() !== "" && resolveButton(button, data) === null;
+  });
 }
 
 // ---- 機能のオン・オフ(Godmode)と、オフの間の転送先 ----
