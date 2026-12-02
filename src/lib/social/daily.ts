@@ -1,4 +1,5 @@
 import "server-only";
+import { isCmsMode } from "@/lib/app-mode";
 import { getLpSettings } from "@/lp/public";
 import { audit } from "@/lib/data/audit";
 import { applyGoogleHours } from "./google-sync";
@@ -17,7 +18,8 @@ export async function runDailySocial(): Promise<Record<string, unknown>> {
   if (ig) out.instagram = await syncInstagram({ force: true }).catch((e) => ({ ok: false, error: String(e) }));
   if (google?.locationName) {
     out.googleReviews = await syncGoogleReviews({ force: true }).catch((e) => ({ ok: false, error: String(e) }));
-    if (s.gbpAutoSync) {
+    // 営業時間の反映はサロンの管理画面だけ(CMS モードでは設定の欄も出さない)
+    if (s.gbpAutoSync && !isCmsMode()) {
       try {
         const r = await applyGoogleHours();
         out.googleHours = r;

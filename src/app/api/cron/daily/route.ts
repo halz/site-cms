@@ -4,6 +4,7 @@ import { generateMessageTasks } from "@/lib/data/messages";
 import { refreshSmsStatuses, sendDueRemindersBySms } from "@/lib/data/sms";
 import { closeDay, getUnclosedDays } from "@/lib/data/reports";
 import { addDays, jstDate } from "@/lib/domain/time";
+import { isCmsMode } from "@/lib/app-mode";
 import { runDailySocial } from "@/lib/social/daily";
 
 /**
@@ -18,6 +19,12 @@ export async function GET(request: Request) {
   }
 
   const today = jstDate();
+  // CMS モード(サイトの管理画面): 日報・連絡・SMS は無いので、Instagram・Google の取り込みだけ
+  if (isCmsMode()) {
+    const social = await runDailySocial().catch((e) => (console.error("Instagram・Google の定期処理に失敗", e), { error: true }));
+    await audit("system.daily", { actor: "system", targetType: "system", details: { today, mode: "cms", social } });
+    return NextResponse.json({ today, mode: "cms", social });
+  }
   const yesterday = addDays(today, -1);
   const toClose = [...new Set([...(await getUnclosedDays(today)), yesterday])];
   for (const d of toClose) await closeDay(d);
