@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { LP_SECTION_TYPES, type LpSection, type LpSectionOf, newSection, starterDoc } from "../doc";
-import { applyProposal, currentFields, LP_TEXT_PARTS, lpAiPrompt, partField, proposalSchema, textParts } from "../ai";
+import { proposalSchema } from "@/lp/sections/ai-schemas";
+import { applyProposal, currentFields, LP_TEXT_PARTS, lpAiPrompt, partField, textParts } from "../ai";
 
 const ids = () => {
   let n = 0;

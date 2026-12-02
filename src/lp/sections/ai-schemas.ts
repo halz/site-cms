@@ -1,0 +1,45 @@
+// セクションの種類の登録(AI の答えの形)。種類ごとの形(ai-schema.ts)を 1 つの表にする。
+// zod を読むので、サーバー(AI への問い合わせ)とテストだけで使う。編集画面のブラウザ側・公開ページからは読まない
+import { z } from "zod";
+import type { LpSectionType } from "@/lp/core/doc";
+import { accessAi } from "./core/access/ai-schema";
+import { conceptAi } from "./core/concept/ai-schema";
+import { ctaAi } from "./core/cta/ai-schema";
+import { faqAi } from "./core/faq/ai-schema";
+import { galleryAi } from "./core/gallery/ai-schema";
+import { heroAi } from "./core/hero/ai-schema";
+import { mapAi } from "./core/map/ai-schema";
+import { reasonsAi } from "./core/reasons/ai-schema";
+import { voicesAi } from "./core/voices/ai-schema";
+import { SECTION_DEFS } from "./defs";
+import { campaignAi } from "./salon/campaign/ai-schema";
+import { menuAi } from "./salon/menu/ai-schema";
+import { staffAi } from "./salon/staff/ai-schema";
+import { instagramAi } from "./social/instagram/ai-schema";
+import { reviewsAi } from "./social/reviews/ai-schema";
+
+/** 種類ごとの、AI が変えてよい項目。登録した種類(defs.ts)に形が無いと、ここで型のエラーになる */
+export const SECTION_AI_FIELDS: { [T in LpSectionType]: z.ZodRawShape } = {
+  hero: heroAi,
+  concept: conceptAi,
+  reasons: reasonsAi,
+  menu: menuAi,
+  campaign: campaignAi,
+  staff: staffAi,
+  gallery: galleryAi,
+  instagram: instagramAi,
+  reviews: reviewsAi,
+  map: mapAi,
+  voices: voicesAi,
+  faq: faqAi,
+  access: accessAi,
+  cta: ctaAi,
+};
+
+/** AI の答えの形: 3 つの案。それぞれに短い説明(summary)を付ける。fields = デザイン案(その種類で選べるもの)と、その種類の項目 */
+export function proposalSchema(type: LpSectionType) {
+  const variant = z.enum(SECTION_DEFS[type].variants.map((v) => v.id) as [string, ...string[]]).describe("デザイン案の ID");
+  return z.object({
+    proposals: z.array(z.object({ summary: z.string().describe("この案の特徴を 20 文字程度で(例: 短く言い切る)"), fields: z.object({ variant, ...SECTION_AI_FIELDS[type] }) })).describe("3 つの案"),
+  });
+}

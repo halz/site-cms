@@ -61,4 +61,9 @@ export interface LpHost {
     /** お店のデータに含まれる写真(いまは Instagram の投稿の写真だけ)。無ければ null */
     image(source: "instagram", id: string): Promise<{ contentType: string; data: Uint8Array } | null>;
   };
+  /** 載っているアプリについての決まった値(関数ではないので、そのまま読む) */
+  site: {
+    /** どんなお店の LP か。AI への指示文に入れる(例: 「日本の美容室」) */
+    aiPersona: string;
+  };
 }

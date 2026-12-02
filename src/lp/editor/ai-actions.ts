@@ -3,7 +3,8 @@
 import { lpHost } from "@/lp/host/server";
 import { getLpPage } from "@/lp/server/store";
 import { type LpSection, normalizeLpDoc } from "@/lp/core/doc";
-import { applyProposal, LP_AI_INSTRUCTION_MAX, LP_AI_SYSTEM, lpAiPrompt, proposalSchema, textParts } from "@/lp/core/ai";
+import { applyProposal, LP_AI_INSTRUCTION_MAX, lpAiPrompt, lpAiSystem, textParts } from "@/lp/core/ai";
+import { proposalSchema } from "@/lp/sections/ai-schemas";
 import { requireLpEdit } from "@/lp/server/guards";
 
 export type AiSuggestResult = { ok: true; proposals: { summary: string; section: LpSection }[]; remaining: number | null } | { error: string };
@@ -31,7 +32,7 @@ export async function aiSuggest(pageId: number, input: { section: LpSection; par
     if (!page) return { error: "この LP は削除されています" };
 
     const answer = await lpHost.ai.generate({
-      system: LP_AI_SYSTEM,
+      system: lpAiSystem(lpHost.site.aiPersona),
       prompt: lpAiPrompt({ section, part, instruction, data, pageTitle: page.title }),
       schema: proposalSchema(section.type),
       schemaName: "lp_section_proposals",

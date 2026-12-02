@@ -23,5 +23,5 @@ export const voices = defineSection<"voices", VoicesProps>({
   needs: [],
   headerLinkLabel: "お客様の声",
   // お客様の声は、ご感想そのものを AI に書き換えさせない(見出しだけ)
-  ai: { text: [{ path: "heading", label: "見出し" }], current: (p) => ({ heading: p.heading }) },
+  ai: { text: [{ path: "heading", label: "見出し" }], current: (p) => ({ heading: p.heading }), note: "お客様の声は、ご感想そのものは AI で書き換えません（見出しだけ）。" },
 });

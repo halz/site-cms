@@ -37,8 +37,11 @@ export type SectionDef<T extends string, P, N extends LpSourceName = never> = {
   usesImage?: (variant: string) => boolean;
   /** セクションを追加する画面での分類。integration = 「Instagram・Google の情報」 */
   addGroup?: "integration";
-  /** AI 編集: text = 直してもらえる文章の場所 / list = 書き直してよい一覧 / current = AI に見せる「今の内容」(AI が変えてよい項目だけ) */
-  ai: { text: readonly { path: string; label: string }[]; list?: AiListPart; current: (p: P) => Record<string, unknown> };
+  /**
+   * AI 編集: text = 直してもらえる文章の場所 / list = 書き直してよい一覧 / current = AI に見せる「今の内容」(AI が変えてよい項目だけ) /
+   * note = 編集画面の AI の欄に出す注意書き(AI が変えないものがあるとき)
+   */
+  ai: { text: readonly { path: string; label: string }[]; list?: AiListPart; current: (p: P) => Record<string, unknown>; note?: string };
 };
 
 /** 定義を書くときに使う(型を確かめるだけで、中身は変えない) */

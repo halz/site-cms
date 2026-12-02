@@ -2,7 +2,7 @@
 
 import { useId, useState, useTransition } from "react";
 import { SparkleIcon } from "@/lp/host/ui";
-import { type LpData, type LpSection, LP_SECTIONS, type LpTheme } from "@/lp/core/doc";
+import { type LpData, type LpSection, LP_SECTIONS, type LpTheme, sectionDef } from "@/lp/core/doc";
 import { LP_AI_INSTRUCTION_MAX, LP_AI_QUICK_PROMPTS, textParts } from "@/lp/core/ai";
 import { aiSuggest } from "./ai-actions";
 import { type Device, SectionThumb } from "./thumb";
@@ -65,7 +65,7 @@ export function AiPanel({
     <div className="space-y-4">
       <p className="text-[12px] leading-relaxed text-soft">
         AI に「{LP_SECTIONS[section.type].label}」の案を 3 つ作ってもらい、選んで反映します。写真・リンク先・載せるメニュー・期間は変わりません。一覧の項目は、増やしたり消したりせず言い回しだけを直します。
-        {section.type === "voices" && " お客様の声は、ご感想そのものは AI で書き換えません（見出しだけ）。"}
+        {sectionDef(section.type).ai.note && ` ${sectionDef(section.type).ai.note}`}
       </p>
 
       <div>

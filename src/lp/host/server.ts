@@ -57,4 +57,6 @@ export const lpHost: LpHost = {
   },
 
   data,
+
+  site: { aiPersona: "日本の美容室" },
 };

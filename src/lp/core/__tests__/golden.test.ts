@@ -18,7 +18,8 @@ import {
   starterDoc,
   variantUsesImage,
 } from "../doc";
-import { currentFields, LP_AI_SYSTEM, LP_TEXT_PARTS, lpAiPrompt, proposalSchema, textParts } from "../ai";
+import { proposalSchema } from "@/lp/sections/ai-schemas";
+import { currentFields, LP_TEXT_PARTS, lpAiPrompt, lpAiSystem, textParts } from "../ai";
 import { ALL_CASES, allTypesDoc, EMPTY_DATA, FULL_DATA, richSection } from "./fixtures";
 
 const ids = () => {
@@ -120,7 +121,7 @@ describe("ページ全体", () => {
 
 describe("AI 編集", () => {
   it("AI への指示文(システム側)", () => {
-    expect(LP_AI_SYSTEM).toMatchSnapshot();
+    expect(lpAiSystem("日本の美容室")).toMatchSnapshot();
   });
 
   it.each(LP_SECTION_TYPES)("%s: AI の答えの形・今の内容・直せる場所", (type) => {

@@ -28,6 +28,7 @@ const lpBoundaries = [
     // 3. core は純粋な処理だけ(画面・サーバー・DB・サロンの機能を読まない)。セクションの定義(defs.ts・def.ts)は読んでよい
     name: "lp/core-is-pure",
     files: ["src/lp/core/**/*.ts"],
+    ignores: ["src/lp/core/**/__tests__/**"],
     rules: restrict("^(@/(?!lp/(core/|sections/(defs$|.*/def$)))|" + IMPURE + ")", "src/lp/core は純粋な処理だけを置きます(画面・サーバー・DB・サロンの機能を読みません)"),
   },
   {
