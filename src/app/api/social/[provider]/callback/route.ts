@@ -12,8 +12,8 @@ import { SOCIAL_FLASH_COOKIE, socialRedirectUri } from "@/lib/social/urls";
 export async function GET(request: Request, ctx: RouteContext<"/api/social/[provider]/callback">) {
   const { provider } = await ctx.params;
   const url = new URL(request.url);
-  if (provider !== "instagram" && provider !== "google") return NextResponse.redirect(new URL("/settings", request.url));
-  const back = (q: Record<string, string>) => NextResponse.redirect(new URL(`/settings/${provider}?${new URLSearchParams(q)}`, request.url));
+  if (provider !== "instagram" && provider !== "google") return NextResponse.redirect(new URL("/admin/settings", request.url));
+  const back = (q: Record<string, string>) => NextResponse.redirect(new URL(`/admin/settings/${provider}?${new URLSearchParams(q)}`, request.url));
   if (!(await socialAccess()).manage) return back({ error: "forbidden" });
   if (!(await checkOAuthState(provider, url.searchParams.get("state")))) return back({ error: "state" });
   // ログイン画面で「キャンセル」「許可しない」を選んだとき
@@ -38,7 +38,7 @@ export async function GET(request: Request, ctx: RouteContext<"/api/social/[prov
     if (!(e instanceof SocialApiError)) console.error("[social] connect failed", provider, e instanceof Error ? e.message : e);
     // 理由は URL に載せず、短い間だけ Cookie で設定画面に渡す(URL で任意の文を表示させられないように)
     const res = back({ error: "failed" });
-    res.cookies.set(SOCIAL_FLASH_COOKIE, encodeURIComponent(message), { path: `/settings/${provider}`, maxAge: 60, httpOnly: true, sameSite: "lax" });
+    res.cookies.set(SOCIAL_FLASH_COOKIE, encodeURIComponent(message), { path: `/admin/settings/${provider}`, maxAge: 60, httpOnly: true, sameSite: "lax" });
     return res;
   }
 }

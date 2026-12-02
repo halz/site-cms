@@ -78,11 +78,11 @@ export function CommandMenu({ customers, reservations, features }: { customers: 
         {/* 予約・顧客はサロンの管理画面だけ(CMS モードでは出さない) */}
         {features.salon && (
           <Command.Group heading="操作" className={groupClass}>
-            <Command.Item value="予約を追加 よやく new reservation" onSelect={() => go("/reservations/new")} className={itemClass}>
+            <Command.Item value="予約を追加 よやく new reservation" onSelect={() => go("/admin/reservations/new")} className={itemClass}>
               <PlusIcon className="size-3.5 text-subtle" />
               予約を追加
             </Command.Item>
-            <Command.Item value="顧客を追加 こきゃく new customer" onSelect={() => go("/customers/new")} className={itemClass}>
+            <Command.Item value="顧客を追加 こきゃく new customer" onSelect={() => go("/admin/customers/new")} className={itemClass}>
               <PlusIcon className="size-3.5 text-subtle" />
               顧客を追加
             </Command.Item>
@@ -95,7 +95,7 @@ export function CommandMenu({ customers, reservations, features }: { customers: 
               <Command.Item
                 key={r.id}
                 value={`reservation-${r.id} ${r.customerName} ${r.menu} ${formatDateJa(r.date)}`}
-                onSelect={() => go(`/reservations/${r.id}`)}
+                onSelect={() => go(`/admin/reservations/${r.id}`)}
                 className={itemClass}
               >
                 <CalendarIcon className="size-3.5 shrink-0 text-subtle" />
@@ -119,7 +119,7 @@ export function CommandMenu({ customers, reservations, features }: { customers: 
               <Command.Item
                 key={c.id}
                 value={`customer-${c.id} ${c.name} ${c.kana ?? ""} ${c.phone ?? ""} ${(c.phone ?? "").replace(/[^0-9]/g, "")}`}
-                onSelect={() => go(`/customers/${c.id}`)}
+                onSelect={() => go(`/admin/customers/${c.id}`)}
                 className={itemClass}
               >
                 <span className="flex size-6 shrink-0 items-center justify-center rounded-md bg-muted text-[11px] text-soft shadow-raised">

@@ -145,7 +145,7 @@ export function DayTimeline({ date, items, openMin, closeMin, slotStepMin, prevH
 
   const newHref = (min: number) => {
     const snapped = Math.max(openMin, Math.round(min / slotStepMin) * slotStepMin);
-    return `/reservations/new?date=${date}&start=${minToHm(snapped)}`;
+    return `/admin/reservations/new?date=${date}&start=${minToHm(snapped)}`;
   };
 
   return (
@@ -231,7 +231,7 @@ export function DayTimeline({ date, items, openMin, closeMin, slotStepMin, prevH
             return (
               <Link
                 key={r.id}
-                href={`/reservations/${r.id}`}
+                href={`/admin/reservations/${r.id}`}
                 className={`absolute overflow-hidden rounded-md border border-l-[3px] px-2 ${look.className} ${pendingLook ? "border-dashed" : ""} ${r.status === "done" ? "opacity-70" : ""} ${oneLine ? "py-0" : "py-1"} text-left ${over ? "ring-2 ring-danger" : ""}`}
                 style={{
                   ...look.style,

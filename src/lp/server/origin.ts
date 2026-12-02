@@ -16,6 +16,12 @@ export async function currentAdminOrigin(): Promise<string | null> {
   return `${proto}://${host}`;
 }
 
+/** いまのアクセスが管理画面のドメインか(LP の独自ドメインでなければ true) */
+export async function isAdminDomain(): Promise<boolean> {
+  const { host } = await hostAndProto();
+  return !isLpHost(host, lpHosts());
+}
+
 /**
  * 管理画面の URL を覚えておく。独自ドメインの LP から Web 予約へ移るとき、このドメインの /book へ案内するため
  * (公開や機能のオンは管理画面から行うので、そのときのアクセス先を使う)

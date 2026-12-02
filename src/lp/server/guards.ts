@@ -11,7 +11,7 @@ export const lpAccess = (): Promise<LpAccess> => lpHost.auth.access();
 /** LP の画面の先頭で呼ぶ。開けない人はダッシュボードへ戻す */
 export async function requireLpView(): Promise<LpAccess> {
   const a = await lpAccess();
-  if (!a.view) redirect("/");
+  if (!a.view) redirect("/admin");
   return a;
 }
 

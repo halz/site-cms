@@ -12,7 +12,7 @@ async function currentRole(): Promise<SessionRole | null> {
 
 /** Server Action の先頭で呼ぶ。proxy に加えた二重チェック */
 export async function requireAuth(): Promise<void> {
-  if (!(await currentRole())) redirect("/login");
+  if (!(await currentRole())) redirect("/admin/login");
 }
 
 /** 操作履歴の actor: Godmode なら owner、通常のログインなら staff */
@@ -28,7 +28,7 @@ export async function isGodMode(): Promise<boolean> {
 /** Godmode でしかできない操作(会計の修正・削除など)の先頭で呼ぶ。Godmode でなければ例外 */
 export async function requireGod(): Promise<void> {
   const role = await currentRole();
-  if (!role) redirect("/login");
+  if (!role) redirect("/admin/login");
   if (role !== "god") throw new Error("この操作はオーナー（Godmode）だけができます");
 }
 

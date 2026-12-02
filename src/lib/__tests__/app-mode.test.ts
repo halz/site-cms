@@ -16,12 +16,12 @@ describe("アプリのモード", () => {
 });
 
 describe("CMS モードで開ける画面", () => {
-  it.each(["/lp", "/lp/3", "/lp/new", "/lp-editor/3", "/lp-preview/3", "/site", "/site/spring", "/site-assets/abc", "/site-assets/ig/1", "/settings", "/settings/ai", "/settings/instagram", "/settings/google", "/settings/permissions", "/marketing", "/marketing/reviews", "/audit", "/login", "/api/social/google/connect", "/api/cron/daily", "/api/favicon", "/api/export/audit", "/api/version"])(
+  it.each(["/admin/lp", "/admin/lp/3", "/admin/lp/new", "/admin/lp-editor/3", "/admin/lp-preview/3", "/site-assets/abc", "/site-assets/ig/1", "/admin/settings", "/admin/settings/ai", "/admin/settings/instagram", "/admin/settings/google", "/admin/settings/permissions", "/admin/marketing", "/admin/marketing/reviews", "/admin/audit", "/admin/login", "/api/social/google/connect", "/api/cron/daily", "/api/favicon", "/api/export/audit", "/api/version"])(
     "開ける: %s",
     (path) => expect(cmsAllows(path)).toBe(true),
   );
 
-  it.each(["/", "/reservations", "/customers/1", "/checkout", "/reception", "/messages", "/inventory", "/sales", "/reports", "/promotions", "/settings/menus", "/settings/staff", "/settings/booking", "/settings/line", "/settings/sms", "/settings/checkin", "/settings/consent", "/settings/social", "/book", "/book/form", "/api/book/slots", "/api/auth/line/callback", "/api/sms/webhook/x", "/api/export/sales", "/receipt/1", "/lpx", "/sitex"])(
+  it.each(["/admin", "/admin/reservations", "/admin/customers/1", "/admin/checkout", "/admin/reception", "/admin/messages", "/admin/inventory", "/admin/sales", "/admin/reports", "/admin/promotions", "/admin/settings/menus", "/admin/settings/staff", "/admin/settings/booking", "/admin/settings/line", "/admin/settings/sms", "/admin/settings/checkin", "/admin/settings/consent", "/admin/settings/social", "/book", "/book/form", "/api/book/slots", "/api/auth/line/callback", "/api/sms/webhook/x", "/api/export/sales", "/admin/receipt/1", "/lpx", "/sitex"])(
     "開けない: %s",
     (path) => expect(cmsAllows(path)).toBe(false),
   );

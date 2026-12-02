@@ -214,7 +214,7 @@ export function LpEditor({
   const leave = async () => {
     await saveNow();
     leaving.current = true;
-    router.push(`/lp/${page.id}`);
+    router.push(`/admin/lp/${page.id}`);
   };
 
   const reload = () => {
@@ -289,7 +289,7 @@ export function LpEditor({
             <ClockIcon />
             <span className="hidden md:inline">履歴</span>
           </button>
-          <a href={`/lp-preview/${page.id}`} target="_blank" rel="noopener" className="btn-secondary hidden sm:inline-flex" onClick={() => void saveNow()}>
+          <a href={`/admin/lp-preview/${page.id}`} target="_blank" rel="noopener" className="btn-secondary hidden sm:inline-flex" onClick={() => void saveNow()}>
             プレビュー
           </a>
           {canPublish && (

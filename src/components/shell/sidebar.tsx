@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useCallback, useEffect, useRef, useSyncExternalStore } from "react";
 import { LogoutIcon } from "@/components/icons";
-import { logout } from "@/app/login/actions";
+import { logout } from "@/app/admin/login/actions";
 import { isActive, navFor, type BadgeKey, type Feature } from "./nav";
 import { ThemeToggle } from "./theme-toggle";
 
@@ -17,7 +17,7 @@ export function SidebarContent({ shopName, badges, features, onNavigate }: { sho
   const nav = navFor(features);
   return (
     <div className="flex h-full flex-col">
-      <Link href="/" onClick={onNavigate} className="flex items-center gap-2.5 border-b border-border bg-sidebar-accent p-3">
+      <Link href="/admin" onClick={onNavigate} className="flex items-center gap-2.5 border-b border-border bg-sidebar-accent p-3">
         <span className="flex size-8 items-center justify-center rounded-lg bg-muted text-[15px] font-semibold text-foreground shadow-raised">
           {shopName.slice(0, 1)}
         </span>

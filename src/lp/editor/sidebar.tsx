@@ -278,7 +278,7 @@ function PagePanel({ doc, data, device, ops, pageId, publicUrl, isPublished }: C
           </p>
           <p>
             URL 名や、検索結果に出すタイトル・説明は{" "}
-            <Link href={`/lp/${pageId}`} className="text-foreground underline">
+            <Link href={`/admin/lp/${pageId}`} className="text-foreground underline">
               LP の基本の設定
             </Link>{" "}
             で変えられます。

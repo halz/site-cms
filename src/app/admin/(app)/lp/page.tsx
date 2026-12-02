@@ -1,0 +1,110 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { PlusIcon, Tag, Toolbar } from "@/lp/host/ui";
+import { listLpPages } from "@/lp/server/store";
+import { LP_STATUS_LABELS, lpStatus } from "@/lp/core/doc";
+import { lpPublicUrl } from "@/lp/core/routing";
+import { LpSiteSettingsForm } from "@/lp/editor/site-settings-form";
+import { lpHost } from "@/lp/host/server";
+import { requireLpView } from "@/lp/server/guards";
+import { getLpSettings } from "@/lp/server/settings";
+import { lpUrlOptions } from "@/lp/server/origin";
+
+export const metadata: Metadata = { title: "LP 作成" };
+
+const dateTime = (iso: string) => new Date(iso).toLocaleString("ja-JP", { timeZone: "Asia/Tokyo", month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" });
+
+export default async function LpListPage() {
+  const access = await requireLpView();
+  const [pages, urlOpts, settings] = await Promise.all([listLpPages(), lpUrlOptions(), getLpSettings()]);
+  // サイトの設定(業種・予約ボタンの行き先)。LP がアプリの中心のとき(CMS モード)は「店舗情報」の画面に出す
+  const features = lpHost.features();
+  const siteSettingsHere = !features.alwaysOn;
+  const custom = urlOpts.lpHosts[0];
+  const noHome = pages.length > 0 && !pages.some((p) => p.isHome && p.published);
+
+  return (
+    <div className="space-y-4">
+      <Toolbar
+        action={
+          access.edit && (
+            <Link href="/admin/lp/new" className="btn-primary">
+              <PlusIcon className="size-3" />
+              LP を作成
+            </Link>
+          )
+        }
+      >
+        <p className="text-[13px] text-soft">お店の紹介やキャンペーンのページ（LP）を作って公開します。料金・営業時間などは「設定」の内容が自動で反映されます。</p>
+      </Toolbar>
+
+      <div className="rounded-xl border border-border bg-card px-4 py-3 text-[13px] leading-relaxed text-soft">
+        {custom ? (
+          <p>
+            公開先のドメイン: <span className="font-medium text-foreground">{custom}</span>
+            （「ホーム」に指定した LP がトップに出ます。ほかの LP は <span className="tabular-nums">{custom}/URL 名</span>）
+          </p>
+        ) : (
+          <p>
+            公開先: <span className="font-medium text-foreground">{urlOpts.origin}</span>
+            （「ホーム」に指定した LP がトップに出ます。ほかの LP は <span className="tabular-nums">{urlOpts.origin}/URL 名</span>。管理画面は {urlOpts.origin}/admin）
+          </p>
+        )}
+        {noHome && (
+          <p className="mt-1">
+            「ホーム」の LP が公開されていないため、いまトップのページを開くと{custom ? "何も出ません" : "管理画面に移ります"}。LP を開いて「ホームに指定」し、公開してください。
+          </p>
+        )}
+      </div>
+
+      {pages.length === 0 ? (
+        <p className="rounded-xl border border-dashed border-border px-4 py-10 text-center text-[13px] text-subtle">まだ LP はありません</p>
+      ) : (
+        <ul className="list">
+          {pages.map((p) => {
+            const status = lpStatus(p);
+            const url = lpPublicUrl(p, urlOpts);
+            return (
+              <li key={p.id} className="flex flex-col gap-3 px-4 py-4 sm:flex-row sm:items-center">
+                <div className="min-w-0 flex-1 space-y-1.5">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Link href={`/admin/lp/${p.id}`} className="truncate text-[14px] font-medium hover:underline">
+                      {p.title}
+                    </Link>
+                    <Tag tone={status === "draft" ? "neutral" : status === "published" ? "green" : "amber"}>{LP_STATUS_LABELS[status]}</Tag>
+                    {p.isHome && <Tag tone="blue">ホーム</Tag>}
+                  </div>
+                  <p className="truncate text-[12px] text-subtle">
+                    {p.published ? (
+                      <a href={url} target="_blank" rel="noopener noreferrer" className="hover:underline">
+                        {url}
+                      </a>
+                    ) : (
+                      url
+                    )}
+                    ・更新 {dateTime(p.updatedAt)}
+                  </p>
+                </div>
+                <div className="flex items-center gap-1.5">
+                  <Link href={`/admin/lp-preview/${p.id}`} target="_blank" className="btn-secondary">
+                    プレビュー
+                  </Link>
+                  <Link href={`/admin/lp/${p.id}`} className="btn-secondary">
+                    公開・設定
+                  </Link>
+                  {access.edit && (
+                    <Link href={`/admin/lp-editor/${p.id}`} className="btn-primary">
+                      編集
+                    </Link>
+                  )}
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+
+      {siteSettingsHere && <LpSiteSettingsForm value={settings} webBooking={features.webBooking} canEdit={access.publish} />}
+    </div>
+  );
+}

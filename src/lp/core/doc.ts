@@ -407,8 +407,38 @@ export function normalizeLpDoc(v: unknown): LpDoc {
 
 // ---- URL 名(スラッグ) ----
 
-/** 今後の機能で使う予定の名前(画像の置き場所・予約ページなど) */
-export const LP_RESERVED_SLUGS = ["site", "site-assets", "api", "book", "login", "lp", "lp-editor", "lp-preview", "admin"];
+/**
+ * URL 名に使えない名前。公開 LP はドメインの直下(/<URL 名>)に出すので、アプリが使うパスと重ならないようにする:
+ * 管理画面(admin)・予約ページ(book)・API・写真の置き場所と、以前の URL(/site/…、管理画面が /admin に移る前の /reservations など。
+ * 開くと新しい URL へ転送する)
+ */
+export const LP_RESERVED_SLUGS = [
+  "admin",
+  "api",
+  "book",
+  "site",
+  "site-assets",
+  "login",
+  "lp",
+  "lp-editor",
+  "lp-preview",
+  "reservations",
+  "reception",
+  "checkout",
+  "messages",
+  "customers",
+  "inventory",
+  "stocktake",
+  "purchases",
+  "suppliers",
+  "sales",
+  "reports",
+  "marketing",
+  "settings",
+  "promotions",
+  "audit",
+  "receipt",
+];
 
 export const normalizeSlug = (v: string) => v.trim().toLowerCase();
 

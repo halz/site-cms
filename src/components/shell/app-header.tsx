@@ -66,7 +66,7 @@ export function AppHeader({
           </button>
           <Notifications items={notifications} />
           <Link
-            href="/settings"
+            href="/admin/settings"
             className="btn-secondary hidden gap-1.5 pr-3 pl-1.5 sm:inline-flex"
             title="店舗設定"
           >

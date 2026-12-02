@@ -4,10 +4,11 @@ import { LpView } from "@/lp/ui/lp-view";
 import { getPublicLp } from "@/lp/server/store";
 import { LP_PALETTES, lpMeta, neededSources } from "@/lp/core/doc";
 import { lpHost } from "@/lp/host/server";
+import { isAdminDomain } from "@/lp/server/origin";
 
-// 公開 LP。独自ドメインでは proxy が / と /<URL 名> をここへ振り向ける。管理画面のドメインでは /site/… で開ける。
-//   /site          → 「ホーム」に指定した LP
-//   /site/<URL 名> → その LP
+// 公開 LP。proxy が / と /<URL 名> をここへ振り向ける(独自ドメインでも、管理画面のドメインでも。src/lib/site-routes.ts)。
+//   /          → 「ホーム」に指定した LP(管理画面のドメインで、ホームの LP が公開されていなければ管理画面 /admin へ)
+//   /<URL 名>  → その LP
 
 type Props = PageProps<"/site/[[...slug]]">;
 
@@ -32,6 +33,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 export default async function LpPublicPage({ params }: Props) {
   const lp = await load(params);
+  // 管理画面のドメインのトップで、出せる LP が無い(ホームが未公開・LP 機能がオフ)ときは、管理画面へ
+  if (lp.kind !== "ok" && !(await params).slug && (await isAdminDomain())) redirect("/admin");
   if (lp.kind === "off") {
     // LP 機能がオフの間は 404。「設定 → 権限」で転送先を有効にしていれば、そこへ転送する
     if (lp.redirectTo) redirect(lp.redirectTo);

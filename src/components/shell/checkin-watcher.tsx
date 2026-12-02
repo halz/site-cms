@@ -20,7 +20,7 @@ type CheckinEvent = {
 
 const POLL_MS = 6000;
 /** カルテを自動で開いてよい画面(入力中のフォームを壊さない) */
-const AUTO_OPEN_PATHS = new Set(["/", "/reception", "/reservations", "/customers"]);
+const AUTO_OPEN_PATHS = new Set(["/admin", "/admin/reception", "/admin/reservations", "/admin/customers"]);
 
 /**
  * 来店(チェックイン)の監視。管理画面を開いている間、数秒ごとに新しいチェックインを取りに行き、
@@ -58,7 +58,7 @@ export function CheckinWatcher({ initialId, autoOpenKarte, sound }: { initialId:
                 // PC で一覧系の画面を開いているときだけカルテへ。続けて来店したときは受付ページに留める
                 const wide = window.matchMedia("(min-width: 1024px)").matches;
                 if (autoOpenKarte && wide && AUTO_OPEN_PATHS.has(pathRef.current)) {
-                  router.push(arrivals.length === 1 ? `/customers/${arrivals[0].customerId}` : "/reception");
+                  router.push(arrivals.length === 1 ? `/admin/customers/${arrivals[0].customerId}` : "/admin/reception");
                 }
               } else {
                 router.refresh();
@@ -103,10 +103,10 @@ export function CheckinWatcher({ initialId, autoOpenKarte, sound }: { initialId:
               {t.reservationId && t.startMin != null ? `予約 ${minToHm(t.startMin)}〜 ・ ${t.menu ?? ""}` : "予約なし（受付待ち）"}
             </p>
             <div className="mt-2 flex gap-1.5">
-              <Link href={`/customers/${t.customerId}`} className="btn-primary h-8 px-3 text-[12px]" onClick={() => setToasts((x) => x.filter((y) => y.id !== t.id))}>
+              <Link href={`/admin/customers/${t.customerId}`} className="btn-primary h-8 px-3 text-[12px]" onClick={() => setToasts((x) => x.filter((y) => y.id !== t.id))}>
                 カルテを開く
               </Link>
-              <Link href="/reception" className="btn-secondary h-8 px-3 text-[12px]" onClick={() => setToasts((x) => x.filter((y) => y.id !== t.id))}>
+              <Link href="/admin/reception" className="btn-secondary h-8 px-3 text-[12px]" onClick={() => setToasts((x) => x.filter((y) => y.id !== t.id))}>
                 受付へ
               </Link>
             </div>

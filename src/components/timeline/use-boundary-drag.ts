@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useRef, useState, useTransition } from "react";
-import { moveReservationBoundary } from "@/app/(app)/reservations/actions";
+import { moveReservationBoundary } from "@/app/admin/(app)/reservations/actions";
 import { STEP_UNIT_MIN } from "@/lib/domain/steps";
 
 export type Segment = { name: string; startMin: number; endMin: number; free: boolean };

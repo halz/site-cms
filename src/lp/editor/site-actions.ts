@@ -30,7 +30,7 @@ export async function saveLpSiteSettings(_: LpSiteSettingsState, fd: FormData): 
   });
   // 公開ページのボタンの行き先が変わる
   invalidateLpInAction();
-  revalidatePath("/lp");
-  revalidatePath("/settings");
+  revalidatePath("/admin/lp");
+  revalidatePath("/admin/settings");
   return { ok: "保存しました" };
 }

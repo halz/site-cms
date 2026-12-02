@@ -1,0 +1,36 @@
+import type { Metadata } from "next";
+import { notFound, redirect } from "next/navigation";
+import { connection } from "next/server";
+import { lpHost } from "@/lp/host/server";
+import { getLpPage } from "@/lp/server/store";
+import { availableSectionTypes } from "@/lp/core/doc";
+import { lpPublicUrl } from "@/lp/core/routing";
+import { requireLpView } from "@/lp/server/guards";
+import { lpUrlOptions } from "@/lp/server/origin";
+import { LpEditor } from "@/lp/editor/editor";
+
+export const metadata: Metadata = { title: "LP を編集" };
+
+/** LP の編集画面(画面いっぱいに使うので、管理画面のメニューは出さない)。編集の権限がない人は LP の詳細へ */
+export default async function LpEditorPage({ params }: PageProps<"/admin/lp-editor/[id]">) {
+  await connection();
+  const access = await requireLpView();
+  const { id } = await params;
+  const page = await getLpPage(Number(id));
+  if (!page) notFound();
+  if (!access.edit) redirect(`/admin/lp/${page.id}`);
+  // 編集画面では地図を読み込まず目印を出す(縮小表示がいくつも並ぶため)
+  const [data, urlOpts, ai] = await Promise.all([lpHost.data.load({ live: false }), lpUrlOptions(), lpHost.ai.status()]);
+  return (
+    <LpEditor
+      page={{ id: page.id, title: page.title, updatedAt: page.updatedAt, draft: page.draft, published: page.published }}
+      data={data}
+      canPublish={access.publish}
+      // LP の AI 編集: 設定 → AI 連携 でオンにしていて、接続先の設定が済んでいるときだけ
+      ai={ai.ready ? { remaining: ai.remaining, provider: ai.providerLabel, model: ai.model } : null}
+      publicUrl={lpPublicUrl(page, urlOpts)}
+      // このアプリで使えるセクションの種類(CMS モードでは、メニュー・スタッフ・キャンペーンを出さない)
+      allowedTypes={availableSectionTypes(lpHost.features().sources)}
+    />
+  );
+}

@@ -3,11 +3,11 @@ import type { LpSite } from "@/lp/core/ports";
 
 export const lpSite: LpSite = {
   adminLinks: {
-    shop: { href: "/settings", label: "設定 → 店舗・営業時間" },
-    menus: { href: "/settings/menus", label: "設定 → メニュー・料金" },
-    staff: { href: "/settings/staff", label: "設定 → スタッフ" },
-    promotions: { href: "/promotions", label: "プロモーション" },
-    instagram: { href: "/settings/instagram", label: "設定 → Instagram 連携" },
-    google: { href: "/settings/google", label: "設定 → Google 連携" },
+    shop: { href: "/admin/settings", label: "設定 → 店舗・営業時間" },
+    menus: { href: "/admin/settings/menus", label: "設定 → メニュー・料金" },
+    staff: { href: "/admin/settings/staff", label: "設定 → スタッフ" },
+    promotions: { href: "/admin/promotions", label: "プロモーション" },
+    instagram: { href: "/admin/settings/instagram", label: "設定 → Instagram 連携" },
+    google: { href: "/admin/settings/google", label: "設定 → Google 連携" },
   },
 };

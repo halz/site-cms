@@ -99,7 +99,7 @@ export function HorizontalTimeline({ date, items, openMin, closeMin, slotStepMin
   const nowMin = now ? Math.max(start, Math.min(end, now.min)) : start;
   const newHref = (min: number, staffId: number | null) => {
     const snapped = Math.max(openMin, Math.round(min / slotStepMin) * slotStepMin);
-    return `/reservations/new?date=${date}&start=${minToHm(snapped)}${staffId ? `&staff=${staffId}` : ""}`;
+    return `/admin/reservations/new?date=${date}&start=${minToHm(snapped)}${staffId ? `&staff=${staffId}` : ""}`;
   };
 
   return (
@@ -172,7 +172,7 @@ export function HorizontalTimeline({ date, items, openMin, closeMin, slotStepMin
                   return (
                     <Link
                       key={r.id}
-                      href={`/reservations/${r.id}`}
+                      href={`/admin/reservations/${r.id}`}
                       className={`absolute flex flex-col overflow-hidden rounded-lg border border-l-4 ${look.className} ${pendingLook ? "border-dashed" : ""} ${r.status === "done" ? "opacity-70" : ""} ${over ? "ring-2 ring-danger" : ""}`}
                       style={{
                         ...look.style,

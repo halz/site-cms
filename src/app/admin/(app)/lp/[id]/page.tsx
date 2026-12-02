@@ -1,0 +1,131 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { CopyButton, PageHeader, SubmitButton, Tag } from "@/lp/host/ui";
+import { lpHost } from "@/lp/host/server";
+import { getLpPage } from "@/lp/server/store";
+import { LP_SECTIONS, LP_STATUS_LABELS, lpStatus, sectionsWithHiddenButton } from "@/lp/core/doc";
+import { lpPublicUrl } from "@/lp/core/routing";
+import { requireLpView } from "@/lp/server/guards";
+import { publishLp, setLpHomePage, unpublishLp } from "../actions";
+import { DeleteLpButton, LpInfoForm } from "../lp-forms";
+import { lpUrlOptions } from "@/lp/server/origin";
+
+export const metadata: Metadata = { title: "LP" };
+
+const dateTime = (iso: string) => new Date(iso).toLocaleString("ja-JP", { timeZone: "Asia/Tokyo", year: "numeric", month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" });
+
+export default async function LpDetailPage({ params }: PageProps<"/admin/lp/[id]">) {
+  const access = await requireLpView();
+  const { id } = await params;
+  const page = await getLpPage(Number(id));
+  if (!page) notFound();
+  const [urlOpts, data] = await Promise.all([lpUrlOptions(), lpHost.data.load({ live: true })]);
+  const noButton = sectionsWithHiddenButton(page.draft, data);
+  const status = lpStatus(page);
+  const url = lpPublicUrl(page, urlOpts);
+
+  return (
+    <div className="mx-auto max-w-3xl space-y-5">
+      <PageHeader
+        title={page.title}
+        back="/admin/lp"
+        meta={<Tag tone={status === "draft" ? "neutral" : status === "published" ? "green" : "amber"}>{LP_STATUS_LABELS[status]}</Tag>}
+        action={
+          <>
+            <Link href={`/admin/lp-preview/${page.id}`} target="_blank" className="btn-secondary">
+              プレビュー
+            </Link>
+            {access.edit && (
+              <Link href={`/admin/lp-editor/${page.id}`} className="btn-primary">
+                ページを編集
+              </Link>
+            )}
+          </>
+        }
+      />
+
+      {noButton.length > 0 && (
+        <p className="banner-warning">
+          {noButton.map((s) => `「${LP_SECTIONS[s.type].label}」`).join("")}
+          のボタンは、いまは表示されません。Web 予約がオフで、お店の電話番号も未設定のためです（設定 → Web 予約、または 設定 → 店舗・営業時間）。
+        </p>
+      )}
+
+      <section className="card space-y-4">
+        <h2 className="section-title">公開</h2>
+        <div className="space-y-1 text-[13px] leading-relaxed text-soft">
+          {status === "draft" && <p>まだ公開していません。お客様には見えていません。</p>}
+          {status === "published" && <p>公開中です（{page.publishedAt ? dateTime(page.publishedAt) : ""} に公開）。</p>}
+          {status === "changed" && <p>公開中です。下書きに、まだ公開していない変更があります（「変更を公開」を押すとお客様側に反映されます）。</p>}
+          <p className="flex flex-wrap items-center gap-2">
+            <span>公開ページの URL:</span>
+            {page.published ? (
+              <a href={url} target="_blank" rel="noopener noreferrer" className="font-medium break-all text-foreground underline">
+                {url}
+              </a>
+            ) : (
+              <span className="font-medium break-all text-foreground">{url}</span>
+            )}
+            <CopyButton text={url} label="URL をコピー" />
+          </p>
+          {page.isHome && <p>この LP は「ホーム」です。{urlOpts.lpHosts.length ? "独自ドメインのトップに出ます。" : "独自ドメインを設定すると、そのトップに出ます。"}</p>}
+        </div>
+        {access.publish ? (
+          <div className="flex flex-wrap items-center gap-2">
+            {status !== "published" && (
+              <form action={publishLp.bind(null, page.id)}>
+                <SubmitButton className="btn-primary" pendingText="公開中…">
+                  {status === "draft" ? "公開する" : "変更を公開"}
+                </SubmitButton>
+              </form>
+            )}
+            {page.published && (
+              <form action={unpublishLp.bind(null, page.id)}>
+                <SubmitButton className="btn-secondary" pendingText="処理中…">
+                  非公開にする
+                </SubmitButton>
+              </form>
+            )}
+            <form action={setLpHomePage.bind(null, page.id, !page.isHome)}>
+              <SubmitButton className="btn-secondary" pendingText="処理中…">
+                {page.isHome ? "ホームの指定を外す" : "ホームに指定"}
+              </SubmitButton>
+            </form>
+            <span className="ml-auto">
+              <DeleteLpButton id={page.id} published={page.published != null} />
+            </span>
+          </div>
+        ) : (
+          <p className="text-[12px] text-subtle">公開・非公開・削除は、権限のある人だけができます（設定 → 権限）。</p>
+        )}
+      </section>
+
+      <LpInfoForm page={{ id: page.id, title: page.title, slug: page.slug, metaTitle: page.draft.meta.title, metaDescription: page.draft.meta.description }} canEdit={access.edit} />
+
+      <section className="card space-y-3">
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="section-title mb-0">ページの構成（下書き）</h2>
+          {access.edit && (
+            <Link href={`/admin/lp-editor/${page.id}`} className="btn-secondary">
+              編集画面を開く
+            </Link>
+          )}
+        </div>
+        <ol className="list">
+          {page.draft.sections.map((s, i) => {
+            const def = LP_SECTIONS[s.type];
+            return (
+              <li key={s.id} className="flex items-center gap-3 px-3 py-2.5 text-[13px]">
+                <span className="w-5 text-right text-subtle tabular-nums">{i + 1}</span>
+                <span className="font-medium">{def.label}</span>
+                <span className="text-soft">{def.variants.find((v) => v.id === s.variant)?.label}</span>
+                {s.hidden && <Tag>非表示</Tag>}
+              </li>
+            );
+          })}
+        </ol>
+      </section>
+    </div>
+  );
+}

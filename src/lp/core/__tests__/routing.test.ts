@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isLpHost, isPublicLpPath, lpPublicUrl, lpRewritePath, normalizeHost, parseLpHosts } from "../routing";
+import { isLpHost, lpPublicUrl, lpRewritePath, normalizeHost, parseLpHosts, slugInPath } from "../routing";
 
 const HOSTS = parseLpHosts("Rota-Hair.jp, www.rota-hair.jp");
 
@@ -22,13 +22,13 @@ describe("LP の独自ドメイン", () => {
   });
 
   it("独自ドメインでは管理画面・予約ページ・API を出さない(LP の 404)", () => {
-    for (const p of ["/login", "/reservations/12", "/book/form", "/api/export/customers", "/settings/permissions", "/Spring", "/a_b", "/lp-preview/1", "/lp-editor/1"]) {
+    for (const p of ["/admin/login", "/admin/reservations/12", "/book/form", "/api/export/customers", "/admin/settings/permissions", "/Spring", "/a_b", "/admin/lp-preview/1", "/admin/lp-editor/1"]) {
       const to = lpRewritePath("rota-hair.jp", p, HOSTS);
       // 1 階層の英小文字のパス(/login など)は LP の URL 名として探し、無ければ 404。それ以外は必ず 404
       expect(to === "/site/not-found/404" || to === `/site${p}`).toBe(true);
       expect(to).not.toBe(p);
     }
-    expect(lpRewritePath("rota-hair.jp", "/reservations/12", HOSTS)).toBe("/site/not-found/404");
+    expect(lpRewritePath("rota-hair.jp", "/admin/reservations/12", HOSTS)).toBe("/site/not-found/404");
     expect(lpRewritePath("rota-hair.jp", "/site", HOSTS)).toBe("/site/site"); // 「site」は URL 名に使えないので 404 になる
   });
 
@@ -43,19 +43,17 @@ describe("LP の独自ドメイン", () => {
     expect(lpRewritePath("rota-hair.jp", "/", [])).toBeNull(); // LP_HOST が未設定
   });
 
-  it("管理画面のドメインでは /site と /site/… だけがログインなしで開ける", () => {
-    expect(isPublicLpPath("/site")).toBe(true);
-    expect(isPublicLpPath("/site/spring")).toBe(true);
-    expect(isPublicLpPath("/site-assets/abc")).toBe(true);
-    expect(isPublicLpPath("/sitemap")).toBe(false);
-    expect(isPublicLpPath("/lp")).toBe(false);
-    expect(isPublicLpPath("/lp-preview/1")).toBe(false);
+  it("1 階層の URL 名の形のパスだけを URL 名として取り出す", () => {
+    expect(slugInPath("/spring")).toBe("spring");
+    expect(slugInPath("/spring-sale/")).toBe("spring-sale");
+    for (const p of ["/", "/Spring", "/a_b", "/a/b", "/-a", "/robots.txt"]) expect(slugInPath(p)).toBeNull();
   });
 
   it("公開ページの URL", () => {
     const admin = { lpHosts: [], origin: "https://app.example.com/" };
-    expect(lpPublicUrl({ slug: "spring", isHome: false }, admin)).toBe("https://app.example.com/site/spring");
-    expect(lpPublicUrl({ slug: "top", isHome: true }, admin)).toBe("https://app.example.com/site");
+    // 独自ドメインが無ければ、管理画面のドメインのトップと /<URL 名>
+    expect(lpPublicUrl({ slug: "spring", isHome: false }, admin)).toBe("https://app.example.com/spring");
+    expect(lpPublicUrl({ slug: "top", isHome: true }, admin)).toBe("https://app.example.com/");
     const custom = { lpHosts: HOSTS, origin: "https://app.example.com" };
     expect(lpPublicUrl({ slug: "spring", isHome: false }, custom)).toBe("https://rota-hair.jp/spring");
     expect(lpPublicUrl({ slug: "top", isHome: true }, custom)).toBe("https://rota-hair.jp/");

@@ -1,10 +1,10 @@
-// LP の独自ドメインでの出し分け。proxy から使う純関数(DB・環境には触らない)。
-// 独自ドメイン(環境変数 LP_HOST。カンマ区切りで複数可)では公開 LP だけを出し、管理画面や予約ページは出さない。
-//   独自ドメインの /        → /site        (「ホーム」に指定した LP)
-//   独自ドメインの /spring  → /site/spring (その URL 名の LP)
-//   それ以外のパス          → 404
+// 公開 LP の URL の出し分け。proxy から使う純関数(DB・環境には触らない)。
+// どのドメインでも、トップ(/)が「ホーム」に指定した LP、/<URL 名> がその LP(中身は src/app/site/[[...slug]] で出す)。
+//   独自ドメイン(環境変数 LP_HOST。カンマ区切りで複数可): 公開 LP だけを出し、管理画面や予約ページは出さない(それ以外のパスは 404)
+//   管理画面のドメイン: 管理画面は /admin、予約ページは /book。それ以外の 1 階層のパスを LP の URL 名として探す
+//                       (振り分けは src/lib/site-routes.ts。ホームの LP が無ければ、トップは管理画面へ)
 
-/** 公開 LP のルート(src/app/site/[[...slug]])。管理画面のドメインでは /site/… で同じページを開ける */
+/** 公開 LP を出すルート(src/app/site/[[...slug]])。中で使う場所で、外からは /・/<URL 名> で開く(/site/… は転送する) */
 export const LP_BASE_PATH = "/site";
 /** LP の写真(src/app/site-assets/[id])。独自ドメインでも管理画面のドメインでも、ログインなしで開ける */
 export const LP_ASSET_PATH = "/site-assets";
@@ -32,21 +32,21 @@ export function lpRewritePath(host: string | null | undefined, pathname: string,
   if (!isLpHost(host, lpHosts)) return null;
   if (pathname === "/" || pathname === "") return LP_BASE_PATH;
   if (pathname.startsWith(`${LP_ASSET_PATH}/`)) return pathname; // LP の写真はそのまま出す
-  const m = /^\/([a-z0-9]+(?:-[a-z0-9]+)*)\/?$/.exec(pathname);
-  return m ? `${LP_BASE_PATH}/${m[1]}` : LP_NOT_FOUND_PATH;
+  const slug = slugInPath(pathname);
+  return slug ? `${LP_BASE_PATH}/${slug}` : LP_NOT_FOUND_PATH;
 }
 
-/** 管理画面のドメインで、ログインなしで開ける公開 LP のパスか(LP と、その写真) */
-export function isPublicLpPath(pathname: string): boolean {
-  return pathname === LP_BASE_PATH || pathname.startsWith(`${LP_BASE_PATH}/`) || pathname.startsWith(`${LP_ASSET_PATH}/`);
+/** 1 階層のパス(/spring または /spring/)が URL 名の形なら、その URL 名。違えば null */
+export function slugInPath(pathname: string): string | null {
+  const m = /^\/([a-z0-9]+(?:-[a-z0-9]+)*)\/?$/.exec(pathname);
+  return m ? m[1] : null;
 }
 
 /**
- * 公開ページの URL。独自ドメインがあればそのトップ(「ホーム」の LP)か /<URL 名>、
- * なければ管理画面のドメインの /site(「ホーム」)か /site/<URL 名>。
+ * 公開ページの URL。独自ドメインがあればそのドメイン、なければ管理画面のドメインの、
+ * トップ(「ホーム」の LP)か /<URL 名>。
  */
 export function lpPublicUrl(page: { slug: string; isHome: boolean }, opts: { lpHosts: string[]; origin: string }): string {
-  const base = opts.lpHosts.length ? `https://${opts.lpHosts[0]}` : `${opts.origin.replace(/\/+$/, "")}${LP_BASE_PATH}`;
-  if (page.isHome) return opts.lpHosts.length ? `${base}/` : base;
-  return `${base}/${page.slug}`;
+  const base = opts.lpHosts.length ? `https://${opts.lpHosts[0]}` : opts.origin.replace(/\/+$/, "");
+  return page.isHome ? `${base}/` : `${base}/${page.slug}`;
 }

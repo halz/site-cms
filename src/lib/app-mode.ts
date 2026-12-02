@@ -8,10 +8,10 @@ export type AppMode = "salon" | "cms";
 export const appMode = (): AppMode => (process.env.APP_MODE === "cms" ? "cms" : "salon");
 export const isCmsMode = () => appMode() === "cms";
 
-/** CMS モードで開ける画面(この下の画面も含む) */
-const CMS_PAGES = ["/lp", "/lp-editor", "/lp-preview", "/site", "/site-assets", "/settings/ai", "/settings/instagram", "/settings/google", "/settings/permissions", "/marketing", "/audit", "/login"];
+/** CMS モードで開ける管理画面(この下の画面も含む)。公開 LP(/・/<URL 名>)は proxy が先に出すので、ここには入れない */
+const CMS_PAGES = ["/admin/lp", "/admin/lp-editor", "/admin/lp-preview", "/site-assets", "/admin/settings/ai", "/admin/settings/instagram", "/admin/settings/google", "/admin/settings/permissions", "/admin/marketing", "/admin/audit", "/admin/login"];
 /** CMS モードで開ける画面(その画面だけ。下の画面は含まない) */
-const CMS_EXACT = ["/settings"];
+const CMS_EXACT = ["/admin/settings"];
 /** CMS モードで使える API */
 const CMS_APIS = ["/api/social", "/api/cron", "/api/favicon", "/api/export/audit", "/api/version"];
 
@@ -24,4 +24,4 @@ export function cmsAllows(pathname: string): boolean {
 }
 
 /** CMS モードのトップ(ログインしたときと、開けない画面から移る先) */
-export const CMS_HOME = "/lp";
+export const CMS_HOME = "/admin/lp";

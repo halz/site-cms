@@ -11,7 +11,7 @@ export default function NotFound() {
       <h1 className="mt-3 text-[17px] font-medium">ページが見つかりません</h1>
       <p className="mt-2 text-[13px] leading-relaxed text-soft">URL が間違っているか、ページが削除された可能性があります。</p>
       <div className="mt-5 flex flex-wrap justify-center gap-2">
-        <Link href={cms ? CMS_HOME : "/"} className="btn-primary">
+        <Link href={cms ? CMS_HOME : "/admin"} className="btn-primary">
           管理画面へ
         </Link>
         {!cms && (

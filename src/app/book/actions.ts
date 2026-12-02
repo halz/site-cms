@@ -170,7 +170,7 @@ export async function addMyReservationPhoto(reservationId: number, _: PhotoState
   }
   await audit("booking.photo_add", { actor: `customer:${member.id}`, targetType: "reservation", targetId: reservationId, details: { count: files.length } });
   revalidatePath("/book/mypage");
-  revalidatePath(`/reservations/${reservationId}`);
+  revalidatePath(`/admin/reservations/${reservationId}`);
   return null;
 }
 
@@ -182,7 +182,7 @@ export async function removeMyReservationPhoto(photoId: number) {
   await deleteReservationPhoto(photoId);
   await audit("booking.photo_remove", { actor: `customer:${member.id}`, targetType: "reservation", targetId: photo.reservationId, details: { photoId } });
   revalidatePath("/book/mypage");
-  revalidatePath(`/reservations/${photo.reservationId}`);
+  revalidatePath(`/admin/reservations/${photo.reservationId}`);
 }
 
 export async function cancelMyReservation(id: number) {

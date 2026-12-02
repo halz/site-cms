@@ -92,7 +92,7 @@ export function HistoryPanel({ pageId, doc, onRestore, onClose }: { pageId: numb
                 </div>
                 {v.label && <p className="text-[13px] font-medium">{v.label}</p>}
                 <div className="flex items-center gap-1.5">
-                  <a href={`/lp-preview/${pageId}?v=${v.id}`} target="_blank" rel="noopener" className="btn-ghost">
+                  <a href={`/admin/lp-preview/${pageId}?v=${v.id}`} target="_blank" rel="noopener" className="btn-ghost">
                     見る
                   </a>
                   <button type="button" className="btn-secondary" disabled={pending} onClick={() => restore(v)}>

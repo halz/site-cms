@@ -301,23 +301,23 @@ export function auditTargetHref(action: string, targetType: string, targetId: nu
   if (targetId == null) return null;
   switch (targetType) {
     case "reservation":
-      return `/reservations/${targetId}`;
+      return `/admin/reservations/${targetId}`;
     case "customer":
-      return `/customers/${targetId}`;
+      return `/admin/customers/${targetId}`;
     case "inventory":
-      return action.startsWith("inventory.category") ? "/inventory/categories" : `/inventory/${targetId}`;
+      return action.startsWith("inventory.category") ? "/admin/inventory/categories" : `/admin/inventory/${targetId}`;
     case "purchase":
-      return `/purchases/${targetId}`;
+      return `/admin/purchases/${targetId}`;
     case "stocktake":
-      return `/stocktake/${targetId}`;
+      return `/admin/stocktake/${targetId}`;
     case "supplier":
-      return `/suppliers/${targetId}`;
+      return `/admin/suppliers/${targetId}`;
     case "promotion":
-      return `/promotions/${targetId}`;
+      return `/admin/promotions/${targetId}`;
     case "lp":
-      return action === "lp.delete" ? null : `/lp/${targetId}`;
+      return action === "lp.delete" ? null : `/admin/lp/${targetId}`;
     case "menu":
-      return "/settings/menus";
+      return "/admin/settings/menus";
     default:
       return null;
   }

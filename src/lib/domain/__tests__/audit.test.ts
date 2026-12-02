@@ -68,8 +68,8 @@ describe("auditSummary / auditTargetHref", () => {
     expect(auditSummary(null)).toBe("");
   });
   it("対象へのリンク", () => {
-    expect(auditTargetHref("reservation.update", "reservation", 3)).toBe("/reservations/3");
-    expect(auditTargetHref("inventory.category_add", "inventory", 3)).toBe("/inventory/categories");
+    expect(auditTargetHref("reservation.update", "reservation", 3)).toBe("/admin/reservations/3");
+    expect(auditTargetHref("inventory.category_add", "inventory", 3)).toBe("/admin/inventory/categories");
     expect(auditTargetHref("login.success", "session", null)).toBeNull();
   });
 });
