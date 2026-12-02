@@ -62,6 +62,8 @@ export function Sidebar(
       /** ヘッダーの設定を開いている */
       headerOpen?: boolean;
       adding: number | null;
+      /** このアプリで使えるセクションの種類(追加の画面に出すもの) */
+      allowedTypes: LpSectionType[];
       tab: Tab;
       onTab: (t: Tab) => void;
       publicUrl: string;
@@ -400,14 +402,17 @@ function ContentFields({ doc, section, data, ops, pageId }: { doc: LpDoc; sectio
 
 // ---- セクションを追加 ----
 
-/** 追加パネルの並び: Instagram・Google の情報(定義の addGroup が integration のもの)を先にまとめて出す */
-const INTEGRATION_TYPES = LP_SECTION_TYPES.filter((t) => sectionDef(t).addGroup === "integration");
-const ADD_GROUPS: { title: string; note?: string; types: LpSectionType[] }[] = [
-  { title: "Instagram・Google の情報", note: "Instagram の新しい投稿、Google の口コミ、Google マップの地図が自動で入ります。ボタンの行き先にも選べます。", types: INTEGRATION_TYPES },
-  { title: "そのほかのセクション", types: LP_SECTION_TYPES.filter((t) => !INTEGRATION_TYPES.includes(t)) },
-];
+/** 追加パネルの並び: Instagram・Google の情報(定義の addGroup が integration のもの)を先にまとめて出す。allowed = このアプリで使える種類 */
+function addGroups(allowed: LpSectionType[]): { title: string; note?: string; types: LpSectionType[] }[] {
+  const types = LP_SECTION_TYPES.filter((t) => allowed.includes(t));
+  const integration = types.filter((t) => sectionDef(t).addGroup === "integration");
+  return [
+    { title: "Instagram・Google の情報", note: "Instagram の新しい投稿、Google の口コミ、Google マップの地図が自動で入ります。ボタンの行き先にも選べます。", types: integration },
+    { title: "そのほかのセクション", types: types.filter((t) => !integration.includes(t)) },
+  ];
+}
 
-function AddPanel({ doc, data, device, ops, index }: Common & { index: number }) {
+function AddPanel({ doc, data, device, ops, index, allowedTypes }: Common & { index: number; allowedTypes: LpSectionType[] }) {
   const full = doc.sections.length >= LP_MAX_SECTIONS;
   const where = index >= doc.sections.length ? "ページの最後" : index === 0 ? "ページの最初" : `${index} 番目と ${index + 1} 番目の間`;
   return (
@@ -415,7 +420,7 @@ function AddPanel({ doc, data, device, ops, index }: Common & { index: number })
       <PanelHeader title="セクションを追加" onBack={ops.closeAdd} backLabel="追加をやめる" />
       <div className="space-y-4 p-4">
         <p className="text-[12px] leading-relaxed text-soft">{full ? `セクションは ${LP_MAX_SECTIONS} 個までです。` : `選んだものを${where}に入れます。デザインはあとから変えられます。`}</p>
-        {ADD_GROUPS.map((g) => (
+        {addGroups(allowedTypes).map((g) => (
           <section key={g.title} className="space-y-3" aria-label={g.title}>
             <h3 className="text-[12px] font-medium tracking-wide text-soft">{g.title}</h3>
             {g.note && <p className="-mt-1.5 text-[12px] leading-relaxed text-subtle">{g.note}</p>}

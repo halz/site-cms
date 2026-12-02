@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { lpHost } from "@/lp/host/server";
 import { createLpPage, deleteLpPage, findLpPageBySlug, getLpPage, publishLpPage, setLpHome, unpublishLpPage, updateLpPage } from "@/lp/server/store";
 import { changedFields } from "@/lp/core/history";
-import { normalizeSlug, slugError, starterDoc } from "@/lp/core/doc";
+import { availableSectionTypes, normalizeSlug, slugError, starterDoc } from "@/lp/core/doc";
 import { invalidateLpInAction } from "@/lp/server/cache";
 import { requireLpEdit, requireLpPublish } from "@/lp/server/guards";
 import { rememberAdminOrigin } from "@/lp/server/origin";
@@ -32,7 +32,7 @@ export async function createLp(_: LpFormState, fd: FormData): Promise<LpFormStat
   const error = titleError(title) ?? slugError(slug);
   if (error) return { error };
   if (await findLpPageBySlug(slug)) return { error: `URL 名「${slug}」はすでに使われています` };
-  const id = await createLpPage({ title, slug, draft: starterDoc() });
+  const id = await createLpPage({ title, slug, draft: starterDoc(undefined, availableSectionTypes(lpHost.features().sources)) });
   await lpHost.audit.record("lp.create", { pageId: id, details: { title, slug } });
   refresh();
   redirect(`/lp-editor/${id}`);

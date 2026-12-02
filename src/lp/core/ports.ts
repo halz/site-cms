@@ -47,6 +47,8 @@ export interface LpHost {
   };
   ai: {
     status(): Promise<LpAiStatus>;
+    /** AI への前提(どんなお店の LP か。例: 「日本の美容室」)。指示文の最初に入れる */
+    persona(): Promise<string>;
     /** スキーマどおりの答えを返す。失敗したら、利用者に見せられる文面の Error を投げる */
     generate<T>(input: { system: string; prompt: string; schema: ZodType<T>; schemaName: string }): Promise<T>;
   };
@@ -60,12 +62,20 @@ export interface LpHost {
   };
   /** 載っているアプリについての決まった値 */
   site: LpSite;
+  /** このアプリで使える LP の機能(使うたびに読む) */
+  features(): LpFeatures;
 }
+
+/** このアプリで使える LP の機能 */
+export type LpFeatures = {
+  /** LP 機能のオン・オフを持たない(いつもオン)。LP がアプリの中心のとき(CMS モード) */
+  alwaysOn: boolean;
+  /** このアプリが用意できるお店のデータ。使うデータがそろわない種類のセクションは、追加の画面に出さない */
+  sources: readonly LpSourceName[];
+};
 
 /** 載っているアプリについての決まった値(関数ではないので、編集画面のブラウザ側からもそのまま読める。実装は src/lp/host/site.ts) */
 export type LpSite = {
-  /** どんなお店の LP か。AI への指示文に入れる(例: 「日本の美容室」) */
-  aiPersona: string;
   /** お店のデータを直す場所(管理画面のページ)。編集画面の案内のリンクに使う */
   adminLinks: Record<LpAdminLink, { href: string; label: string }>;
 };

@@ -1,5 +1,6 @@
 import "server-only";
 import { after } from "next/server";
+import { isCmsMode } from "@/lib/app-mode";
 import { getActiveMenus } from "@/lib/data/menus";
 import { getPromotions, toRule } from "@/lib/data/promotions";
 import { listStaff } from "@/lib/data/staff";
@@ -11,15 +12,27 @@ import { syncInstagram } from "@/lib/social/instagram";
 import { loadSocialLpData } from "@/lib/social/lp-data";
 import { getInstagramImage } from "@/lib/social/store";
 import type { LpHost } from "@/lp/core/ports";
+import type { LpSourceName } from "@/lp/core/sources";
 import { getLpSettings } from "@/lp/server/settings";
 import { mapMenu, mapPromotion, mapShop, mapStaff } from "./data-map";
+import { lpFeatures } from "./features";
 
 // お店のデータの差し込み口(サロンの管理画面の「設定」から LP に自動で反映する内容)
 
 export const data: LpHost["data"] = {
   /** 店舗情報・メニュー・スタッフ・Web 予約・プロモーション・Instagram / Google 連携 */
   async load({ live }) {
-    const [shop, booking, menus, staff, lp, promos] = await Promise.all([getSettings(), getBookingSettings(), getActiveMenus(), listStaff(), getLpSettings(), getPromotions()]);
+    // このアプリに無いデータ(CMS モードのメニュー・スタッフ・プロモーション)は読まず、空にする。サロンの Web 予約も CMS モードには無い
+    const has = (n: LpSourceName) => lpFeatures().sources.includes(n);
+    const webBooking = !isCmsMode();
+    const [shop, booking, menus, staff, lp, promos] = await Promise.all([
+      getSettings(),
+      webBooking ? getBookingSettings() : null,
+      has("menus") ? getActiveMenus() : [],
+      has("staff") ? listStaff() : [],
+      getLpSettings(),
+      has("promotions") ? getPromotions() : [],
+    ]);
     const today = jstDate();
     const social = await loadSocialLpData({ name: shop.shopName, address: shop.shopAddress });
     return {
@@ -28,7 +41,7 @@ export const data: LpHost["data"] = {
       staff: staff.map((s) => mapStaff(s, social.staffInstagram[String(s.id)] ?? null)),
       // 独自ドメインの LP からは管理画面のドメインの予約ページへ移る(LINE ログインの戻り先がそのドメインのため)。
       // ?from=lp で「LP から来た予約」として数える(口コミ・集客の画面)
-      booking: { enabled: booking.enabled, url: withBookingSource(`${lp.adminOrigin ?? ""}/book`, "lp") },
+      booking: booking ? { enabled: booking.enabled, url: withBookingSource(`${lp.adminOrigin ?? ""}/book`, "lp") } : { enabled: false, url: "" },
       map: { ...social.map, live },
       instagram: social.instagram,
       googleReviews: social.googleReviews,

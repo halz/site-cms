@@ -18,7 +18,22 @@ const AUTOSAVE_MS = 800;
 
 type Phase = "idle" | "saving" | "error" | "conflict";
 
-export function LpEditor({ page, data, canPublish, publicUrl, ai }: { page: EditorPage; data: LpData; canPublish: boolean; publicUrl: string; ai: AiInfo | null }) {
+export function LpEditor({
+  page,
+  data,
+  canPublish,
+  publicUrl,
+  ai,
+  allowedTypes,
+}: {
+  page: EditorPage;
+  data: LpData;
+  canPublish: boolean;
+  publicUrl: string;
+  ai: AiInfo | null;
+  /** このアプリで使えるセクションの種類(追加の画面に出すもの) */
+  allowedTypes: LpSectionType[];
+}) {
   const router = useRouter();
   const [hist, setHist] = useState(() => initHistory(page.draft));
   const doc = hist.present;
@@ -313,6 +328,7 @@ export function LpEditor({ page, data, canPublish, publicUrl, ai }: { page: Edit
             selected={selected}
             headerOpen={selectedId === HEADER_ID}
             adding={adding}
+            allowedTypes={allowedTypes}
             tab={tab}
             onTab={setTab}
             publicUrl={publicUrl}

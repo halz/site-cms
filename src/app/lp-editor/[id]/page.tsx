@@ -3,6 +3,7 @@ import { notFound, redirect } from "next/navigation";
 import { connection } from "next/server";
 import { lpHost } from "@/lp/host/server";
 import { getLpPage } from "@/lp/server/store";
+import { availableSectionTypes } from "@/lp/core/doc";
 import { lpPublicUrl } from "@/lp/core/routing";
 import { requireLpView } from "@/lp/server/guards";
 import { lpUrlOptions } from "@/lp/server/origin";
@@ -28,6 +29,8 @@ export default async function LpEditorPage({ params }: PageProps<"/lp-editor/[id
       // LP の AI 編集: 設定 → AI 連携 でオンにしていて、接続先の設定が済んでいるときだけ
       ai={ai.ready ? { remaining: ai.remaining, provider: ai.providerLabel, model: ai.model } : null}
       publicUrl={lpPublicUrl(page, urlOpts)}
+      // このアプリで使えるセクションの種類(CMS モードでは、メニュー・スタッフ・キャンペーンを出さない)
+      allowedTypes={availableSectionTypes(lpHost.features().sources)}
     />
   );
 }

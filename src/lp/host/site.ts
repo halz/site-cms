@@ -2,7 +2,6 @@
 import type { LpSite } from "@/lp/core/ports";
 
 export const lpSite: LpSite = {
-  aiPersona: "日本の美容室",
   adminLinks: {
     shop: { href: "/settings", label: "設定 → 店舗・営業時間" },
     menus: { href: "/settings/menus", label: "設定 → メニュー・料金" },

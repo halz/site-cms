@@ -32,7 +32,7 @@ export async function aiSuggest(pageId: number, input: { section: LpSection; par
     if (!page) return { error: "この LP は削除されています" };
 
     const answer = await lpHost.ai.generate({
-      system: lpAiSystem(lpHost.site.aiPersona),
+      system: lpAiSystem(await lpHost.ai.persona()),
       prompt: lpAiPrompt({ section, part, instruction, data, pageTitle: page.title }),
       schema: proposalSchema(section.type),
       schemaName: "lp_section_proposals",

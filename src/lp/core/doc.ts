@@ -279,9 +279,17 @@ export function headerHoursText(shop: LpData["shop"]): string {
 /** セクションの ID(LP の中で重ならなければよい) */
 export const newSectionId = () => crypto.randomUUID().replace(/-/g, "").slice(0, 10);
 
-/** 新しく作った LP の最初の内容 */
-export function starterDoc(ids: () => string = newSectionId): LpDoc {
-  const sections = LP_STARTER_SECTIONS.map((t) => newSection(t, ids()) as LpSection);
+/**
+ * このアプリで使えるセクションの種類: 使うお店のデータ(定義の needs)が、すべて用意できる種類だけ。
+ * sources = このアプリが用意できるお店のデータ(差し込み口の features().sources)
+ */
+export function availableSectionTypes(sources: readonly LpSourceName[]): LpSectionType[] {
+  return LP_SECTION_TYPES.filter((t) => sectionDef(t).needs.every((n) => sources.includes(n)));
+}
+
+/** 新しく作った LP の最初の内容。allowed = このアプリで使える種類(省略 = すべて) */
+export function starterDoc(ids: () => string = newSectionId, allowed: readonly LpSectionType[] = LP_SECTION_TYPES): LpDoc {
+  const sections = LP_STARTER_SECTIONS.filter((t) => allowed.includes(t)).map((t) => newSection(t, ids()) as LpSection);
   return {
     v: 1,
     meta: { title: "", description: "" },

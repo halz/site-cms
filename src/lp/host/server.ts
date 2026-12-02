@@ -15,6 +15,7 @@ import { getPermissionSettings } from "@/lib/settings";
 import type { LpHost } from "@/lp/core/ports";
 import { getLpSettings } from "@/lp/server/settings";
 import { data } from "./data";
+import { lpFeatures } from "./features";
 import { lpSite } from "./site";
 
 // 差し込み口の実装(サロンの管理画面に組み込むときのもの)。
@@ -55,9 +56,13 @@ export const lpHost: LpHost = {
       return { ready: s.lpAi.enabled && (await isAiFeatureReady("lp", s)), remaining: lpAiRemaining(s, used), provider, providerLabel: AI_PROVIDER_LABELS[provider], model };
     },
     generate: (input) => generateJson({ feature: "lp", ...input }),
+    // サロンの管理画面は美容室。CMS モードは業種を問わない
+    persona: async () => (lpFeatures().alwaysOn ? "日本のお店" : "日本の美容室"),
   },
 
   data,
 
   site: lpSite,
+
+  features: lpFeatures,
 };

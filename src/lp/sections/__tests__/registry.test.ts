@@ -1,6 +1,6 @@
 // セクションの登録の決まり(種類を足したときに、足し忘れ・書き間違いに気づくためのテスト)
 import { describe, expect, it } from "vitest";
-import { type LpSection, type LpSectionType, neededSources, newSection, normalizeLpDoc } from "@/lp/core/doc";
+import { availableSectionTypes, LP_SECTION_TYPES, type LpSection, type LpSectionType, neededSources, newSection, normalizeLpDoc, starterDoc } from "@/lp/core/doc";
 import type { SectionDef } from "@/lp/core/section-def";
 import { EMPTY_DATA, FULL_DATA } from "@/lp/core/__tests__/fixtures";
 import type { LpSourceName, LpSources } from "@/lp/core/sources";
@@ -112,5 +112,34 @@ describe("ページが使っているお店のデータ(neededSources)", () => {
 
   it("非表示のセクションのデータは入れない", () => {
     expect(neededSources({ sections: [sec("instagram", true), sec("menu")] })).toEqual(["shop", "booking", "menus"]);
+  });
+});
+
+describe("このアプリで使えるセクション(availableSectionTypes)", () => {
+  const ALL: LpSourceName[] = ["shop", "booking", "map", "instagram", "googleReviews", "menus", "staff", "promotions"];
+  const CMS: LpSourceName[] = ["shop", "booking", "map", "instagram", "googleReviews"];
+
+  it("お店のデータがすべてそろうアプリ(サロンの管理画面)では、すべての種類を並び順のまま使える", () => {
+    expect(availableSectionTypes(ALL)).toEqual(LP_SECTION_TYPES);
+  });
+
+  it("メニュー・スタッフ・プロモーションの無いアプリ(CMS モード)では、それを使う種類を外す", () => {
+    const types = availableSectionTypes(CMS);
+    expect(types).not.toContain("menu");
+    expect(types).not.toContain("staff");
+    expect(types).not.toContain("campaign");
+    expect(types).toEqual(LP_SECTION_TYPES.filter((t) => !["menu", "staff", "campaign"].includes(t)));
+  });
+
+  it("新しいページの最初の内容も、使える種類だけにする(既定はこれまでどおり)", () => {
+    const ids = () => {
+      let n = 0;
+      return () => `s${++n}`;
+    };
+    expect(starterDoc(ids()).sections.map((s) => s.type)).toEqual(["hero", "concept", "menu", "access", "cta"]);
+    const cms = starterDoc(ids(), availableSectionTypes(CMS));
+    expect(cms.sections.map((s) => s.type)).toEqual(["hero", "concept", "access", "cta"]);
+    // ヘッダーのリンクも、置いたセクションの中から
+    expect(cms.header.links.map((l) => cms.sections.find((s) => s.id === l.sectionId)?.type)).toEqual(["access"]);
   });
 });
