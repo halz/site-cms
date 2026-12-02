@@ -1,9 +1,9 @@
 "use server";
 
-import { revalidatePath, updateTag } from "next/cache";
+import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { audit } from "@/lib/data/audit";
-import { LP_CACHE_TAG } from "@/lp/server/store";
+import { invalidateLpInAction } from "@/lp/public";
 import { listStaff } from "@/lib/data/staff";
 import { isPlaceId, normalizeInstagramHandle, SOCIAL_APP_FIELDS, SOCIAL_APP_KEYS, socialAppError } from "@/lib/domain/social";
 import { requireGod } from "@/lib/auth";
@@ -22,7 +22,7 @@ const message = (e: unknown, fallback: string) => (e instanceof SocialApiError |
 function done(ok: string, lp = false): SocialFormState {
   revalidatePath("/settings/instagram");
   revalidatePath("/settings/google");
-  if (lp) updateTag(LP_CACHE_TAG); // 公開 LP に出る内容(地図・Instagram)が変わる
+  if (lp) invalidateLpInAction(); // 公開 LP に出る内容(地図・Instagram)が変わる
   return { ok };
 }
 

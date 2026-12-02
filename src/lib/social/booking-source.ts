@@ -1,6 +1,6 @@
 import "server-only";
 import { cookies } from "next/headers";
-import { getLpSettings } from "@/lp/server/settings";
+import { getLpSettings } from "@/lp/public";
 import { BOOKING_SOURCE_COOKIE, BOOKING_SOURCES, parseBookingSource } from "@/lib/domain/social";
 import { recordReservationSource } from "./store";
 

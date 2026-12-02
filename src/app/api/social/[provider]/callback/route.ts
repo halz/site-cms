@@ -1,7 +1,6 @@
 import { NextResponse } from "next/server";
-import { revalidateTag } from "next/cache";
 import { audit } from "@/lib/data/audit";
-import { LP_CACHE_TAG } from "@/lp/server/store";
+import { invalidateLpInRoute } from "@/lp/public";
 import { socialAccess } from "@/lib/social/access";
 import { connectGoogle, syncGoogleReviews } from "@/lib/social/google";
 import { SocialApiError } from "@/lib/social/http";
@@ -32,7 +31,7 @@ export async function GET(request: Request, ctx: RouteContext<"/api/social/[prov
       await audit("social.connect", { targetType: "system", details: { provider, locations } });
       if (locations === 1) await syncGoogleReviews({ force: true });
     }
-    revalidateTag(LP_CACHE_TAG, "max");
+    invalidateLpInRoute();
     return back({ connected: "1" });
   } catch (e) {
     const message = e instanceof SocialApiError ? e.message : "接続に失敗しました。もう一度お試しください";

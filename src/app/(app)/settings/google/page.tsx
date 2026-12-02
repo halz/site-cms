@@ -6,8 +6,7 @@ import { CopyButton } from "@/components/copy-button";
 import { PageHeader } from "@/components/page-header";
 import { Tag } from "@/components/ui";
 import { isGodMode } from "@/lib/auth";
-import { listLpPages } from "@/lp/server/store";
-import { REVIEW_POOL } from "@/lp/core/doc";
+import { lpPagesUsingSection, REVIEW_POOL } from "@/lp/public";
 import { directionsUrl, mapsEmbedUrl } from "@/lib/domain/social";
 import { socialAccess } from "@/lib/social/access";
 import { googleApp, socialApps } from "@/lib/social/config";
@@ -39,7 +38,7 @@ export default async function GoogleSettingsPage({ searchParams }: PageProps<"/s
     socialApps(),
     isGodMode(),
     socialRedirectUri("google"),
-    listLpPages(),
+    lpPagesUsingSection("reviews"),
   ]);
   const ro = !access.manage;
   const app = await googleApp(apps);
@@ -50,9 +49,8 @@ export default async function GoogleSettingsPage({ searchParams }: PageProps<"/s
   const embed = mapsEmbedUrl(apps.mapsEmbedKey.value, place);
   const directions = directionsUrl(place);
   // 「Google の口コミ」セクションを置いている LP(公開中 / 下書きだけ)
-  const hasReviews = (doc: { sections: { type: string; hidden: boolean }[] } | null) => Boolean(doc?.sections.some((x) => x.type === "reviews" && !x.hidden));
-  const shownOn = pages.filter((p) => hasReviews(p.published));
-  const draftOnly = pages.filter((p) => !hasReviews(p.published) && hasReviews(p.draft));
+  const shownOn = pages.filter((p) => p.state === "published");
+  const draftOnly = pages.filter((p) => p.state === "draft");
 
   return (
     <div className="mx-auto max-w-3xl space-y-6">

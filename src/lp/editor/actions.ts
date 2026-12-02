@@ -1,6 +1,5 @@
 "use server";
 
-import { updateTag } from "next/cache";
 import { auditActor } from "@/lib/auth";
 import { audit } from "@/lib/data/audit";
 import {
@@ -12,7 +11,6 @@ import {
   insertLpVersion,
   latestLpVersionAt,
   listLpVersions,
-  LP_CACHE_TAG,
   type LpVersionSummary,
   pruneAutoVersions,
   publishLpPage,
@@ -20,6 +18,7 @@ import {
 } from "@/lp/server/store";
 import { type LpDoc, lpImageProblem, normalizeLpDoc, sniffImageType } from "@/lp/core/doc";
 import { checkpointLabel, shouldAutoCheckpoint } from "@/lp/core/history";
+import { invalidateLpInAction } from "@/lp/server/cache";
 import { requireLpEdit } from "@/lp/server/guards";
 import { rememberAdminOrigin } from "@/lp/server/origin";
 
@@ -69,7 +68,7 @@ export async function publishDraft(id: number, doc: LpDoc, base: string): Promis
     await rememberAdminOrigin();
     const at = await publishLpPage(id, draft, await auditActor());
     await audit("lp.publish", { targetType: "lp", targetId: id, details: { title: page.title, slug: page.slug, sections: draft.sections.length, first: page.published == null } });
-    updateTag(LP_CACHE_TAG);
+    invalidateLpInAction();
     return { ok: true, updatedAt: at };
   } catch (e) {
     return fail(e);

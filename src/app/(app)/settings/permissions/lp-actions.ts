@@ -1,16 +1,13 @@
 "use server";
 
-import { revalidatePath, updateTag } from "next/cache";
+import { revalidatePath } from "next/cache";
 import { requireGod } from "@/lib/auth";
 import { audit } from "@/lib/data/audit";
-import { LP_CACHE_TAG } from "@/lp/server/store";
-import { offRedirectUrlError } from "@/lp/core/doc";
-import { currentAdminOrigin } from "@/lp/server/origin";
-import { getLpSettings, lpHosts, saveLpSettings } from "@/lp/server/settings";
+import { currentAdminOrigin, getLpSettings, invalidateLpInAction, lpHosts, offRedirectUrlError, saveLpSettings } from "@/lp/public";
 import type { PermissionsState } from "./actions";
 
 function refresh() {
-  updateTag(LP_CACHE_TAG); // 公開ページ(キャッシュ)にすぐ反映する
+  invalidateLpInAction(); // 公開ページ(キャッシュ)にすぐ反映する
   revalidatePath("/", "layout");
 }
 

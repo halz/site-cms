@@ -1,6 +1,6 @@
 import { relations, sql } from "drizzle-orm";
 import { blob, integer, real, sqliteTable, text, uniqueIndex, index } from "drizzle-orm/sqlite-core";
-import type { LpDoc } from "@/lp/core/doc";
+import type { LpDoc } from "@/lp/public-edge";
 
 // 日時の扱い:
 // - 予約は「日付(YYYY-MM-DD, JST)」+「開始/終了(0時からの分)」で持つ。タイムライン表示と重複判定が単純になる

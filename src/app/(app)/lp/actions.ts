@@ -1,12 +1,13 @@
 "use server";
 
-import { revalidatePath, updateTag } from "next/cache";
+import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { auditActor } from "@/lib/auth";
 import { audit } from "@/lib/data/audit";
-import { createLpPage, deleteLpPage, findLpPageBySlug, getLpPage, LP_CACHE_TAG, publishLpPage, setLpHome, unpublishLpPage, updateLpPage } from "@/lp/server/store";
+import { createLpPage, deleteLpPage, findLpPageBySlug, getLpPage, publishLpPage, setLpHome, unpublishLpPage, updateLpPage } from "@/lp/server/store";
 import { diffFields } from "@/lib/domain/audit";
 import { normalizeSlug, slugError, starterDoc } from "@/lp/core/doc";
+import { invalidateLpInAction } from "@/lp/server/cache";
 import { requireLpEdit, requireLpPublish } from "@/lp/server/guards";
 import { rememberAdminOrigin } from "@/lp/server/origin";
 
@@ -14,7 +15,7 @@ export type LpFormState = { error?: string; ok?: string } | null;
 
 /** 管理画面と、お客様に見える公開ページ(キャッシュ)の両方を更新する */
 function refresh() {
-  updateTag(LP_CACHE_TAG);
+  invalidateLpInAction();
   revalidatePath("/", "layout");
 }
 

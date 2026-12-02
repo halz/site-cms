@@ -1,5 +1,5 @@
 import "server-only";
-import { getLpSettings } from "@/lp/server/settings";
+import { getLpSettings } from "@/lp/public";
 import { audit } from "@/lib/data/audit";
 import { applyGoogleHours } from "./google-sync";
 import { syncGoogleReviews } from "./google";

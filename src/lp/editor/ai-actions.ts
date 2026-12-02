@@ -3,7 +3,8 @@
 import { AiError, generateJson } from "@/lib/ai/client";
 import { getAiSettings, isAiFeatureReady } from "@/lib/ai/settings";
 import { audit } from "@/lib/data/audit";
-import { countLpAiThisMonth, getLpPage, loadLpData } from "@/lp/server/store";
+import { countLpAiThisMonth } from "@/lib/data/ai-usage";
+import { getLpPage, loadLpData } from "@/lp/server/store";
 import { lpAiRemaining } from "@/lib/domain/ai";
 import { type LpSection, normalizeLpDoc } from "@/lp/core/doc";
 import { applyProposal, LP_AI_INSTRUCTION_MAX, LP_AI_SYSTEM, lpAiPrompt, proposalSchema, textParts } from "@/lp/core/ai";

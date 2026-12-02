@@ -17,7 +17,7 @@ import { listPendingLineDrafts } from "@/lib/data/line-messages";
 import { countAwaitingCheckout, getUpcomingReservations } from "@/lib/data/reservations";
 import { addDays, formatDateJa, jstDate } from "@/lib/domain/time";
 import { getBookingSettings, getCheckinSettings, getSettings } from "@/lib/settings";
-import { lpAccess } from "@/lp/server/guards";
+import { lpAccess } from "@/lp/public";
 import { currentVersion } from "@/lib/version";
 
 export default async function AppLayout({ children }: LayoutProps<"/">) {

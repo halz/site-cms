@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { isPublicLpPath, lpRewritePath, parseLpHosts } from "@/lp/core/routing";
+import { isPublicLpPath, lpRewritePath, parseLpHosts } from "@/lp/public-edge";
 import { BOOKING_SOURCE_COOKIE, BOOKING_SOURCE_DAYS, parseBookingSource } from "@/lib/domain/social";
 import { SESSION_COOKIE, verifySessionToken } from "@/lib/session";
 

@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { PageHeader } from "@/components/page-header";
 import { isGodMode } from "@/lib/auth";
-import { getLpSettings, lpHosts } from "@/lp/server/settings";
+import { getLpSettings, lpHosts } from "@/lp/public";
 import { getPermissionSettings, getSmsSettings } from "@/lib/settings";
 import { LpFeature } from "./lp-feature";
 import { FeatureToggles, PermissionsForm } from "./permissions-form";
