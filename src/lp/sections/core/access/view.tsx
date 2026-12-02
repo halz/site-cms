@@ -1,0 +1,104 @@
+// アクセス・営業時間(店舗情報から自動で反映)
+import type { ReactNode } from "react";
+import { type LpData } from "@/lp/core/doc";
+import { minToHm } from "@/lp/host/format";
+import { h2, MapFrame, sectionPad, type SectionProps, wrap } from "@/lp/ui/section-kit";
+
+const WEEKDAYS = ["日", "月", "火", "水", "木", "金", "土"];
+
+function shopRows(data: LpData, showHours: boolean): { label: string; value: ReactNode }[] {
+  const { shop } = data;
+  const tel = shop.phone.replace(/[^\d+]/g, "");
+  const closed = [...shop.closedWeekdays].sort((a, b) => a - b).map((d) => WEEKDAYS[d]).filter(Boolean);
+  return [
+    ...(shop.address.trim() ? [{ label: "住所", value: <span className="whitespace-pre-line">{shop.address}</span> }] : []),
+    ...(tel ? [{ label: "電話", value: <a href={`tel:${tel}`} className="underline decoration-(--lp-line) underline-offset-4 tabular-nums">{shop.phone}</a> }] : []),
+    ...(showHours ? [{ label: "営業時間", value: <span className="tabular-nums">{minToHm(shop.openMin)}〜{minToHm(shop.closeMin)}</span> }] : []),
+    ...(showHours && closed.length ? [{ label: "定休日", value: `${closed.join("・")}曜日` }] : []),
+  ];
+}
+
+function Directions({ data }: { data: LpData }) {
+  if (!data.map.directionsUrl) return null;
+  return (
+    <a
+      href={data.map.directionsUrl}
+      target="_blank"
+      rel="noopener noreferrer"
+      className="inline-flex items-center gap-1.5 self-start text-[14px] font-semibold text-(--lp-accent) underline decoration-(--lp-line) underline-offset-4"
+    >
+      Google マップで経路を見る
+      <span aria-hidden>→</span>
+    </a>
+  );
+}
+
+export function Access({ section: s, data, text }: SectionProps<"access">) {
+  const p = s.props;
+  const rows = shopRows(data, p.showHours);
+  const showMap = p.showMap && Boolean(data.map.embedUrl || data.map.directionsUrl);
+  const list = (
+    <dl className="w-full">
+      {rows.map((r) => (
+        <div key={r.label} className="grid grid-cols-[5.5em_1fr] gap-4 border-b border-(--lp-line) py-4 text-[15px] first:border-t">
+          <dt className="text-(--lp-muted)">{r.label}</dt>
+          <dd>{r.value}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+  const heading = text({ sectionId: s.id, path: "heading", value: p.heading, as: "h2", className: h2 });
+  const note = text({ sectionId: s.id, path: "note", value: p.note, as: "p", className: "text-[13px] leading-relaxed text-(--lp-muted)" });
+  if (s.variant === "card") {
+    return (
+      <section className={sectionPad}>
+        <div className={wrap}>
+          <div className="mx-auto flex max-w-2xl flex-col items-center gap-7 rounded-3xl bg-(--lp-surface) px-6 py-10 text-center @3xl:px-12 @3xl:py-14">
+            {heading}
+            <p className="text-[17px] leading-none font-semibold tracking-[0.08em]">{data.shop.name}</p>
+            <div className="w-full text-left">{list}</div>
+            {showMap && <MapFrame data={data} className="aspect-[4/3] w-full overflow-hidden rounded-2xl @3xl:aspect-[16/9]" />}
+            {showMap && <Directions data={data} />}
+            {note}
+          </div>
+        </div>
+      </section>
+    );
+  }
+  if (s.variant === "map") {
+    // 地図を横いっぱいに大きく出し、その下に店の情報
+    return (
+      <section className={sectionPad}>
+        <div className={`${wrap} flex flex-col gap-8`}>
+          <div className="flex flex-col items-center gap-3 text-center">
+            {heading}
+            <p className="text-[15px] text-(--lp-muted)">{data.shop.name}</p>
+          </div>
+          {showMap && <MapFrame data={data} className="aspect-[4/3] w-full overflow-hidden rounded-2xl @3xl:aspect-[21/9]" />}
+          <div className="mx-auto flex w-full max-w-3xl flex-col gap-5">
+            {list}
+            {showMap && <Directions data={data} />}
+            {note}
+          </div>
+        </div>
+      </section>
+    );
+  }
+  return (
+    <section className={sectionPad}>
+      <div className={`${wrap} grid gap-8 @3xl:grid-cols-[2fr_3fr] @3xl:gap-14`}>
+        <div className="flex flex-col gap-3">
+          {heading}
+          <p className="text-[15px] text-(--lp-muted)">{data.shop.name}</p>
+        </div>
+        <div className="flex flex-col gap-5">
+          {list}
+          {showMap && <MapFrame data={data} className="aspect-[4/3] w-full overflow-hidden rounded-2xl" />}
+          {showMap && <Directions data={data} />}
+          {note}
+        </div>
+      </div>
+    </section>
+  );
+}
+

@@ -5,7 +5,8 @@ import { ChevronDown, ChevronUp, CopyIcon, EyeIcon, EyeOffIcon, PlusIcon, TrashI
 import { EditableText } from "@/lp/editor/editable-text";
 import { LpHeader } from "@/lp/ui/lp-header";
 import { LpRoot } from "@/lp/ui/lp-view";
-import { LpFooter, LpSectionView, type LpTextRender } from "@/lp/ui/sections";
+import { LpSectionView } from "@/lp/sections/views";
+import { LpFooter, type LpTextRender } from "@/lp/ui/section-kit";
 import { headerLinks, headerView, LP_MAX_SECTIONS, LP_SECTIONS, type LpData, type LpDoc, type LpSection, lpSectionAnchor, parallaxBackdrop } from "@/lp/core/doc";
 import { setSectionProp } from "@/lp/core/edit";
 import { type EditorOps, HEADER_ID } from "./sidebar";

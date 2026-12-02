@@ -3,7 +3,8 @@
 import { useEffect, useRef, useState } from "react";
 import { CheckIcon } from "@/lp/host/ui";
 import { LpRoot } from "@/lp/ui/lp-view";
-import { LpSectionView, plainText } from "@/lp/ui/sections";
+import { LpSectionView } from "@/lp/sections/views";
+import { plainText } from "@/lp/ui/section-kit";
 import type { LpData, LpSection, LpTheme } from "@/lp/core/doc";
 
 export type Device = "pc" | "sp";

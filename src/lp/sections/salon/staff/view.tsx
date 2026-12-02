@@ -1,0 +1,53 @@
+// スタッフ紹介(名前・役職は「設定 → スタッフ」から)
+import { staffForLp } from "@/lp/core/doc";
+import { instagramProfileUrl } from "@/lp/host/format";
+import { cardWidth, centeredCards, EmptyHint, h2, Initial, Photo, sectionPad, type SectionProps, wrap } from "@/lp/ui/section-kit";
+
+export function Staff({ section: s, data, text, editing }: SectionProps<"staff">) {
+  const p = s.props;
+  const people = staffForLp(p, data.staff);
+  if (!people.length && !editing) return null;
+  const cards = s.variant === "cards";
+  return (
+    <section className={sectionPad}>
+      <div className={`${wrap} flex flex-col gap-10`}>
+        <div className="flex flex-col items-center gap-4 text-center">
+          {text({ sectionId: s.id, path: "heading", value: p.heading, as: "h2", className: h2 })}
+          {text({ sectionId: s.id, path: "lead", value: p.lead, as: "p", className: "max-w-2xl text-[15px] text-(--lp-muted)" })}
+        </div>
+        {!people.length && <EmptyHint>スタッフは「設定 → スタッフ」で登録すると表示されます</EmptyHint>}
+        <ul className={cards ? centeredCards : "flex flex-wrap justify-center gap-x-6 gap-y-10"}>
+          {people.map((m) => (
+            <li
+              key={m.id}
+              className={cards ? `flex flex-col overflow-hidden rounded-2xl bg-(--lp-surface) ${cardWidth}` : "flex w-[calc(50%-12px)] flex-col items-center gap-3 text-center @3xl:w-[calc(33.333%-16px)] @5xl:w-[calc(25%-18px)]"}
+            >
+              {cards ? (
+                <div className="aspect-[4/5]">{m.photo ? <Photo src={m.photo} /> : <Initial name={m.name} className="size-full text-[48px]" />}</div>
+              ) : (
+                <div className="size-28 overflow-hidden rounded-full @3xl:size-36">{m.photo ? <Photo src={m.photo} /> : <Initial name={m.name} className="size-full" />}</div>
+              )}
+              <div className={cards ? "flex flex-col gap-1.5 p-5" : "flex flex-col gap-1"}>
+                <p className="text-[17px] leading-snug font-semibold">{m.name}</p>
+                {m.role && <p className="text-[12px] tracking-[0.12em] text-(--lp-muted)">{m.role}</p>}
+                {m.instagram && (
+                  <a
+                    href={instagramProfileUrl(m.instagram)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-[12px] text-(--lp-accent) underline decoration-(--lp-line) underline-offset-4"
+                    aria-label={`${m.name}の Instagram（@${m.instagram}）`}
+                  >
+                    @{m.instagram}
+                  </a>
+                )}
+                {m.bio && <p className={`mt-1 text-[13px] leading-[1.8] whitespace-pre-line text-(--lp-muted) ${cards ? "" : "max-w-[18em]"}`}>{m.bio}</p>}
+              </div>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </section>
+  );
+}
+

@@ -5,7 +5,8 @@ import { headerLinks, headerView, LP_FONTS, LP_PALETTES, type LpData, type LpDoc
 import { parallaxVars } from "@/lp/core/parallax";
 import { LpHeader } from "./lp-header";
 import { LpMotion } from "./lp-motion";
-import { LpFooter, LpSectionView, plainText, type LpTextRender } from "./sections";
+import { LpSectionView } from "@/lp/sections/views";
+import { LpFooter, plainText, type LpTextRender } from "./section-kit";
 
 /** 配色・書体を CSS 変数にする(セクションはこの変数で色を付ける) */
 export function lpThemeStyle(theme: LpTheme): CSSProperties {

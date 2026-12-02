@@ -13,7 +13,8 @@ import { describe, expect, it } from "vitest";
 import { type LpData, LP_SECTIONS, type LpSection, newSection } from "@/lp/core/doc";
 import { ALL_CASES, allTypesDoc, EMPTY_DATA, FULL_DATA, richSection } from "@/lp/core/__tests__/fixtures";
 import { LpView } from "../lp-view";
-import { LpFooter, LpSectionView, plainText } from "../sections";
+import { LpSectionView } from "@/lp/sections/views";
+import { LpFooter, plainText } from "../section-kit";
 
 const DUMP = process.env.LP_RENDER_DUMP;
 
