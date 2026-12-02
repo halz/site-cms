@@ -1,9 +1,9 @@
 // メニュー・料金(「設定 → メニュー・料金」から自動で反映)
-import { type LpData } from "@/lp/core/doc";
+import type { LpSources } from "@/lp/core/doc";
 import { MENU_CATEGORIES, MENU_CATEGORY_LABELS, yen } from "@/lp/host/format";
 import { h2, sectionPad, type SectionProps, wrap } from "@/lp/ui/section-kit";
 
-function groupMenus(menus: LpData["menus"], hidden: number[]) {
+function groupMenus(menus: LpSources["menus"], hidden: number[]) {
   const shown = menus.filter((m) => !hidden.includes(m.id));
   const known = MENU_CATEGORIES as readonly string[];
   const order = [...known, ...new Set(shown.map((m) => m.category).filter((c) => !known.includes(c)))];

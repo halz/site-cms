@@ -5,7 +5,7 @@
 import { LP_SECTION_ORDER, LP_STARTER_SECTIONS, SECTION_DEFS } from "@/lp/sections/defs";
 import { bool, image, type LpButton, type LpVariant, normalizeButton, obj, safeUrl, str } from "./kit";
 import type { SectionDef } from "./section-def";
-import type { LpData, LpLinkData, LpSourceName } from "./sources";
+import type { LpData, LpLinkData, LpSourceName, LpSources } from "./sources";
 
 // ---- 配色・書体 ----
 
@@ -112,6 +112,10 @@ type Defs = typeof SECTION_DEFS;
 /** 種類の名前と、種類ごとの内容(props)の型。登録された定義から決まる */
 export type LpSectionType = keyof Defs;
 export type LpSectionProps = { [T in LpSectionType]: ReturnType<Defs[T]["defaults"]> };
+
+/** その種類が使うお店のデータの名前(定義の needs)と、表示に渡すデータ(店舗情報・予約は、ボタンの行き先のためにどの種類にも渡す) */
+export type LpSectionNeeds<T extends LpSectionType> = Defs[T]["needs"][number];
+export type LpSectionData<T extends LpSectionType> = LpLinkData & Pick<LpSources, LpSectionNeeds<T>>;
 
 export type LpSectionOf<T extends LpSectionType> = { id: string; type: T; variant: string; hidden: boolean; props: LpSectionProps[T] };
 export type LpSection = { [T in LpSectionType]: LpSectionOf<T> }[LpSectionType];
@@ -418,6 +422,16 @@ export const LP_STATUS_LABELS: Record<LpStatus, string> = { draft: "下書き", 
 export function lpStatus(page: { draft: unknown; published: unknown | null }): LpStatus {
   if (page.published == null) return "draft";
   return JSON.stringify(page.draft) === JSON.stringify(page.published) ? "published" : "changed";
+}
+
+/**
+ * そのページが使っているお店のデータの名前(表示しているセクションの needs を合わせたもの)。
+ * 店舗情報と予約は、フッターとボタンの行き先に使うのでいつも入る
+ */
+export function neededSources(doc: Pick<LpDoc, "sections">): LpSourceName[] {
+  const names = new Set<LpSourceName>(["shop", "booking"]);
+  for (const s of doc.sections) if (!s.hidden) for (const n of sectionDef(s.type).needs) names.add(n);
+  return [...names];
 }
 
 /** 検索結果などに出すタイトルと説明(未入力なら LP の名前と店名から作る) */

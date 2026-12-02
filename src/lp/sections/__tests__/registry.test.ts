@@ -1,6 +1,6 @@
 // セクションの登録の決まり(種類を足したときに、足し忘れ・書き間違いに気づくためのテスト)
 import { describe, expect, it } from "vitest";
-import { normalizeLpDoc } from "@/lp/core/doc";
+import { type LpSection, type LpSectionType, neededSources, newSection, normalizeLpDoc } from "@/lp/core/doc";
 import type { SectionDef } from "@/lp/core/section-def";
 import { EMPTY_DATA, FULL_DATA } from "@/lp/core/__tests__/fixtures";
 import type { LpSourceName, LpSources } from "@/lp/core/sources";
@@ -94,5 +94,23 @@ describe("使うデータの状態(セクションの追加・内容の欄に出
 
   it("状態を持つのは、追加画面で「Instagram・Google の情報」にまとめる種類だけ", () => {
     for (const [, def] of defs) expect(Boolean(def.status)).toBe(def.addGroup === "integration");
+  });
+});
+
+describe("ページが使っているお店のデータ(neededSources)", () => {
+  const sec = (type: LpSectionType, hidden = false) => ({ ...newSection(type, type), hidden }) as LpSection;
+
+  it("店舗情報と予約は、フッターとボタンのためにいつも入る", () => {
+    expect(neededSources({ sections: [] })).toEqual(["shop", "booking"]);
+    expect(neededSources({ sections: [sec("hero"), sec("faq")] })).toEqual(["shop", "booking"]);
+  });
+
+  it("表示しているセクションが使うデータを合わせる(重なりは 1 つに)", () => {
+    expect(neededSources({ sections: [sec("menu"), sec("staff"), sec("campaign"), sec("map"), sec("access")] }).sort()).toEqual(["booking", "map", "menus", "promotions", "shop", "staff"]);
+    expect(neededSources({ sections: [sec("instagram"), sec("reviews")] })).toEqual(["shop", "booking", "instagram", "googleReviews"]);
+  });
+
+  it("非表示のセクションのデータは入れない", () => {
+    expect(neededSources({ sections: [sec("instagram", true), sec("menu")] })).toEqual(["shop", "booking", "menus"]);
   });
 });

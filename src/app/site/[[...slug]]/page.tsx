@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { LpView } from "@/lp/ui/lp-view";
 import { getPublicLp } from "@/lp/server/store";
-import { LP_PALETTES, lpMeta } from "@/lp/core/doc";
+import { LP_PALETTES, lpMeta, neededSources } from "@/lp/core/doc";
 import { lpHost } from "@/lp/host/server";
 
 // 公開 LP。独自ドメインでは proxy が / と /<URL 名> をここへ振り向ける。管理画面のドメインでは /site/… で開ける。
@@ -39,7 +39,8 @@ export default async function LpPublicPage({ params }: Props) {
   }
   if (lp.kind !== "ok") notFound();
   // そのページが使っているお店のデータを知らせる(Instagram のセクションがあれば、古くなった投稿を表示のあとで取り込み直す。お客様の表示は待たせない)
-  if (lp.data.instagram && lp.doc.sections.some((s) => s.type === "instagram" && !s.hidden)) lpHost.data.afterPublicView(["instagram"]);
+  // 知らせるのは、表示しているセクションが使っていて、中身のあるデータ(未設定の連携は知らせない)
+  lpHost.data.afterPublicView(neededSources(lp.doc).filter((n) => lp.data[n] != null));
   return (
     <>
       {/* 管理画面の配色(端末がダークモードだと暗い地色)が LP の外側に出ないよう、ページの地色を LP の配色に合わせる */}

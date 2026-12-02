@@ -37,6 +37,16 @@ const lpBoundaries = [
     files: ["src/lp/sections/**/def.ts", "src/lp/sections/defs.ts"],
     rules: restrict("^(@/(?!lp/core/)|\\.{1,2}/(?!.*/def$)|zod($|/)|" + IMPURE + ")", "セクションの定義(def.ts)は純粋な処理だけを置きます(画面の部品・zod・サーバーの処理を読みません)"),
   },
+  {
+    // 4. セクションの表示(view.tsx)と共通部品は、ブラウザ専用の部品("use client")にしない。
+    //    お店のデータを受け取るので、ブラウザ専用にすると、そのデータがまるごと公開ページの HTML に載ってしまう。
+    //    ブラウザで動かしたい部分は、サーバーで必要な値だけを決めてから渡す(ヘッダーの headerView と同じやり方)
+    name: "lp/section-views-are-not-client-components",
+    files: ["src/lp/sections/**/view.tsx", "src/lp/sections/views.tsx", "src/lp/ui/section-kit.tsx", "src/lp/ui/lp-view.tsx"],
+    rules: {
+      "no-restricted-syntax": ["error", { selector: "ExpressionStatement[directive='use client']", message: "セクションの表示は \"use client\" にしません(お店のデータがまるごと公開ページの HTML に載るため)" }],
+    },
+  },
 ];
 
 const eslintConfig = defineConfig([

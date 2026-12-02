@@ -5,7 +5,7 @@
 // 動き(lp-motion.css)の目印: data-lpm-hero(順に出す文字)・data-lpm-settle(落ち着く写真)・data-lpm-line(引かれる線)・
 // data-lpm-stagger(ul・ol 以外の一覧)・data-lpm-row(横に流す一覧)・data-lp-btn(ボタン)。セクションの中身と ul・ol の一覧には目印なしで動きが付く
 import type { ReactNode } from "react";
-import { type LpButton, type LpData, type LpSection, type LpSectionOf, resolveButton } from "@/lp/core/doc";
+import { type LpButton, type LpLinkData, type LpSectionData, type LpSectionOf, type LpSectionType, type LpSources, resolveButton } from "@/lp/core/doc";
 
 /**
  * 文章 1 か所の描き方。公開ページではただの文字、編集画面ではその場で打ち替えられる欄に差し替える。
@@ -17,7 +17,7 @@ export type LpTextRender = (t: { sectionId: string; path: string; value: string;
 export const plainText: LpTextRender = ({ value, as: As, className = "" }) => (value.trim() ? <As className={`whitespace-pre-line ${className}`}>{value}</As> : null);
 
 /** editing = 編集画面で描く(空のボタン・表示されないボタン・未設定の写真も、場所が分かるように出す) */
-export type SectionProps<T extends LpSection["type"]> = { section: LpSectionOf<T>; data: LpData; text: LpTextRender; editing?: boolean };
+export type SectionProps<T extends LpSectionType> = { section: LpSectionOf<T>; data: LpSectionData<T>; text: LpTextRender; editing?: boolean };
 
 export const wrap = "mx-auto w-full max-w-5xl px-6 @3xl:px-10";
 
@@ -37,7 +37,7 @@ export function Button({
   editing = false,
 }: {
   button: LpButton;
-  data: LpData;
+  data: LpLinkData;
   tone?: "accent" | "invert";
   sectionId: string;
   text: LpTextRender;
@@ -79,7 +79,7 @@ export function Photo({ src, className = "", editing = false }: { src: string | 
  * Google マップの地図。編集画面(live = false)では、地図を読み込まず目印だけを出す
  * (縮小表示がいくつも並ぶため・クリックでセクションを選べるようにするため)
  */
-export function MapFrame({ data, className }: { data: LpData; className: string }) {
+export function MapFrame({ data, className }: { data: Pick<LpSources, "map" | "shop">; className: string }) {
   const { embedUrl, live } = data.map;
   if (!embedUrl) return null;
   if (!live)
@@ -120,7 +120,7 @@ export const centeredCards = "flex flex-wrap justify-center gap-4";
 export const cardWidth = "w-full @2xl:w-[calc(50%-8px)] @4xl:w-[calc(33.333%-11px)]";
 
 /** ページの最後に必ず出す店名・住所・電話 */
-export function LpFooter({ data }: { data: LpData }) {
+export function LpFooter({ data }: { data: Pick<LpSources, "shop"> }) {
   const { shop } = data;
   return (
     <footer className="border-t border-(--lp-line) px-6 py-10 text-center text-[12px] leading-relaxed text-(--lp-muted)">

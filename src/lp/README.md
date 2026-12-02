@@ -1,0 +1,66 @@
+# src/lp — LP 作成(将来の CMS)
+
+LP 作成の機能を、サロンの管理画面から切り離せるようにまとめたフォルダです。
+いまはサロンの管理画面に組み込んで動かしていますが、別のアプリに載せる・単体のサービスにするときは、
+`host/` の中身(差し込み口の実装)を差し替えます。
+
+## フォルダ
+
+| フォルダ | 中身 | 読んでよいもの |
+|---|---|---|
+| `core/` | 純粋な処理。ページの型(`doc.ts`)・編集操作(`edit.ts`)・AI 編集(`ai.ts`)・履歴・URL・差し込み口の形(`ports.ts`) | `core/` と、セクションの定義(`sections/**/def.ts`)だけ |
+| `sections/` | セクションの種類。1 種類 = 1 フォルダ(下の「種類を足す」) | `core/`・`ui/section-kit`・`host/format`。編集フォームは `editor/` も |
+| `ui/` | 公開ページの表示(`lp-view`・ヘッダー・動き・CSS) | `core/`・`sections/views`・`host/format` |
+| `editor/` | 編集画面(ブラウザ側)と Server Action | `core/`・`sections/`・`ui/`・`server/`・`host/` |
+| `server/` | DB への保存(`store.ts`)・設定・権限の確認・キャッシュ | `core/`・`host/` |
+| `host/` | **差し込み口の実装**。ここだけが、サロンの管理画面の機能(`@/lib/…` など)を読める | 何でも |
+| `public.ts` / `public-edge.ts` | **サロンの側が LP を使う入口**。LP の外のコードは、この 2 つ以外を読まない | — |
+
+画面の入口(ルート)は `src/app/` に残しています: `lp-editor`・`lp-preview`・`site`・`site-assets`・`(app)/lp`。
+
+このうち次の 4 つは ESLint(`eslint.config.mjs` の `lpBoundaries`)で確かめていて、違反するとエラーになります。
+
+1. LP の外のコードは、`public.ts`・`public-edge.ts` だけを読む
+2. LP の中のコードは、`host/` 以外でサロンの管理画面の機能を読まない
+3. `core/` とセクションの定義(`def.ts`)は、画面・サーバー・DB を読まない
+4. セクションの表示(`view.tsx`)は `"use client"` にしない(お店のデータがまるごと公開ページの HTML に載るため)
+
+## 差し込み口(載っているアプリに頼むこと)
+
+形は `core/ports.ts` の `LpHost`、実装は `host/`。
+
+- `auth` — ログイン中の人が LP でできること、操作の記録に残す「だれが」
+- `audit` — 操作の記録(監査ログ)
+- `ai` — AI 編集の状態(使えるか・今月の残り)と、AI への問い合わせ
+- `data` — お店のデータ(店舗情報・メニュー・スタッフ・予約・プロモーション・Instagram・Google)。
+  `host/data-map.ts` で **LP に出す項目だけを 1 つずつ写します**(原価・連絡先・メモなどは渡しません。テストで固定)
+- `site` — 決まった値(AI への前提「日本の美容室」、管理画面へのリンク)
+
+サロンの側でお店のデータを保存したら `invalidateLpInAction()`(`public.ts`)を呼ぶと、公開ページにすぐ反映されます。
+
+## セクションの種類を足す
+
+`sections/<パック>/<種類>/` に 4 つのファイルを作り、それぞれの対応表に 1 行足します(足し忘れは型のエラーになります)。
+
+| ファイル | 中身 | 対応表 |
+|---|---|---|
+| `def.ts` | 名前・デザイン案・既定の内容・正規化・使うデータ(`needs`)・AI に直してもらえる場所 | `sections/defs.ts`(パックと並び順) |
+| `view.tsx` | 表示(フックを使わない。`"use client"` にしない) | `sections/views.tsx` |
+| `fields.tsx` | 編集画面の「内容」の欄 | `sections/fields.tsx` |
+| `ai-schema.ts` | AI の答えの形(zod) | `sections/ai-schemas.ts` |
+
+- パックは 3 つ: `core`(どの業種でも使える)・`salon`(メニュー・スタッフ・プロモーション)・`social`(Instagram・Google)
+- 表示が受け取るお店のデータは、`needs` に書いたものだけです(書いていないデータを読むと型のエラー)。
+  店舗情報と予約(ボタンの行き先)は、どの種類にも渡ります
+- 保存されている文書の形(`v`)を変えるときは、`normalize` で古い値を受けられるようにします
+
+## 確かめ方
+
+```
+npx tsc --noEmit -p .
+npx eslint src
+npx vitest run
+```
+
+`core/__tests__/golden.test.ts` と `ui/__tests__/render.test.ts` は、いまの動き(既定値・正規化・AI の形・表示の HTML)を
+スナップショットで固定しています。わざと変えたときは `npx vitest run -u` で更新し、差分を確かめてください。

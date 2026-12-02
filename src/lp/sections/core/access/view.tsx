@@ -1,12 +1,12 @@
 // アクセス・営業時間(店舗情報から自動で反映)
 import type { ReactNode } from "react";
-import { type LpData } from "@/lp/core/doc";
+import type { LpSources } from "@/lp/core/doc";
 import { minToHm } from "@/lp/host/format";
 import { h2, MapFrame, sectionPad, type SectionProps, wrap } from "@/lp/ui/section-kit";
 
 const WEEKDAYS = ["日", "月", "火", "水", "木", "金", "土"];
 
-function shopRows(data: LpData, showHours: boolean): { label: string; value: ReactNode }[] {
+function shopRows(data: Pick<LpSources, "shop">, showHours: boolean): { label: string; value: ReactNode }[] {
   const { shop } = data;
   const tel = shop.phone.replace(/[^\d+]/g, "");
   const closed = [...shop.closedWeekdays].sort((a, b) => a - b).map((d) => WEEKDAYS[d]).filter(Boolean);
@@ -18,7 +18,7 @@ function shopRows(data: LpData, showHours: boolean): { label: string; value: Rea
   ];
 }
 
-function Directions({ data }: { data: LpData }) {
+function Directions({ data }: { data: Pick<LpSources, "map"> }) {
   if (!data.map.directionsUrl) return null;
   return (
     <a
