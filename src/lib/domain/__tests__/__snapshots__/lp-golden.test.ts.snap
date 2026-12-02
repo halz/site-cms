@@ -1,0 +1,2994 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`AI 編集 > AI に渡す本文(全体・1 か所) 1`] = `
+[
+  "# ページ
+春のキャンペーン
+
+# 店の情報
+店名: Rota Hair
+メニュー:
+カット: 5500円
+カラー: 7700円
+パーマ: 8800円
+トリートメント: 3300円
+
+# セクション
+種類: メインビジュアル
+選べるデザイン案: center(中央寄せ)、split(左右分割)、photo(写真を大きく)
+
+# 今の内容(JSON)
+{"variant":"split","eyebrow":"HAIR SALON","title":"髪から、毎日を整える。","lead":"ひとりひとりの髪質と暮らしに合わせて、扱いやすく長持ちするスタイルをご提案します。","buttonLabel":"ご予約はこちら","buttonKind":"booking"}
+
+# 直す場所
+このセクション全体
+
+# 指示
+もっと短く",
+  "# ページ
+春のキャンペーン
+
+# 店の情報
+店名: Rota Hair
+メニュー:
+カット: 5500円
+カラー: 7700円
+パーマ: 8800円
+トリートメント: 3300円
+
+# セクション
+種類: メインビジュアル
+選べるデザイン案: center(中央寄せ)、split(左右分割)、photo(写真を大きく)
+
+# 今の内容(JSON)
+{"variant":"split","eyebrow":"HAIR SALON","title":"髪から、毎日を整える。","lead":"ひとりひとりの髪質と暮らしに合わせて、扱いやすく長持ちするスタイルをご提案します。","buttonLabel":"ご予約はこちら","buttonKind":"booking"}
+
+# 直す場所
+ボタンの文字(buttonLabel) だけ
+
+# 指示
+もっと短く",
+]
+`;
+
+exports[`AI 編集 > AI への指示文(システム側) 1`] = `
+"あなたは日本の美容室の LP(ホームページの 1 ページ)の文章を整える編集者です。
+指示に合わせて、渡されたセクションの案を 3 つ作ってください。3 つは方向性を少しずつ変えてください。
+守ること:
+- 日本語で、読みやすく自然に。誇大な表現・根拠のない No.1 表現・医療的な効果の断定は使わない。
+- 料金・割引率・期間・店名・住所などの事実は、指示か「店の情報」にあるものだけを使う。新しい数字を作らない。
+- HTML や記号での装飾は使わない。改行は \\n。
+- 見出しは短く(目安 25 文字以内)、ボタンの文字は 12 文字以内。
+- 指定された「直す場所」があれば、そこだけを変え、ほかの項目は今の値をそのまま返す。
+- 一覧(items・images)は、今と同じ数・同じ順番で返す。項目を足したり消したりしない。
+- variant(デザイン案)は、指示が見た目に関わるときだけ変えてよい。選べる ID は渡した一覧の中だけ。"
+`;
+
+exports[`AI 編集 > access: AI の答えの形・今の内容・直せる場所 1`] = `
+{
+  "current": {
+    "heading": "アクセス・営業時間",
+    "note": "駐車場はありません",
+    "showHours": true,
+    "showMap": true,
+    "variant": "simple",
+  },
+  "parts": [
+    {
+      "label": "見出し",
+      "path": "heading",
+    },
+    {
+      "label": "補足",
+      "path": "note",
+    },
+  ],
+  "schema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "proposals": {
+        "description": "3 つの案",
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "fields": {
+              "additionalProperties": false,
+              "properties": {
+                "heading": {
+                  "description": "見出し",
+                  "type": "string",
+                },
+                "note": {
+                  "description": "補足(空でもよい)",
+                  "type": "string",
+                },
+                "showHours": {
+                  "description": "営業時間・定休日を表示するか",
+                  "type": "boolean",
+                },
+                "showMap": {
+                  "description": "Google マップの地図を表示するか",
+                  "type": "boolean",
+                },
+                "variant": {
+                  "description": "デザイン案の ID",
+                  "enum": [
+                    "simple",
+                    "card",
+                    "map",
+                  ],
+                  "type": "string",
+                },
+              },
+              "required": [
+                "variant",
+                "heading",
+                "note",
+                "showHours",
+                "showMap",
+              ],
+              "type": "object",
+            },
+            "summary": {
+              "description": "この案の特徴を 20 文字程度で(例: 短く言い切る)",
+              "type": "string",
+            },
+          },
+          "required": [
+            "summary",
+            "fields",
+          ],
+          "type": "object",
+        },
+        "type": "array",
+      },
+    },
+    "required": [
+      "proposals",
+    ],
+    "type": "object",
+  },
+}
+`;
+
+exports[`AI 編集 > campaign: AI の答えの形・今の内容・直せる場所 1`] = `
+{
+  "current": {
+    "body": "この季節だけのセットです。",
+    "buttonKind": "tel",
+    "buttonLabel": "電話で予約",
+    "eyebrow": "CAMPAIGN",
+    "title": "期間限定キャンペーン",
+    "variant": "banner",
+  },
+  "parts": [
+    {
+      "label": "小見出し",
+      "path": "eyebrow",
+    },
+    {
+      "label": "タイトル",
+      "path": "title",
+    },
+    {
+      "label": "説明文",
+      "path": "body",
+    },
+    {
+      "label": "ボタンの文字",
+      "path": "button.label",
+    },
+  ],
+  "schema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "proposals": {
+        "description": "3 つの案",
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "fields": {
+              "additionalProperties": false,
+              "properties": {
+                "body": {
+                  "description": "説明文",
+                  "type": "string",
+                },
+                "buttonKind": {
+                  "description": "ボタンの行き先。booking = Web 予約、tel = 電話、url = 今の URL のまま、instagram = お店の Instagram、map = Google マップの経路",
+                  "enum": [
+                    "booking",
+                    "tel",
+                    "url",
+                    "instagram",
+                    "map",
+                  ],
+                  "type": "string",
+                },
+                "buttonLabel": {
+                  "description": "ボタンの文字",
+                  "type": "string",
+                },
+                "eyebrow": {
+                  "description": "小見出し",
+                  "type": "string",
+                },
+                "title": {
+                  "description": "タイトル",
+                  "type": "string",
+                },
+                "variant": {
+                  "description": "デザイン案の ID",
+                  "enum": [
+                    "banner",
+                    "card",
+                    "image",
+                  ],
+                  "type": "string",
+                },
+              },
+              "required": [
+                "variant",
+                "eyebrow",
+                "title",
+                "body",
+                "buttonLabel",
+                "buttonKind",
+              ],
+              "type": "object",
+            },
+            "summary": {
+              "description": "この案の特徴を 20 文字程度で(例: 短く言い切る)",
+              "type": "string",
+            },
+          },
+          "required": [
+            "summary",
+            "fields",
+          ],
+          "type": "object",
+        },
+        "type": "array",
+      },
+    },
+    "required": [
+      "proposals",
+    ],
+    "type": "object",
+  },
+}
+`;
+
+exports[`AI 編集 > concept: AI の答えの形・今の内容・直せる場所 1`] = `
+{
+  "current": {
+    "body": "丁寧なカウンセリングで、なりたいイメージと普段のお手入れをうかがいます。
+ご自宅でも再現しやすいスタイルを大切にしています。",
+    "heading": "コンセプト",
+    "variant": "center",
+  },
+  "parts": [
+    {
+      "label": "見出し",
+      "path": "heading",
+    },
+    {
+      "label": "本文",
+      "path": "body",
+    },
+  ],
+  "schema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "proposals": {
+        "description": "3 つの案",
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "fields": {
+              "additionalProperties": false,
+              "properties": {
+                "body": {
+                  "description": "本文。改行は \\n",
+                  "type": "string",
+                },
+                "heading": {
+                  "description": "見出し",
+                  "type": "string",
+                },
+                "variant": {
+                  "description": "デザイン案の ID",
+                  "enum": [
+                    "center",
+                    "side",
+                    "photo",
+                  ],
+                  "type": "string",
+                },
+              },
+              "required": [
+                "variant",
+                "heading",
+                "body",
+              ],
+              "type": "object",
+            },
+            "summary": {
+              "description": "この案の特徴を 20 文字程度で(例: 短く言い切る)",
+              "type": "string",
+            },
+          },
+          "required": [
+            "summary",
+            "fields",
+          ],
+          "type": "object",
+        },
+        "type": "array",
+      },
+    },
+    "required": [
+      "proposals",
+    ],
+    "type": "object",
+  },
+}
+`;
+
+exports[`AI 編集 > cta: AI の答えの形・今の内容・直せる場所 1`] = `
+{
+  "current": {
+    "body": "Web から 24 時間いつでもご予約いただけます。",
+    "buttonKind": "url",
+    "buttonLabel": "サイトを見る",
+    "heading": "ご予約をお待ちしております",
+    "variant": "band",
+  },
+  "parts": [
+    {
+      "label": "見出し",
+      "path": "heading",
+    },
+    {
+      "label": "説明文",
+      "path": "body",
+    },
+    {
+      "label": "ボタンの文字",
+      "path": "button.label",
+    },
+  ],
+  "schema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "proposals": {
+        "description": "3 つの案",
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "fields": {
+              "additionalProperties": false,
+              "properties": {
+                "body": {
+                  "description": "説明文",
+                  "type": "string",
+                },
+                "buttonKind": {
+                  "description": "ボタンの行き先。booking = Web 予約、tel = 電話、url = 今の URL のまま、instagram = お店の Instagram、map = Google マップの経路",
+                  "enum": [
+                    "booking",
+                    "tel",
+                    "url",
+                    "instagram",
+                    "map",
+                  ],
+                  "type": "string",
+                },
+                "buttonLabel": {
+                  "description": "ボタンの文字",
+                  "type": "string",
+                },
+                "heading": {
+                  "description": "見出し",
+                  "type": "string",
+                },
+                "variant": {
+                  "description": "デザイン案の ID",
+                  "enum": [
+                    "band",
+                    "card",
+                    "split",
+                  ],
+                  "type": "string",
+                },
+              },
+              "required": [
+                "variant",
+                "heading",
+                "body",
+                "buttonLabel",
+                "buttonKind",
+              ],
+              "type": "object",
+            },
+            "summary": {
+              "description": "この案の特徴を 20 文字程度で(例: 短く言い切る)",
+              "type": "string",
+            },
+          },
+          "required": [
+            "summary",
+            "fields",
+          ],
+          "type": "object",
+        },
+        "type": "array",
+      },
+    },
+    "required": [
+      "proposals",
+    ],
+    "type": "object",
+  },
+}
+`;
+
+exports[`AI 編集 > faq: AI の答えの形・今の内容・直せる場所 1`] = `
+{
+  "current": {
+    "heading": "よくある質問",
+    "items": [
+      {
+        "a": "はい。ご希望やお悩みをうかがってから施術しますので、安心してお越しください。",
+        "q": "初めてでも大丈夫ですか？",
+      },
+      {
+        "a": "お電話、または Web 予約のマイページから承ります。",
+        "q": "予約の変更やキャンセルはできますか？",
+      },
+    ],
+    "variant": "accordion",
+  },
+  "parts": [
+    {
+      "label": "見出し",
+      "path": "heading",
+    },
+    {
+      "label": "質問 1 の質問",
+      "path": "items.0.q",
+    },
+    {
+      "label": "質問 1 の答え",
+      "path": "items.0.a",
+    },
+    {
+      "label": "質問 2 の質問",
+      "path": "items.1.q",
+    },
+    {
+      "label": "質問 2 の答え",
+      "path": "items.1.a",
+    },
+  ],
+  "schema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "proposals": {
+        "description": "3 つの案",
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "fields": {
+              "additionalProperties": false,
+              "properties": {
+                "heading": {
+                  "description": "見出し",
+                  "type": "string",
+                },
+                "items": {
+                  "description": "質問と答え。今の項目と同じ数・同じ順番で返す",
+                  "items": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "a": {
+                        "description": "答え",
+                        "type": "string",
+                      },
+                      "q": {
+                        "description": "質問",
+                        "type": "string",
+                      },
+                    },
+                    "required": [
+                      "q",
+                      "a",
+                    ],
+                    "type": "object",
+                  },
+                  "type": "array",
+                },
+                "variant": {
+                  "description": "デザイン案の ID",
+                  "enum": [
+                    "accordion",
+                    "list",
+                  ],
+                  "type": "string",
+                },
+              },
+              "required": [
+                "variant",
+                "heading",
+                "items",
+              ],
+              "type": "object",
+            },
+            "summary": {
+              "description": "この案の特徴を 20 文字程度で(例: 短く言い切る)",
+              "type": "string",
+            },
+          },
+          "required": [
+            "summary",
+            "fields",
+          ],
+          "type": "object",
+        },
+        "type": "array",
+      },
+    },
+    "required": [
+      "proposals",
+    ],
+    "type": "object",
+  },
+}
+`;
+
+exports[`AI 編集 > gallery: AI の答えの形・今の内容・直せる場所 1`] = `
+{
+  "current": {
+    "heading": "スタイルギャラリー",
+    "images": [
+      {
+        "caption": "ショートボブ",
+      },
+      {
+        "caption": "",
+      },
+      {
+        "caption": "ハイライト",
+      },
+    ],
+    "lead": "最近のスタイル",
+    "variant": "grid",
+  },
+  "parts": [
+    {
+      "label": "見出し",
+      "path": "heading",
+    },
+    {
+      "label": "説明文",
+      "path": "lead",
+    },
+    {
+      "label": "写真 1 の説明",
+      "path": "images.0.caption",
+    },
+    {
+      "label": "写真 2 の説明",
+      "path": "images.1.caption",
+    },
+    {
+      "label": "写真 3 の説明",
+      "path": "images.2.caption",
+    },
+  ],
+  "schema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "proposals": {
+        "description": "3 つの案",
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "fields": {
+              "additionalProperties": false,
+              "properties": {
+                "heading": {
+                  "description": "見出し",
+                  "type": "string",
+                },
+                "images": {
+                  "description": "写真の説明。今の項目と同じ数・同じ順番で返す",
+                  "items": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "caption": {
+                        "description": "写真の説明(空でもよい)",
+                        "type": "string",
+                      },
+                    },
+                    "required": [
+                      "caption",
+                    ],
+                    "type": "object",
+                  },
+                  "type": "array",
+                },
+                "lead": {
+                  "description": "説明文(空でもよい)",
+                  "type": "string",
+                },
+                "variant": {
+                  "description": "デザイン案の ID",
+                  "enum": [
+                    "grid",
+                    "scroll",
+                  ],
+                  "type": "string",
+                },
+              },
+              "required": [
+                "variant",
+                "heading",
+                "lead",
+                "images",
+              ],
+              "type": "object",
+            },
+            "summary": {
+              "description": "この案の特徴を 20 文字程度で(例: 短く言い切る)",
+              "type": "string",
+            },
+          },
+          "required": [
+            "summary",
+            "fields",
+          ],
+          "type": "object",
+        },
+        "type": "array",
+      },
+    },
+    "required": [
+      "proposals",
+    ],
+    "type": "object",
+  },
+}
+`;
+
+exports[`AI 編集 > hero: AI の答えの形・今の内容・直せる場所 1`] = `
+{
+  "current": {
+    "buttonKind": "booking",
+    "buttonLabel": "ご予約はこちら",
+    "eyebrow": "HAIR SALON",
+    "lead": "ひとりひとりの髪質と暮らしに合わせて、扱いやすく長持ちするスタイルをご提案します。",
+    "title": "髪から、毎日を整える。",
+    "variant": "center",
+  },
+  "parts": [
+    {
+      "label": "小見出し",
+      "path": "eyebrow",
+    },
+    {
+      "label": "キャッチコピー",
+      "path": "title",
+    },
+    {
+      "label": "説明文",
+      "path": "lead",
+    },
+    {
+      "label": "ボタンの文字",
+      "path": "button.label",
+    },
+  ],
+  "schema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "proposals": {
+        "description": "3 つの案",
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "fields": {
+              "additionalProperties": false,
+              "properties": {
+                "buttonKind": {
+                  "description": "ボタンの行き先。booking = Web 予約、tel = 電話、url = 今の URL のまま、instagram = お店の Instagram、map = Google マップの経路",
+                  "enum": [
+                    "booking",
+                    "tel",
+                    "url",
+                    "instagram",
+                    "map",
+                  ],
+                  "type": "string",
+                },
+                "buttonLabel": {
+                  "description": "ボタンの文字",
+                  "type": "string",
+                },
+                "eyebrow": {
+                  "description": "小見出し(短い英字など)",
+                  "type": "string",
+                },
+                "lead": {
+                  "description": "説明文",
+                  "type": "string",
+                },
+                "title": {
+                  "description": "キャッチコピー",
+                  "type": "string",
+                },
+                "variant": {
+                  "description": "デザイン案の ID",
+                  "enum": [
+                    "center",
+                    "split",
+                    "photo",
+                  ],
+                  "type": "string",
+                },
+              },
+              "required": [
+                "variant",
+                "eyebrow",
+                "title",
+                "lead",
+                "buttonLabel",
+                "buttonKind",
+              ],
+              "type": "object",
+            },
+            "summary": {
+              "description": "この案の特徴を 20 文字程度で(例: 短く言い切る)",
+              "type": "string",
+            },
+          },
+          "required": [
+            "summary",
+            "fields",
+          ],
+          "type": "object",
+        },
+        "type": "array",
+      },
+    },
+    "required": [
+      "proposals",
+    ],
+    "type": "object",
+  },
+}
+`;
+
+exports[`AI 編集 > instagram: AI の答えの形・今の内容・直せる場所 1`] = `
+{
+  "current": {
+    "buttonLabel": "Instagram をフォロー",
+    "heading": "Instagram",
+    "lead": "新しい投稿",
+    "showButton": true,
+    "variant": "grid",
+  },
+  "parts": [
+    {
+      "label": "見出し",
+      "path": "heading",
+    },
+    {
+      "label": "説明文",
+      "path": "lead",
+    },
+    {
+      "label": "ボタンの文字",
+      "path": "buttonLabel",
+    },
+  ],
+  "schema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "proposals": {
+        "description": "3 つの案",
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "fields": {
+              "additionalProperties": false,
+              "properties": {
+                "buttonLabel": {
+                  "description": "フォローを促すボタンの文字",
+                  "type": "string",
+                },
+                "heading": {
+                  "description": "見出し",
+                  "type": "string",
+                },
+                "lead": {
+                  "description": "説明文(空でもよい)",
+                  "type": "string",
+                },
+                "showButton": {
+                  "description": "Instagram のプロフィールへのボタンを出すか",
+                  "type": "boolean",
+                },
+                "variant": {
+                  "description": "デザイン案の ID",
+                  "enum": [
+                    "grid",
+                    "scroll",
+                  ],
+                  "type": "string",
+                },
+              },
+              "required": [
+                "variant",
+                "heading",
+                "lead",
+                "buttonLabel",
+                "showButton",
+              ],
+              "type": "object",
+            },
+            "summary": {
+              "description": "この案の特徴を 20 文字程度で(例: 短く言い切る)",
+              "type": "string",
+            },
+          },
+          "required": [
+            "summary",
+            "fields",
+          ],
+          "type": "object",
+        },
+        "type": "array",
+      },
+    },
+    "required": [
+      "proposals",
+    ],
+    "type": "object",
+  },
+}
+`;
+
+exports[`AI 編集 > map: AI の答えの形・今の内容・直せる場所 1`] = `
+{
+  "current": {
+    "directionsLabel": "Google マップで経路を見る",
+    "heading": "地図",
+    "note": "渋谷駅から徒歩 5 分",
+    "showAddress": true,
+    "variant": "wide",
+  },
+  "parts": [
+    {
+      "label": "見出し",
+      "path": "heading",
+    },
+    {
+      "label": "補足",
+      "path": "note",
+    },
+    {
+      "label": "経路のボタンの文字",
+      "path": "directionsLabel",
+    },
+  ],
+  "schema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "proposals": {
+        "description": "3 つの案",
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "fields": {
+              "additionalProperties": false,
+              "properties": {
+                "directionsLabel": {
+                  "description": "経路のボタンの文字",
+                  "type": "string",
+                },
+                "heading": {
+                  "description": "見出し",
+                  "type": "string",
+                },
+                "note": {
+                  "description": "補足(空でもよい。例: 駅からの道順)",
+                  "type": "string",
+                },
+                "showAddress": {
+                  "description": "住所を表示するか",
+                  "type": "boolean",
+                },
+                "variant": {
+                  "description": "デザイン案の ID",
+                  "enum": [
+                    "wide",
+                    "split",
+                    "card",
+                  ],
+                  "type": "string",
+                },
+              },
+              "required": [
+                "variant",
+                "heading",
+                "note",
+                "directionsLabel",
+                "showAddress",
+              ],
+              "type": "object",
+            },
+            "summary": {
+              "description": "この案の特徴を 20 文字程度で(例: 短く言い切る)",
+              "type": "string",
+            },
+          },
+          "required": [
+            "summary",
+            "fields",
+          ],
+          "type": "object",
+        },
+        "type": "array",
+      },
+    },
+    "required": [
+      "proposals",
+    ],
+    "type": "object",
+  },
+}
+`;
+
+exports[`AI 編集 > menu: AI の答えの形・今の内容・直せる場所 1`] = `
+{
+  "current": {
+    "heading": "メニュー・料金",
+    "lead": "すべて税込です",
+    "note": "表示は税込価格です。髪の長さや状態によって変わる場合があります。",
+    "showDuration": true,
+    "variant": "list",
+  },
+  "parts": [
+    {
+      "label": "見出し",
+      "path": "heading",
+    },
+    {
+      "label": "説明文",
+      "path": "lead",
+    },
+    {
+      "label": "注記",
+      "path": "note",
+    },
+  ],
+  "schema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "proposals": {
+        "description": "3 つの案",
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "fields": {
+              "additionalProperties": false,
+              "properties": {
+                "heading": {
+                  "description": "見出し",
+                  "type": "string",
+                },
+                "lead": {
+                  "description": "説明文(空でもよい)",
+                  "type": "string",
+                },
+                "note": {
+                  "description": "注記(空でもよい)",
+                  "type": "string",
+                },
+                "showDuration": {
+                  "description": "所要時間を表示するか",
+                  "type": "boolean",
+                },
+                "variant": {
+                  "description": "デザイン案の ID",
+                  "enum": [
+                    "list",
+                    "columns",
+                    "cards",
+                  ],
+                  "type": "string",
+                },
+              },
+              "required": [
+                "variant",
+                "heading",
+                "lead",
+                "note",
+                "showDuration",
+              ],
+              "type": "object",
+            },
+            "summary": {
+              "description": "この案の特徴を 20 文字程度で(例: 短く言い切る)",
+              "type": "string",
+            },
+          },
+          "required": [
+            "summary",
+            "fields",
+          ],
+          "type": "object",
+        },
+        "type": "array",
+      },
+    },
+    "required": [
+      "proposals",
+    ],
+    "type": "object",
+  },
+}
+`;
+
+exports[`AI 編集 > reasons: AI の答えの形・今の内容・直せる場所 1`] = `
+{
+  "current": {
+    "heading": "選ばれる理由",
+    "items": [
+      {
+        "body": "なりたいイメージと普段のお手入れをうかがってから施術します。",
+        "title": "丁寧なカウンセリング",
+      },
+      {
+        "body": "髪や頭皮の状態に合わせて、薬剤や施術の方法を選びます。",
+        "title": "髪と頭皮へのやさしさ",
+      },
+      {
+        "body": "ご自宅でのスタイリングやお手入れのしかたもお伝えします。",
+        "title": "おうちで再現しやすく",
+      },
+    ],
+    "lead": "3 つのこだわり",
+    "variant": "cards",
+  },
+  "parts": [
+    {
+      "label": "見出し",
+      "path": "heading",
+    },
+    {
+      "label": "説明文",
+      "path": "lead",
+    },
+    {
+      "label": "理由 1 の見出し",
+      "path": "items.0.title",
+    },
+    {
+      "label": "理由 1 の説明",
+      "path": "items.0.body",
+    },
+    {
+      "label": "理由 2 の見出し",
+      "path": "items.1.title",
+    },
+    {
+      "label": "理由 2 の説明",
+      "path": "items.1.body",
+    },
+    {
+      "label": "理由 3 の見出し",
+      "path": "items.2.title",
+    },
+    {
+      "label": "理由 3 の説明",
+      "path": "items.2.body",
+    },
+  ],
+  "schema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "proposals": {
+        "description": "3 つの案",
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "fields": {
+              "additionalProperties": false,
+              "properties": {
+                "heading": {
+                  "description": "見出し",
+                  "type": "string",
+                },
+                "items": {
+                  "description": "理由。今の項目と同じ数・同じ順番で返す",
+                  "items": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "body": {
+                        "description": "理由の説明",
+                        "type": "string",
+                      },
+                      "title": {
+                        "description": "理由の見出し",
+                        "type": "string",
+                      },
+                    },
+                    "required": [
+                      "title",
+                      "body",
+                    ],
+                    "type": "object",
+                  },
+                  "type": "array",
+                },
+                "lead": {
+                  "description": "説明文(空でもよい)",
+                  "type": "string",
+                },
+                "variant": {
+                  "description": "デザイン案の ID",
+                  "enum": [
+                    "cards",
+                    "numbered",
+                    "split",
+                  ],
+                  "type": "string",
+                },
+              },
+              "required": [
+                "variant",
+                "heading",
+                "lead",
+                "items",
+              ],
+              "type": "object",
+            },
+            "summary": {
+              "description": "この案の特徴を 20 文字程度で(例: 短く言い切る)",
+              "type": "string",
+            },
+          },
+          "required": [
+            "summary",
+            "fields",
+          ],
+          "type": "object",
+        },
+        "type": "array",
+      },
+    },
+    "required": [
+      "proposals",
+    ],
+    "type": "object",
+  },
+}
+`;
+
+exports[`AI 編集 > reviews: AI の答えの形・今の内容・直せる場所 1`] = `
+{
+  "current": {
+    "heading": "Google の口コミ",
+    "lead": "いただいた口コミ",
+    "linkLabel": "Google ですべての口コミを見る",
+    "variant": "cards",
+  },
+  "parts": [
+    {
+      "label": "見出し",
+      "path": "heading",
+    },
+    {
+      "label": "説明文",
+      "path": "lead",
+    },
+    {
+      "label": "Google へのリンクの文字",
+      "path": "linkLabel",
+    },
+  ],
+  "schema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "proposals": {
+        "description": "3 つの案",
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "fields": {
+              "additionalProperties": false,
+              "properties": {
+                "heading": {
+                  "description": "見出し",
+                  "type": "string",
+                },
+                "lead": {
+                  "description": "説明文(空でもよい)",
+                  "type": "string",
+                },
+                "linkLabel": {
+                  "description": "Google ですべての口コミを見るリンクの文字",
+                  "type": "string",
+                },
+                "variant": {
+                  "description": "デザイン案の ID",
+                  "enum": [
+                    "cards",
+                    "scroll",
+                  ],
+                  "type": "string",
+                },
+              },
+              "required": [
+                "variant",
+                "heading",
+                "lead",
+                "linkLabel",
+              ],
+              "type": "object",
+            },
+            "summary": {
+              "description": "この案の特徴を 20 文字程度で(例: 短く言い切る)",
+              "type": "string",
+            },
+          },
+          "required": [
+            "summary",
+            "fields",
+          ],
+          "type": "object",
+        },
+        "type": "array",
+      },
+    },
+    "required": [
+      "proposals",
+    ],
+    "type": "object",
+  },
+}
+`;
+
+exports[`AI 編集 > staff: AI の答えの形・今の内容・直せる場所 1`] = `
+{
+  "current": {
+    "heading": "スタッフ紹介",
+    "lead": "スタッフをご紹介します",
+    "variant": "circle",
+  },
+  "parts": [
+    {
+      "label": "見出し",
+      "path": "heading",
+    },
+    {
+      "label": "説明文",
+      "path": "lead",
+    },
+  ],
+  "schema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "proposals": {
+        "description": "3 つの案",
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "fields": {
+              "additionalProperties": false,
+              "properties": {
+                "heading": {
+                  "description": "見出し",
+                  "type": "string",
+                },
+                "lead": {
+                  "description": "説明文(空でもよい)",
+                  "type": "string",
+                },
+                "variant": {
+                  "description": "デザイン案の ID",
+                  "enum": [
+                    "circle",
+                    "cards",
+                  ],
+                  "type": "string",
+                },
+              },
+              "required": [
+                "variant",
+                "heading",
+                "lead",
+              ],
+              "type": "object",
+            },
+            "summary": {
+              "description": "この案の特徴を 20 文字程度で(例: 短く言い切る)",
+              "type": "string",
+            },
+          },
+          "required": [
+            "summary",
+            "fields",
+          ],
+          "type": "object",
+        },
+        "type": "array",
+      },
+    },
+    "required": [
+      "proposals",
+    ],
+    "type": "object",
+  },
+}
+`;
+
+exports[`AI 編集 > voices: AI の答えの形・今の内容・直せる場所 1`] = `
+{
+  "current": {
+    "heading": "お客様の声",
+    "variant": "cards",
+  },
+  "parts": [
+    {
+      "label": "見出し",
+      "path": "heading",
+    },
+  ],
+  "schema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "proposals": {
+        "description": "3 つの案",
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "fields": {
+              "additionalProperties": false,
+              "properties": {
+                "heading": {
+                  "description": "見出し",
+                  "type": "string",
+                },
+                "variant": {
+                  "description": "デザイン案の ID",
+                  "enum": [
+                    "cards",
+                    "bubbles",
+                  ],
+                  "type": "string",
+                },
+              },
+              "required": [
+                "variant",
+                "heading",
+              ],
+              "type": "object",
+            },
+            "summary": {
+              "description": "この案の特徴を 20 文字程度で(例: 短く言い切る)",
+              "type": "string",
+            },
+          },
+          "required": [
+            "summary",
+            "fields",
+          ],
+          "type": "object",
+        },
+        "type": "array",
+      },
+    },
+    "required": [
+      "proposals",
+    ],
+    "type": "object",
+  },
+}
+`;
+
+exports[`セクションの種類ごとの決まり > access: 名前・デザイン案・既定値・ヘッダーの名前・AI に直してもらえる場所 1`] = `
+{
+  "def": {
+    "description": "「設定 → 店舗・営業時間」の住所・電話・営業時間を自動で表示",
+    "label": "アクセス・営業時間",
+    "variants": [
+      {
+        "id": "simple",
+        "label": "シンプル",
+      },
+      {
+        "id": "card",
+        "label": "カード",
+      },
+      {
+        "id": "map",
+        "label": "地図を大きく",
+      },
+    ],
+  },
+  "defaults": {
+    "heading": "アクセス・営業時間",
+    "note": "",
+    "showHours": true,
+    "showMap": true,
+  },
+  "headerLabel": "アクセス",
+  "textParts": [
+    {
+      "label": "見出し",
+      "path": "heading",
+    },
+    {
+      "label": "補足",
+      "path": "note",
+    },
+  ],
+  "usesImage": [
+    [
+      "simple",
+      false,
+    ],
+    [
+      "card",
+      false,
+    ],
+    [
+      "map",
+      false,
+    ],
+  ],
+}
+`;
+
+exports[`セクションの種類ごとの決まり > campaign: 名前・デザイン案・既定値・ヘッダーの名前・AI に直してもらえる場所 1`] = `
+{
+  "def": {
+    "description": "期間限定の告知と、「プロモーション」のセット価格を自動で表示",
+    "label": "キャンペーン",
+    "variants": [
+      {
+        "id": "banner",
+        "label": "色の帯",
+      },
+      {
+        "id": "card",
+        "label": "カード",
+      },
+      {
+        "id": "image",
+        "label": "写真と並べる",
+      },
+    ],
+  },
+  "defaults": {
+    "body": "",
+    "button": {
+      "kind": "booking",
+      "label": "ご予約はこちら",
+      "url": "",
+    },
+    "eyebrow": "CAMPAIGN",
+    "hiddenPromotionIds": [],
+    "image": null,
+    "period": "",
+    "showPromotions": true,
+    "title": "期間限定キャンペーン",
+  },
+  "headerLabel": "キャンペーン",
+  "textParts": [
+    {
+      "label": "小見出し",
+      "path": "eyebrow",
+    },
+    {
+      "label": "タイトル",
+      "path": "title",
+    },
+    {
+      "label": "説明文",
+      "path": "body",
+    },
+    {
+      "label": "ボタンの文字",
+      "path": "button.label",
+    },
+  ],
+  "usesImage": [
+    [
+      "banner",
+      false,
+    ],
+    [
+      "card",
+      false,
+    ],
+    [
+      "image",
+      true,
+    ],
+  ],
+}
+`;
+
+exports[`セクションの種類ごとの決まり > concept: 名前・デザイン案・既定値・ヘッダーの名前・AI に直してもらえる場所 1`] = `
+{
+  "def": {
+    "description": "お店の考え方やこだわりを伝える文章",
+    "label": "コンセプト",
+    "variants": [
+      {
+        "id": "center",
+        "label": "中央寄せ",
+      },
+      {
+        "id": "side",
+        "label": "見出しを左に",
+      },
+      {
+        "id": "photo",
+        "label": "写真付き",
+      },
+    ],
+  },
+  "defaults": {
+    "body": "丁寧なカウンセリングで、なりたいイメージと普段のお手入れをうかがいます。
+ご自宅でも再現しやすいスタイルを大切にしています。",
+    "heading": "コンセプト",
+    "image": null,
+  },
+  "headerLabel": "コンセプト",
+  "textParts": [
+    {
+      "label": "見出し",
+      "path": "heading",
+    },
+    {
+      "label": "本文",
+      "path": "body",
+    },
+  ],
+  "usesImage": [
+    [
+      "center",
+      false,
+    ],
+    [
+      "side",
+      false,
+    ],
+    [
+      "photo",
+      true,
+    ],
+  ],
+}
+`;
+
+exports[`セクションの種類ごとの決まり > cta: 名前・デザイン案・既定値・ヘッダーの名前・AI に直してもらえる場所 1`] = `
+{
+  "def": {
+    "description": "予約や問い合わせへ進んでもらう帯",
+    "label": "予約ボタン",
+    "variants": [
+      {
+        "id": "band",
+        "label": "色の帯",
+      },
+      {
+        "id": "card",
+        "label": "カード",
+      },
+      {
+        "id": "split",
+        "label": "左右に並べる",
+      },
+    ],
+  },
+  "defaults": {
+    "body": "Web から 24 時間いつでもご予約いただけます。",
+    "button": {
+      "kind": "booking",
+      "label": "ご予約はこちら",
+      "url": "",
+    },
+    "heading": "ご予約をお待ちしております",
+  },
+  "headerLabel": "ご予約",
+  "textParts": [
+    {
+      "label": "見出し",
+      "path": "heading",
+    },
+    {
+      "label": "説明文",
+      "path": "body",
+    },
+    {
+      "label": "ボタンの文字",
+      "path": "button.label",
+    },
+  ],
+  "usesImage": [
+    [
+      "band",
+      false,
+    ],
+    [
+      "card",
+      false,
+    ],
+    [
+      "split",
+      false,
+    ],
+  ],
+}
+`;
+
+exports[`セクションの種類ごとの決まり > faq: 名前・デザイン案・既定値・ヘッダーの名前・AI に直してもらえる場所 1`] = `
+{
+  "def": {
+    "description": "質問と答えを並べる",
+    "label": "よくある質問",
+    "variants": [
+      {
+        "id": "accordion",
+        "label": "開いて読む",
+      },
+      {
+        "id": "list",
+        "label": "すべて表示",
+      },
+    ],
+  },
+  "defaults": {
+    "heading": "よくある質問",
+    "items": [
+      {
+        "a": "はい。ご希望やお悩みをうかがってから施術しますので、安心してお越しください。",
+        "q": "初めてでも大丈夫ですか？",
+      },
+      {
+        "a": "お電話、または Web 予約のマイページから承ります。",
+        "q": "予約の変更やキャンセルはできますか？",
+      },
+    ],
+  },
+  "headerLabel": "よくある質問",
+  "textParts": [
+    {
+      "label": "見出し",
+      "path": "heading",
+    },
+  ],
+  "usesImage": [
+    [
+      "accordion",
+      false,
+    ],
+    [
+      "list",
+      false,
+    ],
+  ],
+}
+`;
+
+exports[`セクションの種類ごとの決まり > gallery: 名前・デザイン案・既定値・ヘッダーの名前・AI に直してもらえる場所 1`] = `
+{
+  "def": {
+    "description": "スタイルや店内の写真を並べる",
+    "label": "ギャラリー",
+    "variants": [
+      {
+        "id": "grid",
+        "label": "グリッド",
+      },
+      {
+        "id": "scroll",
+        "label": "横に流す",
+      },
+    ],
+  },
+  "defaults": {
+    "heading": "スタイルギャラリー",
+    "images": [],
+    "lead": "",
+  },
+  "headerLabel": "ギャラリー",
+  "textParts": [
+    {
+      "label": "見出し",
+      "path": "heading",
+    },
+    {
+      "label": "説明文",
+      "path": "lead",
+    },
+  ],
+  "usesImage": [
+    [
+      "grid",
+      false,
+    ],
+    [
+      "scroll",
+      false,
+    ],
+  ],
+}
+`;
+
+exports[`セクションの種類ごとの決まり > hero: 名前・デザイン案・既定値・ヘッダーの名前・AI に直してもらえる場所 1`] = `
+{
+  "def": {
+    "description": "ページの最初に出す、キャッチコピーと予約ボタン",
+    "label": "メインビジュアル",
+    "variants": [
+      {
+        "id": "center",
+        "label": "中央寄せ",
+      },
+      {
+        "id": "split",
+        "label": "左右分割",
+      },
+      {
+        "id": "photo",
+        "label": "写真を大きく",
+      },
+    ],
+  },
+  "defaults": {
+    "button": {
+      "kind": "booking",
+      "label": "ご予約はこちら",
+      "url": "",
+    },
+    "eyebrow": "HAIR SALON",
+    "image": null,
+    "lead": "ひとりひとりの髪質と暮らしに合わせて、扱いやすく長持ちするスタイルをご提案します。",
+    "title": "髪から、毎日を整える。",
+  },
+  "headerLabel": "トップ",
+  "textParts": [
+    {
+      "label": "小見出し",
+      "path": "eyebrow",
+    },
+    {
+      "label": "キャッチコピー",
+      "path": "title",
+    },
+    {
+      "label": "説明文",
+      "path": "lead",
+    },
+    {
+      "label": "ボタンの文字",
+      "path": "button.label",
+    },
+  ],
+  "usesImage": [
+    [
+      "center",
+      true,
+    ],
+    [
+      "split",
+      true,
+    ],
+    [
+      "photo",
+      true,
+    ],
+  ],
+}
+`;
+
+exports[`セクションの種類ごとの決まり > instagram: 名前・デザイン案・既定値・ヘッダーの名前・AI に直してもらえる場所 1`] = `
+{
+  "def": {
+    "description": "接続した Instagram の新しい投稿を自動で並べる",
+    "label": "Instagram",
+    "variants": [
+      {
+        "id": "grid",
+        "label": "グリッド",
+      },
+      {
+        "id": "scroll",
+        "label": "横に流す",
+      },
+    ],
+  },
+  "defaults": {
+    "buttonLabel": "Instagram をフォロー",
+    "count": 3,
+    "heading": "Instagram",
+    "lead": "",
+    "showButton": true,
+  },
+  "headerLabel": "Instagram",
+  "textParts": [
+    {
+      "label": "見出し",
+      "path": "heading",
+    },
+    {
+      "label": "説明文",
+      "path": "lead",
+    },
+    {
+      "label": "ボタンの文字",
+      "path": "buttonLabel",
+    },
+  ],
+  "usesImage": [
+    [
+      "grid",
+      false,
+    ],
+    [
+      "scroll",
+      false,
+    ],
+  ],
+}
+`;
+
+exports[`セクションの種類ごとの決まり > map: 名前・デザイン案・既定値・ヘッダーの名前・AI に直してもらえる場所 1`] = `
+{
+  "def": {
+    "description": "お店の地図と、経路のボタン",
+    "label": "Google マップ",
+    "variants": [
+      {
+        "id": "wide",
+        "label": "地図を大きく",
+      },
+      {
+        "id": "split",
+        "label": "地図と住所を並べる",
+      },
+      {
+        "id": "card",
+        "label": "カード",
+      },
+    ],
+  },
+  "defaults": {
+    "directionsLabel": "Google マップで経路を見る",
+    "heading": "地図",
+    "note": "",
+    "showAddress": true,
+  },
+  "headerLabel": "地図",
+  "textParts": [
+    {
+      "label": "見出し",
+      "path": "heading",
+    },
+    {
+      "label": "補足",
+      "path": "note",
+    },
+    {
+      "label": "経路のボタンの文字",
+      "path": "directionsLabel",
+    },
+  ],
+  "usesImage": [
+    [
+      "wide",
+      false,
+    ],
+    [
+      "split",
+      false,
+    ],
+    [
+      "card",
+      false,
+    ],
+  ],
+}
+`;
+
+exports[`セクションの種類ごとの決まり > menu: 名前・デザイン案・既定値・ヘッダーの名前・AI に直してもらえる場所 1`] = `
+{
+  "def": {
+    "description": "「設定 → メニュー・料金」の内容を自動で表示",
+    "label": "メニュー・料金",
+    "variants": [
+      {
+        "id": "list",
+        "label": "一覧表",
+      },
+      {
+        "id": "columns",
+        "label": "2 列の一覧",
+      },
+      {
+        "id": "cards",
+        "label": "カード",
+      },
+    ],
+  },
+  "defaults": {
+    "heading": "メニュー・料金",
+    "hiddenMenuIds": [],
+    "lead": "",
+    "note": "表示は税込価格です。髪の長さや状態によって変わる場合があります。",
+    "showDuration": false,
+  },
+  "headerLabel": "メニュー",
+  "textParts": [
+    {
+      "label": "見出し",
+      "path": "heading",
+    },
+    {
+      "label": "説明文",
+      "path": "lead",
+    },
+    {
+      "label": "注記",
+      "path": "note",
+    },
+  ],
+  "usesImage": [
+    [
+      "list",
+      false,
+    ],
+    [
+      "columns",
+      false,
+    ],
+    [
+      "cards",
+      false,
+    ],
+  ],
+}
+`;
+
+exports[`セクションの種類ごとの決まり > reasons: 名前・デザイン案・既定値・ヘッダーの名前・AI に直してもらえる場所 1`] = `
+{
+  "def": {
+    "description": "お店の強みを 3〜6 つ並べる",
+    "label": "選ばれる理由",
+    "variants": [
+      {
+        "id": "cards",
+        "label": "カード",
+      },
+      {
+        "id": "numbered",
+        "label": "番号付き",
+      },
+      {
+        "id": "split",
+        "label": "見出しを左に",
+      },
+    ],
+  },
+  "defaults": {
+    "heading": "選ばれる理由",
+    "items": [
+      {
+        "body": "なりたいイメージと普段のお手入れをうかがってから施術します。",
+        "title": "丁寧なカウンセリング",
+      },
+      {
+        "body": "髪や頭皮の状態に合わせて、薬剤や施術の方法を選びます。",
+        "title": "髪と頭皮へのやさしさ",
+      },
+      {
+        "body": "ご自宅でのスタイリングやお手入れのしかたもお伝えします。",
+        "title": "おうちで再現しやすく",
+      },
+    ],
+    "lead": "",
+  },
+  "headerLabel": "選ばれる理由",
+  "textParts": [
+    {
+      "label": "見出し",
+      "path": "heading",
+    },
+    {
+      "label": "説明文",
+      "path": "lead",
+    },
+  ],
+  "usesImage": [
+    [
+      "cards",
+      false,
+    ],
+    [
+      "numbered",
+      false,
+    ],
+    [
+      "split",
+      false,
+    ],
+  ],
+}
+`;
+
+exports[`セクションの種類ごとの決まり > reviews: 名前・デザイン案・既定値・ヘッダーの名前・AI に直してもらえる場所 1`] = `
+{
+  "def": {
+    "description": "Google の口コミを、評価の高い順(または新しい順)にカードで並べる",
+    "label": "Google の口コミ",
+    "variants": [
+      {
+        "id": "cards",
+        "label": "カード",
+      },
+      {
+        "id": "scroll",
+        "label": "横に流す",
+      },
+    ],
+  },
+  "defaults": {
+    "count": 3,
+    "heading": "Google の口コミ",
+    "lead": "",
+    "linkLabel": "Google ですべての口コミを見る",
+    "showNames": true,
+    "showSummary": true,
+    "sort": "rating",
+  },
+  "headerLabel": "口コミ",
+  "textParts": [
+    {
+      "label": "見出し",
+      "path": "heading",
+    },
+    {
+      "label": "説明文",
+      "path": "lead",
+    },
+    {
+      "label": "Google へのリンクの文字",
+      "path": "linkLabel",
+    },
+  ],
+  "usesImage": [
+    [
+      "cards",
+      false,
+    ],
+    [
+      "scroll",
+      false,
+    ],
+  ],
+}
+`;
+
+exports[`セクションの種類ごとの決まり > staff: 名前・デザイン案・既定値・ヘッダーの名前・AI に直してもらえる場所 1`] = `
+{
+  "def": {
+    "description": "「設定 → スタッフ」の名前・役職に、写真と紹介文を添えて表示",
+    "label": "スタッフ紹介",
+    "variants": [
+      {
+        "id": "circle",
+        "label": "丸い写真",
+      },
+      {
+        "id": "cards",
+        "label": "大きなカード",
+      },
+    ],
+  },
+  "defaults": {
+    "heading": "スタッフ紹介",
+    "lead": "",
+    "members": [],
+  },
+  "headerLabel": "スタッフ",
+  "textParts": [
+    {
+      "label": "見出し",
+      "path": "heading",
+    },
+    {
+      "label": "説明文",
+      "path": "lead",
+    },
+  ],
+  "usesImage": [
+    [
+      "circle",
+      false,
+    ],
+    [
+      "cards",
+      false,
+    ],
+  ],
+}
+`;
+
+exports[`セクションの種類ごとの決まり > voices: 名前・デザイン案・既定値・ヘッダーの名前・AI に直してもらえる場所 1`] = `
+{
+  "def": {
+    "description": "いただいたご感想を、ご本人の了承を得て載せる",
+    "label": "お客様の声",
+    "variants": [
+      {
+        "id": "cards",
+        "label": "カード",
+      },
+      {
+        "id": "bubbles",
+        "label": "吹き出し",
+      },
+    ],
+  },
+  "defaults": {
+    "heading": "お客様の声",
+    "items": [],
+    "note": "※ いただいたご感想を、ご本人の了承を得て掲載しています。",
+  },
+  "headerLabel": "お客様の声",
+  "textParts": [
+    {
+      "label": "見出し",
+      "path": "heading",
+    },
+  ],
+  "usesImage": [
+    [
+      "cards",
+      false,
+    ],
+    [
+      "bubbles",
+      false,
+    ],
+  ],
+}
+`;
+
+exports[`セクションの種類ごとの決まり > 種類の並び順(追加パネルに出る順) 1`] = `
+[
+  "hero",
+  "concept",
+  "reasons",
+  "menu",
+  "campaign",
+  "staff",
+  "gallery",
+  "instagram",
+  "reviews",
+  "map",
+  "voices",
+  "faq",
+  "access",
+  "cta",
+]
+`;
+
+exports[`ページ全体 > ヘッダー・背景・検索向けの説明・表示されないボタン 1`] = `
+{
+  "backdrop": "/site-assets/00000000000000000000000000000001",
+  "backdropNoPhoto": null,
+  "defaultLinks": [
+    {
+      "label": "",
+      "sectionId": "s4",
+    },
+    {
+      "label": "",
+      "sectionId": "s6",
+    },
+    {
+      "label": "",
+      "sectionId": "s7",
+    },
+  ],
+  "headerEmpty": {
+    "cta": null,
+    "hours": "9:00〜18:00",
+    "instagram": null,
+    "logo": null,
+    "name": "",
+    "tel": null,
+  },
+  "headerFull": {
+    "cta": {
+      "external": false,
+      "href": "https://admin.example.com/book?from=lp",
+      "label": "予約する",
+    },
+    "hours": "10:00〜19:30・日・火曜定休",
+    "instagram": "https://www.instagram.com/rota_hair/",
+    "logo": null,
+    "name": "Rota Hair",
+    "tel": {
+      "href": "tel:0312345678",
+      "number": "03-1234-5678",
+    },
+  },
+  "hiddenButtonsEmpty": [
+    "hero",
+    "campaign",
+  ],
+  "hiddenButtonsFull": [],
+  "links": [
+    {
+      "id": "s4",
+      "label": "メニュー",
+    },
+    {
+      "id": "s6",
+      "label": "スタッフ紹介",
+    },
+    {
+      "id": "s13",
+      "label": "アクセス",
+    },
+  ],
+  "meta": {
+    "description": "ひとりひとりの髪質と暮らしに合わせて、扱いやすく長持ちするスタイルをご提案します。",
+    "title": "春のキャンペーン | Rota Hair",
+  },
+}
+`;
+
+exports[`ページ全体 > 内容を入れた 14 種類のページは、正規化しても変わらない 1`] = `
+{
+  "header": {
+    "brand": "name",
+    "button": {
+      "kind": "booking",
+      "label": "予約する",
+      "url": "",
+    },
+    "enabled": true,
+    "hours": true,
+    "instagram": true,
+    "links": [
+      {
+        "label": "",
+        "sectionId": "s4",
+      },
+      {
+        "label": "スタッフ紹介",
+        "sectionId": "s6",
+      },
+      {
+        "label": "",
+        "sectionId": "s13",
+      },
+    ],
+    "logo": null,
+    "phone": true,
+    "progress": true,
+    "show": "hero",
+    "showButton": true,
+    "style": "bar",
+    "tone": "glass",
+  },
+  "meta": {
+    "description": "",
+    "title": "",
+  },
+  "sections": [
+    {
+      "hidden": false,
+      "id": "s1",
+      "props": {
+        "button": {
+          "kind": "booking",
+          "label": "ご予約はこちら",
+          "url": "",
+        },
+        "eyebrow": "HAIR SALON",
+        "image": "/site-assets/00000000000000000000000000000001",
+        "lead": "ひとりひとりの髪質と暮らしに合わせて、扱いやすく長持ちするスタイルをご提案します。",
+        "title": "髪から、毎日を整える。",
+      },
+      "type": "hero",
+      "variant": "center",
+    },
+    {
+      "hidden": false,
+      "id": "s2",
+      "props": {
+        "body": "丁寧なカウンセリングで、なりたいイメージと普段のお手入れをうかがいます。
+ご自宅でも再現しやすいスタイルを大切にしています。",
+        "heading": "コンセプト",
+        "image": "/site-assets/00000000000000000000000000000002",
+      },
+      "type": "concept",
+      "variant": "center",
+    },
+    {
+      "hidden": false,
+      "id": "s3",
+      "props": {
+        "heading": "選ばれる理由",
+        "items": [
+          {
+            "body": "なりたいイメージと普段のお手入れをうかがってから施術します。",
+            "title": "丁寧なカウンセリング",
+          },
+          {
+            "body": "髪や頭皮の状態に合わせて、薬剤や施術の方法を選びます。",
+            "title": "髪と頭皮へのやさしさ",
+          },
+          {
+            "body": "ご自宅でのスタイリングやお手入れのしかたもお伝えします。",
+            "title": "おうちで再現しやすく",
+          },
+        ],
+        "lead": "3 つのこだわり",
+      },
+      "type": "reasons",
+      "variant": "cards",
+    },
+    {
+      "hidden": false,
+      "id": "s4",
+      "props": {
+        "heading": "メニュー・料金",
+        "hiddenMenuIds": [
+          3,
+        ],
+        "lead": "すべて税込です",
+        "note": "表示は税込価格です。髪の長さや状態によって変わる場合があります。",
+        "showDuration": true,
+      },
+      "type": "menu",
+      "variant": "list",
+    },
+    {
+      "hidden": false,
+      "id": "s5",
+      "props": {
+        "body": "この季節だけのセットです。",
+        "button": {
+          "kind": "tel",
+          "label": "電話で予約",
+          "url": "",
+        },
+        "eyebrow": "CAMPAIGN",
+        "hiddenPromotionIds": [
+          2,
+        ],
+        "image": "/site-assets/00000000000000000000000000000003",
+        "period": "12月31日まで",
+        "showPromotions": true,
+        "title": "期間限定キャンペーン",
+      },
+      "type": "campaign",
+      "variant": "banner",
+    },
+    {
+      "hidden": false,
+      "id": "s6",
+      "props": {
+        "heading": "スタッフ紹介",
+        "lead": "スタッフをご紹介します",
+        "members": [
+          {
+            "bio": "カットが得意です。",
+            "hidden": false,
+            "photo": "/site-assets/00000000000000000000000000000004",
+            "staffId": 1,
+          },
+          {
+            "bio": "",
+            "hidden": true,
+            "photo": null,
+            "staffId": 3,
+          },
+        ],
+      },
+      "type": "staff",
+      "variant": "circle",
+    },
+    {
+      "hidden": false,
+      "id": "s7",
+      "props": {
+        "heading": "スタイルギャラリー",
+        "images": [
+          {
+            "caption": "ショートボブ",
+            "src": "/site-assets/00000000000000000000000000000005",
+          },
+          {
+            "caption": "",
+            "src": "/site-assets/00000000000000000000000000000006",
+          },
+          {
+            "caption": "ハイライト",
+            "src": "/site-assets/00000000000000000000000000000007",
+          },
+        ],
+        "lead": "最近のスタイル",
+      },
+      "type": "gallery",
+      "variant": "grid",
+    },
+    {
+      "hidden": false,
+      "id": "s8",
+      "props": {
+        "buttonLabel": "Instagram をフォロー",
+        "count": 6,
+        "heading": "Instagram",
+        "lead": "新しい投稿",
+        "showButton": true,
+      },
+      "type": "instagram",
+      "variant": "grid",
+    },
+    {
+      "hidden": false,
+      "id": "s9",
+      "props": {
+        "count": 3,
+        "heading": "Google の口コミ",
+        "lead": "いただいた口コミ",
+        "linkLabel": "Google ですべての口コミを見る",
+        "showNames": true,
+        "showSummary": true,
+        "sort": "rating",
+      },
+      "type": "reviews",
+      "variant": "cards",
+    },
+    {
+      "hidden": false,
+      "id": "s10",
+      "props": {
+        "directionsLabel": "Google マップで経路を見る",
+        "heading": "地図",
+        "note": "渋谷駅から徒歩 5 分",
+        "showAddress": true,
+      },
+      "type": "map",
+      "variant": "wide",
+    },
+    {
+      "hidden": false,
+      "id": "s11",
+      "props": {
+        "heading": "お客様の声",
+        "items": [
+          {
+            "attribute": "30代・カット",
+            "name": "K 様",
+            "text": "初めてでも安心でした。",
+          },
+          {
+            "attribute": "",
+            "name": "",
+            "text": "毎朝のセットが楽になりました。
+ありがとうございます。",
+          },
+        ],
+        "note": "※ いただいたご感想を、ご本人の了承を得て掲載しています。",
+      },
+      "type": "voices",
+      "variant": "cards",
+    },
+    {
+      "hidden": false,
+      "id": "s12",
+      "props": {
+        "heading": "よくある質問",
+        "items": [
+          {
+            "a": "はい。ご希望やお悩みをうかがってから施術しますので、安心してお越しください。",
+            "q": "初めてでも大丈夫ですか？",
+          },
+          {
+            "a": "お電話、または Web 予約のマイページから承ります。",
+            "q": "予約の変更やキャンセルはできますか？",
+          },
+        ],
+      },
+      "type": "faq",
+      "variant": "accordion",
+    },
+    {
+      "hidden": false,
+      "id": "s13",
+      "props": {
+        "heading": "アクセス・営業時間",
+        "note": "駐車場はありません",
+        "showHours": true,
+        "showMap": true,
+      },
+      "type": "access",
+      "variant": "simple",
+    },
+    {
+      "hidden": false,
+      "id": "s14",
+      "props": {
+        "body": "Web から 24 時間いつでもご予約いただけます。",
+        "button": {
+          "kind": "url",
+          "label": "サイトを見る",
+          "url": "https://example.com/",
+        },
+        "heading": "ご予約をお待ちしております",
+      },
+      "type": "cta",
+      "variant": "band",
+    },
+  ],
+  "theme": {
+    "font": "sans",
+    "layout": "standard",
+    "motion": "subtle",
+    "palette": "linen",
+    "parallax": {
+      "cardBlur": true,
+      "cardClear": 0,
+      "focusX": 50,
+      "focusY": 50,
+      "zoom": 100,
+    },
+  },
+  "v": 1,
+}
+`;
+
+exports[`ページ全体 > 壊れた値・古い値を入れたページの正規化 1`] = `
+{
+  "header": {
+    "brand": "logo",
+    "button": {
+      "kind": "tel",
+      "label": "予約する",
+      "url": "",
+    },
+    "enabled": true,
+    "hours": false,
+    "instagram": false,
+    "links": [
+      {
+        "label": "LLLLLLLLLLLLLLLL",
+        "sectionId": "xyz",
+      },
+    ],
+    "logo": null,
+    "phone": false,
+    "progress": false,
+    "show": "hero",
+    "showButton": true,
+    "style": "float",
+    "tone": "accent",
+  },
+  "meta": {
+    "description": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+    "title": "",
+  },
+  "sections": [
+    {
+      "hidden": false,
+      "id": "n0",
+      "props": {
+        "button": {
+          "kind": "booking",
+          "label": "ご予約はこちら",
+          "url": "",
+        },
+        "eyebrow": "E",
+        "image": null,
+        "lead": "ひとりひとりの髪質と暮らしに合わせて、扱いやすく長持ちするスタイルをご提案します。",
+        "title": "tttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt",
+      },
+      "type": "hero",
+      "variant": "center",
+    },
+    {
+      "hidden": false,
+      "id": "n1",
+      "props": {
+        "body": "丁寧なカウンセリングで、なりたいイメージと普段のお手入れをうかがいます。
+ご自宅でも再現しやすいスタイルを大切にしています。",
+        "heading": "コンセプト",
+        "image": null,
+      },
+      "type": "concept",
+      "variant": "center",
+    },
+    {
+      "hidden": false,
+      "id": "n2",
+      "props": {
+        "heading": "選ばれる理由",
+        "items": [
+          {
+            "body": "b",
+            "title": "",
+          },
+          {
+            "body": "",
+            "title": "",
+          },
+          {
+            "body": "",
+            "title": "",
+          },
+        ],
+        "lead": "",
+      },
+      "type": "reasons",
+      "variant": "cards",
+    },
+    {
+      "hidden": false,
+      "id": "n3",
+      "props": {
+        "heading": "メニュー・料金",
+        "hiddenMenuIds": [
+          1,
+          6,
+        ],
+        "lead": "",
+        "note": "表示は税込価格です。髪の長さや状態によって変わる場合があります。",
+        "showDuration": false,
+      },
+      "type": "menu",
+      "variant": "list",
+    },
+    {
+      "hidden": false,
+      "id": "n4",
+      "props": {
+        "body": "",
+        "button": {
+          "kind": "booking",
+          "label": "ご予約はこちら",
+          "url": "",
+        },
+        "eyebrow": "E",
+        "hiddenPromotionIds": [],
+        "image": null,
+        "period": "",
+        "showPromotions": false,
+        "title": "tttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt",
+      },
+      "type": "campaign",
+      "variant": "banner",
+    },
+    {
+      "hidden": false,
+      "id": "n5",
+      "props": {
+        "heading": "スタッフ紹介",
+        "lead": "",
+        "members": [
+          {
+            "bio": "",
+            "hidden": false,
+            "photo": null,
+            "staffId": 1,
+          },
+          {
+            "bio": "b",
+            "hidden": false,
+            "photo": "/p.jpg",
+            "staffId": 2,
+          },
+        ],
+      },
+      "type": "staff",
+      "variant": "circle",
+    },
+    {
+      "hidden": false,
+      "id": "n6",
+      "props": {
+        "heading": "スタイルギャラリー",
+        "images": [
+          {
+            "caption": "",
+            "src": "/ok.jpg",
+          },
+        ],
+        "lead": "",
+      },
+      "type": "gallery",
+      "variant": "grid",
+    },
+    {
+      "hidden": false,
+      "id": "n7",
+      "props": {
+        "buttonLabel": "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB",
+        "count": 3,
+        "heading": "Instagram",
+        "lead": "",
+        "showButton": false,
+      },
+      "type": "instagram",
+      "variant": "grid",
+    },
+    {
+      "hidden": false,
+      "id": "n8",
+      "props": {
+        "count": 3,
+        "heading": "Google の口コミ",
+        "lead": "",
+        "linkLabel": "Google ですべての口コミを見る",
+        "showNames": true,
+        "showSummary": false,
+        "sort": "rating",
+      },
+      "type": "reviews",
+      "variant": "cards",
+    },
+    {
+      "hidden": false,
+      "id": "n9",
+      "props": {
+        "directionsLabel": "",
+        "heading": "地図",
+        "note": "",
+        "showAddress": true,
+      },
+      "type": "map",
+      "variant": "wide",
+    },
+    {
+      "hidden": false,
+      "id": "n10",
+      "props": {
+        "heading": "お客様の声",
+        "items": [
+          {
+            "attribute": "a",
+            "name": "",
+            "text": "t",
+          },
+          {
+            "attribute": "",
+            "name": "",
+            "text": "",
+          },
+          {
+            "attribute": "",
+            "name": "",
+            "text": "",
+          },
+        ],
+        "note": "※ いただいたご感想を、ご本人の了承を得て掲載しています。",
+      },
+      "type": "voices",
+      "variant": "cards",
+    },
+    {
+      "hidden": false,
+      "id": "n11",
+      "props": {
+        "heading": "よくある質問",
+        "items": [
+          {
+            "a": "",
+            "q": "q",
+          },
+          {
+            "a": "",
+            "q": "",
+          },
+          {
+            "a": "",
+            "q": "",
+          },
+        ],
+      },
+      "type": "faq",
+      "variant": "accordion",
+    },
+    {
+      "hidden": false,
+      "id": "n12",
+      "props": {
+        "heading": "アクセス・営業時間",
+        "note": "",
+        "showHours": true,
+        "showMap": false,
+      },
+      "type": "access",
+      "variant": "simple",
+    },
+    {
+      "hidden": false,
+      "id": "n13",
+      "props": {
+        "body": "Web から 24 時間いつでもご予約いただけます。",
+        "button": {
+          "kind": "booking",
+          "label": "ご予約はこちら",
+          "url": "",
+        },
+        "heading": "ご予約をお待ちしております",
+      },
+      "type": "cta",
+      "variant": "band",
+    },
+  ],
+  "theme": {
+    "font": "serif",
+    "layout": "parallax",
+    "motion": "subtle",
+    "palette": "linen",
+    "parallax": {
+      "cardBlur": true,
+      "cardClear": 0,
+      "focusX": 0,
+      "focusY": 100,
+      "zoom": 250,
+    },
+  },
+  "v": 1,
+}
+`;
+
+exports[`ページ全体 > 新しく作ったページ 1`] = `
+{
+  "header": {
+    "brand": "name",
+    "button": {
+      "kind": "booking",
+      "label": "予約する",
+      "url": "",
+    },
+    "enabled": true,
+    "hours": false,
+    "instagram": false,
+    "links": [
+      {
+        "label": "",
+        "sectionId": "s3",
+      },
+      {
+        "label": "",
+        "sectionId": "s4",
+      },
+    ],
+    "logo": null,
+    "phone": false,
+    "progress": false,
+    "show": "hero",
+    "showButton": true,
+    "style": "bar",
+    "tone": "glass",
+  },
+  "meta": {
+    "description": "",
+    "title": "",
+  },
+  "sections": [
+    {
+      "hidden": false,
+      "id": "s1",
+      "props": {
+        "button": {
+          "kind": "booking",
+          "label": "ご予約はこちら",
+          "url": "",
+        },
+        "eyebrow": "HAIR SALON",
+        "image": null,
+        "lead": "ひとりひとりの髪質と暮らしに合わせて、扱いやすく長持ちするスタイルをご提案します。",
+        "title": "髪から、毎日を整える。",
+      },
+      "type": "hero",
+      "variant": "center",
+    },
+    {
+      "hidden": false,
+      "id": "s2",
+      "props": {
+        "body": "丁寧なカウンセリングで、なりたいイメージと普段のお手入れをうかがいます。
+ご自宅でも再現しやすいスタイルを大切にしています。",
+        "heading": "コンセプト",
+        "image": null,
+      },
+      "type": "concept",
+      "variant": "center",
+    },
+    {
+      "hidden": false,
+      "id": "s3",
+      "props": {
+        "heading": "メニュー・料金",
+        "hiddenMenuIds": [],
+        "lead": "",
+        "note": "表示は税込価格です。髪の長さや状態によって変わる場合があります。",
+        "showDuration": false,
+      },
+      "type": "menu",
+      "variant": "list",
+    },
+    {
+      "hidden": false,
+      "id": "s4",
+      "props": {
+        "heading": "アクセス・営業時間",
+        "note": "",
+        "showHours": true,
+        "showMap": true,
+      },
+      "type": "access",
+      "variant": "simple",
+    },
+    {
+      "hidden": false,
+      "id": "s5",
+      "props": {
+        "body": "Web から 24 時間いつでもご予約いただけます。",
+        "button": {
+          "kind": "booking",
+          "label": "ご予約はこちら",
+          "url": "",
+        },
+        "heading": "ご予約をお待ちしております",
+      },
+      "type": "cta",
+      "variant": "band",
+    },
+  ],
+  "theme": {
+    "font": "sans",
+    "layout": "standard",
+    "motion": "subtle",
+    "palette": "linen",
+    "parallax": {
+      "cardBlur": true,
+      "cardClear": 0,
+      "focusX": 50,
+      "focusY": 50,
+      "zoom": 100,
+    },
+  },
+  "v": 1,
+}
+`;
