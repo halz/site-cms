@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { appMode, cmsAllows, isCmsMode } from "../app-mode";
+import { appMode, cmsAllows, isCmsMode, parseAppMode } from "../app-mode";
 
 describe("アプリのモード", () => {
   afterEach(() => vi.unstubAllEnvs());
@@ -7,11 +7,16 @@ describe("アプリのモード", () => {
   it("APP_MODE=cms のときだけ CMS モード。ほかはサロン", () => {
     vi.stubEnv("APP_MODE", "");
     expect(appMode()).toBe("salon");
-    vi.stubEnv("APP_MODE", "CMS");
+    vi.stubEnv("APP_MODE", "salon");
     expect(isCmsMode()).toBe(false);
     vi.stubEnv("APP_MODE", "cms");
     expect(appMode()).toBe("cms");
     expect(isCmsMode()).toBe(true);
+  });
+
+  it("前後の空白・引用符・大文字は無視する", () => {
+    for (const v of [" cms", "cms ", "CMS", "Cms", '"cms"', "'cms'", " \"cms\" ", "cms\n"]) expect(parseAppMode(v), JSON.stringify(v)).toBe("cms");
+    for (const v of [undefined, "", "cmss", "c ms", "salon", '"cms', "true"]) expect(parseAppMode(v), JSON.stringify(v)).toBe("salon");
   });
 });
 

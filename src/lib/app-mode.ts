@@ -5,7 +5,11 @@
 
 export type AppMode = "salon" | "cms";
 
-export const appMode = (): AppMode => (process.env.APP_MODE === "cms" ? "cms" : "salon");
+/** 値の前後の空白・引用符と大文字・小文字の違いは無視する(Vercel の画面で「 cms」「CMS」「"cms"」と入れても CMS モード) */
+export const parseAppMode = (value: string | undefined): AppMode =>
+  (value ?? "").trim().replace(/^(["'])(.*)\1$/, "$2").trim().toLowerCase() === "cms" ? "cms" : "salon";
+
+export const appMode = (): AppMode => parseAppMode(process.env.APP_MODE);
 export const isCmsMode = () => appMode() === "cms";
 
 /** CMS モードで開ける管理画面(この下の画面も含む)。公開 LP(/・/<URL 名>)は proxy が先に出すので、ここには入れない */
