@@ -1,0 +1,48 @@
+"use client";
+
+import { REVIEW_COUNTS, REVIEW_POOL } from "@/lp/core/doc";
+import { SectionStatus, type FieldsProps } from "@/lp/editor/field-kit";
+import { TextField, Toggle } from "@/lp/editor/fields";
+
+/** 編集画面の「内容」の欄 */
+export function ReviewsFields({ section, data, set }: FieldsProps<"reviews">) {
+  const p = section.props;
+  return (
+    <div className="space-y-4">
+      <SectionStatus type="reviews" data={data} />
+      <TextField label="見出し" value={p.heading} maxLength={80} onChange={(v) => set("heading", v)} />
+      <TextField label="説明文（任意）" value={p.lead} multiline rows={2} maxLength={400} onChange={(v) => set("lead", v)} />
+      <fieldset className="space-y-1.5">
+        <legend className="mb-1 text-[12px] text-soft">並べる数</legend>
+        <div className="flex gap-1.5">
+          {REVIEW_COUNTS.map((n) => (
+            <button key={n} type="button" aria-pressed={p.count === n} onClick={() => set("count", n, false)} className={`h-9 flex-1 rounded-lg border text-[13px] ${p.count === n ? "border-primary bg-primary/10 font-medium" : "border-border"}`}>
+              {n} 件
+            </button>
+          ))}
+        </div>
+      </fieldset>
+      <fieldset className="space-y-1.5">
+        <legend className="mb-1 text-[12px] text-soft">並べ方</legend>
+        {(
+          [
+            ["rating", "評価の高い順", `新しい口コミ ${REVIEW_POOL} 件の中から、星の多い順に並べます。`],
+            ["recent", "新しい順", "届いた順に並べます。"],
+          ] as const
+        ).map(([v, label, hint]) => (
+          <label key={v} className="flex items-start gap-2 text-[13px]">
+            <input type="radio" name={`sort-${section.id}`} checked={p.sort === v} onChange={() => set("sort", v, false)} className="mt-0.5 size-4 accent-[var(--accent)]" />
+            <span>
+              {label}
+              <span className="block text-[12px] text-soft">{hint}</span>
+            </span>
+          </label>
+        ))}
+      </fieldset>
+      <Toggle label="平均の評価と件数を出す" checked={p.showSummary} onChange={(v) => set("showSummary", v, false)} hint="評価の高い順に並べるときは、全体の評価も一緒に出すと、見る人に公平です。" />
+      <Toggle label="投稿者の名前を出す" checked={p.showNames} onChange={(v) => set("showNames", v, false)} hint="出さないときは「Google のユーザー」と表示します。" />
+      <TextField label="Google へのリンクの文字" value={p.linkLabel} maxLength={40} onChange={(v) => set("linkLabel", v)} hint="空にするとリンクを出しません。" />
+      <p className="text-[12px] leading-relaxed text-soft">口コミの本文はそのまま出します（AI でも書き換えません）。新しい口コミは毎朝取り込まれます。</p>
+    </div>
+  );
+}

@@ -3,7 +3,7 @@
 // AI の答えの形(ai-schema.ts)の 4 つを足して、それぞれの対応表に 1 行足す(足し忘れは型のエラーになる)。
 // ここ(def.ts)は純粋な処理だけ。画面の部品や zod は置かない(公開ページに編集用のコードを入れないため)
 import type { LpVariant } from "./kit";
-import type { LpSourceName } from "./sources";
+import type { LpAdminLink, LpSourceName, LpSources } from "./sources";
 
 /** AI が書き直してよい一覧(項目の数は変えない)。key = props の中の一覧の名前 / name = 画面に出す項目の呼び名 */
 export type AiListPart = { key: string; name: string; fields: readonly { key: string; label: string }[] };
@@ -37,6 +37,8 @@ export type SectionDef<T extends string, P, N extends LpSourceName = never> = {
   usesImage?: (variant: string) => boolean;
   /** セクションを追加する画面での分類。integration = 「Instagram・Google の情報」 */
   addGroup?: "integration";
+  /** 使うデータの状態(連携が済んでいて使えるか)。セクションの追加・内容の欄に出す。fix = 使えないときに案内する、直す場所 */
+  status?: (d: Pick<LpSources, N>) => { ok: boolean; text: string; fix?: LpAdminLink };
   /**
    * AI 編集: text = 直してもらえる文章の場所 / list = 書き直してよい一覧 / current = AI に見せる「今の内容」(AI が変えてよい項目だけ) /
    * note = 編集画面の AI の欄に出す注意書き(AI が変えないものがあるとき)

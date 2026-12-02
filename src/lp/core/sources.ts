@@ -21,6 +21,9 @@ export type LpSources = {
 /** 以前の名前(LpSources と同じ) */
 export type LpData = LpSources;
 
+/** お店のデータを直す場所(載っているアプリの管理画面)の名前。行き先と名前は、差し込み口(site.adminLinks)が決める */
+export type LpAdminLink = "shop" | "menus" | "staff" | "promotions" | "instagram" | "google";
+
 /** お店のデータの名前 */
 export type LpSourceName = keyof LpSources;
 

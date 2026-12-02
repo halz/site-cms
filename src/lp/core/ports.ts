@@ -7,7 +7,7 @@
 // - 受け渡すのは JSON にできる値(DB の行・画面の部品・アプリ側の権限の型は渡さない)。写真のバイト列(data.image)だけは例外
 // - お店のデータ(data.load)は、LP に出す項目だけを 1 つずつ写したもの。お客様の個人情報は入れない
 import type { ZodType } from "zod";
-import type { LpData } from "./doc";
+import type { LpAdminLink, LpData, LpSourceName } from "./sources";
 
 /** ログイン中の人が LP でできること */
 export type LpAccess = {
@@ -30,9 +30,6 @@ export type LpAuditAction =
   | "lp.unpublish"
   | "lp.home"
   | "lp.delete";
-
-/** お店のデータの名前(LpData の項目) */
-export type LpSourceName = keyof LpData;
 
 /** AI 編集の状態。ready = 設定が済んでいて使える / remaining = 今月あと何回使えるか(null = 上限なし) */
 export type LpAiStatus = { ready: boolean; remaining: number | null; provider: string; providerLabel: string; model: string };
@@ -61,9 +58,14 @@ export interface LpHost {
     /** お店のデータに含まれる写真(いまは Instagram の投稿の写真だけ)。無ければ null */
     image(source: "instagram", id: string): Promise<{ contentType: string; data: Uint8Array } | null>;
   };
-  /** 載っているアプリについての決まった値(関数ではないので、そのまま読む) */
-  site: {
-    /** どんなお店の LP か。AI への指示文に入れる(例: 「日本の美容室」) */
-    aiPersona: string;
-  };
+  /** 載っているアプリについての決まった値 */
+  site: LpSite;
 }
+
+/** 載っているアプリについての決まった値(関数ではないので、編集画面のブラウザ側からもそのまま読める。実装は src/lp/host/site.ts) */
+export type LpSite = {
+  /** どんなお店の LP か。AI への指示文に入れる(例: 「日本の美容室」) */
+  aiPersona: string;
+  /** お店のデータを直す場所(管理画面のページ)。編集画面の案内のリンクに使う */
+  adminLinks: Record<LpAdminLink, { href: string; label: string }>;
+};

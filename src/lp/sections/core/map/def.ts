@@ -25,6 +25,10 @@ export const map = defineSection<"map", MapProps, "map">({
   headerLinkLabel: "地図",
   headerLinkDefault: true,
   addGroup: "integration",
+  status: ({ map: m }) => ({
+    ok: Boolean(m.embedUrl || m.directionsUrl),
+    text: m.embedUrl ? "お店の地図と経路のボタンを使えます" : m.directionsUrl ? "経路のボタンを使えます（地図の埋め込みは提供側の設定がまだです）" : "住所が未設定です（設定 → 店舗・営業時間）",
+  }),
   ai: {
     text: [
       { path: "heading", label: "見出し" },

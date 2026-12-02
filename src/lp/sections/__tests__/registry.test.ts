@@ -2,7 +2,8 @@
 import { describe, expect, it } from "vitest";
 import { normalizeLpDoc } from "@/lp/core/doc";
 import type { SectionDef } from "@/lp/core/section-def";
-import type { LpSourceName } from "@/lp/core/sources";
+import { EMPTY_DATA, FULL_DATA } from "@/lp/core/__tests__/fixtures";
+import type { LpSourceName, LpSources } from "@/lp/core/sources";
 import { corePack, LP_SECTION_ORDER, LP_STARTER_SECTIONS, salonPack, SECTION_DEFS, socialPack } from "../defs";
 
 type AnyDef = SectionDef<string, Record<string, unknown>, LpSourceName>;
@@ -65,5 +66,33 @@ describe("セクションの登録", () => {
   it("知らない種類のセクションは捨てる(登録した種類だけが残る)", () => {
     const doc = normalizeLpDoc({ sections: [{ type: "hero" }, { type: "not-registered" }, { type: "cta" }] });
     expect(doc.sections.map((s) => s.type)).toEqual(["hero", "cta"]);
+  });
+});
+
+describe("使うデータの状態(セクションの追加・内容の欄に出す案内)", () => {
+  const status = (type: "instagram" | "reviews" | "map", data: LpSources) => (SECTION_DEFS[type] as unknown as AnyDef).status?.(data);
+
+  it("連携が済んでいるお店: 使える", () => {
+    expect(status("instagram", FULL_DATA)).toEqual({ ok: true, text: "@rota_hair の投稿 12 件を使えます", fix: "instagram" });
+    expect(status("reviews", FULL_DATA)).toEqual({ ok: true, text: "本文のある口コミ 4 件から並べます（平均 ★4.6）", fix: "google" });
+    expect(status("map", FULL_DATA)).toEqual({ ok: true, text: "お店の地図と経路のボタンを使えます" });
+  });
+
+  it("何も設定していないお店: 使えない理由と、直す場所", () => {
+    expect(status("instagram", EMPTY_DATA)).toEqual({ ok: false, text: "Instagram が未設定です。アカウント名を入れるか接続すると使えます", fix: "instagram" });
+    expect(status("reviews", EMPTY_DATA)).toEqual({ ok: false, text: "Google ビジネスプロフィールが未接続です（提供側の Google の承認が必要）", fix: "google" });
+    // 地図は、住所を入れる場所を文面で案内する(リンクは出さない)
+    expect(status("map", EMPTY_DATA)).toEqual({ ok: false, text: "住所が未設定です（設定 → 店舗・営業時間）" });
+  });
+
+  it("途中の状態: アカウント名だけの Instagram・本文のある口コミが無い・経路だけ", () => {
+    const ig = { username: "rota_hair", profileUrl: "https://www.instagram.com/rota_hair/", connected: false, posts: [] };
+    expect(status("instagram", { ...EMPTY_DATA, instagram: ig })).toMatchObject({ ok: true, text: "@rota_hair へのリンク・フォローのボタンを使えます（投稿を並べるには接続が必要）" });
+    expect(status("reviews", { ...EMPTY_DATA, googleReviews: { average: null, total: 0, url: null, items: [] } })).toMatchObject({ ok: false, text: "本文のある口コミがまだありません" });
+    expect(status("map", { ...EMPTY_DATA, map: { embedUrl: null, directionsUrl: "https://example.com/dir", live: true } })).toMatchObject({ ok: true, text: "経路のボタンを使えます（地図の埋め込みは提供側の設定がまだです）" });
+  });
+
+  it("状態を持つのは、追加画面で「Instagram・Google の情報」にまとめる種類だけ", () => {
+    for (const [, def] of defs) expect(Boolean(def.status)).toBe(def.addGroup === "integration");
   });
 });

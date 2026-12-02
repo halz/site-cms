@@ -15,6 +15,7 @@ import { getPermissionSettings } from "@/lib/settings";
 import type { LpHost } from "@/lp/core/ports";
 import { getLpSettings } from "@/lp/server/settings";
 import { data } from "./data";
+import { lpSite } from "./site";
 
 // 差し込み口の実装(サロンの管理画面に組み込むときのもの)。
 // LP のコードのうち、サロンの機能("@/lib/…" など)を読んでよいのは、この host フォルダだけ(ESLint で確かめる)。
@@ -58,5 +59,5 @@ export const lpHost: LpHost = {
 
   data,
 
-  site: { aiPersona: "日本の美容室" },
+  site: lpSite,
 };

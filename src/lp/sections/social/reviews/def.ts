@@ -32,6 +32,15 @@ export const reviews = defineSection<"reviews", ReviewsProps, "googleReviews">({
   needs: ["googleReviews"],
   headerLinkLabel: "口コミ",
   addGroup: "integration",
+  status: ({ googleReviews: g }) => ({
+    ok: Boolean(g?.items.length),
+    text: g
+      ? g.items.length
+        ? `本文のある口コミ ${g.items.length} 件から並べます${g.average != null ? `（平均 ★${g.average.toFixed(1)}）` : ""}`
+        : "本文のある口コミがまだありません"
+      : "Google ビジネスプロフィールが未接続です（提供側の Google の承認が必要）",
+    fix: "google",
+  }),
   // Google の口コミの本文は AI に見せない・変えない(見出し・説明・リンクの文字だけ)
   ai: {
     text: [

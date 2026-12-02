@@ -25,6 +25,15 @@ export const instagram = defineSection<"instagram", InstagramProps, "instagram">
   needs: ["instagram"],
   headerLinkLabel: "Instagram",
   addGroup: "integration",
+  status: ({ instagram: ig }) => ({
+    ok: Boolean(ig),
+    text: ig?.connected
+      ? `@${ig.username} の投稿 ${ig.posts.length} 件を使えます`
+      : ig
+        ? `@${ig.username} へのリンク・フォローのボタンを使えます（投稿を並べるには接続が必要）`
+        : "Instagram が未設定です。アカウント名を入れるか接続すると使えます",
+    fix: "instagram",
+  }),
   ai: {
     text: [
       { path: "heading", label: "見出し" },

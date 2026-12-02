@@ -3,12 +3,8 @@
 import Link from "next/link";
 import { ChevronDown, ChevronLeft, ChevronUp, CopyIcon, EyeIcon, EyeOffIcon, PlusIcon, TrashIcon } from "@/lp/host/ui";
 import {
-  REVIEW_COUNTS,
-  REVIEW_POOL,
-  INSTAGRAM_COUNTS,
   LP_FONTS,
   LP_HEADER_SHOWS,
-  LP_LIST_MAX,
   LP_MAX_SECTIONS,
   LP_LAYOUT_IDS,
   LP_LAYOUTS,
@@ -22,19 +18,18 @@ import {
   type LpDoc,
   type LpFontId,
   type LpSection,
-  type LpSectionOf,
   type LpSectionType,
   newSection,
   parallaxBackdrop,
-  upsertMember,
+  sectionDef,
 } from "@/lp/core/doc";
 import { setSectionProp, setTheme, setVariant } from "@/lp/core/edit";
-import { MENU_CATEGORIES, MENU_CATEGORY_LABELS, minToHm, yen } from "@/lp/host/format";
+import { SectionFields } from "@/lp/sections/fields";
 import { type AiInfo, AiPanel } from "./ai-panel";
+import { SectionStatus } from "./field-kit";
 import { HeaderPanel } from "./header-panel";
 import { HistoryPanel } from "./history-panel";
-import { BackdropCropper, ParallaxSettings } from "./parallax-settings";
-import { ButtonField, GalleryField, ImageField, InstagramPicker, ListEditor, TextField, Toggle } from "./fields";
+import { ParallaxSettings } from "./parallax-settings";
 import { type Device, SectionThumb } from "./thumb";
 
 export type EditorOps = {
@@ -396,459 +391,21 @@ function SectionPanel({
   );
 }
 
-/** セクションの種類ごとの「内容」 */
+/** セクションの種類ごとの「内容」(編集フォームは src/lp/sections/<パック>/<種類>/fields.tsx) */
 function ContentFields({ doc, section, data, ops, pageId }: { doc: LpDoc; section: LpSection; data: LpData; ops: EditorOps; pageId: number }) {
   // 文字の入力は、続けて打った分を「元に戻す」1 回にまとめる(key)。切り替え・選択は毎回 1 回
   const set = (path: string, v: unknown, typing = true) => ops.apply((d) => setSectionProp(d, section.id, path, v), typing ? `${section.id}:${path}` : null);
-  const image = (hint: string) => {
-    const s = section as LpSectionOf<"hero"> | LpSectionOf<"concept"> | LpSectionOf<"campaign">;
-    return <ImageField pageId={pageId} value={s.props.image} onChange={(url) => set("image", url, false)} hint={hint} />;
-  };
-
-  switch (section.type) {
-    case "hero": {
-      const p = section.props;
-      const imageHint = { center: "写真は文字の後ろに薄く敷かれます。", split: "写真は右側（スマホでは下）に出ます。", photo: "写真を画面いっぱいに出し、白い文字を重ねます。明るすぎない写真がおすすめです。" }[section.variant] ?? "";
-      return (
-        <div className="space-y-4">
-          <TextField label="小見出し" value={p.eyebrow} maxLength={60} onChange={(v) => set("eyebrow", v)} placeholder="例: HAIR SALON" />
-          <TextField label="キャッチコピー" value={p.title} multiline rows={2} maxLength={120} onChange={(v) => set("title", v)} />
-          <TextField label="説明文" value={p.lead} multiline rows={4} maxLength={400} onChange={(v) => set("lead", v)} />
-          <ButtonField value={p.button} data={data} onChange={(k, v) => set(`button.${k}`, v, k !== "kind")} />
-          {image(imageHint)}
-          {/* パララックスで、この写真がページの背景になっているとき: 背景としての位置・大きさ(ページ全体の「レイアウト」と同じ) */}
-          {doc.theme.layout === "parallax" && p.image && parallaxBackdrop(doc.sections) === p.image && doc.sections.find((x) => !x.hidden)?.id === section.id && (
-            <div className="space-y-2 rounded-lg border border-border p-3" data-hero-backdrop>
-              <h4 className="text-[13px] font-medium">パララックスの背景としての位置と大きさ</h4>
-              <BackdropCropper src={p.image} value={doc.theme.parallax} ops={ops} />
-              <p className="text-[12px] leading-relaxed text-soft">カードの透過度は、ページ全体の「レイアウト」で変えられます。</p>
-            </div>
-          )}
-        </div>
-      );
-    }
-    case "concept": {
-      const p = section.props;
-      return (
-        <div className="space-y-4">
-          <TextField label="見出し" value={p.heading} maxLength={80} onChange={(v) => set("heading", v)} />
-          <TextField label="本文" value={p.body} multiline rows={7} maxLength={2000} onChange={(v) => set("body", v)} />
-          {section.variant === "photo" ? (
-            image("写真は文章の横（スマホでは上）に出ます。")
-          ) : (
-            <div className="rounded-lg border border-dashed border-border p-3 text-[12px] leading-relaxed text-soft">
-              写真を載せるには、デザインを「写真付き」にしてください。
-              <button type="button" className="btn-secondary mt-2" onClick={() => ops.apply((d) => setVariant(d, section.id, "photo"))}>
-                「写真付き」にする
-              </button>
-            </div>
-          )}
-        </div>
-      );
-    }
-    case "menu": {
-      const p = section.props;
-      const groups = MENU_CATEGORIES.map((c) => ({ c, items: data.menus.filter((m) => m.category === c) })).concat([
-        { c: "other" as const, items: data.menus.filter((m) => !(MENU_CATEGORIES as readonly string[]).includes(m.category)) },
-      ]);
-      const toggleMenu = (id: number, show: boolean) => set("hiddenMenuIds", show ? p.hiddenMenuIds.filter((x) => x !== id) : [...p.hiddenMenuIds, id], false);
-      return (
-        <div className="space-y-4">
-          <TextField label="見出し" value={p.heading} maxLength={80} onChange={(v) => set("heading", v)} />
-          <TextField label="説明文（任意）" value={p.lead} multiline rows={2} maxLength={400} onChange={(v) => set("lead", v)} />
-          <TextField label="注記（任意）" value={p.note} multiline rows={2} maxLength={400} onChange={(v) => set("note", v)} />
-          <Toggle label="所要時間を表示する" checked={p.showDuration} onChange={(v) => set("showDuration", v, false)} />
-          <fieldset className="space-y-2 rounded-lg border border-border p-3">
-            <legend className="px-1 text-[12px] text-soft">載せるメニュー</legend>
-            {data.menus.length === 0 && <p className="text-[12px] text-subtle">メニューがありません。</p>}
-            {groups
-              .filter((g) => g.items.length)
-              .map((g, gi) => (
-                <div key={`${g.c}-${gi}`} className="space-y-1">
-                  <p className="text-[11px] font-medium tracking-wide text-subtle">{MENU_CATEGORY_LABELS[g.c] ?? g.c}</p>
-                  {g.items.map((m) => (
-                    <label key={m.id} className="flex items-center gap-2 text-[13px]">
-                      <input type="checkbox" checked={!p.hiddenMenuIds.includes(m.id)} onChange={(e) => toggleMenu(m.id, e.target.checked)} className="size-4 accent-[var(--accent)]" />
-                      <span className="min-w-0 flex-1 truncate">{m.name}</span>
-                      <span className="text-[12px] text-subtle tabular-nums">{yen(m.price)}</span>
-                    </label>
-                  ))}
-                </div>
-              ))}
-            <p className="pt-1 text-[12px] leading-relaxed text-soft">
-              名前・料金・説明は{" "}
-              <Link href="/settings/menus" target="_blank" className="text-foreground underline">
-                設定 → メニュー・料金
-              </Link>{" "}
-              の内容がそのまま出ます（変えると LP にも反映されます）。
-            </p>
-          </fieldset>
-        </div>
-      );
-    }
-    case "access": {
-      const p = section.props;
-      const { shop } = data;
-      const rows = [
-        ["住所", shop.address.trim() || "（未設定）"],
-        ["電話", shop.phone.trim() || "（未設定）"],
-        ["営業時間", `${minToHm(shop.openMin)}〜${minToHm(shop.closeMin)}`],
-      ];
-      return (
-        <div className="space-y-4">
-          <TextField label="見出し" value={p.heading} maxLength={80} onChange={(v) => set("heading", v)} />
-          <TextField label="補足（任意）" value={p.note} multiline rows={3} maxLength={400} onChange={(v) => set("note", v)} placeholder="例: 駅から徒歩 3 分。駐車場はありません。" />
-          <Toggle label="営業時間・定休日を表示する" checked={p.showHours} onChange={(v) => set("showHours", v, false)} />
-          <Toggle
-            label="Google マップの地図を表示する"
-            checked={p.showMap}
-            onChange={(v) => set("showMap", v, false)}
-            hint={
-              !data.map.embedUrl && !data.map.directionsUrl
-                ? "住所を設定すると、地図と「経路を見る」が出ます。"
-                : !data.map.embedUrl
-                  ? "地図の埋め込みは提供側の設定がまだのため、「経路を見る」のリンクだけが出ます。"
-                  : "編集画面では地図の代わりに目印を出します。プレビュー・公開ページで本物の地図が出ます。"
-            }
-          />
-          <div className="space-y-1.5 rounded-lg border border-border p-3 text-[12px]">
-            {rows.map(([k, v]) => (
-              <p key={k} className="flex gap-3">
-                <span className="w-14 shrink-0 text-subtle">{k}</span>
-                <span className="min-w-0 break-words">{v}</span>
-              </p>
-            ))}
-            <p className="pt-1 leading-relaxed text-soft">
-              <Link href="/settings" target="_blank" className="text-foreground underline">
-                設定 → 店舗・営業時間
-              </Link>{" "}
-              の内容がそのまま出ます。地図の場所は{" "}
-              <Link href="/settings/google" target="_blank" className="text-foreground underline">
-                設定 → Google 連携
-              </Link>{" "}
-              で選べます。
-            </p>
-          </div>
-        </div>
-      );
-    }
-    case "cta": {
-      const p = section.props;
-      return (
-        <div className="space-y-4">
-          <TextField label="見出し" value={p.heading} multiline rows={2} maxLength={120} onChange={(v) => set("heading", v)} />
-          <TextField label="説明文" value={p.body} multiline rows={3} maxLength={400} onChange={(v) => set("body", v)} />
-          <ButtonField value={p.button} data={data} onChange={(k, v) => set(`button.${k}`, v, k !== "kind")} />
-        </div>
-      );
-    }
-    case "reasons": {
-      const p = section.props;
-      return (
-        <div className="space-y-4">
-          <TextField label="見出し" value={p.heading} maxLength={80} onChange={(v) => set("heading", v)} />
-          <TextField label="説明文（任意）" value={p.lead} multiline rows={2} maxLength={400} onChange={(v) => set("lead", v)} />
-          <ListEditor
-            items={p.items}
-            max={LP_LIST_MAX.reasons}
-            itemLabel={(i) => `理由 ${i + 1}`}
-            addLabel="理由を追加"
-            fields={[
-              { key: "title", label: "見出し", maxLength: 60 },
-              { key: "body", label: "説明", multiline: true, rows: 3, maxLength: 400 },
-            ]}
-            newItem={() => ({ title: "", body: "" })}
-            onText={(i, k, v) => set(`items.${i}.${k}`, v)}
-            onItems={(items) => set("items", items, false)}
-          />
-        </div>
-      );
-    }
-    case "staff": {
-      const p = section.props;
-      const member = (id: number) => p.members.find((m) => m.staffId === id);
-      const patch = (id: number, x: Parameters<typeof upsertMember>[2], typing = false) =>
-        ops.apply((d) => setSectionProp(d, section.id, "members", upsertMember(p, id, x)), typing ? `${section.id}:members.${id}` : null);
-      return (
-        <div className="space-y-4">
-          <TextField label="見出し" value={p.heading} maxLength={80} onChange={(v) => set("heading", v)} />
-          <TextField label="説明文（任意）" value={p.lead} multiline rows={2} maxLength={400} onChange={(v) => set("lead", v)} />
-          {data.staff.length === 0 && <p className="text-[12px] text-subtle">スタッフが登録されていません。</p>}
-          {data.staff.map((st) => {
-            const m = member(st.id);
-            return (
-              <fieldset key={st.id} className="space-y-2.5 rounded-lg border border-border p-3">
-                <div className="flex items-center gap-2">
-                  <legend className="flex-1 text-[13px] font-medium">
-                    {st.name}
-                    {st.role && <span className="ml-2 text-[12px] font-normal text-subtle">{st.role}</span>}
-                  </legend>
-                  <Toggle label="表示する" checked={!m?.hidden} onChange={(v) => patch(st.id, { hidden: !v })} />
-                </div>
-                {!m?.hidden && (
-                  <>
-                    {st.instagram && <p className="text-[12px] text-soft">Instagram: @{st.instagram}</p>}
-                    <ImageField compact pageId={pageId} value={m?.photo ?? null} onChange={(url) => patch(st.id, { photo: url })} />
-                    <TextField label="紹介文（任意）" value={m?.bio ?? ""} multiline rows={3} maxLength={400} onChange={(v) => patch(st.id, { bio: v }, true)} />
-                  </>
-                )}
-              </fieldset>
-            );
-          })}
-          <p className="text-[12px] leading-relaxed text-soft">
-            名前・役職・並び順は{" "}
-            <Link href="/settings/staff" target="_blank" className="text-foreground underline">
-              設定 → スタッフ
-            </Link>{" "}
-            の内容がそのまま出ます。スタッフの Instagram は{" "}
-            <Link href="/settings/instagram" target="_blank" className="text-foreground underline">
-              設定 → Instagram 連携
-            </Link>{" "}
-            で入れられます。
-          </p>
-        </div>
-      );
-    }
-    case "gallery": {
-      const p = section.props;
-      return (
-        <div className="space-y-4">
-          <TextField label="見出し" value={p.heading} maxLength={80} onChange={(v) => set("heading", v)} />
-          <TextField label="説明文（任意）" value={p.lead} multiline rows={2} maxLength={400} onChange={(v) => set("lead", v)} />
-          <GalleryField pageId={pageId} images={p.images} max={LP_LIST_MAX.gallery} onCaption={(i, v) => set(`images.${i}.caption`, v)} onImages={(images) => set("images", images, false)} />
-          <InstagramPicker
-            posts={data.instagram?.posts ?? []}
-            current={p.images.map((im) => im.src)}
-            room={LP_LIST_MAX.gallery - p.images.length}
-            onAdd={(items) => set("images", [...p.images, ...items], false)}
-          />
-        </div>
-      );
-    }
-    case "reviews": {
-      const p = section.props;
-      return (
-        <div className="space-y-4">
-          <SocialStatus kind="reviews" data={data} />
-          <TextField label="見出し" value={p.heading} maxLength={80} onChange={(v) => set("heading", v)} />
-          <TextField label="説明文（任意）" value={p.lead} multiline rows={2} maxLength={400} onChange={(v) => set("lead", v)} />
-          <fieldset className="space-y-1.5">
-            <legend className="mb-1 text-[12px] text-soft">並べる数</legend>
-            <div className="flex gap-1.5">
-              {REVIEW_COUNTS.map((n) => (
-                <button key={n} type="button" aria-pressed={p.count === n} onClick={() => set("count", n, false)} className={`h-9 flex-1 rounded-lg border text-[13px] ${p.count === n ? "border-primary bg-primary/10 font-medium" : "border-border"}`}>
-                  {n} 件
-                </button>
-              ))}
-            </div>
-          </fieldset>
-          <fieldset className="space-y-1.5">
-            <legend className="mb-1 text-[12px] text-soft">並べ方</legend>
-            {(
-              [
-                ["rating", "評価の高い順", `新しい口コミ ${REVIEW_POOL} 件の中から、星の多い順に並べます。`],
-                ["recent", "新しい順", "届いた順に並べます。"],
-              ] as const
-            ).map(([v, label, hint]) => (
-              <label key={v} className="flex items-start gap-2 text-[13px]">
-                <input type="radio" name={`sort-${section.id}`} checked={p.sort === v} onChange={() => set("sort", v, false)} className="mt-0.5 size-4 accent-[var(--accent)]" />
-                <span>
-                  {label}
-                  <span className="block text-[12px] text-soft">{hint}</span>
-                </span>
-              </label>
-            ))}
-          </fieldset>
-          <Toggle label="平均の評価と件数を出す" checked={p.showSummary} onChange={(v) => set("showSummary", v, false)} hint="評価の高い順に並べるときは、全体の評価も一緒に出すと、見る人に公平です。" />
-          <Toggle label="投稿者の名前を出す" checked={p.showNames} onChange={(v) => set("showNames", v, false)} hint="出さないときは「Google のユーザー」と表示します。" />
-          <TextField label="Google へのリンクの文字" value={p.linkLabel} maxLength={40} onChange={(v) => set("linkLabel", v)} hint="空にするとリンクを出しません。" />
-          <p className="text-[12px] leading-relaxed text-soft">口コミの本文はそのまま出します（AI でも書き換えません）。新しい口コミは毎朝取り込まれます。</p>
-        </div>
-      );
-    }
-    case "map": {
-      const p = section.props;
-      return (
-        <div className="space-y-4">
-          <SocialStatus kind="map" data={data} />
-          <TextField label="見出し" value={p.heading} maxLength={80} onChange={(v) => set("heading", v)} />
-          <TextField label="補足（任意）" value={p.note} multiline rows={3} maxLength={400} onChange={(v) => set("note", v)} placeholder="例: 渋谷駅から徒歩 5 分。1 階にカフェがあるビルの 2 階です。" />
-          <Toggle label="住所を表示する" checked={p.showAddress} onChange={(v) => set("showAddress", v, false)} />
-          <TextField label="経路のボタンの文字" value={p.directionsLabel} maxLength={40} onChange={(v) => set("directionsLabel", v)} hint="空にすると経路のボタンを出しません。" />
-        </div>
-      );
-    }
-    case "instagram": {
-      const p = section.props;
-      const ig = data.instagram;
-      return (
-        <div className="space-y-4">
-          <div className={`rounded-lg border p-3 text-[12px] leading-relaxed ${ig ? "border-border text-soft" : "border-[var(--tag-orange-border)] bg-[var(--tag-orange-bg)] text-[var(--tag-orange-text)]"}`}>
-            {ig?.connected ? (
-              <>
-                @{ig.username} の新しい投稿を {Math.min(p.count, ig.posts.length)} 件表示しています。新しく投稿すると、1 時間ほどで自動で入れ替わります。
-              </>
-            ) : ig ? (
-              <>@{ig.username} へのフォローのボタンだけを出しています。投稿を並べるには Instagram を接続してください。</>
-            ) : (
-              <>Instagram のアカウントが未設定です。アカウント名を入れるか接続するまで、公開ページにはこのセクションは出ません。</>
-            )}{" "}
-            <Link href="/settings/instagram" target="_blank" className="text-foreground underline">
-              設定 → Instagram 連携
-            </Link>
-          </div>
-          <TextField label="見出し" value={p.heading} maxLength={80} onChange={(v) => set("heading", v)} />
-          <TextField label="説明文（任意）" value={p.lead} multiline rows={2} maxLength={400} onChange={(v) => set("lead", v)} />
-          <fieldset className="space-y-1.5">
-            <legend className="mb-1 text-[12px] text-soft">並べる数</legend>
-            <div className="flex gap-1.5">
-              {INSTAGRAM_COUNTS.map((n) => (
-                <button key={n} type="button" aria-pressed={p.count === n} onClick={() => set("count", n, false)} className={`h-9 flex-1 rounded-lg border text-[13px] ${p.count === n ? "border-primary bg-primary/10 font-medium" : "border-border"}`}>
-                  {n} 件
-                </button>
-              ))}
-            </div>
-          </fieldset>
-          <Toggle label="Instagram へのボタンを出す" checked={p.showButton} onChange={(v) => set("showButton", v, false)} />
-          {p.showButton && <TextField label="ボタンの文字" value={p.buttonLabel} maxLength={40} onChange={(v) => set("buttonLabel", v)} />}
-        </div>
-      );
-    }
-    case "voices": {
-      const p = section.props;
-      return (
-        <div className="space-y-4">
-          <p className="banner-warning text-[12px]">実際にいただいたご感想を、ご本人の了承を得て載せてください。作った声や、内容を変えた声は載せないでください。</p>
-          <TextField label="見出し" value={p.heading} maxLength={80} onChange={(v) => set("heading", v)} />
-          <ListEditor
-            items={p.items}
-            max={LP_LIST_MAX.voices}
-            itemLabel={(i) => `お客様の声 ${i + 1}`}
-            addLabel="お客様の声を追加"
-            fields={[
-              { key: "text", label: "ご感想", multiline: true, rows: 4, maxLength: 600 },
-              { key: "name", label: "お名前（例: K 様）", maxLength: 40 },
-              { key: "attribute", label: "年代・メニュー（任意。例: 30代・カラー）", maxLength: 40 },
-            ]}
-            newItem={() => ({ text: "", name: "", attribute: "" })}
-            onText={(i, k, v) => set(`items.${i}.${k}`, v)}
-            onItems={(items) => set("items", items, false)}
-          />
-          <TextField label="注記" value={p.note} maxLength={200} onChange={(v) => set("note", v)} />
-        </div>
-      );
-    }
-    case "campaign": {
-      const p = section.props;
-      const togglePromo = (id: number, show: boolean) => set("hiddenPromotionIds", show ? p.hiddenPromotionIds.filter((x) => x !== id) : [...p.hiddenPromotionIds, id], false);
-      return (
-        <div className="space-y-4">
-          <TextField label="小見出し" value={p.eyebrow} maxLength={60} onChange={(v) => set("eyebrow", v)} placeholder="例: CAMPAIGN" />
-          <TextField label="タイトル" value={p.title} multiline rows={2} maxLength={120} onChange={(v) => set("title", v)} />
-          <TextField label="期間（任意）" value={p.period} maxLength={80} onChange={(v) => set("period", v)} placeholder="例: 3月31日（火）まで" />
-          <TextField label="説明文（任意）" value={p.body} multiline rows={4} maxLength={600} onChange={(v) => set("body", v)} />
-          <ButtonField value={p.button} data={data} onChange={(k, v) => set(`button.${k}`, v, k !== "kind")} />
-          {section.variant === "image" ? (
-            image("写真は文章の横（スマホでは上）に出ます。")
-          ) : (
-            <p className="text-[12px] text-soft">写真を載せるには、デザインを「写真と並べる」にしてください。</p>
-          )}
-          <fieldset className="space-y-2 rounded-lg border border-border p-3">
-            <legend className="px-1 text-[12px] text-soft">プロモーション（セット価格）</legend>
-            <Toggle label="いま使えるプロモーションを自動で表示する" checked={p.showPromotions} onChange={(v) => set("showPromotions", v, false)} />
-            {p.showPromotions &&
-              data.promotions.map((x) => (
-                <label key={x.id} className="flex items-center gap-2 text-[13px]">
-                  <input type="checkbox" checked={!p.hiddenPromotionIds.includes(x.id)} onChange={(e) => togglePromo(x.id, e.target.checked)} className="size-4 accent-[var(--accent)]" />
-                  <span className="min-w-0 flex-1 truncate">{x.name}</span>
-                  <span className="text-[12px] text-subtle tabular-nums">{yen(x.setPrice)}</span>
-                </label>
-              ))}
-            {p.showPromotions && !data.promotions.length && <p className="text-[12px] text-subtle">いま使えるプロモーションはありません。</p>}
-            <p className="pt-1 text-[12px] leading-relaxed text-soft">
-              停止中・期間外のものは出ません。内容は{" "}
-              <Link href="/promotions" target="_blank" className="text-foreground underline">
-                プロモーション
-              </Link>{" "}
-              で変えられます。
-            </p>
-          </fieldset>
-        </div>
-      );
-    }
-    case "faq": {
-      const p = section.props;
-      return (
-        <div className="space-y-4">
-          <TextField label="見出し" value={p.heading} maxLength={80} onChange={(v) => set("heading", v)} />
-          <ListEditor
-            items={p.items}
-            max={LP_LIST_MAX.faq}
-            itemLabel={(i) => `質問 ${i + 1}`}
-            addLabel="質問を追加"
-            fields={[
-              { key: "q", label: "質問", maxLength: 200 },
-              { key: "a", label: "答え", multiline: true, rows: 3, maxLength: 1000 },
-            ]}
-            newItem={() => ({ q: "", a: "" })}
-            onText={(i, k, v) => set(`items.${i}.${k}`, v)}
-            onItems={(items) => set("items", items, false)}
-          />
-        </div>
-      );
-    }
-  }
+  return <SectionFields section={section} doc={doc} data={data} ops={ops} pageId={pageId} set={set} />;
 }
 
 // ---- セクションを追加 ----
 
-/** 追加パネルの並び: Instagram・Google の情報を先にまとめて出す */
-const SOCIAL_TYPES: LpSectionType[] = ["instagram", "reviews", "map"];
+/** 追加パネルの並び: Instagram・Google の情報(定義の addGroup が integration のもの)を先にまとめて出す */
+const INTEGRATION_TYPES = LP_SECTION_TYPES.filter((t) => sectionDef(t).addGroup === "integration");
 const ADD_GROUPS: { title: string; note?: string; types: LpSectionType[] }[] = [
-  { title: "Instagram・Google の情報", note: "Instagram の新しい投稿、Google の口コミ、Google マップの地図が自動で入ります。ボタンの行き先にも選べます。", types: SOCIAL_TYPES },
-  { title: "そのほかのセクション", types: LP_SECTION_TYPES.filter((t) => !SOCIAL_TYPES.includes(t)) },
+  { title: "Instagram・Google の情報", note: "Instagram の新しい投稿、Google の口コミ、Google マップの地図が自動で入ります。ボタンの行き先にも選べます。", types: INTEGRATION_TYPES },
+  { title: "そのほかのセクション", types: LP_SECTION_TYPES.filter((t) => !INTEGRATION_TYPES.includes(t)) },
 ];
-
-/** Instagram・Google の接続の状態(セクションの追加・内容の欄に出す) */
-function SocialStatus({ kind, data, compact = false }: { kind: "instagram" | "map" | "reviews"; data: LpData; compact?: boolean }) {
-  const ig = data.instagram;
-  const g = data.googleReviews;
-  const ok = kind === "instagram" ? Boolean(ig) : kind === "reviews" ? Boolean(g?.items.length) : Boolean(data.map.embedUrl || data.map.directionsUrl);
-  const text =
-    kind === "reviews"
-      ? g
-        ? g.items.length
-          ? `本文のある口コミ ${g.items.length} 件から並べます${g.average != null ? `（平均 ★${g.average.toFixed(1)}）` : ""}`
-          : "本文のある口コミがまだありません"
-        : "Google ビジネスプロフィールが未接続です（提供側の Google の承認が必要）"
-      : kind === "instagram"
-      ? ig?.connected
-        ? `@${ig.username} の投稿 ${ig.posts.length} 件を使えます`
-        : ig
-          ? `@${ig.username} へのリンク・フォローのボタンを使えます（投稿を並べるには接続が必要）`
-          : "Instagram が未設定です。アカウント名を入れるか接続すると使えます"
-      : data.map.embedUrl
-        ? "お店の地図と経路のボタンを使えます"
-        : data.map.directionsUrl
-          ? "経路のボタンを使えます（地図の埋め込みは提供側の設定がまだです）"
-          : "住所が未設定です（設定 → 店舗・営業時間）";
-  return (
-    <p className={`flex items-start gap-1.5 text-[12px] leading-relaxed ${ok ? "text-success" : "text-warning"} ${compact ? "mt-0.5" : ""}`}>
-      <span aria-hidden>{ok ? "●" : "○"}</span>
-      <span>
-        {text}
-        {!ok && kind !== "map" && (
-          <>
-            {" "}
-            <Link href={kind === "instagram" ? "/settings/instagram" : "/settings/google"} target="_blank" className="text-foreground underline">
-              {kind === "instagram" ? "設定 → Instagram 連携" : "設定 → Google 連携"}
-            </Link>
-          </>
-        )}
-      </span>
-    </p>
-  );
-}
 
 function AddPanel({ doc, data, device, ops, index }: Common & { index: number }) {
   const full = doc.sections.length >= LP_MAX_SECTIONS;
@@ -866,7 +423,7 @@ function AddPanel({ doc, data, device, ops, index }: Common & { index: number })
               <div key={t} className={full ? "pointer-events-none opacity-50" : ""}>
                 <SectionThumb section={newSection(t, `add-${t}`) as LpSection} data={data} theme={doc.theme} device={device} label={LP_SECTIONS[t].label} onClick={() => ops.insert(t)} />
                 <p className="mt-0.5 text-[12px] leading-relaxed text-subtle">{LP_SECTIONS[t].description}</p>
-                {(t === "instagram" || t === "map" || t === "reviews") && <SocialStatus kind={t} data={data} compact />}
+                <SectionStatus type={t} data={data} compact />
               </div>
             ))}
           </section>
