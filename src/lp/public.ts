@@ -1,5 +1,6 @@
 import "server-only";
 import type { LpSectionType } from "./core/doc";
+import { lpHost } from "./host/server";
 import { listLpPages } from "./server/store";
 
 // LP(将来の CMS)の外から使う入口(サーバー用)。
@@ -12,6 +13,9 @@ export { currentAdminOrigin } from "./server/origin";
 export { invalidateLpInAction, invalidateLpInRoute } from "./server/cache";
 // LP 全体の設定(業種・予約ボタンの行き先)のフォーム。CMS モードでは「店舗情報」の画面に出す
 export { LpSiteSettingsForm } from "./editor/site-settings-form";
+
+/** AI への前提「日本の◯◯」(サイトの設定の業種から。口コミの返信の下書きなど、LP の外の AI でも同じ前提を使う) */
+export const lpAiPersona = (): Promise<string> => lpHost.ai.persona();
 
 /**
  * その種類のセクションを置いている LP(非表示のセクションは数えない)。

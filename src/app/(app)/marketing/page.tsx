@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { isCmsMode } from "@/lib/app-mode";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { unstable_cache } from "next/cache";
@@ -39,8 +40,9 @@ export default async function MarketingPage({ searchParams }: PageProps<"/market
   const today = jstDate();
   const thisMonth = today.slice(0, 7);
   const month = typeof sp.m === "string" && /^\d{4}-(0[1-9]|1[0-2])$/.test(sp.m) && sp.m <= thisMonth ? sp.m : thisMonth;
+  const cms = isCmsMode();
   const [rows, google, ig, reviews, lp, origin] = await Promise.all([
-    bookingsBySource(`${month}-01`, monthEnd(month)),
+    cms ? [] : bookingsBySource(`${month}-01`, monthEnd(month)),
     getConnection("google"),
     getConnection("instagram"),
     reviewSummary(),
@@ -66,82 +68,87 @@ export default async function MarketingPage({ searchParams }: PageProps<"/market
     <div className="mx-auto max-w-4xl space-y-8">
       <PageHeader title="口コミ・集客" />
 
-      <Section
-        title={`予約の経路（${monthJa(month)}）`}
-        action={
-          <div className="flex items-center gap-2 text-[13px]">
-            <Link href={`/marketing?m=${shift(month, -1)}`} className="btn-ghost">
-              ← 前の月
-            </Link>
-            {month < thisMonth && (
-              <Link href={`/marketing?m=${shift(month, 1)}`} className="btn-ghost">
-                次の月 →
-              </Link>
-            )}
-          </div>
-        }
-      >
-        <div className="card overflow-x-auto p-0">
-          <table className="w-full min-w-[480px] text-[14px]">
-            <thead>
-              <tr className="border-b border-border text-left text-[12px] text-soft">
-                <th className="px-4 py-2.5 font-normal">経路</th>
-                <th className="px-4 py-2.5 text-right font-normal">Web 予約</th>
-                <th className="px-4 py-2.5 text-right font-normal">来店済み</th>
-                <th className="px-4 py-2.5 text-right font-normal">売上</th>
-              </tr>
-            </thead>
-            <tbody>
-              {table.map((r) => (
-                <tr key={r.source || "none"} className="border-b border-border last:border-0">
-                  <td className={`px-4 py-2.5 ${r.source ? "" : "text-soft"}`}>{r.label}</td>
-                  <td className="px-4 py-2.5 text-right tabular-nums">{r.bookings}</td>
-                  <td className="px-4 py-2.5 text-right tabular-nums">{r.visited}</td>
-                  <td className="px-4 py-2.5 text-right tabular-nums">{yen(r.sales)}</td>
-                </tr>
-              ))}
-            </tbody>
-            <tfoot>
-              <tr className="border-t border-border font-medium">
-                <td className="px-4 py-2.5">合計</td>
-                <td className="px-4 py-2.5 text-right tabular-nums">{total.bookings}</td>
-                <td className="px-4 py-2.5 text-right tabular-nums">{total.visited}</td>
-                <td className="px-4 py-2.5 text-right tabular-nums">{yen(total.sales)}</td>
-              </tr>
-            </tfoot>
-          </table>
-        </div>
-        <p className="mt-2 text-[12px] leading-relaxed text-soft">
-          予約日がこの月の Web 予約（お断りしたものを除く）。経路は、下の「経路つきの予約リンク」から来て予約したときに記録されます。売上は、その予約の会計の合計です。
-        </p>
-      </Section>
+      {/* Web 予約の経路はサロンの管理画面だけ(CMS モードには Web 予約が無い) */}
+      {!cms && (
+        <>
+          <Section
+            title={`予約の経路（${monthJa(month)}）`}
+            action={
+              <div className="flex items-center gap-2 text-[13px]">
+                <Link href={`/marketing?m=${shift(month, -1)}`} className="btn-ghost">
+                  ← 前の月
+                </Link>
+                {month < thisMonth && (
+                  <Link href={`/marketing?m=${shift(month, 1)}`} className="btn-ghost">
+                    次の月 →
+                  </Link>
+                )}
+              </div>
+            }
+          >
+            <div className="card overflow-x-auto p-0">
+              <table className="w-full min-w-[480px] text-[14px]">
+                <thead>
+                  <tr className="border-b border-border text-left text-[12px] text-soft">
+                    <th className="px-4 py-2.5 font-normal">経路</th>
+                    <th className="px-4 py-2.5 text-right font-normal">Web 予約</th>
+                    <th className="px-4 py-2.5 text-right font-normal">来店済み</th>
+                    <th className="px-4 py-2.5 text-right font-normal">売上</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {table.map((r) => (
+                    <tr key={r.source || "none"} className="border-b border-border last:border-0">
+                      <td className={`px-4 py-2.5 ${r.source ? "" : "text-soft"}`}>{r.label}</td>
+                      <td className="px-4 py-2.5 text-right tabular-nums">{r.bookings}</td>
+                      <td className="px-4 py-2.5 text-right tabular-nums">{r.visited}</td>
+                      <td className="px-4 py-2.5 text-right tabular-nums">{yen(r.sales)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+                <tfoot>
+                  <tr className="border-t border-border font-medium">
+                    <td className="px-4 py-2.5">合計</td>
+                    <td className="px-4 py-2.5 text-right tabular-nums">{total.bookings}</td>
+                    <td className="px-4 py-2.5 text-right tabular-nums">{total.visited}</td>
+                    <td className="px-4 py-2.5 text-right tabular-nums">{yen(total.sales)}</td>
+                  </tr>
+                </tfoot>
+              </table>
+            </div>
+            <p className="mt-2 text-[12px] leading-relaxed text-soft">
+              予約日がこの月の Web 予約（お断りしたものを除く）。経路は、下の「経路つきの予約リンク」から来て予約したときに記録されます。売上は、その予約の会計の合計です。
+            </p>
+          </Section>
 
-      <Section title="経路つきの予約リンク">
-        <div className="card space-y-3">
-          <p className="text-[12px] leading-relaxed text-soft">
-            それぞれの場所には、そこ用のリンクを貼ってください。このリンクから予約されると経路を記録し、初めてのお客様は「来店のきっかけ」にも自動で入ります。申請や設定は要りません。
-          </p>
-          {bookingOrigin ? (
-            <ul className="divide-y divide-border">
-              {BOOKING_SOURCES.map((b) => {
-                const url = bookingLink(bookingOrigin, b.key);
-                return (
-                  <li key={b.key} className="space-y-1 py-3 first:pt-0 last:pb-0">
-                    <p className="text-[14px] font-medium">{b.label}</p>
-                    <p className="text-[12px] text-soft">{b.where}</p>
-                    <div className="flex items-center gap-2">
-                      <code className="min-w-0 flex-1 truncate rounded bg-hover px-2 py-1.5 text-[12px]">{url}</code>
-                      <CopyButton text={url} label="コピー" />
-                    </div>
-                  </li>
-                );
-              })}
-            </ul>
-          ) : (
-            <p className="text-[13px] text-subtle">管理画面のドメインで開き直すと表示されます。</p>
-          )}
-        </div>
-      </Section>
+          <Section title="経路つきの予約リンク">
+            <div className="card space-y-3">
+              <p className="text-[12px] leading-relaxed text-soft">
+                それぞれの場所には、そこ用のリンクを貼ってください。このリンクから予約されると経路を記録し、初めてのお客様は「来店のきっかけ」にも自動で入ります。申請や設定は要りません。
+              </p>
+              {bookingOrigin ? (
+                <ul className="divide-y divide-border">
+                  {BOOKING_SOURCES.map((b) => {
+                    const url = bookingLink(bookingOrigin, b.key);
+                    return (
+                      <li key={b.key} className="space-y-1 py-3 first:pt-0 last:pb-0">
+                        <p className="text-[14px] font-medium">{b.label}</p>
+                        <p className="text-[12px] text-soft">{b.where}</p>
+                        <div className="flex items-center gap-2">
+                          <code className="min-w-0 flex-1 truncate rounded bg-hover px-2 py-1.5 text-[12px]">{url}</code>
+                          <CopyButton text={url} label="コピー" />
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ul>
+              ) : (
+                <p className="text-[13px] text-subtle">管理画面のドメインで開き直すと表示されます。</p>
+              )}
+            </div>
+          </Section>
+        </>
+      )}
 
       <Section title="Google の口コミ" action={google?.locationName ? <Link href="/marketing/reviews" className="btn-secondary">口コミを見る</Link> : undefined}>
         {!google?.locationName ? (

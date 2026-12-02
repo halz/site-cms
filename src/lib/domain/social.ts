@@ -313,8 +313,11 @@ export function lastMonths(today: string, n: number): string[] {
 
 // ---- 口コミの返信の AI 下書き ----
 
-/** AI への指示(システム側)。投稿者の名前は渡さない */
-export const REVIEW_AI_SYSTEM = `あなたは日本の美容室のオーナーとして、Google に投稿された口コミへの返信を書きます。
+/**
+ * AI への指示(システム側)。投稿者の名前は渡さない。
+ * persona = どんなお店か(例: 「日本の美容室」。LP のサイトの設定の業種から)
+ */
+export const reviewAiSystem = (persona: string) => `あなたは${persona}のオーナーとして、Google に投稿された口コミへの返信を書きます。
 守ること:
 - 丁寧で温かい日本語。200 文字程度まで。絵文字・ハッシュタグは使わない。
 - 口コミに書かれていない事実(施術内容・担当者名・日付・料金)を作らない。

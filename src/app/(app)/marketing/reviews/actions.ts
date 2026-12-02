@@ -1,13 +1,14 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { lpAiPersona } from "@/lp/public";
 import { z } from "zod";
 import { AiError, generateJson } from "@/lib/ai/client";
 import { getAiSettings, isAiFeatureReady } from "@/lib/ai/settings";
 import { audit } from "@/lib/data/audit";
 import { countLpAiThisMonth } from "@/lib/data/ai-usage";
 import { lpAiRemaining } from "@/lib/domain/ai";
-import { REVIEW_AI_SYSTEM, REVIEW_REPLY_MAX, reviewAiPrompt } from "@/lib/domain/social";
+import { REVIEW_REPLY_MAX, reviewAiPrompt, reviewAiSystem } from "@/lib/domain/social";
 import { getSettings } from "@/lib/settings";
 import { requireSocialManage } from "@/lib/social/access";
 import { replyToReview } from "@/lib/social/google";
@@ -71,7 +72,7 @@ export async function draftReply(id: string, instruction: string): Promise<{ tex
     const shop = await getSettings();
     const answer = await generateJson({
       feature: "lp",
-      system: REVIEW_AI_SYSTEM,
+      system: reviewAiSystem(await lpAiPersona()),
       prompt: reviewAiPrompt({ shopName: shop.shopName, stars: review.stars, comment: review.comment ?? "", instruction }),
       schema: ReplySchema,
       schemaName: "review_reply",

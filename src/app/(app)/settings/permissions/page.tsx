@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { PageHeader } from "@/components/page-header";
+import { isCmsMode } from "@/lib/app-mode";
 import { isGodMode } from "@/lib/auth";
 import { getLpSettings, lpHosts } from "@/lp/public";
 import { getPermissionSettings, getSmsSettings } from "@/lib/settings";
@@ -13,6 +14,17 @@ export const metadata: Metadata = { title: "権限" };
 export default async function PermissionsPage() {
   if (!(await isGodMode())) redirect("/settings");
   const [p, sms, lp] = await Promise.all([getPermissionSettings(), getSmsSettings(), getLpSettings()]);
+  // CMS モード(サイトの管理画面): 会計・SMS は無く、LP はいつもオン。スタッフの LP の権限だけを出す
+  if (isCmsMode())
+    return (
+      <div className="mx-auto max-w-3xl space-y-5">
+        <PageHeader title="権限" back="/settings" />
+        <p className="text-[13px] leading-relaxed text-soft">
+          オーナー（オーナー用のパスワードでのログイン）は、いつでもすべての操作ができます。ここでは、共通パスワードでログインしたスタッフに許可する操作を選びます。
+        </p>
+        <PermissionsForm p={p} cms />
+      </div>
+    );
   return (
     <div className="mx-auto max-w-3xl space-y-5">
       <PageHeader title="権限" back="/settings" />

@@ -5,6 +5,7 @@ import { CopyButton } from "@/components/copy-button";
 import { PageHeader } from "@/components/page-header";
 import { Tag } from "@/components/ui";
 import { isGodMode } from "@/lib/auth";
+import { isCmsMode } from "@/lib/app-mode";
 import { listStaff } from "@/lib/data/staff";
 import { bookingLink, instagramProfileUrl } from "@/lib/domain/social";
 import { currentAdminOrigin, getLpSettings } from "@/lp/public";
@@ -28,11 +29,13 @@ export default async function InstagramSettingsPage({ searchParams }: PageProps<
   await connection();
   const access = await socialAccess();
   if (!access.view) redirect("/settings");
+  // CMS モード(サイトの管理画面): スタッフと Web 予約が無いので、スタッフの Instagram・予約リンクの欄を出さない
+  const cms = isCmsMode();
   const [sp, s, ig, staff, posts, apps, god, lp, origin, redirectUri] = await Promise.all([
     searchParams,
     getSocialSettings(),
     getConnection("instagram"),
-    listStaff(),
+    cms ? [] : listStaff(),
     listInstagramPosts(100),
     socialApps(),
     isGodMode(),
@@ -74,7 +77,7 @@ export default async function InstagramSettingsPage({ searchParams }: PageProps<
             </a>
           </p>
         )}
-        {bookingOrigin && (
+        {!cms && bookingOrigin && (
           <div className="space-y-1 border-t border-border pt-3">
             <p className="text-[13px] font-medium">プロフィールに貼る予約リンク</p>
             <p className="text-[12px] text-soft">ここから予約されると「Instagram から来た予約」として数えます（口コミ・集客）。</p>
@@ -86,15 +89,18 @@ export default async function InstagramSettingsPage({ searchParams }: PageProps<
         )}
       </IntegrationCard>
 
-      <IntegrationCard
-        title="スタッフの Instagram"
-        approval="none"
-        can={["LP の「スタッフ紹介」に、それぞれの Instagram へのリンクを出す"]}
-        data={["Instagram とのやりとりはありません（リンクを出すだけ）"]}
-        prep={["アカウント名を入れるだけ"]}
-      >
-        <StaffInstagramForm staff={staff.filter((st) => st.active).map((st) => ({ id: st.id, name: st.name, handle: s.staffInstagram[String(st.id)] ?? "" }))} disabled={ro} />
-      </IntegrationCard>
+      {/* スタッフはサロンの管理画面だけ(CMS モードでは出さない) */}
+      {!cms && (
+        <IntegrationCard
+          title="スタッフの Instagram"
+          approval="none"
+          can={["LP の「スタッフ紹介」に、それぞれの Instagram へのリンクを出す"]}
+          data={["Instagram とのやりとりはありません（リンクを出すだけ）"]}
+          prep={["アカウント名を入れるだけ"]}
+        >
+          <StaffInstagramForm staff={staff.filter((st) => st.active).map((st) => ({ id: st.id, name: st.name, handle: s.staffInstagram[String(st.id)] ?? "" }))} disabled={ro} />
+        </IntegrationCard>
+      )}
 
       <h2 className="section-title">提供側の準備が必要なもの</h2>
 
