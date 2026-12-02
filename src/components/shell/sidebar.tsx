@@ -23,7 +23,7 @@ export function SidebarContent({ shopName, badges, features, onNavigate }: { sho
         </span>
         <span className="min-w-0">
           <span className="block truncate text-[14px] leading-none font-medium tracking-[-0.01em]">{shopName}</span>
-          <span className="mt-1 block text-[12px] leading-none text-subtle">サロン管理</span>
+          <span className="mt-1 block text-[12px] leading-none text-subtle">{features.salon ? "サロン管理" : "サイト管理"}</span>
         </span>
       </Link>
 

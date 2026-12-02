@@ -17,6 +17,7 @@ import { listPendingLineDrafts } from "@/lib/data/line-messages";
 import { countAwaitingCheckout, getUpcomingReservations } from "@/lib/data/reservations";
 import { addDays, formatDateJa, jstDate } from "@/lib/domain/time";
 import { getBookingSettings, getCheckinSettings, getSettings } from "@/lib/settings";
+import { isCmsMode } from "@/lib/app-mode";
 import { lpAccess } from "@/lp/public";
 import { currentVersion } from "@/lib/version";
 
@@ -25,6 +26,8 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
   await connection();
   const today = jstDate();
   const god = await isGodMode();
+  // CMS モード(サイトの管理画面だけ)では、サロンの件数・通知・顧客の検索を読まない
+  if (isCmsMode()) return <CmsShell god={god}>{children}</CmsShell>;
   const [s, pending, awaiting, unclosed, customers, upcoming, lowStock, requested, checkin, booking] = await Promise.all([
     getSettings(),
     countPendingByKind(today),
@@ -41,7 +44,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
   const lineDrafts = booking.chatReply ? (await listPendingLineDrafts()).length : 0;
   // チェックイン機能は設定で丸ごとオン・オフ(off ならメニュー・バッジ・来店の監視を出さない)
   const [waiting, lastCheckinId] = checkin.enabled ? await Promise.all([countWaiting(today), latestCheckinId()]) : [0, 0];
-  const features = { checkin: checkin.enabled, god, sms: await canManageSms(), lp: (await lpAccess()).view };
+  const features = { checkin: checkin.enabled, god, sms: await canManageSms(), lp: (await lpAccess()).view, salon: true };
   const pendingCount = Object.values(pending).reduce((a, n) => a + (n ?? 0), 0);
   // 「予約」のバッジ = 承認待ち + LINE の返信待ち
   const badges = { messages: pendingCount, checkout: awaiting, lowStock, requests: requested + lineDrafts, waiting };
@@ -117,6 +120,27 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
       <LiveRefresh />
       <UpdateNotice version={currentVersion()} />
       {checkin.enabled && <CheckinWatcher initialId={lastCheckinId} autoOpenKarte={checkin.autoOpenKarte} sound={checkin.sound} />}
+    </div>
+  );
+}
+
+/** CMS モードの枠: メニュー(LP 作成・設定・操作の記録)だけ。バッジ・通知・顧客の検索・来店の監視は出さない */
+async function CmsShell({ god, children }: { god: boolean; children: React.ReactNode }) {
+  const [s, lp] = await Promise.all([getSettings(), lpAccess()]);
+  const features = { checkin: false, god, sms: false, lp: lp.view, salon: false };
+  const badges = { messages: 0, checkout: 0, lowStock: 0, requests: 0, waiting: 0 };
+  return (
+    <div className="flex h-dvh overflow-hidden">
+      <Sidebar shopName={s.shopName} badges={badges} features={features} />
+      <section className="flex min-w-0 flex-1 flex-col">
+        <AppHeader shopName={s.shopName} badges={badges} features={features} notifications={[]} god={god} />
+        <main className="min-h-0 flex-1 overflow-y-auto">
+          <div className="mx-auto max-w-6xl px-4 py-5 lg:px-6">{children}</div>
+        </main>
+      </section>
+      <CommandMenu customers={[]} reservations={[]} features={features} />
+      <LiveRefresh />
+      <UpdateNotice version={currentVersion()} />
     </div>
   );
 }

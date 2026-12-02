@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { CMS_HOME, cmsAllows, isCmsMode } from "@/lib/app-mode";
 import { isPublicLpPath, lpRewritePath, parseLpHosts } from "@/lp/public-edge";
 import { BOOKING_SOURCE_COOKIE, BOOKING_SOURCE_DAYS, parseBookingSource } from "@/lib/domain/social";
 import { SESSION_COOKIE, verifySessionToken } from "@/lib/session";
@@ -9,6 +10,13 @@ export async function proxy(request: NextRequest) {
   // LP の独自ドメイン(環境変数 LP_HOST)では公開 LP だけを出す。管理画面・予約ページは出さない(それ以外のパスは LP の 404)
   const lpPath = lpRewritePath(request.headers.get("x-forwarded-host") ?? request.headers.get("host"), pathname, parseLpHosts(process.env.LP_HOST));
   if (lpPath) return NextResponse.rewrite(new URL(lpPath, request.url));
+
+  // CMS モード(サイトの管理画面だけ。src/lib/app-mode.ts): サロンの画面・API は開けない。
+  // トップ(ダッシュボード)と、サロンの画面は LP 作成へ。お客様向けの予約ページ・API は 404
+  if (isCmsMode() && !cmsAllows(pathname)) {
+    if (pathname === "/book" || pathname.startsWith("/book/") || pathname.startsWith("/api/")) return new NextResponse("Not Found", { status: 404 });
+    return NextResponse.redirect(new URL(CMS_HOME, request.url));
+  }
 
   // 予約ページに経路つき(/book?from=instagram など)で来たら、どこから来たかを Cookie に覚える(予約したときに記録する)
   if (pathname === "/book") {

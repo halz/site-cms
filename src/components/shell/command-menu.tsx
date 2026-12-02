@@ -67,7 +67,7 @@ export function CommandMenu({ customers, reservations, features }: { customers: 
       <div className="flex h-12 items-center gap-2.5 border-b border-line-strong px-4">
         <SearchIcon className="size-3.5 text-subtle" />
         <Command.Input
-          placeholder="顧客名・ふりがな・電話番号、予約、画面を検索…"
+          placeholder={features.salon ? "顧客名・ふりがな・電話番号、予約、画面を検索…" : "画面を検索…"}
           className="h-full flex-1 bg-transparent text-[16px] text-foreground outline-none placeholder:text-subtle sm:text-[14px]"
         />
         <span className="kbd">Esc</span>
@@ -75,16 +75,19 @@ export function CommandMenu({ customers, reservations, features }: { customers: 
       <Command.List className="max-h-[min(460px,62dvh)] overflow-y-auto overscroll-contain py-1">
         <Command.Empty className="px-4 py-10 text-center text-[13px] text-subtle">見つかりませんでした</Command.Empty>
 
-        <Command.Group heading="操作" className={groupClass}>
-          <Command.Item value="予約を追加 よやく new reservation" onSelect={() => go("/reservations/new")} className={itemClass}>
-            <PlusIcon className="size-3.5 text-subtle" />
-            予約を追加
-          </Command.Item>
-          <Command.Item value="顧客を追加 こきゃく new customer" onSelect={() => go("/customers/new")} className={itemClass}>
-            <PlusIcon className="size-3.5 text-subtle" />
-            顧客を追加
-          </Command.Item>
-        </Command.Group>
+        {/* 予約・顧客はサロンの管理画面だけ(CMS モードでは出さない) */}
+        {features.salon && (
+          <Command.Group heading="操作" className={groupClass}>
+            <Command.Item value="予約を追加 よやく new reservation" onSelect={() => go("/reservations/new")} className={itemClass}>
+              <PlusIcon className="size-3.5 text-subtle" />
+              予約を追加
+            </Command.Item>
+            <Command.Item value="顧客を追加 こきゃく new customer" onSelect={() => go("/customers/new")} className={itemClass}>
+              <PlusIcon className="size-3.5 text-subtle" />
+              顧客を追加
+            </Command.Item>
+          </Command.Group>
+        )}
 
         {reservations.length > 0 && (
           <Command.Group heading="今後の予約" className={groupClass}>
@@ -110,24 +113,26 @@ export function CommandMenu({ customers, reservations, features }: { customers: 
           </Command.Group>
         )}
 
-        <Command.Group heading="顧客" className={groupClass}>
-          {customers.map((c) => (
-            <Command.Item
-              key={c.id}
-              value={`customer-${c.id} ${c.name} ${c.kana ?? ""} ${c.phone ?? ""} ${(c.phone ?? "").replace(/[^0-9]/g, "")}`}
-              onSelect={() => go(`/customers/${c.id}`)}
-              className={itemClass}
-            >
-              <span className="flex size-6 shrink-0 items-center justify-center rounded-md bg-muted text-[11px] text-soft shadow-raised">
-                {c.name.slice(0, 1)}
-              </span>
-              <span className="min-w-0 flex-1 truncate">
-                {c.name} <span className="text-[12px] text-subtle">{c.kana}</span>
-              </span>
-              <span className="text-[12px] text-subtle tabular-nums">{c.phone}</span>
-            </Command.Item>
-          ))}
-        </Command.Group>
+        {features.salon && (
+          <Command.Group heading="顧客" className={groupClass}>
+            {customers.map((c) => (
+              <Command.Item
+                key={c.id}
+                value={`customer-${c.id} ${c.name} ${c.kana ?? ""} ${c.phone ?? ""} ${(c.phone ?? "").replace(/[^0-9]/g, "")}`}
+                onSelect={() => go(`/customers/${c.id}`)}
+                className={itemClass}
+              >
+                <span className="flex size-6 shrink-0 items-center justify-center rounded-md bg-muted text-[11px] text-soft shadow-raised">
+                  {c.name.slice(0, 1)}
+                </span>
+                <span className="min-w-0 flex-1 truncate">
+                  {c.name} <span className="text-[12px] text-subtle">{c.kana}</span>
+                </span>
+                <span className="text-[12px] text-subtle tabular-nums">{c.phone}</span>
+              </Command.Item>
+            ))}
+          </Command.Group>
+        )}
 
         <Command.Group heading="画面" className={groupClass}>
           {navFor(features).flatMap((g) => g.items).map((i) => (
@@ -148,10 +153,12 @@ export function CommandMenu({ customers, reservations, features }: { customers: 
           <span className="kbd">↵</span>
           開く
         </span>
-        <span className="ml-auto flex items-center gap-1.5">
-          <UsersIcon className="size-3" />
-          {customers.length}名の顧客
-        </span>
+        {features.salon && (
+          <span className="ml-auto flex items-center gap-1.5">
+            <UsersIcon className="size-3" />
+            {customers.length}名の顧客
+          </span>
+        )}
       </div>
     </Command.Dialog>
   );
