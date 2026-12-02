@@ -1,7 +1,6 @@
 import "server-only";
 import { eq } from "drizzle-orm";
-import { db } from "@/db/client";
-import { settings } from "@/db/schema";
+import { db, settings } from "@/lp/host/db";
 import { normalizeLpSettings, type LpSettings } from "@/lp/core/doc";
 import { parseLpHosts } from "@/lp/core/routing";
 

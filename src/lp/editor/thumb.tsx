@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { CheckIcon } from "@/components/icons";
+import { CheckIcon } from "@/lp/host/ui";
 import { LpRoot } from "@/lp/ui/lp-view";
 import { LpSectionView, plainText } from "@/lp/ui/sections";
 import type { LpData, LpSection, LpTheme } from "@/lp/core/doc";

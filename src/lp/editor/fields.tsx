@@ -1,9 +1,7 @@
 "use client";
 
 import { useId, useRef, useState } from "react";
-import { ChevronDown, ChevronUp, PlusIcon, TrashIcon } from "@/components/icons";
-import { ImageIcon } from "@/components/editor-icons";
-import { resizeImage } from "@/lib/image";
+import { ChevronDown, ChevronUp, ImageIcon, PlusIcon, resizeImage, TrashIcon } from "@/lp/host/ui";
 import type { LpButton, LpLinkData } from "@/lp/core/doc";
 import { uploadImage } from "./actions";
 

@@ -1,9 +1,8 @@
 "use client";
 
 import { Fragment } from "react";
-import { ChevronDown, ChevronUp, PlusIcon, TrashIcon } from "@/components/icons";
+import { ChevronDown, ChevronUp, CopyIcon, EyeIcon, EyeOffIcon, PlusIcon, TrashIcon } from "@/lp/host/ui";
 import { EditableText } from "@/lp/editor/editable-text";
-import { CopyIcon, EyeIcon, EyeOffIcon } from "@/components/editor-icons";
 import { LpHeader } from "@/lp/ui/lp-header";
 import { LpRoot } from "@/lp/ui/lp-view";
 import { LpFooter, LpSectionView, type LpTextRender } from "@/lp/ui/sections";

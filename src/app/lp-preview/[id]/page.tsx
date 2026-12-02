@@ -3,7 +3,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { LpView } from "@/lp/ui/lp-view";
-import { getLpPage, getLpVersion, loadLpData } from "@/lp/server/store";
+import { lpHost } from "@/lp/host/server";
+import { getLpPage, getLpVersion } from "@/lp/server/store";
 import { LP_VERSION_KIND_LABELS } from "@/lp/core/history";
 import { requireLpView } from "@/lp/server/guards";
 
@@ -22,7 +23,7 @@ export default async function LpPreviewPage({ params, searchParams }: PageProps<
   const v = (await searchParams).v;
   const version = typeof v === "string" ? await getLpVersion(page.id, Number(v)) : null;
   if (typeof v === "string" && !version) notFound();
-  const data = await loadLpData();
+  const data = await lpHost.data.load({ live: true });
   const when = version ? new Date(version.createdAt).toLocaleString("ja-JP", { timeZone: "Asia/Tokyo", year: "numeric", month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" }) : null;
   return (
     <div className="flex min-h-dvh flex-col">

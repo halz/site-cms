@@ -1,0 +1,64 @@
+// LP(将来の CMS)が、載っているアプリ(いまはサロンの管理画面)に頼むことの一覧。型だけを置く。
+// LP のコードは、アプリの機能をこの形を通してだけ使う。実装は src/lp/host(サロンの管理画面に組み込むときのもの)。
+// 別のアプリに載せる・単体のサービスにするときは、host の実装を差し替える。
+//
+// 決まり(HTTP 越しの実装にも差し替えられるように):
+// - 関数はすべて非同期
+// - 受け渡すのは JSON にできる値(DB の行・画面の部品・アプリ側の権限の型は渡さない)。写真のバイト列(data.image)だけは例外
+// - お店のデータ(data.load)は、LP に出す項目だけを 1 つずつ写したもの。お客様の個人情報は入れない
+import type { ZodType } from "zod";
+import type { LpData } from "./doc";
+
+/** ログイン中の人が LP でできること */
+export type LpAccess = {
+  enabled: boolean; // LP 機能がオン
+  edit: boolean; // 作成・編集(下書きまで)
+  publish: boolean; // 公開・非公開・削除
+  view: boolean; // LP の画面を開ける(編集か公開のどちらかができる)
+};
+
+/** 操作の記録(監査ログ)に残す操作 */
+export type LpAuditAction =
+  | "lp.create"
+  | "lp.update"
+  | "lp.edit"
+  | "lp.image"
+  | "lp.ai_edit"
+  | "lp.checkpoint"
+  | "lp.restore"
+  | "lp.publish"
+  | "lp.unpublish"
+  | "lp.home"
+  | "lp.delete";
+
+/** お店のデータの名前(LpData の項目) */
+export type LpSourceName = keyof LpData;
+
+/** AI 編集の状態。ready = 設定が済んでいて使える / remaining = 今月あと何回使えるか(null = 上限なし) */
+export type LpAiStatus = { ready: boolean; remaining: number | null; provider: string; providerLabel: string; model: string };
+
+export interface LpHost {
+  auth: {
+    access(): Promise<LpAccess>;
+    /** 履歴・操作の記録に残す「だれが」(owner / staff) */
+    actor(): Promise<string>;
+  };
+  audit: {
+    record(action: LpAuditAction, entry: { pageId: number; details?: Record<string, unknown> }): Promise<void>;
+    /** 同じ人が同じ操作を最近(since 以降)記録したか。自動保存のたびに記録が増えないようにまとめるのに使う */
+    recent(action: LpAuditAction, pageId: number, actor: string, sinceIso: string): Promise<boolean>;
+  };
+  ai: {
+    status(): Promise<LpAiStatus>;
+    /** スキーマどおりの答えを返す。失敗したら、利用者に見せられる文面の Error を投げる */
+    generate<T>(input: { system: string; prompt: string; schema: ZodType<T>; schemaName: string }): Promise<T>;
+  };
+  data: {
+    /** お店のデータ。live = false は編集画面(地図を読み込まず、目印を出す) */
+    load(ctx: { live: boolean }): Promise<LpData>;
+    /** 公開ページを出したあとに呼ぶ(表示は待たせない)。needed = そのページが使っているデータ。古くなったデータの取り込み直しなどに使う */
+    afterPublicView(needed: readonly LpSourceName[]): void;
+    /** お店のデータに含まれる写真(いまは Instagram の投稿の写真だけ)。無ければ null */
+    image(source: "instagram", id: string): Promise<{ contentType: string; data: Uint8Array } | null>;
+  };
+}

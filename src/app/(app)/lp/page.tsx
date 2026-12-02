@@ -1,8 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { PlusIcon } from "@/components/icons";
-import { Toolbar } from "@/components/page-header";
-import { Tag } from "@/components/ui";
+import { PlusIcon, Tag, Toolbar } from "@/lp/host/ui";
 import { listLpPages } from "@/lp/server/store";
 import { LP_STATUS_LABELS, lpStatus } from "@/lp/core/doc";
 import { lpPublicUrl } from "@/lp/core/routing";

@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
-import { PageHeader } from "@/components/page-header";
+import { PageHeader } from "@/lp/host/ui";
 import { requireLpView } from "@/lp/server/guards";
 import { LpCreateForm } from "../lp-forms";
 

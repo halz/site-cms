@@ -1,19 +1,11 @@
 import "server-only";
-import { and, count, desc, eq, gte, inArray, ne } from "drizzle-orm";
+import { and, count, desc, eq, inArray, ne } from "drizzle-orm";
 import { unstable_cache } from "next/cache";
-import { db } from "@/db/client";
-import { auditLogs, lpAssets, lpPages, lpPageVersions } from "@/db/schema";
+import { db, lpAssets, lpPages, lpPageVersions } from "@/lp/host/db";
+import { lpHost } from "@/lp/host/server";
 import { AUTO_CHECKPOINT_KEEP, isVersionKind, type LpVersionKind } from "@/lp/core/history";
 import { LP_ASSET_ID_RE, lpAssetUrl, type LpData, type LpDoc, type LpImageType, normalizeLpDoc, offRedirectTarget } from "@/lp/core/doc";
-import { getActiveMenus } from "@/lib/data/menus";
-import { getPromotions, toRule } from "@/lib/data/promotions";
-import { isPromoAvailable } from "@/lib/domain/promotions";
-import { jstDate } from "@/lib/domain/time";
-import { listStaff } from "@/lib/data/staff";
-import { withBookingSource } from "@/lib/domain/social";
-import { loadSocialLpData } from "@/lib/social/lp-data";
 import { getLpSettings } from "@/lp/server/settings";
-import { getBookingSettings, getSettings } from "@/lib/settings";
 
 /** 公開ページのキャッシュのタグ。LP の公開・設定の変更のたびに消す */
 export const LP_CACHE_TAG = "lp";
@@ -159,49 +151,6 @@ export async function getLpAsset(id: string) {
   return (await db.query.lpAssets.findFirst({ where: eq(lpAssets.id, id) })) ?? null;
 }
 
-/** 同じ人が同じ操作を最近(since 以降)記録したか。自動保存のたびに監査ログが増えないようにまとめるのに使う */
-export async function hasRecentAudit(action: string, targetId: number, actor: string, sinceIso: string): Promise<boolean> {
-  const row = await db.query.auditLogs.findFirst({
-    where: and(eq(auditLogs.action, action), eq(auditLogs.targetType, "lp"), eq(auditLogs.targetId, targetId), eq(auditLogs.actor, actor), gte(auditLogs.createdAt, sinceIso)),
-    columns: { id: true },
-  });
-  return row != null;
-}
-
-/** 「設定」から LP に自動で反映する内容(店舗情報・メニュー・スタッフ・Web 予約) */
-export async function loadLpData(): Promise<LpData> {
-  const [shop, booking, menus, staff, lp, promos] = await Promise.all([getSettings(), getBookingSettings(), getActiveMenus(), listStaff(), getLpSettings(), getPromotions()]);
-  const today = jstDate();
-  const social = await loadSocialLpData({ name: shop.shopName, address: shop.shopAddress });
-  return {
-    shop: { name: shop.shopName, phone: shop.shopPhone, address: shop.shopAddress, openMin: shop.openMin, closeMin: shop.closeMin, closedWeekdays: shop.closedWeekdays },
-    menus: menus.map((m) => ({ id: m.id, name: m.name, category: m.category, price: m.price, durationMin: m.durationMin, description: m.description })),
-    staff: staff.map((s) => ({ id: s.id, name: s.name, role: s.role, instagram: social.staffInstagram[String(s.id)] ?? null })),
-    // 独自ドメインの LP からは管理画面のドメインの予約ページへ移る(LINE ログインの戻り先がそのドメインのため)。
-    // ?from=lp で「LP から来た予約」として数える(口コミ・集客の画面)
-    booking: { enabled: booking.enabled, url: withBookingSource(`${lp.adminOrigin ?? ""}/book`, "lp") },
-    map: social.map,
-    instagram: social.instagram,
-    googleReviews: social.googleReviews,
-    // いま使えるプロモーションだけ(停止中・期間外は出さない)
-    promotions: promos
-      .filter((p) => isPromoAvailable(toRule(p), today))
-      .map((p) => {
-        const rule = toRule(p);
-        const menuOf = (id: number) => p.items.find((i) => i.menuId === id)?.menu;
-        return {
-          id: p.id,
-          name: p.name,
-          setPrice: p.setPrice,
-          regularPrice: rule.slots.reduce((sum, slot) => sum + Math.max(0, ...slot.map((id) => menuOf(id)?.price ?? 0)), 0),
-          menuText: rule.slots.map((slot) => slot.map((id) => menuOf(id)?.name ?? "").filter(Boolean).join(" / ")).join(" ＋ "),
-          startDate: p.startDate,
-          endDate: p.endDate,
-        };
-      }),
-  };
-}
-
 export type PublicLp =
   | { kind: "off"; redirectTo: string | null } // LP 機能がオフ(転送先があればそこへ、なければ 404)
   | { kind: "missing" } // その URL 名の LP が無い・公開していない
@@ -212,7 +161,7 @@ async function loadPublicLp(slug: string | null): Promise<PublicLp> {
   if (!s.enabled) return { kind: "off", redirectTo: offRedirectTarget(s) };
   const row = await db.query.lpPages.findFirst({ where: slug == null ? eq(lpPages.isHome, true) : eq(lpPages.slug, slug) });
   if (!row?.published) return { kind: "missing" };
-  return { kind: "ok", title: row.title, doc: normalizeLpDoc(row.published), data: await loadLpData() };
+  return { kind: "ok", title: row.title, doc: normalizeLpDoc(row.published), data: await lpHost.data.load({ live: true }) };
 }
 
 /**

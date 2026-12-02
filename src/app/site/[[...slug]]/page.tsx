@@ -1,10 +1,9 @@
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
-import { after } from "next/server";
 import { LpView } from "@/lp/ui/lp-view";
 import { getPublicLp } from "@/lp/server/store";
 import { LP_PALETTES, lpMeta } from "@/lp/core/doc";
-import { syncInstagram } from "@/lib/social/instagram";
+import { lpHost } from "@/lp/host/server";
 
 // 公開 LP。独自ドメインでは proxy が / と /<URL 名> をここへ振り向ける。管理画面のドメインでは /site/… で開ける。
 //   /site          → 「ホーム」に指定した LP
@@ -39,8 +38,8 @@ export default async function LpPublicPage({ params }: Props) {
     notFound();
   }
   if (lp.kind !== "ok") notFound();
-  // Instagram のセクションがあれば、1 時間以上たった投稿を表示のあとで取り込み直す(お客様の表示は待たせない)
-  if (lp.data.instagram && lp.doc.sections.some((s) => s.type === "instagram" && !s.hidden)) after(() => syncInstagram({ staleMinutes: 60 }));
+  // そのページが使っているお店のデータを知らせる(Instagram のセクションがあれば、古くなった投稿を表示のあとで取り込み直す。お客様の表示は待たせない)
+  if (lp.data.instagram && lp.doc.sections.some((s) => s.type === "instagram" && !s.hidden)) lpHost.data.afterPublicView(["instagram"]);
   return (
     <>
       {/* 管理画面の配色(端末がダークモードだと暗い地色)が LP の外側に出ないよう、ページの地色を LP の配色に合わせる */}

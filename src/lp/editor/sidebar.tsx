@@ -1,8 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { ChevronDown, ChevronLeft, ChevronUp, PlusIcon, TrashIcon } from "@/components/icons";
-import { CopyIcon, EyeIcon, EyeOffIcon } from "@/components/editor-icons";
+import { ChevronDown, ChevronLeft, ChevronUp, CopyIcon, EyeIcon, EyeOffIcon, PlusIcon, TrashIcon } from "@/lp/host/ui";
 import {
   REVIEW_COUNTS,
   REVIEW_POOL,
@@ -30,9 +29,7 @@ import {
   upsertMember,
 } from "@/lp/core/doc";
 import { setSectionProp, setTheme, setVariant } from "@/lp/core/edit";
-import { yen } from "@/lib/domain/report";
-import { minToHm } from "@/lib/domain/time";
-import { MENU_CATEGORIES, MENU_CATEGORY_LABELS } from "@/lib/labels";
+import { MENU_CATEGORIES, MENU_CATEGORY_LABELS, minToHm, yen } from "@/lp/host/format";
 import { type AiInfo, AiPanel } from "./ai-panel";
 import { HeaderPanel } from "./header-panel";
 import { HistoryPanel } from "./history-panel";

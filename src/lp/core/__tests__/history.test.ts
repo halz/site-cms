@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { AUTO_CHECKPOINT_MINUTES, checkpointLabel, isVersionKind, shouldAutoCheckpoint } from "../history";
+import { AUTO_CHECKPOINT_MINUTES, changedFields, checkpointLabel, isVersionKind, shouldAutoCheckpoint } from "../history";
 
 describe("LP の履歴", () => {
   const now = new Date("2026-11-18T10:00:00Z");
@@ -15,5 +15,12 @@ describe("LP の履歴", () => {
     expect(checkpointLabel("あ".repeat(50))).toHaveLength(40);
     expect(isVersionKind("manual")).toBe(true);
     expect(isVersionKind("other")).toBe(false);
+  });
+});
+
+describe("変わった項目(操作の記録に残す)", () => {
+  it("変わった項目だけを [前, 後] で返す。改行コードの違いは変更にしない", () => {
+    expect(changedFields({ title: "春", slug: "spring", metaDescription: "a\nb" }, { title: "春のキャンペーン", slug: "spring", metaDescription: "a\r\nb" })).toEqual({ title: ["春", "春のキャンペーン"] });
+    expect(changedFields({ title: "春" }, { title: "春" })).toEqual({});
   });
 });

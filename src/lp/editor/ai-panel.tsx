@@ -1,7 +1,7 @@
 "use client";
 
 import { useId, useState, useTransition } from "react";
-import { SparkleIcon } from "@/components/editor-icons";
+import { SparkleIcon } from "@/lp/host/ui";
 import { type LpData, type LpSection, LP_SECTIONS, type LpTheme } from "@/lp/core/doc";
 import { LP_AI_INSTRUCTION_MAX, LP_AI_QUICK_PROMPTS, textParts } from "@/lp/core/ai";
 import { aiSuggest } from "./ai-actions";

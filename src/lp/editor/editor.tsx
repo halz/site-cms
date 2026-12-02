@@ -2,9 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, useTransition } from "react";
-import { ChevronLeft, ClockIcon, MonitorIcon } from "@/components/icons";
-import { RedoIcon, SmartphoneIcon, UndoIcon } from "@/components/editor-icons";
-import { Tag } from "@/components/ui";
+import { ChevronLeft, ClockIcon, MonitorIcon, RedoIcon, SmartphoneIcon, Tag, UndoIcon } from "@/lp/host/ui";
 import { type LpData, type LpDoc, type LpSection, type LpSectionType, LP_STATUS_LABELS, lpStatus, newSectionId } from "@/lp/core/doc";
 import { commit, duplicateSection, initHistory, insertSection, moveSection, redo, removeSection, setHidden, undo } from "@/lp/core/edit";
 import { createCheckpoint, publishDraft, saveDraft } from "./actions";

@@ -1,12 +1,10 @@
 "use server";
 
-import { auditActor } from "@/lib/auth";
-import { audit } from "@/lib/data/audit";
+import { lpHost } from "@/lp/host/server";
 import {
   countLpAssets,
   getLpPage,
   getLpVersion,
-  hasRecentAudit,
   insertLpAsset,
   insertLpVersion,
   latestLpVersionAt,
@@ -34,7 +32,7 @@ export async function saveDraft(id: number, doc: LpDoc, base: string): Promise<S
   try {
     await requireLpEdit();
     const draft = normalizeLpDoc(doc);
-    const actor = await auditActor();
+    const actor = await lpHost.auth.actor();
     // 最後の履歴から 30 分以上たっていたら、書き換える前の下書きを自動の保存点に残す
     const page = await getLpPage(id);
     if (!page) return { error: "この LP は削除されています" };
@@ -46,9 +44,9 @@ export async function saveDraft(id: number, doc: LpDoc, base: string): Promise<S
     const r = await saveLpDraftIfUnchanged(id, draft, base);
     if (r === "conflict") return { conflict: true };
     if (r === "missing") return { error: "この LP は削除されています" };
-    if (!(await hasRecentAudit("lp.edit", id, actor, new Date(Date.now() - EDIT_AUDIT_WINDOW_MS).toISOString()))) {
+    if (!(await lpHost.audit.recent("lp.edit", id, actor, new Date(Date.now() - EDIT_AUDIT_WINDOW_MS).toISOString()))) {
       const page = await getLpPage(id);
-      await audit("lp.edit", { targetType: "lp", targetId: id, details: { title: page?.title, sections: draft.sections.length } });
+      await lpHost.audit.record("lp.edit", { pageId: id, details: { title: page?.title, sections: draft.sections.length } });
     }
     return { ok: true, updatedAt: r };
   } catch (e) {
@@ -66,8 +64,8 @@ export async function publishDraft(id: number, doc: LpDoc, base: string): Promis
     if (page.updatedAt !== base) return { conflict: true };
     const draft = normalizeLpDoc(doc);
     await rememberAdminOrigin();
-    const at = await publishLpPage(id, draft, await auditActor());
-    await audit("lp.publish", { targetType: "lp", targetId: id, details: { title: page.title, slug: page.slug, sections: draft.sections.length, first: page.published == null } });
+    const at = await publishLpPage(id, draft, await lpHost.auth.actor());
+    await lpHost.audit.record("lp.publish", { pageId: id, details: { title: page.title, slug: page.slug, sections: draft.sections.length, first: page.published == null } });
     invalidateLpInAction();
     return { ok: true, updatedAt: at };
   } catch (e) {
@@ -89,7 +87,7 @@ export async function uploadImage(id: number, fd: FormData): Promise<UploadResul
     const problem = lpImageProblem(bytes, await countLpAssets(id));
     if (problem) return { error: problem };
     const url = await insertLpAsset(id, sniffImageType(bytes)!, bytes);
-    await audit("lp.image", { targetType: "lp", targetId: id, details: { title: page.title, size: bytes.length } });
+    await lpHost.audit.record("lp.image", { pageId: id, details: { title: page.title, size: bytes.length } });
     return { ok: true, url };
   } catch (e) {
     return fail(e);
@@ -113,8 +111,8 @@ export async function createCheckpoint(pageId: number, doc: LpDoc, kind: "manual
     const page = await getLpPage(pageId);
     if (!page) return { error: "この LP は削除されています" };
     const name = checkpointLabel(label);
-    await insertLpVersion(pageId, normalizeLpDoc(doc), await auditActor(), kind, name);
-    if (kind === "manual") await audit("lp.checkpoint", { targetType: "lp", targetId: pageId, details: { title: page.title, label: name } });
+    await insertLpVersion(pageId, normalizeLpDoc(doc), await lpHost.auth.actor(), kind, name);
+    if (kind === "manual") await lpHost.audit.record("lp.checkpoint", { pageId: pageId, details: { title: page.title, label: name } });
     return { ok: true };
   } catch (e) {
     return fail(e);
@@ -131,9 +129,9 @@ export async function restoreVersion(pageId: number, versionId: number, current:
     const [page, v] = await Promise.all([getLpPage(pageId), getLpVersion(pageId, versionId)]);
     if (!page) return { error: "この LP は削除されています" };
     if (!v) return { error: "その版は見つかりませんでした（古い自動の保存点は消えることがあります）" };
-    const actor = await auditActor();
+    const actor = await lpHost.auth.actor();
     await insertLpVersion(pageId, normalizeLpDoc(current), actor, "restore");
-    await audit("lp.restore", { targetType: "lp", targetId: pageId, details: { title: page.title, versionId, kind: v.kind, versionAt: v.createdAt } });
+    await lpHost.audit.record("lp.restore", { pageId: pageId, details: { title: page.title, versionId, kind: v.kind, versionAt: v.createdAt } });
     return { ok: true, doc: v.doc };
   } catch (e) {
     return fail(e);

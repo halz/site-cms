@@ -29,3 +29,16 @@ export const checkpointLabel = (v: unknown): string | null => {
   const s = typeof v === "string" ? v.replace(/\s+/g, " ").trim().slice(0, 40) : "";
   return s || null;
 };
+
+/**
+ * 変更前後で変わった項目だけを { 項目: [前, 後] } で返す(操作の記録に残す形)。
+ * 改行コードの違い(フォームの CRLF と保存済みの LF)は変更として扱わない
+ */
+export function changedFields(before: Record<string, string>, after: Record<string, string>): Record<string, [string | null, string | null]> {
+  const canon = (v: string | undefined) => (v ?? "").replace(/\r\n/g, "\n");
+  const out: Record<string, [string | null, string | null]> = {};
+  for (const k of new Set([...Object.keys(before), ...Object.keys(after)])) {
+    if (canon(before[k]) !== canon(after[k])) out[k] = [before[k] ?? null, after[k] ?? null];
+  }
+  return out;
+}

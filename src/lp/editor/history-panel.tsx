@@ -1,12 +1,11 @@
 "use client";
 
 import { useEffect, useState, useTransition } from "react";
-import { ChevronLeft } from "@/components/icons";
-import { Tag } from "@/components/ui";
+import { ChevronLeft, Tag } from "@/lp/host/ui";
 import type { LpVersionSummary } from "@/lp/server/store";
 import type { LpDoc } from "@/lp/core/doc";
 import { AUTO_CHECKPOINT_KEEP, AUTO_CHECKPOINT_MINUTES, LP_VERSION_KIND_LABELS, type LpVersionKind } from "@/lp/core/history";
-import type { TagTone } from "@/lib/labels";
+import type { TagTone } from "@/lp/host/ui";
 import { createCheckpoint, listVersions, restoreVersion } from "./actions";
 
 const KIND_TONES: Record<LpVersionKind, TagTone> = { publish: "green", manual: "blue", ai: "purple", auto: "neutral", restore: "amber" };

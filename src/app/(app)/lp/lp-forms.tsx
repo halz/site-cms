@@ -1,10 +1,7 @@
 "use client";
 
 import { useActionState, useTransition } from "react";
-import { TrashIcon } from "@/components/icons";
-import { KeepForm } from "@/components/keep-form";
-import { FormError } from "@/components/page-header";
-import { SubmitButton } from "@/components/submit-button";
+import { FormError, KeepForm, SubmitButton, TrashIcon } from "@/lp/host/ui";
 import { createLp, deleteLp, saveLpInfo, type LpFormState } from "./actions";
 
 const SLUG_HINT = "半角の英小文字・数字・ハイフン（例: spring-campaign）。ページの URL の最後に付きます。";

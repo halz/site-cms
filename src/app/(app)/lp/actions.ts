@@ -2,10 +2,9 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { auditActor } from "@/lib/auth";
-import { audit } from "@/lib/data/audit";
+import { lpHost } from "@/lp/host/server";
 import { createLpPage, deleteLpPage, findLpPageBySlug, getLpPage, publishLpPage, setLpHome, unpublishLpPage, updateLpPage } from "@/lp/server/store";
-import { diffFields } from "@/lib/domain/audit";
+import { changedFields } from "@/lp/core/history";
 import { normalizeSlug, slugError, starterDoc } from "@/lp/core/doc";
 import { invalidateLpInAction } from "@/lp/server/cache";
 import { requireLpEdit, requireLpPublish } from "@/lp/server/guards";
@@ -34,7 +33,7 @@ export async function createLp(_: LpFormState, fd: FormData): Promise<LpFormStat
   if (error) return { error };
   if (await findLpPageBySlug(slug)) return { error: `URL 名「${slug}」はすでに使われています` };
   const id = await createLpPage({ title, slug, draft: starterDoc() });
-  await audit("lp.create", { targetType: "lp", targetId: id, details: { title, slug } });
+  await lpHost.audit.record("lp.create", { pageId: id, details: { title, slug } });
   refresh();
   redirect(`/lp-editor/${id}`);
 }
@@ -53,13 +52,13 @@ export async function saveLpInfo(id: number, _: LpFormState, fd: FormData): Prom
     if (page.published && !access.publish) return { error: "公開中の LP の URL 名を変えるには、LP を公開する権限が必要です" };
     if (await findLpPageBySlug(slug)) return { error: `URL 名「${slug}」はすでに使われています` };
   }
-  const changes = diffFields(
+  const changes = changedFields(
     { title: page.title, slug: page.slug, metaTitle: page.draft.meta.title, metaDescription: page.draft.meta.description },
     { title, slug, metaTitle: meta.title, metaDescription: meta.description },
   );
   if (Object.keys(changes).length === 0) return { ok: "変更はありません" };
   await updateLpPage(id, { title, slug, draft: { ...page.draft, meta } });
-  await audit("lp.update", { targetType: "lp", targetId: id, details: { title, changes } });
+  await lpHost.audit.record("lp.update", { pageId: id, details: { title, changes } });
   refresh();
   return { ok: "保存しました" };
 }
@@ -70,8 +69,8 @@ export async function publishLp(id: number): Promise<void> {
   const page = await getLpPage(id);
   if (!page) return;
   await rememberAdminOrigin();
-  await publishLpPage(id, page.draft, await auditActor());
-  await audit("lp.publish", { targetType: "lp", targetId: id, details: { title: page.title, slug: page.slug, sections: page.draft.sections.length, first: page.published == null } });
+  await publishLpPage(id, page.draft, await lpHost.auth.actor());
+  await lpHost.audit.record("lp.publish", { pageId: id, details: { title: page.title, slug: page.slug, sections: page.draft.sections.length, first: page.published == null } });
   refresh();
 }
 
@@ -80,7 +79,7 @@ export async function unpublishLp(id: number): Promise<void> {
   const page = await getLpPage(id);
   if (!page?.published) return;
   await unpublishLpPage(id);
-  await audit("lp.unpublish", { targetType: "lp", targetId: id, details: { title: page.title, slug: page.slug } });
+  await lpHost.audit.record("lp.unpublish", { pageId: id, details: { title: page.title, slug: page.slug } });
   refresh();
 }
 
@@ -90,7 +89,7 @@ export async function setLpHomePage(id: number, on: boolean): Promise<void> {
   const page = await getLpPage(id);
   if (!page || page.isHome === on) return;
   await setLpHome(id, on);
-  await audit("lp.home", { targetType: "lp", targetId: id, details: { title: page.title, slug: page.slug, home: on } });
+  await lpHost.audit.record("lp.home", { pageId: id, details: { title: page.title, slug: page.slug, home: on } });
   refresh();
 }
 
@@ -99,7 +98,7 @@ export async function deleteLp(id: number): Promise<void> {
   const page = await getLpPage(id);
   if (page) {
     await deleteLpPage(id);
-    await audit("lp.delete", { targetType: "lp", targetId: id, details: { title: page.title, slug: page.slug, wasPublished: page.published != null } });
+    await lpHost.audit.record("lp.delete", { pageId: id, details: { title: page.title, slug: page.slug, wasPublished: page.published != null } });
     refresh();
   }
   redirect("/lp");

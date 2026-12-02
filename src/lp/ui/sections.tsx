@@ -5,10 +5,7 @@
 // data-lpm-stagger(ul・ol 以外の一覧)・data-lpm-row(横に流す一覧)・data-lp-btn(ボタン)。セクションの中身と ul・ol の一覧には目印なしで動きが付く
 import type { ReactNode } from "react";
 import { type LpButton, type LpData, type LpReview, type LpSection, type LpSectionOf, pickReviews, resolveButton, staffForLp } from "@/lp/core/doc";
-import { yen } from "@/lib/domain/report";
-import { instagramProfileUrl } from "@/lib/domain/social";
-import { minToHm } from "@/lib/domain/time";
-import { MENU_CATEGORIES, MENU_CATEGORY_LABELS } from "@/lib/labels";
+import { instagramProfileUrl, MENU_CATEGORIES, MENU_CATEGORY_LABELS, minToHm, yen } from "@/lp/host/format";
 
 /**
  * 文章 1 か所の描き方。公開ページではただの文字、編集画面ではその場で打ち替えられる欄に差し替える。

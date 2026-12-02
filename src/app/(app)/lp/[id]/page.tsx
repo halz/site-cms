@@ -1,11 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { CopyButton } from "@/components/copy-button";
-import { PageHeader } from "@/components/page-header";
-import { SubmitButton } from "@/components/submit-button";
-import { Tag } from "@/components/ui";
-import { getLpPage, loadLpData } from "@/lp/server/store";
+import { CopyButton, PageHeader, SubmitButton, Tag } from "@/lp/host/ui";
+import { lpHost } from "@/lp/host/server";
+import { getLpPage } from "@/lp/server/store";
 import { LP_SECTIONS, LP_STATUS_LABELS, lpStatus, sectionsWithHiddenButton } from "@/lp/core/doc";
 import { lpPublicUrl } from "@/lp/core/routing";
 import { requireLpView } from "@/lp/server/guards";
@@ -22,7 +20,7 @@ export default async function LpDetailPage({ params }: PageProps<"/lp/[id]">) {
   const { id } = await params;
   const page = await getLpPage(Number(id));
   if (!page) notFound();
-  const [urlOpts, data] = await Promise.all([lpUrlOptions(), loadLpData()]);
+  const [urlOpts, data] = await Promise.all([lpUrlOptions(), lpHost.data.load({ live: true })]);
   const noButton = sectionsWithHiddenButton(page.draft, data);
   const status = lpStatus(page);
   const url = lpPublicUrl(page, urlOpts);
