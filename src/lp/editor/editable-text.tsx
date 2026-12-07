@@ -2,6 +2,7 @@
 
 import { useEffect, useLayoutEffect, useRef } from "react";
 import { clampText } from "@/lp/core/edit";
+import { domOffset, domPosition, domText } from "./dom-text";
 import { type Adapter, createEditable, fromDom, toDom } from "./editable-core";
 
 // LP の文章を、表示されている場所でそのまま書き換える欄(contentEditable)。
@@ -9,54 +10,12 @@ import { type Adapter, createEditable, fromDom, toDom } from "./editable-core";
 // 打っている最中に React が描き直すと、カーソルが先頭に飛んでしまうため。
 // 上限に達したときの「止め方」は editable-core.ts(入力した位置の前後の文字は消さない)。ここは、その本物の欄(DOM)とのつなぎ
 
-/** ブラウザが入れる「改行しない空白」は、ふつうの空白として扱う */
-const norm = (s: string) => s.replace(/\u00a0/g, " ").replace(/\r/g, "");
-
-/** 欄の中の文字の長さ(改行の <br> は 1 文字) */
-const lengthOf = (n: Node): number => (n.nodeType === 3 ? (n as Text).data.length : n.nodeName === "BR" ? 1 : [...n.childNodes].reduce((a, c) => a + lengthOf(c), 0));
-/** 欄の中の文字(<br> は \n)。innerText と違い、ブラウザが足す末尾の改行などに左右されない */
-const textOf = (n: Node): string => (n.nodeType === 3 ? (n as Text).data : n.nodeName === "BR" ? "\n" : [...n.childNodes].map(textOf).join(""));
-/** 欄の中の「打った文字」(末尾にブラウザが足す補助の改行は含めない。欄の中身と値の対応は editable-core の fromDom / toDom) */
-const typedOf = (el: HTMLElement) => fromDom(norm(textOf(el)));
+/** 欄の中の「打った文字」(読み取りの形は dom-text.ts。末尾にブラウザが足す補助の改行は含めない。対応は editable-core の fromDom / toDom) */
+const typedOf = (el: HTMLElement) => fromDom(domText(el));
 /** 欄に「打った文字」を書く(改行で終わる値は、補助の改行を足して書く。値は変わらない) */
 const setValue = (el: HTMLElement, v: string) => {
   el.innerText = toDom(v);
 };
-/** 欄の先頭から、(node, offset) の位置までの文字数 */
-function offsetIn(root: Node, node: Node, offset: number): number {
-  let n = 0;
-  const walk = (cur: Node): boolean => {
-    if (cur === node) {
-      if (cur.nodeType === 3) n += offset;
-      else for (let i = 0; i < offset; i++) n += lengthOf(cur.childNodes[i]);
-      return true;
-    }
-    if (cur.nodeType === 3) n += (cur as Text).data.length;
-    else if (cur.nodeName === "BR") n += 1;
-    else for (const c of cur.childNodes) if (walk(c)) return true;
-    return false;
-  };
-  walk(root);
-  return n;
-}
-/** 欄の先頭から n 文字目の位置(カーソルを置く場所) */
-function locate(root: HTMLElement, n: number): { node: Node; offset: number } {
-  let left = n;
-  let hit: { node: Node; offset: number } | null = null;
-  const walk = (cur: Node) => {
-    if (hit) return;
-    if (cur.nodeType === 3) {
-      const len = (cur as Text).data.length;
-      if (left <= len) hit = { node: cur, offset: left };
-      else left -= len;
-    } else if (cur.nodeName === "BR") {
-      if (left === 0) hit = { node: cur.parentNode!, offset: [...cur.parentNode!.childNodes].indexOf(cur as ChildNode) };
-      else left -= 1;
-    } else for (const c of cur.childNodes) walk(c);
-  };
-  walk(root);
-  return hit ?? { node: root, offset: root.childNodes.length };
-}
 
 /** 本物の欄(DOM)を、editable-core の欄として扱うつなぎ */
 function domAdapter(el: HTMLElement): Adapter {
@@ -65,13 +24,13 @@ function domAdapter(el: HTMLElement): Adapter {
     selection: () => {
       const sel = window.getSelection();
       if (!sel || !sel.rangeCount || !sel.anchorNode || !sel.focusNode || !el.contains(sel.anchorNode) || !el.contains(sel.focusNode)) return null;
-      const a = offsetIn(el, sel.anchorNode, sel.anchorOffset);
-      const f = offsetIn(el, sel.focusNode, sel.focusOffset);
+      const a = domOffset(el, sel.anchorNode, sel.anchorOffset);
+      const f = domOffset(el, sel.focusNode, sel.focusOffset);
       return { start: Math.min(a, f), end: Math.max(a, f) };
     },
     write: (text, caret) => {
       setValue(el, text);
-      const { node, offset } = locate(el, caret);
+      const { node, offset } = domPosition(el, caret) as { node: Node; offset: number }; // el の中の位置なので、本物のノード
       const r = document.createRange();
       r.setStart(node, offset);
       r.collapse(true);
