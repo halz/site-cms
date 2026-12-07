@@ -69,11 +69,10 @@ export function Flow({ section: s, text, editing = false }: SectionProps<"flow">
                   </div>
                 )}
                 <div className={`flex flex-1 flex-col gap-3 ${photo ? "p-5" : ""}`}>
-                  {numbered && (
-                    <p className="flex items-center gap-3 text-[12px] leading-none font-semibold tracking-[0.2em] text-(--lp-accent)">
-                      {photo && compact && <span className="flex size-14 items-center justify-center rounded-xl bg-(--lp-bg) text-[22px] tracking-normal tabular-nums @3xl:hidden">{pad2(k + 1)}</span>}
-                      <span className={photo && !compact ? "hidden" : ""}>STEP {pad2(k + 1)}</span>
-                    </p>
+                  {/* 番号: 横は「STEP 01」/ 写真つきは画像の面・角の番号(スマホで 5 個以上は、画像を畳むので小さな番号の面)。二重には出さない */}
+                  {numbered && !photo && <p className="text-[12px] leading-none font-semibold tracking-[0.2em] text-(--lp-accent)">STEP {pad2(k + 1)}</p>}
+                  {numbered && photo && compact && (
+                    <span className="flex size-14 items-center justify-center rounded-xl bg-(--lp-bg) text-[22px] leading-none font-semibold text-(--lp-accent) tabular-nums @3xl:hidden">{pad2(k + 1)}</span>
                   )}
                   {title(i, st.title)}
                   {body(i, st.body)}

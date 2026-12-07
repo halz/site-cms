@@ -128,19 +128,19 @@ exports[`セクションの表示(種類 × デザイン案) > faq / list 1`] = 
 
 exports[`セクションの表示(種類 × デザイン案) > flow / horizontal 1`] = `
 {
-  "editing": "2468 59aac76b23996f7b",
-  "emptyEditing": "3395 c45fd71f90bc48eb",
-  "emptyPublic": "3238 db9812379ed1183a",
-  "public": "1798 c4b672c5fb82ea1c",
+  "editing": "2330 9141c5b66feaf969",
+  "emptyEditing": "3211 142529ccc7de8079",
+  "emptyPublic": "3054 852f77e0c54d9e62",
+  "public": "1706 4723f1f8b5f9fb06",
 }
 `;
 
 exports[`セクションの表示(種類 × デザイン案) > flow / photo 1`] = `
 {
-  "editing": "3472 2d8b7b1060647fbf",
-  "emptyEditing": "4406 41b177a838104b10",
-  "emptyPublic": "4249 d5de32a5d707dc81",
-  "public": "2520 cde5cc8a2c547beb",
+  "editing": "3025 72d6a25745acb048",
+  "emptyEditing": "3810 cb34f2e8d5792360",
+  "emptyPublic": "3653 96ec5bbb7d26eb0d",
+  "public": "2222 4f08356db2fb075a",
 }
 `;
 
@@ -317,10 +317,10 @@ exports[`セクションの表示(種類 × デザイン案) > price / list 1`] 
 
 exports[`セクションの表示(種類 × デザイン案) > price / photo 1`] = `
 {
-  "editing": "5413 4780a67d457018ff",
-  "emptyEditing": "3894 10759dd7f816da87",
-  "emptyPublic": "3894 10759dd7f816da87",
-  "public": "4637 70399b85a4d6f430",
+  "editing": "5425 d08b59840973b2ea",
+  "emptyEditing": "3906 30be3009b82f7223",
+  "emptyPublic": "3906 30be3009b82f7223",
+  "public": "4649 2c5c25e8969f263a",
 }
 `;
 

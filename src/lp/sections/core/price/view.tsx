@@ -106,7 +106,7 @@ export function Price({ section: s, text, editing = false }: SectionProps<"price
               </div>
             ))}
           </div>
-          {footnote && <div className={narrow}>{footnote}</div>}
+          {footnote && <div className={`${narrow} text-center`}>{footnote}</div>}
         </div>
       </section>
     );

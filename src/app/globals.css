@@ -11,6 +11,10 @@
 [data-lp-root] {
   overflow-wrap: anywhere;
 }
+/* 編集画面の文字欄(contentEditable)は、ブラウザの標準が break-word なので、上の指定を打ち消してしまう。公開ページと同じ折り返しにそろえる */
+[data-lp-root] [contenteditable] {
+  overflow-wrap: inherit;
+}
 
 /*
  * デザイントークン

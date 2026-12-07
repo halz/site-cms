@@ -196,6 +196,12 @@ describe("料金・メニュー表の表示", () => {
     expect(single).toContain("max-w-[560px]");
   });
 
+  it("写真つき: 注記は中央寄せ(見出し・1 行だけのカテゴリの中央寄せとそろえる)", () => {
+    const cat = [{ name: "A", note: "", rows: rows(1) }, { name: "B", note: "", rows: rows(3) }];
+    const h = html(sec("price", "photo", { categories: cat, footnote: "注記です" }));
+    expect(h).toMatch(/text-center[^>]*>(<p[^>]*>)?注記です|<div class="[^"]*text-center">[^]*注記です/);
+  });
+
   it("写真が無い行でも崩れずに出る。写真があれば画像になる", () => {
     const withPhoto = html(sec("price", "photo", { categories: [{ name: "", note: "", rows: [{ ...newPriceRow(), name: "A", price: "¥1", photo: IMG }] }] }));
     expect(withPhoto).toContain(IMG);
@@ -403,6 +409,16 @@ describe("流れの表示", () => {
     const some = html(sec("flow", "photo", { steps: steps(4).map((st, i) => (i === 0 ? { ...st, image: IMG } : st)) }));
     expect(some).toContain("aspect-[4/3]");
     expect(some).not.toContain("h-20");
+  });
+
+  it("写真つき: 番号は二重に出さない(5 個以上でスマホが小さな番号の面になっても「STEP 01」は付けない)。横は「STEP」を出す", () => {
+    for (const n of [4, 5, 8]) {
+      const h = html(sec("flow", "photo", { steps: steps(n) }));
+      expect(h, `photo ${n}`).not.toContain("STEP");
+      // 番号 01 は、画像の面に 1 回 + (5 個以上だけ)スマホ用の小さな面に 1 回。「STEP 01」は無い
+      expect((h.match(/>01</g) ?? []).length, `photo ${n}`).toBe(n >= 5 ? 2 : 1);
+    }
+    expect(html(sec("flow", "horizontal", { steps: steps(5) }))).toContain("STEP 01");
   });
 
   it("タイトルも説明も空のステップは公開ページに出ない(番号は出る分で振り直す)。編集中は出る", () => {
