@@ -20,10 +20,11 @@ async function load(params: Props["params"]) {
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const lp = await load(params);
-  if (lp.kind !== "ok") return { title: "ページが見つかりません", robots: { index: false, follow: false } };
+  // 管理画面の名前(ルートの「… サイト管理」)がお客様のタブに出ないよう、absolute にする
+  if (lp.kind !== "ok") return { title: { absolute: "ページが見つかりません" }, robots: { index: false, follow: false } };
   const meta = lpMeta(lp.doc, lp.title, lp.data.shop.name);
   return {
-    // 管理画面のタイトルの書式(「… | Rota Hair 管理」)と「検索に載せない」設定を、公開 LP では上書きする
+    // 管理画面のタイトルの書式(「… | ◯◯ 管理」)と「検索に載せない」設定を、公開 LP では上書きする
     title: { absolute: meta.title },
     description: meta.description || undefined,
     robots: { index: true, follow: true },

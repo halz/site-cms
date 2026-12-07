@@ -30,7 +30,7 @@ export function GoogleMap({ section: s, data, text, editing }: SectionProps<"map
   const note = text({ sectionId: s.id, path: "note", value: p.note, as: "p", className: "text-[14px] leading-relaxed text-(--lp-muted)" });
   const hint =
     editing && !embedUrl ? (
-      <EmptyHint>{directionsUrl ? "地図の埋め込みは提供側の設定がまだのため、公開ページには経路のボタンだけが出ます" : "設定 → 店舗・営業時間 で住所を入れると、地図と経路のボタンが出ます"}</EmptyHint>
+      <EmptyHint>{directionsUrl ? "地図の埋め込みは提供側の設定がまだのため、公開ページには経路のボタンだけが出ます" : "設定 → 店舗情報 で住所を入れると、地図と経路のボタンが出ます"}</EmptyHint>
     ) : null;
   const map = (cls: string) => hint ?? <MapFrame data={data} className={`w-full overflow-hidden rounded-2xl ${cls}`} />;
 
@@ -40,7 +40,7 @@ export function GoogleMap({ section: s, data, text, editing }: SectionProps<"map
         <div className={`${wrap} grid items-center gap-8 @3xl:grid-cols-[2fr_3fr] @3xl:gap-12`}>
           <div className="flex flex-col gap-4">
             {heading}
-            <p className="text-[15px] text-(--lp-muted)">{data.shop.name}</p>
+            {data.shop.name.trim() && <p className="text-[15px] text-(--lp-muted)">{data.shop.name}</p>}
             {address}
             {note}
             {buttons}

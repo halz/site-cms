@@ -25,7 +25,7 @@ export default async function SettingsPage() {
             <li>
               <Link href="/admin/settings/instagram" className="flex h-12 items-center gap-3 px-4 text-[14px] transition-colors hover:bg-hover">
                 <InstagramIcon className="size-3.5 text-subtle" />
-                <span className="flex-1">Instagram 連携（アカウント・投稿の取り込み・スタッフ）</span>
+                <span className="flex-1">Instagram 連携（アカウント・投稿の取り込み）</span>
                 <ChevronRight className="size-3 text-subtle" />
               </Link>
             </li>

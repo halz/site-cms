@@ -3,9 +3,9 @@ import { cookies } from "next/headers";
 import { Tag } from "@/components/ui";
 import { maskSecret, type ResolvedSocialApps, SOCIAL_APP_FIELDS, SPECIAL_HOURS_DAYS, type SocialAppKey } from "@/lib/domain/social";
 import { formatDateJa } from "@/lib/domain/time";
-import { googleBookingState, googleHoursPreview } from "@/lib/social/google-sync";
+import { googleHoursPreview } from "@/lib/social/google-sync";
 import { SOCIAL_FLASH_COOKIE } from "@/lib/social/urls";
-import { pushBookingLink, pushHoursToGoogle, setAutoSync } from "./actions";
+import { pushHoursToGoogle, setAutoSync } from "./actions";
 import { ActionButton, type AppFieldView } from "./social-forms";
 
 export const dt = (iso: string | null) => (iso ? new Date(iso).toLocaleString("ja-JP", { timeZone: "Asia/Tokyo", month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" }) : "—");
@@ -159,7 +159,7 @@ export async function GoogleHours({ ro, autoSync }: { ro: boolean; autoSync: boo
             </tbody>
           </table>
           <div className="text-[12px] leading-relaxed text-soft">
-            臨時休業（予約表で終日「予約不可」にした日。今日から {SPECIAL_HOURS_DAYS} 日先まで）:
+            臨時休業（今日から {SPECIAL_HOURS_DAYS} 日先まで）:
             {preview.special.add.length === 0 && preview.special.remove.length === 0 && " 違いはありません"}
             {preview.special.add.length > 0 && <span className="block">Google に休みとして載せる: {preview.special.add.map((d) => formatDateJa(d)).join("、")}</span>}
             {preview.special.remove.length > 0 && <span className="block">Google から外す: {preview.special.remove.map((d) => formatDateJa(d)).join("、")}</span>}
@@ -171,38 +171,6 @@ export async function GoogleHours({ ro, autoSync }: { ro: boolean; autoSync: boo
             </div>
           )}
           {autoSync && <p className="text-[12px] text-soft">毎朝、この管理画面の営業時間・臨時休業を Google に反映しています。</p>}
-        </>
-      )}
-    </div>
-  );
-}
-
-/** Google の「予約」ボタンの行き先 */
-export async function GoogleBooking({ ro }: { ro: boolean }) {
-  let state: Awaited<ReturnType<typeof googleBookingState>> | null = null;
-  let error: string | null = null;
-  try {
-    state = await googleBookingState();
-  } catch (e) {
-    error = e instanceof Error ? e.message : "Google の予約ボタンを読み込めませんでした";
-  }
-  const set = state?.uri ? state.links.some((l) => l.uri === state.uri) : false;
-  return (
-    <div className="space-y-2 border-t border-border pt-4">
-      <p className="text-[13px] font-medium">Google の「予約」ボタン</p>
-      {error && <p className="text-[13px] text-danger">{error}</p>}
-      {state && (
-        <>
-          <p className="text-[12px] leading-relaxed text-soft">
-            {set
-              ? "この管理画面の Web 予約ページが設定されています。"
-              : state.links.length
-                ? `いまの行き先: ${state.links.map((l) => l.uri).join("、")}`
-                : "まだ設定されていません。"}
-            {state.uri && <span className="block font-mono">{state.uri}</span>}
-          </p>
-          {/* 設定したあとも同じ場所に残し、結果の文が消えないようにする */}
-          {!ro && <ActionButton run={pushBookingLink} label={set ? "設定済み" : "Web 予約ページを設定"} pendingLabel="設定中…" className={set ? "btn-secondary" : "btn-primary"} disabled={!state.uri || set} />}
         </>
       )}
     </div>

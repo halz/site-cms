@@ -17,11 +17,12 @@ export function SidebarContent({ shopName, features, onNavigate }: { shopName: s
     <div className="flex h-full flex-col">
       <Link href="/admin" onClick={onNavigate} className="flex items-center gap-2.5 border-b border-border bg-sidebar-accent p-3">
         <span className="flex size-8 items-center justify-center rounded-lg bg-muted text-[15px] font-semibold text-foreground shadow-raised">
-          {shopName.slice(0, 1)}
+          {shopName.slice(0, 1) || "管"}
         </span>
+        {/* 店名が未設定のときは、同じ言葉を重ねずに「サイト管理」だけを出す */}
         <span className="min-w-0">
-          <span className="block truncate text-[14px] leading-none font-medium tracking-[-0.01em]">{shopName}</span>
-          <span className="mt-1 block text-[12px] leading-none text-subtle">サイト管理</span>
+          <span className="block truncate text-[14px] leading-none font-medium tracking-[-0.01em]">{shopName || "サイト管理"}</span>
+          {shopName && <span className="mt-1 block text-[12px] leading-none text-subtle">サイト管理</span>}
         </span>
       </Link>
 

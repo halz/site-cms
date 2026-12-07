@@ -17,7 +17,7 @@ const dateTime = (iso: string) => new Date(iso).toLocaleString("ja-JP", { timeZo
 export default async function LpListPage() {
   const access = await requireLpView();
   const [pages, urlOpts, settings] = await Promise.all([listLpPages(), lpUrlOptions(), getLpSettings()]);
-  // サイトの設定(業種・予約ボタンの行き先)。LP がアプリの中心のとき(CMS モード)は「店舗情報」の画面に出す
+  // サイトの設定(業種・予約ボタンの行き先)。「設定 → 店舗情報」の画面に出す
   const features = lpHost.features();
   const siteSettingsHere = !features.alwaysOn;
   const custom = urlOpts.lpHosts[0];

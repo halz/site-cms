@@ -30,7 +30,7 @@ export function SettingsForm({ settings }: { settings: ShopSettings }) {
         <div className="grid grid-cols-2 gap-3">
           <div>
             <label className="label" htmlFor="shopName">店舗名</label>
-            <input id="shopName" name="shopName" className="field" defaultValue={settings.shopName} />
+            <input id="shopName" name="shopName" className="field" defaultValue={settings.shopName} placeholder="例: 山田食堂" />
           </div>
           <div>
             <label className="label" htmlFor="shopPhone">電話番号</label>

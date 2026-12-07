@@ -7,14 +7,14 @@ import { SubmitButton } from "@/components/submit-button";
 import type { PermissionSettings } from "@/lib/domain/permissions";
 import { savePermissions, saveSmsFeature, type PermissionsState } from "./actions";
 
-/** cms = CMS モード(サイトの管理画面): LP の権限だけを出す */
+/** cms = このアプリ(サイトの管理画面): LP の権限だけを出す */
 export function PermissionsForm({ p, cms = false }: { p: PermissionSettings; cms?: boolean }) {
   const [state, action] = useActionState<PermissionsState, FormData>(savePermissions, null);
   return (
     <KeepForm action={action} className="card space-y-4">
       <h2 className="section-title">スタッフ（共通パスワードでのログイン）に許可する操作</h2>
       {cms ? (
-        // CMS モード: 会計・SMS は無いので出さず、今の値をそのまま送る
+        // このアプリ: 会計・SMS は無いので出さず、今の値をそのまま送る
         <>
           {p.staffCanEditSale && <input type="hidden" name="staffCanEditSale" value="on" />}
           {p.staffCanVoidSale && <input type="hidden" name="staffCanVoidSale" value="on" />}

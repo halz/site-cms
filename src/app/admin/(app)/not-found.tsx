@@ -13,10 +13,7 @@ export default function NotFound() {
       </p>
       <div className="mt-5 flex flex-wrap justify-center gap-2">
         <Link href="/admin" className="btn-primary">
-          ダッシュボードへ
-        </Link>
-        <Link href="/admin/reservations" className="btn-secondary">
-          予約一覧へ
+          管理画面のトップへ
         </Link>
       </div>
     </div>

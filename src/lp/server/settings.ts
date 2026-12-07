@@ -11,7 +11,7 @@ const LP_KEY = "lp";
 export async function getLpSettings(): Promise<LpSettings> {
   const row = await db.query.settings.findFirst({ where: eq(settings.key, LP_KEY) });
   const s = normalizeLpSettings(row?.value);
-  // LP がアプリの中心のとき(CMS モード)は、オン・オフを持たない(いつもオン)
+  // LP がアプリの中心のとき(このアプリ)は、オン・オフを持たない(いつもオン)
   return lpFeatures().alwaysOn ? { ...s, enabled: true } : s;
 }
 

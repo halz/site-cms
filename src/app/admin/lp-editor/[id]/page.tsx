@@ -29,7 +29,7 @@ export default async function LpEditorPage({ params }: PageProps<"/admin/lp-edit
       // LP の AI 編集: 設定 → AI 連携 でオンにしていて、接続先の設定が済んでいるときだけ
       ai={ai.ready ? { remaining: ai.remaining, provider: ai.providerLabel, model: ai.model } : null}
       publicUrl={lpPublicUrl(page, urlOpts)}
-      // このアプリで使えるセクションの種類(CMS モードでは、メニュー・スタッフ・キャンペーンを出さない)
+      // このアプリで使えるセクションの種類(メニュー・スタッフ・キャンペーンは、サロン時代の保存済みページのためだけに残していて、新しく置けない)
       allowedTypes={availableSectionTypes(lpHost.features().sources)}
     />
   );

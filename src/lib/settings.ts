@@ -35,7 +35,7 @@ export type ShopSettings = {
 };
 
 export const DEFAULT_SETTINGS: ShopSettings = {
-  shopName: "Rota Hair",
+  shopName: "", // 店舗名。未設定なら管理画面は「サイト管理」とだけ出し、公開ページには店名を出さない
   shopPhone: "",
   shopAddress: "",
   invoiceNumber: "",

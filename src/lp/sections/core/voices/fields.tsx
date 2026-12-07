@@ -19,7 +19,7 @@ export function VoicesFields({ section, set }: FieldsProps<"voices">) {
         fields={[
           { key: "text", label: "ご感想", multiline: true, rows: 4, maxLength: 600 },
           { key: "name", label: "お名前（例: K 様）", maxLength: 40 },
-          { key: "attribute", label: "年代・メニュー（任意。例: 30代・カラー）", maxLength: 40 },
+          { key: "attribute", label: "年代・ご利用内容（任意。例: 30代・ご来店）", maxLength: 40 },
         ]}
         newItem={() => ({ text: "", name: "", attribute: "" })}
         onText={(i, k, v) => set(`items.${i}.${k}`, v)}

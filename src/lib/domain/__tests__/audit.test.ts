@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ACTION_LABELS, actorKind, actorLabel, AUDIT_CATEGORIES, auditCsv, auditSummary, auditTargetHref, categoryOf, diffFields } from "../audit";
+import { ACTION_LABELS, actorKind, actorLabel, AUDIT_CATEGORIES, AUDIT_CATEGORY_LABELS, AUDIT_CURRENT_CATEGORIES, AUDIT_LEGACY_CATEGORIES, auditCsv, auditSummary, auditTargetHref, categoryOf, diffFields, effectiveCategory } from "../audit";
 
 describe("categoryOf", () => {
   it("action の接頭辞でカテゴリを決める", () => {
@@ -21,6 +21,41 @@ describe("categoryOf", () => {
       expect(AUDIT_CATEGORIES).toContain(categoryOf(a));
       if (!a.startsWith("system.")) expect(categoryOf(a), a).not.toBe("system");
     }
+  });
+});
+
+describe("分類(サイト作成の操作に合う名前)", () => {
+  it("LP の操作は「サイト」。サロン時代の分類は、読むために残してあるだけ", () => {
+    expect(categoryOf("lp.publish")).toBe("site");
+    expect(categoryOf("lp.edit")).toBe("site");
+    expect(categoryOf("export.audit")).toBe("settings");
+    expect(AUDIT_CURRENT_CATEGORIES).toEqual(["site", "login", "settings", "system"]);
+    expect([...AUDIT_LEGACY_CATEGORIES]).toEqual(["reservation", "customer", "business", "inventory"]);
+    expect([...AUDIT_CATEGORIES].sort()).toEqual([...AUDIT_CURRENT_CATEGORIES, ...AUDIT_LEGACY_CATEGORIES].sort());
+    for (const c of AUDIT_CATEGORIES) expect(AUDIT_CATEGORY_LABELS[c]).toBeTruthy();
+    expect(AUDIT_CATEGORY_LABELS.site).toBe("サイト");
+  });
+
+  it("保存済みの記録(DB の category 列)は、いまの分類で見せるが、サロン時代の分類もそのまま読める", () => {
+    // 以前は「経営」として保存されていた LP の操作は、「サイト」として見える
+    expect(effectiveCategory("lp.publish", "business")).toBe("site");
+    expect(effectiveCategory("export.audit", "business")).toBe("settings");
+    // サロン時代の操作は、保存された分類のまま
+    expect(effectiveCategory("sale.create", "business")).toBe("business");
+    expect(effectiveCategory("reservation.create", "reservation")).toBe("reservation");
+    expect(effectiveCategory("inventory.adjust", "inventory")).toBe("inventory");
+    expect(effectiveCategory("subscription.start", "customer")).toBe("customer");
+    // 保存された分類が未知なら system
+    expect(effectiveCategory("sale.create", "unknown")).toBe("system");
+  });
+
+  it("CSV の分類も、いまの分類の名前になる", () => {
+    const csv = auditCsv([
+      { createdAt: "2026-11-14T01:00:00.000Z", category: "business", actor: "owner", action: "lp.publish", targetType: "lp", targetId: 1, details: null },
+      { createdAt: "2026-11-14T01:00:00.000Z", category: "business", actor: "owner", action: "sale.create", targetType: "sale", targetId: 2, details: null },
+    ]);
+    expect(csv).toContain("サイト,オーナー");
+    expect(csv).toContain("経営,オーナー");
   });
 });
 

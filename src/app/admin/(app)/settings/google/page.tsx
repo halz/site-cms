@@ -75,7 +75,7 @@ export default async function GoogleSettingsPage({ searchParams }: PageProps<"/a
             status={app ? "設定済み" : "まだ"}
           >
             Google Cloud で Business Profile API の利用を申請して承認を受け、OAuth クライアントを作って、下の「Google ビジネスプロフィール」に入れます。
-            {god ? "手順は下の「Google Cloud の準備」にあります。" : "提供側（Rota）が行います。"}
+            {god ? "手順は下の「Google Cloud の準備」にあります。" : "サービスの提供元が行います。"}
           </Step>
           <Step
             n={2}
@@ -133,7 +133,7 @@ export default async function GoogleSettingsPage({ searchParams }: PageProps<"/a
         approval="key"
         can={["LP の「アクセス」「Google マップ」セクションに地図を出す", "「Google マップで経路を見る」ボタン（住所があれば、キーが無くても使えます）"]}
         data={["地図を見るお客様のブラウザが、Google から地図を読み込みます（送るのはお店の場所だけ。お客様の情報は送りません）"]}
-        prep={["提供側: Maps Embed API だけを許可した API キー（無料・回数無制限）。キーはページに出るので、管理画面と LP のドメインに制限してください", "お店: 住所（設定 → 店舗・営業時間）"]}
+        prep={["提供側: Maps Embed API だけを許可した API キー（無料・回数無制限）。キーはページに出るので、管理画面と LP のドメインに制限してください", "お店: 住所（設定 → 店舗情報）"]}
         status={embed ? <Tag tone="green">地図を表示中</Tag> : directions ? <Tag tone="blue">経路のボタンだけ</Tag> : <Tag>住所が未設定</Tag>}
       >
         {embed ? (
@@ -141,7 +141,7 @@ export default async function GoogleSettingsPage({ searchParams }: PageProps<"/a
         ) : (
           <p className="text-[13px] text-soft">
             {!shop.shopAddress.trim()
-              ? "設定 → 店舗・営業時間 で住所を入れると、地図と経路のボタンが出ます。"
+              ? "設定 → 店舗情報 で住所を入れると、地図と経路のボタンが出ます。"
               : "地図の埋め込みは、提供側の API キーがまだのため出ません。LP には「経路を見る」のボタンだけが出ます。"}
           </p>
         )}
@@ -198,13 +198,12 @@ export default async function GoogleSettingsPage({ searchParams }: PageProps<"/a
         can={[
           "口コミを取り込み、LP の「Google の口コミ」セクションに並べる",
           "口コミの確認・返信（AI の下書き）",
-          "営業時間・定休日・臨時休業（予約表の終日「予約不可」）を Google に反映（毎朝の自動反映も選べる）",
-          "Google の「予約」ボタンの行き先を Web 予約ページに",
+          "営業時間・定休日・臨時休業を Google に反映（毎朝の自動反映も選べる）",
           "検索・マップでの表示、電話、経路検索、サイトへのクリックを月ごとに見る",
         ]}
         data={[
           "受け取る: お店の情報（名前・住所・営業時間）、口コミ（投稿者の表示名・星・本文）、実績の数",
-          "送る: 営業時間・臨時休業、予約ページの URL、口コミへの返信",
+          "送る: 営業時間・臨時休業、口コミへの返信",
           "お客様の情報は送りません。AI の下書きには投稿者の名前を渡しません",
         ]}
         prep={[

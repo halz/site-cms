@@ -93,7 +93,7 @@ export function AiPanel({
           maxLength={LP_AI_INSTRUCTION_MAX}
           value={instruction}
           onChange={(e) => setInstruction(e.target.value)}
-          placeholder="例: 3 月末までカラー 20% オフを目立たせて"
+          placeholder="例: 3 月末までの割引キャンペーンを目立たせて"
         />
         <div className="mt-2 flex flex-wrap gap-1.5">
           {LP_AI_QUICK_PROMPTS.map((q) => (

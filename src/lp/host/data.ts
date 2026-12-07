@@ -16,12 +16,12 @@ import { getLpSettings } from "@/lp/server/settings";
 import { mapMenu, mapPromotion, mapShop, mapStaff } from "./data-map";
 import { lpFeatures } from "./features";
 
-// お店のデータの差し込み口(サロンの管理画面の「設定」から LP に自動で反映する内容)
+// お店のデータの差し込み口(管理画面の「設定」から LP に自動で反映する内容)
 
 export const data: LpHost["data"] = {
   /** 店舗情報・メニュー・スタッフ・Web 予約・プロモーション・Instagram / Google 連携 */
   async load({ live }) {
-    // このアプリに無いデータ(CMS モードのメニュー・スタッフ・プロモーション)は読まず、空にする。サロンの Web 予約も CMS モードには無い
+    // このアプリに無いデータ(メニュー・スタッフ・プロモーション。サロン時代のもの)は読まず、空にする。Web 予約のページも無い
     const has = (n: LpSourceName) => lpFeatures().sources.includes(n);
     const { webBooking } = lpFeatures();
     const [shop, booking, menus, staff, lp, promos] = await Promise.all([
@@ -38,9 +38,8 @@ export const data: LpHost["data"] = {
       shop: mapShop(shop),
       menus: menus.map(mapMenu),
       staff: staff.map((s) => mapStaff(s, social.staffInstagram[String(s.id)] ?? null)),
-      // 独自ドメインの LP からは管理画面のドメインの予約ページへ移る(LINE ログインの戻り先がそのドメインのため)。
-      // ?from=lp で「LP から来た予約」として数える(口コミ・集客の画面)
-      // 予約ボタンの行き先: 外部の予約サイト(LP の設定)があればそこ。無ければ Web 予約(サロンの管理画面だけ)
+      // 予約ボタンの行き先: 外部の予約サイト(LP の設定)があればそこ。無ければ使えない(電話のボタンになる)。
+      // Web 予約のページはこのアプリには無い(webBooking は常にオフ。下の booking 分岐は、サロン時代の API のため残している)
       booking: lp.bookingUrl
         ? { enabled: true, url: lp.bookingUrl }
         : booking

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { LP_SECTION_TYPES, type LpSection, type LpSectionOf, newSection, starterDoc } from "../doc";
+import { DEFAULT_LP_HEADER, defaultHeaderLinks, LP_SECTION_TYPES, type LpSection, type LpSectionOf, newSection, starterDoc } from "../doc";
 import { proposalSchema } from "@/lp/sections/ai-schemas";
 import { applyProposal, currentFields, LP_TEXT_PARTS, lpAiPrompt, partField, textParts } from "../ai";
 
@@ -7,7 +7,12 @@ const ids = () => {
   let n = 0;
   return () => `s${++n}`;
 };
-const doc = () => starterDoc(ids());
+const doc = () => {
+  // 並びを固定した 5 つ(新しいページの最初の内容は変わることがあるため、starterDoc には頼らない)
+  const next = ids();
+  const sections = (["hero", "concept", "menu", "access", "cta"] as const).map((t) => newSection(t, next()) as LpSection);
+  return { ...starterDoc(ids()), sections, header: { ...DEFAULT_LP_HEADER, links: defaultHeaderLinks(sections) } };
+};
 const hero = () => doc().sections[0] as LpSectionOf<"hero">;
 const DATA = { shop: { name: "Rota Hair", phone: "", address: "", openMin: 600, closeMin: 1140, closedWeekdays: [] }, menus: [{ id: 1, name: "カット", category: "cut", price: 5500, durationMin: 60, description: null }] };
 
@@ -161,7 +166,7 @@ describe("AI に渡すもの", () => {
     expect(p).toContain("Rota Hair");
     expect(p).toContain("カット: 5500円");
     expect(p).toContain("キャッチコピー(title) だけ");
-    expect(p).toContain('"title":"髪から、毎日を整える。"');
+    expect(p).toContain('"title":"ようこそ、私たちのお店へ。"');
     expect(p).toContain("あ".repeat(300));
     expect(p).not.toContain("あ".repeat(301));
   });

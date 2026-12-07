@@ -27,7 +27,7 @@ export const map = defineSection<"map", MapProps, "map">({
   addGroup: "integration",
   status: ({ map: m }) => ({
     ok: Boolean(m.embedUrl || m.directionsUrl),
-    text: m.embedUrl ? "お店の地図と経路のボタンを使えます" : m.directionsUrl ? "経路のボタンを使えます（地図の埋め込みは提供側の設定がまだです）" : "住所が未設定です（設定 → 店舗・営業時間）",
+    text: m.embedUrl ? "お店の地図と経路のボタンを使えます" : m.directionsUrl ? "経路のボタンを使えます（地図の埋め込みは提供側の設定がまだです）" : "住所が未設定です（設定 → 店舗情報）",
   }),
   ai: {
     text: [

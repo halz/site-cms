@@ -1,12 +1,17 @@
 import { describe, expect, it } from "vitest";
-import { headerLinks, type LpDoc, LP_HEADER_LINK_MAX, LP_MAX_SECTIONS, starterDoc } from "../doc";
+import { DEFAULT_LP_HEADER, defaultHeaderLinks, headerLinks, type LpDoc, type LpSection, LP_HEADER_LINK_MAX, LP_MAX_SECTIONS, newSection, starterDoc } from "../doc";
 import { commit, COALESCE_MS, duplicateSection, getSectionProp, initHistory, insertSection, moveSection, redo, removeSection, setHeader, toggleHeaderLink, setHeaderLinkLabel, setHidden, setParallax, setSectionProp, setTheme, setVariant, undo } from "../edit";
 
 const ids = () => {
   let n = 0;
   return () => `s${++n}`;
 };
-const doc = () => starterDoc(ids()); // s1 = hero, s2 = concept, s3 = menu, s4 = access, s5 = cta
+const doc = (): LpDoc => {
+  // s1 = hero, s2 = concept, s3 = menu, s4 = access, s5 = cta(新しいページの最初の内容は変わることがあるため、starterDoc には頼らない)
+  const next = ids();
+  const sections = (["hero", "concept", "menu", "access", "cta"] as const).map((t) => newSection(t, next()) as LpSection);
+  return { ...starterDoc(ids()), sections, header: { ...DEFAULT_LP_HEADER, links: defaultHeaderLinks(sections) } };
+};
 const order = (d: LpDoc) => d.sections.map((s) => s.id);
 
 describe("LP の編集操作", () => {
@@ -17,7 +22,7 @@ describe("LP の編集操作", () => {
     expect(getSectionProp(b.sections[0], "title")).toBe("新しい見出し");
     expect(getSectionProp(b.sections[0], "button.label")).toBe("予約する");
     expect(getSectionProp(b.sections[0], "button.kind")).toBe("booking");
-    expect(getSectionProp(d.sections[0], "title")).toBe("髪から、毎日を整える。");
+    expect(getSectionProp(d.sections[0], "title")).toBe("ようこそ、私たちのお店へ。");
     expect(b.sections[1]).toBe(d.sections[1]); // ほかのセクションはそのまま
   });
 

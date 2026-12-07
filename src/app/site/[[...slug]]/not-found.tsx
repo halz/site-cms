@@ -1,4 +1,9 @@
-/** 公開 LP の 404(管理画面や予約ページへのリンクは出さない) */
+import type { Metadata } from "next";
+
+// 管理画面の名前(ルートの「… サイト管理」)が、お客様のタブに出ないようにする
+export const metadata: Metadata = { title: { absolute: "ページが見つかりません" }, robots: { index: false, follow: false } };
+
+/** 公開 LP の 404(管理画面へのリンクは出さない) */
 export default function LpNotFound() {
   return (
     <main className="flex min-h-dvh flex-col items-center justify-center bg-white px-6 text-center text-[#161616]" style={{ colorScheme: "light" }}>

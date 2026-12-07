@@ -29,7 +29,7 @@ const ITEM_PLACEHOLDERS: Record<string, string> = {
   body: "説明を入力",
   text: "ご感想を入力",
   name: "お名前（例: K 様）",
-  attribute: "年代・メニュー（例: 30代・カラー）",
+  attribute: "年代・ご利用内容（例: 30代・ご来店）",
   q: "質問を入力",
   a: "答えを入力",
   caption: "写真の説明（空なら表示しません）",

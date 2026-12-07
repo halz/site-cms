@@ -7,16 +7,16 @@ export type HeroProps = { eyebrow: string; title: string; lead: string; button: 
 export const hero = defineSection<"hero", HeroProps>({
   type: "hero",
   label: "メインビジュアル",
-  description: "ページの最初に出す、キャッチコピーと予約ボタン",
+  description: "ページの最初に出す、キャッチコピーとボタン",
   variants: [
     { id: "center", label: "中央寄せ" },
     { id: "split", label: "左右分割" },
     { id: "photo", label: "写真を大きく" },
   ],
   defaults: () => ({
-    eyebrow: "HAIR SALON",
-    title: "髪から、毎日を整える。",
-    lead: "ひとりひとりの髪質と暮らしに合わせて、扱いやすく長持ちするスタイルをご提案します。",
+    eyebrow: "WELCOME",
+    title: "ようこそ、私たちのお店へ。",
+    lead: "ひとりひとりのお客様に、ていねいに向き合います。はじめての方も、お気軽にお越しください。",
     button: { ...BOOKING_BUTTON },
     image: null,
   }),

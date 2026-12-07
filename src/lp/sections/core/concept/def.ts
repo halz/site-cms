@@ -15,7 +15,7 @@ export const concept = defineSection<"concept", ConceptProps>({
   ],
   defaults: () => ({
     heading: "コンセプト",
-    body: "丁寧なカウンセリングで、なりたいイメージと普段のお手入れをうかがいます。\nご自宅でも再現しやすいスタイルを大切にしています。",
+    body: "お客様ひとりひとりに、ていねいに向き合うこと。\nその積み重ねが、私たちのお店づくりの基本です。",
     image: null,
   }),
   normalize: (o, d) => ({ heading: str(o.heading, 80, d.heading), body: str(o.body, 2000, d.body), image: image(o.image) }),

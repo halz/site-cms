@@ -7,11 +7,12 @@ export async function generateMetadata(): Promise<Metadata> {
   // 設定でアイコンを変えていればそれを、なければ既定の /icon.svg を使う(?v= で変更をすぐ反映)
   const v = await getFaviconVersion().catch(() => null);
   const icon = v ? `/api/favicon?v=${encodeURIComponent(v)}` : "/icon.svg";
-  // お店の名前を出す
-  const name = (await getSettings().catch(() => null))?.shopName.trim() || "サイト";
+  // 「サイト管理」を基本にし、店舗名が設定されていれば添える
+  const name = (await getSettings().catch(() => null))?.shopName.trim() ?? "";
+  const base = name ? `${name} サイト管理` : "サイト管理";
   return {
-    title: { default: `${name} 管理`, template: `%s | ${name} 管理` },
-    description: `${name} サイトの管理`,
+    title: { default: base, template: `%s | ${base}` },
+    description: name ? `${name} のサイトの管理` : "サイトの管理",
     robots: { index: false, follow: false },
     icons: { icon, apple: v ? icon : undefined },
   };

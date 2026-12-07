@@ -76,7 +76,7 @@ export function PlaceSearch({ initialQuery, disabled }: { initialQuery: string; 
   return (
     <div className="space-y-2">
       <div className="flex gap-2">
-        <input className="field min-w-0 flex-1" aria-label="店名と住所" value={q} onChange={(e) => setQ(e.target.value)} placeholder="店名と住所（例: Rota Hair 渋谷区神南）" disabled={disabled} />
+        <input className="field min-w-0 flex-1" aria-label="店名と住所" value={q} onChange={(e) => setQ(e.target.value)} placeholder="店名と住所（例: 山田食堂 渋谷区神南）" disabled={disabled} />
         <button
           type="button"
           className="btn-secondary shrink-0"

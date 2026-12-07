@@ -92,7 +92,7 @@ export function MapFrame({ data, className }: { data: Pick<LpSources, "map" | "s
         <span className="text-[12px]">Google マップ（公開ページで表示）</span>
       </div>
     );
-  return <iframe src={embedUrl} title={`${data.shop.name}の地図`} loading="lazy" referrerPolicy="no-referrer-when-downgrade" allowFullScreen className={`${className} border-0 bg-(--lp-surface)`} />;
+  return <iframe src={embedUrl} title={data.shop.name.trim() ? `${data.shop.name}の地図` : "お店の地図"} loading="lazy" referrerPolicy="no-referrer-when-downgrade" allowFullScreen className={`${className} border-0 bg-(--lp-surface)`} />;
 }
 
 /** 編集画面で、空の一覧の場所を示す(公開ページでは出さない) */
@@ -124,10 +124,10 @@ export function LpFooter({ data }: { data: Pick<LpSources, "shop"> }) {
   const { shop } = data;
   return (
     <footer className="border-t border-(--lp-line) px-6 py-10 text-center text-[12px] leading-relaxed text-(--lp-muted)">
-      <p className="text-[14px] font-semibold tracking-[0.1em] text-(--lp-fg)">{shop.name}</p>
+      {shop.name.trim() && <p className="text-[14px] font-semibold tracking-[0.1em] text-(--lp-fg)">{shop.name}</p>}
       {shop.address.trim() && <p className="mt-2 whitespace-pre-line">{shop.address}</p>}
       {shop.phone.trim() && <p className="tabular-nums">TEL {shop.phone}</p>}
-      <p className="mt-4">© {shop.name}</p>
+      {shop.name.trim() && <p className="mt-4">© {shop.name}</p>}
     </footer>
   );
 }

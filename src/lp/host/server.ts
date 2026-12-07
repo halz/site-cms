@@ -19,8 +19,8 @@ import { data } from "./data";
 import { lpFeatures } from "./features";
 import { lpSite } from "./site";
 
-// 差し込み口の実装(サロンの管理画面に組み込むときのもの)。
-// LP のコードのうち、サロンの機能("@/lib/…" など)を読んでよいのは、この host フォルダだけ(ESLint で確かめる)。
+// 差し込み口の実装(このアプリに組み込むときのもの)。
+// LP のコードのうち、アプリの機能("@/lib/…" など)を読んでよいのは、この host フォルダだけ(ESLint で確かめる)。
 // 形の決まりは src/lp/core/ports.ts
 
 export const lpHost: LpHost = {
@@ -57,8 +57,8 @@ export const lpHost: LpHost = {
       return { ready: s.lpAi.enabled && (await isAiFeatureReady("lp", s)), remaining: lpAiRemaining(s, used), provider, providerLabel: AI_PROVIDER_LABELS[provider], model };
     },
     generate: (input) => generateJson({ feature: "lp", ...input }),
-    // サロンの管理画面は美容室。CMS モードは業種を問わない
-    persona: async () => lpPersona((await getLpSettings()).businessKind, lpFeatures().alwaysOn ? "お店" : "美容室"),
+    // サイトの設定の業種。空のときは業種を決めつけず「お店」とする
+    persona: async () => lpPersona((await getLpSettings()).businessKind, "お店"),
   },
 
   data,

@@ -104,7 +104,7 @@ export function HeaderPanel({ doc, data, ops, pageId }: { doc: LpDoc; data: LpDa
               {(["name", "logo"] as const).map((id) => (
                 <button key={id} type="button" aria-pressed={h.brand === id} className={card(h.brand === id)} onClick={() => set({ brand: id })}>
                   <span className="block text-[13px]">{id === "name" ? "店名" : "ロゴの画像"}</span>
-                  <span className="mt-0.5 block truncate text-[12px] text-soft">{id === "name" ? data.shop.name || "（設定 → 店舗で入力）" : h.logo ? "画像あり" : "画像を選んでください"}</span>
+                  <span className="mt-0.5 block truncate text-[12px] text-soft">{id === "name" ? data.shop.name || "（設定 → 店舗情報で入力）" : h.logo ? "画像あり" : "画像を選んでください"}</span>
                 </button>
               ))}
             </div>
@@ -163,7 +163,7 @@ export function HeaderPanel({ doc, data, ops, pageId }: { doc: LpDoc; data: LpDa
               label="電話をかけるボタン"
               checked={h.phone && hasPhone}
               onChange={(v) => set({ phone: v })}
-              hint={hasPhone ? `PC の広い画面では番号も出します（${data.shop.phone}）` : "お店の電話番号が未設定のため出せません（設定 → 店舗・営業時間）"}
+              hint={hasPhone ? `PC の広い画面では番号も出します（${data.shop.phone}）` : "お店の電話番号が未設定のため出せません（設定 → 店舗情報）"}
             />
             <Toggle
               label="Instagram のボタン"
