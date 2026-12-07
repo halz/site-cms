@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ADMIN_HOME } from "@/lib/site-routes";
+import { ADMIN_BASE } from "@/lib/site-routes";
 
 /** どのページにも当たらない URL(お客様向けページを含む)。アプリの色で表示する */
 export default function NotFound() {
@@ -9,7 +9,7 @@ export default function NotFound() {
       <h1 className="mt-3 text-[17px] font-medium">ページが見つかりません</h1>
       <p className="mt-2 text-[13px] leading-relaxed text-soft">URL が間違っているか、ページが削除された可能性があります。</p>
       <div className="mt-5 flex flex-wrap justify-center gap-2">
-        <Link href={ADMIN_HOME} className="btn-primary">
+        <Link href={ADMIN_BASE} className="btn-primary">
           管理画面へ
         </Link>
       </div>

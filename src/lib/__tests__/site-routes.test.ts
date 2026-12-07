@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { LP_RESERVED_SLUGS } from "@/lp/public-edge";
-import { LEGACY_ADMIN_ROOTS, siteRoute } from "../site-routes";
+import { adminHomeFor, LEGACY_ADMIN_ROOTS, siteRoute } from "../site-routes";
 
 describe("管理画面のドメインの URL の振り分け", () => {
   it("トップは「ホーム」の LP、/<URL 名> はその LP", () => {
@@ -35,5 +35,12 @@ describe("管理画面のドメインの URL の振り分け", () => {
 
   it("以前の管理画面の名前と、アプリが使う名前は、URL 名に使えない", () => {
     for (const r of [...LEGACY_ADMIN_ROOTS, "admin", "api", "book", "site", "site-assets"]) expect(LP_RESERVED_SLUGS).toContain(r);
+  });
+});
+
+describe("管理画面のトップの行き先(権限の無いスタッフでリダイレクトを繰り返さない)", () => {
+  it("LP を開ける人は LP 作成、開けない人は設定", () => {
+    expect(adminHomeFor(true)).toBe("/admin/lp");
+    expect(adminHomeFor(false)).toBe("/admin/settings");
   });
 });
