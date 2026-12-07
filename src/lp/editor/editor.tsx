@@ -1,13 +1,15 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useRef, useState, useTransition } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { ChevronLeft, ClockIcon, MonitorIcon, RedoIcon, SmartphoneIcon, Tag, UndoIcon } from "@/lp/host/ui";
-import { type LpData, type LpDoc, type LpSection, type LpSectionType, LP_STATUS_LABELS, lpStatus, newSectionId } from "@/lp/core/doc";
+import { type LpData, type LpDoc, LP_SECTIONS, type LpSection, type LpSectionType, LP_STATUS_LABELS, lpStatus, newSectionId } from "@/lp/core/doc";
+import { sampleLeft } from "@/lp/core/sample";
 import { commit, duplicateSection, initHistory, insertSection, moveSection, redo, removeSection, setHidden, undo } from "@/lp/core/edit";
 import { createCheckpoint, publishDraft, saveDraft } from "./actions";
 import type { AiInfo } from "./ai-panel";
-import { Canvas } from "./canvas";
+import { Canvas, sampleClass } from "./canvas";
+import { SampleBanner, SamplePublishDialog, useGoToNextSample } from "./sample-ui";
 import { type EditorOps, FIXED_CTA_ID, HEADER_ID, Sidebar, type Tab } from "./sidebar";
 import type { Device } from "./thumb";
 
@@ -25,6 +27,7 @@ export function LpEditor({
   publicUrl,
   ai,
   allowedTypes,
+  welcome = false,
 }: {
   page: EditorPage;
   data: LpData;
@@ -33,6 +36,8 @@ export function LpEditor({
   ai: AiInfo | null;
   /** このアプリで使えるセクションの種類(追加の画面に出すもの) */
   allowedTypes: LpSectionType[];
+  /** 見本から作った直後(?welcome=template): サンプルの文章の案内の帯を出す */
+  welcome?: boolean;
 }) {
   const router = useRouter();
   const [hist, setHist] = useState(() => initHistory(page.draft));
@@ -49,6 +54,11 @@ export function LpEditor({
   const [focusedPart, setFocusedPart] = useState<{ sectionId: string; path: string } | null>(null); // ページ上で最後にクリックした文章
   const [historyOpen, setHistoryOpen] = useState(false);
   const [publishing, startPublish] = useTransition();
+  const [confirmingPublish, setConfirmingPublish] = useState(false);
+  const [bannerOn, setBannerOn] = useState(false);
+  // サンプルのまま残っている文章(いまの内容から数える。書き換えると減る)
+  const left = useMemo(() => sampleLeft(doc), [doc]);
+  const goNext = useGoToNextSample();
 
   // 保存の処理(タイマー・非同期)から最新の値を読むための控え
   const version = useRef(page.updatedAt); // サーバーの updatedAt(先に誰かが保存していたら保存しない)
@@ -211,6 +221,15 @@ export function LpEditor({
       }
     });
 
+  /** 公開の前の確認(サンプルが残っているときだけ。止めずに、確認して直すか、そのまま公開するかを選ぶ) */
+  const requestPublish = () => (left.total > 0 ? setConfirmingPublish(true) : publish());
+  const pickSample = (key: string) => {
+    const [sectionId, path] = key.split("\0");
+    setConfirmingPublish(false);
+    ops.select(sectionId, { scroll: true });
+    window.setTimeout(() => (document.getElementsByClassName(sampleClass(sectionId, path))[0] as HTMLElement | undefined)?.focus({ preventScroll: true }), 300);
+  };
+
   const leave = async () => {
     await saveNow();
     leaving.current = true;
@@ -293,7 +312,7 @@ export function LpEditor({
             プレビュー
           </a>
           {canPublish && (
-            <button type="button" className="btn-primary" disabled={publishing || phase === "conflict" || status === "published"} onClick={publish}>
+            <button type="button" className="btn-primary" disabled={publishing || phase === "conflict" || status === "published"} onClick={requestPublish}>
               {publishing ? "公開中…" : status === "draft" ? "公開する" : status === "changed" ? "変更を公開" : "公開中"}
             </button>
           )}
@@ -310,7 +329,17 @@ export function LpEditor({
       )}
 
       <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
-        <Canvas doc={doc} data={data} device={device} selectedId={selectedId} ops={ops} onFocusPart={setFocusedPart} />
+        <Canvas
+          doc={doc}
+          data={data}
+          device={device}
+          selectedId={selectedId}
+          ops={ops}
+          onFocusPart={setFocusedPart}
+          sample={left}
+          bannerOn={bannerOn}
+          banner={welcome ? <SampleBanner pageId={page.id} total={left.total} onNext={goNext} onShownChange={setBannerOn} /> : null}
+        />
         {/*
           スクロールバーの幅を常に確保する(scrollbar-gutter: stable)。確保しないと、デザイン案の縮小表示(幅から高さを決める)が
           「スクロールバーが出る → 幅が狭まり低くなる → 収まって消える → 広がる」を繰り返し、パネルが震える
@@ -356,6 +385,22 @@ export function LpEditor({
           />
         </aside>
       </div>
+
+      {confirmingPublish && (
+        <SamplePublishDialog
+          total={left.total}
+          rows={left.items.map((i) => {
+            const sec = doc.sections.find((x) => x.id === i.sectionId);
+            return { key: `${i.sectionId}\0${i.path}`, sectionLabel: sec ? LP_SECTIONS[sec.type].label : "", excerpt: i.excerpt };
+          })}
+          onFix={() => setConfirmingPublish(false)}
+          onPublish={() => {
+            setConfirmingPublish(false);
+            publish();
+          }}
+          onPick={pickSample}
+        />
+      )}
 
       {notice && (
         <div role="status" className="pointer-events-none fixed bottom-5 left-1/2 z-50 -translate-x-1/2 rounded-full bg-foreground px-4 py-2 text-[13px] text-background shadow-overlay">

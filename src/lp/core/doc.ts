@@ -5,6 +5,7 @@
 import { LP_SECTION_ORDER, LP_STARTER_SECTIONS, SECTION_DEFS } from "@/lp/sections/defs";
 import { bool, image, type LpButton, type LpVariant, normalizeButton, obj, safeUrl, str } from "./kit";
 import { DEFAULT_LP_FIXED_CTA, type LpContactMethod, type LpFixedCta, normalizeContacts, normalizeFixedCta } from "./contacts";
+import { type LpSample, normalizeSample } from "./sample";
 import type { SectionDef } from "./section-def";
 import type { LpData, LpLinkData, LpSourceName, LpSources } from "./sources";
 
@@ -167,7 +168,16 @@ const isSectionType = (v: unknown): v is LpSectionType => typeof v === "string" 
 // ---- LP 全体 ----
 
 /** meta = 検索結果や SNS に出るタイトルと説明(空なら LP の名前と店名から作る) */
-export type LpDoc = { v: 1; meta: { title: string; description: string }; theme: LpTheme; header: LpHeader; fixedCta: LpFixedCta; sections: LpSection[] };
+export type LpDoc = {
+  v: 1;
+  meta: { title: string; description: string };
+  theme: LpTheme;
+  header: LpHeader;
+  fixedCta: LpFixedCta;
+  sections: LpSection[];
+  /** 見本から作ったページが持つ、見本の ID と作成時の文章の指紋(core/sample.ts)。無ければ「サンプルのまま」を数えない */
+  sample?: LpSample;
+};
 
 // お店のデータ(「設定」から自動で反映する内容)の形は sources.ts
 export type { LpData, LpLinkData, LpReview, LpSourceName, LpSources } from "./sources";
@@ -416,6 +426,7 @@ export function normalizeLpDoc(v: unknown): LpDoc {
     .slice(0, LP_MAX_SECTIONS)
     .map((s) => normalizeSection(s, used))
     .filter((s): s is LpSection => s !== null);
+  const sample = normalizeSample(o.sample, used);
   return {
     v: 1,
     meta: { title: str(meta.title, 70), description: str(meta.description, 200) },
@@ -430,6 +441,7 @@ export function normalizeLpDoc(v: unknown): LpDoc {
     header: normalizeHeader(o.header, sections),
     fixedCta: normalizeFixedCta(o.fixedCta),
     sections,
+    ...(sample ? { sample } : {}),
   };
 }
 

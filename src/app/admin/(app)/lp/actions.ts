@@ -3,7 +3,9 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { lpHost } from "@/lp/host/server";
-import { createLpPage, deleteLpPage, findLpPageBySlug, getLpPage, publishLpPage, setLpHome, unpublishLpPage, updateLpPage } from "@/lp/server/store";
+import { createLpPage, deleteLpPage, findLpPageBySlug, getLpPage, listLpPages, publishLpPage, setLpHome, unpublishLpPage, updateLpPage } from "@/lp/server/store";
+import { getLpSettings, saveLpSettings } from "@/lp/server/settings";
+import { buildTemplateDoc, getTemplate, LP_TEMPLATE_INDUSTRIES } from "@/lp/templates";
 import { changedFields } from "@/lp/core/history";
 import { availableSectionTypes, normalizeSlug, slugError, starterDoc } from "@/lp/core/doc";
 import { invalidateLpInAction } from "@/lp/server/cache";
@@ -25,17 +27,40 @@ function titleError(title: string): string | null {
   return title.length > 60 ? "LP の名前は 60 文字以内にしてください" : null;
 }
 
+/**
+ * LP を作る。
+ * - template(見本の ID)があれば、その見本から作る(サンプルの文章つき。doc.sample に作成時の指紋を残す)。無ければ、これまでどおりの基本の形
+ * - home = "1" なら、ホーム(独自ドメインのトップ)にする。ホームが無いときだけ・公開できる人だけ(すでにホームがあれば何もしない)
+ * - businessKind(見本の業種の名前)は、サイトの設定の「業種」が空のときだけ・公開できる人だけ入れる
+ * どれも無ければ、これまでと同じ動き
+ */
 export async function createLp(_: LpFormState, fd: FormData): Promise<LpFormState> {
-  await requireLpEdit();
+  const access = await requireLpEdit();
   const title = text(fd, "title");
   const slug = normalizeSlug(text(fd, "slug"));
   const error = titleError(title) ?? slugError(slug);
   if (error) return { error };
+  const templateId = text(fd, "template");
+  const template = templateId ? getTemplate(templateId) : null;
+  if (templateId && !template) return { error: "その見本は使えなくなりました。ほかのものを選んでください" };
   if (await findLpPageBySlug(slug)) return { error: `URL 名「${slug}」はすでに使われています` };
-  const id = await createLpPage({ title, slug, draft: starterDoc(undefined, availableSectionTypes(lpHost.features().sources)) });
-  await lpHost.audit.record("lp.create", { pageId: id, details: { title, slug } });
+  const allowed = availableSectionTypes(lpHost.features().sources);
+  const id = await createLpPage({ title, slug, draft: template ? buildTemplateDoc(template, undefined, allowed) : starterDoc(undefined, allowed) });
+  await lpHost.audit.record("lp.create", { pageId: id, details: { title, slug, ...(template ? { template: template.id } : {}) } });
+  if (fd.get("home") === "1" && access.publish && !(await listLpPages()).some((p) => p.isHome)) {
+    await setLpHome(id, true);
+    await lpHost.audit.record("lp.home", { pageId: id, details: { title, slug, home: true } });
+  }
+  const kind = LP_TEMPLATE_INDUSTRIES.find((i) => i.businessKind === text(fd, "businessKind"))?.businessKind;
+  if (kind && access.publish) {
+    const settings = await getLpSettings();
+    if (!settings.businessKind) {
+      await saveLpSettings({ ...settings, businessKind: kind });
+      await lpHost.audit.record("lp.settings", { pageId: null, details: { businessKind: [settings.businessKind, kind] } });
+    }
+  }
   refresh();
-  redirect(`/admin/lp-editor/${id}`);
+  redirect(template ? `/admin/lp-editor/${id}?welcome=template` : `/admin/lp-editor/${id}`);
 }
 
 /** LP の名前・URL 名・検索向けのタイトルと説明。公開中の LP の URL 名を変えるのは、公開できる人だけ */

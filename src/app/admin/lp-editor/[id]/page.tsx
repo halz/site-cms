@@ -12,10 +12,11 @@ import { LpEditor } from "@/lp/editor/editor";
 export const metadata: Metadata = { title: "LP を編集" };
 
 /** LP の編集画面(画面いっぱいに使うので、管理画面のメニューは出さない)。編集の権限がない人は LP の詳細へ */
-export default async function LpEditorPage({ params }: PageProps<"/admin/lp-editor/[id]">) {
+export default async function LpEditorPage({ params, searchParams }: PageProps<"/admin/lp-editor/[id]">) {
   await connection();
   const access = await requireLpView();
   const { id } = await params;
+  const { welcome } = await searchParams;
   const page = await getLpPage(Number(id));
   if (!page) notFound();
   if (!access.edit) redirect(`/admin/lp/${page.id}`);
@@ -31,6 +32,8 @@ export default async function LpEditorPage({ params }: PageProps<"/admin/lp-edit
       publicUrl={lpPublicUrl(page, urlOpts)}
       // このアプリで使えるセクションの種類(メニュー・スタッフ・キャンペーンは、サロン時代の保存済みページのためだけに残していて、新しく置けない)
       allowedTypes={availableSectionTypes(lpHost.features().sources)}
+      // 見本から作った直後: サンプルの文章を書き換える案内を出す
+      welcome={welcome === "template"}
     />
   );
 }
