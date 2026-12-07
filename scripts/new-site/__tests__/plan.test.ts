@@ -50,9 +50,9 @@ describe("環境変数とパスワード", () => {
 
 describe("そのほか", () => {
   it("リモートの URL からリポジトリ", () => {
-    expect(repoFromRemote("https://github.com/halz/Reta-Hairsalon.git")).toBe("halz/Reta-Hairsalon");
-    expect(repoFromRemote("git@github.com:halz/Reta-Hairsalon.git")).toBe("halz/Reta-Hairsalon");
-    expect(repoFromRemote("http://local_proxy@127.0.0.1:1234/git/halz/Reta-Hairsalon")).toBe("halz/Reta-Hairsalon");
+    expect(repoFromRemote("https://github.com/halz/site-cms.git")).toBe("halz/site-cms");
+    expect(repoFromRemote("git@github.com:halz/site-cms.git")).toBe("halz/site-cms");
+    expect(repoFromRemote("http://local_proxy@127.0.0.1:1234/git/halz/site-cms")).toBe("halz/site-cms");
   });
   it("東京の場所", () => {
     expect(tokyoLocation({ "aws-us-east-1": "US East", "aws-ap-northeast-1": "Tokyo" })).toBe("aws-ap-northeast-1");

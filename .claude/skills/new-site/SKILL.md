@@ -47,6 +47,7 @@ TURSO_API_TOKEN=from-proxy npm run -s new-site -- --yes \
   --no-domain --secrets-out <スクラッチパッド>/shop-example-passwords.txt
 ```
 
+- つなぐ GitHub のリポジトリは、git の origin から決める。origin が無い・読めないときはスクリプトが何も作らずに止まるので、`--repo owner/repo` を付ける(例: `--repo halz/site-cms`)
 - Vercel のチームが複数あるときは `--vercel-team <slug>`、Turso の組織が複数あるときは `--turso-org <slug>` を付ける(止まって、候補を表示する)
 - 同じ名前の DB があると止まる。オーナーに聞いて、別の名前(`--db`)か、その DB を使う(`--reuse-db`)
 - デプロイは数分かかる。run_in_background で動かし、終わったら出力を読む

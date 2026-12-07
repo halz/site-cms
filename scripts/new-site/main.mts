@@ -11,7 +11,7 @@ const HELP = `使い方: npm run new-site [-- 引数]
   --name <名前>           お店の名前(表示用)
   --project <名前>        Vercel のプロジェクト名(英小文字・数字・ハイフン。URL の一部になる)
   --branch <ブランチ>     デプロイするブランチ(既定: main)
-  --repo <owner/repo>     GitHub のリポジトリ(既定: git の origin)
+  --repo <owner/repo>     GitHub のリポジトリ(省略すると git の origin。どちらも無いときは止まる)
   --vercel-team <slug>    Vercel のチーム(slug か ID。個人なら personal)
   --turso-org <slug>      Turso の組織
   --turso-group <名前>    Turso のグループ(無ければ東京に default を作る)

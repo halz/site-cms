@@ -41,7 +41,6 @@ class Stop extends Error {}
 
 const TURSO_API = "https://api.turso.tech";
 const VERCEL_API = "https://api.vercel.com";
-const DEFAULT_REPO = "halz/Reta-Hairsalon";
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const describe = (e: ApiError) => `${e.message || e.code}${e.status ? `(${e.status})` : ""}`;
@@ -84,7 +83,15 @@ export async function run_(opts: Options, deps: Deps): Promise<number> {
     });
     const branch = await io.ask("デプロイするブランチ", { default: opts.branch ?? "main", flag: "--branch" });
     const remote = await runCmd("git", ["remote", "get-url", "origin"]);
-    const repo = opts.repo ?? (remote.code === 0 ? repoFromRemote(remote.stdout) : null) ?? DEFAULT_REPO;
+    // リポジトリに既定値は持たない。決められないまま進むと、別のコードをデプロイしてしまうため、外部の API を呼ぶ前に止める
+    const repo = opts.repo ?? (remote.code === 0 ? repoFromRemote(remote.stdout) : null);
+    if (!repo || !/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(repo)) {
+      throw new Stop(
+        opts.repo
+          ? `--repo ${opts.repo} はリポジトリの形(owner/repo)ではありません`
+          : "GitHub のリポジトリを決められません(git の origin が無いか、読み取れません)。--repo owner/repo で指定してください",
+      );
+    }
     const [repoOrg, repoName] = repo.split("/");
     io.log(`  お店: ${name} / プロジェクト: ${projectName} / ブランチ: ${branch} / GitHub: ${repo}`);
     if (!(await io.confirm("この内容で始めますか?", { default: true }))) throw new Stop("中止しました");

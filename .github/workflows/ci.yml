@@ -28,8 +28,11 @@ jobs:
       CRON_SECRET: ci-dummy-cron-secret
       NEXT_TELEMETRY_DISABLED: "1"
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
+      # アクションは、CI で実際に動いたことを確かめたコミットの SHA で固定する(タグは付け替えられるため)。更新するときは SHA とコメントの版を一緒に変える
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false # 後続の npm の処理に Git の認証情報を残さない
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22 # package.json の @types/node(22)に合わせる。Next.js 16 は Node 20.9 以上
           cache: npm
