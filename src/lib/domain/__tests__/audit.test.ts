@@ -1,3 +1,5 @@
+import { existsSync, readdirSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { ACTION_LABELS, actorKind, actorLabel, AUDIT_CATEGORIES, AUDIT_CATEGORY_LABELS, AUDIT_CURRENT_CATEGORIES, AUDIT_LEGACY_CATEGORIES, auditCsv, auditSummary, auditTargetHref, categoryOf, diffFields, effectiveCategory } from "../audit";
 
@@ -102,9 +104,40 @@ describe("auditSummary / auditTargetHref", () => {
     expect(auditSummary({ date: "2026-11-14", start: "10:00", menus: ["カット", "カラー"] })).toBe("2026-11-14 10:00 ・ カット、カラー");
     expect(auditSummary(null)).toBe("");
   });
-  it("対象へのリンク", () => {
-    expect(auditTargetHref("reservation.update", "reservation", 3)).toBe("/admin/reservations/3");
-    expect(auditTargetHref("inventory.category_add", "inventory", 3)).toBe("/admin/inventory/categories");
+  it("対象へのリンク: 画面がある LP だけ。無い画面(予約・顧客・在庫など)は押せるリンクにしない", () => {
+    expect(auditTargetHref("lp.edit", "lp", 3)).toBe("/admin/lp/3");
+    expect(auditTargetHref("lp.delete", "lp", 3)).toBeNull(); // 削除したページは開けない
+    for (const [action, type] of [
+      ["reservation.update", "reservation"],
+      ["customer.update", "customer"],
+      ["inventory.category_add", "inventory"],
+      ["inventory.update", "inventory"],
+      ["purchase.create", "purchase"],
+      ["stocktake.create", "stocktake"],
+      ["supplier.update", "supplier"],
+      ["promotion.update", "promotion"],
+      ["menu.update", "menu"],
+    ] as const) {
+      expect(auditTargetHref(action, type, 3), `${action}`).toBeNull();
+    }
     expect(auditTargetHref("login.success", "session", null)).toBeNull();
+  });
+  it("対象へのリンクは、管理画面に実在する画面を指す(404 にならない)", () => {
+    const root = join(process.cwd(), "src/app/admin/(app)");
+    const exists = (href: string) => {
+      const path = href.replace(/^\/admin\//, "").split("/");
+      // 動的な区間([id])も 1 区間として数える
+      const walk = (dir: string, rest: string[]): boolean => {
+        if (!rest.length) return existsSync(join(dir, "page.tsx"));
+        const [head, ...tail] = rest;
+        if (existsSync(join(dir, head)) && walk(join(dir, head), tail)) return true;
+        return readdirSync(dir, { withFileTypes: true }).some((e) => e.isDirectory() && /^\[.+\]$/.test(e.name) && walk(join(dir, e.name), tail));
+      };
+      return walk(root, path);
+    };
+    for (const type of ["reservation", "customer", "inventory", "purchase", "stocktake", "supplier", "promotion", "lp", "menu"]) {
+      const href = auditTargetHref(`${type}.update`, type, 7);
+      if (href) expect(exists(href), href).toBe(true);
+    }
   });
 });

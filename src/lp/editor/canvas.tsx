@@ -6,7 +6,7 @@ import { EditableText } from "@/lp/editor/editable-text";
 import { LpHeader } from "@/lp/ui/lp-header";
 import { LpRoot } from "@/lp/ui/lp-view";
 import { LpSectionView } from "@/lp/sections/views";
-import { LpFooter, type LpTextRender } from "@/lp/ui/section-kit";
+import { LpFooter, lpFooterHasContent, type LpTextRender } from "@/lp/ui/section-kit";
 import { headerLinks, headerView, LP_MAX_SECTIONS, LP_SECTIONS, type LpData, type LpDoc, type LpSection, lpSectionAnchor, parallaxBackdrop } from "@/lp/core/doc";
 import { setSectionProp, textLimit } from "@/lp/core/edit";
 import { type EditorOps, HEADER_ID } from "./sidebar";
@@ -169,7 +169,9 @@ export function Canvas({
             ))}
             <div className="relative" data-lp-card={parallax ? "footer" : undefined}>
               <LpFooter data={data} />
-              <span className="pointer-events-none absolute top-2 right-3 font-sans text-[11px] text-(--lp-muted)/70">フッター（店名・住所・電話は自動で入ります）</span>
+              {/* 店名・住所・電話がまだ無いとき、公開ページにはフッターが出ない。編集画面では、入れる場所を案内する */}
+              {!lpFooterHasContent(data) && <p className="px-6 py-6 text-center font-sans text-[12px] text-(--lp-muted)/70">フッターは、「設定 → 店舗情報」に店名・住所・電話を入れると自動で出ます</p>}
+              {lpFooterHasContent(data) && <span className="pointer-events-none absolute top-2 right-3 font-sans text-[11px] text-(--lp-muted)/70">フッター（店名・住所・電話は自動で入ります）</span>}
             </div>
           </LpRoot>
         </div>

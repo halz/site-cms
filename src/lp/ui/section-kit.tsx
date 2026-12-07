@@ -161,9 +161,13 @@ export const centeredCards = "flex flex-wrap justify-center gap-4";
 
 export const cardWidth = "w-full @2xl:w-[calc(50%-8px)] @4xl:w-[calc(33.333%-11px)]";
 
-/** ページの最後に必ず出す店名・住所・電話 */
+/** フッターに出す内容(店名・住所・電話)がひとつでもあるか */
+export const lpFooterHasContent = (data: Pick<LpSources, "shop">) => Boolean(data.shop.name.trim() || data.shop.address.trim() || data.shop.phone.trim());
+
+/** ページの最後に出す店名・住所・電話。ひとつも入っていないときは、空の帯と線だけが残らないよう、フッターごと出さない */
 export function LpFooter({ data }: { data: Pick<LpSources, "shop"> }) {
   const { shop } = data;
+  if (!lpFooterHasContent(data)) return null;
   return (
     <footer className="border-t border-(--lp-line) px-6 py-10 text-center text-[12px] leading-relaxed text-(--lp-muted)">
       {shop.name.trim() && <p className="text-[14px] font-semibold tracking-[0.1em] text-(--lp-fg)">{shop.name}</p>}

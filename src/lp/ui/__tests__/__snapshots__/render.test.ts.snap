@@ -434,7 +434,7 @@ exports[`セクションの表示(種類 × デザイン案) > voices / cards 1`
 
 exports[`ページ全体の表示 > 14 種類を並べたページ(parallax) 1`] = `
 {
-  "empty": "13980 27ac8019d4232ba6",
+  "empty": "13858 f75686658b30168f",
   "moving": "28516 6930e4c1afdea7d5",
   "still": "28492 4108eead244e72a1",
 }
@@ -442,7 +442,7 @@ exports[`ページ全体の表示 > 14 種類を並べたページ(parallax) 1`]
 
 exports[`ページ全体の表示 > 14 種類を並べたページ(standard) 1`] = `
 {
-  "empty": "13589 303902fdc9b2c1dc",
+  "empty": "13467 3a41776a8594174b",
   "moving": "28125 8dd07e3fb5234ba1",
   "still": "28101 a275509669049e71",
 }
@@ -451,6 +451,6 @@ exports[`ページ全体の表示 > 14 種類を並べたページ(standard) 1`]
 exports[`ページ全体の表示 > フッター 1`] = `
 [
   "341 4a4e14a2ab8bf274",
-  "122 6623a01d0abb5b2e",
+  "0 e3b0c44298fc1c14",
 ]
 `;

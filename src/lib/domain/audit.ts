@@ -317,28 +317,15 @@ export function auditCsv(rows: { createdAt: string; category: string; actor: str
   return "﻿" + [head.join(","), ...lines].join("\r\n");
 }
 
-/** 対象の画面へのリンク(無ければ null) */
+/**
+ * 対象の画面へのリンク(無ければ null)。管理画面に実在する画面だけにリンクする(存在しない画面へのリンクは 404 になるため)。
+ * 画面を足したら、ここに 1 行足す(対象の種類 → 画面)。いまは LP の編集画面だけ
+ */
 export function auditTargetHref(action: string, targetType: string, targetId: number | null): string | null {
   if (targetId == null) return null;
   switch (targetType) {
-    case "reservation":
-      return `/admin/reservations/${targetId}`;
-    case "customer":
-      return `/admin/customers/${targetId}`;
-    case "inventory":
-      return action.startsWith("inventory.category") ? "/admin/inventory/categories" : `/admin/inventory/${targetId}`;
-    case "purchase":
-      return `/admin/purchases/${targetId}`;
-    case "stocktake":
-      return `/admin/stocktake/${targetId}`;
-    case "supplier":
-      return `/admin/suppliers/${targetId}`;
-    case "promotion":
-      return `/admin/promotions/${targetId}`;
     case "lp":
       return action === "lp.delete" ? null : `/admin/lp/${targetId}`;
-    case "menu":
-      return "/admin/settings/menus";
     default:
       return null;
   }
