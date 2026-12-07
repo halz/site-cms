@@ -17,7 +17,19 @@ export const BOOKING_BUTTON: LpButton = { label: "ご予約はこちら", kind: 
 export type LpVariant = { id: string; label: string };
 
 /** 一覧のあるセクションの、項目の数の上限 */
-export const LP_LIST_MAX = { reasons: 6, gallery: 24, voices: 12, faq: 20, members: 100 } as const;
+export const LP_LIST_MAX = {
+  reasons: 6,
+  gallery: 24,
+  voices: 12,
+  faq: 20,
+  members: 100,
+  // 料金・メニュー表: カテゴリ 8 つ × 各 12 行 / 基本情報の表: 16 行 / 数字で見る: 8 個 / 流れ: 8 ステップ
+  priceCategories: 8,
+  priceRows: 12,
+  infoRows: 16,
+  stats: 8,
+  flowSteps: 8,
+} as const;
 
 // ---- 保存値の正規化の部品 ----
 

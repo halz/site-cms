@@ -82,6 +82,32 @@ const RICH: { [T in LpSectionType]: Partial<LpSectionProps[T]> } = {
   faq: {},
   access: { note: "駐車場はありません" },
   cta: { button: { label: "サイトを見る", kind: "url", url: "https://example.com/" } },
+  price: {
+    taxLabel: "incl",
+    categories: [
+      {
+        name: "カット",
+        note: "シャンプー込み",
+        rows: [
+          { name: "カット", price: "¥5,500", from: false, unit: "", duration: "約 60 分", desc: "ご要望に合わせて仕上げます。", tag: "人気", photo: IMG(8) },
+          { name: "前髪カット", price: "¥1,100", from: false, unit: "", duration: "約 15 分", desc: "", tag: "", photo: null },
+        ],
+      },
+      { name: "カラー", note: "", rows: [{ name: "リタッチ", price: "¥6,600", from: true, unit: "1 回", duration: "", desc: "根元のみ。", tag: "新", photo: null }, { name: "", price: "¥9,900", from: false, unit: "", duration: "", desc: "品名が空の行は出ない", tag: "", photo: null }] },
+    ],
+  },
+  info: {
+    rows: [
+      { label: "電話", value: "03-9999-0000", kind: "tel" },
+      { label: "メール", value: "info@example.com", kind: "mail" },
+      { label: "公式サイト", value: "https://example.com/", kind: "url" },
+      { label: "", value: "ラベルの無い行は値だけを出す", kind: "text" },
+      { label: "備考", value: "", kind: "text" },
+    ],
+    note: "祝日は営業します。",
+  },
+  stats: { image: IMG(9) },
+  flow: { steps: [{ title: "お問い合わせ", body: "お電話から。", duration: "約 5 分", image: IMG(10) }, { title: "ご来店", body: "ご予約の時間にお越しください。", duration: "", image: null }, { title: "", body: "", duration: "約 1 日", image: null }] },
 };
 
 /** 内容を入れたセクション */
@@ -93,9 +119,14 @@ export function richSection<T extends LpSectionType>(type: T, variant: string, i
 /** 種類 × デザイン案の組み合わせ(すべて) */
 export const ALL_CASES = LP_SECTION_TYPES.flatMap((type) => LP_SECTIONS[type].variants.map((v) => ({ type, variant: v.id })));
 
+/** 最初の 14 種類(段階 1B の前に登録されていたもの)。保存済みページの表示が変わっていないことを固定するテストは、この 14 種類で組む */
+export const LEGACY_TYPES: LpSectionType[] = ["hero", "concept", "reasons", "menu", "campaign", "staff", "gallery", "instagram", "reviews", "map", "voices", "faq", "access", "cta"];
+/** 段階 1B(前半)で足した 4 種類 */
+export const NEW_TYPES: LpSectionType[] = ["price", "info", "stats", "flow"];
+
 /** 14 種類を 1 つずつ(先頭のデザイン案で)並べたページ */
 export function allTypesDoc(layout: LpDoc["theme"]["layout"] = "standard"): LpDoc {
-  const sections = LP_SECTION_TYPES.map((type, i) => richSection(type, LP_SECTIONS[type].variants[0].id, `s${i + 1}`));
+  const sections = LEGACY_TYPES.map((type, i) => richSection(type, LP_SECTIONS[type].variants[0].id, `s${i + 1}`));
   return {
     v: 1,
     meta: { title: "", description: "" },

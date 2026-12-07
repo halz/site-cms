@@ -6,10 +6,14 @@ import { accessAi } from "./core/access/ai-schema";
 import { conceptAi } from "./core/concept/ai-schema";
 import { ctaAi } from "./core/cta/ai-schema";
 import { faqAi } from "./core/faq/ai-schema";
+import { flowAi } from "./core/flow/ai-schema";
 import { galleryAi } from "./core/gallery/ai-schema";
 import { heroAi } from "./core/hero/ai-schema";
+import { infoAi } from "./core/info/ai-schema";
 import { mapAi } from "./core/map/ai-schema";
+import { priceAi } from "./core/price/ai-schema";
 import { reasonsAi } from "./core/reasons/ai-schema";
+import { statsAi } from "./core/stats/ai-schema";
 import { voicesAi } from "./core/voices/ai-schema";
 import { SECTION_DEFS } from "./defs";
 import { campaignAi } from "./salon/campaign/ai-schema";
@@ -34,6 +38,10 @@ export const SECTION_AI_FIELDS: { [T in LpSectionType]: z.ZodRawShape } = {
   faq: faqAi,
   access: accessAi,
   cta: ctaAi,
+  price: priceAi,
+  info: infoAi,
+  stats: statsAi,
+  flow: flowAi,
 };
 
 /** AI の答えの形: 3 つの案。それぞれに短い説明(summary)を付ける。fields = デザイン案(その種類で選べるもの)と、その種類の項目 */

@@ -9,10 +9,14 @@ import { AccessFields } from "./core/access/fields";
 import { ConceptFields } from "./core/concept/fields";
 import { CtaFields } from "./core/cta/fields";
 import { FaqFields } from "./core/faq/fields";
+import { FlowFields } from "./core/flow/fields";
 import { GalleryFields } from "./core/gallery/fields";
 import { HeroFields } from "./core/hero/fields";
+import { InfoFields } from "./core/info/fields";
 import { MapFields } from "./core/map/fields";
+import { PriceFields } from "./core/price/fields";
 import { ReasonsFields } from "./core/reasons/fields";
+import { StatsFields } from "./core/stats/fields";
 import { VoicesFields } from "./core/voices/fields";
 import { CampaignFields } from "./salon/campaign/fields";
 import { MenuFields } from "./salon/menu/fields";
@@ -36,6 +40,10 @@ export const SECTION_FIELDS: { [T in LpSectionType]: ComponentType<FieldsProps<T
   faq: FaqFields,
   access: AccessFields,
   cta: CtaFields,
+  price: PriceFields,
+  info: InfoFields,
+  stats: StatsFields,
+  flow: FlowFields,
 };
 
 /** セクションの「内容」の欄を、その種類の編集フォームで出す */

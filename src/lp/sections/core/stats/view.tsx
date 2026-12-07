@@ -1,0 +1,60 @@
+// 数字で見る(大きな数字 + 単位 + ラベル + 補足)。
+// 並びは個数で決める(PC: 1・2・3・4・5 個はその列数、6 個は 3×2、7・8 個は 4 列で折り返し(最後の段は中央)。スマホは 2 列で、余る最後の 1 つは全幅)。
+// 数字が空の項目は公開ページでは出さない。色の帯・写真の上は、自分で色を持つセクション(文字は不透明のまま)
+import { EmptyHint, Photo, SectionHead, sectionPad, type SectionProps, shownItems, wrap } from "@/lp/ui/section-kit";
+
+/** PC での 1 段の列数(個数 → 列数) */
+const PC_COLS = [0, 1, 2, 3, 4, 5, 3, 4, 4] as const;
+const PC_WIDTH = ["", "@3xl:w-full", "@3xl:w-1/2", "@3xl:w-1/3", "@3xl:w-1/4", "@3xl:w-1/5"] as const;
+
+export function Stats({ section: s, text, editing = false }: SectionProps<"stats">) {
+  const p = s.props;
+  const items = shownItems(p.items, editing, (x) => Boolean(x.value.trim()));
+  if (!items.length && !editing) return null;
+  const n = items.length;
+  const cols = PC_COLS[Math.min(n, 8)] || 1;
+  const onPhoto = s.variant === "photo" && Boolean(p.image);
+  const coloured = s.variant !== "row"; // 色の帯・写真の上(写真が無ければ色の帯)
+  const single = n === 1;
+  const valueSize = single ? "text-[clamp(50px,11cqw,88px)]" : "text-[clamp(36px,8cqw,64px)]";
+  const unitSize = single ? "text-[clamp(20px,4cqw,32px)]" : "text-[clamp(16px,3cqw,24px)]";
+  const ink = coloured ? "" : "text-(--lp-accent)";
+  const sub = coloured ? "" : "text-(--lp-muted)";
+  const rule = coloured ? "border-current/35" : "border-(--lp-line)";
+
+  const body = (
+    <div className={`${wrap} flex flex-col gap-10`}>
+      <SectionHead sectionId={s.id} text={text} eyebrow={p.eyebrow} autoEyebrow="NUMBERS" heading={p.heading} lead={p.lead} invert={coloured} editing={editing} />
+      {!p.items.length && <EmptyHint>数字はサイドバーの「内容」で追加できます</EmptyHint>}
+      <ul className="flex flex-wrap justify-center">
+        {items.map(({ item: it, i }, k) => {
+          // 縦の細線: 段の先頭には付けない(スマホは 2 列、PC は cols 列)
+          const spFirst = k % 2 === 0 || n === 1;
+          const pcFirst = k % cols === 0;
+          const sp = single || (k === n - 1 && n % 2 === 1) ? "w-full" : "w-1/2";
+          return (
+            <li key={i} className={`flex flex-col items-center gap-1.5 px-3 py-4 text-center ${rule} ${sp} ${PC_WIDTH[cols]} ${spFirst ? "border-l-0" : "border-l"} ${pcFirst ? "@3xl:border-l-0" : "@3xl:border-l"}`}>
+              <p className={`flex items-baseline justify-center gap-1 leading-none ${ink}`}>
+                {text({ sectionId: s.id, path: `items.${i}.value`, value: it.value, as: "span", className: `${valueSize} font-semibold tracking-tight tabular-nums` })}
+                {text({ sectionId: s.id, path: `items.${i}.unit`, value: it.unit, as: "span", className: `${unitSize} font-semibold` })}
+              </p>
+              {text({ sectionId: s.id, path: `items.${i}.label`, value: it.label, as: "p", className: "text-[14px] leading-snug font-semibold" })}
+              {text({ sectionId: s.id, path: `items.${i}.caption`, value: it.caption, as: "p", className: `text-[12px] leading-snug ${sub}` })}
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  );
+  if (!coloured) return <section className={sectionPad}>{body}</section>;
+  if (!onPhoto) return <section className={`${sectionPad} bg-(--lp-accent) text-(--lp-accent-fg)`}>{body}</section>;
+  return (
+    <section className={`${sectionPad} relative isolate overflow-hidden bg-(--lp-accent) text-white`}>
+      <div className="absolute inset-0 -z-20" data-lpm-settle data-lp-bg-photo>
+        <Photo src={p.image} />
+      </div>
+      <div className="absolute inset-0 -z-10 bg-black/60" aria-hidden data-lp-bg-scrim />
+      {body}
+    </section>
+  );
+}

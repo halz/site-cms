@@ -35,11 +35,32 @@ const ITEM_PLACEHOLDERS: Record<string, string> = {
   caption: "写真の説明（空なら表示しません）",
 };
 const ITEM_SINGLE_LINE = new Set(["title", "name", "attribute", "caption"]);
+/** 項目の番号を * にした場所(例: categories.*.rows.*.name)。種類によって同じ名前の項目でも意味が違うものは、ここで場所ごとに決める */
+const generic = (path: string) => path.replace(/\.\d+(?=\.|$)/g, ".*");
+const PATH_PLACEHOLDERS: Record<string, string> = {
+  "categories.*.name": "カテゴリ名（例: カット）",
+  "categories.*.note": "カテゴリの補足（空なら表示しません）",
+  "categories.*.rows.*.name": "品名",
+  "categories.*.rows.*.price": "価格（例: ¥3,000）",
+  "categories.*.rows.*.duration": "所要時間（例: 約 60 分）",
+  "categories.*.rows.*.desc": "説明（空なら表示しません）",
+  footnote: "注記（空なら表示しません）",
+  "rows.*.label": "項目名",
+  "rows.*.value": "内容",
+  "items.*.value": "数字",
+  "items.*.unit": "単位",
+  "items.*.label": "ラベル",
+  "items.*.caption": "補足（空なら表示しません）",
+  "steps.*.title": "ステップの名前",
+  "steps.*.body": "説明を入力",
+  "steps.*.duration": "所要時間（例: 約 10 分）",
+};
+const PATH_SINGLE_LINE = new Set(["categories.*.name", "categories.*.note", "categories.*.rows.*.name", "categories.*.rows.*.price", "categories.*.rows.*.duration", "categories.*.rows.*.desc", "footnote", "rows.*.label", "items.*.value", "items.*.unit", "items.*.label", "items.*.caption", "steps.*.title", "steps.*.duration"]);
 const isItemPath = (path: string) => /\.\d+\./.test(path);
 const lastKey = (path: string) => path.split(".").at(-1) ?? path;
 const placeholderFor = (path: string) =>
-  isItemPath(path) ? (ITEM_PLACEHOLDERS[lastKey(path)] ?? "文字を入力") : path === "period" ? "期間（例: 3月31日まで）" : (PLACEHOLDERS[path] ?? "文字を入力");
-const isSingleLine = (path: string) => (isItemPath(path) ? ITEM_SINGLE_LINE.has(lastKey(path)) : SINGLE_LINE.has(path));
+  PATH_PLACEHOLDERS[generic(path)] ?? (isItemPath(path) ? (ITEM_PLACEHOLDERS[lastKey(path)] ?? "文字を入力") : path === "period" ? "期間（例: 3月31日まで）" : (PLACEHOLDERS[path] ?? "文字を入力"));
+const isSingleLine = (path: string) => (PATH_SINGLE_LINE.has(generic(path)) ? true : isItemPath(path) ? ITEM_SINGLE_LINE.has(lastKey(path)) : SINGLE_LINE.has(path));
 
 /** 実物と同じ部品で LP を描き、セクションの選択・文字の直接入力・追加の入口を重ねる */
 export function Canvas({

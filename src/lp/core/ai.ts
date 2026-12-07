@@ -15,6 +15,7 @@ export function textParts(section: LpSection): { path: string; label: string }[]
   return [
     ...LP_TEXT_PARTS[section.type],
     ...(lp ? items.flatMap((_, i) => lp.fields.map((f) => ({ path: `${lp.key}.${i}.${f.key}`, label: `${lp.name} ${i + 1} の${f.label}` }))) : []),
+    ...(sectionDef(section.type).ai.parts?.(section.props as Record<string, unknown>) ?? []),
   ];
 }
 
@@ -46,6 +47,15 @@ function mergeSameShape(cur: unknown, ans: unknown): unknown {
   return typeof ans === typeof cur ? ans : cur;
 }
 
+/**
+ * 元の値(orig)に、AI の答え(ai)を重ねる。一覧は項目ごと・入れ子の一覧も同じように重ね、AI の答えに無い項目(写真・価格など)は元のまま
+ */
+function overlay(orig: unknown, ai: unknown): unknown {
+  if (Array.isArray(orig)) return orig.map((x, i) => overlay(x, Array.isArray(ai) ? ai[i] : undefined));
+  if (isObj(orig)) return isObj(ai) ? { ...orig, ...Object.fromEntries(Object.entries(ai).map(([k, v]) => [k, k in orig ? overlay(orig[k], v) : v])) } : orig;
+  return ai === undefined ? orig : ai;
+}
+
 /** cur の path の場所だけを v にする(型が違えば変えない) */
 function setAt(cur: unknown, keys: string[], v: unknown): unknown {
   if (!keys.length) return typeof v === typeof cur ? v : cur;
@@ -74,7 +84,7 @@ export function applyProposal(section: LpSection, fields: Record<string, unknown
     if (k === "buttonLabel" && button) props.button = { ...(props.button as object), label: v };
     else if (k === "buttonKind" && button) props.button = { ...(props.button as object), kind: kind(v) };
     // 一覧は、項目ごとに AI が変えてよい項目だけを重ねる(写真の URL などは今のまま)
-    else if (Array.isArray(v)) props[k] = (p[k] as Record<string, unknown>[]).map((item, i) => ({ ...item, ...(v[i] as object) }));
+    else if (Array.isArray(v) && Array.isArray(p[k])) props[k] = overlay(p[k], v);
     else props[k] = v;
   }
   const next = { ...section, variant: part === null ? (merged.variant as string) : section.variant, props };
