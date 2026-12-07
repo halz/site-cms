@@ -35,6 +35,7 @@ URL: `/` はホームに指定した公開 LP、`/<URL 名>` はその LP、`/ad
 
 Instagram・Google の接続（`/api/social`）、毎朝の定期処理（`/api/cron/daily`）、ファビコン、バージョン、監査ログの CSV はいつも使えます。
 一覧は `src/lib/domain/api-switches.ts`、ルートでの確認は `src/lib/api-guard.ts`。
+「予約の写真」「仕入伝票の写真」だけが、環境変数 `BLOB_READ_WRITE_TOKEN`（Vercel Blob）を読みます。オンにしないなら設定は要りません（`.env.example` の末尾）。
 
 ## 技術構成
 
@@ -56,8 +57,12 @@ npm run dev                  # http://localhost:3000/admin
 ## 開発コマンド
 
 ```bash
-npm run lint
 npm run typecheck
+npm run lint
 npm test
+npm run build
 npm run new-site  # 新しいお店を Vercel に立ち上げる（docs/cms-deploy.md）
 ```
+
+`main` は全店の本番です（push すると全店の Vercel が再デプロイされます）。変更はブランチ + PR で入れます。
+PR と `main` への push のたびに、GitHub Actions（`.github/workflows/ci.yml`）が上の `typecheck`・`lint`・`test`・`build` を流します。CI が通ってからマージしてください。

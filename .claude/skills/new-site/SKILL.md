@@ -1,6 +1,6 @@
 ---
 name: new-site
-description: 新しいお店(CMS モードまたはサロン版)を Vercel に立ち上げる。Turso の DB 作成 → Vercel のプロジェクト・環境変数・カスタムドメイン → デプロイ → 確認を、scripts/new-site(npm run new-site)で行う。「新しいお店を立ち上げて」「新しくデプロイしたい」「CMS を別のお店に出したい」と頼まれたときに使う。
+description: 新しいお店のサイト(CMS)を Vercel に立ち上げる。Turso の DB 作成 → Vercel のプロジェクト・環境変数・カスタムドメイン → デプロイ → 確認を、scripts/new-site(npm run new-site)で行う。「新しいお店を立ち上げて」「新しくデプロイしたい」「CMS を別のお店に出したい」と頼まれたときに使う。
 ---
 
 # 新しいお店を立ち上げる
@@ -20,9 +20,8 @@ description: 新しいお店(CMS モードまたはサロン版)を Vercel に�
 ### 1. 聞くこと(AskUserQuestion。わかっているものは聞かない)
 
 1. お店の名前と、プロジェクト名(英小文字・数字・ハイフン。`https://<名前>.vercel.app` になる)
-2. モード: CMS モード(ホームページの作成と公開だけ)/ サロン版
-3. ブランチ: 既定は main。CMS モードと /admin がまだ main に入っていないうちは `feature/next-idea`(`git log origin/main --oneline -- src/lib/app-mode.ts` が空なら main にはまだ無い)
-4. カスタムドメインの有無。あれば値(例: `example.jp, www.example.jp`)。無ければ Vercel の URL で続ける
+2. ブランチ: 既定は main(本番ブランチ)。ほかのブランチで試すときだけ聞く
+3. カスタムドメインの有無。あれば値(例: `example.jp, www.example.jp`)。無ければ Vercel の URL で続ける
 
 ### 2. ネットワーク(クラウドのセッションだけ)
 
@@ -44,10 +43,11 @@ description: 新しいお店(CMS モードまたはサロン版)を Vercel に�
 
 ```bash
 TURSO_API_TOKEN=from-proxy npm run -s new-site -- --yes \
-  --name "お店の名前" --project shop-example --mode cms --branch feature/next-idea \
+  --name "お店の名前" --project shop-example --branch main \
   --no-domain --secrets-out <スクラッチパッド>/shop-example-passwords.txt
 ```
 
+- つなぐ GitHub のリポジトリは、git の origin から決める。origin が無い・読めないときはスクリプトが何も作らずに止まるので、`--repo owner/repo` を付ける(例: `--repo halz/site-cms`)
 - Vercel のチームが複数あるときは `--vercel-team <slug>`、Turso の組織が複数あるときは `--turso-org <slug>` を付ける(止まって、候補を表示する)
 - 同じ名前の DB があると止まる。オーナーに聞いて、別の名前(`--db`)か、その DB を使う(`--reuse-db`)
 - デプロイは数分かかる。run_in_background で動かし、終わったら出力を読む

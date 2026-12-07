@@ -104,7 +104,10 @@ beforeEach(async () => {
 });
 afterEach(() => new Promise<void>((r) => server.close(() => r())));
 
-async function go(opts: Options, fetchSite?: (url: string) => Promise<{ status: number; text: string }>) {
+type GitResult = { code: number; stdout: string; stderr: string };
+const ORIGIN_OK: GitResult = { code: 0, stdout: "https://github.com/halz/site-cms.git\n", stderr: "" };
+
+async function go(opts: Options, fetchSite?: (url: string) => Promise<{ status: number; text: string }>, origin: GitResult = ORIGIN_OK) {
   let out = "";
   const sink = new Writable({ write: (c, _e, cb) => ((out += c), cb()) });
   const io = new TerminalIo(false, sink);
@@ -113,14 +116,14 @@ async function go(opts: Options, fetchSite?: (url: string) => Promise<{ status: 
     io,
     env: { TURSO_API_TOKEN: "turso-token", VERCEL_TOKEN: "vercel-token", NEW_SITE_TURSO_API: `${base}/turso`, NEW_SITE_VERCEL_API: `${base}/vercel` },
     pollMs: 1,
-    runCmd: async (cmd) => (cmd === "git" ? { code: 0, stdout: "https://github.com/halz/Reta-Hairsalon.git\n", stderr: "" } : { code: 1, stdout: "", stderr: "" }),
+    runCmd: async (cmd) => (cmd === "git" ? origin : { code: 1, stdout: "", stderr: "" }),
     runInteractive: async () => 1,
     fetchSite: fetchSite ?? (async (url) => (sites.push(url), { status: 200, text: "<p>サイトの管理にログイン</p>" })),
   });
   return { code, out, sites };
 }
 
-const base0: Options = { name: "テスト店", project: "new-shop", mode: "cms", branch: "feature/next-idea", noDomain: true };
+const base0: Options = { name: "テスト店", project: "new-shop", branch: "feature/next-idea", noDomain: true };
 const find = (method: string, path: string) => reqs.find((r) => r.method === method && r.path.startsWith(path));
 
 describe("新しいお店の立ち上げ(API のまね)", () => {
@@ -137,16 +140,16 @@ describe("新しいお店の立ち上げ(API のまね)", () => {
     const project = find("POST", "/vercel/v11/projects?teamId=team_1")!.body as { name: string; framework: string; gitRepository: unknown; environmentVariables: { key: string; value: string; target: string[]; type: string }[] };
     expect(project.name).toBe("new-shop");
     expect(project.framework).toBe("nextjs");
-    expect(project.gitRepository).toEqual({ type: "github", repo: "halz/Reta-Hairsalon" });
+    expect(project.gitRepository).toEqual({ type: "github", repo: "halz/site-cms" });
     const env = Object.fromEntries(project.environmentVariables.map((e) => [e.key, e]));
-    expect(Object.keys(env)).toEqual(["APP_MODE", "TURSO_DATABASE_URL", "TURSO_AUTH_TOKEN", "SESSION_SECRET", "GOD_PASSWORD", "ADMIN_PASSWORD", "CRON_SECRET"]);
-    expect(env.APP_MODE.value).toBe("cms");
+    expect(Object.keys(env)).toEqual(["TURSO_DATABASE_URL", "TURSO_AUTH_TOKEN", "SESSION_SECRET", "GOD_PASSWORD", "ADMIN_PASSWORD", "CRON_SECRET"]);
+    expect(env.APP_MODE).toBeUndefined();
     expect(env.TURSO_DATABASE_URL.value).toBe("libsql://new-shop-halz.aws-ap-northeast-1.turso.io");
     expect(env.TURSO_AUTH_TOKEN.value).toBe("DB-JWT-SECRET-VALUE");
     expect(project.environmentVariables.every((e) => e.target.join() === "production")).toBe(true);
 
     expect(find("PATCH", "/vercel/v9/projects/prj_new/branch")?.body).toEqual({ branch: "feature/next-idea" });
-    expect(find("POST", "/vercel/v13/deployments")?.body).toEqual({ name: "new-shop", project: "prj_new", target: "production", gitSource: { type: "github", org: "halz", repo: "Reta-Hairsalon", ref: "feature/next-idea" } });
+    expect(find("POST", "/vercel/v13/deployments")?.body).toEqual({ name: "new-shop", project: "prj_new", target: "production", gitSource: { type: "github", org: "halz", repo: "site-cms", ref: "feature/next-idea" } });
     expect(reqs.some((r) => r.path.includes("/domains") && r.method === "POST")).toBe(false);
     expect(sites).toEqual(["https://new-shop-x1.vercel.app/admin/login"]);
 
@@ -180,11 +183,9 @@ describe("新しいお店の立ち上げ(API のまね)", () => {
     expect(out).toContain("独自ドメイン: https://example.jp/");
   });
 
-  it("サロン版: APP_MODE を入れない・本番ブランチが同じなら変えない", async () => {
-    const { code, out } = await go({ ...base0, mode: "salon", branch: "main" }, async () => ({ status: 200, text: "サロン管理にログイン" }));
+  it("本番ブランチが同じなら変えない", async () => {
+    const { code, out } = await go({ ...base0, branch: "main" });
     expect(code, out).toBe(0);
-    const env = (find("POST", "/vercel/v11/projects")!.body as { environmentVariables: { key: string }[] }).environmentVariables.map((e) => e.key);
-    expect(env).not.toContain("APP_MODE");
     expect(find("PATCH", "/vercel/v9/projects/prj_new/branch")).toBeUndefined();
   });
 
@@ -237,8 +238,12 @@ describe("新しいお店の立ち上げ(API のまね)", () => {
     expect(out).toContain("Vercel のプロジェクト: new-shop");
   });
 
-  it("ログイン画面のモードが違えば知らせる・ログイン保護なら知らせる", async () => {
-    expect((await go(base0, async () => ({ status: 200, text: "サロン管理にログイン" }))).out).toContain("モードが違います");
+  it("ログイン画面を確かめる: 文言が出れば確認済み・出なければ知らせる・ログイン保護なら知らせる", async () => {
+    expect((await go(base0, async () => ({ status: 200, text: "サイトの管理にログイン" }))).out).toContain("確認: ログイン画面に「サイトの管理にログイン」と出ました");
+    reqs = [];
+    state.projects.delete("new-shop");
+    state.dbs.delete("new-shop");
+    expect((await go(base0, async () => ({ status: 200, text: "別の画面" }))).out).toContain("を開けませんでした");
     reqs = [];
     state.projects.delete("new-shop");
     state.dbs.delete("new-shop");
@@ -246,21 +251,51 @@ describe("新しいお店の立ち上げ(API のまね)", () => {
   });
 
   it("引数が足りないとき(--yes)は、どの引数が要るかを伝える", async () => {
-    const { code, out } = await go({ project: "new-shop", noDomain: true });
+    const { code, out } = await go({ noDomain: true });
     expect(code).toBe(1);
-    expect(out).toContain("--mode cms|salon");
+    expect(out).toContain("--name");
+    expect(out).not.toContain("--mode");
+  });
+
+  describe("リポジトリの決め方(既定値は持たない)", () => {
+    const notCalled = () => expect(reqs).toEqual([]);
+    it("git の origin が取れないときは、外部の API を呼ぶ前に止めて --repo を求める", async () => {
+      const { code, out } = await go(base0, undefined, { code: 128, stdout: "", stderr: "fatal: No such remote 'origin'" });
+      expect(code).toBe(1);
+      expect(out).toContain("--repo owner/repo");
+      notCalled();
+    });
+    it("origin の URL を解析できないときも、止めて --repo を求める", async () => {
+      const { code, out } = await go(base0, undefined, { code: 0, stdout: "\n", stderr: "" });
+      expect(code).toBe(1);
+      expect(out).toContain("--repo owner/repo");
+      notCalled();
+    });
+    it("--repo が origin より優先される。形がおかしい --repo は止める", async () => {
+      const ok = await go({ ...base0, repo: "acme/other-cms" }, undefined, { code: 0, stdout: "https://github.com/halz/site-cms.git\n", stderr: "" });
+      expect(ok.code, ok.out).toBe(0);
+      const project = find("POST", "/vercel/v11/projects")!.body as { gitRepository: unknown };
+      expect(project.gitRepository).toEqual({ type: "github", repo: "acme/other-cms" });
+      expect(find("POST", "/vercel/v13/deployments")?.body).toMatchObject({ gitSource: { org: "acme", repo: "other-cms" } });
+
+      reqs = [];
+      const bad = await go({ ...base0, repo: "not-a-repo" });
+      expect(bad.code).toBe(1);
+      expect(bad.out).toContain("owner/repo");
+      notCalled();
+    });
   });
 
   it("トークンが使えないときは止める", async () => {
     let out = "";
     const io = new TerminalIo(false, new Writable({ write: (c, _e, cb) => ((out += c), cb()) }));
-    const code = await runNewSite(base0, { io, env: { TURSO_API_TOKEN: "wrong", VERCEL_TOKEN: "vercel-token", NEW_SITE_TURSO_API: `${base}/turso`, NEW_SITE_VERCEL_API: `${base}/vercel` }, pollMs: 1, runCmd: async () => ({ code: 0, stdout: "", stderr: "" }) });
+    const code = await runNewSite(base0, { io, env: { TURSO_API_TOKEN: "wrong", VERCEL_TOKEN: "vercel-token", NEW_SITE_TURSO_API: `${base}/turso`, NEW_SITE_VERCEL_API: `${base}/vercel` }, pollMs: 1, runCmd: async (cmd) => (cmd === "git" ? ORIGIN_OK : { code: 0, stdout: "", stderr: "" }) });
     expect(code).toBe(1);
     expect(out).toContain("Turso の組織の確認に失敗しました");
   });
 
   it("対話: 質問に順に答えると最後まで進み、自分で入れたパスワードは表示しない", async () => {
-    const answers = ["テスト店", "new-shop", "", "feature/next-idea", "y", "", "", "2", "short", "abcdefghijkl", "abcdefghijkl", "y", "example.jp", "2"];
+    const answers = ["テスト店", "new-shop", "feature/next-idea", "y", "", "", "2", "short", "abcdefghijkl", "abcdefghijkl", "y", "example.jp", "2"];
     const input = new PassThrough();
     let out = "";
     const asked: string[] = [];
@@ -280,7 +315,7 @@ describe("新しいお店の立ち上げ(API のまね)", () => {
       io,
       env: { TURSO_API_TOKEN: "turso-token", VERCEL_TOKEN: "vercel-token", NEW_SITE_TURSO_API: `${base}/turso`, NEW_SITE_VERCEL_API: `${base}/vercel` },
       pollMs: 1,
-      runCmd: async (cmd) => (cmd === "git" ? { code: 0, stdout: "git@github.com:halz/Reta-Hairsalon.git", stderr: "" } : { code: 1, stdout: "", stderr: "" }),
+      runCmd: async (cmd) => (cmd === "git" ? { code: 0, stdout: "git@github.com:halz/site-cms.git", stderr: "" } : { code: 1, stdout: "", stderr: "" }),
       fetchSite: async () => ({ status: 200, text: "サイトの管理にログイン" }),
     });
     io.close();
@@ -289,7 +324,7 @@ describe("新しいお店の立ち上げ(API のまね)", () => {
     expect(out).toContain("12 文字以上にしてください");
     const env = Object.fromEntries((find("POST", "/vercel/v11/projects")!.body as { environmentVariables: { key: string; value: string }[] }).environmentVariables.map((e) => [e.key, e.value]));
     expect(env.ADMIN_PASSWORD).toBe("abcdefghijkl");
-    expect(env.APP_MODE).toBe("cms");
+    expect(env.APP_MODE).toBeUndefined();
     expect(out).not.toContain("abcdefghijkl");
     expect(out).toContain(`オーナー(Godmode): ${env.GOD_PASSWORD}`);
     expect(out).not.toContain("DB-JWT-SECRET-VALUE");

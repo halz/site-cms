@@ -1,8 +1,6 @@
 // 新しいお店の立ち上げ(npm run new-site)の、純粋な部品。API・画面・ファイルには触れない(テストしやすくするため)
 import { randomBytes, randomInt } from "node:crypto";
 
-export type Mode = "cms" | "salon";
-
 /** Vercel のプロジェクト名・Turso の DB 名に使える名前(英小文字・数字・ハイフン。先頭と末尾は英数字。2〜52 文字) */
 export function projectNameProblem(name: string): string | null {
   if (!name) return "名前を入れてください";
@@ -61,10 +59,9 @@ export type SiteSecrets = { godPassword: string; adminPassword: string; sessionS
 export type VercelEnvVar = { key: string; value: string; type: "plain" | "encrypted"; target: ["production"] };
 
 /** Vercel に入れる環境変数(Production だけ。プレビューのデプロイが本番の DB に触れないように) */
-export function siteEnv(o: { mode: Mode; dbUrl: string; dbToken: string; secrets: SiteSecrets }): VercelEnvVar[] {
+export function siteEnv(o: { dbUrl: string; dbToken: string; secrets: SiteSecrets }): VercelEnvVar[] {
   const e = (key: string, value: string, type: VercelEnvVar["type"] = "encrypted"): VercelEnvVar => ({ key, value, type, target: ["production"] });
   return [
-    ...(o.mode === "cms" ? [e("APP_MODE", "cms", "plain")] : []),
     e("TURSO_DATABASE_URL", o.dbUrl, "plain"),
     e("TURSO_AUTH_TOKEN", o.dbToken),
     e("SESSION_SECRET", o.secrets.sessionSecret),
@@ -102,5 +99,5 @@ export function repoFromRemote(url: string): string | null {
 /** ログに出してよい形にする(長い値は先頭だけ) */
 export const mask = (value: string) => (value.length <= 4 ? "****" : `${value.slice(0, 2)}${"*".repeat(Math.min(12, value.length - 2))}`);
 
-/** CMS モード・サロン版それぞれのログイン画面に出る文言(デプロイ後の確認に使う。src/app/admin/login/page.tsx) */
-export const LOGIN_MARK: Record<Mode, string> = { cms: "サイトの管理にログイン", salon: "サロン管理にログイン" };
+/** ログイン画面に出る文言(デプロイ後の確認に使う。src/app/admin/login/page.tsx) */
+export const LOGIN_MARK = "サイトの管理にログイン";
