@@ -1,0 +1,99 @@
+import { bool, image, list, LP_LIST_MAX, pickItems, str } from "@/lp/core/kit";
+import { defineSection } from "@/lp/core/section-def";
+
+/** 税の表示。incl = 税込 / excl = 税別 / none = 書かない */
+export const PRICE_TAX = ["incl", "excl", "none"] as const;
+export type PriceTax = (typeof PRICE_TAX)[number];
+
+/** 入力の上限(デザイン仕様 2.1)。画面の入力欄と、保存値の正規化の両方で使う */
+export const PRICE_LIMITS = { eyebrow: 24, heading: 24, lead: 60, categoryName: 12, categoryNote: 40, name: 20, price: 12, unit: 6, duration: 8, desc: 60, tag: 4, footnote: 120 } as const;
+
+/** from = 価格のあとに「〜」を付ける(「◯円から」) / unit = 単位(例: 1㎡) / photo = 「写真つき」のデザインだけで使う */
+export type PriceRow = { name: string; price: string; from: boolean; unit: string; duration: string; desc: string; tag: string; photo: string | null };
+export type PriceCategory = { name: string; note: string; rows: PriceRow[] };
+export type PriceProps = { eyebrow: string; heading: string; lead: string; categories: PriceCategory[]; taxLabel: PriceTax; footnote: string };
+
+/** 新しく足す行(空) */
+export const newPriceRow = (): PriceRow => ({ name: "", price: "", from: false, unit: "", duration: "", desc: "", tag: "", photo: null });
+const row = (name: string, extra: Partial<PriceRow> = {}): PriceRow => ({ ...newPriceRow(), name, price: "¥◯,◯◯◯", ...extra });
+
+/** 料金・メニュー表: カテゴリごとに、品名・価格・所要時間・説明を並べる */
+export const price = defineSection<"price", PriceProps>({
+  type: "price",
+  label: "料金・メニュー表",
+  description: "カテゴリごとに、品名と価格を並べる",
+  variants: [
+    { id: "list", label: "一覧" },
+    { id: "columns", label: "2 段組" },
+    { id: "photo", label: "写真つき" },
+  ],
+  // 例の数字は「◯」で伏せてある(そのまま公開されても、本当の料金と誤解されないように)
+  defaults: () => ({
+    eyebrow: "PRICE",
+    heading: "料金・メニュー",
+    lead: "料金は◯◯円から。内容によって変わる場合は、事前にお伝えします。",
+    categories: [
+      {
+        name: "基本メニュー",
+        note: "",
+        rows: [
+          row("メニュー名 A", { duration: "約◯分", desc: "含まれる内容や条件を 1 行で書きます。" }),
+          row("メニュー名 B", { from: true, duration: "約◯分", desc: "「〜」を付けると「◯円から」の表示になります。" }),
+          row("メニュー名 C", { desc: "数字と条件を入れると、選びやすくなります。" }),
+        ],
+      },
+    ],
+    taxLabel: "none",
+    footnote: "キャンセル料・追加料金などの条件があれば、ここに書きます。",
+  }),
+  normalize: (o, d) => ({
+    eyebrow: str(o.eyebrow, PRICE_LIMITS.eyebrow, d.eyebrow),
+    heading: str(o.heading, PRICE_LIMITS.heading, d.heading),
+    lead: str(o.lead, PRICE_LIMITS.lead, d.lead),
+    categories: Array.isArray(o.categories)
+      ? list(o.categories, LP_LIST_MAX.priceCategories, (c) => ({
+          name: str(c.name, PRICE_LIMITS.categoryName),
+          note: str(c.note, PRICE_LIMITS.categoryNote),
+          rows: list(c.rows, LP_LIST_MAX.priceRows, (r) => ({
+            name: str(r.name, PRICE_LIMITS.name),
+            price: str(r.price, PRICE_LIMITS.price),
+            from: bool(r.from, false),
+            unit: str(r.unit, PRICE_LIMITS.unit),
+            duration: str(r.duration, PRICE_LIMITS.duration),
+            desc: str(r.desc, PRICE_LIMITS.desc),
+            tag: str(r.tag, PRICE_LIMITS.tag),
+            photo: image(r.photo),
+          })),
+        }))
+      : d.categories,
+    taxLabel: (PRICE_TAX as readonly unknown[]).includes(o.taxLabel) ? (o.taxLabel as PriceTax) : d.taxLabel,
+    footnote: str(o.footnote, PRICE_LIMITS.footnote, d.footnote),
+  }),
+  needs: [],
+  headerLinkLabel: "料金",
+  usesImage: (variant) => variant === "photo",
+  ai: {
+    text: [
+      { path: "heading", label: "見出し" },
+      { path: "lead", label: "要約" },
+      { path: "footnote", label: "注記" },
+    ],
+    // 価格・単位・所要時間・札・写真は事実なので、AI には書き直させない(カテゴリ名・補足・品名・説明だけ)
+    parts: (p) =>
+      p.categories.flatMap((c, ci) => [
+        { path: `categories.${ci}.name`, label: `カテゴリ ${ci + 1} の名前` },
+        { path: `categories.${ci}.note`, label: `カテゴリ ${ci + 1} の補足` },
+        ...c.rows.flatMap((_, ri) => [
+          { path: `categories.${ci}.rows.${ri}.name`, label: `カテゴリ ${ci + 1} の ${ri + 1} 行目の品名` },
+          { path: `categories.${ci}.rows.${ri}.desc`, label: `カテゴリ ${ci + 1} の ${ri + 1} 行目の説明` },
+        ]),
+      ]),
+    current: (p) => ({
+      heading: p.heading,
+      lead: p.lead,
+      footnote: p.footnote,
+      categories: p.categories.map((c) => ({ name: c.name, note: c.note, rows: pickItems(c.rows, ["name", "desc"]) })),
+    }),
+    note: "価格・所要時間・札・写真は、AI は変えません。",
+  },
+});

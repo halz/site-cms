@@ -7,10 +7,14 @@ import { Access } from "./core/access/view";
 import { Concept } from "./core/concept/view";
 import { Cta } from "./core/cta/view";
 import { Faq } from "./core/faq/view";
+import { Flow } from "./core/flow/view";
 import { Gallery } from "./core/gallery/view";
 import { Hero } from "./core/hero/view";
+import { Info } from "./core/info/view";
 import { GoogleMap } from "./core/map/view";
+import { Price } from "./core/price/view";
 import { Reasons } from "./core/reasons/view";
+import { Stats } from "./core/stats/view";
 import { Voices } from "./core/voices/view";
 import { Campaign } from "./salon/campaign/view";
 import { Menu } from "./salon/menu/view";
@@ -34,6 +38,10 @@ export const SECTION_VIEWS: { [T in LpSectionType]: ComponentType<SectionProps<T
   faq: Faq,
   access: Access,
   cta: Cta,
+  price: Price,
+  info: Info,
+  stats: Stats,
+  flow: Flow,
 };
 
 /** セクション 1 つを、その種類の表示で描く。editing = 編集画面で描く */

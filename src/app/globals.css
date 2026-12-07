@@ -4,6 +4,19 @@
 @import "../lp/ui/lp-header.css";
 
 /*
+ * LP のページ全体: 区切りの無い長い英数字(URL・メールアドレスなど)も、はみ出さずに途中で折り返す。
+ * anywhere は、折り返せる位置を「最小の幅」の計算にも含める(break-word だと、横並び・表の枠が長い文字に合わせて広がってしまう)。
+ * セクションごとに指定せず、ページの根元(LpRoot)で 1 回だけ決める。公開ページ・編集画面・プレビューで共通
+ */
+[data-lp-root] {
+  overflow-wrap: anywhere;
+}
+/* 編集画面の文字欄(contentEditable)は、ブラウザの標準が break-word なので、上の指定を打ち消してしまう。公開ページと同じ折り返しにそろえる */
+[data-lp-root] [contenteditable] {
+  overflow-wrap: inherit;
+}
+
+/*
  * デザイントークン
  * Linear / Attio 系の高密度 UI を手本に、ほぼ無彩色の段階 + 紫の1色で構成する。
  * html[data-theme] で切替。初回描画前のスクリプト(app/layout.tsx)が保存値か端末設定から決める。

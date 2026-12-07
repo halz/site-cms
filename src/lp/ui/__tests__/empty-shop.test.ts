@@ -48,6 +48,14 @@ describe("店名が未設定の公開ページ", () => {
     expect(html).toContain("東京都");
     expect(html).toContain("TEL 03-0000-0000");
     expect(renderToStaticMarkup(createElement(LpFooter, { data: EMPTY_DATA }))).not.toContain("©");
+  });
+
+  it("フッターに出す内容がひとつも無いときは、フッター(空の帯と線)ごと出さない", () => {
+    expect(renderToStaticMarkup(createElement(LpFooter, { data: EMPTY_DATA }))).toBe("");
+    const onlyPhone = { ...EMPTY_DATA, shop: { ...EMPTY_DATA.shop, phone: "03-0000-0000" } };
+    expect(renderToStaticMarkup(createElement(LpFooter, { data: onlyPhone }))).toContain("<footer");
+    const blanks = { ...EMPTY_DATA, shop: { ...EMPTY_DATA.shop, name: "  ", address: " ", phone: "" } };
+    expect(renderToStaticMarkup(createElement(LpFooter, { data: blanks }))).toBe("");
     expect(renderToStaticMarkup(createElement(LpFooter, { data: FULL_DATA }))).toContain("© Rota Hair");
   });
 

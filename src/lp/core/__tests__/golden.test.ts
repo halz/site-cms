@@ -20,7 +20,7 @@ import {
 } from "../doc";
 import { proposalSchema } from "@/lp/sections/ai-schemas";
 import { currentFields, LP_TEXT_PARTS, lpAiPrompt, lpAiSystem, textParts } from "../ai";
-import { ALL_CASES, allTypesDoc, EMPTY_DATA, FULL_DATA, richSection } from "./fixtures";
+import { ALL_CASES, allTypesDoc, EMPTY_DATA, FULL_DATA, LEGACY_TYPES, richSection } from "./fixtures";
 
 const ids = () => {
   let n = 0;
@@ -96,10 +96,10 @@ describe("ページ全体", () => {
       meta: { title: 1, description: "d".repeat(300) },
       theme: { palette: "nope", font: "serif", motion: "x", layout: "parallax", parallax: { focusX: -5, focusY: 250, zoom: 999, cardClear: "x", cardBlur: 0 } },
       header: { enabled: "x", show: "never", style: "float", tone: "accent", brand: "logo", logo: "//x", links: [{ sectionId: "nope" }, { sectionId: "xyz", label: "L".repeat(40) }], button: { kind: "tel" } },
-      sections: [...LP_SECTION_TYPES.map(junk), junk("future-type"), "x", null],
+      sections: [...LEGACY_TYPES.map(junk), junk("future-type"), "x", null],
     });
     // セクションの ID は作り直される(乱数)ので、数と種類だけ確かめてから固定の ID に置き換える
-    expect(doc.sections.map((s) => s.type)).toEqual(LP_SECTION_TYPES);
+    expect(doc.sections.map((s) => s.type)).toEqual(LEGACY_TYPES);
     expect({ ...doc, sections: doc.sections.map((s, i) => ({ ...s, id: `n${i}` })) }).toMatchSnapshot();
   });
 

@@ -62,6 +62,48 @@ export function Button({
   );
 }
 
+/**
+ * 見出しのまとまり(英字ラベル + 見出し + 1 行の要約)。新しい種類(料金表・基本情報・数字・流れ)が使う。
+ * eyebrow が空なら、公開ページでは autoEyebrow(種類から決めた英字)を出す。invert = 色の帯・写真の上(文字は不透明のまま、帯の文字色)。
+ * 見た目のトークン(字間・飾り・余白)は、あとでスタイルから決められるよう、ここに集める
+ */
+export function SectionHead({
+  sectionId,
+  text,
+  eyebrow,
+  autoEyebrow,
+  heading,
+  lead,
+  align = "center",
+  invert = false,
+  editing = false,
+}: {
+  sectionId: string;
+  text: LpTextRender;
+  editing?: boolean;
+  eyebrow: string;
+  autoEyebrow: string;
+  heading: string;
+  lead: string;
+  align?: "center" | "left";
+  invert?: boolean;
+}) {
+  const place = align === "center" ? "items-center text-center" : "items-start text-left";
+  // invert のときは、帯・写真の上に置く側が決めた文字色をそのまま使う(薄くしない)
+  const eyebrowColor = invert ? "text-current" : "text-(--lp-accent)";
+  const leadColor = invert ? "text-current" : "text-(--lp-muted)";
+  const hasAny = Boolean(eyebrow.trim() || heading.trim() || lead.trim());
+  return (
+    <div className={`flex flex-col gap-3 ${place}`}>
+      {eyebrow.trim() || editing
+        ? text({ sectionId, path: "eyebrow", value: eyebrow, as: "p", className: `text-[12px] leading-none font-semibold tracking-[0.2em] uppercase ${eyebrowColor}` })
+        : hasAny && <p className={`text-[12px] leading-none font-semibold tracking-[0.2em] uppercase ${eyebrowColor}`}>{autoEyebrow}</p>}
+      {text({ sectionId, path: "heading", value: heading, as: "h2", className: h2 })}
+      {text({ sectionId, path: "lead", value: lead, as: "p", className: `max-w-xl text-[15px] leading-[1.9] ${leadColor}` })}
+    </div>
+  );
+}
+
 /** 写真の枠。写真が無いときは配色に合わせた淡い面を出す(編集画面では「写真を選ぶ」案内も) */
 export function Photo({ src, className = "", editing = false }: { src: string | null; className?: string; editing?: boolean }) {
   return src ? (
@@ -119,9 +161,13 @@ export const centeredCards = "flex flex-wrap justify-center gap-4";
 
 export const cardWidth = "w-full @2xl:w-[calc(50%-8px)] @4xl:w-[calc(33.333%-11px)]";
 
-/** ページの最後に必ず出す店名・住所・電話 */
+/** フッターに出す内容(店名・住所・電話)がひとつでもあるか */
+export const lpFooterHasContent = (data: Pick<LpSources, "shop">) => Boolean(data.shop.name.trim() || data.shop.address.trim() || data.shop.phone.trim());
+
+/** ページの最後に出す店名・住所・電話。ひとつも入っていないときは、空の帯と線だけが残らないよう、フッターごと出さない */
 export function LpFooter({ data }: { data: Pick<LpSources, "shop"> }) {
   const { shop } = data;
+  if (!lpFooterHasContent(data)) return null;
   return (
     <footer className="border-t border-(--lp-line) px-6 py-10 text-center text-[12px] leading-relaxed text-(--lp-muted)">
       {shop.name.trim() && <p className="text-[14px] font-semibold tracking-[0.1em] text-(--lp-fg)">{shop.name}</p>}

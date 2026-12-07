@@ -43,7 +43,14 @@ export type SectionDef<T extends string, P, N extends LpSourceName = never> = {
    * AI 編集: text = 直してもらえる文章の場所 / list = 書き直してよい一覧 / current = AI に見せる「今の内容」(AI が変えてよい項目だけ) /
    * note = 編集画面の AI の欄に出す注意書き(AI が変えないものがあるとき)
    */
-  ai: { text: readonly { path: string; label: string }[]; list?: AiListPart; current: (p: P) => Record<string, unknown>; note?: string };
+  ai: {
+    text: readonly { path: string; label: string }[];
+    list?: AiListPart;
+    /** 入れ子の一覧(料金表のカテゴリの中の行など)で、直してもらえる文章の場所。内容(props)から決める(項目の数は変えない) */
+    parts?: (p: P) => { path: string; label: string }[];
+    current: (p: P) => Record<string, unknown>;
+    note?: string;
+  };
 };
 
 /** 定義を書くときに使う(型を確かめるだけで、中身は変えない) */

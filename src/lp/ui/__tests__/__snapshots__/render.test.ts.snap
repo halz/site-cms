@@ -126,6 +126,33 @@ exports[`セクションの表示(種類 × デザイン案) > faq / list 1`] = 
 }
 `;
 
+exports[`セクションの表示(種類 × デザイン案) > flow / horizontal 1`] = `
+{
+  "editing": "2330 9141c5b66feaf969",
+  "emptyEditing": "3211 142529ccc7de8079",
+  "emptyPublic": "3054 852f77e0c54d9e62",
+  "public": "1706 4723f1f8b5f9fb06",
+}
+`;
+
+exports[`セクションの表示(種類 × デザイン案) > flow / photo 1`] = `
+{
+  "editing": "3025 72d6a25745acb048",
+  "emptyEditing": "3810 cb34f2e8d5792360",
+  "emptyPublic": "3653 96ec5bbb7d26eb0d",
+  "public": "2222 4f08356db2fb075a",
+}
+`;
+
+exports[`セクションの表示(種類 × デザイン案) > flow / vertical 1`] = `
+{
+  "editing": "2649 83801d63b5040f99",
+  "emptyEditing": "3658 95b0000bc7f9bce2",
+  "emptyPublic": "3501 02b8a1c833415c94",
+  "public": "1880 57ea88268debc474",
+}
+`;
+
 exports[`セクションの表示(種類 × デザイン案) > gallery / grid 1`] = `
 {
   "editing": "1582 026a67da5ec78fe8",
@@ -168,6 +195,33 @@ exports[`セクションの表示(種類 × デザイン案) > hero / split 1`] 
   "emptyEditing": "1442 6fb7ec097cd78622",
   "emptyPublic": "1035 d8dfd669ce20b538",
   "public": "1412 0db40b9ae89f9362",
+}
+`;
+
+exports[`セクションの表示(種類 × デザイン案) > info / columns 1`] = `
+{
+  "editing": "3354 f06cb19799115fff",
+  "emptyEditing": "1964 bd0a6e2f404031aa",
+  "emptyPublic": "1964 bd0a6e2f404031aa",
+  "public": "3430 88a3d1dbe2e7af5f",
+}
+`;
+
+exports[`セクションの表示(種類 × デザイン案) > info / panel 1`] = `
+{
+  "editing": "3863 66a1109f2e36479c",
+  "emptyEditing": "2484 7bf52fca3216f076",
+  "emptyPublic": "2484 7bf52fca3216f076",
+  "public": "3939 b7650f7115805f01",
+}
+`;
+
+exports[`セクションの表示(種類 × デザイン案) > info / table 1`] = `
+{
+  "editing": "3231 fd0d0fd55866f5e8",
+  "emptyEditing": "1841 82e7c343d382d8c5",
+  "emptyPublic": "1841 82e7c343d382d8c5",
+  "public": "3307 c6c6edbe8ec89978",
 }
 `;
 
@@ -243,6 +297,33 @@ exports[`セクションの表示(種類 × デザイン案) > menu / list 1`] =
 }
 `;
 
+exports[`セクションの表示(種類 × デザイン案) > price / columns 1`] = `
+{
+  "editing": "4680 62ffe404a9e8c575",
+  "emptyEditing": "3391 483819663c6e9986",
+  "emptyPublic": "3391 483819663c6e9986",
+  "public": "4056 a5157a544997782b",
+}
+`;
+
+exports[`セクションの表示(種類 × デザイン案) > price / list 1`] = `
+{
+  "editing": "4676 89a4dfe003755bd0",
+  "emptyEditing": "3391 483819663c6e9986",
+  "emptyPublic": "3391 483819663c6e9986",
+  "public": "4056 a5157a544997782b",
+}
+`;
+
+exports[`セクションの表示(種類 × デザイン案) > price / photo 1`] = `
+{
+  "editing": "5425 d08b59840973b2ea",
+  "emptyEditing": "3906 30be3009b82f7223",
+  "emptyPublic": "3906 30be3009b82f7223",
+  "public": "4649 2c5c25e8969f263a",
+}
+`;
+
 exports[`セクションの表示(種類 × デザイン案) > reasons / cards 1`] = `
 {
   "editing": "1838 53bc63188999fd70",
@@ -306,6 +387,33 @@ exports[`セクションの表示(種類 × デザイン案) > staff / circle 1`
 }
 `;
 
+exports[`セクションの表示(種類 × デザイン案) > stats / band 1`] = `
+{
+  "editing": "3493 6444e01d945b34d6",
+  "emptyEditing": "3493 6444e01d945b34d6",
+  "emptyPublic": "3493 6444e01d945b34d6",
+  "public": "3493 6444e01d945b34d6",
+}
+`;
+
+exports[`セクションの表示(種類 × デザイン案) > stats / photo 1`] = `
+{
+  "editing": "3883 a924b3065e913884",
+  "emptyEditing": "3493 6444e01d945b34d6",
+  "emptyPublic": "3493 6444e01d945b34d6",
+  "public": "3883 a924b3065e913884",
+}
+`;
+
+exports[`セクションの表示(種類 × デザイン案) > stats / row 1`] = `
+{
+  "editing": "3609 5de427b067d335d8",
+  "emptyEditing": "3609 5de427b067d335d8",
+  "emptyPublic": "3609 5de427b067d335d8",
+  "public": "3609 5de427b067d335d8",
+}
+`;
+
 exports[`セクションの表示(種類 × デザイン案) > voices / bubbles 1`] = `
 {
   "editing": "1721 62f91b6525579061",
@@ -326,7 +434,7 @@ exports[`セクションの表示(種類 × デザイン案) > voices / cards 1`
 
 exports[`ページ全体の表示 > 14 種類を並べたページ(parallax) 1`] = `
 {
-  "empty": "13980 27ac8019d4232ba6",
+  "empty": "13858 f75686658b30168f",
   "moving": "28516 6930e4c1afdea7d5",
   "still": "28492 4108eead244e72a1",
 }
@@ -334,7 +442,7 @@ exports[`ページ全体の表示 > 14 種類を並べたページ(parallax) 1`]
 
 exports[`ページ全体の表示 > 14 種類を並べたページ(standard) 1`] = `
 {
-  "empty": "13589 303902fdc9b2c1dc",
+  "empty": "13467 3a41776a8594174b",
   "moving": "28125 8dd07e3fb5234ba1",
   "still": "28101 a275509669049e71",
 }
@@ -343,6 +451,6 @@ exports[`ページ全体の表示 > 14 種類を並べたページ(standard) 1`]
 exports[`ページ全体の表示 > フッター 1`] = `
 [
   "341 4a4e14a2ab8bf274",
-  "122 6623a01d0abb5b2e",
+  "0 e3b0c44298fc1c14",
 ]
 `;

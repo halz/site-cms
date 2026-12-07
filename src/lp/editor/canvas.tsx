@@ -6,9 +6,9 @@ import { EditableText } from "@/lp/editor/editable-text";
 import { LpHeader } from "@/lp/ui/lp-header";
 import { LpRoot } from "@/lp/ui/lp-view";
 import { LpSectionView } from "@/lp/sections/views";
-import { LpFooter, type LpTextRender } from "@/lp/ui/section-kit";
+import { LpFooter, lpFooterHasContent, type LpTextRender } from "@/lp/ui/section-kit";
 import { headerLinks, headerView, LP_MAX_SECTIONS, LP_SECTIONS, type LpData, type LpDoc, type LpSection, lpSectionAnchor, parallaxBackdrop } from "@/lp/core/doc";
-import { setSectionProp } from "@/lp/core/edit";
+import { setSectionProp, textLimit } from "@/lp/core/edit";
 import { type EditorOps, HEADER_ID } from "./sidebar";
 import type { Device } from "./thumb";
 
@@ -35,11 +35,37 @@ const ITEM_PLACEHOLDERS: Record<string, string> = {
   caption: "写真の説明（空なら表示しません）",
 };
 const ITEM_SINGLE_LINE = new Set(["title", "name", "attribute", "caption"]);
+/** 項目の番号を * にした場所(例: categories.*.rows.*.name)。種類によって同じ名前の項目でも意味が違うものは、ここで場所ごとに決める */
+const generic = (path: string) => path.replace(/\.\d+(?=\.|$)/g, ".*");
+const PATH_PLACEHOLDERS: Record<string, string> = {
+  "categories.*.name": "カテゴリ名（例: カット）",
+  "categories.*.note": "カテゴリの補足（空なら表示しません）",
+  "categories.*.rows.*.name": "品名",
+  "categories.*.rows.*.price": "価格（例: ¥3,000）",
+  "categories.*.rows.*.duration": "所要時間（例: 約 60 分）",
+  "categories.*.rows.*.desc": "説明（空なら表示しません）",
+  footnote: "注記（空なら表示しません）",
+  "rows.*.label": "項目名",
+  "rows.*.value": "内容",
+  "items.*.value": "数字",
+  "items.*.unit": "単位",
+  "items.*.label": "ラベル",
+  "items.*.caption": "補足（空なら表示しません）",
+  "steps.*.title": "ステップの名前",
+  "steps.*.body": "説明を入力",
+  "steps.*.duration": "所要時間（例: 約 10 分）",
+};
+const PATH_SINGLE_LINE = new Set(["categories.*.name", "categories.*.note", "categories.*.rows.*.name", "categories.*.rows.*.price", "categories.*.rows.*.duration", "categories.*.rows.*.desc", "footnote", "rows.*.label", "items.*.value", "items.*.unit", "items.*.label", "items.*.caption", "steps.*.title", "steps.*.duration"]);
 const isItemPath = (path: string) => /\.\d+\./.test(path);
 const lastKey = (path: string) => path.split(".").at(-1) ?? path;
 const placeholderFor = (path: string) =>
-  isItemPath(path) ? (ITEM_PLACEHOLDERS[lastKey(path)] ?? "文字を入力") : path === "period" ? "期間（例: 3月31日まで）" : (PLACEHOLDERS[path] ?? "文字を入力");
-const isSingleLine = (path: string) => (isItemPath(path) ? ITEM_SINGLE_LINE.has(lastKey(path)) : SINGLE_LINE.has(path));
+  PATH_PLACEHOLDERS[generic(path)] ?? (isItemPath(path) ? (ITEM_PLACEHOLDERS[lastKey(path)] ?? "文字を入力") : path === "period" ? "期間（例: 3月31日まで）" : (PLACEHOLDERS[path] ?? "文字を入力"));
+const isSingleLine = (path: string) => (PATH_SINGLE_LINE.has(generic(path)) ? true : isItemPath(path) ? ITEM_SINGLE_LINE.has(lastKey(path)) : SINGLE_LINE.has(path));
+
+const limitOf = (doc: LpDoc, sectionId: string, path: string) => {
+  const s = doc.sections.find((x) => x.id === sectionId);
+  return s ? textLimit(s, path) : null;
+};
 
 /** 実物と同じ部品で LP を描き、セクションの選択・文字の直接入力・追加の入口を重ねる */
 export function Canvas({
@@ -64,6 +90,8 @@ export function Canvas({
       className={className}
       placeholder={placeholderFor(path)}
       multiline={!isSingleLine(path)}
+      // 保存するときに切られる長さ。定義の上限をそのまま使い、入力の時点で止める
+      maxLength={limitOf(doc, sectionId, path)}
       onChange={(v) => ops.apply((d) => setSectionProp(d, sectionId, path, v), `${sectionId}:${path}`)}
       onFocus={() => onFocusPart({ sectionId, path })}
     />
@@ -141,7 +169,9 @@ export function Canvas({
             ))}
             <div className="relative" data-lp-card={parallax ? "footer" : undefined}>
               <LpFooter data={data} />
-              <span className="pointer-events-none absolute top-2 right-3 font-sans text-[11px] text-(--lp-muted)/70">フッター（店名・住所・電話は自動で入ります）</span>
+              {/* 店名・住所・電話がまだ無いとき、公開ページにはフッターが出ない。編集画面では、入れる場所を案内する */}
+              {!lpFooterHasContent(data) && <p className="px-6 py-6 text-center font-sans text-[12px] text-(--lp-muted)/70">フッターは、「設定 → 店舗情報」に店名・住所・電話を入れると自動で出ます</p>}
+              {lpFooterHasContent(data) && <span className="pointer-events-none absolute top-2 right-3 font-sans text-[11px] text-(--lp-muted)/70">フッター（店名・住所・電話は自動で入ります）</span>}
             </div>
           </LpRoot>
         </div>

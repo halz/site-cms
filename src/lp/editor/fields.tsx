@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useRef, useState } from "react";
+import { type ReactNode, useId, useRef, useState } from "react";
 import { ChevronDown, ChevronUp, ImageIcon, PlusIcon, resizeImage, TrashIcon } from "@/lp/host/ui";
 import type { LpButton, LpLinkData } from "@/lp/core/doc";
 import { uploadImage } from "./actions";
@@ -51,6 +51,26 @@ export function Toggle({ label, checked, onChange, hint }: { label: string; chec
         {hint && <span className="block text-[12px] leading-relaxed text-soft">{hint}</span>}
       </span>
     </label>
+  );
+}
+
+/** 選択肢から 1 つ選ぶ(サイドバーの入力欄) */
+export function SelectField({ label, value, options, onChange, hint }: { label: string; value: string; options: { value: string; label: string }[]; onChange: (v: string) => void; hint?: string }) {
+  const id = useId();
+  return (
+    <div>
+      <label className="label" htmlFor={id}>
+        {label}
+      </label>
+      <select id={id} className="field" value={value} onChange={(e) => onChange(e.target.value)}>
+        {options.map((o) => (
+          <option key={o.value} value={o.value}>
+            {o.label}
+          </option>
+        ))}
+      </select>
+      {hint && <p className="mt-1.5 text-[12px] leading-relaxed text-soft">{hint}</p>}
+    </div>
   );
 }
 
@@ -213,7 +233,7 @@ export type ListFieldDef = { key: string; label: string; multiline?: boolean; ro
  * 一覧の編集(選ばれる理由・お客様の声・よくある質問など)。項目ごとに入力欄を並べ、追加・上下の移動・削除ができる。
  * 文字の入力は onText(項目の番号, 項目名, 値)、並びの変更は onItems(新しい一覧)
  */
-export function ListEditor<T extends Record<string, string>>({
+export function ListEditor<T extends Record<string, unknown>>({
   items,
   max,
   itemLabel,
@@ -222,6 +242,7 @@ export function ListEditor<T extends Record<string, string>>({
   newItem,
   onText,
   onItems,
+  extra,
 }: {
   items: T[];
   max: number;
@@ -231,6 +252,8 @@ export function ListEditor<T extends Record<string, string>>({
   newItem: () => T;
   onText: (i: number, key: string, v: string) => void;
   onItems: (items: T[]) => void;
+  /** 項目ごとに、文字の欄のあとへ足す欄(切り替え・選択・写真など) */
+  extra?: (item: T, i: number) => ReactNode;
 }) {
   const move = (i: number, d: number) => {
     const j = i + d;
@@ -256,8 +279,9 @@ export function ListEditor<T extends Record<string, string>>({
             </button>
           </div>
           {fields.map((f) => (
-            <TextField key={f.key} label={f.label} value={it[f.key] ?? ""} multiline={f.multiline} rows={f.rows} maxLength={f.maxLength} placeholder={f.placeholder} onChange={(v) => onText(i, f.key, v)} />
+            <TextField key={f.key} label={f.label} value={typeof it[f.key] === "string" ? (it[f.key] as string) : ""} multiline={f.multiline} rows={f.rows} maxLength={f.maxLength} placeholder={f.placeholder} onChange={(v) => onText(i, f.key, v)} />
           ))}
+          {extra?.(it, i)}
         </fieldset>
       ))}
       <button type="button" className="btn-secondary w-full" disabled={items.length >= max} onClick={() => onItems([...items, newItem()])}>
