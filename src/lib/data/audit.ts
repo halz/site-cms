@@ -112,6 +112,12 @@ export type AuditFilter = {
 /** JST の日付の 0 時を UTC の ISO 文字列に */
 const jstStartIso = (date: string) => new Date(`${date}T00:00:00+09:00`).toISOString();
 
+/**
+ * 絞り込み・件数に使う分類。保存済みの category 列は変えずに、以前は「経営」だった LP の操作と
+ * 監査ログの書き出しを、いまの分類(domain の effectiveCategory と同じ規則)で数える
+ */
+const categoryExpr = sql<string>`CASE WHEN ${auditLogs.action} LIKE 'lp.%' THEN 'site' WHEN ${auditLogs.action} = 'export.audit' THEN 'settings' ELSE ${auditLogs.category} END`;
+
 function auditWhere(f: AuditFilter, withCategory = true): SQL | undefined {
   const q = f.q?.trim();
   const actorCond =
@@ -119,7 +125,7 @@ function auditWhere(f: AuditFilter, withCategory = true): SQL | undefined {
   return and(
     gte(auditLogs.createdAt, jstStartIso(f.from)),
     lt(auditLogs.createdAt, jstStartIso(addDays(f.to, 1))),
-    withCategory && f.categories?.length ? inArray(auditLogs.category, f.categories) : undefined,
+    withCategory && f.categories?.length ? inArray(categoryExpr, f.categories) : undefined,
     actorCond,
     f.target ? and(eq(auditLogs.targetType, f.target.type), eq(auditLogs.targetId, f.target.id)) : undefined,
     q ? or(like(auditLogs.action, `%${q}%`), like(auditLogs.details, `%${q}%`), ...actionsMatching(q).map((a) => eq(auditLogs.action, a))) : undefined,
@@ -139,7 +145,7 @@ export async function listAuditPage(f: AuditFilter, page: number, pageSize = 100
   const [rows, [{ n }], byCategory] = await Promise.all([
     db.select().from(auditLogs).where(where).orderBy(desc(auditLogs.id)).limit(pageSize).offset((page - 1) * pageSize),
     db.select({ n: count() }).from(auditLogs).where(where),
-    db.select({ category: auditLogs.category, n: count() }).from(auditLogs).where(auditWhere(f, false)).groupBy(auditLogs.category),
+    db.select({ category: categoryExpr, n: count() }).from(auditLogs).where(auditWhere(f, false)).groupBy(categoryExpr),
   ]);
   return { rows, total: n, byCategory: Object.fromEntries(byCategory.map((r) => [r.category, r.n])) as Partial<Record<AuditCategory, number>> };
 }

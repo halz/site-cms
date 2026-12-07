@@ -40,7 +40,7 @@ export function GoogleMap({ section: s, data, text, editing }: SectionProps<"map
         <div className={`${wrap} grid items-center gap-8 @3xl:grid-cols-[2fr_3fr] @3xl:gap-12`}>
           <div className="flex flex-col gap-4">
             {heading}
-            <p className="text-[15px] text-(--lp-muted)">{data.shop.name}</p>
+            {data.shop.name.trim() && <p className="text-[15px] text-(--lp-muted)">{data.shop.name}</p>}
             {address}
             {note}
             {buttons}

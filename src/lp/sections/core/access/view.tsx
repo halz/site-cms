@@ -55,7 +55,7 @@ export function Access({ section: s, data, text }: SectionProps<"access">) {
         <div className={wrap}>
           <div className="mx-auto flex max-w-2xl flex-col items-center gap-7 rounded-3xl bg-(--lp-surface) px-6 py-10 text-center @3xl:px-12 @3xl:py-14">
             {heading}
-            <p className="text-[17px] leading-none font-semibold tracking-[0.08em]">{data.shop.name}</p>
+            {data.shop.name.trim() && <p className="text-[17px] leading-none font-semibold tracking-[0.08em]">{data.shop.name}</p>}
             <div className="w-full text-left">{list}</div>
             {showMap && <MapFrame data={data} className="aspect-[4/3] w-full overflow-hidden rounded-2xl @3xl:aspect-[16/9]" />}
             {showMap && <Directions data={data} />}
@@ -72,7 +72,7 @@ export function Access({ section: s, data, text }: SectionProps<"access">) {
         <div className={`${wrap} flex flex-col gap-8`}>
           <div className="flex flex-col items-center gap-3 text-center">
             {heading}
-            <p className="text-[15px] text-(--lp-muted)">{data.shop.name}</p>
+            {data.shop.name.trim() && <p className="text-[15px] text-(--lp-muted)">{data.shop.name}</p>}
           </div>
           {showMap && <MapFrame data={data} className="aspect-[4/3] w-full overflow-hidden rounded-2xl @3xl:aspect-[21/9]" />}
           <div className="mx-auto flex w-full max-w-3xl flex-col gap-5">
@@ -89,7 +89,7 @@ export function Access({ section: s, data, text }: SectionProps<"access">) {
       <div className={`${wrap} grid gap-8 @3xl:grid-cols-[2fr_3fr] @3xl:gap-14`}>
         <div className="flex flex-col gap-3">
           {heading}
-          <p className="text-[15px] text-(--lp-muted)">{data.shop.name}</p>
+          {data.shop.name.trim() && <p className="text-[15px] text-(--lp-muted)">{data.shop.name}</p>}
         </div>
         <div className="flex flex-col gap-5">
           {list}

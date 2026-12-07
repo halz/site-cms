@@ -16,7 +16,7 @@ export default async function AppLayout({ children }: LayoutProps<"/admin">) {
   const god = await isGodMode();
   const [s, lp] = await Promise.all([getSettings(), lpAccess()]);
   const features = { god, lp: lp.view };
-  const shopName = s.shopName.trim() || "サイト"; // 店舗名が未設定のときの表示
+  const shopName = s.shopName.trim(); // 店舗名が未設定なら空(表示側で「サイト管理」だけにする)
   return (
     <div className="flex h-dvh overflow-hidden">
       <Sidebar shopName={shopName} features={features} />

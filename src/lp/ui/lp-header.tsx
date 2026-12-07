@@ -165,14 +165,23 @@ export function LpHeader({
         }
       >
         <div className="lp-header-inner">
-          <a href="#" className="lp-header-brand" onClick={toTop} aria-label={`${name || "ページ"}の先頭へ`}>
-            {logo ? (
-              // eslint-disable-next-line @next/next/no-img-element -- お店がアップロードしたロゴ(大きさが決まっていないので img で出す)
-              <img src={logo} alt={name} />
-            ) : (
-              <span>{name || "店名"}</span>
-            )}
-          </a>
+          {logo || name ? (
+            <a href="#" className="lp-header-brand" onClick={toTop} aria-label={`${name || "ページ"}の先頭へ`}>
+              {logo ? (
+                // eslint-disable-next-line @next/next/no-img-element -- お店がアップロードしたロゴ(大きさが決まっていないので img で出す)
+                <img src={logo} alt={name} />
+              ) : (
+                <span>{name}</span>
+              )}
+            </a>
+          ) : editing ? (
+            // 店名が未設定。編集画面でだけ、そうと分かる表示にする(公開ページには仮の文字を出さない)
+            <span className="lp-header-brand lp-header-brand-unset" title="設定 → 店舗情報で店名を入れると、ここに出ます">
+              <span>店名が未設定です（設定 → 店舗情報）</span>
+            </span>
+          ) : (
+            <span className="lp-header-brand" aria-hidden />
+          )}
           {links.length > 0 && (
             <nav ref={nav} className="lp-header-nav" aria-label="ページ内のリンク">
               {links.map((l) => (

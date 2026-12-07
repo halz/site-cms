@@ -65,9 +65,9 @@ export function AppHeader({
             title="店舗情報"
           >
             <span className="flex size-5 items-center justify-center rounded-full bg-primary text-[10px] font-semibold text-primary-foreground">
-              {shopName.slice(0, 1)}
+              {shopName.slice(0, 1) || "管"}
             </span>
-            {shopName}
+            {shopName || "店舗情報"}
           </Link>
         </div>
       </header>
