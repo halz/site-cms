@@ -14,7 +14,8 @@
     "db:migrate": "tsx --env-file-if-exists=.env.local src/db/migrate.mts",
     "db:seed": "tsx --env-file-if-exists=.env.local src/db/seed.mts",
     "db:seed-demo": "tsx --env-file-if-exists=.env.local src/db/seed-demo.mts",
-    "db:studio": "drizzle-kit studio"
+    "db:studio": "drizzle-kit studio",
+    "new-site": "tsx scripts/new-site/main.mts"
   },
   "dependencies": {
     "@anthropic-ai/bedrock-sdk": "^1.1.2",

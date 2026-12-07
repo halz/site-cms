@@ -159,6 +159,7 @@ PR ごとに作られるプレビュー URL で新機能を試すには、**本�
 npm run lint
 npm run typecheck
 npm test          # 集計・重複判定・フォロー抽出・原価・CSV 取り込みなどのロジックのテスト
+npm run new-site  # 新しいお店を Vercel に立ち上げる（Turso の DB・Vercel のプロジェクト・ドメイン・デプロイ。docs/cms-deploy.md）
 ```
 
 ## ディレクトリ
