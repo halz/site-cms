@@ -72,7 +72,7 @@ describe("LP の内容", () => {
     // 同じ ID が 2 つあれば、後のほうを付け直す
     expect(cta.id).not.toBe("a");
     expect(cta).toMatchObject({ type: "cta", hidden: true, props: { heading: "予約", button: { label: "電話する", kind: "tel", url: "" } } });
-    expect(normalizeLpDoc(null)).toEqual({ v: 1, meta: { title: "", description: "" }, theme: { palette: "linen", font: "sans", motion: "subtle", layout: "standard", parallax: { focusX: 50, focusY: 50, zoom: 100, cardClear: 0, cardBlur: true } }, header: DEFAULT_LP_HEADER, sections: [] });
+    expect(normalizeLpDoc(null)).toEqual({ v: 1, meta: { title: "", description: "" }, theme: { palette: "linen", font: "sans", motion: "subtle", layout: "standard", parallax: { focusX: 50, focusY: 50, zoom: 100, cardClear: 0, cardBlur: true } }, header: DEFAULT_LP_HEADER, fixedCta: { mode: "none", items: [] }, sections: [] });
   });
 
   it("動き: なし・上品・軽やかを保つ。設定の無い(前に作った)ページは「上品」", () => {
@@ -244,6 +244,8 @@ describe("ヘッダー", () => {
       instagram: { username: "rota", profileUrl: "https://www.instagram.com/rota/", connected: false, posts: [] },
       googleReviews: null,
       promotions: [],
+      contacts: [],
+      today: "2026-03-10",
     };
     const v = headerView({ ...DEFAULT_LP_HEADER, brand: "logo", logo: "/site-assets/x", phone: true, instagram: true, hours: true }, data);
     expect(v).toEqual({
@@ -344,7 +346,7 @@ describe("LP 機能のオン・オフと転送先", () => {
   });
   it("オフ + 転送が有効 + URL があるときだけ転送する", () => {
     const s = normalizeLpSettings({ enabled: false, offRedirect: true, offRedirectUrl: "https://example.com/closed", adminOrigin: "https://app.example.com/settings" });
-    expect(s).toEqual({ enabled: false, offRedirect: true, offRedirectUrl: "https://example.com/closed", adminOrigin: "https://app.example.com", businessKind: "", bookingUrl: null });
+    expect(s).toEqual({ enabled: false, offRedirect: true, offRedirectUrl: "https://example.com/closed", adminOrigin: "https://app.example.com", businessKind: "", bookingUrl: null, contacts: [] });
     expect(offRedirectTarget(s)).toBe("https://example.com/closed");
     expect(offRedirectTarget({ ...s, enabled: true })).toBeNull(); // オンの間は転送しない
     expect(offRedirectTarget({ ...s, offRedirect: false })).toBeNull();

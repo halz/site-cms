@@ -1,6 +1,8 @@
 // お店のデータ(載っているアプリから LP に自動で入る内容)の形。DB には触らない。
 // セクションは、使うデータの名前(needs)を定義に書く。実際の中身は、差し込み口(src/lp/core/ports.ts の data.load)が用意する
 
+import type { LpContactMethod } from "./contacts";
+
 export type LpReview = { id: string; stars: number; text: string; name: string | null; date: string };
 
 /** 「設定」から自動で反映する内容(公開ページを出すときに読む)。名前つきのデータの集まり */
@@ -16,6 +18,10 @@ export type LpSources = {
   // Google の口コミ(ビジネスプロフィールを接続して取り込んだもの。新しい順に REVIEW_POOL 件まで、本文のあるものだけ)。未接続なら null
   googleReviews: { average: number | null; total: number | null; url: string | null; items: LpReview[] } | null;
   // いま使える「プロモーション」(期間内・有効)。regularPrice = 通常価格の合計(対象メニューの最大)
+  // サイトの設定の連絡手段(電話・LINE・メールなど。お店の電話・予約ボタンの行き先・Instagram は、ここには含めず設定済みなら自動で選べる)
+  contacts: LpContactMethod[];
+  // 今日の日付(日本時間 YYYY-MM-DD)。お知らせの「古くなったら隠す」の判定に使う(表示のたびに現在時刻を読まず、データと一緒に渡す)
+  today: string;
   promotions: { id: number; name: string; setPrice: number; regularPrice: number; menuText: string; startDate: string | null; endDate: string | null }[];
 };
 /** 以前の名前(LpSources と同じ) */
@@ -28,4 +34,4 @@ export type LpAdminLink = "shop" | "menus" | "staff" | "promotions" | "instagram
 export type LpSourceName = keyof LpSources;
 
 /** ボタンの行き先を決めるのに使う内容(Instagram・地図は無くてもよい = そのボタンは出さない)。どのセクションにも渡す */
-export type LpLinkData = Pick<LpSources, "shop" | "booking"> & Partial<Pick<LpSources, "map" | "instagram">>;
+export type LpLinkData = Pick<LpSources, "shop" | "booking"> & Partial<Pick<LpSources, "map" | "instagram" | "contacts" | "today">>;

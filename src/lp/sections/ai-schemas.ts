@@ -4,6 +4,7 @@ import { z } from "zod";
 import type { LpSectionType } from "@/lp/core/doc";
 import { accessAi } from "./core/access/ai-schema";
 import { conceptAi } from "./core/concept/ai-schema";
+import { contactAi } from "./core/contact/ai-schema";
 import { ctaAi } from "./core/cta/ai-schema";
 import { faqAi } from "./core/faq/ai-schema";
 import { flowAi } from "./core/flow/ai-schema";
@@ -11,6 +12,8 @@ import { galleryAi } from "./core/gallery/ai-schema";
 import { heroAi } from "./core/hero/ai-schema";
 import { infoAi } from "./core/info/ai-schema";
 import { mapAi } from "./core/map/ai-schema";
+import { newsAi } from "./core/news/ai-schema";
+import { peopleAi } from "./core/people/ai-schema";
 import { priceAi } from "./core/price/ai-schema";
 import { reasonsAi } from "./core/reasons/ai-schema";
 import { statsAi } from "./core/stats/ai-schema";
@@ -42,6 +45,9 @@ export const SECTION_AI_FIELDS: { [T in LpSectionType]: z.ZodRawShape } = {
   info: infoAi,
   stats: statsAi,
   flow: flowAi,
+  people: peopleAi,
+  news: newsAi,
+  contact: contactAi,
 };
 
 /** AI の答えの形: 3 つの案。それぞれに短い説明(summary)を付ける。fields = デザイン案(その種類で選べるもの)と、その種類の項目 */

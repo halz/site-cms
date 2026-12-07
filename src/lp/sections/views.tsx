@@ -5,6 +5,7 @@ import type { LpData, LpSection, LpSectionType } from "@/lp/core/doc";
 import type { LpTextRender, SectionProps } from "@/lp/ui/section-kit";
 import { Access } from "./core/access/view";
 import { Concept } from "./core/concept/view";
+import { Contact } from "./core/contact/view";
 import { Cta } from "./core/cta/view";
 import { Faq } from "./core/faq/view";
 import { Flow } from "./core/flow/view";
@@ -12,6 +13,8 @@ import { Gallery } from "./core/gallery/view";
 import { Hero } from "./core/hero/view";
 import { Info } from "./core/info/view";
 import { GoogleMap } from "./core/map/view";
+import { News } from "./core/news/view";
+import { People } from "./core/people/view";
 import { Price } from "./core/price/view";
 import { Reasons } from "./core/reasons/view";
 import { Stats } from "./core/stats/view";
@@ -42,6 +45,9 @@ export const SECTION_VIEWS: { [T in LpSectionType]: ComponentType<SectionProps<T
   info: Info,
   stats: Stats,
   flow: Flow,
+  people: People,
+  news: News,
+  contact: Contact,
 };
 
 /** セクション 1 つを、その種類の表示で描く。editing = 編集画面で描く */

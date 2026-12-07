@@ -1,8 +1,9 @@
 // LP の表示。公開ページ・プレビュー・編集画面で同じ部品を使う(フックを使わないので、サーバーでもブラウザでも描ける)。
 // 幅の切り替えはコンテナクエリ(@3xl: など)で行う。編集画面の「スマホ表示」でも、画面幅ではなく枠の幅で切り替わる。
 import { type CSSProperties, Fragment, type ReactNode } from "react";
-import { headerLinks, headerView, LP_FONTS, LP_PALETTES, type LpData, type LpDoc, type LpLayoutId, type LpMotionId, type LpTheme, lpSectionAnchor, parallaxBackdrop } from "@/lp/core/doc";
+import { fixedCtaLinks, headerLinks, headerView, LP_FONTS, LP_PALETTES, type LpData, type LpDoc, type LpLayoutId, type LpMotionId, type LpTheme, lpSectionAnchor, parallaxBackdrop } from "@/lp/core/doc";
 import { parallaxVars } from "@/lp/core/parallax";
+import { LpFixedCta } from "./lp-fixed-cta";
 import { LpHeader } from "./lp-header";
 import { LpMotion } from "./lp-motion";
 import { LpSectionView } from "@/lp/sections/views";
@@ -111,6 +112,8 @@ export function LpView({ doc, data, text = plainText, className = "", motion = f
             </Fragment>
           ))}
         <LpFooter data={data} />
+        {/* 画面に固定する予約・連絡ボタン(スマホの下の帯・パソコンの右端のタブ)。保存済みのページは「出さない」なので、何も増えない */}
+        <LpFixedCta mode={doc.fixedCta.mode} links={fixedCtaLinks(doc.fixedCta, data)} />
       </LpRoot>
       {moving && <LpMotion />}
     </>

@@ -7,6 +7,7 @@ import type { LpSectionType } from "@/lp/core/doc";
 import type { FieldsProps } from "@/lp/editor/field-kit";
 import { AccessFields } from "./core/access/fields";
 import { ConceptFields } from "./core/concept/fields";
+import { ContactFields } from "./core/contact/fields";
 import { CtaFields } from "./core/cta/fields";
 import { FaqFields } from "./core/faq/fields";
 import { FlowFields } from "./core/flow/fields";
@@ -14,6 +15,8 @@ import { GalleryFields } from "./core/gallery/fields";
 import { HeroFields } from "./core/hero/fields";
 import { InfoFields } from "./core/info/fields";
 import { MapFields } from "./core/map/fields";
+import { NewsFields } from "./core/news/fields";
+import { PeopleFields } from "./core/people/fields";
 import { PriceFields } from "./core/price/fields";
 import { ReasonsFields } from "./core/reasons/fields";
 import { StatsFields } from "./core/stats/fields";
@@ -44,6 +47,9 @@ export const SECTION_FIELDS: { [T in LpSectionType]: ComponentType<FieldsProps<T
   info: InfoFields,
   stats: StatsFields,
   flow: FlowFields,
+  people: PeopleFields,
+  news: NewsFields,
+  contact: ContactFields,
 };
 
 /** セクションの「内容」の欄を、その種類の編集フォームで出す */

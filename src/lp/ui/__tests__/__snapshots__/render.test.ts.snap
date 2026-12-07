@@ -81,6 +81,33 @@ exports[`セクションの表示(種類 × デザイン案) > concept / side 1`
 }
 `;
 
+exports[`セクションの表示(種類 × デザイン案) > contact / buttons 1`] = `
+{
+  "editing": "5584 13ba2023d696ae8b",
+  "emptyEditing": "1436 8393dd724d4e8305",
+  "emptyPublic": "0 e3b0c44298fc1c14",
+  "public": "5268 fbb96d79d5324297",
+}
+`;
+
+exports[`セクションの表示(種類 × デザイン案) > contact / cards 1`] = `
+{
+  "editing": "6095 7b89230117b0abe4",
+  "emptyEditing": "1363 03e6dc9de2bac7c9",
+  "emptyPublic": "0 e3b0c44298fc1c14",
+  "public": "5779 6ebd3a73353ec281",
+}
+`;
+
+exports[`セクションの表示(種類 × デザイン案) > contact / split 1`] = `
+{
+  "editing": "6771 e1dbf63b6d7c5a83",
+  "emptyEditing": "1534 66e0737cd7d7bdee",
+  "emptyPublic": "0 e3b0c44298fc1c14",
+  "public": "6414 e85fa8a3bae02e95",
+}
+`;
+
 exports[`セクションの表示(種類 × デザイン案) > cta / band 1`] = `
 {
   "editing": "806 05df2cb7f13d9937",
@@ -294,6 +321,60 @@ exports[`セクションの表示(種類 × デザイン案) > menu / list 1`] =
   "emptyEditing": "624 33aa9ae036157510",
   "emptyPublic": "624 33aa9ae036157510",
   "public": "2425 7dc161bde2bcfbd7",
+}
+`;
+
+exports[`セクションの表示(種類 × デザイン案) > news / cards 1`] = `
+{
+  "editing": "3420 7cd5536f9724035a",
+  "emptyEditing": "1595 303dc75fb0186cbb",
+  "emptyPublic": "1595 303dc75fb0186cbb",
+  "public": "2183 39b020323092bc2d",
+}
+`;
+
+exports[`セクションの表示(種類 × デザイン案) > news / latest 1`] = `
+{
+  "editing": "4185 b0675172acd0e3e5",
+  "emptyEditing": "2145 a7a8c59f7784148a",
+  "emptyPublic": "2145 a7a8c59f7784148a",
+  "public": "2750 8517fd30098f020b",
+}
+`;
+
+exports[`セクションの表示(種類 × デザイン案) > news / list 1`] = `
+{
+  "editing": "3909 bb3793ccc72d5aed",
+  "emptyEditing": "1797 58b7539d99b4fcd2",
+  "emptyPublic": "1797 58b7539d99b4fcd2",
+  "public": "2474 c1cb765cd73a8f63",
+}
+`;
+
+exports[`セクションの表示(種類 × デザイン案) > people / cards 1`] = `
+{
+  "editing": "4510 bbadf1c5af368c44",
+  "emptyEditing": "4526 517ab3f2184a305b",
+  "emptyPublic": "3485 82b8c2f8374c04e2",
+  "public": "2707 47af0e91687f1fbd",
+}
+`;
+
+exports[`セクションの表示(種類 × デザイン案) > people / feature 1`] = `
+{
+  "editing": "4232 5832fd80daeb3eaf",
+  "emptyEditing": "4371 ba412ea1803e970c",
+  "emptyPublic": "3332 1f10b761cb09e26b",
+  "public": "2670 6554b84de34a5fc6",
+}
+`;
+
+exports[`セクションの表示(種類 × デザイン案) > people / list 1`] = `
+{
+  "editing": "3718 2da8addbb1fd8630",
+  "emptyEditing": "3817 4cd34f906439a959",
+  "emptyPublic": "2790 6357f9fe7bf27403",
+  "public": "2310 3db2b2b77a27f3a1",
 }
 `;
 

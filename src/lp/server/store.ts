@@ -4,6 +4,7 @@ import { unstable_cache } from "next/cache";
 import { db, lpAssets, lpPages, lpPageVersions } from "@/lp/host/db";
 import { lpHost } from "@/lp/host/server";
 import { AUTO_CHECKPOINT_KEEP, isVersionKind, type LpVersionKind } from "@/lp/core/history";
+import { withToday } from "@/lp/core/today";
 import { LP_ASSET_ID_RE, lpAssetUrl, type LpData, type LpDoc, type LpImageType, normalizeLpDoc, offRedirectTarget } from "@/lp/core/doc";
 import { getLpSettings } from "@/lp/server/settings";
 
@@ -169,4 +170,15 @@ async function loadPublicLp(slug: string | null): Promise<PublicLp> {
  * お客様が何度開いても DB を読みにいかないよう 60 秒キャッシュする。LP の公開・設定の変更ではすぐ消す(LP_CACHE_TAG)。
  * メニューや店舗情報の変更は、最長 60 秒で反映される。
  */
-export const getPublicLp = unstable_cache(loadPublicLp, ["lp-public"], { tags: [LP_CACHE_TAG], revalidate: 60 });
+const getPublicLpCached = unstable_cache(loadPublicLp, ["lp-public"], { tags: [LP_CACHE_TAG], revalidate: 60 });
+
+/**
+ * 公開ページに出す内容。キャッシュの中身に、いまの日本時間の「今日」を重ねて返す。
+ * unstable_cache は、期限が切れたあとの最初の 1 回は古い値を返す(裏で作り直す)ので、「今日」をキャッシュの中で決めると、
+ * 日付が変わったあとも前日の判定(お知らせの「古くなったら隠す」)で出てしまう。「今日」だけは、表示のたびにキャッシュの外で決める。
+ * 逆に、お知らせの出し入れ以外(店舗情報・メニューなど)は、これまでどおり最長 60 秒で反映される(期限切れの直後の 1 回は古い値)
+ */
+export async function getPublicLp(slug: string | null, now: Date = new Date()): Promise<PublicLp> {
+  const lp = await getPublicLpCached(slug);
+  return lp.kind === "ok" ? { ...lp, data: withToday(lp.data, now) } : lp;
+}
