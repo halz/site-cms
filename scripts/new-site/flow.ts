@@ -4,14 +4,13 @@ import { spawn } from "node:child_process";
 import { writeFileSync } from "node:fs";
 import { FetchTransport, run, VERCEL_CLI, VercelCliTransport, type ApiError, type ApiResult, type Transport } from "./api";
 import type { Io } from "./io";
-import { dnsRecordFor, domainRedirects, generatePassword, generateSecret, LOGIN_MARK, parseDomains, projectNameProblem, repoFromRemote, siteEnv, suggestProjectName, type Mode, type SiteSecrets } from "./plan";
+import { dnsRecordFor, domainRedirects, generatePassword, generateSecret, LOGIN_MARK, parseDomains, projectNameProblem, repoFromRemote, siteEnv, suggestProjectName, type SiteSecrets } from "./plan";
 import { tokyoLocation, Turso } from "./turso";
 import { Vercel, type VercelProject } from "./vercel";
 
 export type Options = {
   name?: string;
   project?: string;
-  mode?: Mode;
   branch?: string;
   repo?: string;
   tursoOrg?: string;
@@ -42,7 +41,6 @@ class Stop extends Error {}
 
 const TURSO_API = "https://api.turso.tech";
 const VERCEL_API = "https://api.vercel.com";
-const DEFAULT_REPO = "halz/Reta-Hairsalon";
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const describe = (e: ApiError) => `${e.message || e.code}${e.status ? `(${e.status})` : ""}`;
@@ -83,19 +81,19 @@ export async function run_(opts: Options, deps: Deps): Promise<number> {
       validate: projectNameProblem,
       flag: "--project",
     });
-    const mode = await io.choose<Mode>(
-      "アプリのモード",
-      [
-        { value: "cms", label: "CMS モード(ホームページの作成と公開だけ)" },
-        { value: "salon", label: "サロン版(予約・会計・顧客なども使う)" },
-      ],
-      { default: opts.mode ?? (io.interactive ? "cms" : undefined), flag: "--mode cms|salon" },
-    );
     const branch = await io.ask("デプロイするブランチ", { default: opts.branch ?? "main", flag: "--branch" });
     const remote = await runCmd("git", ["remote", "get-url", "origin"]);
-    const repo = opts.repo ?? (remote.code === 0 ? repoFromRemote(remote.stdout) : null) ?? DEFAULT_REPO;
+    // リポジトリに既定値は持たない。決められないまま進むと、別のコードをデプロイしてしまうため、外部の API を呼ぶ前に止める
+    const repo = opts.repo ?? (remote.code === 0 ? repoFromRemote(remote.stdout) : null);
+    if (!repo || !/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(repo)) {
+      throw new Stop(
+        opts.repo
+          ? `--repo ${opts.repo} はリポジトリの形(owner/repo)ではありません`
+          : "GitHub のリポジトリを決められません(git の origin が無いか、読み取れません)。--repo owner/repo で指定してください",
+      );
+    }
     const [repoOrg, repoName] = repo.split("/");
-    io.log(`  お店: ${name} / プロジェクト: ${projectName} / モード: ${mode === "cms" ? "CMS" : "サロン版"} / ブランチ: ${branch} / GitHub: ${repo}`);
+    io.log(`  お店: ${name} / プロジェクト: ${projectName} / ブランチ: ${branch} / GitHub: ${repo}`);
     if (!(await io.confirm("この内容で始めますか?", { default: true }))) throw new Stop("中止しました");
 
     // ---- 1. Vercel にログイン・チーム・名前の確認(DB を作る前に、名前が使えるかを確かめる) ----
@@ -178,14 +176,14 @@ export async function run_(opts: Options, deps: Deps): Promise<number> {
 
     if (opts.dryRun) {
       io.step("確認だけ(--dry-run)");
-      io.log(`  Vercel のプロジェクト ${projectName} を作り、環境変数 ${siteEnv({ mode, dbUrl, dbToken, secrets }).map((e) => e.key).join("・")} を入れます`);
+      io.log(`  Vercel のプロジェクト ${projectName} を作り、環境変数 ${siteEnv({ dbUrl, dbToken, secrets }).map((e) => e.key).join("・")} を入れます`);
       if (createdDb) io.log("  (--dry-run でも DB は作りました。要らなければ Turso の画面で消してください)");
       return 0;
     }
 
     // ---- 4. Vercel のプロジェクト ----
     io.step("5/7 Vercel のプロジェクト");
-    const createdProject = await vercel.createProject({ name: projectName, repo, env: siteEnv({ mode, dbUrl, dbToken, secrets }) });
+    const createdProject = await vercel.createProject({ name: projectName, repo, env: siteEnv({ dbUrl, dbToken, secrets }) });
     if (!createdProject.ok) {
       if (/repo|git|github|install/i.test(`${createdProject.error.code} ${createdProject.error.message}`))
         io.log(`  Vercel の GitHub アプリが ${repo} にアクセスできないようです。https://github.com/apps/vercel/installations/select_target でリポジトリへのアクセスを許可してから、もう一度実行してください`);
@@ -247,7 +245,7 @@ export async function run_(opts: Options, deps: Deps): Promise<number> {
     const siteUrl = `https://${vercelHost}`;
 
     // ---- 7. 確かめる ----
-    const check = await verifySite(`${siteUrl}/admin/login`, mode);
+    const check = await verifySite(`${siteUrl}/admin/login`);
     io.log(`  ${check}`);
 
     // ---- まとめ ----
@@ -378,14 +376,13 @@ export async function run_(opts: Options, deps: Deps): Promise<number> {
     io.log(`    今回のデプロイは ${b} で行います。今後 ${b} への変更で自動で作り直すには、Vercel → ${p.name} → Settings → Environments → Production の Branch Tracking を ${b} にしてください`);
   }
 
-  async function verifySite(url: string, m: Mode): Promise<string> {
+  async function verifySite(url: string): Promise<string> {
     const fetchSite = deps.fetchSite ?? defaultFetchSite;
     for (let i = 0; i < 3; i++) {
       try {
         const r = await fetchSite(url);
         if (r.status === 401 || r.status === 403) return `確認: ${url} は Vercel のログイン保護で開けませんでした(ブラウザで開いて確かめてください)`;
-        if (r.status < 400 && r.text.includes(LOGIN_MARK[m])) return `確認: ログイン画面に「${LOGIN_MARK[m]}」と出ました(${m === "cms" ? "CMS モード" : "サロン版"})`;
-        if (r.status < 400 && r.text.includes(LOGIN_MARK[m === "cms" ? "salon" : "cms"])) return `! 確認: ログイン画面のモードが違います。環境変数 APP_MODE を確かめてください`;
+        if (r.status < 400 && r.text.includes(LOGIN_MARK)) return `確認: ログイン画面に「${LOGIN_MARK}」と出ました`;
       } catch {
         // 公開直後は DNS・証明書の準備中のことがある。少し待ってやり直す
       }

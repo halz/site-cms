@@ -1,0 +1,43 @@
+# PR と main への push のたびに、型・lint・テスト・ビルドを確かめる。
+# main は全店の本番(push のたびに全店の Vercel が再デプロイされる)なので、通らない変更を入れないための関門。
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+# 同じ PR・ブランチで新しい実行が始まったら、古い実行は止める(main への push は止めない)
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      # ビルドで DB には触れない(マイグレーションは Vercel 側の vercel-build だけ)。
+      # ここは本物の秘密ではないダミー値。実際の値は Vercel の環境変数にあり、CI には置かない
+      ADMIN_PASSWORD: ci-dummy-staff-password
+      GOD_PASSWORD: ci-dummy-owner-password
+      SESSION_SECRET: ci-dummy-session-secret-0123456789abcdef
+      CRON_SECRET: ci-dummy-cron-secret
+      NEXT_TELEMETRY_DISABLED: "1"
+    steps:
+      # アクションは、CI で実際に動いたことを確かめたコミットの SHA で固定する(タグは付け替えられるため)。更新するときは SHA とコメントの版を一緒に変える
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false # 後続の npm の処理に Git の認証情報を残さない
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22 # package.json の @types/node(22)に合わせる。Next.js 16 は Node 20.9 以上
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm test
+      - run: npm run build
