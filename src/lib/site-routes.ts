@@ -58,5 +58,10 @@ export function siteRoute(pathname: string): SiteRoute {
   return { kind: "lp", to: slug && !LP_RESERVED_SLUGS.includes(slug) ? `${LP_BASE_PATH}/${slug}` : LP_NOT_FOUND_PATH };
 }
 
-/** 管理画面のトップ(ログインしたときと /admin から移る先) */
-export const ADMIN_HOME = `${ADMIN_BASE}/lp`;
+/**
+ * 管理画面のトップ(/admin。ログイン直後も、権限が足りずに戻されたときも、ここを通る)から移る先。
+ * 行き先は、その人が開ける画面で決める。LP を開ける人(編集か公開の権限がある人)は LP 作成、開けない人は設定。
+ * /admin/lp は開けない人を /admin へ戻すので、開けない人を /admin/lp へ移すと、リダイレクトが止まらなくなる。
+ * 設定(/admin/settings)は、ログインしていれば誰でも開けて、/admin へは戻さない。
+ */
+export const adminHomeFor = (canViewLp: boolean) => (canViewLp ? `${ADMIN_BASE}/lp` : `${ADMIN_BASE}/settings`);
