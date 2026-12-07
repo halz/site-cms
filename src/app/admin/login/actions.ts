@@ -2,7 +2,6 @@
 
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import { CMS_HOME, cmsAllows, isCmsMode } from "@/lib/app-mode";
 import { audit } from "@/lib/data/audit";
 import { LOCK_MS, lockRemaining, MAX_FAILURES, recordFailure, recordSuccess } from "@/lib/domain/login-guard";
 import { getLoginGuard, saveLoginGuard } from "@/lib/settings";
@@ -46,9 +45,6 @@ export async function login(_: string | null, formData: FormData): Promise<strin
     maxAge: SESSION_TTL_SEC,
   });
   const next = String(formData.get("next") ?? "/admin");
-  // CMS モード(サイトの管理画面): 開けない画面(トップのダッシュボードなど)へは戻さず、LP 作成へ。
-  // ログイン後の移動はサーバーの中で済み、入口(proxy)の振り分けを通らないため、ここで決める
-  if (isCmsMode() && !cmsAllows(next.split(/[?#]/)[0])) redirect(CMS_HOME);
   // オープンリダイレクト防止: サイト内パスのみ
   redirect(next.startsWith("/admin") && !next.startsWith("//") ? next : "/admin");
 }

@@ -4,9 +4,12 @@ import { getPurchaseLines, listItems, listSuppliers } from "@/lib/data/inventory
 import { ITEM_TEMPLATE_HEADER, SUPPLIER_TEMPLATE_HEADER, toCsv } from "@/lib/domain/csv-import";
 import { ITEM_KIND_LABELS, qty, stockValue } from "@/lib/domain/inventory";
 import { isValidDate, jstDate } from "@/lib/domain/time";
+import { apiGuard } from "@/lib/api-guard";
 
 // 認証は proxy で実施済み
 export async function GET(request: Request) {
+  const off = await apiGuard("export"); // 設定 → API でオフなら 404
+  if (off) return off;
   await connection();
   const sp = new URL(request.url).searchParams;
   const type = sp.get("type") ?? "items";

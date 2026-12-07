@@ -5,17 +5,14 @@ import { CopyButton } from "@/components/copy-button";
 import { PageHeader } from "@/components/page-header";
 import { Tag } from "@/components/ui";
 import { isGodMode } from "@/lib/auth";
-import { isCmsMode } from "@/lib/app-mode";
-import { listStaff } from "@/lib/data/staff";
-import { bookingLink, instagramProfileUrl } from "@/lib/domain/social";
-import { currentAdminOrigin, getLpSettings } from "@/lp/public";
+import { instagramProfileUrl } from "@/lib/domain/social";
 import { socialAccess } from "@/lib/social/access";
 import { instagramApp, socialApps } from "@/lib/social/config";
 import { getConnection, getSocialSettings, listInstagramPosts } from "@/lib/social/store";
 import { socialRedirectUri } from "@/lib/social/urls";
 import { disconnect, syncNow } from "../social/actions";
 import { appFields, ConnectBanners, dt, IntegrationCard, Row } from "../social/parts";
-import { ActionButton, AppSettingsForm, InstagramAccountPicker, InstagramHandleForm, StaffInstagramForm } from "../social/social-forms";
+import { ActionButton, AppSettingsForm, InstagramAccountPicker, InstagramHandleForm } from "../social/social-forms";
 import type { InstagramAccount } from "@/lib/social/instagram";
 
 export const metadata: Metadata = { title: "Instagram 連携" };
@@ -29,23 +26,17 @@ export default async function InstagramSettingsPage({ searchParams }: PageProps<
   await connection();
   const access = await socialAccess();
   if (!access.view) redirect("/admin/settings");
-  // CMS モード(サイトの管理画面): スタッフと Web 予約が無いので、スタッフの Instagram・予約リンクの欄を出さない
-  const cms = isCmsMode();
-  const [sp, s, ig, staff, posts, apps, god, lp, origin, redirectUri] = await Promise.all([
+  const [sp, s, ig, posts, apps, god, redirectUri] = await Promise.all([
     searchParams,
     getSocialSettings(),
     getConnection("instagram"),
-    cms ? [] : listStaff(),
     listInstagramPosts(100),
     socialApps(),
     isGodMode(),
-    getLpSettings(),
-    currentAdminOrigin(),
     socialRedirectUri("instagram"),
   ]);
   const ro = !access.manage;
   const app = await instagramApp(apps);
-  const bookingOrigin = lp.adminOrigin ?? origin;
   const handle = ig?.accountName ?? s.instagramHandle;
   const accounts = ((ig?.meta?.accounts ?? []) as InstagramAccount[]).filter((a) => a.id && a.username);
 
@@ -60,7 +51,7 @@ export default async function InstagramSettingsPage({ searchParams }: PageProps<
       <IntegrationCard
         title="お店の Instagram（リンク）"
         approval="none"
-        can={["LP のボタンの行き先に「Instagram」を選べる", "LP の「Instagram」セクションに「フォロー」のボタンを出す", "Instagram のプロフィールに貼る、経路つきの予約リンク"]}
+        can={["LP のボタンの行き先に「Instagram」を選べる", "LP の「Instagram」セクションに「フォロー」のボタンを出す"]}
         data={["Instagram とのやりとりはありません（プロフィールへのリンクを出すだけ）"]}
         prep={["アカウント名を入れるだけ"]}
         status={handle ? <Tag tone="green">@{handle}</Tag> : <Tag>未設定</Tag>}
@@ -77,30 +68,8 @@ export default async function InstagramSettingsPage({ searchParams }: PageProps<
             </a>
           </p>
         )}
-        {!cms && bookingOrigin && (
-          <div className="space-y-1 border-t border-border pt-3">
-            <p className="text-[13px] font-medium">プロフィールに貼る予約リンク</p>
-            <p className="text-[12px] text-soft">ここから予約されると「Instagram から来た予約」として数えます（口コミ・集客）。</p>
-            <div className="flex items-center gap-2">
-              <code className="min-w-0 flex-1 truncate rounded bg-hover px-2 py-1.5 text-[12px]">{bookingLink(bookingOrigin, "instagram")}</code>
-              <CopyButton text={bookingLink(bookingOrigin, "instagram")} label="コピー" />
-            </div>
-          </div>
-        )}
       </IntegrationCard>
 
-      {/* スタッフはサロンの管理画面だけ(CMS モードでは出さない) */}
-      {!cms && (
-        <IntegrationCard
-          title="スタッフの Instagram"
-          approval="none"
-          can={["LP の「スタッフ紹介」に、それぞれの Instagram へのリンクを出す"]}
-          data={["Instagram とのやりとりはありません（リンクを出すだけ）"]}
-          prep={["アカウント名を入れるだけ"]}
-        >
-          <StaffInstagramForm staff={staff.filter((st) => st.active).map((st) => ({ id: st.id, name: st.name, handle: s.staffInstagram[String(st.id)] ?? "" }))} disabled={ro} />
-        </IntegrationCard>
-      )}
 
       <h2 className="section-title">提供側の準備が必要なもの</h2>
 

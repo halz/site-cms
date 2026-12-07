@@ -1,9 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { toSalesCsv } from "../csv";
-import { findRevisitCandidates, isBirthdayMonth, type VisitInfo } from "../followup";
 import { summarizeDay, summarizeMonth, yen } from "../report";
 import { findConflicts, freeRanges, layoutLanes } from "../schedule";
-import { renderTemplate } from "../template";
 import { addDays, diffDays, formatDateJa, hmToMin, isValidDate, jstDate, jstMinutes, minToHm, monthRange } from "../time";
 
 describe("time", () => {
@@ -57,12 +55,6 @@ describe("schedule", () => {
   });
 });
 
-describe("template", () => {
-  it("差し込みと未定義の空文字化", () => {
-    expect(renderTemplate("{name}様 {time}〜 {x}", { name: "佐藤", time: "10:00" })).toBe("佐藤様 10:00〜 ");
-  });
-});
-
 describe("report", () => {
   it("日報を集計する", () => {
     const s = summarizeDay(
@@ -103,39 +95,6 @@ describe("report", () => {
       { date: "2026-10-02", total: 10000, salesCount: 1 },
     ]);
     expect(m).toEqual({ total: 30000, salesCount: 4, openDays: 2, averagePerCustomer: 7500, averagePerDay: 15000 });
-  });
-});
-
-describe("followup", () => {
-  const base: VisitInfo = {
-    customerId: 1,
-    lastVisitDate: "2026-08-01",
-    lastMenuNames: ["カット"],
-    cycleDays: 45,
-    hasFutureReservation: false,
-    allowContact: true,
-  };
-  it("サイクル経過・次回予約なし・連絡可の顧客だけ抽出", () => {
-    const today = "2026-09-20"; // 50日経過
-    const res = findRevisitCandidates(
-      [
-        base,
-        { ...base, customerId: 2, hasFutureReservation: true },
-        { ...base, customerId: 3, allowContact: false },
-        { ...base, customerId: 4, lastVisitDate: "2026-09-01" }, // 19日
-        { ...base, customerId: 5, cycleDays: null }, // 既定60日 → まだ
-        { ...base, customerId: 6, lastVisitDate: "2025-01-01" }, // 古すぎ
-      ],
-      today,
-      60,
-    );
-    expect(res.map((r) => r.customerId)).toEqual([1]);
-    expect(res[0].daysSince).toBe(50);
-  });
-  it("誕生月判定", () => {
-    expect(isBirthdayMonth("1990-09-14", "2026-09-01")).toBe(true);
-    expect(isBirthdayMonth("1990-10-14", "2026-09-01")).toBe(false);
-    expect(isBirthdayMonth(null, "2026-09-01")).toBe(false);
   });
 });
 

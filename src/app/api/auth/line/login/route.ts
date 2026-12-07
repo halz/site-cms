@@ -3,9 +3,12 @@ import { NextResponse, type NextRequest } from "next/server";
 import { authorizeUrl, LINE_STATE_COOKIE } from "@/lib/line-login";
 import { safeBookPath } from "@/lib/member";
 import { getBookingSettings } from "@/lib/settings";
+import { apiGuard } from "@/lib/api-guard";
 
 /** LINE ログインを始める: state / nonce を Cookie に入れて LINE の認可画面へ */
 export async function GET(request: NextRequest) {
+  const off = await apiGuard("line"); // 設定 → API でオフなら 404
+  if (off) return off;
   const next = safeBookPath(request.nextUrl.searchParams.get("next"));
   const s = await getBookingSettings();
   if (!s.lineChannelId || !s.lineChannelSecret) {

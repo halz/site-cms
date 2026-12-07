@@ -57,3 +57,6 @@ export function siteRoute(pathname: string): SiteRoute {
   const slug = slugInPath(pathname);
   return { kind: "lp", to: slug && !LP_RESERVED_SLUGS.includes(slug) ? `${LP_BASE_PATH}/${slug}` : LP_NOT_FOUND_PATH };
 }
+
+/** 管理画面のトップ(ログインしたときと /admin から移る先) */
+export const ADMIN_HOME = `${ADMIN_BASE}/lp`;
