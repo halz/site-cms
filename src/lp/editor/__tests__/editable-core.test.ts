@@ -1,23 +1,29 @@
 // 文字の直接入力(上限で止める)のイベントを通したテスト。
 // 本物の欄(contentEditable)のかわりに、ブラウザと同じ順序でイベントを出す偽の欄を使う
 // (beforeinput → 文字の書き換え → input。日本語入力は compositionstart → 変換中の input → compositionend)。
-// 守ること: 上限でも、入力した位置の前後に元からあった文字は消えない。入る分だけ入り、カーソルは入力した位置に残る
+// 守ること: 上限でも、入力した位置の前後に元からあった文字は消えない。入る分だけ入り、カーソルは入力した位置に残る。
+// 偽の欄は、ブラウザと同じく「改行で終わるとき、末尾に補助の改行をもう 1 つ足す」(Enter を末尾で押すと "abc" → "abc\n\n")。
+// 文字数・カーソル位置・onChange・保存は、補助を除いた「打った文字」で行う
 import { describe, expect, it } from "vitest";
-import { type BeforeInput, createEditable, recover, roomOf } from "../editable-core";
+import { type BeforeInput, createEditable, fromDom, recover, roomOf, toDom } from "../editable-core";
 
 type State = { text: string; start: number; end: number };
 
-/** ブラウザの欄の動きを真似た偽の欄(元に戻す・やり直すの履歴つき) */
-function field(text: string, start: number, end = start, max: number | null = 12) {
-  const st: State = { text, start, end };
+/**
+ * ブラウザの欄の動きを真似た偽の欄(元に戻す・やり直すの履歴つき)。
+ * st は欄の中身(DOM)そのもの: 補助の改行を含む。value() が「打った文字」。
+ * saved = true なら、保存してある値を開いた状態(補助の改行つきで書かれる)から始める
+ */
+function field(text: string, start: number, end = start, max: number | null = 12, saved = false) {
+  const st: State = { text: saved ? toDom(text) : text, start, end };
   const undoStack: State[] = [];
   const redoStack: State[] = [];
   const changes: string[] = []; // onChange に渡る値
   const core = createEditable(
     {
-      read: () => st.text,
+      read: () => fromDom(st.text),
       selection: () => ({ start: st.start, end: st.end }),
-      write: (t, c) => Object.assign(st, { text: t, start: c, end: c }),
+      write: (t, c) => Object.assign(st, { text: toDom(t), start: c, end: c }),
       insert: (t) => typeText("insertText", t),
     },
     () => max,
@@ -25,8 +31,14 @@ function field(text: string, start: number, end = start, max: number | null = 12
   const apply = (t: string) => {
     undoStack.push({ ...st });
     redoStack.length = 0;
-    st.text = st.text.slice(0, st.start) + t + st.text.slice(st.end);
+    const before = st.text.slice(0, st.start);
+    let after = st.text.slice(st.end);
+    // 空の最後の行に文字を打つと、補助の改行はいらなくなる(Chrome: "abc\n|\n" に X → "abc\nX")
+    if (after === "\n" && before.endsWith("\n") && !t.endsWith("\n")) after = "";
+    st.text = before + t + after;
     st.start = st.end = st.start + t.length;
+    // 文字が改行で終わる形になったら、補助の改行を足す(カーソルは足した改行の前)
+    if (st.text.endsWith("\n") && !st.text.endsWith("\n\n")) st.text += "\n";
   };
   /** ブラウザの入力 1 回(beforeinput → 反映 → input) */
   function typeText(inputType: string, data: string | null) {
@@ -38,9 +50,29 @@ function field(text: string, start: number, end = start, max: number | null = 12
     const v = core.input({ isComposing: false });
     if (v !== null) changes.push(v);
   }
+  /** 1 字消す(Backspace) */
+  function backspace() {
+    const ev: BeforeInput = { inputType: "deleteContentBackward", data: null, isComposing: false, preventDefault: () => {} };
+    core.beforeInput(ev);
+    undoStack.push({ ...st });
+    redoStack.length = 0;
+    if (st.start === st.end) st.start = Math.max(0, st.start - 1);
+    st.text = st.text.slice(0, st.start) + st.text.slice(st.end);
+    st.end = st.start;
+    const v = core.input({ isComposing: false });
+    if (v !== null) changes.push(v);
+  }
   return {
     st,
     changes,
+    /** 打った文字(補助の改行を除く) */
+    value: () => fromDom(st.text),
+    backspace,
+    /** 何も変えない input(開いただけ・フォーカスなど) */
+    idle() {
+      const v = core.input({ isComposing: false });
+      if (v !== null) changes.push(v);
+    },
     undoDepth: () => undoStack.length,
     key: (c: string) => typeText("insertText", c),
     enter: () => typeText("insertParagraph", null),
@@ -219,6 +251,134 @@ describe("想定外の入力(ドロップなど、事前に止められないも
     const f = field("1234567890あ", 4); // 11 字
     f.raw("ABCDE");
     expect(f.st).toEqual({ text: "1234A567890あ", start: 5, end: 5 });
+  });
+});
+
+describe("末尾の Enter(ブラウザが補助の改行を足す)", () => {
+  it("上限 12・10 字の欄: 末尾で Enter → 1 字打てる(レビューの再現)", () => {
+    const f = field("abcdefghij", 10);
+    f.enter();
+    expect(f.st.text).toBe("abcdefghij\n\n"); // 欄の中身は補助の改行つき
+    expect(f.value()).toBe("abcdefghij\n"); // 打った文字は 11 字
+    expect(f.st).toMatchObject({ start: 11, end: 11 }); // カーソルは補助の前(次の行)
+    f.key("X");
+    expect(f.value()).toBe("abcdefghij\nX"); // 12 字
+    expect(f.value().length).toBe(12);
+    expect(f.st).toMatchObject({ start: 12, end: 12 });
+    expect(f.changes).toEqual(["abcdefghij\n", "abcdefghij\nX"]);
+    f.key("Y"); // 上限
+    expect(f.value()).toBe("abcdefghij\nX");
+  });
+  it("説明 100 字上限・98 字の欄: Enter で 99 字、あと 1 字打てる(QA の再現)", () => {
+    const f = field("あ".repeat(98), 98, 98, 100);
+    f.enter();
+    expect(f.value().length).toBe(99);
+    f.key("い");
+    expect(f.value()).toBe("あ".repeat(98) + "\nい");
+    expect(f.value().length).toBe(100);
+    f.key("う");
+    expect(f.value().length).toBe(100);
+  });
+  it("Enter を続けて押す: 打った分の空行は残る(消さない)。上限までは入る", () => {
+    const f = field("abcdefghij", 10);
+    f.enter();
+    f.enter();
+    expect(f.value()).toBe("abcdefghij\n\n"); // 12 字
+    expect(f.changes.at(-1)).toBe("abcdefghij\n\n");
+    f.enter(); // 入らない
+    f.key("X");
+    expect(f.value()).toBe("abcdefghij\n\n");
+    // 上限が大きければ、連続した Enter はそのまま数えて残る
+    const g = field("ab", 2, 2, 50);
+    g.enter();
+    g.enter();
+    g.enter();
+    expect(g.value()).toBe("ab\n\n\n");
+    expect(g.changes).toEqual(["ab\n", "ab\n\n", "ab\n\n\n"]);
+    g.key("c");
+    expect(g.value()).toBe("ab\n\n\nc");
+  });
+  it("途中の空行は残る", () => {
+    const f = field("a\n\nb", 5, 5, 50);
+    f.key("c");
+    expect(f.value()).toBe("a\n\nbc");
+    expect(f.changes.at(-1)).toBe("a\n\nbc");
+  });
+  it("Enter のあと Backspace: 打った改行 1 つだけが消え、元の文字に戻る", () => {
+    const f = field("abcdefghij", 10);
+    f.enter();
+    f.backspace();
+    expect(f.value()).toBe("abcdefghij");
+    expect(f.changes).toEqual(["abcdefghij\n", "abcdefghij"]);
+    expect(f.st.start).toBe(10);
+    f.enter(); // もう一度入れられる(数え違いが残らない)
+    f.key("X");
+    expect(f.value()).toBe("abcdefghij\nX");
+  });
+  it("Enter → 元に戻す: 1 回で Enter 前に戻り、補助の改行は残らない", () => {
+    const f = field("abcdefghij", 10);
+    f.enter();
+    f.undo();
+    expect(f.value()).toBe("abcdefghij");
+    expect(f.changes.at(-1)).toBe("abcdefghij");
+  });
+});
+
+describe("改行で終わる保存済みの値を開いて編集する", () => {
+  it("開いただけ・何も変えない入力では、値は変わらない(末尾の改行を足さない・消さない)", () => {
+    for (const saved of ["既存の値\n", "末尾が改行\n\n", "a\n\n\n", "\n"]) {
+      const f = field(saved, 1, 1, 100, true);
+      f.idle();
+      expect(f.value()).toBe(saved);
+      expect(f.changes).toEqual([saved]);
+    }
+  });
+  it("別の場所を 1 字直しても、末尾の改行はそのまま", () => {
+    for (const saved of ["既存の値\n", "末尾が改行\n\n"]) {
+      const f = field(saved, 1, 1, 100, true);
+      f.key("X");
+      expect(f.value()).toBe(saved[0] + "X" + saved.slice(1));
+      expect(f.changes.at(-1)).toBe(saved[0] + "X" + saved.slice(1));
+      f.backspace();
+      expect(f.changes.at(-1)).toBe(saved);
+    }
+  });
+  it("上限いっぱいの値(末尾が改行)でも、前後の文字は消えず、末尾に入力もできない", () => {
+    const saved = "12345678901\n"; // 12 字
+    const f = field(saved, 12, 12, 12, true);
+    f.key("X");
+    f.enter();
+    expect(f.value()).toBe(saved);
+    expect(f.st.start).toBe(12);
+    const g = field(saved, 3, 3, 12, true);
+    g.key("X");
+    expect(g.value()).toBe(saved);
+    expect(g.st.start).toBe(3);
+  });
+  it("補助の改行の後ろにカーソルがあっても、末尾として扱う(数えない)", () => {
+    const f = field("12345678901\n", 13, 13, 12, true); // 打った文字は 12 字。カーソルは補助の後ろ
+    f.key("X");
+    expect(f.value()).toBe("12345678901\n");
+  });
+  it("空きが 1 字ある、改行で終わる値: 末尾に 1 字入る", () => {
+    const f = field("abcdefghij\n", 11, 11, 12, true); // 11 字
+    f.key("X");
+    expect(f.value()).toBe("abcdefghij\nX");
+    expect(f.st).toMatchObject({ start: 12, end: 12 });
+  });
+});
+
+describe("fromDom / toDom(欄の中身と打った文字の対応)", () => {
+  it("書いて読むと、元の値に戻る(末尾の改行の数も変わらない)", () => {
+    for (const v of ["", "a", "a\n", "a\n\n", "\n", "\n\n", "a\nb", "a\n\nb\n\n"]) {
+      expect(fromDom(toDom(v))).toBe(v);
+    }
+  });
+  it("補助だけの改行は、打った文字に含めない", () => {
+    expect(fromDom("abc\n")).toBe("abc"); // 消したあとにブラウザが残す改行
+    expect(fromDom("\n")).toBe("");
+    expect(fromDom("abc\n\n")).toBe("abc\n");
+    expect(fromDom("abc")).toBe("abc");
   });
 });
 

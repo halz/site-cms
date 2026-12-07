@@ -7,15 +7,23 @@ export type Snap = { text: string; start: number; end: number };
 
 /** 欄とのやりとり。本物では contentEditable の要素、テストでは偽物 */
 export type Adapter = {
-  /** いまの文字(改行は \n) */
+  /** いまの「打った文字」(改行は \n)。ブラウザが末尾に足す補助の改行は含めない */
   read(): string;
   /** いまの選択範囲。欄の中に無ければ null */
   selection(): { start: number; end: number } | null;
-  /** 文字をまるごと書き換えて、カーソルを caret の位置に置く */
+  /** 打った文字をまるごと書き換えて、カーソルを caret の位置に置く(補助の改行は、書く側が足す) */
   write(text: string, caret: number): void;
   /** いまの選択範囲を text に置き換える(ブラウザの入力と同じ扱い。元に戻すに残る) */
   insert(text: string): void;
 };
+
+// 欄の中身(DOM)と「打った文字」の対応。
+// ブラウザは、文字が改行で終わるとき、カーソルを次の行に置くために補助の改行をもう 1 つ末尾に入れる(Enter を押した直後・消したあとなど)。
+// これは打った文字ではないので、数えない・保存しない。欄の外とのやりとり(文字数・カーソル位置・onChange・保存)は、すべて「打った文字」で行う。
+/** 欄の中身(DOM の文字。改行は \n)から、打った文字を取り出す: 末尾の改行を 1 つだけ補助とみなす */
+export const fromDom = (dom: string): string => (dom.endsWith("\n") ? dom.slice(0, -1) : dom);
+/** 打った文字を、欄に書く形にする: 改行で終わるときだけ、補助の改行を 1 つ足す(ブラウザが入れる形と同じ。保存してある値の末尾の改行は、そのまま残る) */
+export const toDom = (text: string): string => (text.endsWith("\n") ? text + "\n" : text);
 
 /** あと何文字入れられるか(選択している文字は置き換わるので数えない)。上限なしは Infinity */
 export function roomOf(snap: Snap, max: number | null): number {
@@ -47,8 +55,15 @@ export type BeforeInput = { inputType: string; data: string | null; isComposing:
 export function createEditable(adapter: Adapter, getMax: () => number | null) {
   let snap: Snap | null = null;
   let composing = false;
-  const capture = () => {
+  /** 選択範囲(打った文字の範囲に収める。補助の改行の後ろにカーソルがあっても、末尾として扱う) */
+  const selection = () => {
     const s = adapter.selection();
+    if (!s) return null;
+    const n = adapter.read().length;
+    return { start: Math.min(s.start, n), end: Math.min(s.end, n) };
+  };
+  const capture = () => {
+    const s = selection();
     snap = s ? { text: adapter.read(), start: s.start, end: s.end } : null;
   };
   /** 入力のあとの後始末: 上限を超えていたら入れ直す。入れ直したか、そのままかを問わず、いまの文字を返す */
@@ -60,7 +75,7 @@ export function createEditable(adapter: Adapter, getMax: () => number | null) {
   };
   /** 入る分だけ入れる(入らなければ何もしない) */
   const insertWithin = (text: string) => {
-    const s = adapter.selection();
+    const s = selection();
     if (!s) return;
     const fit = clampText(text, roomOf({ text: adapter.read(), ...s }, getMax()));
     if (fit) adapter.insert(fit);

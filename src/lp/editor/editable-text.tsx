@@ -2,7 +2,7 @@
 
 import { useEffect, useLayoutEffect, useRef } from "react";
 import { clampText } from "@/lp/core/edit";
-import { type Adapter, createEditable } from "./editable-core";
+import { type Adapter, createEditable, fromDom, toDom } from "./editable-core";
 
 // LP の文章を、表示されている場所でそのまま書き換える欄(contentEditable)。
 // 中身は React に描かせず、値が外から変わったとき(元に戻す・サイドバーでの入力)だけ書き換える。
@@ -16,6 +16,12 @@ const norm = (s: string) => s.replace(/\u00a0/g, " ").replace(/\r/g, "");
 const lengthOf = (n: Node): number => (n.nodeType === 3 ? (n as Text).data.length : n.nodeName === "BR" ? 1 : [...n.childNodes].reduce((a, c) => a + lengthOf(c), 0));
 /** 欄の中の文字(<br> は \n)。innerText と違い、ブラウザが足す末尾の改行などに左右されない */
 const textOf = (n: Node): string => (n.nodeType === 3 ? (n as Text).data : n.nodeName === "BR" ? "\n" : [...n.childNodes].map(textOf).join(""));
+/** 欄の中の「打った文字」(末尾にブラウザが足す補助の改行は含めない。欄の中身と値の対応は editable-core の fromDom / toDom) */
+const typedOf = (el: HTMLElement) => fromDom(norm(textOf(el)));
+/** 欄に「打った文字」を書く(改行で終わる値は、補助の改行を足して書く。値は変わらない) */
+const setValue = (el: HTMLElement, v: string) => {
+  el.innerText = toDom(v);
+};
 /** 欄の先頭から、(node, offset) の位置までの文字数 */
 function offsetIn(root: Node, node: Node, offset: number): number {
   let n = 0;
@@ -55,7 +61,7 @@ function locate(root: HTMLElement, n: number): { node: Node; offset: number } {
 /** 本物の欄(DOM)を、editable-core の欄として扱うつなぎ */
 function domAdapter(el: HTMLElement): Adapter {
   return {
-    read: () => norm(textOf(el)),
+    read: () => typedOf(el),
     selection: () => {
       const sel = window.getSelection();
       if (!sel || !sel.rangeCount || !sel.anchorNode || !sel.focusNode || !el.contains(sel.anchorNode) || !el.contains(sel.focusNode)) return null;
@@ -64,7 +70,7 @@ function domAdapter(el: HTMLElement): Adapter {
       return { start: Math.min(a, f), end: Math.max(a, f) };
     },
     write: (text, caret) => {
-      el.innerText = text;
+      setValue(el, text);
       const { node, offset } = locate(el, caret);
       const r = document.createRange();
       r.setStart(node, offset);
@@ -102,7 +108,7 @@ export function EditableText({
   const ref = useRef<HTMLElement>(null);
   useLayoutEffect(() => {
     const el = ref.current;
-    if (el && norm(el.innerText) !== value) el.innerText = value;
+    if (el && typedOf(el) !== value) setValue(el, value);
   }, [value]);
 
   // 入力の直前の状態・変換中かどうかは、この欄ごとに持つ(描き直しても消えない)
@@ -125,10 +131,10 @@ export function EditableText({
 
   /** いまの欄の中身を、保存する値にする(上限・改行の扱いをそろえる) */
   const emit = (el: HTMLElement) => {
-    let v = norm(el.innerText);
+    let v = typedOf(el); // 打った文字(ブラウザが末尾に足す補助の改行は含めない。打った改行は、末尾でも残す)
     if (!multiline) v = v.replace(/\n+/g, " ");
     // すべて消したとき、ブラウザが残す <br> も消す(空の案内を出すため)
-    if (v === "" || v === "\n") {
+    if (v === "") {
       el.innerHTML = "";
       v = "";
     }
