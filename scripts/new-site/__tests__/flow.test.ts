@@ -120,7 +120,7 @@ async function go(opts: Options, fetchSite?: (url: string) => Promise<{ status: 
   return { code, out, sites };
 }
 
-const base0: Options = { name: "テスト店", project: "new-shop", mode: "cms", branch: "feature/next-idea", noDomain: true };
+const base0: Options = { name: "テスト店", project: "new-shop", branch: "feature/next-idea", noDomain: true };
 const find = (method: string, path: string) => reqs.find((r) => r.method === method && r.path.startsWith(path));
 
 describe("新しいお店の立ち上げ(API のまね)", () => {
@@ -139,8 +139,8 @@ describe("新しいお店の立ち上げ(API のまね)", () => {
     expect(project.framework).toBe("nextjs");
     expect(project.gitRepository).toEqual({ type: "github", repo: "halz/Reta-Hairsalon" });
     const env = Object.fromEntries(project.environmentVariables.map((e) => [e.key, e]));
-    expect(Object.keys(env)).toEqual(["APP_MODE", "TURSO_DATABASE_URL", "TURSO_AUTH_TOKEN", "SESSION_SECRET", "GOD_PASSWORD", "ADMIN_PASSWORD", "CRON_SECRET"]);
-    expect(env.APP_MODE.value).toBe("cms");
+    expect(Object.keys(env)).toEqual(["TURSO_DATABASE_URL", "TURSO_AUTH_TOKEN", "SESSION_SECRET", "GOD_PASSWORD", "ADMIN_PASSWORD", "CRON_SECRET"]);
+    expect(env.APP_MODE).toBeUndefined();
     expect(env.TURSO_DATABASE_URL.value).toBe("libsql://new-shop-halz.aws-ap-northeast-1.turso.io");
     expect(env.TURSO_AUTH_TOKEN.value).toBe("DB-JWT-SECRET-VALUE");
     expect(project.environmentVariables.every((e) => e.target.join() === "production")).toBe(true);
@@ -180,11 +180,9 @@ describe("新しいお店の立ち上げ(API のまね)", () => {
     expect(out).toContain("独自ドメイン: https://example.jp/");
   });
 
-  it("サロン版: APP_MODE を入れない・本番ブランチが同じなら変えない", async () => {
-    const { code, out } = await go({ ...base0, mode: "salon", branch: "main" }, async () => ({ status: 200, text: "サロン管理にログイン" }));
+  it("本番ブランチが同じなら変えない", async () => {
+    const { code, out } = await go({ ...base0, branch: "main" });
     expect(code, out).toBe(0);
-    const env = (find("POST", "/vercel/v11/projects")!.body as { environmentVariables: { key: string }[] }).environmentVariables.map((e) => e.key);
-    expect(env).not.toContain("APP_MODE");
     expect(find("PATCH", "/vercel/v9/projects/prj_new/branch")).toBeUndefined();
   });
 
@@ -237,8 +235,12 @@ describe("新しいお店の立ち上げ(API のまね)", () => {
     expect(out).toContain("Vercel のプロジェクト: new-shop");
   });
 
-  it("ログイン画面のモードが違えば知らせる・ログイン保護なら知らせる", async () => {
-    expect((await go(base0, async () => ({ status: 200, text: "サロン管理にログイン" }))).out).toContain("モードが違います");
+  it("ログイン画面を確かめる: 文言が出れば確認済み・出なければ知らせる・ログイン保護なら知らせる", async () => {
+    expect((await go(base0, async () => ({ status: 200, text: "サイトの管理にログイン" }))).out).toContain("確認: ログイン画面に「サイトの管理にログイン」と出ました");
+    reqs = [];
+    state.projects.delete("new-shop");
+    state.dbs.delete("new-shop");
+    expect((await go(base0, async () => ({ status: 200, text: "別の画面" }))).out).toContain("を開けませんでした");
     reqs = [];
     state.projects.delete("new-shop");
     state.dbs.delete("new-shop");
@@ -246,9 +248,10 @@ describe("新しいお店の立ち上げ(API のまね)", () => {
   });
 
   it("引数が足りないとき(--yes)は、どの引数が要るかを伝える", async () => {
-    const { code, out } = await go({ project: "new-shop", noDomain: true });
+    const { code, out } = await go({ noDomain: true });
     expect(code).toBe(1);
-    expect(out).toContain("--mode cms|salon");
+    expect(out).toContain("--name");
+    expect(out).not.toContain("--mode");
   });
 
   it("トークンが使えないときは止める", async () => {
@@ -260,7 +263,7 @@ describe("新しいお店の立ち上げ(API のまね)", () => {
   });
 
   it("対話: 質問に順に答えると最後まで進み、自分で入れたパスワードは表示しない", async () => {
-    const answers = ["テスト店", "new-shop", "", "feature/next-idea", "y", "", "", "2", "short", "abcdefghijkl", "abcdefghijkl", "y", "example.jp", "2"];
+    const answers = ["テスト店", "new-shop", "feature/next-idea", "y", "", "", "2", "short", "abcdefghijkl", "abcdefghijkl", "y", "example.jp", "2"];
     const input = new PassThrough();
     let out = "";
     const asked: string[] = [];
@@ -289,7 +292,7 @@ describe("新しいお店の立ち上げ(API のまね)", () => {
     expect(out).toContain("12 文字以上にしてください");
     const env = Object.fromEntries((find("POST", "/vercel/v11/projects")!.body as { environmentVariables: { key: string; value: string }[] }).environmentVariables.map((e) => [e.key, e.value]));
     expect(env.ADMIN_PASSWORD).toBe("abcdefghijkl");
-    expect(env.APP_MODE).toBe("cms");
+    expect(env.APP_MODE).toBeUndefined();
     expect(out).not.toContain("abcdefghijkl");
     expect(out).toContain(`オーナー(Godmode): ${env.GOD_PASSWORD}`);
     expect(out).not.toContain("DB-JWT-SECRET-VALUE");

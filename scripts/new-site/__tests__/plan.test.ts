@@ -1,5 +1,6 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { apexOf, dnsRecordFor, domainRedirects, generatePassword, parseDomains, projectNameProblem, repoFromRemote, siteEnv, suggestProjectName } from "../plan";
+import { apexOf, dnsRecordFor, domainRedirects, generatePassword, LOGIN_MARK, parseDomains, projectNameProblem, repoFromRemote, siteEnv, suggestProjectName } from "../plan";
 import { tokyoLocation } from "../turso";
 
 describe("プロジェクト名", () => {
@@ -34,14 +35,11 @@ describe("ドメイン", () => {
 
 describe("環境変数とパスワード", () => {
   const secrets = { godPassword: "g".repeat(20), adminPassword: "a".repeat(20), sessionSecret: "s", cronSecret: "c" };
-  it("CMS モード: 必要なものがそろい、すべて Production だけ・秘密は暗号化", () => {
-    const env = siteEnv({ mode: "cms", dbUrl: "libsql://x", dbToken: "t", secrets });
-    expect(env.map((e) => e.key)).toEqual(["APP_MODE", "TURSO_DATABASE_URL", "TURSO_AUTH_TOKEN", "SESSION_SECRET", "GOD_PASSWORD", "ADMIN_PASSWORD", "CRON_SECRET"]);
+  it("必要なものがそろい、すべて Production だけ・秘密は暗号化。APP_MODE は入れない(廃止済み)", () => {
+    const env = siteEnv({ dbUrl: "libsql://x", dbToken: "t", secrets });
+    expect(env.map((e) => e.key)).toEqual(["TURSO_DATABASE_URL", "TURSO_AUTH_TOKEN", "SESSION_SECRET", "GOD_PASSWORD", "ADMIN_PASSWORD", "CRON_SECRET"]);
     expect(env.every((e) => e.target.length === 1 && e.target[0] === "production")).toBe(true);
-    expect(env.filter((e) => e.type === "plain").map((e) => e.key)).toEqual(["APP_MODE", "TURSO_DATABASE_URL"]);
-  });
-  it("サロン版: APP_MODE を入れない", () => {
-    expect(siteEnv({ mode: "salon", dbUrl: "libsql://x", dbToken: "t", secrets }).some((e) => e.key === "APP_MODE")).toBe(false);
+    expect(env.filter((e) => e.type === "plain").map((e) => e.key)).toEqual(["TURSO_DATABASE_URL"]);
   });
   it("パスワードは 20 文字・紛らわしい文字なし・毎回ちがう", () => {
     const a = generatePassword();
@@ -60,5 +58,12 @@ describe("そのほか", () => {
     expect(tokyoLocation({ "aws-us-east-1": "US East", "aws-ap-northeast-1": "Tokyo" })).toBe("aws-ap-northeast-1");
     expect(tokyoLocation({ ams: "Amsterdam", nrt: "Tokyo, Japan" })).toBe("nrt");
     expect(tokyoLocation({ ams: "Amsterdam" })).toBeNull();
+  });
+});
+
+describe("デプロイ後の確認の文言", () => {
+  it("ログイン画面の実際の文言と一致している(画面を変えたら、ここも直す)", () => {
+    const page = readFileSync(new URL("../../../src/app/admin/login/page.tsx", import.meta.url), "utf8");
+    expect(page).toContain(LOGIN_MARK);
   });
 });

@@ -1,5 +1,5 @@
 // 新しいお店を Vercel に立ち上げる: npm run new-site(質問に答えると、Turso の DB → Vercel のプロジェクト・環境変数・ドメイン → デプロイまで進む)
-// 引数でも渡せる(Claude などが動かすとき): npm run new-site -- --yes --name "お店" --project shop-example --mode cms --branch main --no-domain --secrets-out ./secrets.txt
+// 引数でも渡せる(Claude などが動かすとき): npm run new-site -- --yes --name "お店" --project shop-example --branch main --no-domain --secrets-out ./secrets.txt
 // くわしくは docs/cms-deploy.md
 import { parseArgs } from "node:util";
 import { runNewSite, type Options } from "./flow";
@@ -10,7 +10,6 @@ const HELP = `使い方: npm run new-site [-- 引数]
 引数(省略した項目は質問します。--yes のときは既定値で進め、既定値の無い項目は引数が必要です)
   --name <名前>           お店の名前(表示用)
   --project <名前>        Vercel のプロジェクト名(英小文字・数字・ハイフン。URL の一部になる)
-  --mode cms|salon        CMS モード / サロン版
   --branch <ブランチ>     デプロイするブランチ(既定: main)
   --repo <owner/repo>     GitHub のリポジトリ(既定: git の origin)
   --vercel-team <slug>    Vercel のチーム(slug か ID。個人なら personal)
@@ -31,7 +30,6 @@ const { values } = parseArgs({
   options: {
     name: { type: "string" },
     project: { type: "string" },
-    mode: { type: "string" },
     branch: { type: "string" },
     repo: { type: "string" },
     "vercel-team": { type: "string" },
@@ -53,15 +51,10 @@ if (values.help) {
   console.log(HELP);
   process.exit(0);
 }
-if (values.mode && values.mode !== "cms" && values.mode !== "salon") {
-  console.error("--mode は cms か salon です");
-  process.exit(2);
-}
 
 const opts: Options = {
   name: values.name,
   project: values.project,
-  mode: values.mode as Options["mode"],
   branch: values.branch,
   repo: values.repo,
   vercelTeam: values["vercel-team"],
