@@ -6,8 +6,9 @@ export type CtaProps = { heading: string; body: string; button: LpButton };
 /** 予約ボタン: 予約や問い合わせへ進んでもらう帯 */
 export const cta = defineSection<"cta", CtaProps>({
   type: "cta",
-  label: "予約・お問い合わせ",
-  description: "予約や問い合わせへ進んでもらう帯",
+  // 管理画面の表示名だけ(種類の ID・公開ページの HTML は変わらない)。新しい contact(予約・問い合わせ = 連絡手段を並べる)と見分けられるように
+  label: "予約ボタンの帯",
+  description: "ボタン 1 つで、予約や問い合わせへ進んでもらう帯",
   variants: [
     { id: "band", label: "色の帯" },
     { id: "card", label: "カード" },

@@ -86,27 +86,41 @@
   white-space: nowrap;
 }
 
-/* 右端の縦のタブ(パソコン) */
+/*
+ * 右端の縦のタブ(パソコン)。幅 48px の縦書き(デザイン仕様 2.8)。
+ * 縦書きは外側(a)ではなく、中の文字(.lp-fixed-side-text)だけにする。外側は横書きの普通の箱なので、幅は 48px で動かず、
+ * 名前が長くても横へはみ出さない(はみ出してページに横スクロールが出ていた)。名前が長いときは、高さの上限で止めて「…」で省く
+ */
 .lp-fixed-side {
   position: absolute;
   right: 0;
   bottom: max(96px, 28dvh);
   display: none;
-  width: 40px;
+  box-sizing: border-box;
+  width: 48px;
+  max-width: 48px;
   padding: 16px 0;
   align-items: center;
   justify-content: center;
   border-radius: 12px 0 0 12px;
   background: var(--lp-accent);
   color: var(--lp-accent-fg);
+  text-decoration: none;
+  box-shadow: 0 4px 16px rgb(0 0 0 / 0.12);
+  pointer-events: auto;
+}
+.lp-fixed-side-text {
+  display: block;
+  max-height: min(16em, 55dvh);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   font-size: 14px;
   font-weight: 600;
   letter-spacing: 0.15em;
   line-height: 1.2;
-  text-decoration: none;
   writing-mode: vertical-rl;
-  box-shadow: 0 4px 16px rgb(0 0 0 / 0.12);
-  pointer-events: auto;
+  text-orientation: mixed;
 }
 
 /* スマホ(枠の幅 768px 未満): 下の帯と、末尾の余白 */

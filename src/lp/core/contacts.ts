@@ -33,9 +33,17 @@ const httpOnly = (v: string): string => {
   return /^https?:\/\//i.test(u) ? u : "";
 };
 
+/** 電話番号の全角の数字・ハイフン類・括弧・空白を、半角にする(０３−１２３４−５６７８ → 03-1234-5678)。そのほかの文字は変えない */
+export function halfwidthTel(v: string): string {
+  return v
+    .normalize("NFKC")
+    .replace(/[\u2010-\u2015\u2212\u30fc\uff70]/g, "-")
+    .trim();
+}
+
 /** 電話番号の、電話をかける形(数字と先頭の + だけ)。かけられない形なら空 */
 export function telDigits(v: string): string {
-  const s = v.trim();
+  const s = halfwidthTel(v);
   if (!TEL_CHARS.test(s)) return "";
   const d = s.replace(/[^\d+]/g, "");
   return /^\+?\d{6,15}$/.test(d) ? d : "";
@@ -43,11 +51,13 @@ export function telDigits(v: string): string {
 
 /** 入力された値を、種類に合った保存の形にする。使えない値は null(例: tel は「03-1234-5678」、instagram は「@アカウント名」か プロフィールの URL) */
 export function canonicalContactValue(kind: ContactKind, raw: string): string | null {
+  // 長すぎる値は、切らずに使えない値にする(切ると、別の宛先になり得る)
+  if (raw.length > CONTACT_LIMITS.value) return null;
   const s = raw.trim();
   if (!s) return null;
   switch (kind) {
     case "tel":
-      return telDigits(s) ? s : null;
+      return telDigits(s) ? halfwidthTel(s) : null;
     case "mail":
       return MAIL.test(s) ? s : null;
     case "instagram": {
@@ -62,11 +72,13 @@ export function canonicalContactValue(kind: ContactKind, raw: string): string | 
 
 /** 設定画面の入力エラー(問題なければ null) */
 export function contactValueError(kind: ContactKind, raw: string): string | null {
+  // 種類の検査より先に長さを見る(切らずにエラーにする)
+  if (raw.length > CONTACT_LIMITS.value) return `連絡先は ${CONTACT_LIMITS.value} 字までです（いまは ${raw.length} 字）`;
   if (!raw.trim()) return "連絡先を入力してください";
   if (canonicalContactValue(kind, raw)) return null;
   switch (kind) {
     case "tel":
-      return "電話番号は、数字・「-」・「( )」・先頭の「+」で入力してください（例: 03-1234-5678）";
+      return "電話番号は、数字・「-」・「( )」・先頭の「+」で入力してください。全角でも構いません（例: 03-1234-5678）";
     case "mail":
       return "メールアドレスの形で入力してください（例: info@example.com）";
     case "instagram":
@@ -202,8 +214,11 @@ export function fixedCtaLinks(f: LpFixedCta, data: Pick<LpLinkData, "shop" | "bo
   const all = resolveContacts(data);
   if (f.items.length) return f.items.map((id) => all.find((l) => l.id === id)).filter((l): l is LpContactLink => Boolean(l));
   const rank = (l: LpContactLink) => AUTO_PRIORITY.indexOf(l.kind);
+  // 同じ種類は 1 つだけ(自動で入るもの → 設定の順で、先のものを残す。外部の予約サイトを 2 つ登録しても「ネット予約」が 2 つ並ばない)
+  const kinds = new Set<ContactKind>();
   return [...all]
     .sort((a, b) => rank(a) - rank(b))
+    .filter((l) => !kinds.has(l.kind) && kinds.add(l.kind))
     .slice(0, LP_FIXED_CTA_MAX)
     .reverse();
 }

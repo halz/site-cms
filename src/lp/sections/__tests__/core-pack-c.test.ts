@@ -561,7 +561,7 @@ describe("画面に固定する予約・連絡ボタン", async () => {
   it("右端のタブ: 主なボタン 1 つだけ(パソコン用)。スマホは下の帯", () => {
     const h = view({ mode: "side" });
     expect(h).toContain("lp-fixed-side");
-    expect((h.match(/lp-fixed-side/g) ?? []).length).toBe(1);
+    expect((h.match(/class="lp-fixed-side"/g) ?? []).length).toBe(1);
     expect(h).toContain("lp-fixed-bar");
   });
   it("手段を選べる: 選んだ順に並び、最後が主なボタン。使えない手段は飛ばす", () => {

@@ -1,6 +1,6 @@
 // お知らせ。新しい順に limit 件(カードは最大 4 件)だけ出し、staleDays より古いものは自動で隠す(今日の日付は data.today = 日本時間。どちらもサーバーで決まる)。
 // 一覧: 日付 / 札 / 見出し / 本文の行(1 件だけのときは面に入れ、Instagram があれば右にリンク)/ カード: 1 件 = 横長 1 枚・2 件 = 2 列・3 件 = 3 列・4 件 = 2×2 /
-// 最新を大きく: 最新の 1 件を左右に大きく(写真が無ければ日付を大きく)、残りを一覧の行で下に。
+// 最新を大きく: 公開されるものの先頭(日付がいちばん新しい 1 件)を左右に大きく(写真が無ければ日付を大きく)、残りを一覧の行で下に(編集画面では、残りは入力順)。
 // 0 件のとき: Instagram があれば「最新の情報は Instagram で」の帯とボタン、無ければセクションごと出さない。
 // 見出しが空のお知らせは出さない。日付が空なら日付の欄を出さない。編集画面では、全部を薄く含めて出し、公開ページに出ないものに印を付ける
 import type { ReactNode } from "react";
@@ -92,7 +92,10 @@ export function News({ section: s, data, text, editing = false }: SectionProps<"
       </ul>
     );
   } else if (s.variant === "latest") {
-    const [first, ...rest] = shown;
+    // 大きく出すのは、公開ページと同じ 1 件(公開されるものの先頭 = 日付がいちばん新しいもの)。
+    // 編集画面では、公開されるものが 1 件も無いときだけ、入力順の先頭を薄く出す。残りは入力順のまま(直接編集の行き先は項目の番号 i で決まる)
+    const first = shown.find((x) => x.i === visible[0]?.i) ?? shown[0];
+    const rest = shown.filter((x) => x.i !== first.i);
     const f = first.item;
     content = (
       <div className="flex flex-col gap-8">

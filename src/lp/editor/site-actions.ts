@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { bookingUrlError, CONTACT_KINDS, contactValueError, type LpContactMethod, LP_BUSINESS_KIND_MAX, LP_LIST_MAX } from "@/lp/core/doc";
+import { bookingUrlError, CONTACT_KINDS, CONTACT_LIMITS, contactValueError, type LpContactMethod, LP_BUSINESS_KIND_MAX, LP_LIST_MAX } from "@/lp/core/doc";
 import { normalizeContacts } from "@/lp/core/contacts";
 import { lpHost } from "@/lp/host/server";
 import { invalidateLpInAction } from "@/lp/server/cache";
@@ -24,9 +24,11 @@ function parseContacts(raw: string): { contacts: LpContactMethod[] } | { error: 
   const out: unknown[] = [];
   for (const [i, r] of rows.entries()) {
     const o = (r && typeof r === "object" ? r : {}) as Record<string, unknown>;
+    const value = typeof o.value === "string" ? o.value : "";
+    // 長さは、種類を調べるより先に見る(画面の上限を超えた値は、切らずにエラー。切ると別の宛先になり得る)
+    if (value.length > CONTACT_LIMITS.value) return { error: `連絡手段 ${i + 1}: 連絡先は ${CONTACT_LIMITS.value} 字までです（いまは ${value.length} 字）` };
     const kind = (CONTACT_KINDS as readonly unknown[]).includes(o.kind) ? (o.kind as (typeof CONTACT_KINDS)[number]) : null;
     if (!kind) return { error: `連絡手段 ${i + 1}: 種類を選んでください` };
-    const value = typeof o.value === "string" ? o.value : "";
     const problem = contactValueError(kind, value);
     if (problem) return { error: `連絡手段 ${i + 1}: ${problem}` };
     // ID は画面が付けたものを使う(セクション・固定ボタンが覚えている)。無い・重なるときは、新しく付ける

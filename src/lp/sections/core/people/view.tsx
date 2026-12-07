@@ -93,6 +93,17 @@ export function People({ section: s, text, editing = false }: SectionProps<"peop
 
   // ---- 1 人を大きく ----
   if (s.variant === "feature") {
+    // 0 人(編集画面だけ)のときは先頭の人がいない: 見出しと追加の案内だけを出す
+    if (!people.length) {
+      return (
+        <section className={sectionPad}>
+          <div className={`${wrap} flex flex-col gap-10`}>
+            {head}
+            {empty}
+          </div>
+        </section>
+      );
+    }
     const [first, ...rest] = people;
     const f = first.item;
     const restW = rest.length === 1 ? "w-full max-w-[560px]" : rest.length === 2 ? "w-full @3xl:w-[calc(50%-8px)]" : rest.length === 3 ? "w-full @2xl:w-[calc(50%-8px)] @3xl:w-[calc(33.333%-11px)]" : "w-[calc(50%-8px)] @3xl:w-[calc(33.333%-11px)] @4xl:w-[calc(25%-12px)]";

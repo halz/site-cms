@@ -17,7 +17,7 @@ export const newContactMethod = (ref = ""): ContactMethodItem => ({ ref, label: 
 export const contact = defineSection<"contact", ContactProps>({
   type: "contact",
   label: "予約・問い合わせ",
-  description: "電話・LINE・予約サイト・メールなど、連絡の手段を複数並べる（手段は「サイトの設定」で登録）",
+  description: "連絡手段を並べる: 電話・LINE・予約サイト・メールなどを複数（手段は「サイトの設定」で登録）",
   variants: [
     { id: "buttons", label: "ボタン" },
     { id: "cards", label: "手段のカード" },

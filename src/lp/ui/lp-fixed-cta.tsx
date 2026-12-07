@@ -50,7 +50,7 @@ export function LpFixedCta({
         </nav>
         {mode === "side" && (
           <a href={main.href} {...ext(main)} className="lp-fixed-side" data-lp-btn>
-            <span>{main.label}</span>
+            <span className="lp-fixed-side-text">{main.label}</span>
           </a>
         )}
       </div>
