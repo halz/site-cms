@@ -48,7 +48,7 @@ export function FaviconForm({ current, custom }: { current: string; custom: bool
   return (
     <section className="card space-y-3">
       <h2 className="section-title">アイコン（ファビコン）</h2>
-      <p className="text-[12px] text-soft">ブラウザのタブや、スマートフォンのホーム画面に出る画像です。お客様向けの予約ページにも使われます。</p>
+      <p className="text-[12px] text-soft">ブラウザのタブや、スマートフォンのホーム画面に出る画像です。公開しているサイトのタブにも使われます。</p>
       <div className="flex items-center gap-4">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src={shown} alt="今のアイコン" width={64} height={64} className="size-16 rounded-lg border border-border bg-hover object-cover" />

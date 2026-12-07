@@ -38,7 +38,7 @@ export const LP_FONTS = {
 export type LpFontId = keyof typeof LP_FONTS;
 
 /**
- * 公開ページの動き(.claude/skills/motion-design の「動きの性格」から、美容室に合う 2 つ)。
+ * 公開ページの動き(.claude/skills/motion-design の「動きの性格」から、店舗のサイトに合う 2 つ)。
  * subtle = 上品(Premium: ゆっくり・はずまない)/ lively = 軽やか(Playful: 少しはずむ)。編集画面では動かさない
  */
 export const LP_MOTIONS = {
@@ -409,7 +409,7 @@ export function normalizeLpDoc(v: unknown): LpDoc {
 
 /**
  * URL 名に使えない名前。公開 LP はドメインの直下(/<URL 名>)に出すので、アプリが使うパスと重ならないようにする:
- * 管理画面(admin)・予約ページ(book)・API・写真の置き場所と、以前の URL(/site/…、管理画面が /admin に移る前の /reservations など。
+ * 管理画面(admin)・API・写真の置き場所と、以前の URL(/site/…、管理画面が /admin に移る前の /reservations など。
  * 開くと新しい URL へ転送する)
  */
 export const LP_RESERVED_SLUGS = [
@@ -488,7 +488,7 @@ export type LpResolvedLink = { href: string; label: string; external: boolean };
 
 /**
  * ボタンの行き先。出せないとき(電話番号が未設定・Instagram が未接続など)は null = ボタンを出さない。
- * Web 予約がオフのときの「予約」ボタンは、電話があれば電話にする。
+ * 予約ボタンの行き先(サイトの設定)が無いときの「予約」ボタンは、電話があれば電話にする。
  */
 export function resolveButton(b: LpButton, data: LpLinkData): LpResolvedLink | null {
   const label = b.label.trim();
@@ -507,7 +507,7 @@ export function resolveButton(b: LpButton, data: LpLinkData): LpResolvedLink | n
   return tel ? { href: `tel:${tel}`, label, external: false } : null;
 }
 
-/** 表示されないボタンのあるセクション(電話番号が未設定で Web 予約もオフ、など)。管理画面で知らせるために使う */
+/** 表示されないボタンのあるセクション(電話番号も予約ボタンの行き先も未設定、など)。管理画面で知らせるために使う */
 export function sectionsWithHiddenButton(doc: LpDoc, data: LpLinkData): LpSection[] {
   return doc.sections.filter((s) => {
     if (s.hidden || !sectionDef(s.type).hasButton) return false;
@@ -522,9 +522,9 @@ export type LpSettings = {
   enabled: boolean; // LP 機能そのもののオン・オフ(Godmode だけが切り替える)
   offRedirect: boolean; // オフの間、公開ページへのアクセスを別の URL に転送する(オフなら 404)
   offRedirectUrl: string | null;
-  adminOrigin: string | null; // 管理画面の URL(独自ドメインの LP から Web 予約へ移るときに使う)。公開の操作のたびに記録する
-  businessKind: string; // 業種(例: 美容室・カフェ)。AI への前提「日本の◯◯」に使う。空ならアプリの既定
-  bookingUrl: string | null; // 予約ボタンの行き先(外部の予約サイト)。空なら、サロンの管理画面では Web 予約のページ
+  adminOrigin: string | null; // 管理画面の URL(独自ドメインの LP から管理画面へ移るときに使う)。公開の操作のたびに記録する
+  businessKind: string; // 業種(例: 飲食店・カフェ・整体院)。AI への前提「日本の◯◯」に使う。空なら「お店」
+  bookingUrl: string | null; // 予約ボタンの行き先(外部の予約サイト)。空なら、電話のボタンになる
 };
 
 /** 業種の文字数の上限 */
@@ -562,7 +562,7 @@ export function bookingUrlError(url: string): string | null {
   return httpUrl(url) ? null : "予約ボタンの行き先は http:// か https:// で始まる URL を入力してください";
 }
 
-/** AI への前提「日本の◯◯」。業種が空ならアプリの既定(サロンの管理画面は美容室、CMS モードはお店) */
+/** AI への前提「日本の◯◯」。業種が空なら fallback(このアプリは「お店」) */
 export function lpPersona(businessKind: string, fallback: string): string {
   return `日本の${businessKind.trim() || fallback}`;
 }

@@ -55,7 +55,7 @@ export function Toggle({ label, checked, onChange, hint }: { label: string; chec
 }
 
 const KIND_LABELS: Record<LpButton["kind"], string> = {
-  booking: "Web 予約へ",
+  booking: "予約・問い合わせ先へ",
   tel: "お店に電話をかける",
   url: "ほかのページへ（URL）",
   instagram: "Instagram（接続したアカウント）",
@@ -74,16 +74,16 @@ export function ButtonField({ value, onChange, data }: { value: LpButton; onChan
   const note =
     value.kind === "booking" && !data.booking.enabled
       ? hasPhone
-        ? "Web 予約がオフのため、いまは「電話をかける」ボタンとして表示されます。"
-        : "Web 予約がオフで、お店の電話番号も未設定のため、ボタンは表示されません。"
+        ? "予約ボタンの行き先が未設定のため、いまは「電話をかける」ボタンとして表示されます（行き先は、設定 → 店舗情報 のサイトの設定で入れられます）。"
+        : "予約ボタンの行き先も、お店の電話番号も未設定のため、ボタンは表示されません（設定 → 店舗情報）。"
       : value.kind === "tel" && !hasPhone
-        ? "お店の電話番号が未設定のため、ボタンは表示されません（設定 → 店舗・営業時間）。"
+        ? "お店の電話番号が未設定のため、ボタンは表示されません（設定 → 店舗情報）。"
         : value.kind === "url" && !value.url.trim()
           ? "URL を入力するとボタンが表示されます。"
           : value.kind === "instagram" && !data.instagram
             ? "お店の Instagram が未設定のため、ボタンは表示されません（設定 → Instagram 連携 でアカウント名を入れてください）。"
             : value.kind === "map" && !data.map?.directionsUrl
-              ? "お店の住所が未設定のため、ボタンは表示されません（設定 → 店舗・営業時間）。"
+              ? "お店の住所が未設定のため、ボタンは表示されません（設定 → 店舗情報）。"
               : null;
   const dest =
     value.kind === "instagram" && data.instagram ? `@${data.instagram.username} のプロフィールが開きます。` : value.kind === "map" && data.map?.directionsUrl ? "Google マップで、お店までの経路が開きます。" : null;

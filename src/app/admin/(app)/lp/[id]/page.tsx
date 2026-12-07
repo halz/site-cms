@@ -48,7 +48,7 @@ export default async function LpDetailPage({ params }: PageProps<"/admin/lp/[id]
       {noButton.length > 0 && (
         <p className="banner-warning">
           {noButton.map((s) => `「${LP_SECTIONS[s.type].label}」`).join("")}
-          のボタンは、いまは表示されません。Web 予約がオフで、お店の電話番号も未設定のためです（設定 → Web 予約、または 設定 → 店舗・営業時間）。
+          のボタンは、いまは表示されません。予約ボタンの行き先も、お店の電話番号も未設定のためです（設定 → 店舗情報）。
         </p>
       )}
 

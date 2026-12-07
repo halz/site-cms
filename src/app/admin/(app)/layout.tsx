@@ -16,11 +16,12 @@ export default async function AppLayout({ children }: LayoutProps<"/admin">) {
   const god = await isGodMode();
   const [s, lp] = await Promise.all([getSettings(), lpAccess()]);
   const features = { god, lp: lp.view };
+  const shopName = s.shopName.trim() || "サイト"; // 店舗名が未設定のときの表示
   return (
     <div className="flex h-dvh overflow-hidden">
-      <Sidebar shopName={s.shopName} features={features} />
+      <Sidebar shopName={shopName} features={features} />
       <section className="flex min-w-0 flex-1 flex-col">
-        <AppHeader shopName={s.shopName} features={features} god={god} />
+        <AppHeader shopName={shopName} features={features} god={god} />
         <main className="min-h-0 flex-1 overflow-y-auto">
           <div className="mx-auto max-w-6xl px-4 py-5 lg:px-6">{children}</div>
         </main>

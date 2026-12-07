@@ -30,7 +30,7 @@ export function GoogleMap({ section: s, data, text, editing }: SectionProps<"map
   const note = text({ sectionId: s.id, path: "note", value: p.note, as: "p", className: "text-[14px] leading-relaxed text-(--lp-muted)" });
   const hint =
     editing && !embedUrl ? (
-      <EmptyHint>{directionsUrl ? "地図の埋め込みは提供側の設定がまだのため、公開ページには経路のボタンだけが出ます" : "設定 → 店舗・営業時間 で住所を入れると、地図と経路のボタンが出ます"}</EmptyHint>
+      <EmptyHint>{directionsUrl ? "地図の埋め込みは提供側の設定がまだのため、公開ページには経路のボタンだけが出ます" : "設定 → 店舗情報 で住所を入れると、地図と経路のボタンが出ます"}</EmptyHint>
     ) : null;
   const map = (cls: string) => hint ?? <MapFrame data={data} className={`w-full overflow-hidden rounded-2xl ${cls}`} />;
 

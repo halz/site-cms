@@ -45,7 +45,7 @@ const DATA: Pick<LpData, "shop" | "booking"> = {
 describe("LP の内容", () => {
   it("最初の内容は、正規化しても変わらない", () => {
     const doc = starterDoc(ids());
-    expect(doc.sections.map((s) => s.type)).toEqual(["hero", "concept", "menu", "access", "cta"]);
+    expect(doc.sections.map((s) => s.type)).toEqual(["hero", "concept", "reasons", "faq", "access", "cta"]);
     expect(normalizeLpDoc(JSON.parse(JSON.stringify(doc)))).toEqual(doc);
   });
 
@@ -67,7 +67,7 @@ describe("LP の内容", () => {
     expect(doc.sections).toHaveLength(2);
     const [hero, cta] = doc.sections;
     expect(hero).toMatchObject({ id: "a", type: "hero", variant: "center", hidden: false });
-    expect(hero.type === "hero" && hero.props.title).toBe("髪から、毎日を整える。");
+    expect(hero.type === "hero" && hero.props.title).toBe("ようこそ、私たちのお店へ。");
     expect(hero.type === "hero" && hero.props.button).toEqual({ label: "ご予約はこちら", kind: "booking", url: "" });
     // 同じ ID が 2 つあれば、後のほうを付け直す
     expect(cta.id).not.toBe("a");
@@ -181,7 +181,7 @@ describe("LP の内容", () => {
     const doc = starterDoc(ids());
     expect(lpMeta(doc, "春のキャンペーン", "Rota Hair")).toEqual({
       title: "春のキャンペーン | Rota Hair",
-      description: "ひとりひとりの髪質と暮らしに合わせて、扱いやすく長持ちするスタイルをご提案します。",
+      description: "ひとりひとりのお客様に、ていねいに向き合います。はじめての方も、お気軽にお越しください。",
     });
     expect(lpMeta({ ...doc, meta: { title: "自分で決めた題", description: "自分で書いた説明" } }, "春", "Rota Hair")).toEqual({ title: "自分で決めた題", description: "自分で書いた説明" });
   });
@@ -197,10 +197,10 @@ describe("ヘッダー", () => {
     expect(DEFAULT_LP_HEADER).toMatchObject({ enabled: true, show: "hero", style: "bar", tone: "glass", brand: "name", showButton: true, phone: false, progress: false });
   });
 
-  it("新しい LP: メニューとアクセスへのリンクつき", () => {
+  it("新しい LP: アクセスへのリンクつき", () => {
     const d = starterDoc((() => { let n = 0; return () => `s${++n}`; })());
     expect(d.header.enabled).toBe(true);
-    expect(headerLinks(d).map((l) => l.label)).toEqual(["メニュー", "アクセス"]);
+    expect(headerLinks(d).map((l) => l.label)).toEqual(["アクセス"]);
   });
 
   it("壊れた値は既定に、無くなったセクション・重なったリンクは捨て、5 つまで", () => {

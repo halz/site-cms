@@ -7,7 +7,7 @@ import { type LpSiteSettingsState, saveLpSiteSettings } from "./site-actions";
 
 /**
  * LP 全体の設定(業種・予約ボタンの行き先)。
- * webBooking = このアプリに Web 予約のページがある(サロンの管理画面)。無いときは、予約ボタンを電話のボタンにする
+ * webBooking = このアプリに Web 予約のページがある。無いときは(このアプリはいつも無い)、予約ボタンを電話のボタンにする
  */
 export function LpSiteSettingsForm({ value, webBooking, canEdit }: { value: { businessKind: string; bookingUrl: string | null }; webBooking: boolean; canEdit: boolean }) {
   const [state, action] = useActionState<LpSiteSettingsState, FormData>(saveLpSiteSettings, null);
@@ -19,7 +19,7 @@ export function LpSiteSettingsForm({ value, webBooking, canEdit }: { value: { bu
           <label className="label" htmlFor="businessKind">
             業種
           </label>
-          <input id="businessKind" name="businessKind" className="field" maxLength={LP_BUSINESS_KIND_MAX} defaultValue={value.businessKind} placeholder={webBooking ? "美容室" : "例: 美容室・カフェ・整体院"} />
+          <input id="businessKind" name="businessKind" className="field" maxLength={LP_BUSINESS_KIND_MAX} defaultValue={value.businessKind} placeholder="例: 飲食店・カフェ・整体院・看板製作" />
           <p className="mt-1.5 text-[12px] text-soft">AI で文章を整えるときの前提に使います（「日本の◯◯の LP」として書きます）。</p>
         </div>
         <div>

@@ -4,14 +4,14 @@
 // ---- ボタンのリンク先 ----
 
 /**
- * ボタンの行き先。booking = Web 予約 / tel = 電話 / url = 入力した URL /
+ * ボタンの行き先。booking = 予約・問い合わせ先(サイトの設定の予約ボタンの行き先。無ければ電話) / tel = 電話 / url = 入力した URL /
  * instagram = お店の Instagram / map = Google マップの経路(Instagram・Google 連携)
  */
 export type LpButton = { label: string; kind: LpButtonKind; url: string };
 export const LP_BUTTON_KINDS = ["booking", "tel", "url", "instagram", "map"] as const;
 export type LpButtonKind = (typeof LP_BUTTON_KINDS)[number];
 
-/** 新しく置いたセクションのボタン(予約ページへ) */
+/** 新しく置いたセクションのボタン(予約・問い合わせ先へ) */
 export const BOOKING_BUTTON: LpButton = { label: "ご予約はこちら", kind: "booking", url: "" };
 
 export type LpVariant = { id: string; label: string };

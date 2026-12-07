@@ -11,7 +11,7 @@ export function HeroFields({ section, doc, data, ops, pageId, set }: FieldsProps
   const imageHint = { center: "写真は文字の後ろに薄く敷かれます。", split: "写真は右側（スマホでは下）に出ます。", photo: "写真を画面いっぱいに出し、白い文字を重ねます。明るすぎない写真がおすすめです。" }[section.variant] ?? "";
   return (
     <div className="space-y-4">
-      <TextField label="小見出し" value={p.eyebrow} maxLength={60} onChange={(v) => set("eyebrow", v)} placeholder="例: HAIR SALON" />
+      <TextField label="小見出し" value={p.eyebrow} maxLength={60} onChange={(v) => set("eyebrow", v)} placeholder="例: WELCOME" />
       <TextField label="キャッチコピー" value={p.title} multiline rows={2} maxLength={120} onChange={(v) => set("title", v)} />
       <TextField label="説明文" value={p.lead} multiline rows={4} maxLength={400} onChange={(v) => set("lead", v)} />
       <ButtonField value={p.button} data={data} onChange={(k, v) => set(`button.${k}`, v, k !== "kind")} />

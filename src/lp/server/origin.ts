@@ -23,7 +23,7 @@ export async function isAdminDomain(): Promise<boolean> {
 }
 
 /**
- * 管理画面の URL を覚えておく。独自ドメインの LP から Web 予約へ移るとき、このドメインの /book へ案内するため
+ * 管理画面の URL を覚えておく。独自ドメインの LP から管理画面のドメインへ案内するときに使う
  * (公開や機能のオンは管理画面から行うので、そのときのアクセス先を使う)
  */
 export async function rememberAdminOrigin(): Promise<void> {

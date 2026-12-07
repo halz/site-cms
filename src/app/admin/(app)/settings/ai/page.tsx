@@ -41,7 +41,7 @@ export default async function AiSettingsPage() {
 
       <section className="space-y-3">
         <h2 className="section-title">機能ごとの接続先</h2>
-        {/* 仕入伝票の読み取り(ocr)はサロンの管理画面だけ(CMS モードでは LP の AI 編集だけ) */}
+        {/* 仕入伝票の読み取り(ocr)はサロン時代の機能で、このアプリには無い(AI は LP の編集だけ) */}
         {AI_FEATURES.filter((f) => f === "lp").map((f) => (
           <FeatureForm
             key={f}

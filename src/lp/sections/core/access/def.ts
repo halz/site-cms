@@ -8,7 +8,7 @@ export type AccessProps = { heading: string; note: string; showHours: boolean; s
 export const access = defineSection<"access", AccessProps, "map">({
   type: "access",
   label: "アクセス・営業時間",
-  description: "「設定 → 店舗・営業時間」の住所・電話・営業時間を自動で表示",
+  description: "「設定 → 店舗情報」の住所・電話・営業時間を自動で表示",
   variants: [
     { id: "simple", label: "シンプル" },
     { id: "card", label: "カード" },

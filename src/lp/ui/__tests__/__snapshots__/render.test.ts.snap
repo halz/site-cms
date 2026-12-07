@@ -56,118 +56,118 @@ exports[`セクションの表示(種類 × デザイン案) > campaign / image 
 
 exports[`セクションの表示(種類 × デザイン案) > concept / center 1`] = `
 {
-  "editing": "565 e4e0e37842945c1a",
-  "emptyEditing": "565 e4e0e37842945c1a",
-  "emptyPublic": "565 e4e0e37842945c1a",
-  "public": "565 e4e0e37842945c1a",
+  "editing": "550 e2394bb0b70791b5",
+  "emptyEditing": "550 e2394bb0b70791b5",
+  "emptyPublic": "550 e2394bb0b70791b5",
+  "public": "550 e2394bb0b70791b5",
 }
 `;
 
 exports[`セクションの表示(種類 × デザイン案) > concept / photo 1`] = `
 {
-  "editing": "841 ca291900a7b471b4",
-  "emptyEditing": "911 73b30f5845b87446",
-  "emptyPublic": "803 4f75ccf984094763",
-  "public": "841 ca291900a7b471b4",
+  "editing": "826 71a94f89553f8a4b",
+  "emptyEditing": "896 731048a7fdda4748",
+  "emptyPublic": "788 18e33490beac2a37",
+  "public": "826 71a94f89553f8a4b",
 }
 `;
 
 exports[`セクションの表示(種類 × デザイン案) > concept / side 1`] = `
 {
-  "editing": "534 e8f072864718d9b4",
-  "emptyEditing": "534 e8f072864718d9b4",
-  "emptyPublic": "534 e8f072864718d9b4",
-  "public": "534 e8f072864718d9b4",
+  "editing": "519 0a3a39f0574b7d5d",
+  "emptyEditing": "519 0a3a39f0574b7d5d",
+  "emptyPublic": "519 0a3a39f0574b7d5d",
+  "public": "519 0a3a39f0574b7d5d",
 }
 `;
 
 exports[`セクションの表示(種類 × デザイン案) > cta / band 1`] = `
 {
-  "editing": "808 d9edd647c0726cee",
-  "emptyEditing": "745 884f5d7938d2428b",
-  "emptyPublic": "446 d086e4b1fcd1a9a9",
-  "public": "808 d9edd647c0726cee",
+  "editing": "806 05df2cb7f13d9937",
+  "emptyEditing": "743 6aaed8169f033515",
+  "emptyPublic": "444 9a423b92ed3e7a7d",
+  "public": "806 05df2cb7f13d9937",
 }
 `;
 
 exports[`セクションの表示(種類 × デザイン案) > cta / card 1`] = `
 {
-  "editing": "873 874bc5c4d1b66052",
-  "emptyEditing": "810 d5bcdfc015d944f5",
-  "emptyPublic": "511 eab6961bbb2bd7c6",
-  "public": "873 874bc5c4d1b66052",
+  "editing": "871 d38e8239418625df",
+  "emptyEditing": "808 58ac6aff8047e368",
+  "emptyPublic": "509 bc80f387ae8ddfee",
+  "public": "871 d38e8239418625df",
 }
 `;
 
 exports[`セクションの表示(種類 × デザイン案) > cta / split 1`] = `
 {
-  "editing": "913 480492b3ef66c0ef",
-  "emptyEditing": "850 62d1ead75cc88912",
-  "emptyPublic": "551 eba73708a713cbec",
-  "public": "913 480492b3ef66c0ef",
+  "editing": "911 7e24a29c9e5a389d",
+  "emptyEditing": "848 071bb1f9f392072a",
+  "emptyPublic": "549 5e45edc84e4c40f1",
+  "public": "911 7e24a29c9e5a389d",
 }
 `;
 
 exports[`セクションの表示(種類 × デザイン案) > faq / accordion 1`] = `
 {
-  "editing": "1668 96112e40cacb012d",
-  "emptyEditing": "1668 96112e40cacb012d",
-  "emptyPublic": "2046 0e1e2d8b3661e3da",
-  "public": "2046 0e1e2d8b3661e3da",
+  "editing": "1662 8a5ea5d12026f46e",
+  "emptyEditing": "1662 8a5ea5d12026f46e",
+  "emptyPublic": "2040 3a2daadb5c41fa5c",
+  "public": "2040 3a2daadb5c41fa5c",
 }
 `;
 
 exports[`セクションの表示(種類 × デザイン案) > faq / list 1`] = `
 {
-  "editing": "1668 96112e40cacb012d",
-  "emptyEditing": "1668 96112e40cacb012d",
-  "emptyPublic": "1668 96112e40cacb012d",
-  "public": "1668 96112e40cacb012d",
+  "editing": "1662 8a5ea5d12026f46e",
+  "emptyEditing": "1662 8a5ea5d12026f46e",
+  "emptyPublic": "1662 8a5ea5d12026f46e",
+  "public": "1662 8a5ea5d12026f46e",
 }
 `;
 
 exports[`セクションの表示(種類 × デザイン案) > gallery / grid 1`] = `
 {
-  "editing": "1586 7a6fa26065a404e9",
-  "emptyEditing": "575 ae45bb7addcb1aa3",
+  "editing": "1582 026a67da5ec78fe8",
+  "emptyEditing": "571 7194b5204f8bf9ff",
   "emptyPublic": "0 e3b0c44298fc1c14",
-  "public": "1586 7a6fa26065a404e9",
+  "public": "1582 026a67da5ec78fe8",
 }
 `;
 
 exports[`セクションの表示(種類 × デザイン案) > gallery / scroll 1`] = `
 {
-  "editing": "1629 c9d745e3acfaf971",
-  "emptyEditing": "664 18523265f63fcb89",
+  "editing": "1625 40fbb1150b9d287f",
+  "emptyEditing": "660 92688bca43246a27",
   "emptyPublic": "0 e3b0c44298fc1c14",
-  "public": "1629 c9d745e3acfaf971",
+  "public": "1625 40fbb1150b9d287f",
 }
 `;
 
 exports[`セクションの表示(種類 × デザイン案) > hero / center 1`] = `
 {
-  "editing": "1443 6f7d661d33a6aa03",
-  "emptyEditing": "1031 f6cafe06d7417a78",
-  "emptyPublic": "732 54b332a59e1987ae",
-  "public": "1443 6f7d661d33a6aa03",
+  "editing": "1445 a4a8ed112c5ffea1",
+  "emptyEditing": "1033 4d84edd68d335276",
+  "emptyPublic": "734 15e7e57365a0fd8a",
+  "public": "1445 a4a8ed112c5ffea1",
 }
 `;
 
 exports[`セクションの表示(種類 × デザイン案) > hero / photo 1`] = `
 {
-  "editing": "1506 1df8612cb9401f2d",
-  "emptyEditing": "1029 9b26875bce28e262",
-  "emptyPublic": "730 fd1912f0dfbad578",
-  "public": "1506 1df8612cb9401f2d",
+  "editing": "1508 90c23f6c8411f49e",
+  "emptyEditing": "1031 1d1abebc5055e702",
+  "emptyPublic": "732 dd60bcdf788552bf",
+  "public": "1508 90c23f6c8411f49e",
 }
 `;
 
 exports[`セクションの表示(種類 × デザイン案) > hero / split 1`] = `
 {
-  "editing": "1410 f812b3c3fc16fdd4",
-  "emptyEditing": "1440 bf733b5ce2530e05",
-  "emptyPublic": "1033 656ba9581f54c4f9",
-  "public": "1410 f812b3c3fc16fdd4",
+  "editing": "1412 0db40b9ae89f9362",
+  "emptyEditing": "1442 6fb7ec097cd78622",
+  "emptyPublic": "1035 d8dfd669ce20b538",
+  "public": "1412 0db40b9ae89f9362",
 }
 `;
 
@@ -192,7 +192,7 @@ exports[`セクションの表示(種類 × デザイン案) > instagram / scrol
 exports[`セクションの表示(種類 × デザイン案) > map / card 1`] = `
 {
   "editing": "1330 92d2be43d1bb99e9",
-  "emptyEditing": "944 22437c797300f3f4",
+  "emptyEditing": "941 bd1093d0dc1c7796",
   "emptyPublic": "0 e3b0c44298fc1c14",
   "public": "1330 92d2be43d1bb99e9",
 }
@@ -201,7 +201,7 @@ exports[`セクションの表示(種類 × デザイン案) > map / card 1`] = 
 exports[`セクションの表示(種類 × デザイン案) > map / split 1`] = `
 {
   "editing": "1306 be23cea505a9601e",
-  "emptyEditing": "930 916c07d222943e3f",
+  "emptyEditing": "927 25055d6909652d1d",
   "emptyPublic": "0 e3b0c44298fc1c14",
   "public": "1306 be23cea505a9601e",
 }
@@ -210,7 +210,7 @@ exports[`セクションの表示(種類 × デザイン案) > map / split 1`] =
 exports[`セクションの表示(種類 × デザイン案) > map / wide 1`] = `
 {
   "editing": "1230 7bd8444e372a503a",
-  "emptyEditing": "844 6ee018f8c9a214b1",
+  "emptyEditing": "841 d5ed4d2b42e44c4e",
   "emptyPublic": "0 e3b0c44298fc1c14",
   "public": "1230 7bd8444e372a503a",
 }
@@ -245,28 +245,28 @@ exports[`セクションの表示(種類 × デザイン案) > menu / list 1`] =
 
 exports[`セクションの表示(種類 × デザイン案) > reasons / cards 1`] = `
 {
-  "editing": "1858 649196f9e6b1f4c8",
-  "emptyEditing": "1775 8c9000c9ce59319c",
-  "emptyPublic": "1775 8c9000c9ce59319c",
-  "public": "1858 649196f9e6b1f4c8",
+  "editing": "1838 53bc63188999fd70",
+  "emptyEditing": "1755 409dd1ca6eca9182",
+  "emptyPublic": "1755 409dd1ca6eca9182",
+  "public": "1838 53bc63188999fd70",
 }
 `;
 
 exports[`セクションの表示(種類 × デザイン案) > reasons / numbered 1`] = `
 {
-  "editing": "1807 781b2dbe5336ea1d",
-  "emptyEditing": "1724 dc3d15fe5af19619",
-  "emptyPublic": "1724 dc3d15fe5af19619",
-  "public": "1807 781b2dbe5336ea1d",
+  "editing": "1787 a8969c4a6663e79c",
+  "emptyEditing": "1704 2d7b246078155ef4",
+  "emptyPublic": "1704 2d7b246078155ef4",
+  "public": "1787 a8969c4a6663e79c",
 }
 `;
 
 exports[`セクションの表示(種類 × デザイン案) > reasons / split 1`] = `
 {
-  "editing": "1622 0b013e294d29fc1f",
-  "emptyEditing": "1539 cc7c4a9c40104382",
-  "emptyPublic": "1539 cc7c4a9c40104382",
-  "public": "1622 0b013e294d29fc1f",
+  "editing": "1602 92487f63440a6d24",
+  "emptyEditing": "1519 47564c9a31d6cd24",
+  "emptyPublic": "1519 47564c9a31d6cd24",
+  "public": "1602 92487f63440a6d24",
 }
 `;
 
@@ -326,23 +326,23 @@ exports[`セクションの表示(種類 × デザイン案) > voices / cards 1`
 
 exports[`ページ全体の表示 > 14 種類を並べたページ(parallax) 1`] = `
 {
-  "empty": "14185 2c7025f04f787323",
-  "moving": "28561 2c77e200137fb752",
-  "still": "28537 a54dafd8f115b250",
+  "empty": "14045 3aee3ea2403b1c73",
+  "moving": "28516 6930e4c1afdea7d5",
+  "still": "28492 4108eead244e72a1",
 }
 `;
 
 exports[`ページ全体の表示 > 14 種類を並べたページ(standard) 1`] = `
 {
-  "empty": "13794 14e78366f38e3e3f",
-  "moving": "28170 711476c7052c7d2c",
-  "still": "28146 b0330c6427b3f783",
+  "empty": "13654 dbe4e13d734aec92",
+  "moving": "28125 8dd07e3fb5234ba1",
+  "still": "28101 a275509669049e71",
 }
 `;
 
 exports[`ページ全体の表示 > フッター 1`] = `
 [
   "341 4a4e14a2ab8bf274",
-  "217 b70a3ed79933b479",
+  "122 6623a01d0abb5b2e",
 ]
 `;

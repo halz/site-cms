@@ -82,7 +82,7 @@ describe("使うデータの状態(セクションの追加・内容の欄に出
     expect(status("instagram", EMPTY_DATA)).toEqual({ ok: false, text: "Instagram が未設定です。アカウント名を入れるか接続すると使えます", fix: "instagram" });
     expect(status("reviews", EMPTY_DATA)).toEqual({ ok: false, text: "Google ビジネスプロフィールが未接続です（提供側の Google の承認が必要）", fix: "google" });
     // 地図は、住所を入れる場所を文面で案内する(リンクは出さない)
-    expect(status("map", EMPTY_DATA)).toEqual({ ok: false, text: "住所が未設定です（設定 → 店舗・営業時間）" });
+    expect(status("map", EMPTY_DATA)).toEqual({ ok: false, text: "住所が未設定です（設定 → 店舗情報）" });
   });
 
   it("途中の状態: アカウント名だけの Instagram・本文のある口コミが無い・経路だけ", () => {
@@ -136,9 +136,10 @@ describe("このアプリで使えるセクション(availableSectionTypes)", ()
       let n = 0;
       return () => `s${++n}`;
     };
-    expect(starterDoc(ids()).sections.map((s) => s.type)).toEqual(["hero", "concept", "menu", "access", "cta"]);
+    expect(starterDoc(ids()).sections.map((s) => s.type)).toEqual(["hero", "concept", "reasons", "faq", "access", "cta"]);
     const cms = starterDoc(ids(), availableSectionTypes(CMS));
-    expect(cms.sections.map((s) => s.type)).toEqual(["hero", "concept", "access", "cta"]);
+    expect(cms.sections.map((s) => s.type)).toEqual(["hero", "concept", "reasons", "faq", "access", "cta"]); // 最初の内容は汎用の種類だけなので、このアプリでも減らない
+    expect(starterDoc(ids(), ["hero", "access", "cta"]).sections.map((s) => s.type)).toEqual(["hero", "access", "cta"]); // 使えない種類は置かない
     // ヘッダーのリンクも、置いたセクションの中から
     expect(cms.header.links.map((l) => cms.sections.find((s) => s.id === l.sectionId)?.type)).toEqual(["access"]);
   });

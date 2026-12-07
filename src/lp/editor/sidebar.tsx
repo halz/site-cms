@@ -100,7 +100,7 @@ function PanelHeader({ title, onBack, backLabel, children }: { title: string; on
 
 // ---- ページ全体(何も選んでいないとき) ----
 
-function PagePanel({ doc, data, device, ops, pageId, publicUrl, isPublished }: Common & { publicUrl: string; isPublished: boolean }) {
+function PagePanel({ doc, device, ops, pageId, publicUrl, isPublished }: Common & { publicUrl: string; isPublished: boolean }) {
   return (
     <div>
       <PanelHeader title="ページ全体" />
@@ -147,7 +147,7 @@ function PagePanel({ doc, data, device, ops, pageId, publicUrl, isPublished }: C
                   className={`rounded-lg border px-3 py-2.5 text-left transition-colors ${active ? "border-primary bg-accent-soft ring-1 ring-primary" : "border-border hover:bg-hover"}`}
                 >
                   <span className="block text-[18px] leading-tight" style={{ fontFamily: LP_FONTS[id].stack }}>
-                    髪から、毎日を
+                    毎日を、ていねいに
                   </span>
                   <span className="mt-1 block text-[12px] text-soft">{LP_FONTS[id].label}</span>
                 </button>
@@ -284,7 +284,7 @@ function PagePanel({ doc, data, device, ops, pageId, publicUrl, isPublished }: C
             で変えられます。
           </p>
           <p>
-            メニュー・料金、住所・電話・営業時間は「設定」の内容が自動で入ります（{data.menus.length} 件のメニュー）。表示は{device === "sp" ? "スマホ" : "PC"}の幅です。
+            住所・電話・営業時間は「設定 → 店舗情報」の内容が自動で入ります。表示は{device === "sp" ? "スマホ" : "PC"}の幅です。
           </p>
         </section>
       </div>

@@ -8,7 +8,7 @@ const ADMIN_LOGIN = `${ADMIN_BASE}/login`;
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
-  // LP の独自ドメイン(環境変数 LP_HOST)では公開 LP だけを出す。管理画面・予約ページは出さない(それ以外のパスは LP の 404)
+  // LP の独自ドメイン(環境変数 LP_HOST)では公開 LP だけを出す。管理画面は出さない(それ以外のパスは LP の 404)
   const lpPath = lpRewritePath(request.headers.get("x-forwarded-host") ?? request.headers.get("host"), pathname, parseLpHosts(process.env.LP_HOST));
   if (lpPath) return NextResponse.rewrite(new URL(lpPath, request.url));
 

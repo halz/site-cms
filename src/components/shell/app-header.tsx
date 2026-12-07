@@ -62,7 +62,7 @@ export function AppHeader({
           <Link
             href="/admin/settings"
             className="btn-secondary hidden gap-1.5 pr-3 pl-1.5 sm:inline-flex"
-            title="店舗設定"
+            title="店舗情報"
           >
             <span className="flex size-5 items-center justify-center rounded-full bg-primary text-[10px] font-semibold text-primary-foreground">
               {shopName.slice(0, 1)}

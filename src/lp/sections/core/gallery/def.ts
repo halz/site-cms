@@ -4,16 +4,16 @@ import { defineSection } from "@/lp/core/section-def";
 export type GalleryImage = { src: string; caption: string };
 export type GalleryProps = { heading: string; lead: string; images: GalleryImage[] };
 
-/** ギャラリー: スタイルや店内の写真を並べる */
+/** ギャラリー: お店・商品・実績などの写真を並べる */
 export const gallery = defineSection<"gallery", GalleryProps>({
   type: "gallery",
   label: "ギャラリー",
-  description: "スタイルや店内の写真を並べる",
+  description: "お店・商品・実績などの写真を並べる",
   variants: [
     { id: "grid", label: "グリッド" },
     { id: "scroll", label: "横に流す" },
   ],
-  defaults: () => ({ heading: "スタイルギャラリー", lead: "", images: [] }),
+  defaults: () => ({ heading: "ギャラリー", lead: "", images: [] }),
   normalize: (o, d) => ({
     heading: str(o.heading, 80, d.heading),
     lead: str(o.lead, 400, d.lead),

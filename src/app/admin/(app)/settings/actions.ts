@@ -37,7 +37,7 @@ export async function saveShopSettings(_: SettingsState, fd: FormData): Promise<
   const invoiceNumber = text("invoiceNumber").normalize("NFKC").toUpperCase().replace(/[\s-]/g, "");
   if (invoiceNumber && !isInvoiceNumber(invoiceNumber)) return { error: "登録番号は T から始まる 14 文字（T＋13 桁の数字）で入力してください" };
   const value: ShopSettings = {
-    shopName: text("shopName") || "Rota Hair",
+    shopName: text("shopName"),
     shopPhone: text("shopPhone"),
     shopAddress: text("shopAddress").slice(0, 120),
     invoiceNumber,

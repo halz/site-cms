@@ -84,7 +84,7 @@ export function applyProposal(section: LpSection, fields: Record<string, unknown
 
 /**
  * AI への指示文(システム側)。お客様の個人情報は含めない。
- * persona = どんなお店の LP か(例: 「日本の美容室」。載っているアプリが決める)
+ * persona = どんなお店の LP か(例: 「日本のカフェ」。載っているアプリが決める)
  */
 export const lpAiSystem = (persona: string) => `あなたは${persona}の LP(ホームページの 1 ページ)の文章を整える編集者です。
 指示に合わせて、渡されたセクションの案を 3 つ作ってください。3 つは方向性を少しずつ変えてください。

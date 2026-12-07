@@ -29,4 +29,4 @@ export const SECTION_DEFS = { ...corePack, ...salonPack, ...socialPack };
 export const LP_SECTION_ORDER = ["hero", "concept", "reasons", "menu", "campaign", "staff", "gallery", "instagram", "reviews", "map", "voices", "faq", "access", "cta"] as const satisfies readonly (keyof typeof SECTION_DEFS)[];
 
 /** 新しく作ったページに、はじめから置くセクション */
-export const LP_STARTER_SECTIONS = ["hero", "concept", "menu", "access", "cta"] as const satisfies readonly (keyof typeof SECTION_DEFS)[];
+export const LP_STARTER_SECTIONS = ["hero", "concept", "reasons", "faq", "access", "cta"] as const satisfies readonly (keyof typeof SECTION_DEFS)[];
