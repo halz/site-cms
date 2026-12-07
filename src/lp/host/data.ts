@@ -45,6 +45,9 @@ export const data: LpHost["data"] = {
         : booking
           ? { enabled: booking.enabled, url: withBookingSource(`${lp.adminOrigin ?? ""}/book`, "lp") }
           : { enabled: false, url: "" },
+      // サイトの設定の連絡手段(電話・LINE・メールなど)と、今日の日付(お知らせの「古くなったら隠す」の判定)
+      contacts: lp.contacts,
+      today,
       map: { ...social.map, live },
       instagram: social.instagram,
       googleReviews: social.googleReviews,

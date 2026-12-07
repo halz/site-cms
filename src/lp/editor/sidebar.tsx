@@ -4,6 +4,7 @@ import Link from "next/link";
 import { ChevronDown, ChevronLeft, ChevronUp, CopyIcon, EyeIcon, EyeOffIcon, PlusIcon, TrashIcon } from "@/lp/host/ui";
 import {
   LP_FONTS,
+  LP_FIXED_CTA_MODES,
   LP_HEADER_SHOWS,
   LP_MAX_SECTIONS,
   LP_LAYOUT_IDS,
@@ -27,6 +28,7 @@ import { setSectionProp, setTheme, setVariant } from "@/lp/core/edit";
 import { SectionFields } from "@/lp/sections/fields";
 import { type AiInfo, AiPanel } from "./ai-panel";
 import { SectionStatus } from "./field-kit";
+import { FixedCtaPanel } from "./fixed-cta-panel";
 import { HeaderPanel } from "./header-panel";
 import { HistoryPanel } from "./history-panel";
 import { ParallaxSettings } from "./parallax-settings";
@@ -48,6 +50,8 @@ export type Tab = "design" | "content" | "ai";
 
 /** 「選んでいるもの」がヘッダーのときの目印(セクションの ID とは重ならない) */
 export const HEADER_ID = "__header";
+/** 「選んでいるもの」が画面に固定する予約・連絡ボタンのときの目印 */
+export const FIXED_CTA_ID = "__fixed-cta";
 
 type Common = { doc: LpDoc; data: LpData; device: Device; pageId: number; ops: EditorOps };
 /** AI の情報(LP の AI 編集が使えないときは null)と、ページ上で最後にクリックした文章の場所 */
@@ -61,6 +65,8 @@ export function Sidebar(
       selected: LpSection | null;
       /** ヘッダーの設定を開いている */
       headerOpen?: boolean;
+      /** 固定ボタンの設定を開いている */
+      fixedOpen?: boolean;
       adding: number | null;
       /** このアプリで使えるセクションの種類(追加の画面に出すもの) */
       allowedTypes: LpSectionType[];
@@ -79,6 +85,13 @@ export function Sidebar(
       <div>
         <PanelHeader title="ヘッダー" onBack={() => props.ops.select(null)} backLabel="ページ全体に戻る" />
         <HeaderPanel doc={props.doc} data={props.data} ops={props.ops} pageId={props.pageId} />
+      </div>
+    );
+  if (props.fixedOpen)
+    return (
+      <div>
+        <PanelHeader title="固定ボタン" onBack={() => props.ops.select(null)} backLabel="ページ全体に戻る" />
+        <FixedCtaPanel doc={props.doc} data={props.data} ops={props.ops} />
       </div>
     );
   return <PagePanel {...props} />;
@@ -240,6 +253,11 @@ function PagePanel({ doc, device, ops, pageId, publicUrl, isPublished }: Common 
           <button type="button" className="flex w-full items-center gap-2 rounded-lg border border-border px-3 py-2.5 text-left text-[13px] hover:bg-hover" onClick={() => ops.select(HEADER_ID)} data-open-header>
             <span className="flex-1 font-medium">ヘッダー</span>
             <span className="text-[12px] text-subtle">{doc.header.enabled ? LP_HEADER_SHOWS[doc.header.show].label : "出さない"}</span>
+          </button>
+          {/* 画面に固定する予約・連絡ボタン(スマホの下の帯など)。押すと設定を開く */}
+          <button type="button" className="flex w-full items-center gap-2 rounded-lg border border-border px-3 py-2.5 text-left text-[13px] hover:bg-hover" onClick={() => ops.select(FIXED_CTA_ID)} data-open-fixed-cta>
+            <span className="flex-1 font-medium">固定ボタン（予約・電話）</span>
+            <span className="text-[12px] text-subtle">{LP_FIXED_CTA_MODES[doc.fixedCta.mode].label}</span>
           </button>
           <ol className="list">
             {doc.sections.map((s, i) => (

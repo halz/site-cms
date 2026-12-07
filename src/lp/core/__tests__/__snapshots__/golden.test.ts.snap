@@ -338,6 +338,82 @@ exports[`AI 編集 > concept: AI の答えの形・今の内容・直せる場�
 }
 `;
 
+exports[`AI 編集 > contact: AI の答えの形・今の内容・直せる場所 1`] = `
+{
+  "current": {
+    "heading": "ご予約・お問い合わせ",
+    "lead": "ご希望の方法でお気軽にご連絡ください。",
+    "variant": "buttons",
+  },
+  "parts": [
+    {
+      "label": "見出し",
+      "path": "heading",
+    },
+    {
+      "label": "要約",
+      "path": "lead",
+    },
+  ],
+  "schema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "proposals": {
+        "description": "3 つの案",
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "fields": {
+              "additionalProperties": false,
+              "properties": {
+                "heading": {
+                  "description": "見出し(16 文字程度)",
+                  "type": "string",
+                },
+                "lead": {
+                  "description": "1 行の要約(40 文字以内。受付時間・電話番号などの数字は書かない)",
+                  "type": "string",
+                },
+                "variant": {
+                  "description": "デザイン案の ID",
+                  "enum": [
+                    "buttons",
+                    "cards",
+                    "split",
+                  ],
+                  "type": "string",
+                },
+              },
+              "required": [
+                "variant",
+                "heading",
+                "lead",
+              ],
+              "type": "object",
+            },
+            "summary": {
+              "description": "この案の特徴を 20 文字程度で(例: 短く言い切る)",
+              "type": "string",
+            },
+          },
+          "required": [
+            "summary",
+            "fields",
+          ],
+          "type": "object",
+        },
+        "type": "array",
+      },
+    },
+    "required": [
+      "proposals",
+    ],
+    "type": "object",
+  },
+}
+`;
+
 exports[`AI 編集 > cta: AI の答えの形・今の内容・直せる場所 1`] = `
 {
   "current": {
@@ -1344,6 +1420,199 @@ exports[`AI 編集 > menu: AI の答えの形・今の内容・直せる場所 1
 }
 `;
 
+exports[`AI 編集 > news: AI の答えの形・今の内容・直せる場所 1`] = `
+{
+  "current": {
+    "heading": "お知らせ",
+    "lead": "",
+    "variant": "list",
+  },
+  "parts": [
+    {
+      "label": "見出し",
+      "path": "heading",
+    },
+    {
+      "label": "要約",
+      "path": "lead",
+    },
+  ],
+  "schema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "proposals": {
+        "description": "3 つの案",
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "fields": {
+              "additionalProperties": false,
+              "properties": {
+                "heading": {
+                  "description": "見出し(16 文字程度)",
+                  "type": "string",
+                },
+                "lead": {
+                  "description": "1 行の要約(40 文字以内。空でもよい)",
+                  "type": "string",
+                },
+                "variant": {
+                  "description": "デザイン案の ID",
+                  "enum": [
+                    "list",
+                    "cards",
+                    "latest",
+                  ],
+                  "type": "string",
+                },
+              },
+              "required": [
+                "variant",
+                "heading",
+                "lead",
+              ],
+              "type": "object",
+            },
+            "summary": {
+              "description": "この案の特徴を 20 文字程度で(例: 短く言い切る)",
+              "type": "string",
+            },
+          },
+          "required": [
+            "summary",
+            "fields",
+          ],
+          "type": "object",
+        },
+        "type": "array",
+      },
+    },
+    "required": [
+      "proposals",
+    ],
+    "type": "object",
+  },
+}
+`;
+
+exports[`AI 編集 > people: AI の答えの形・今の内容・直せる場所 1`] = `
+{
+  "current": {
+    "heading": "スタッフ紹介",
+    "items": [
+      {
+        "bio": "カットが得意です。",
+      },
+      {
+        "bio": "",
+      },
+      {
+        "bio": "",
+      },
+    ],
+    "lead": "ご相談をうかがうスタッフです。気軽にお声がけください。",
+    "variant": "cards",
+  },
+  "parts": [
+    {
+      "label": "見出し",
+      "path": "heading",
+    },
+    {
+      "label": "要約",
+      "path": "lead",
+    },
+    {
+      "label": "人 1 の紹介文",
+      "path": "items.0.bio",
+    },
+    {
+      "label": "人 2 の紹介文",
+      "path": "items.1.bio",
+    },
+    {
+      "label": "人 3 の紹介文",
+      "path": "items.2.bio",
+    },
+  ],
+  "schema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "proposals": {
+        "description": "3 つの案",
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "fields": {
+              "additionalProperties": false,
+              "properties": {
+                "heading": {
+                  "description": "見出し(16 文字程度)",
+                  "type": "string",
+                },
+                "items": {
+                  "description": "人ごとの紹介文。今の項目と同じ数・同じ順番で返す",
+                  "items": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "bio": {
+                        "description": "その人の紹介文(60 文字以内。経歴・資格・数字は今の文にあるものだけを使い、新しく作らない)",
+                        "type": "string",
+                      },
+                    },
+                    "required": [
+                      "bio",
+                    ],
+                    "type": "object",
+                  },
+                  "type": "array",
+                },
+                "lead": {
+                  "description": "1 行の要約(40 文字以内)",
+                  "type": "string",
+                },
+                "variant": {
+                  "description": "デザイン案の ID",
+                  "enum": [
+                    "cards",
+                    "feature",
+                    "list",
+                  ],
+                  "type": "string",
+                },
+              },
+              "required": [
+                "variant",
+                "heading",
+                "lead",
+                "items",
+              ],
+              "type": "object",
+            },
+            "summary": {
+              "description": "この案の特徴を 20 文字程度で(例: 短く言い切る)",
+              "type": "string",
+            },
+          },
+          "required": [
+            "summary",
+            "fields",
+          ],
+          "type": "object",
+        },
+        "type": "array",
+      },
+    },
+    "required": [
+      "proposals",
+    ],
+    "type": "object",
+  },
+}
+`;
+
 exports[`AI 編集 > price: AI の答えの形・今の内容・直せる場所 1`] = `
 {
   "current": {
@@ -2243,6 +2512,74 @@ exports[`セクションの種類ごとの決まり > concept: 名前・デザ�
 }
 `;
 
+exports[`セクションの種類ごとの決まり > contact: 名前・デザイン案・既定値・ヘッダーの名前・AI に直してもらえる場所 1`] = `
+{
+  "def": {
+    "description": "電話・LINE・予約サイト・メールなど、連絡の手段を複数並べる（手段は「サイトの設定」で登録）",
+    "label": "予約・問い合わせ",
+    "variants": [
+      {
+        "id": "buttons",
+        "label": "ボタン",
+      },
+      {
+        "id": "cards",
+        "label": "手段のカード",
+      },
+      {
+        "id": "split",
+        "label": "左右",
+      },
+    ],
+  },
+  "defaults": {
+    "eyebrow": "CONTACT",
+    "heading": "ご予約・お問い合わせ",
+    "image": null,
+    "lead": "ご希望の方法でお気軽にご連絡ください。",
+    "methods": [
+      {
+        "label": "",
+        "note": "",
+        "primary": true,
+        "ref": "auto:booking",
+      },
+      {
+        "label": "",
+        "note": "受付 ◯:◯◯〜◯:◯◯",
+        "primary": false,
+        "ref": "auto:tel",
+      },
+    ],
+  },
+  "headerLabel": "ご予約",
+  "textParts": [
+    {
+      "label": "見出し",
+      "path": "heading",
+    },
+    {
+      "label": "要約",
+      "path": "lead",
+    },
+  ],
+  "usesImage": [
+    [
+      "buttons",
+      false,
+    ],
+    [
+      "cards",
+      false,
+    ],
+    [
+      "split",
+      true,
+    ],
+  ],
+}
+`;
+
 exports[`セクションの種類ごとの決まり > cta: 名前・デザイン案・既定値・ヘッダーの名前・AI に直してもらえる場所 1`] = `
 {
   "def": {
@@ -2788,6 +3125,197 @@ exports[`セクションの種類ごとの決まり > menu: 名前・デザイ�
 }
 `;
 
+exports[`セクションの種類ごとの決まり > news: 名前・デザイン案・既定値・ヘッダーの名前・AI に直してもらえる場所 1`] = `
+{
+  "def": {
+    "description": "営業日・新メニュー・休業などを、新しい順に数件だけ出す（古いものは自動で隠れる）",
+    "label": "お知らせ",
+    "variants": [
+      {
+        "id": "list",
+        "label": "一覧",
+      },
+      {
+        "id": "cards",
+        "label": "カード",
+      },
+      {
+        "id": "latest",
+        "label": "最新を大きく",
+      },
+    ],
+  },
+  "defaults": {
+    "eyebrow": "NEWS",
+    "heading": "お知らせ",
+    "items": [
+      {
+        "body": "お知らせの内容を、短く書きます。",
+        "date": "",
+        "image": null,
+        "tag": "営業",
+        "title": "お知らせのタイトル（例: 年末年始の営業について）",
+        "url": "",
+      },
+      {
+        "body": "",
+        "date": "",
+        "image": null,
+        "tag": "新着",
+        "title": "お知らせのタイトル（例: 新メニューのご案内）",
+        "url": "",
+      },
+    ],
+    "lead": "",
+    "limit": 3,
+    "staleDays": 180,
+  },
+  "headerLabel": "お知らせ",
+  "textParts": [
+    {
+      "label": "見出し",
+      "path": "heading",
+    },
+    {
+      "label": "要約",
+      "path": "lead",
+    },
+  ],
+  "usesImage": [
+    [
+      "list",
+      false,
+    ],
+    [
+      "cards",
+      false,
+    ],
+    [
+      "latest",
+      true,
+    ],
+  ],
+}
+`;
+
+exports[`セクションの種類ごとの決まり > people: 名前・デザイン案・既定値・ヘッダーの名前・AI に直してもらえる場所 1`] = `
+{
+  "def": {
+    "description": "お店の人・職人・スタッフを、名前と肩書つきで紹介する",
+    "label": "人・スタッフ",
+    "variants": [
+      {
+        "id": "cards",
+        "label": "カード",
+      },
+      {
+        "id": "feature",
+        "label": "1 人を大きく",
+      },
+      {
+        "id": "list",
+        "label": "一覧",
+      },
+    ],
+  },
+  "defaults": {
+    "eyebrow": "STAFF",
+    "heading": "スタッフ紹介",
+    "items": [
+      {
+        "bio": "ご来店・ご依頼の窓口をしています。まずはお気軽にご相談ください。",
+        "facts": [
+          "経験 ◯ 年",
+          "",
+          "",
+        ],
+        "links": [
+          {
+            "kind": "instagram",
+            "url": "",
+          },
+          {
+            "kind": "x",
+            "url": "",
+          },
+        ],
+        "name": "お名前 ◯◯",
+        "photo": null,
+        "role": "代表",
+      },
+      {
+        "bio": "丁寧な対応を心がけています。",
+        "facts": [
+          "◯◯資格",
+          "",
+          "",
+        ],
+        "links": [
+          {
+            "kind": "instagram",
+            "url": "",
+          },
+          {
+            "kind": "x",
+            "url": "",
+          },
+        ],
+        "name": "お名前 ◯◯",
+        "photo": null,
+        "role": "スタッフ",
+      },
+      {
+        "bio": "お客様のご要望を、いちばんに考えます。",
+        "facts": [
+          "",
+          "",
+          "",
+        ],
+        "links": [
+          {
+            "kind": "instagram",
+            "url": "",
+          },
+          {
+            "kind": "x",
+            "url": "",
+          },
+        ],
+        "name": "お名前 ◯◯",
+        "photo": null,
+        "role": "スタッフ",
+      },
+    ],
+    "lead": "ご相談をうかがうスタッフです。気軽にお声がけください。",
+  },
+  "headerLabel": "スタッフ",
+  "textParts": [
+    {
+      "label": "見出し",
+      "path": "heading",
+    },
+    {
+      "label": "要約",
+      "path": "lead",
+    },
+  ],
+  "usesImage": [
+    [
+      "cards",
+      true,
+    ],
+    [
+      "feature",
+      true,
+    ],
+    [
+      "list",
+      false,
+    ],
+  ],
+}
+`;
+
 exports[`セクションの種類ごとの決まり > price: 名前・デザイン案・既定値・ヘッダーの名前・AI に直してもらえる場所 1`] = `
 {
   "def": {
@@ -3180,6 +3708,7 @@ exports[`セクションの種類ごとの決まり > 種類の並び順(追加�
   "menu",
   "campaign",
   "staff",
+  "people",
   "flow",
   "gallery",
   "instagram",
@@ -3187,8 +3716,10 @@ exports[`セクションの種類ごとの決まり > 種類の並び順(追加�
   "map",
   "voices",
   "faq",
+  "news",
   "info",
   "access",
+  "contact",
   "cta",
 ]
 `;
@@ -3262,6 +3793,10 @@ exports[`ページ全体 > ヘッダー・背景・検索向けの説明・表�
 
 exports[`ページ全体 > 内容を入れた 14 種類のページは、正規化しても変わらない 1`] = `
 {
+  "fixedCta": {
+    "items": [],
+    "mode": "none",
+  },
   "header": {
     "brand": "name",
     "button": {
@@ -3566,6 +4101,10 @@ exports[`ページ全体 > 内容を入れた 14 種類のページは、正規�
 
 exports[`ページ全体 > 壊れた値・古い値を入れたページの正規化 1`] = `
 {
+  "fixedCta": {
+    "items": [],
+    "mode": "none",
+  },
   "header": {
     "brand": "logo",
     "button": {
@@ -3861,6 +4400,10 @@ exports[`ページ全体 > 壊れた値・古い値を入れたページの正�
 
 exports[`ページ全体 > 新しく作ったページ 1`] = `
 {
+  "fixedCta": {
+    "items": [],
+    "mode": "bottom",
+  },
   "header": {
     "brand": "name",
     "button": {

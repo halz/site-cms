@@ -1,5 +1,6 @@
 // LP 編集画面の操作(セクションの追加・移動・複製・削除、文章の書き換え、元に戻す)。DB には触らない純関数。
 // どれも元の doc を変えずに新しい doc を返す(React の state にそのまま入れられる)。
+import type { LpFixedCta } from "./contacts";
 import { LP_HEADER_LINK_MAX, LP_MAX_SECTIONS, LP_SECTIONS, type LpDoc, type LpHeader, type LpParallax, type LpSection, type LpSectionType, type LpTheme, newSection, normalizeProps } from "./doc";
 
 const mapSection = (doc: LpDoc, id: string, fn: (s: LpSection) => LpSection): LpDoc => ({ ...doc, sections: doc.sections.map((s) => (s.id === id ? fn(s) : s)) });
@@ -91,6 +92,11 @@ export function setTheme(doc: LpDoc, theme: Partial<LpTheme>): LpDoc {
 /** ヘッダーの設定の一部を変える */
 export function setHeader(doc: LpDoc, patch: Partial<LpHeader>): LpDoc {
   return { ...doc, header: { ...doc.header, ...patch } };
+}
+
+/** 画面に固定する予約・連絡ボタンの設定の一部を変える */
+export function setFixedCta(doc: LpDoc, patch: Partial<LpFixedCta>): LpDoc {
+  return { ...doc, fixedCta: { ...doc.fixedCta, ...patch } };
 }
 
 /** ヘッダーのページ内のリンクを足す・外す(上限を超えては足さない) */

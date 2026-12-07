@@ -3,13 +3,14 @@
 import { Fragment } from "react";
 import { ChevronDown, ChevronUp, CopyIcon, EyeIcon, EyeOffIcon, PlusIcon, TrashIcon } from "@/lp/host/ui";
 import { EditableText } from "@/lp/editor/editable-text";
+import { LpFixedCta } from "@/lp/ui/lp-fixed-cta";
 import { LpHeader } from "@/lp/ui/lp-header";
 import { LpRoot } from "@/lp/ui/lp-view";
 import { LpSectionView } from "@/lp/sections/views";
 import { LpFooter, lpFooterHasContent, type LpTextRender } from "@/lp/ui/section-kit";
-import { headerLinks, headerView, LP_MAX_SECTIONS, LP_SECTIONS, type LpData, type LpDoc, type LpSection, lpSectionAnchor, parallaxBackdrop } from "@/lp/core/doc";
+import { fixedCtaLinks, headerLinks, headerView, LP_MAX_SECTIONS, LP_SECTIONS, type LpData, type LpDoc, type LpSection, lpSectionAnchor, parallaxBackdrop } from "@/lp/core/doc";
 import { setSectionProp, textLimit } from "@/lp/core/edit";
-import { type EditorOps, HEADER_ID } from "./sidebar";
+import { type EditorOps, FIXED_CTA_ID, HEADER_ID } from "./sidebar";
 import type { Device } from "./thumb";
 
 /** 文章の場所ごとの、空のときの案内と、改行できるか */
@@ -55,13 +56,30 @@ const PATH_PLACEHOLDERS: Record<string, string> = {
   "steps.*.body": "説明を入力",
   "steps.*.duration": "所要時間（例: 約 10 分）",
 };
+/**
+ * 種類ごとの場所(種類:番号を * にした場所)。上の表は種類を問わないので、同じ名前でも種類で意味が違うもの(人の名前・お知らせの見出しなど)は、ここで決める。
+ * 種類ごとの表を先に見る
+ */
+const TYPE_PLACEHOLDERS: Record<string, string> = {
+  "people:items.*.name": "名前（空なら表示しません）",
+  "people:items.*.role": "肩書（例: 店長）",
+  "people:items.*.bio": "紹介文（空なら表示しません）",
+  "people:items.*.facts.*": "札（例: 経験 14 年）",
+  "news:items.*.title": "お知らせの見出し（空なら表示しません）",
+  "news:items.*.body": "本文（空なら表示しません）",
+  "news:items.*.tag": "札（例: 営業）",
+  "contact:methods.*.note": "一言（例: 受付 10:00〜19:00）",
+};
+const TYPE_SINGLE_LINE = new Set(["people:items.*.name", "people:items.*.role", "people:items.*.facts.*", "news:items.*.title", "news:items.*.tag", "contact:methods.*.note"]);
 const PATH_SINGLE_LINE = new Set(["categories.*.name", "categories.*.note", "categories.*.rows.*.name", "categories.*.rows.*.price", "categories.*.rows.*.duration", "categories.*.rows.*.desc", "footnote", "rows.*.label", "items.*.value", "items.*.unit", "items.*.label", "items.*.caption", "steps.*.title", "steps.*.duration"]);
 const isItemPath = (path: string) => /\.\d+\./.test(path);
 const lastKey = (path: string) => path.split(".").at(-1) ?? path;
-const placeholderFor = (path: string) =>
+const placeholderFor = (path: string, type: string) =>
+  TYPE_PLACEHOLDERS[`${type}:${generic(path)}`] ??
   PATH_PLACEHOLDERS[generic(path)] ?? (isItemPath(path) ? (ITEM_PLACEHOLDERS[lastKey(path)] ?? "文字を入力") : path === "period" ? "期間（例: 3月31日まで）" : (PLACEHOLDERS[path] ?? "文字を入力"));
-const isSingleLine = (path: string) => (PATH_SINGLE_LINE.has(generic(path)) ? true : isItemPath(path) ? ITEM_SINGLE_LINE.has(lastKey(path)) : SINGLE_LINE.has(path));
+const isSingleLine = (path: string, type: string) => TYPE_SINGLE_LINE.has(`${type}:${generic(path)}`) || (PATH_SINGLE_LINE.has(generic(path)) ? true : isItemPath(path) ? ITEM_SINGLE_LINE.has(lastKey(path)) : SINGLE_LINE.has(path));
 
+const typeOf = (doc: LpDoc, sectionId: string) => doc.sections.find((x) => x.id === sectionId)?.type ?? "";
 const limitOf = (doc: LpDoc, sectionId: string, path: string) => {
   const s = doc.sections.find((x) => x.id === sectionId);
   return s ? textLimit(s, path) : null;
@@ -88,8 +106,8 @@ export function Canvas({
       value={value}
       as={as}
       className={className}
-      placeholder={placeholderFor(path)}
-      multiline={!isSingleLine(path)}
+      placeholder={placeholderFor(path, typeOf(doc, sectionId))}
+      multiline={!isSingleLine(path, typeOf(doc, sectionId))}
       // 保存するときに切られる長さ。定義の上限をそのまま使い、入力の時点で止める
       maxLength={limitOf(doc, sectionId, path)}
       onChange={(v) => ops.apply((d) => setSectionProp(d, sectionId, path, v), `${sectionId}:${path}`)}
@@ -173,6 +191,12 @@ export function Canvas({
               {!lpFooterHasContent(data) && <p className="px-6 py-6 text-center font-sans text-[12px] text-(--lp-muted)/70">フッターは、「設定 → 店舗情報」に店名・住所・電話を入れると自動で出ます</p>}
               {lpFooterHasContent(data) && <span className="pointer-events-none absolute top-2 right-3 font-sans text-[11px] text-(--lp-muted)/70">フッター（店名・住所・電話は自動で入ります）</span>}
             </div>
+            {/* 画面に固定する予約・連絡ボタン: 押すと設定を開く(ページの枠の下端・右端に重なる) */}
+            <LpFixedCta
+              mode={doc.fixedCta.mode}
+              links={fixedCtaLinks(doc.fixedCta, data)}
+              editing={{ selected: selectedId === FIXED_CTA_ID, onEdit: () => ops.select(FIXED_CTA_ID) }}
+            />
           </LpRoot>
         </div>
         <p className="mt-3 text-center text-[12px] text-subtle">文字はクリックすると、その場で書き換えられます。変更は自動で下書きに保存されます。</p>

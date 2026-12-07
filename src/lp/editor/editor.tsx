@@ -8,7 +8,7 @@ import { commit, duplicateSection, initHistory, insertSection, moveSection, redo
 import { createCheckpoint, publishDraft, saveDraft } from "./actions";
 import type { AiInfo } from "./ai-panel";
 import { Canvas } from "./canvas";
-import { type EditorOps, HEADER_ID, Sidebar, type Tab } from "./sidebar";
+import { type EditorOps, FIXED_CTA_ID, HEADER_ID, Sidebar, type Tab } from "./sidebar";
 import type { Device } from "./thumb";
 
 export type EditorPage = { id: number; title: string; updatedAt: string; draft: LpDoc; published: LpDoc | null };
@@ -327,6 +327,7 @@ export function LpEditor({
             ops={ops}
             selected={selected}
             headerOpen={selectedId === HEADER_ID}
+            fixedOpen={selectedId === FIXED_CTA_ID}
             adding={adding}
             allowedTypes={allowedTypes}
             tab={tab}

@@ -4,6 +4,7 @@
 
 import { LP_SECTION_ORDER, LP_STARTER_SECTIONS, SECTION_DEFS } from "@/lp/sections/defs";
 import { bool, image, type LpButton, type LpVariant, normalizeButton, obj, safeUrl, str } from "./kit";
+import { DEFAULT_LP_FIXED_CTA, type LpContactMethod, type LpFixedCta, normalizeContacts, normalizeFixedCta } from "./contacts";
 import type { SectionDef } from "./section-def";
 import type { LpData, LpLinkData, LpSourceName, LpSources } from "./sources";
 
@@ -90,6 +91,27 @@ export const DEFAULT_LP_THEME: LpTheme = { palette: "linen", font: "sans", motio
 // ---- ボタンのリンク先(型と部品は kit.ts) ----
 
 export { LP_BUTTON_KINDS, LP_LIST_MAX, safeUrl, type LpButton, type LpButtonKind, type LpVariant } from "./kit";
+export {
+  CONTACT_AUTO_IDS,
+  CONTACT_DEFAULT_LABELS,
+  CONTACT_KIND_LABELS,
+  CONTACT_KINDS,
+  CONTACT_LIMITS,
+  canonicalContactValue,
+  contactChoices,
+  contactValueError,
+  DEFAULT_LP_FIXED_CTA,
+  fixedCtaLinks,
+  LP_FIXED_CTA_MAX,
+  LP_FIXED_CTA_MODE_IDS,
+  LP_FIXED_CTA_MODES,
+  resolveContacts,
+  type ContactKind,
+  type LpContactLink,
+  type LpContactMethod,
+  type LpFixedCta,
+  type LpFixedCtaMode,
+} from "./contacts";
 
 // ---- セクション(種類ごとの定義は src/lp/sections/<パック>/<種類>/def.ts。ここでは登録された定義から型と一覧を作る) ----
 
@@ -102,6 +124,9 @@ export type { HeroProps } from "@/lp/sections/core/hero/def";
 export type { MapProps } from "@/lp/sections/core/map/def";
 export type { ReasonItem, ReasonsProps } from "@/lp/sections/core/reasons/def";
 export type { VoiceItem, VoicesProps } from "@/lp/sections/core/voices/def";
+export type { ContactMethodItem, ContactProps } from "@/lp/sections/core/contact/def";
+export type { NewsItem, NewsProps } from "@/lp/sections/core/news/def";
+export type { PeopleItem, PeopleProps } from "@/lp/sections/core/people/def";
 export type { CampaignProps } from "@/lp/sections/salon/campaign/def";
 export type { MenuProps } from "@/lp/sections/salon/menu/def";
 export { staffForLp, upsertMember, type StaffMember, type StaffProps } from "@/lp/sections/salon/staff/def";
@@ -142,7 +167,7 @@ const isSectionType = (v: unknown): v is LpSectionType => typeof v === "string" 
 // ---- LP 全体 ----
 
 /** meta = 検索結果や SNS に出るタイトルと説明(空なら LP の名前と店名から作る) */
-export type LpDoc = { v: 1; meta: { title: string; description: string }; theme: LpTheme; header: LpHeader; sections: LpSection[] };
+export type LpDoc = { v: 1; meta: { title: string; description: string }; theme: LpTheme; header: LpHeader; fixedCta: LpFixedCta; sections: LpSection[] };
 
 // お店のデータ(「設定」から自動で反映する内容)の形は sources.ts
 export type { LpData, LpLinkData, LpReview, LpSourceName, LpSources } from "./sources";
@@ -295,6 +320,8 @@ export function starterDoc(ids: () => string = newSectionId, allowed: readonly L
     meta: { title: "", description: "" },
     theme: { ...DEFAULT_LP_THEME },
     header: { ...DEFAULT_LP_HEADER, links: defaultHeaderLinks(sections) },
+    // 新しいページは、スマホの下の帯(予約・電話)をはじめから出す。保存済みのページは「出さない」のまま(normalizeFixedCta)
+    fixedCta: { ...DEFAULT_LP_FIXED_CTA },
     sections,
   };
 }
@@ -401,6 +428,7 @@ export function normalizeLpDoc(v: unknown): LpDoc {
       parallax: normalizeParallax(theme.parallax),
     },
     header: normalizeHeader(o.header, sections),
+    fixedCta: normalizeFixedCta(o.fixedCta),
     sections,
   };
 }
@@ -525,12 +553,13 @@ export type LpSettings = {
   adminOrigin: string | null; // 管理画面の URL(独自ドメインの LP から管理画面へ移るときに使う)。公開の操作のたびに記録する
   businessKind: string; // 業種(例: 飲食店・カフェ・整体院)。AI への前提「日本の◯◯」に使う。空なら「お店」
   bookingUrl: string | null; // 予約ボタンの行き先(外部の予約サイト)。空なら、電話のボタンになる
+  contacts: LpContactMethod[]; // 連絡手段(LINE・メール・ほかの電話など)。予約・問い合わせのセクションと固定のボタンが、ここから選ぶ
 };
 
 /** 業種の文字数の上限 */
 export const LP_BUSINESS_KIND_MAX = 20;
 
-export const DEFAULT_LP_SETTINGS: LpSettings = { enabled: false, offRedirect: false, offRedirectUrl: null, adminOrigin: null, businessKind: "", bookingUrl: null };
+export const DEFAULT_LP_SETTINGS: LpSettings = { enabled: false, offRedirect: false, offRedirectUrl: null, adminOrigin: null, businessKind: "", bookingUrl: null, contacts: [] };
 
 const httpUrl = (v: unknown): string | null => {
   const s = typeof v === "string" ? v.trim() : "";
@@ -553,6 +582,7 @@ export function normalizeLpSettings(v: unknown): LpSettings {
     adminOrigin: origin ? new URL(origin).origin : null,
     businessKind: str(o.businessKind, LP_BUSINESS_KIND_MAX).trim(),
     bookingUrl: httpUrl(o.bookingUrl),
+    contacts: normalizeContacts(o.contacts),
   };
 }
 

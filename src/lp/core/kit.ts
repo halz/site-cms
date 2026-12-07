@@ -29,6 +29,11 @@ export const LP_LIST_MAX = {
   infoRows: 16,
   stats: 8,
   flowSteps: 8,
+  // 人・スタッフ: 12 人 / お知らせ: 20 件 / 予約・問い合わせ(セクションに並べる手段): 6 つ / サイトの設定に登録できる連絡手段: 8 つ
+  people: 12,
+  news: 20,
+  contactMethods: 6,
+  contactSettings: 8,
 } as const;
 
 // ---- 保存値の正規化の部品 ----

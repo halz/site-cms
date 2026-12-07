@@ -227,7 +227,7 @@ export function ImageField({ pageId, value, onChange, hint, compact = false }: {
   );
 }
 
-export type ListFieldDef = { key: string; label: string; multiline?: boolean; rows?: number; maxLength?: number; placeholder?: string };
+export type ListFieldDef = { key: string; label: string; multiline?: boolean; rows?: number; maxLength?: number; placeholder?: string; hint?: string };
 
 /**
  * 一覧の編集(選ばれる理由・お客様の声・よくある質問など)。項目ごとに入力欄を並べ、追加・上下の移動・削除ができる。
@@ -279,7 +279,7 @@ export function ListEditor<T extends Record<string, unknown>>({
             </button>
           </div>
           {fields.map((f) => (
-            <TextField key={f.key} label={f.label} value={typeof it[f.key] === "string" ? (it[f.key] as string) : ""} multiline={f.multiline} rows={f.rows} maxLength={f.maxLength} placeholder={f.placeholder} onChange={(v) => onText(i, f.key, v)} />
+            <TextField key={f.key} label={f.label} value={typeof it[f.key] === "string" ? (it[f.key] as string) : ""} multiline={f.multiline} rows={f.rows} maxLength={f.maxLength} placeholder={f.placeholder} hint={f.hint} onChange={(v) => onText(i, f.key, v)} />
           ))}
           {extra?.(it, i)}
         </fieldset>

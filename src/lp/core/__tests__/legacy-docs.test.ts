@@ -27,7 +27,8 @@ describe("main(段階 1A より前)で作った文書", () => {
 
   it.each(["starter", "defaults", "rich"] as const)("%s: 正規化しても 1 文字も変わらない(旧い既定の文もそのまま残る)", (key) => {
     const doc = docs[key];
-    expect(normalizeLpDoc(doc)).toEqual(doc);
+    // 変わるのは、段階 1B(後半)で足した「固定ボタン」の設定だけ。保存済みのページは「出さない」(見た目は変わらない)
+    expect(normalizeLpDoc(doc)).toEqual({ ...doc, fixedCta: { mode: "none", items: [] } });
   });
 
   it("旧い既定の文は、新しい既定の文に置き換わらない", () => {

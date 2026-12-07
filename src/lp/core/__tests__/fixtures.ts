@@ -39,6 +39,12 @@ export const FULL_DATA: LpData = {
     { id: 1, name: "カット + カラー", setPrice: 11000, regularPrice: 13200, menuText: "カット ＋ カラー", startDate: "2026-11-01", endDate: "2026-12-31" },
     { id: 2, name: "平日トリートメント", setPrice: 2800, regularPrice: 3300, menuText: "トリートメント", startDate: null, endDate: null },
   ],
+  // サイトの設定の連絡手段と、今日の日付(お知らせの「古くなったら隠す」の判定。固定して、スナップショットが日付で変わらないようにする)
+  contacts: [
+    { id: "line1", kind: "line", label: "LINE で相談", value: "https://lin.ee/sample" },
+    { id: "mail1", kind: "mail", label: "", value: "info@example.com" },
+  ],
+  today: "2026-03-10",
 };
 
 /** 何も設定していないお店(電話なし・Web 予約オフ・連携なし) */
@@ -51,6 +57,8 @@ export const EMPTY_DATA: LpData = {
   instagram: null,
   googleReviews: null,
   promotions: [],
+  contacts: [],
+  today: "2026-03-10",
 };
 
 const IMG = (n: number) => `/site-assets/${String(n).padStart(32, "0")}`;
@@ -107,6 +115,35 @@ const RICH: { [T in LpSectionType]: Partial<LpSectionProps[T]> } = {
     note: "祝日は営業します。",
   },
   stats: { image: IMG(9) },
+  people: {
+    items: [
+      { name: "山田 花子", role: "オーナー", bio: "カットが得意です。", facts: ["経験 14 年", "国家資格", ""], photo: IMG(11), links: [{ kind: "instagram", url: "https://www.instagram.com/hanako/" }, { kind: "x", url: "" }] },
+      { name: "佐藤 太郎", role: "スタッフ", bio: "", facts: ["", "", ""], photo: null, links: [{ kind: "instagram", url: "" }, { kind: "x", url: "" }] },
+      { name: "", role: "肩書だけの人は出さない", bio: "", facts: ["", "", ""], photo: null, links: [{ kind: "instagram", url: "" }, { kind: "x", url: "" }] },
+    ],
+  },
+  news: {
+    limit: 3,
+    staleDays: 180,
+    items: [
+      { date: "2026-03-01", title: "3 月の営業について", body: "通常どおり営業します。", tag: "営業", url: "https://example.com/news/1", image: IMG(12) },
+      { date: "2026-02-20", title: "新メニューのお知らせ", body: "", tag: "新着", url: "", image: null },
+      { date: "2025-01-01", title: "古いお知らせ(自動で隠れる)", body: "", tag: "", url: "", image: null },
+      { date: "", title: "日付のないお知らせ", body: "", tag: "", url: "", image: null },
+      { date: "2026-01-15", title: "", body: "見出しが空のお知らせは出ない", tag: "", url: "", image: null },
+    ],
+  },
+  contact: {
+    methods: [
+      { ref: "auto:booking", label: "", note: "", primary: true },
+      { ref: "auto:tel", label: "", note: "受付 10:00〜19:00", primary: false },
+      { ref: "line1", label: "", note: "", primary: false },
+      { ref: "mail1", label: "", note: "返信は翌営業日", primary: false },
+      { ref: "auto:instagram", label: "", note: "", primary: false },
+      { ref: "missing", label: "登録のない手段は出ない", note: "", primary: false },
+    ],
+    image: IMG(13),
+  },
   flow: { steps: [{ title: "お問い合わせ", body: "お電話から。", duration: "約 5 分", image: IMG(10) }, { title: "ご来店", body: "ご予約の時間にお越しください。", duration: "", image: null }, { title: "", body: "", duration: "約 1 日", image: null }] },
 };
 
@@ -123,6 +160,8 @@ export const ALL_CASES = LP_SECTION_TYPES.flatMap((type) => LP_SECTIONS[type].va
 export const LEGACY_TYPES: LpSectionType[] = ["hero", "concept", "reasons", "menu", "campaign", "staff", "gallery", "instagram", "reviews", "map", "voices", "faq", "access", "cta"];
 /** 段階 1B(前半)で足した 4 種類 */
 export const NEW_TYPES: LpSectionType[] = ["price", "info", "stats", "flow"];
+/** 段階 1B(後半)で足した 3 種類 */
+export const NEW_TYPES_B: LpSectionType[] = ["people", "news", "contact"];
 
 /** 14 種類を 1 つずつ(先頭のデザイン案で)並べたページ */
 export function allTypesDoc(layout: LpDoc["theme"]["layout"] = "standard"): LpDoc {
@@ -131,6 +170,8 @@ export function allTypesDoc(layout: LpDoc["theme"]["layout"] = "standard"): LpDo
     v: 1,
     meta: { title: "", description: "" },
     theme: { ...DEFAULT_LP_THEME, layout },
+    // 固定のボタンは、保存済みのページと同じ「出さない」
+    fixedCta: { mode: "none", items: [] },
     header: { ...DEFAULT_LP_HEADER, links: [{ sectionId: "s4", label: "" }, { sectionId: "s6", label: "スタッフ紹介" }, { sectionId: "s13", label: "" }], phone: true, instagram: true, hours: true, progress: true },
     sections,
   };
