@@ -3,12 +3,15 @@ import { applySmsDelivery } from "@/lib/data/sms";
 import { safeEqual } from "@/lib/safe-equal";
 import { toDelivery } from "@/lib/notify/smslink";
 import { getSmsSettings } from "@/lib/settings";
+import { apiGuard } from "@/lib/api-guard";
 
 /**
  * SMSLINK(CPaaS NOW)からの Webhook。配信結果(届いた・届かなかった)を送信記録に反映する。
  * 署名が無いので、URL に入れた推測できない値(設定の webhookSecret)で確かめる。200 以外だと 10 分おきに 5 回まで再送される
  */
 export async function POST(request: Request, { params }: { params: Promise<{ secret: string }> }) {
+  const off = await apiGuard("sms"); // 設定 → API でオフなら 404
+  if (off) return off;
   const { secret } = await params;
   const s = await getSmsSettings();
   if (!s.webhookSecret || !safeEqual(secret, s.webhookSecret)) return new NextResponse("Not Found", { status: 404 });

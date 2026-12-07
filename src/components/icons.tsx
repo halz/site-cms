@@ -97,6 +97,14 @@ export const ShieldIcon = (p: P) => (
     <path d="m5.1 7 1.3 1.3 2.5-2.6" />
   </Svg>
 );
+/** API(差し込みプラグ) */
+export const PlugIcon = (p: P) => (
+  <Svg {...p}>
+    <path d="M5 1.6v2.6M9 1.6v2.6" />
+    <path d="M3.4 4.2h7.2v2.2a3.6 3.6 0 0 1-7.2 0V4.2Z" />
+    <path d="M7 10v2.4" />
+  </Svg>
+);
 export const PlusIcon = (p: P) => (
   <Svg {...p}>
     <path d="M7 2.4v9.2M2.4 7h9.2" />

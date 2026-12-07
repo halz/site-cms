@@ -5,9 +5,12 @@ import { audit } from "@/lib/data/audit";
 import { customers } from "@/db/schema";
 import { CUSTOMER_TEMPLATE_HEADER, toCsv } from "@/lib/domain/csv-import";
 import { jstDate } from "@/lib/domain/time";
+import { apiGuard } from "@/lib/api-guard";
 
 // 認証は proxy で実施済み
 export async function GET(request: Request) {
+  const off = await apiGuard("export"); // 設定 → API でオフなら 404
+  if (off) return off;
   await connection();
   const type = new URL(request.url).searchParams.get("type") ?? "customers";
   let rows: (string | number | null)[][];

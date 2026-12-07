@@ -6,7 +6,6 @@ import { isGodMode } from "@/lib/auth";
 import { getAiSettings } from "@/lib/ai/settings";
 import { countLpAiThisMonth } from "@/lib/data/ai-usage";
 import { AI_FEATURES, AI_PROVIDERS, AI_SECRET_FIELDS, type AiProviderId, isProviderReady, maskSecret } from "@/lib/domain/ai";
-import { isCmsMode } from "@/lib/app-mode";
 import { getLpSettings } from "@/lp/public";
 import { CredentialsForm, type CredentialsView, FeatureForm } from "./ai-forms";
 
@@ -43,7 +42,7 @@ export default async function AiSettingsPage() {
       <section className="space-y-3">
         <h2 className="section-title">機能ごとの接続先</h2>
         {/* 仕入伝票の読み取り(ocr)はサロンの管理画面だけ(CMS モードでは LP の AI 編集だけ) */}
-        {AI_FEATURES.filter((f) => !isCmsMode() || f === "lp").map((f) => (
+        {AI_FEATURES.filter((f) => f === "lp").map((f) => (
           <FeatureForm
             key={f}
             feature={f}

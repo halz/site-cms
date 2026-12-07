@@ -6,22 +6,17 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 import { MenuIcon, SearchIcon, XIcon } from "@/components/icons";
 import { openCommandMenu } from "./command-menu";
 import { titleFor } from "./nav";
-import { Notifications, type NotificationItem } from "./notifications";
-import { SidebarContent, type Badges, type Features } from "./sidebar";
+import { SidebarContent, type Features } from "./sidebar";
 
 export function AppHeader({
   shopName,
-  badges,
   features,
-  notifications,
   god = false,
 }: {
   shopName: string;
   /** オーナー専用の全権限(Godmode)でログイン中 */
   god?: boolean;
-  badges: Badges;
   features: Features;
-  notifications: NotificationItem[];
 }) {
   const pathname = usePathname();
   const [menuOpen, setMenuOpen] = useState(false);
@@ -49,7 +44,7 @@ export function AppHeader({
           {god && (
             <span
               className="chip shrink-0 border border-[var(--tag-purple-border)] bg-[var(--tag-purple-bg)] font-semibold text-[var(--tag-purple-text)]"
-              title="オーナー専用の全権限でログイン中（会計の修正・削除と履歴が使えます）"
+              title="オーナー専用の全権限でログイン中"
             >
               Godmode
             </span>
@@ -64,7 +59,6 @@ export function AppHeader({
             <span className="hidden text-[12px] md:inline">検索</span>
             <span className="kbd hidden md:inline-flex">{isMac ? "⌘K" : "Ctrl K"}</span>
           </button>
-          <Notifications items={notifications} />
           <Link
             href="/admin/settings"
             className="btn-secondary hidden gap-1.5 pr-3 pl-1.5 sm:inline-flex"
@@ -90,7 +84,7 @@ export function AppHeader({
             >
               <XIcon />
             </button>
-            <SidebarContent shopName={shopName} badges={badges} features={features} onNavigate={() => setMenuOpen(false)} />
+            <SidebarContent shopName={shopName} features={features} onNavigate={() => setMenuOpen(false)} />
           </div>
         </div>
       )}

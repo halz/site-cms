@@ -5,6 +5,7 @@ import { normalizeCheckinSettings, type CheckinSettings } from "@/lib/domain/che
 import { db } from "@/db/client";
 import { settings } from "@/db/schema";
 import { normalizePermissions, type PermissionSettings } from "@/lib/domain/permissions";
+import { normalizeApiSwitches, type ApiSwitchKey, type ApiSwitches } from "@/lib/domain/api-switches";
 import { INITIAL_GUARD, type GuardState } from "@/lib/domain/login-guard";
 import { type CategoryColors, DEFAULT_CATEGORY_COLORS, normalizeCategoryColors } from "@/lib/labels";
 
@@ -300,4 +301,24 @@ export async function saveFavicon(value: FaviconData | null): Promise<void> {
     [FAVICON_VERSION_KEY, value.updatedAt],
   ] as const)
     await db.insert(settings).values({ key, value: v }).onConflictDoUpdate({ target: settings.key, set: { value: v } });
+}
+
+// ---- API のオン・オフ(サロン時代から残している API。既定はすべてオフ。src/lib/domain/api-switches.ts) ----
+const API_SWITCHES_KEY = "api_switches";
+
+export async function getApiSwitches(): Promise<ApiSwitches> {
+  const row = await db.query.settings.findFirst({ where: eq(settings.key, API_SWITCHES_KEY) });
+  return normalizeApiSwitches(row?.value);
+}
+
+export async function saveApiSwitches(value: ApiSwitches): Promise<void> {
+  await db
+    .insert(settings)
+    .values({ key: API_SWITCHES_KEY, value })
+    .onConflictDoUpdate({ target: settings.key, set: { value } });
+}
+
+/** その API がオンか(オフの API はルートで 404 を返す) */
+export async function isApiEnabled(key: ApiSwitchKey): Promise<boolean> {
+  return (await getApiSwitches())[key];
 }

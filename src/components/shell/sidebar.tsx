@@ -5,14 +5,12 @@ import { usePathname } from "next/navigation";
 import { useCallback, useEffect, useRef, useSyncExternalStore } from "react";
 import { LogoutIcon } from "@/components/icons";
 import { logout } from "@/app/admin/login/actions";
-import { isActive, navFor, type BadgeKey, type Feature } from "./nav";
+import { isActive, navFor, type Feature } from "./nav";
 import { ThemeToggle } from "./theme-toggle";
-
-export type Badges = Partial<Record<BadgeKey, number>>;
 
 export type Features = Record<Feature, boolean>;
 
-export function SidebarContent({ shopName, badges, features, onNavigate }: { shopName: string; badges: Badges; features: Features; onNavigate?: () => void }) {
+export function SidebarContent({ shopName, features, onNavigate }: { shopName: string; features: Features; onNavigate?: () => void }) {
   const pathname = usePathname();
   const nav = navFor(features);
   return (
@@ -23,7 +21,7 @@ export function SidebarContent({ shopName, badges, features, onNavigate }: { sho
         </span>
         <span className="min-w-0">
           <span className="block truncate text-[14px] leading-none font-medium tracking-[-0.01em]">{shopName}</span>
-          <span className="mt-1 block text-[12px] leading-none text-subtle">{features.salon ? "サロン管理" : "サイト管理"}</span>
+          <span className="mt-1 block text-[12px] leading-none text-subtle">サイト管理</span>
         </span>
       </Link>
 
@@ -34,7 +32,6 @@ export function SidebarContent({ shopName, badges, features, onNavigate }: { sho
             <ul className="flex flex-col gap-0.5">
               {g.items.map((item) => {
                 const active = isActive(item, pathname);
-                const count = item.badge ? badges[item.badge] : 0;
                 return (
                   <li key={item.href}>
                     <Link
@@ -45,7 +42,6 @@ export function SidebarContent({ shopName, badges, features, onNavigate }: { sho
                     >
                       <item.Icon className="size-3.5 text-subtle transition-colors group-hover:text-icon group-data-[active=true]:text-icon" />
                       <span className="flex-1 truncate">{item.label}</span>
-                      {!!count && <span className="count-badge">{count}</span>}
                     </Link>
                   </li>
                 );
@@ -73,7 +69,7 @@ const MAX = 400;
 const DEFAULT = 248;
 
 /** PC 用サイドバー。右端のつまみで幅を変えられる(200〜400px、保存して次回も反映) */
-export function Sidebar(props: { shopName: string; badges: Badges; features: Features }) {
+export function Sidebar(props: { shopName: string; features: Features }) {
   return (
     <aside className="relative hidden w-(--sidebar-width) shrink-0 border-r border-border bg-sidebar lg:block">
       <SidebarContent {...props} />

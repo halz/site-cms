@@ -4,9 +4,12 @@ import { exchangeCode, LINE_STATE_COOKIE, upsertLineCustomer } from "@/lib/line-
 import { safeBookPath, setMemberCookie } from "@/lib/member";
 import { safeEqual } from "@/lib/safe-equal";
 import { getBookingSettings } from "@/lib/settings";
+import { apiGuard } from "@/lib/api-guard";
 
 /** LINE から戻ってきた: state を確かめ、ID トークンを検証して、顧客を自動登録・ログイン */
 export async function GET(request: NextRequest) {
+  const off = await apiGuard("line"); // 設定 → API でオフなら 404
+  if (off) return off;
   const sp = request.nextUrl.searchParams;
   let saved: { state?: string; nonce?: string; next?: string } = {};
   try {

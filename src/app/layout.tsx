@@ -1,6 +1,5 @@
 import type { Metadata, Viewport } from "next";
 import { GeistSans } from "geist/font/sans";
-import { isCmsMode } from "@/lib/app-mode";
 import { getFaviconVersion, getSettings } from "@/lib/settings";
 import "./globals.css";
 
@@ -8,11 +7,11 @@ export async function generateMetadata(): Promise<Metadata> {
   // 設定でアイコンを変えていればそれを、なければ既定の /icon.svg を使う(?v= で変更をすぐ反映)
   const v = await getFaviconVersion().catch(() => null);
   const icon = v ? `/api/favicon?v=${encodeURIComponent(v)}` : "/icon.svg";
-  // CMS モード(サイトの管理画面)では、お店の名前を出す
-  const name = isCmsMode() ? ((await getSettings().catch(() => null))?.shopName.trim() || "サイト") : "Rota Hair";
+  // お店の名前を出す
+  const name = (await getSettings().catch(() => null))?.shopName.trim() || "サイト";
   return {
     title: { default: `${name} 管理`, template: `%s | ${name} 管理` },
-    description: isCmsMode() ? `${name} サイトの管理` : "Rota Hair バックオフィス",
+    description: `${name} サイトの管理`,
     robots: { index: false, follow: false },
     icons: { icon, apple: v ? icon : undefined },
   };

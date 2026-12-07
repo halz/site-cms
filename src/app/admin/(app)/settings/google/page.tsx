@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import { isCmsMode } from "@/lib/app-mode";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
@@ -16,7 +15,7 @@ import { getConnection, getSocialSettings, latestReviewsWithText, reviewSummary 
 import { socialRedirectUri } from "@/lib/social/urls";
 import { getSettings } from "@/lib/settings";
 import { disconnect, syncNow } from "../social/actions";
-import { appFields, ConnectBanners, dt, GoogleBooking, GoogleHours, IntegrationCard, Row } from "../social/parts";
+import { appFields, ConnectBanners, dt, IntegrationCard, Row } from "../social/parts";
 import { ActionButton, AppSettingsForm, LocationPicker, MapSettingsForm, PlaceSearch } from "../social/social-forms";
 
 export const metadata: Metadata = { title: "Google 連携" };
@@ -31,7 +30,6 @@ export default async function GoogleSettingsPage({ searchParams }: PageProps<"/a
   await connection();
   const access = await socialAccess();
   if (!access.view) redirect("/admin/settings");
-  const cms = isCmsMode();
   const [sp, s, shop, google, apps, god, redirectUri, pages] = await Promise.all([
     searchParams,
     getSocialSettings(),
@@ -264,9 +262,6 @@ export default async function GoogleSettingsPage({ searchParams }: PageProps<"/a
               </Link>
               {!ro && <ActionButton run={syncNow.bind(null, "google")} label="口コミを取り込む" pendingLabel="取り込み中…" />}
             </div>
-            {/* 営業時間の反映・予約ボタン(Web 予約)はサロンの管理画面だけ(CMS モードでは出さない) */}
-            {!cms && <GoogleHours ro={ro} autoSync={s.gbpAutoSync} />}
-            {!cms && <GoogleBooking ro={ro} />}
             {!ro && (
               <div className="border-t border-border pt-4">
                 <ActionButton
