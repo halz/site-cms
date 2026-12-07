@@ -137,10 +137,10 @@ exports[`セクションの表示(種類 × デザイン案) > flow / horizontal
 
 exports[`セクションの表示(種類 × デザイン案) > flow / photo 1`] = `
 {
-  "editing": "3236 a66f825d3b028644",
-  "emptyEditing": "4470 b9c6e0641de027a2",
-  "emptyPublic": "4313 e4e02a4ca357ac2a",
-  "public": "2293 5ac9df29997b257f",
+  "editing": "3472 2d8b7b1060647fbf",
+  "emptyEditing": "4406 41b177a838104b10",
+  "emptyPublic": "4249 d5de32a5d707dc81",
+  "public": "2520 cde5cc8a2c547beb",
 }
 `;
 
@@ -317,10 +317,10 @@ exports[`セクションの表示(種類 × デザイン案) > price / list 1`] 
 
 exports[`セクションの表示(種類 × デザイン案) > price / photo 1`] = `
 {
-  "editing": "5301 3b3a40e6080638c9",
-  "emptyEditing": "3848 7b9f2149a8d210f0",
-  "emptyPublic": "3848 7b9f2149a8d210f0",
-  "public": "4513 c39f7cd54543a504",
+  "editing": "5413 4780a67d457018ff",
+  "emptyEditing": "3894 10759dd7f816da87",
+  "emptyPublic": "3894 10759dd7f816da87",
+  "public": "4637 70399b85a4d6f430",
 }
 `;
 
@@ -389,28 +389,28 @@ exports[`セクションの表示(種類 × デザイン案) > staff / circle 1`
 
 exports[`セクションの表示(種類 × デザイン案) > stats / band 1`] = `
 {
-  "editing": "3125 21b8bc67d2831643",
-  "emptyEditing": "3125 21b8bc67d2831643",
-  "emptyPublic": "3125 21b8bc67d2831643",
-  "public": "3125 21b8bc67d2831643",
+  "editing": "3493 6444e01d945b34d6",
+  "emptyEditing": "3493 6444e01d945b34d6",
+  "emptyPublic": "3493 6444e01d945b34d6",
+  "public": "3493 6444e01d945b34d6",
 }
 `;
 
 exports[`セクションの表示(種類 × デザイン案) > stats / photo 1`] = `
 {
-  "editing": "3515 ea0eb4c1a357d7ee",
-  "emptyEditing": "3125 21b8bc67d2831643",
-  "emptyPublic": "3125 21b8bc67d2831643",
-  "public": "3515 ea0eb4c1a357d7ee",
+  "editing": "3883 a924b3065e913884",
+  "emptyEditing": "3493 6444e01d945b34d6",
+  "emptyPublic": "3493 6444e01d945b34d6",
+  "public": "3883 a924b3065e913884",
 }
 `;
 
 exports[`セクションの表示(種類 × デザイン案) > stats / row 1`] = `
 {
-  "editing": "3241 33946e5e38ad4ec8",
-  "emptyEditing": "3241 33946e5e38ad4ec8",
-  "emptyPublic": "3241 33946e5e38ad4ec8",
-  "public": "3241 33946e5e38ad4ec8",
+  "editing": "3609 5de427b067d335d8",
+  "emptyEditing": "3609 5de427b067d335d8",
+  "emptyPublic": "3609 5de427b067d335d8",
+  "public": "3609 5de427b067d335d8",
 }
 `;
 

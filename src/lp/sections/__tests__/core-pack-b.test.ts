@@ -184,6 +184,18 @@ describe("料金・メニュー表の表示", () => {
     expect(grid(6)).toContain("@3xl:grid-cols-2");
   });
 
+  it("写真つき: 列の数はカテゴリごとの行の数で決まる(1 行だけのカテゴリは、行の総数が多くても細いカードにならない)", () => {
+    const cat = (name: string, n: number) => ({ name, note: "", rows: rows(n) });
+    const h = html(sec("price", "photo", { categories: [cat("A", 1), cat("B", 3), cat("C", 2), cat("D", 5)] }));
+    const count = (re: RegExp) => (h.match(re) ?? []).length;
+    expect(count(/max-w-\[560px\]/g)).toBe(1); // 1 行のカテゴリ(見出しも含めて中央の幅 560px)
+    expect(count(/@3xl:grid-cols-3/g)).toBe(1); // 3 行のカテゴリ
+    expect(count(/@3xl:grid-cols-2/g)).toBe(2); // 2 行・5 行のカテゴリ
+    // 総数は 11 行でも、1 行のカテゴリを 2 列の格子に入れない
+    const single = html(sec("price", "photo", { categories: [cat("A", 1), cat("B", 8)] }));
+    expect(single).toContain("max-w-[560px]");
+  });
+
   it("写真が無い行でも崩れずに出る。写真があれば画像になる", () => {
     const withPhoto = html(sec("price", "photo", { categories: [{ name: "", note: "", rows: [{ ...newPriceRow(), name: "A", price: "¥1", photo: IMG }] }] }));
     expect(withPhoto).toContain(IMG);
@@ -292,6 +304,26 @@ describe("数字で見るの表示", () => {
     expect(w(8)).toBe("@3xl:w-1/4");
   });
 
+  it("スマホ(2 列): 奇数個のときは、最後の項目が全幅(3 個なら 3 つめ)。PC の列数は変わらない", () => {
+    const lis = (n: number) => [...html(sec("stats", "row", { items: items(n) })).matchAll(/<li class="([^"]*)"/g)].map((m) => m[1]);
+    for (const n of [1, 3, 5, 7]) {
+      const c = lis(n);
+      expect(c).toHaveLength(n);
+      expect(c[n - 1]).toMatch(/(^| )w-full( |$)/);
+      for (const other of c.slice(0, -1)) expect(other).toMatch(/(^| )w-1\/2( |$)/);
+    }
+    for (const n of [2, 4, 6, 8]) for (const c of lis(n)) expect(c).toMatch(/(^| )w-1\/2( |$)/);
+  });
+
+  it("4 列以上(PC): 数字と単位は折り返さず、数字の大きさは全部の列で同じ(列の幅から決める)", () => {
+    const h = html(sec("stats", "row", { items: [{ value: "8,888+", unit: "都道", label: "a", caption: "" }, { value: "¥8,888", unit: "分", label: "b", caption: "" }, { value: "88,888", unit: "日", label: "c", caption: "" }, { value: "3,000+", unit: "席", label: "d", caption: "" }] }));
+    expect(h).toContain("@3xl:flex-nowrap");
+    expect(h.match(/whitespace-nowrap/g)?.length).toBeGreaterThanOrEqual(8); // 数字 4 + 単位 4
+    // 大きさは <p>(1 つずつ)に同じ指定で、中の数字は 1em
+    const sizes = new Set([...h.matchAll(/<p class="flex flex-wrap[^"]*?(text-\[clamp\([^ ]*)/g)].map((m) => m[1]));
+    expect(sizes.size).toBe(1);
+  });
+
   it("数字が空の項目は公開ページに出ない(列数は出る項目の数で決まる)。編集中は出る", () => {
     const list = [{ value: "12", unit: "年", label: "営業", caption: "" }, { value: "", unit: "", label: "空の項目", caption: "" }, { value: "3", unit: "席", label: "座席", caption: "" }];
     const pub = html(sec("stats", "row", { items: list }));
@@ -341,6 +373,36 @@ describe("流れの表示", () => {
     expect(c("horizontal", 8)).toContain("@4xl:grid-cols-4");
     expect(c("photo", 4)).not.toContain("@4xl:grid-cols-4");
     expect(c("photo", 8)).toContain("@4xl:grid-cols-4");
+  });
+
+  it("1 ステップだけのときは、どのデザイン案にも番号を出さない(2 つ以上のときは出す)", () => {
+    for (const variant of ["vertical", "horizontal", "photo"]) {
+      const one = html(sec("flow", variant, { steps: steps(1) }));
+      expect(one, `${variant} 1 つ`).not.toContain("STEP");
+      expect(one, `${variant} 1 つ`).not.toMatch(/>0?1</);
+      expect(one).toContain("手1<");
+      const two = html(sec("flow", variant, { steps: steps(2) }));
+      expect(two, `${variant} 2 つ`).toMatch(variant === "vertical" ? />2</ : />(02|STEP 02)</);
+    }
+  });
+
+  it("写真つき: 写真があるステップにも番号を出す(写真の角に重ねる)。写真が無いステップは番号の面", () => {
+    const list = [{ title: "写真あり", body: "", duration: "", image: IMG }, { title: "写真なし", body: "", duration: "", image: null }, { title: "三", body: "", duration: "", image: IMG }];
+    const h = html(sec("flow", "photo", { steps: list }));
+    expect(h).toContain(IMG);
+    for (const n of ["01", "02", "03"]) expect(h).toContain(`>${n}<`);
+    expect(h).toContain("absolute top-3 left-3"); // 写真の上の番号
+    expect(h.match(/aspect-\[4\/3\]/g)?.length).toBe(3); // 写真が 1 つでもあれば、どのカードも同じ高さの面
+  });
+
+  it("写真つきで、どのステップにも写真が無いときは、番号の面を低くする(縦に間延びしない)", () => {
+    const none = html(sec("flow", "photo", { steps: steps(4) }));
+    expect(none).toContain("h-20");
+    expect(none).not.toContain("aspect-[4/3]");
+    for (const n of ["01", "02", "03", "04"]) expect(none).toContain(`>${n}<`);
+    const some = html(sec("flow", "photo", { steps: steps(4).map((st, i) => (i === 0 ? { ...st, image: IMG } : st)) }));
+    expect(some).toContain("aspect-[4/3]");
+    expect(some).not.toContain("h-20");
   });
 
   it("タイトルも説明も空のステップは公開ページに出ない(番号は出る分で振り直す)。編集中は出る", () => {
@@ -402,16 +464,40 @@ describe("AI 編集", () => {
     expect(next.props.heading).toBe(s.props.heading);
   });
 
-  it("数字・流れ・基本情報: 事実(数字・単位・所要時間・値)は AI が変えない", () => {
+  it("数字・流れ: 事実(数字・単位・所要時間)は AI が変えない", () => {
     const st = sec("stats", "row", { items: [{ value: "12", unit: "年", label: "営業", caption: "開業" }] });
     const st2 = applyProposal(st, { items: [{ value: "999", unit: "日", label: "新ラベル", caption: "新補足" }] }, null) as LpSectionOf<"stats">;
     expect(st2.props.items[0]).toEqual({ value: "12", unit: "年", label: "新ラベル", caption: "新補足" });
     const fl = sec("flow", "vertical", { steps: [{ title: "一", body: "b", duration: "約 5 分", image: IMG }] });
     const fl2 = applyProposal(fl, { steps: [{ title: "新", body: "新説明", duration: "9 日", image: "x" }] }, null) as LpSectionOf<"flow">;
     expect(fl2.props.steps[0]).toEqual({ title: "新", body: "新説明", duration: "約 5 分", image: IMG });
-    const inf = sec("info", "table", { rows: [{ label: "電話", value: "03-1111-2222", kind: "tel" }] });
-    const inf2 = applyProposal(inf, { rows: [{ label: "TEL", value: "090-0000-0000", kind: "url" }] }, null) as LpSectionOf<"info">;
-    expect(inf2.props.rows[0].kind).toBe("tel");
+  });
+
+  it("基本情報: 電話・メール・URL の行の内容は AI に見せず、書き直させない(文章の行の内容と、全部の行の項目名だけが対象)", () => {
+    const rows = [
+      { label: "電話", value: "03-1111-2222", kind: "tel" },
+      { label: "メール", value: "info@example.com", kind: "mail" },
+      { label: "サイト", value: "https://example.com/a", kind: "url" },
+      { label: "支払い", value: "現金のみ", kind: "text" },
+    ];
+    const inf = sec("info", "table", { rows });
+    // 直せる場所: 項目名は 4 行すべて、内容は文章の行(4 行目)だけ
+    const paths = textParts(inf).map((p) => p.path);
+    for (let i = 0; i < 4; i++) expect(paths).toContain(`rows.${i}.label`);
+    expect(paths).toContain("rows.3.value");
+    for (const i of [0, 1, 2]) expect(paths).not.toContain(`rows.${i}.value`);
+    // AI に見せる今の内容にも、電話・メール・URL の内容は入らない
+    const shown = JSON.stringify(currentFields(inf));
+    for (const v of ["03-1111-2222", "info@example.com", "https://example.com/a"]) expect(shown).not.toContain(v);
+    expect(shown).toContain("現金のみ");
+    // AI が内容・種類を書き換えて返しても、電話・メール・URL の行は今のまま。文章の行の内容と項目名は変わる
+    const answer = { rows: [{ label: "TEL", value: "090-0000-0000", kind: "url" }, { label: "MAIL", value: "evil@example.com" }, { label: "WEB", value: "https://evil.example" }, { label: "お支払い", value: "現金・カード" }] };
+    const next = applyProposal(inf, answer, null) as LpSectionOf<"info">;
+    expect(next.props.rows.map((r) => [r.value, r.kind])).toEqual([["03-1111-2222", "tel"], ["info@example.com", "mail"], ["https://example.com/a", "url"], ["現金・カード", "text"]]);
+    expect(next.props.rows.map((r) => r.label)).toEqual(["TEL", "MAIL", "WEB", "お支払い"]);
+    // 1 か所だけ指定したときも、電話の内容は変えない
+    const part = applyProposal(inf, answer, "rows.0.value") as LpSectionOf<"info">;
+    expect(part.props.rows[0].value).toBe("03-1111-2222");
   });
 
   it("AI の答えが壊れていても、保存のときと同じ検査で直る(上限を超えた文字・知らないデザイン案)", () => {

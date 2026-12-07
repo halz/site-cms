@@ -1,4 +1,4 @@
-import { bool, list, LP_LIST_MAX, pickItems, str } from "@/lp/core/kit";
+import { bool, list, LP_LIST_MAX, str } from "@/lp/core/kit";
 import { defineSection } from "@/lp/core/section-def";
 
 /** 値の種類。tel = 電話(押すと発信) / mail = メール / url = ほかのページへのリンク / text = ただの文章 */
@@ -59,7 +59,19 @@ export const info = defineSection<"info", InfoProps, "map">({
       { path: "lead", label: "要約" },
       { path: "note", label: "補足" },
     ],
-    list: { key: "rows", name: "項目", fields: [{ key: "label", label: "項目名" }, { key: "value", label: "内容" }] },
-    current: (p) => ({ heading: p.heading, lead: p.lead, note: p.note, rows: pickItems(p.rows, ["label", "value"]) }),
+    // 電話・メール・URL の行の「内容」は事実(押すと発信・送信・移動する)なので、AI には見せず、書き直させない。
+    // 文章(text)の行の内容と、すべての行の項目名だけを対象にする
+    parts: (p) =>
+      p.rows.flatMap((r, i) => [
+        { path: `rows.${i}.label`, label: `項目 ${i + 1} の項目名` },
+        ...(r.kind === "text" ? [{ path: `rows.${i}.value`, label: `項目 ${i + 1} の内容` }] : []),
+      ]),
+    current: (p) => ({
+      heading: p.heading,
+      lead: p.lead,
+      note: p.note,
+      rows: p.rows.map((r) => (r.kind === "text" ? { label: r.label, value: r.value } : { label: r.label })),
+    }),
+    note: "電話・メール・URL の行の内容は、AI は変えません。",
   },
 });

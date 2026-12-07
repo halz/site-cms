@@ -310,7 +310,7 @@ export function parallaxBackdrop(sections: LpSection[]): string | null {
 
 // ---- 保存値の正規化(壊れた値・古い値が入っていても画面が落ちないようにする) ----
 
-function normalizeProps<T extends LpSectionType>(type: T, v: unknown): LpSectionProps[T] {
+export function normalizeProps<T extends LpSectionType>(type: T, v: unknown): LpSectionProps[T] {
   const def = sectionDef(type);
   return def.normalize(obj(v), def.defaults()) as LpSectionProps[T];
 }

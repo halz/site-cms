@@ -1,5 +1,7 @@
 // 流れ(ステップを順に並べる)。
 // 縦: 番号の丸 + 縦線(5 個以上は PC で左右 2 列)/ 横: カードを横に並べる(4 個以上は PC 4 列、枠が 896px 未満は 2 列)/ 写真つき: 画像枠つきのカード。
+// 番号は 2 個以上のときだけ出す(1 個だけの「流れ」に 1 番は要らない。どのデザイン案も同じ)。写真つきは、写真があってもカードの角に番号を重ねる。
+// 写真つきで、どのステップにも写真が無いときは、番号の面を低くする(縦に間延びしない)
 // 見出しも説明も空のステップは公開ページでは出さず、番号を詰める。所要時間が空なら札を出さない
 import type { CSSProperties } from "react";
 import { EmptyHint, Photo, SectionHead, sectionPad, type SectionProps, shownItems, wrap } from "@/lp/ui/section-kit";
@@ -35,6 +37,8 @@ export function Flow({ section: s, text, editing = false }: SectionProps<"flow">
               ? "@3xl:grid-cols-2"
               : "@3xl:grid-cols-2 @4xl:grid-cols-4"; // 4 個(横)・5 個以上: 枠が 896px 以上で 4 列
     const compact = photo && n >= 5; // スマホでは画像枠を、小さな番号の面に縮める
+    const numbered = n >= 2;
+    const anyPhoto = steps.some(({ item }) => Boolean(item.image));
     return (
       <section className={sectionPad}>
         <div className={`${wrap} flex flex-col gap-10`}>
@@ -43,22 +47,34 @@ export function Flow({ section: s, text, editing = false }: SectionProps<"flow">
           <ol className={`grid grid-cols-1 gap-4 ${cols}`}>
             {steps.map(({ item: st, i }, k) => (
               <li key={i} className={`flex flex-col overflow-hidden rounded-2xl bg-(--lp-surface) ${photo ? "" : "gap-3 p-6"}`}>
-                {photo && (
-                  <div className={`aspect-[4/3] w-full ${compact ? "hidden @3xl:block" : ""}`}>
+                {photo && (st.image || numbered) && (
+                  <div className={`relative w-full ${st.image || anyPhoto ? "aspect-[4/3]" : "h-20"} ${compact ? "hidden @3xl:block" : ""}`}>
                     {st.image ? (
-                      <Photo src={st.image} />
+                      <>
+                        <Photo src={st.image} />
+                        {numbered && (
+                          <span className="absolute top-3 left-3 flex size-10 items-center justify-center rounded-full bg-(--lp-accent) text-[15px] leading-none font-semibold text-(--lp-accent-fg) tabular-nums" aria-hidden>
+                            {pad2(k + 1)}
+                          </span>
+                        )}
+                      </>
                     ) : (
-                      <div className="flex size-full items-center justify-center bg-[linear-gradient(135deg,var(--lp-surface),var(--lp-line))] text-[clamp(44px,7cqw,64px)] leading-none font-semibold text-(--lp-accent) tabular-nums" aria-hidden>
+                      <div
+                        className={`flex size-full items-center justify-center bg-[linear-gradient(135deg,var(--lp-surface),var(--lp-line))] leading-none font-semibold text-(--lp-accent) tabular-nums ${anyPhoto ? "text-[clamp(44px,7cqw,64px)]" : "text-[40px]"}`}
+                        aria-hidden
+                      >
                         {pad2(k + 1)}
                       </div>
                     )}
                   </div>
                 )}
                 <div className={`flex flex-1 flex-col gap-3 ${photo ? "p-5" : ""}`}>
-                  <p className="flex items-center gap-3 text-[12px] leading-none font-semibold tracking-[0.2em] text-(--lp-accent)">
-                    {photo && compact && <span className="flex size-14 items-center justify-center rounded-xl bg-(--lp-bg) text-[22px] tracking-normal tabular-nums @3xl:hidden">{pad2(k + 1)}</span>}
-                    <span className={photo && !compact ? "hidden" : ""}>STEP {pad2(k + 1)}</span>
-                  </p>
+                  {numbered && (
+                    <p className="flex items-center gap-3 text-[12px] leading-none font-semibold tracking-[0.2em] text-(--lp-accent)">
+                      {photo && compact && <span className="flex size-14 items-center justify-center rounded-xl bg-(--lp-bg) text-[22px] tracking-normal tabular-nums @3xl:hidden">{pad2(k + 1)}</span>}
+                      <span className={photo && !compact ? "hidden" : ""}>STEP {pad2(k + 1)}</span>
+                    </p>
+                  )}
                   {title(i, st.title)}
                   {body(i, st.body)}
                   <div className="mt-auto pt-1">{duration(i, st.duration)}</div>

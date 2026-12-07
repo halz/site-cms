@@ -922,15 +922,12 @@ exports[`AI 編集 > info: AI の答えの形・今の内容・直せる場所 1
     "rows": [
       {
         "label": "電話",
-        "value": "03-9999-0000",
       },
       {
         "label": "メール",
-        "value": "info@example.com",
       },
       {
         "label": "公式サイト",
-        "value": "https://example.com/",
       },
       {
         "label": "",
@@ -961,24 +958,12 @@ exports[`AI 編集 > info: AI の答えの形・今の内容・直せる場所 1
       "path": "rows.0.label",
     },
     {
-      "label": "項目 1 の内容",
-      "path": "rows.0.value",
-    },
-    {
       "label": "項目 2 の項目名",
       "path": "rows.1.label",
     },
     {
-      "label": "項目 2 の内容",
-      "path": "rows.1.value",
-    },
-    {
       "label": "項目 3 の項目名",
       "path": "rows.2.label",
-    },
-    {
-      "label": "項目 3 の内容",
-      "path": "rows.2.value",
     },
     {
       "label": "項目 4 の項目名",

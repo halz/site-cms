@@ -8,7 +8,7 @@ import { LpRoot } from "@/lp/ui/lp-view";
 import { LpSectionView } from "@/lp/sections/views";
 import { LpFooter, type LpTextRender } from "@/lp/ui/section-kit";
 import { headerLinks, headerView, LP_MAX_SECTIONS, LP_SECTIONS, type LpData, type LpDoc, type LpSection, lpSectionAnchor, parallaxBackdrop } from "@/lp/core/doc";
-import { setSectionProp } from "@/lp/core/edit";
+import { setSectionProp, textLimit } from "@/lp/core/edit";
 import { type EditorOps, HEADER_ID } from "./sidebar";
 import type { Device } from "./thumb";
 
@@ -62,6 +62,11 @@ const placeholderFor = (path: string) =>
   PATH_PLACEHOLDERS[generic(path)] ?? (isItemPath(path) ? (ITEM_PLACEHOLDERS[lastKey(path)] ?? "文字を入力") : path === "period" ? "期間（例: 3月31日まで）" : (PLACEHOLDERS[path] ?? "文字を入力"));
 const isSingleLine = (path: string) => (PATH_SINGLE_LINE.has(generic(path)) ? true : isItemPath(path) ? ITEM_SINGLE_LINE.has(lastKey(path)) : SINGLE_LINE.has(path));
 
+const limitOf = (doc: LpDoc, sectionId: string, path: string) => {
+  const s = doc.sections.find((x) => x.id === sectionId);
+  return s ? textLimit(s, path) : null;
+};
+
 /** 実物と同じ部品で LP を描き、セクションの選択・文字の直接入力・追加の入口を重ねる */
 export function Canvas({
   doc,
@@ -85,6 +90,8 @@ export function Canvas({
       className={className}
       placeholder={placeholderFor(path)}
       multiline={!isSingleLine(path)}
+      // 保存するときに切られる長さ。定義の上限をそのまま使い、入力の時点で止める
+      maxLength={limitOf(doc, sectionId, path)}
       onChange={(v) => ops.apply((d) => setSectionProp(d, sectionId, path, v), `${sectionId}:${path}`)}
       onFocus={() => onFocusPart({ sectionId, path })}
     />

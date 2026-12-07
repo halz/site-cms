@@ -1,7 +1,8 @@
 // 料金・メニュー表(カテゴリごとの品名・価格)。
-// 列の数は行の総数で決める(1 行は面に入れる / 2〜3 行は 1 列 / 4 行以上は 2 段組)。空の行・カテゴリは公開ページでは出さない。
+// 一覧 / 2 段組: 列の数は行の総数で決める(1 行は面に入れる / 2〜3 行は 1 列 / 4 行以上は 2 段組)。写真つき: カテゴリごとの行の数で決める
+// (1 行は幅 560 の 1 枚 / 2 行は 2 列 / 3 行は 3 列 / 4 行以上は 2 列。1 行だけのカテゴリが、細いカードと大きな空きにならないように)。空の行・カテゴリは公開ページでは出さない。
 // 色は --lp-*、余白は他のセクションと同じ(sectionPad)。スタイルの切り替え(段階 2A)では、ここの固定の値をトークンに替える
-import { Fragment, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { EmptyHint, Photo, SectionHead, sectionPad, type SectionProps, shownItems, wrap } from "@/lp/ui/section-kit";
 import type { PriceCategory, PriceRow } from "./def";
 
@@ -71,40 +72,38 @@ export function Price({ section: s, text, editing = false }: SectionProps<"price
   const rowPath = (c: Shown, r: { ri: number }) => `categories.${c.ci}.rows.${r.ri}`;
 
   if (s.variant === "photo") {
-    // 写真つき 1 行: 行ごとのカードを格子に並べる(写真が無い行は無地の面)
-    const grid = total === 2 ? "@3xl:grid-cols-2" : total === 3 ? "@3xl:grid-cols-3" : total > 3 ? "@3xl:grid-cols-2" : "";
+    // 写真つき 1 行: 行ごとのカードを格子に並べる(写真が無い行は無地の面)。列の数はカテゴリごとの行の数で決める
+    const gridOf = (n: number) => (n === 1 ? "mx-auto w-full max-w-[560px]" : n === 3 ? "@3xl:grid-cols-3" : "@3xl:grid-cols-2");
     const narrow = total <= 1 ? "mx-auto w-full max-w-[560px]" : "";
     return (
       <section className={sectionPad}>
         <div className={`${wrap} flex flex-col gap-10`}>
           {head}
           {empty}
-          <div className={`grid grid-cols-1 gap-4 ${grid} ${narrow}`}>
+          <div className="flex flex-col gap-10">
             {cats.map((c) => (
-              <Fragment key={c.ci}>
-                {(editing || c.cat.name.trim() || c.cat.note.trim()) && (
-                  <div className="col-span-full">
-                    <CategoryHead sectionId={s.id} text={text} c={c} editing={editing} />
-                  </div>
-                )}
-                {c.rows.map((r) => (
-                  <div key={r.ri} className="flex items-start gap-4 rounded-2xl bg-(--lp-surface) p-4">
-                    <div className="size-[72px] shrink-0 overflow-hidden rounded-xl @3xl:size-[88px]">
-                      <Photo src={r.row.photo} />
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-baseline justify-between gap-3">
-                        <div className="flex min-w-0 flex-wrap items-baseline gap-x-2">
-                          {text({ sectionId: s.id, path: `${rowPath(c, r)}.name`, value: r.row.name, as: "p", className: "text-[16px] leading-snug font-semibold" })}
-                          {r.row.tag.trim() && <Tag>{r.row.tag}</Tag>}
-                        </div>
-                        <PriceText sectionId={s.id} text={text} row={r.row} path={rowPath(c, r)} editing={editing} />
+              <div key={c.ci} className={`flex flex-col gap-4 ${c.rows.length === 1 ? gridOf(1) : ""}`}>
+                {(editing || c.cat.name.trim() || c.cat.note.trim()) && <CategoryHead sectionId={s.id} text={text} c={c} editing={editing} />}
+                <div className={`grid grid-cols-1 gap-4 ${c.rows.length === 1 ? "" : gridOf(c.rows.length)}`}>
+                  {c.rows.map((r) => (
+                    <div key={r.ri} className="flex items-start gap-4 rounded-2xl bg-(--lp-surface) p-4">
+                      <div className="size-[72px] shrink-0 overflow-hidden rounded-xl @3xl:size-[88px]">
+                        <Photo src={r.row.photo} />
                       </div>
-                      <Meta sectionId={s.id} text={text} row={r.row} path={rowPath(c, r)} editing={editing} />
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-baseline justify-between gap-3">
+                          <div className="flex min-w-0 flex-wrap items-baseline gap-x-2">
+                            {text({ sectionId: s.id, path: `${rowPath(c, r)}.name`, value: r.row.name, as: "p", className: "text-[16px] leading-snug font-semibold" })}
+                            {r.row.tag.trim() && <Tag>{r.row.tag}</Tag>}
+                          </div>
+                          <PriceText sectionId={s.id} text={text} row={r.row} path={rowPath(c, r)} editing={editing} />
+                        </div>
+                        <Meta sectionId={s.id} text={text} row={r.row} path={rowPath(c, r)} editing={editing} />
+                      </div>
                     </div>
-                  </div>
-                ))}
-              </Fragment>
+                  ))}
+                </div>
+              </div>
             ))}
           </div>
           {footnote && <div className={narrow}>{footnote}</div>}

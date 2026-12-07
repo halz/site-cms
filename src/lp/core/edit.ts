@@ -1,6 +1,6 @@
 // LP 編集画面の操作(セクションの追加・移動・複製・削除、文章の書き換え、元に戻す)。DB には触らない純関数。
 // どれも元の doc を変えずに新しい doc を返す(React の state にそのまま入れられる)。
-import { LP_HEADER_LINK_MAX, LP_MAX_SECTIONS, LP_SECTIONS, type LpDoc, type LpHeader, type LpParallax, type LpSection, type LpSectionType, type LpTheme, newSection } from "./doc";
+import { LP_HEADER_LINK_MAX, LP_MAX_SECTIONS, LP_SECTIONS, type LpDoc, type LpHeader, type LpParallax, type LpSection, type LpSectionType, type LpTheme, newSection, normalizeProps } from "./doc";
 
 const mapSection = (doc: LpDoc, id: string, fn: (s: LpSection) => LpSection): LpDoc => ({ ...doc, sections: doc.sections.map((s) => (s.id === id ? fn(s) : s)) });
 
@@ -38,6 +38,37 @@ export function setSectionProp(doc: LpDoc, id: string, path: string, value: unkn
     return replace(set(cur[k], i + 1));
   };
   return mapSection(doc, id, (s) => ({ ...s, props: set(s.props, 0) }) as LpSection);
+}
+
+const PROBE = "あ".repeat(20000);
+const limitCache = new Map<string, number | null>();
+
+/**
+ * 文字の 1 か所に入れられる最大の文字数。保存するときの正規化(def.ts の normalize)が実際に切る長さを、
+ * 長い文字を入れて試して調べる(定義の上限と画面の上限が食い違わないように、数字を二重に持たない)。
+ * 上限が無い・自由な文字の場所でない(種類の選択・URL など)ときは null。番号(items.0.title など)は * にしてまとめて覚える
+ */
+export function textLimit(section: LpSection, path: string): number | null {
+  const key = `${section.type}:${path.replace(/\.\d+(?=\.|$)/g, ".*")}`;
+  const hit = limitCache.get(key);
+  if (hit !== undefined) return hit;
+  let limit: number | null = null;
+  if (typeof getSectionProp(section, path) === "string") {
+    const probed = setSectionProp({ sections: [section] } as LpDoc, section.id, path, PROBE).sections[0];
+    const after = getSectionProp({ ...probed, props: normalizeProps(probed.type, probed.props) } as LpSection, path);
+    // 入れた文字がそのまま(先頭から)残る場所だけが、文字数で切る場所。種類・URL など、別の値に直される場所は対象外
+    if (typeof after === "string" && after.length > 0 && after.length < PROBE.length && PROBE.startsWith(after)) limit = after.length;
+  }
+  limitCache.set(key, limit);
+  return limit;
+}
+
+/** 上限を超えた分を切る(サロゲートペアの途中では切らない) */
+export function clampText(v: string, max: number | null): string {
+  if (max === null || v.length <= max) return v;
+  const cut = v.slice(0, max);
+  const last = cut.charCodeAt(cut.length - 1);
+  return last >= 0xd800 && last <= 0xdbff ? cut.slice(0, -1) : cut;
 }
 
 /** セクションの内容の 1 か所を読む(サイドバーの入力欄用) */

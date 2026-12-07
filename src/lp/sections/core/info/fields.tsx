@@ -21,7 +21,7 @@ export function InfoFields({ section, set }: FieldsProps<"info">) {
     <div className="space-y-4">
       <TextField label="英字の小見出し" value={p.eyebrow} maxLength={L.eyebrow} onChange={(v) => set("eyebrow", v)} hint="空にすると、「INFO」を出します。" />
       <TextField label="見出し" value={p.heading} maxLength={L.heading} onChange={(v) => set("heading", v)} />
-      <TextField label="1 行の要約" value={p.lead} maxLength={L.lead} onChange={(v) => set("lead", v)} hint="40 字までが読みやすい長さです。" />
+      <TextField label="1 行の要約" value={p.lead} maxLength={L.lead} onChange={(v) => set("lead", v)} hint="40 字以内がおすすめです（入力は 60 字まで）。" />
       {!p.lead.trim() && <p className="text-[12px] leading-relaxed text-warning">要約が空のため、公開ページには出ません。</p>}
       <Toggle label="店舗情報を自動で入れる" checked={p.shopRows} onChange={(v) => set("shopRows", v, false)} hint="住所・電話・営業時間・定休日を、表の先頭に入れます。" />
       {p.shopRows && (
