@@ -1,21 +1,27 @@
 // 監査ログ(Godmode 専用)のカテゴリ・操作名・差分。DB には触らない純関数
 import type { TagTone } from "@/lib/labels";
 
-export const AUDIT_CATEGORIES = ["reservation", "customer", "business", "inventory", "login", "settings", "system"] as const;
+/** 画面の絞り込みに常に出す分類(サイト作成の操作に合うもの) */
+export const AUDIT_CURRENT_CATEGORIES = ["site", "login", "settings", "system"] as const;
+/** サロン時代の分類。過去の記録(DB に保存済み)を読めるように残し、画面では、その分類の記録があるときだけ出す */
+export const AUDIT_LEGACY_CATEGORIES = ["reservation", "customer", "business", "inventory"] as const;
+export const AUDIT_CATEGORIES = [...AUDIT_CURRENT_CATEGORIES, ...AUDIT_LEGACY_CATEGORIES] as const;
 export type AuditCategory = (typeof AUDIT_CATEGORIES)[number];
 
 export const AUDIT_CATEGORY_LABELS: Record<AuditCategory, string> = {
+  site: "サイト",
+  login: "ログイン",
+  settings: "設定",
+  system: "システム",
   reservation: "予約・受付",
   customer: "顧客・連絡",
   business: "経営",
   inventory: "在庫",
-  login: "ログイン",
-  settings: "設定",
-  system: "システム",
 };
 
 /** カテゴリのチップの色(globals.css の --tag-* を使う) */
 export const AUDIT_CATEGORY_TONES: Record<AuditCategory, TagTone> = {
+  site: "green",
   reservation: "blue",
   customer: "purple",
   business: "green",
@@ -41,7 +47,7 @@ const PREFIX_CATEGORY: Record<string, AuditCategory> = {
   cash: "business",
   report: "business",
   promotion: "business",
-  lp: "business",
+  lp: "site",
   export: "business",
   inventory: "inventory",
   purchase: "inventory",
@@ -55,8 +61,22 @@ const PREFIX_CATEGORY: Record<string, AuditCategory> = {
   system: "system",
 };
 
+/** 操作名の接頭辞を 1 つだけ上書きする分類(export.* はサロン時代の CSV が多いが、監査ログの書き出しは設定に入れる) */
+const ACTION_CATEGORY: Record<string, AuditCategory> = { "export.audit": "settings" };
+
 export function categoryOf(action: string): AuditCategory {
-  return PREFIX_CATEGORY[action.split(".")[0]] ?? "system";
+  return ACTION_CATEGORY[action] ?? PREFIX_CATEGORY[action.split(".")[0]] ?? "system";
+}
+
+/**
+ * 画面・絞り込み・CSV で使う分類。保存済みの記録の分類(DB の category 列)は書き換えず、
+ * 以前は「経営」に入っていた LP の操作などを、いまの分類で見せる。
+ * (DB 側の絞り込みは data/audit.ts の categoryExpr が同じ規則で行う)
+ */
+export function effectiveCategory(action: string, stored: string): AuditCategory {
+  const now = categoryOf(action);
+  if ((AUDIT_CURRENT_CATEGORIES as readonly string[]).includes(now)) return now;
+  return (AUDIT_CATEGORIES as readonly string[]).includes(stored) ? (stored as AuditCategory) : "system";
 }
 
 export const ACTION_LABELS: Record<string, string> = {
@@ -283,7 +303,7 @@ export function auditCsv(rows: { createdAt: string; category: string; actor: str
   const lines = rows.map((r) =>
     [
       new Date(r.createdAt).toLocaleString("ja-JP", { timeZone: "Asia/Tokyo" }),
-      AUDIT_CATEGORY_LABELS[r.category as AuditCategory] ?? r.category,
+      AUDIT_CATEGORY_LABELS[effectiveCategory(r.action, r.category)],
       actorLabel(r.actor),
       actionLabel(r.action),
       r.action,

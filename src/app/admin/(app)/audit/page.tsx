@@ -14,6 +14,8 @@ import {
   AUDIT_ACTOR_KINDS,
   AUDIT_ACTOR_LABELS,
   AUDIT_CATEGORIES,
+  AUDIT_CURRENT_CATEGORIES,
+  effectiveCategory,
   AUDIT_CATEGORY_LABELS,
   AUDIT_CATEGORY_TONES,
   AUDIT_FIELD_LABELS,
@@ -157,7 +159,7 @@ export default async function AuditPage({ searchParams }: PageProps<"/admin/audi
           >
             すべて <span className="ml-1 tabular-nums opacity-80">{allCount}</span>
           </Link>
-          {AUDIT_CATEGORIES.map((c) => {
+          {AUDIT_CATEGORIES.filter((c) => (AUDIT_CURRENT_CATEGORIES as readonly string[]).includes(c) || cats.includes(c) || (byCategory[c] ?? 0) > 0).map((c) => {
             const on = cats.includes(c);
             return (
               <Link
@@ -184,7 +186,7 @@ export default async function AuditPage({ searchParams }: PageProps<"/admin/audi
               <h2 className="sticky top-0 z-[1] border-b border-border bg-background/95 px-4 py-1.5 text-[12px] font-medium text-soft backdrop-blur lg:px-6">{formatDateJa(g.day)}</h2>
               <ul>
                 {g.items.map((r) => {
-                  const cat = (AUDIT_CATEGORIES as readonly string[]).includes(r.category) ? (r.category as AuditCategory) : "system";
+                  const cat = effectiveCategory(r.action, r.category);
                   const href = auditTargetHref(r.action, r.targetType, r.targetId);
                   const summary = auditSummary(r.details);
                   const failed = r.action === "login.failure" || r.action === "login.locked" || r.action === "login.blocked" || r.action === "sale.void";

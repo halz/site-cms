@@ -175,6 +175,16 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* 店名が未設定のとき(編集画面だけ)。仮の店名に見えないよう、薄く小さくする */
+.lp-header-brand-unset {
+  font-size: 12px;
+  font-weight: 400;
+  letter-spacing: 0.02em;
+  opacity: 0.55;
+  border: 1px dashed currentColor;
+  border-radius: 6px;
+  padding: 2px 8px;
+}
 .lp-header-brand img {
   display: block;
   width: auto;

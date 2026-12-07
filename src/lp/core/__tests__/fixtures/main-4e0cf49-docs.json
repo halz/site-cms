@@ -1,0 +1,680 @@
+{
+ "types": [
+  "hero",
+  "concept",
+  "reasons",
+  "menu",
+  "campaign",
+  "staff",
+  "gallery",
+  "instagram",
+  "reviews",
+  "map",
+  "voices",
+  "faq",
+  "access",
+  "cta"
+ ],
+ "starter": {
+  "v": 1,
+  "meta": {
+   "title": "",
+   "description": ""
+  },
+  "theme": {
+   "palette": "linen",
+   "font": "sans",
+   "motion": "subtle",
+   "layout": "standard",
+   "parallax": {
+    "focusX": 50,
+    "focusY": 50,
+    "zoom": 100,
+    "cardClear": 0,
+    "cardBlur": true
+   }
+  },
+  "header": {
+   "enabled": true,
+   "show": "hero",
+   "style": "bar",
+   "tone": "glass",
+   "brand": "name",
+   "logo": null,
+   "links": [
+    {
+     "sectionId": "s3",
+     "label": ""
+    },
+    {
+     "sectionId": "s4",
+     "label": ""
+    }
+   ],
+   "showButton": true,
+   "button": {
+    "label": "予約する",
+    "kind": "booking",
+    "url": ""
+   },
+   "phone": false,
+   "instagram": false,
+   "hours": false,
+   "progress": false
+  },
+  "sections": [
+   {
+    "id": "s1",
+    "type": "hero",
+    "variant": "center",
+    "hidden": false,
+    "props": {
+     "eyebrow": "HAIR SALON",
+     "title": "髪から、毎日を整える。",
+     "lead": "ひとりひとりの髪質と暮らしに合わせて、扱いやすく長持ちするスタイルをご提案します。",
+     "button": {
+      "label": "ご予約はこちら",
+      "kind": "booking",
+      "url": ""
+     },
+     "image": null
+    }
+   },
+   {
+    "id": "s2",
+    "type": "concept",
+    "variant": "center",
+    "hidden": false,
+    "props": {
+     "heading": "コンセプト",
+     "body": "丁寧なカウンセリングで、なりたいイメージと普段のお手入れをうかがいます。\nご自宅でも再現しやすいスタイルを大切にしています。",
+     "image": null
+    }
+   },
+   {
+    "id": "s3",
+    "type": "menu",
+    "variant": "list",
+    "hidden": false,
+    "props": {
+     "heading": "メニュー・料金",
+     "lead": "",
+     "hiddenMenuIds": [],
+     "showDuration": false,
+     "note": "表示は税込価格です。髪の長さや状態によって変わる場合があります。"
+    }
+   },
+   {
+    "id": "s4",
+    "type": "access",
+    "variant": "simple",
+    "hidden": false,
+    "props": {
+     "heading": "アクセス・営業時間",
+     "note": "",
+     "showHours": true,
+     "showMap": true
+    }
+   },
+   {
+    "id": "s5",
+    "type": "cta",
+    "variant": "band",
+    "hidden": false,
+    "props": {
+     "heading": "ご予約をお待ちしております",
+     "body": "Web から 24 時間いつでもご予約いただけます。",
+     "button": {
+      "label": "ご予約はこちら",
+      "kind": "booking",
+      "url": ""
+     }
+    }
+   }
+  ]
+ },
+ "defaults": {
+  "v": 1,
+  "meta": {
+   "title": "",
+   "description": ""
+  },
+  "theme": {
+   "palette": "linen",
+   "font": "sans",
+   "motion": "subtle",
+   "layout": "standard",
+   "parallax": {
+    "focusX": 50,
+    "focusY": 50,
+    "zoom": 100,
+    "cardClear": 0,
+    "cardBlur": true
+   }
+  },
+  "header": {
+   "enabled": true,
+   "show": "hero",
+   "style": "bar",
+   "tone": "glass",
+   "brand": "name",
+   "logo": null,
+   "links": [],
+   "showButton": true,
+   "button": {
+    "label": "予約する",
+    "kind": "booking",
+    "url": ""
+   },
+   "phone": false,
+   "instagram": false,
+   "hours": false,
+   "progress": false
+  },
+  "sections": [
+   {
+    "id": "d1",
+    "type": "hero",
+    "variant": "center",
+    "hidden": false,
+    "props": {
+     "eyebrow": "HAIR SALON",
+     "title": "髪から、毎日を整える。",
+     "lead": "ひとりひとりの髪質と暮らしに合わせて、扱いやすく長持ちするスタイルをご提案します。",
+     "button": {
+      "label": "ご予約はこちら",
+      "kind": "booking",
+      "url": ""
+     },
+     "image": null
+    }
+   },
+   {
+    "id": "d2",
+    "type": "concept",
+    "variant": "center",
+    "hidden": false,
+    "props": {
+     "heading": "コンセプト",
+     "body": "丁寧なカウンセリングで、なりたいイメージと普段のお手入れをうかがいます。\nご自宅でも再現しやすいスタイルを大切にしています。",
+     "image": null
+    }
+   },
+   {
+    "id": "d3",
+    "type": "reasons",
+    "variant": "cards",
+    "hidden": false,
+    "props": {
+     "heading": "選ばれる理由",
+     "lead": "",
+     "items": [
+      {
+       "title": "丁寧なカウンセリング",
+       "body": "なりたいイメージと普段のお手入れをうかがってから施術します。"
+      },
+      {
+       "title": "髪と頭皮へのやさしさ",
+       "body": "髪や頭皮の状態に合わせて、薬剤や施術の方法を選びます。"
+      },
+      {
+       "title": "おうちで再現しやすく",
+       "body": "ご自宅でのスタイリングやお手入れのしかたもお伝えします。"
+      }
+     ]
+    }
+   },
+   {
+    "id": "d4",
+    "type": "menu",
+    "variant": "list",
+    "hidden": false,
+    "props": {
+     "heading": "メニュー・料金",
+     "lead": "",
+     "hiddenMenuIds": [],
+     "showDuration": false,
+     "note": "表示は税込価格です。髪の長さや状態によって変わる場合があります。"
+    }
+   },
+   {
+    "id": "d5",
+    "type": "campaign",
+    "variant": "banner",
+    "hidden": false,
+    "props": {
+     "eyebrow": "CAMPAIGN",
+     "title": "期間限定キャンペーン",
+     "body": "",
+     "period": "",
+     "button": {
+      "label": "ご予約はこちら",
+      "kind": "booking",
+      "url": ""
+     },
+     "image": null,
+     "showPromotions": true,
+     "hiddenPromotionIds": []
+    }
+   },
+   {
+    "id": "d6",
+    "type": "staff",
+    "variant": "circle",
+    "hidden": false,
+    "props": {
+     "heading": "スタッフ紹介",
+     "lead": "",
+     "members": []
+    }
+   },
+   {
+    "id": "d7",
+    "type": "gallery",
+    "variant": "grid",
+    "hidden": false,
+    "props": {
+     "heading": "スタイルギャラリー",
+     "lead": "",
+     "images": []
+    }
+   },
+   {
+    "id": "d8",
+    "type": "instagram",
+    "variant": "grid",
+    "hidden": false,
+    "props": {
+     "heading": "Instagram",
+     "lead": "",
+     "count": 3,
+     "showButton": true,
+     "buttonLabel": "Instagram をフォロー"
+    }
+   },
+   {
+    "id": "d9",
+    "type": "reviews",
+    "variant": "cards",
+    "hidden": false,
+    "props": {
+     "heading": "Google の口コミ",
+     "lead": "",
+     "count": 3,
+     "sort": "rating",
+     "showSummary": true,
+     "showNames": true,
+     "linkLabel": "Google ですべての口コミを見る"
+    }
+   },
+   {
+    "id": "d10",
+    "type": "map",
+    "variant": "wide",
+    "hidden": false,
+    "props": {
+     "heading": "地図",
+     "note": "",
+     "showAddress": true,
+     "directionsLabel": "Google マップで経路を見る"
+    }
+   },
+   {
+    "id": "d11",
+    "type": "voices",
+    "variant": "cards",
+    "hidden": false,
+    "props": {
+     "heading": "お客様の声",
+     "note": "※ いただいたご感想を、ご本人の了承を得て掲載しています。",
+     "items": []
+    }
+   },
+   {
+    "id": "d12",
+    "type": "faq",
+    "variant": "accordion",
+    "hidden": false,
+    "props": {
+     "heading": "よくある質問",
+     "items": [
+      {
+       "q": "初めてでも大丈夫ですか？",
+       "a": "はい。ご希望やお悩みをうかがってから施術しますので、安心してお越しください。"
+      },
+      {
+       "q": "予約の変更やキャンセルはできますか？",
+       "a": "お電話、または Web 予約のマイページから承ります。"
+      }
+     ]
+    }
+   },
+   {
+    "id": "d13",
+    "type": "access",
+    "variant": "simple",
+    "hidden": false,
+    "props": {
+     "heading": "アクセス・営業時間",
+     "note": "",
+     "showHours": true,
+     "showMap": true
+    }
+   },
+   {
+    "id": "d14",
+    "type": "cta",
+    "variant": "band",
+    "hidden": false,
+    "props": {
+     "heading": "ご予約をお待ちしております",
+     "body": "Web から 24 時間いつでもご予約いただけます。",
+     "button": {
+      "label": "ご予約はこちら",
+      "kind": "booking",
+      "url": ""
+     }
+    }
+   }
+  ]
+ },
+ "rich": {
+  "v": 1,
+  "meta": {
+   "title": "",
+   "description": ""
+  },
+  "theme": {
+   "palette": "linen",
+   "font": "sans",
+   "motion": "subtle",
+   "layout": "standard",
+   "parallax": {
+    "focusX": 50,
+    "focusY": 50,
+    "zoom": 100,
+    "cardClear": 0,
+    "cardBlur": true
+   }
+  },
+  "header": {
+   "enabled": true,
+   "show": "hero",
+   "style": "bar",
+   "tone": "glass",
+   "brand": "name",
+   "logo": null,
+   "links": [
+    {
+     "sectionId": "s4",
+     "label": ""
+    },
+    {
+     "sectionId": "s6",
+     "label": "スタッフ紹介"
+    },
+    {
+     "sectionId": "s13",
+     "label": ""
+    }
+   ],
+   "showButton": true,
+   "button": {
+    "label": "予約する",
+    "kind": "booking",
+    "url": ""
+   },
+   "phone": true,
+   "instagram": true,
+   "hours": true,
+   "progress": true
+  },
+  "sections": [
+   {
+    "id": "s1",
+    "type": "hero",
+    "variant": "center",
+    "hidden": false,
+    "props": {
+     "eyebrow": "HAIR SALON",
+     "title": "髪から、毎日を整える。",
+     "lead": "ひとりひとりの髪質と暮らしに合わせて、扱いやすく長持ちするスタイルをご提案します。",
+     "button": {
+      "label": "ご予約はこちら",
+      "kind": "booking",
+      "url": ""
+     },
+     "image": "/site-assets/00000000000000000000000000000001"
+    }
+   },
+   {
+    "id": "s2",
+    "type": "concept",
+    "variant": "center",
+    "hidden": false,
+    "props": {
+     "heading": "コンセプト",
+     "body": "丁寧なカウンセリングで、なりたいイメージと普段のお手入れをうかがいます。\nご自宅でも再現しやすいスタイルを大切にしています。",
+     "image": "/site-assets/00000000000000000000000000000002"
+    }
+   },
+   {
+    "id": "s3",
+    "type": "reasons",
+    "variant": "cards",
+    "hidden": false,
+    "props": {
+     "heading": "選ばれる理由",
+     "lead": "3 つのこだわり",
+     "items": [
+      {
+       "title": "丁寧なカウンセリング",
+       "body": "なりたいイメージと普段のお手入れをうかがってから施術します。"
+      },
+      {
+       "title": "髪と頭皮へのやさしさ",
+       "body": "髪や頭皮の状態に合わせて、薬剤や施術の方法を選びます。"
+      },
+      {
+       "title": "おうちで再現しやすく",
+       "body": "ご自宅でのスタイリングやお手入れのしかたもお伝えします。"
+      }
+     ]
+    }
+   },
+   {
+    "id": "s4",
+    "type": "menu",
+    "variant": "list",
+    "hidden": false,
+    "props": {
+     "heading": "メニュー・料金",
+     "lead": "すべて税込です",
+     "hiddenMenuIds": [
+      3
+     ],
+     "showDuration": true,
+     "note": "表示は税込価格です。髪の長さや状態によって変わる場合があります。"
+    }
+   },
+   {
+    "id": "s5",
+    "type": "campaign",
+    "variant": "banner",
+    "hidden": false,
+    "props": {
+     "eyebrow": "CAMPAIGN",
+     "title": "期間限定キャンペーン",
+     "body": "この季節だけのセットです。",
+     "period": "12月31日まで",
+     "button": {
+      "label": "電話で予約",
+      "kind": "tel",
+      "url": ""
+     },
+     "image": "/site-assets/00000000000000000000000000000003",
+     "showPromotions": true,
+     "hiddenPromotionIds": [
+      2
+     ]
+    }
+   },
+   {
+    "id": "s6",
+    "type": "staff",
+    "variant": "circle",
+    "hidden": false,
+    "props": {
+     "heading": "スタッフ紹介",
+     "lead": "スタッフをご紹介します",
+     "members": [
+      {
+       "staffId": 1,
+       "hidden": false,
+       "photo": "/site-assets/00000000000000000000000000000004",
+       "bio": "カットが得意です。"
+      },
+      {
+       "staffId": 3,
+       "hidden": true,
+       "photo": null,
+       "bio": ""
+      }
+     ]
+    }
+   },
+   {
+    "id": "s7",
+    "type": "gallery",
+    "variant": "grid",
+    "hidden": false,
+    "props": {
+     "heading": "スタイルギャラリー",
+     "lead": "最近のスタイル",
+     "images": [
+      {
+       "src": "/site-assets/00000000000000000000000000000005",
+       "caption": "ショートボブ"
+      },
+      {
+       "src": "/site-assets/00000000000000000000000000000006",
+       "caption": ""
+      },
+      {
+       "src": "/site-assets/00000000000000000000000000000007",
+       "caption": "ハイライト"
+      }
+     ]
+    }
+   },
+   {
+    "id": "s8",
+    "type": "instagram",
+    "variant": "grid",
+    "hidden": false,
+    "props": {
+     "heading": "Instagram",
+     "lead": "新しい投稿",
+     "count": 6,
+     "showButton": true,
+     "buttonLabel": "Instagram をフォロー"
+    }
+   },
+   {
+    "id": "s9",
+    "type": "reviews",
+    "variant": "cards",
+    "hidden": false,
+    "props": {
+     "heading": "Google の口コミ",
+     "lead": "いただいた口コミ",
+     "count": 3,
+     "sort": "rating",
+     "showSummary": true,
+     "showNames": true,
+     "linkLabel": "Google ですべての口コミを見る"
+    }
+   },
+   {
+    "id": "s10",
+    "type": "map",
+    "variant": "wide",
+    "hidden": false,
+    "props": {
+     "heading": "地図",
+     "note": "渋谷駅から徒歩 5 分",
+     "showAddress": true,
+     "directionsLabel": "Google マップで経路を見る"
+    }
+   },
+   {
+    "id": "s11",
+    "type": "voices",
+    "variant": "cards",
+    "hidden": false,
+    "props": {
+     "heading": "お客様の声",
+     "note": "※ いただいたご感想を、ご本人の了承を得て掲載しています。",
+     "items": [
+      {
+       "text": "初めてでも安心でした。",
+       "name": "K 様",
+       "attribute": "30代・カット"
+      },
+      {
+       "text": "毎朝のセットが楽になりました。\nありがとうございます。",
+       "name": "",
+       "attribute": ""
+      }
+     ]
+    }
+   },
+   {
+    "id": "s12",
+    "type": "faq",
+    "variant": "accordion",
+    "hidden": false,
+    "props": {
+     "heading": "よくある質問",
+     "items": [
+      {
+       "q": "初めてでも大丈夫ですか？",
+       "a": "はい。ご希望やお悩みをうかがってから施術しますので、安心してお越しください。"
+      },
+      {
+       "q": "予約の変更やキャンセルはできますか？",
+       "a": "お電話、または Web 予約のマイページから承ります。"
+      }
+     ]
+    }
+   },
+   {
+    "id": "s13",
+    "type": "access",
+    "variant": "simple",
+    "hidden": false,
+    "props": {
+     "heading": "アクセス・営業時間",
+     "note": "駐車場はありません",
+     "showHours": true,
+     "showMap": true
+    }
+   },
+   {
+    "id": "s14",
+    "type": "cta",
+    "variant": "band",
+    "hidden": false,
+    "props": {
+     "heading": "ご予約をお待ちしております",
+     "body": "Web から 24 時間いつでもご予約いただけます。",
+     "button": {
+      "label": "サイトを見る",
+      "kind": "url",
+      "url": "https://example.com/"
+     }
+    }
+   }
+  ]
+ }
+}

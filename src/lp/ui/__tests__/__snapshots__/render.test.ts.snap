@@ -3,8 +3,8 @@
 exports[`セクションの表示(種類 × デザイン案) > access / card 1`] = `
 {
   "editing": "2106 09117daf79ce2152",
-  "emptyEditing": "747 048d695a62511567",
-  "emptyPublic": "747 048d695a62511567",
+  "emptyEditing": "675 63158e939aef974d",
+  "emptyPublic": "675 63158e939aef974d",
   "public": "2106 09117daf79ce2152",
 }
 `;
@@ -12,8 +12,8 @@ exports[`セクションの表示(種類 × デザイン案) > access / card 1`]
 exports[`セクションの表示(種類 × デザイン案) > access / map 1`] = `
 {
   "editing": "2046 c008e9455b1b487c",
-  "emptyEditing": "687 d444513708d78a89",
-  "emptyPublic": "687 d444513708d78a89",
+  "emptyEditing": "642 fa5843356c5ac1e4",
+  "emptyPublic": "642 fa5843356c5ac1e4",
   "public": "2046 c008e9455b1b487c",
 }
 `;
@@ -21,8 +21,8 @@ exports[`セクションの表示(種類 × デザイン案) > access / map 1`] 
 exports[`セクションの表示(種類 × デザイン案) > access / simple 1`] = `
 {
   "editing": "2005 f9044d66e76e5228",
-  "emptyEditing": "665 24e78b764050653b",
-  "emptyPublic": "665 24e78b764050653b",
+  "emptyEditing": "620 4bac5ab441b4da20",
+  "emptyPublic": "620 4bac5ab441b4da20",
   "public": "2005 f9044d66e76e5228",
 }
 `;
@@ -255,7 +255,7 @@ exports[`セクションの表示(種類 × デザイン案) > map / card 1`] = 
 exports[`セクションの表示(種類 × デザイン案) > map / split 1`] = `
 {
   "editing": "1306 be23cea505a9601e",
-  "emptyEditing": "927 25055d6909652d1d",
+  "emptyEditing": "882 3696365d82953aa5",
   "emptyPublic": "0 e3b0c44298fc1c14",
   "public": "1306 be23cea505a9601e",
 }
@@ -434,7 +434,7 @@ exports[`セクションの表示(種類 × デザイン案) > voices / cards 1`
 
 exports[`ページ全体の表示 > 14 種類を並べたページ(parallax) 1`] = `
 {
-  "empty": "14045 3aee3ea2403b1c73",
+  "empty": "13980 27ac8019d4232ba6",
   "moving": "28516 6930e4c1afdea7d5",
   "still": "28492 4108eead244e72a1",
 }
@@ -442,7 +442,7 @@ exports[`ページ全体の表示 > 14 種類を並べたページ(parallax) 1`]
 
 exports[`ページ全体の表示 > 14 種類を並べたページ(standard) 1`] = `
 {
-  "empty": "13654 dbe4e13d734aec92",
+  "empty": "13589 303902fdc9b2c1dc",
   "moving": "28125 8dd07e3fb5234ba1",
   "still": "28101 a275509669049e71",
 }
