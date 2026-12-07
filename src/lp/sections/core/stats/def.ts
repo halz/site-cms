@@ -2,7 +2,7 @@ import { image, list, LP_LIST_MAX, pickItems, str } from "@/lp/core/kit";
 import { defineSection } from "@/lp/core/section-def";
 
 /** 入力の上限(デザイン仕様 2.3)。数字は文字で保存する(「3,000+」のような形も書けるように) */
-export const STATS_LIMITS = { eyebrow: 24, heading: 24, lead: 60, value: 5, unit: 2, label: 12, caption: 20 } as const;
+export const STATS_LIMITS = { eyebrow: 24, heading: 24, lead: 60, value: 6, unit: 2, label: 12, caption: 20 } as const;
 
 export type StatItem = { value: string; unit: string; label: string; caption: string };
 /** image = 「写真の上」のデザインの背景の写真(無ければ色の帯になる) */

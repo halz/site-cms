@@ -16,7 +16,8 @@ export function Stats({ section: s, text, editing = false }: SectionProps<"stats
   const onPhoto = s.variant === "photo" && Boolean(p.image);
   const coloured = s.variant !== "row"; // 色の帯・写真の上(写真が無ければ色の帯)
   const single = n === 1;
-  const valueSize = single ? "text-[clamp(50px,11cqw,88px)]" : "text-[clamp(36px,8cqw,64px)]";
+  // 数字は 6 字(「3,000+」「¥8,888」)まで入る。1 列が狭くなる 4 列以上では、PC の数字を小さくして、列からはみ出さない・隣とくっつかないようにする
+  const valueSize = single ? "text-[clamp(50px,11cqw,88px)]" : cols >= 5 ? "text-[32px] @3xl:text-[44px]" : cols === 4 ? "text-[clamp(32px,8cqw,64px)] @3xl:text-[clamp(32px,6.4cqw,56px)]" : "text-[clamp(32px,8cqw,64px)]";
   const unitSize = single ? "text-[clamp(20px,4cqw,32px)]" : "text-[clamp(16px,3cqw,24px)]";
   const ink = coloured ? "" : "text-(--lp-accent)";
   const sub = coloured ? "" : "text-(--lp-muted)";
@@ -34,9 +35,9 @@ export function Stats({ section: s, text, editing = false }: SectionProps<"stats
           const sp = single || (k === n - 1 && n % 2 === 1) ? "w-full" : "w-1/2";
           return (
             <li key={i} className={`flex flex-col items-center gap-1.5 px-3 py-4 text-center ${rule} ${sp} ${PC_WIDTH[cols]} ${spFirst ? "border-l-0" : "border-l"} ${pcFirst ? "@3xl:border-l-0" : "@3xl:border-l"}`}>
-              <p className={`flex items-baseline justify-center gap-1 leading-none ${ink}`}>
+              <p className={`flex flex-wrap items-baseline justify-center gap-x-1 leading-none ${ink}`}>
                 {text({ sectionId: s.id, path: `items.${i}.value`, value: it.value, as: "span", className: `${valueSize} font-semibold tracking-tight tabular-nums` })}
-                {text({ sectionId: s.id, path: `items.${i}.unit`, value: it.unit, as: "span", className: `${unitSize} font-semibold` })}
+                {text({ sectionId: s.id, path: `items.${i}.unit`, value: it.unit, as: "span", className: `${unitSize} font-semibold whitespace-nowrap` })}
               </p>
               {text({ sectionId: s.id, path: `items.${i}.label`, value: it.label, as: "p", className: "text-[14px] leading-snug font-semibold" })}
               {text({ sectionId: s.id, path: `items.${i}.caption`, value: it.caption, as: "p", className: `text-[12px] leading-snug ${sub}` })}

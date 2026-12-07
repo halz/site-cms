@@ -120,6 +120,10 @@ describe("正規化(上限・空・壊れた値)", () => {
     expect(s.props.items[0]).toEqual({ value: x(STATS_LIMITS.value, "9"), unit: x(STATS_LIMITS.unit), label: x(STATS_LIMITS.label), caption: x(STATS_LIMITS.caption) });
     expect(s.props.image).toBeNull();
     expect(norm("stats", { image: IMG }, "photo").props.image).toBe(IMG);
+    // 「3,000+」「¥8,888」のような 6 字の数字は、そのまま入る。7 字目からは切る
+    expect(STATS_LIMITS.value).toBe(6);
+    const v = norm("stats", { items: [{ value: "3,000+", unit: "件", label: "", caption: "" }, { value: "¥8,888", unit: "", label: "", caption: "" }, { value: "1,234,567", unit: "", label: "", caption: "" }] });
+    expect(v.props.items.map((i) => i.value)).toEqual(["3,000+", "¥8,888", "1,234,"]);
   });
 
   it("流れ: 上限・ステップの数・写真", () => {
