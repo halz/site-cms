@@ -1,5 +1,5 @@
 // 選ばれる理由
-import { cardWidth, centeredCards, EmptyHint, h2, sectionPad, type SectionProps, shownItems, wrap } from "@/lp/ui/section-kit";
+import { cardWidth, centeredCards, EmptyHint, h2, itemAttrs, sectionPad, type SectionProps, shownItems, wrap } from "@/lp/ui/section-kit";
 
 const pad2 = (n: number) => String(n).padStart(2, "0");
 
@@ -20,7 +20,7 @@ export function Reasons({ section: s, text, editing }: SectionProps<"reasons">) 
   );
   const title = (i: number, value: string) => text({ sectionId: s.id, path: `items.${i}.title`, value, as: "p", className: itemTitle });
   const body = (i: number, value: string) => text({ sectionId: s.id, path: `items.${i}.body`, value, as: "p", className: itemBody });
-  const empty = !p.items.length && <EmptyHint>理由はサイドバーの「内容」で追加できます</EmptyHint>;
+  const empty = !p.items.length && <EmptyHint list="items">理由はサイドバーの「内容」で追加できます</EmptyHint>;
 
   if (s.variant === "numbered") {
     return (
@@ -30,7 +30,7 @@ export function Reasons({ section: s, text, editing }: SectionProps<"reasons">) 
           {empty}
           <ol className="mx-auto flex w-full max-w-3xl flex-col">
             {items.map(({ item: it, i }, n) => (
-              <li key={i} className="grid grid-cols-[3.2em_1fr] gap-4 border-b border-(--lp-line) py-6 first:border-t">
+              <li key={i} className="grid grid-cols-[3.2em_1fr] gap-4 border-b border-(--lp-line) py-6 first:border-t" {...itemAttrs(editing, "items", i, "理由")}>
                 <span className="text-[28px] leading-none font-semibold text-(--lp-accent) tabular-nums">{pad2(n + 1)}</span>
                 <div className="flex flex-col gap-2">
                   {title(i, it.title)}
@@ -51,7 +51,7 @@ export function Reasons({ section: s, text, editing }: SectionProps<"reasons">) 
           <div className="flex flex-col gap-8 @3xl:pt-5" data-lpm-stagger>
             {empty}
             {items.map(({ item: it, i }, n) => (
-              <div key={i} className="flex flex-col gap-2">
+              <div key={i} className="flex flex-col gap-2" {...itemAttrs(editing, "items", i, "理由")}>
                 <p className="text-[12px] leading-none font-semibold tracking-[0.2em] text-(--lp-accent)">POINT {pad2(n + 1)}</p>
                 {title(i, it.title)}
                 {body(i, it.body)}
@@ -69,7 +69,7 @@ export function Reasons({ section: s, text, editing }: SectionProps<"reasons">) 
         {empty}
         <ul className={centeredCards}>
           {items.map(({ item: it, i }, n) => (
-            <li key={i} className={`flex flex-col gap-3 rounded-2xl bg-(--lp-surface) p-6 @3xl:p-8 ${cardWidth}`}>
+            <li key={i} className={`flex flex-col gap-3 rounded-2xl bg-(--lp-surface) p-6 @3xl:p-8 ${cardWidth}`} {...itemAttrs(editing, "items", i, "理由")}>
               <span className="text-[13px] leading-none font-semibold tracking-[0.2em] text-(--lp-accent) tabular-nums">{pad2(n + 1)}</span>
               {title(i, it.title)}
               {body(i, it.body)}

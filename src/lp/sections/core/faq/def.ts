@@ -25,6 +25,9 @@ export const faq = defineSection<"faq", FaqProps>({
     items: Array.isArray(o.items) ? list(o.items, LP_LIST_MAX.faq, (x) => ({ q: str(x.q, 200), a: str(x.a, 1000) })) : d.items,
   }),
   needs: [],
+  lists: [
+    { path: "items", label: "質問", max: LP_LIST_MAX.faq, create: () => ({ q: "", a: "" }) },
+  ],
   headerLinkLabel: "よくある質問",
   ai: {
     text: [{ path: "heading", label: "見出し" }],

@@ -1,16 +1,17 @@
 "use client";
 
-import { LP_LIST_MAX } from "@/lp/core/doc";
+import { sectionList } from "@/lp/core/doc";
 import { type FieldsProps } from "@/lp/editor/field-kit";
 import { ImageField, ListEditor, SelectField, TextField, Toggle } from "@/lp/editor/fields";
 import { ChevronDown, ChevronUp, PlusIcon, TrashIcon } from "@/lp/host/ui";
-import { newPriceRow, PRICE_LIMITS, type PriceCategory } from "./def";
+import { PRICE_LIMITS, type PriceCategory } from "./def";
 
 const L = PRICE_LIMITS;
 
 /** 編集画面の「内容」の欄 */
 export function PriceFields({ section, set, pageId }: FieldsProps<"price">) {
   const p = section.props;
+  const categoryList = sectionList("price", "categories");
   const move = (i: number, d: number) => {
     const j = i + d;
     if (j < 0 || j >= p.categories.length) return;
@@ -54,7 +55,7 @@ export function PriceFields({ section, set, pageId }: FieldsProps<"price">) {
             <TextField label="カテゴリの補足（任意）" value={c.note} maxLength={L.categoryNote} onChange={(v) => set(`categories.${ci}.note`, v)} />
             <ListEditor
               items={c.rows}
-              max={LP_LIST_MAX.priceRows}
+              list={sectionList("price", "categories.*.rows")}
               itemLabel={(i) => `${i + 1} 行目`}
               addLabel="行を追加"
               fields={[
@@ -65,7 +66,6 @@ export function PriceFields({ section, set, pageId }: FieldsProps<"price">) {
                 { key: "desc", label: "説明（任意）", maxLength: L.desc },
                 { key: "tag", label: "札（任意）", maxLength: L.tag, placeholder: "例: 人気" },
               ]}
-              newItem={newPriceRow}
               onText={(i, k, v) => set(`categories.${ci}.rows.${i}.${k}`, v)}
               onItems={(rows) => set(`categories.${ci}.rows`, rows, false)}
               extra={(r, i) => (
@@ -77,9 +77,9 @@ export function PriceFields({ section, set, pageId }: FieldsProps<"price">) {
             />
           </fieldset>
         ))}
-        <button type="button" className="btn-secondary w-full" disabled={p.categories.length >= LP_LIST_MAX.priceCategories} onClick={() => set("categories", [...p.categories, { name: "", note: "", rows: [newPriceRow()] }], false)}>
+        <button type="button" className="btn-secondary w-full" disabled={p.categories.length >= categoryList.max} onClick={() => set("categories", [...p.categories, categoryList.create?.()], false)}>
           <PlusIcon className="size-3" />
-          {p.categories.length >= LP_LIST_MAX.priceCategories ? `${LP_LIST_MAX.priceCategories} 件までです` : "カテゴリを追加"}
+          {p.categories.length >= categoryList.max ? `${categoryList.max} 件までです` : "カテゴリを追加"}
         </button>
       </div>
       <TextField label="注記（任意）" value={p.footnote} multiline rows={2} maxLength={L.footnote} onChange={(v) => set("footnote", v)} hint="キャンセル料・追加料金など、価格にかかわる条件を書きます。" />

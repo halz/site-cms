@@ -1,9 +1,9 @@
 "use client";
 
-import { LP_LIST_MAX } from "@/lp/core/doc";
+import { sectionList } from "@/lp/core/doc";
 import { type FieldsProps } from "@/lp/editor/field-kit";
 import { ImageField, ListEditor, SelectField, TextField } from "@/lp/editor/fields";
-import { newPeopleItem, PEOPLE_FACTS, PEOPLE_LIMITS, PEOPLE_LINK_KINDS, PEOPLE_LINK_LABELS, type PeopleLinkKind } from "./def";
+import { PEOPLE_FACTS, PEOPLE_LIMITS, PEOPLE_LINK_KINDS, PEOPLE_LINK_LABELS, type PeopleLinkKind } from "./def";
 
 const L = PEOPLE_LIMITS;
 
@@ -18,7 +18,7 @@ export function PeopleFields({ section, set, pageId }: FieldsProps<"people">) {
       {!p.lead.trim() && <p className="text-[12px] leading-relaxed text-warning">要約が空のため、公開ページには出ません。</p>}
       <ListEditor
         items={p.items}
-        max={LP_LIST_MAX.people}
+        list={sectionList("people", "items")}
         itemLabel={(i) => `${i + 1} 人目`}
         addLabel="人を追加"
         fields={[
@@ -26,7 +26,6 @@ export function PeopleFields({ section, set, pageId }: FieldsProps<"people">) {
           { key: "role", label: "肩書", maxLength: L.role, placeholder: "例: 店長・職人・看板制作" },
           { key: "bio", label: "紹介文（任意）", multiline: true, rows: 3, maxLength: L.bio, hint: "80 字以内がおすすめです（入力は 140 字まで。カードでは長いと省略されます）。" },
         ]}
-        newItem={newPeopleItem}
         onText={(i, k, v) => set(`items.${i}.${k}`, v)}
         onItems={(items) => set("items", items, false)}
         extra={(it, i) => (

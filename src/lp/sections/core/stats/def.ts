@@ -48,6 +48,9 @@ export const stats = defineSection<"stats", StatsProps>({
     image: image(o.image),
   }),
   needs: [],
+  lists: [
+    { path: "items", label: "数字", max: LP_LIST_MAX.stats, create: newStatItem },
+  ],
   headerLinkLabel: "数字",
   usesImage: (variant) => variant === "photo",
   ai: {

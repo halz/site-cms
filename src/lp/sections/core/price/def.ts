@@ -70,6 +70,10 @@ export const price = defineSection<"price", PriceProps>({
     footnote: str(o.footnote, PRICE_LIMITS.footnote, d.footnote),
   }),
   needs: [],
+  lists: [
+    { path: "categories", label: "カテゴリ", max: LP_LIST_MAX.priceCategories, create: () => ({ name: "", note: "", rows: [newPriceRow()] }) },
+    { path: "categories.*.rows", label: "料金の行", max: LP_LIST_MAX.priceRows, create: newPriceRow },
+  ],
   headerLinkLabel: "料金",
   usesImage: (variant) => variant === "photo",
   ai: {

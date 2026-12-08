@@ -76,6 +76,9 @@ export const people = defineSection<"people", PeopleProps>({
       : d.items,
   }),
   needs: [],
+  lists: [
+    { path: "items", label: "スタッフ", max: LP_LIST_MAX.people, create: newPeopleItem },
+  ],
   headerLinkLabel: "スタッフ",
   usesImage: (variant) => variant !== "list",
   ai: {

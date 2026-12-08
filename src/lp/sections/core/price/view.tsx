@@ -3,7 +3,7 @@
 // (1 行は幅 560 の 1 枚 / 2 行は 2 列 / 3 行は 3 列 / 4 行以上は 2 列。1 行だけのカテゴリが、細いカードと大きな空きにならないように)。空の行・カテゴリは公開ページでは出さない。
 // 色は --lp-*、余白は他のセクションと同じ(sectionPad)。スタイルの切り替え(段階 2A)では、ここの固定の値をトークンに替える
 import type { ReactNode } from "react";
-import { EmptyHint, Photo, SectionHead, sectionPad, type SectionProps, shownItems, wrap } from "@/lp/ui/section-kit";
+import { EmptyHint, itemAttrs, Photo, SectionHead, sectionPad, type SectionProps, shownItems, wrap } from "@/lp/ui/section-kit";
 import type { PriceCategory, PriceRow } from "./def";
 
 type Text = SectionProps<"price">["text"];
@@ -67,7 +67,7 @@ export function Price({ section: s, text, editing = false }: SectionProps<"price
       {tax && <p className="text-[13px] font-semibold text-(--lp-accent)">{tax}</p>}
     </div>
   );
-  const empty = !p.categories.length && <EmptyHint>カテゴリはサイドバーの「内容」で追加できます</EmptyHint>;
+  const empty = !p.categories.length && <EmptyHint list="categories">カテゴリはサイドバーの「内容」で追加できます</EmptyHint>;
   const footnote = text({ sectionId: s.id, path: "footnote", value: p.footnote, as: "p", className: "text-[13px] leading-[1.8] text-(--lp-muted)" });
   const rowPath = (c: Shown, r: { ri: number }) => `categories.${c.ci}.rows.${r.ri}`;
 
@@ -82,13 +82,13 @@ export function Price({ section: s, text, editing = false }: SectionProps<"price
           {empty}
           <div className="flex flex-col gap-10">
             {cats.map((c) => (
-              <div key={c.ci} className={`flex flex-col gap-4 ${c.rows.length === 1 ? gridOf(1) : ""}`}>
+              <div key={c.ci} className={`flex flex-col gap-4 ${c.rows.length === 1 ? gridOf(1) : ""}`} {...itemAttrs(editing, "categories", c.ci, "カテゴリ")}>
                 {(editing || c.cat.name.trim() || c.cat.note.trim()) && <CategoryHead sectionId={s.id} text={text} c={c} editing={editing} />}
                 <div className={`grid grid-cols-1 gap-4 ${c.rows.length === 1 ? "" : gridOf(c.rows.length)}`}>
                   {c.rows.map((r) => (
-                    <div key={r.ri} className="flex items-start gap-4 rounded-2xl bg-(--lp-surface) p-4">
+                    <div key={r.ri} className="flex items-start gap-4 rounded-2xl bg-(--lp-surface) p-4" {...itemAttrs(editing, `categories.${c.ci}.rows`, r.ri, "品目")}>
                       <div className="size-[72px] shrink-0 overflow-hidden rounded-xl @3xl:size-[88px]">
-                        <Photo src={r.row.photo} />
+                        <Photo src={r.row.photo} editing={editing} path={`${rowPath(c, r)}.photo`} label={`${r.ri + 1} 行目`} />
                       </div>
                       <div className="min-w-0 flex-1">
                         <div className="flex items-baseline justify-between gap-3">
@@ -117,7 +117,7 @@ export function Price({ section: s, text, editing = false }: SectionProps<"price
   const byCategory = twoCols && cats.length >= 2;
   const single = total === 1;
   const li = (c: Shown, r: { row: PriceRow; ri: number }) => (
-    <li key={r.ri} className="break-inside-avoid border-b border-(--lp-line) py-3.5">
+    <li key={r.ri} className="break-inside-avoid border-b border-(--lp-line) py-3.5" {...itemAttrs(editing, `categories.${c.ci}.rows`, r.ri, "品目")}>
       <div className="flex items-baseline gap-3">
         <div className="flex min-w-0 flex-wrap items-baseline gap-x-2">
           {text({ sectionId: s.id, path: `${rowPath(c, r)}.name`, value: r.row.name, as: "p", className: "text-[16px] leading-snug font-semibold" })}
@@ -137,7 +137,7 @@ export function Price({ section: s, text, editing = false }: SectionProps<"price
         <div className={`mx-auto flex w-full flex-col gap-6 ${twoCols ? "max-w-5xl" : "max-w-[720px]"}`}>
           <div className={`${byCategory ? "@3xl:columns-2 @3xl:gap-x-16" : ""} ${single ? "rounded-2xl bg-(--lp-surface) px-6 py-4" : ""}`}>
             {cats.map((c) => (
-              <div key={c.ci} className={`break-inside-avoid ${byCategory ? "mb-8" : "mb-8 last:mb-0"}`}>
+              <div key={c.ci} className={`break-inside-avoid ${byCategory ? "mb-8" : "mb-8 last:mb-0"}`} {...itemAttrs(editing, "categories", c.ci, "カテゴリ")}>
                 <CategoryHead sectionId={s.id} text={text} c={c} editing={editing} />
                 <ul className={twoCols && !byCategory ? "@3xl:columns-2 @3xl:gap-x-16" : ""}>{c.rows.map((r) => li(c, r))}</ul>
               </div>

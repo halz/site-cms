@@ -1,9 +1,9 @@
 "use client";
 
-import { LP_LIST_MAX } from "@/lp/core/doc";
+import { sectionList } from "@/lp/core/doc";
 import { AdminLink, type FieldsProps } from "@/lp/editor/field-kit";
 import { ListEditor, SelectField, TextField, Toggle } from "@/lp/editor/fields";
-import { INFO_LIMITS, type InfoKind, newInfoRow } from "./def";
+import { INFO_LIMITS, type InfoKind } from "./def";
 
 const L = INFO_LIMITS;
 
@@ -31,14 +31,13 @@ export function InfoFields({ section, set }: FieldsProps<"info">) {
       )}
       <ListEditor
         items={p.rows}
-        max={LP_LIST_MAX.infoRows}
+        list={sectionList("info", "rows")}
         itemLabel={(i) => `項目 ${i + 1}`}
         addLabel="項目を追加"
         fields={[
           { key: "label", label: "項目名", maxLength: L.label, placeholder: "例: 駐車場" },
           { key: "value", label: "内容", multiline: true, rows: 2, maxLength: L.value },
         ]}
-        newItem={newInfoRow}
         onText={(i, k, v) => set(`rows.${i}.${k}`, v)}
         onItems={(rows) => set("rows", rows, false)}
         extra={(r, i) => <SelectField label="内容の種類" value={r.kind} options={KIND_OPTIONS} onChange={(v) => set(`rows.${i}.kind`, v, false)} />}

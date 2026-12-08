@@ -1,5 +1,5 @@
 // ギャラリー
-import { EmptyHint, h2, Photo, sectionPad, type SectionProps, wrap } from "@/lp/ui/section-kit";
+import { EmptyHint, h2, itemAttrs, Photo, sectionPad, type SectionProps, wrap } from "@/lp/ui/section-kit";
 
 export function Gallery({ section: s, text, editing }: SectionProps<"gallery">) {
   const p = s.props;
@@ -15,15 +15,15 @@ export function Gallery({ section: s, text, editing }: SectionProps<"gallery">) 
         </div>
         {!p.images.length && (
           <div className={scroll ? wrap : ""}>
-            <EmptyHint>写真はサイドバーの「内容」で追加できます</EmptyHint>
+            <EmptyHint list="images">写真はサイドバーの「内容」で追加できます</EmptyHint>
           </div>
         )}
         {scroll ? (
           <ul className="flex snap-x snap-mandatory gap-3 overflow-x-auto px-6 pb-2 @3xl:px-10" data-lpm-row>
             {p.images.map((im, i) => (
-              <li key={i} className="w-[72%] shrink-0 snap-start @3xl:w-[340px]">
+              <li key={i} className="w-[72%] shrink-0 snap-start @3xl:w-[340px]" {...itemAttrs(editing, "images", i, "写真")}>
                 <div className="aspect-[4/5] overflow-hidden rounded-2xl">
-                  <Photo src={im.src} />
+                  <Photo src={im.src} editing={editing} path={`images.${i}.src`} label={`${i + 1} 枚目`} />
                 </div>
                 {caption(i, im.caption)}
               </li>
@@ -32,9 +32,9 @@ export function Gallery({ section: s, text, editing }: SectionProps<"gallery">) 
         ) : (
           <ul className="flex flex-wrap justify-center gap-2 @3xl:gap-3">
             {p.images.map((im, i) => (
-              <li key={i} className="w-[calc(50%-4px)] @3xl:w-[calc(33.333%-8px)]">
+              <li key={i} className="w-[calc(50%-4px)] @3xl:w-[calc(33.333%-8px)]" {...itemAttrs(editing, "images", i, "写真")}>
                 <div className="aspect-square overflow-hidden rounded-xl">
-                  <Photo src={im.src} />
+                  <Photo src={im.src} editing={editing} path={`images.${i}.src`} label={`${i + 1} 枚目`} />
                 </div>
                 {caption(i, im.caption)}
               </li>

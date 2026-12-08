@@ -35,18 +35,28 @@ import { HistoryPanel } from "./history-panel";
 import { ParallaxSettings } from "./parallax-settings";
 import { type Device, SectionThumb } from "./thumb";
 
+/** 通知(画面の下)。undo = 直前の操作を元に戻すボタンを出す(その操作が直前の 1 手のときだけ有効) / action = 別の操作のボタン(「もう一度」など) / ms = 出す長さ */
+export type NotifyOptions = { undo?: boolean; action?: { label: string; run: () => void }; ms?: number };
+
 export type EditorOps = {
-  apply: (fn: (d: LpDoc) => LpDoc, key?: string | null) => void;
+  /** 内容を変える(履歴に 1 手として残る。key が同じ入力は続けて 1 手にまとまる)。何も変わらなかったときは false */
+  apply: (fn: (d: LpDoc) => LpDoc, key?: string | null) => boolean;
   select: (id: string | null, opts?: { scroll?: boolean }) => void;
   openAdd: (index: number) => void;
   closeAdd: () => void;
   insert: (type: LpSectionType) => void;
   move: (id: string, delta: number) => void;
+  /** 指定の位置(動かしたあとの並びでの番号)へ動かす(ドラッグ用。履歴に 1 手)。動いたか */
+  moveTo: (id: string, index: number) => boolean;
   duplicate: (id: string) => void;
   remove: (id: string) => void;
   setHidden: (id: string, hidden: boolean) => void;
-  /** 画面の下に短い案内を出す */
-  notify: (msg: string) => void;
+  /** 画面の下に短い案内を出す(同時に 1 つ) */
+  notify: (msg: string, opts?: NotifyOptions) => void;
+  /** 履歴を 1 つ戻す(通知の「元に戻す」と同じ) */
+  undoLast: () => void;
+  /** セクションの並べ替えモードに入る・出る */
+  reorder: (on: boolean) => void;
   /** 下書きを保存して、サイト共通のナビ・フッターの設定へ移る */
   openSite: (tab: "nav" | "footer" | "header") => void;
 };
@@ -285,6 +295,10 @@ function PagePanel({ doc, device, ops, pageId, publicUrl, isPublished, site }: C
           <button type="button" className="btn-secondary w-full" disabled={doc.sections.length >= LP_MAX_SECTIONS} onClick={() => ops.openAdd(doc.sections.length)}>
             <PlusIcon className="size-3" />
             セクションを追加
+          </button>
+          <button type="button" className="btn-secondary w-full" disabled={doc.sections.length < 2} onClick={() => ops.reorder(true)} data-reorder-open>
+            <ChevronUp className="size-3" />
+            セクションを並べ替える
           </button>
         </section>
 

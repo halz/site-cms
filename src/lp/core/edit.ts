@@ -1,7 +1,9 @@
 // LP 編集画面の操作(セクションの追加・移動・複製・削除、文章の書き換え、元に戻す)。DB には触らない純関数。
 // どれも元の doc を変えずに新しい doc を返す(React の state にそのまま入れられる)。
 import type { LpFixedCta } from "./contacts";
-import { LP_HEADER_LINK_MAX, LP_MAX_SECTIONS, LP_SECTIONS, type LpDoc, type LpHeader, type LpParallax, type LpSection, type LpSectionType, type LpTheme, newSection, normalizeProps } from "./doc";
+import { LP_HEADER_LINK_MAX, LP_MAX_SECTIONS, LP_SECTIONS, type LpDoc, type LpHeader, type LpParallax, type LpSection, type LpSectionType, type LpTheme, newSection, normalizeProps, sectionDef, sectionListDef } from "./doc";
+import { image } from "./kit";
+import type { ListDef } from "./section-def";
 
 const mapSection = (doc: LpDoc, id: string, fn: (s: LpSection) => LpSection): LpDoc => ({ ...doc, sections: doc.sections.map((s) => (s.id === id ? fn(s) : s)) });
 
@@ -130,6 +132,16 @@ export function moveSection(doc: LpDoc, id: string, delta: number): LpDoc {
   return { ...doc, sections };
 }
 
+/** index の位置(移動したあとの並び順での位置。0 = 先頭)へ動かす。範囲の外・今と同じ位置なら何もしない(画面の上でドラッグして並べ替えるときに使う) */
+export function moveSectionTo(doc: LpDoc, id: string, index: number): LpDoc {
+  const i = doc.sections.findIndex((s) => s.id === id);
+  if (i < 0 || !Number.isInteger(index) || index < 0 || index >= doc.sections.length || index === i) return doc;
+  const sections = [...doc.sections];
+  const [s] = sections.splice(i, 1);
+  sections.splice(index, 0, s);
+  return { ...doc, sections };
+}
+
 /** すぐ下に複製する。上限に達していれば何もしない */
 export function duplicateSection(doc: LpDoc, id: string, newId: string): LpDoc {
   const i = doc.sections.findIndex((s) => s.id === id);
@@ -148,6 +160,106 @@ export function insertSection(doc: LpDoc, index: number, type: LpSectionType, ne
   if (doc.sections.length >= LP_MAX_SECTIONS) return doc;
   const at = Math.max(0, Math.min(doc.sections.length, index));
   return { ...doc, sections: [...doc.sections.slice(0, at), newSection(type, newId) as LpSection, ...doc.sections.slice(at)] };
+}
+
+// ---- 一覧の項目・写真(画面の上での直接編集。デザイン仕様 3.4・3.3) ----
+// 一覧の場所(listPath)は、"items" や "categories.1.rows" のように、入れ子の項目は番号でたどる。
+// 定義(def.ts の lists)に無い場所・範囲の外・上限を超える操作は、何もしない(同じ doc を返す)。結果は、保存するときと同じ正規化を通す
+
+/** "categories.1.rows" → "categories.*.rows"(定義の lists の path の形) */
+const genericListPath = (path: string) => path.split(".").map((k) => (/^\d+$/.test(k) ? "*" : k)).join(".");
+
+/**
+ * そのセクションにある、画面の上で触れる一覧の実物(定義の lists の入れ子を、番号つきの場所にほどく。例: "categories.*.rows" → "categories.0.rows"・"categories.1.rows")。
+ * 外側の一覧が先。写真(photo)だけで項目を作れない一覧(ギャラリー)も含む
+ */
+export function listInstances(section: LpSection): { path: string; def: ListDef; count: number }[] {
+  const out: { path: string; def: ListDef; count: number }[] = [];
+  for (const def of sectionDef(section.type).lists ?? []) {
+    const expand = (segs: string[], at: number, prefix: string[]): string[][] => {
+      if (at === segs.length) return [prefix];
+      if (segs[at] !== "*") return expand(segs, at + 1, [...prefix, segs[at]]);
+      const arr = getSectionProp(section, prefix.join("."));
+      return Array.isArray(arr) ? arr.flatMap((_, i) => expand(segs, at + 1, [...prefix, String(i)])) : [];
+    };
+    for (const segs of expand(def.path.split("."), 0, [])) {
+      const path = segs.join(".");
+      const v = getSectionProp(section, path);
+      if (Array.isArray(v)) out.push({ path, def, count: v.length });
+    }
+  }
+  return out;
+}
+
+/** 一覧を書き換える。fn が null を返す(= 何もしない)ときは、同じ doc を返す */
+function editList(doc: LpDoc, id: string, listPath: string, fn: (items: unknown[], def: ListDef) => unknown[] | null): LpDoc {
+  const sec = doc.sections.find((s) => s.id === id);
+  if (!sec) return doc;
+  const def = sectionListDef(sec.type, genericListPath(listPath));
+  const cur = getSectionProp(sec, listPath);
+  if (!def || !Array.isArray(cur)) return doc;
+  const next = fn(cur, def);
+  if (!next) return doc;
+  const written = setSectionProp(doc, id, listPath, next);
+  if (written === doc) return doc;
+  return mapSection(written, id, (s) => ({ ...s, props: normalizeProps(s.type, s.props) }) as LpSection);
+}
+
+const listLength = (doc: LpDoc, id: string, listPath: string): number => {
+  const sec = doc.sections.find((s) => s.id === id);
+  const v = sec ? getSectionProp(sec, listPath) : undefined;
+  return Array.isArray(v) ? v.length : -1;
+};
+
+/**
+ * index の位置(0 = 先頭、長さ = 最後)に項目を入れる。item を渡さなければ、定義の新しい項目(空)。
+ * 上限に達している・範囲の外・項目を作れない一覧(ギャラリーは item に写真を渡す)・正規化で消える項目は、何もしない
+ */
+export function addListItems(doc: LpDoc, id: string, listPath: string, index: number, items?: unknown[]): LpDoc {
+  const out = editList(doc, id, listPath, (cur, def) => {
+    if (!Number.isInteger(index) || index < 0 || index > cur.length) return null;
+    const add = items ?? (def.create ? [def.create()] : []);
+    const room = def.max - cur.length;
+    if (add.length === 0 || room <= 0) return null;
+    return [...cur.slice(0, index), ...add.slice(0, room), ...cur.slice(index)];
+  });
+  // 正規化で項目が消えた(写真が空のギャラリーなど)ときは、足さなかったことにする
+  return listLength(out, id, listPath) > listLength(doc, id, listPath) ? out : doc;
+}
+
+export const addListItem = (doc: LpDoc, id: string, listPath: string, index: number, item?: unknown): LpDoc => addListItems(doc, id, listPath, index, item === undefined ? undefined : [item]);
+
+/** index の項目を外す。範囲の外なら何もしない */
+export function removeListItem(doc: LpDoc, id: string, listPath: string, index: number): LpDoc {
+  return editList(doc, id, listPath, (cur) => (Number.isInteger(index) && index >= 0 && index < cur.length ? cur.filter((_, i) => i !== index) : null));
+}
+
+/** from の項目を、動かしたあとの並びで to の位置へ動かす。範囲の外・同じ位置なら何もしない(項目は増えも減りもしない) */
+export function moveListItem(doc: LpDoc, id: string, listPath: string, from: number, to: number): LpDoc {
+  return editList(doc, id, listPath, (cur) => {
+    if (![from, to].every((n) => Number.isInteger(n) && n >= 0 && n < cur.length) || from === to) return null;
+    const next = [...cur];
+    const [it] = next.splice(from, 1);
+    next.splice(to, 0, it);
+    return next;
+  });
+}
+
+/**
+ * 写真 1 枚を差し替える(path = "image"・"steps.1.image"・"images.0.src" など)。url = null で外す(外せない写真・写真でない場所は何もしない)。
+ * 写真の場所は、いまの値が null か写真の URL のもの。保存するときの正規化を通って、url がそのまま残らなければ何もしない
+ */
+export function setSectionPhoto(doc: LpDoc, id: string, path: string, url: string | null): LpDoc {
+  const sec = doc.sections.find((s) => s.id === id);
+  if (!sec) return doc;
+  const before = getSectionProp(sec, path);
+  if (before !== null && (typeof before !== "string" || image(before) === null)) return doc;
+  if (url !== null && image(url) === null) return doc;
+  const written = setSectionProp(doc, id, path, url);
+  if (written === doc) return doc;
+  const out = mapSection(written, id, (s) => ({ ...s, props: normalizeProps(s.type, s.props) }) as LpSection);
+  const after = out.sections.find((s) => s.id === id);
+  return after && getSectionProp(after, path) === url ? out : doc;
 }
 
 // ---- 元に戻す・やり直す ----

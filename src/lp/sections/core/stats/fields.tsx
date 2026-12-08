@@ -1,9 +1,9 @@
 "use client";
 
-import { LP_LIST_MAX } from "@/lp/core/doc";
+import { sectionList } from "@/lp/core/doc";
 import { type FieldsProps } from "@/lp/editor/field-kit";
 import { ImageField, ListEditor, TextField } from "@/lp/editor/fields";
-import { newStatItem, STATS_LIMITS } from "./def";
+import { STATS_LIMITS } from "./def";
 
 const L = STATS_LIMITS;
 
@@ -18,7 +18,7 @@ export function StatsFields({ section, set, pageId }: FieldsProps<"stats">) {
       <TextField label="1 行の要約（任意）" value={p.lead} maxLength={L.lead} onChange={(v) => set("lead", v)} hint="40 字以内がおすすめです（入力は 60 字まで）。" />
       <ListEditor
         items={p.items}
-        max={LP_LIST_MAX.stats}
+        list={sectionList("stats", "items")}
         itemLabel={(i) => `数字 ${i + 1}`}
         addLabel="数字を追加"
         fields={[
@@ -27,7 +27,6 @@ export function StatsFields({ section, set, pageId }: FieldsProps<"stats">) {
           { key: "label", label: "ラベル", maxLength: L.label, placeholder: "例: 営業年数" },
           { key: "caption", label: "補足（任意）", maxLength: L.caption, placeholder: "例: 2025 年の集計" },
         ]}
-        newItem={newStatItem}
         onText={(i, k, v) => set(`items.${i}.${k}`, v)}
         onItems={(items) => set("items", items, false)}
       />

@@ -6,7 +6,7 @@
 import type { ReactNode } from "react";
 import { type LpContactLink, resolveContacts } from "@/lp/core/doc";
 import { ContactIcon, CONTACT_ACTIONS } from "@/lp/ui/contact-icons";
-import { EmptyHint, Photo, SectionHead, sectionPad, type SectionProps, wrap } from "@/lp/ui/section-kit";
+import { EmptyHint, itemAttrs, Photo, SectionHead, sectionPad, type SectionProps, wrap } from "@/lp/ui/section-kit";
 import type { ContactMethodItem } from "./def";
 
 type Row = { item: ContactMethodItem; i: number; link: LpContactLink | null; primary: boolean };
@@ -24,7 +24,7 @@ export function Contact({ section: s, data, text, editing = false }: SectionProp
   const n = rows.length;
   if (!n && !editing) return null;
   const head = (align: "center" | "left" = "center") => <SectionHead sectionId={s.id} text={text} eyebrow={p.eyebrow} autoEyebrow="CONTACT" heading={p.heading} lead={p.lead} align={align} editing={editing} />;
-  const empty = !p.methods.length && <EmptyHint>連絡手段はサイドバーの「内容」で追加できます</EmptyHint>;
+  const empty = !p.methods.length && <EmptyHint list="methods">連絡手段はサイドバーの「内容」で追加できます</EmptyHint>;
 
   const labelOf = (r: Row) => r.item.label.trim() || r.link?.label || "連絡手段";
   const note = (r: Row, cls = "") => text({ sectionId: s.id, path: `methods.${r.i}.note`, value: r.item.note, as: "p", className: `[overflow-wrap:anywhere] text-[13px] leading-[1.7] text-(--lp-muted) ${cls}` });
@@ -61,7 +61,7 @@ export function Contact({ section: s, data, text, editing = false }: SectionProp
             <ul className="flex flex-wrap justify-center gap-4">
               {rows.map((r) =>
                 r.link ? (
-                  <li key={r.i} className={`flex min-w-0 flex-col gap-3 rounded-2xl bg-(--lp-surface) p-6 ${w}`}>
+                  <li key={r.i} className={`flex min-w-0 flex-col gap-3 rounded-2xl bg-(--lp-surface) p-6 ${w}`} {...itemAttrs(editing, "methods", r.i, "連絡手段")}>
                     <p className="flex items-center gap-2 text-[14px] font-semibold text-(--lp-muted)">
                       <ContactIcon kind={r.link.kind} className="size-5 shrink-0 text-(--lp-accent)" />
                       <span className="[overflow-wrap:anywhere]">{labelOf(r)}</span>
@@ -78,7 +78,7 @@ export function Contact({ section: s, data, text, editing = false }: SectionProp
                     </a>
                   </li>
                 ) : (
-                  <li key={r.i} className={`flex min-w-0 ${w}`}>
+                  <li key={r.i} className={`flex min-w-0 ${w}`} {...itemAttrs(editing, "methods", r.i, "連絡手段")}>
                     {unset(r, "w-full")}
                   </li>
                 ),
@@ -94,12 +94,12 @@ export function Contact({ section: s, data, text, editing = false }: SectionProp
   if (s.variant === "split") {
     const panel: ReactNode = (
       <div className="flex min-w-0 flex-col gap-6 overflow-hidden rounded-2xl bg-(--lp-surface)">
-        {p.image && (
+        {(p.image || editing) && (
           <div className="aspect-[16/9] w-full">
-            <Photo src={p.image} />
+            <Photo src={p.image} editing={editing} path="image" label="左の写真" />
           </div>
         )}
-        <div className={`px-6 pb-8 ${p.image ? "" : "pt-8"}`}>{head("left")}</div>
+        <div className={`px-6 pb-8 ${p.image || editing ? "" : "pt-8"}`}>{head("left")}</div>
       </div>
     );
     return (
@@ -113,7 +113,7 @@ export function Contact({ section: s, data, text, editing = false }: SectionProp
                 <ul className="border-t-2 border-(--lp-fg)">
                   {rows.map((r) =>
                     r.link ? (
-                      <li key={r.i} className="border-b border-(--lp-line)">
+                      <li key={r.i} className="border-b border-(--lp-line)" {...itemAttrs(editing, "methods", r.i, "連絡手段")}>
                         <a href={r.link.href} {...ext(r.link)} className="flex min-w-0 items-center gap-4 py-4 transition-opacity hover:opacity-80" data-lp-btn>
                           <span className={`flex size-11 shrink-0 items-center justify-center rounded-full ${r.primary ? "bg-(--lp-accent) text-(--lp-accent-fg)" : "border-2 border-(--lp-accent) text-(--lp-accent)"}`}>
                             <ContactIcon kind={r.link.kind} className="size-5" />
@@ -129,7 +129,7 @@ export function Contact({ section: s, data, text, editing = false }: SectionProp
                         {(r.item.note.trim() || editing) && <div className="pb-3 pl-15">{note(r)}</div>}
                       </li>
                     ) : (
-                      <li key={r.i} className="py-3">
+                      <li key={r.i} className="py-3" {...itemAttrs(editing, "methods", r.i, "連絡手段")}>
                         {unset(r, "")}
                       </li>
                     ),
@@ -154,13 +154,13 @@ export function Contact({ section: s, data, text, editing = false }: SectionProp
           <ul className={`mx-auto flex w-full flex-wrap justify-center gap-x-4 gap-y-6 ${n === 4 ? "max-w-[640px]" : "max-w-4xl"}`}>
             {rows.map((r) =>
               r.link ? (
-                <li key={r.i} className={`flex min-w-0 flex-col items-center gap-2 text-center ${grid}`}>
+                <li key={r.i} className={`flex min-w-0 flex-col items-center gap-2 text-center ${grid}`} {...itemAttrs(editing, "methods", r.i, "連絡手段")}>
                   {btn(r)}
                   {value(r, "text-[14px] leading-snug text-(--lp-fg) tabular-nums")}
                   {(r.item.note.trim() || editing) && note(r)}
                 </li>
               ) : (
-                <li key={r.i} className={`flex min-w-0 ${grid}`}>
+                <li key={r.i} className={`flex min-w-0 ${grid}`} {...itemAttrs(editing, "methods", r.i, "連絡手段")}>
                   {unset(r, "w-full")}
                 </li>
               ),

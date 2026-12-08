@@ -3,6 +3,7 @@
 import { type ReactNode, useId, useRef, useState } from "react";
 import { ChevronDown, ChevronUp, ImageIcon, PlusIcon, resizeImage, TrashIcon } from "@/lp/host/ui";
 import type { LpButton, LpLinkData } from "@/lp/core/doc";
+import type { ListDef } from "@/lp/core/section-def";
 import { uploadImage } from "./actions";
 
 // サイドバーの入力欄(セクションの「内容」タブで使う)
@@ -136,25 +137,33 @@ export function ButtonField({ value, onChange, data }: { value: LpButton; onChan
   );
 }
 
-/** 写真を保存する(ブラウザで長辺 1920px の JPEG に縮小してから送る)。保存できた URL を返す(失敗は null で、error に理由) */
+/**
+ * 写真 1 枚を保存する(ブラウザで長辺 1920px の JPEG に縮小してから送る)。画面の上の差し替え(direct-edit.tsx)も、サイドバーと同じこの道を通る
+ * (形式・大きさ・枚数の上限の確かめは、サーバーの uploadImage)。保存できた URL か、理由を返す
+ */
+export async function uploadLpPhoto(pageId: number, file: File): Promise<{ url: string } | { error: string }> {
+  try {
+    const blob = await resizeImage(file, 1920, 0.85);
+    const fd = new FormData();
+    fd.append("file", blob, "photo.jpg");
+    const r = await uploadImage(pageId, fd);
+    return "error" in r ? { error: r.error } : { url: r.url };
+  } catch {
+    return { error: "写真を読み込めませんでした。別の写真でお試しください" };
+  }
+}
+
+/** 写真を保存する。保存できた URL を渡す(失敗は error に理由) */
 export function useLpImageUpload(pageId: number) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   async function upload(file: File): Promise<string | null> {
-    try {
-      const blob = await resizeImage(file, 1920, 0.85);
-      const fd = new FormData();
-      fd.append("file", blob, "photo.jpg");
-      const r = await uploadImage(pageId, fd);
-      if ("error" in r) {
-        setError(r.error);
-        return null;
-      }
-      return r.url;
-    } catch {
-      setError("写真を読み込めませんでした。別の写真でお試しください");
+    const r = await uploadLpPhoto(pageId, file);
+    if ("error" in r) {
+      setError(r.error);
       return null;
     }
+    return r.url;
   }
   /** 選んだファイルを順に保存する */
   async function uploadAll(files: File[], onEach: (url: string) => void) {
@@ -172,7 +181,7 @@ export function useLpImageUpload(pageId: number) {
   return { busy, error, uploadAll };
 }
 
-const IMAGE_ACCEPT = "image/jpeg,image/png,image/webp,image/heic,image/heif";
+export const IMAGE_ACCEPT = "image/jpeg,image/png,image/webp,image/heic,image/heif";
 
 /** 写真を選ぶ(1 枚) */
 export function ImageField({ pageId, value, onChange, hint, compact = false }: { pageId: number; value: string | null; onChange: (url: string | null) => void; hint?: string; compact?: boolean }) {
@@ -235,7 +244,7 @@ export type ListFieldDef = { key: string; label: string; multiline?: boolean; ro
  */
 export function ListEditor<T extends Record<string, unknown>>({
   items,
-  max,
+  list,
   itemLabel,
   addLabel,
   fields,
@@ -245,16 +254,20 @@ export function ListEditor<T extends Record<string, unknown>>({
   extra,
 }: {
   items: T[];
-  max: number;
+  /** 一覧の定義(上限・新しい項目。セクションの定義 lists と同じ値を使う) */
+  list: ListDef;
   itemLabel: (i: number) => string;
   addLabel: string;
   fields: ListFieldDef[];
-  newItem: () => T;
+  /** 新しい項目を、定義の create ではなく、場面で決めたいとき */
+  newItem?: () => T;
   onText: (i: number, key: string, v: string) => void;
   onItems: (items: T[]) => void;
   /** 項目ごとに、文字の欄のあとへ足す欄(切り替え・選択・写真など) */
   extra?: (item: T, i: number) => ReactNode;
 }) {
+  const max = list.max;
+  const create = newItem ?? (list.create as (() => T) | null);
   const move = (i: number, d: number) => {
     const j = i + d;
     if (j < 0 || j >= items.length) return;
@@ -284,7 +297,7 @@ export function ListEditor<T extends Record<string, unknown>>({
           {extra?.(it, i)}
         </fieldset>
       ))}
-      <button type="button" className="btn-secondary w-full" disabled={items.length >= max} onClick={() => onItems([...items, newItem()])}>
+      <button type="button" className="btn-secondary w-full" disabled={items.length >= max} onClick={() => create && onItems([...items, create()])}>
         <PlusIcon className="size-3" />
         {items.length >= max ? `${max} 件までです` : addLabel}
       </button>

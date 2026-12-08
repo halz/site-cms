@@ -4,7 +4,7 @@
 // 0 件のとき: Instagram があれば「最新の情報は Instagram で」の帯とボタン、無ければセクションごと出さない。
 // 見出しが空のお知らせは出さない。日付が空なら日付の欄を出さない。編集画面では、全部を薄く含めて出し、公開ページに出ないものに印を付ける
 import type { ReactNode } from "react";
-import { EmptyHint, Photo, SectionHead, sectionPad, type SectionProps, wrap } from "@/lp/ui/section-kit";
+import { EmptyHint, itemAttrs, Photo, photoAttrs, SectionHead, sectionPad, type SectionProps, wrap } from "@/lp/ui/section-kit";
 import { type NewsItem, visibleNews } from "./def";
 
 const dot = (d: string) => d.replace(/-/g, ".");
@@ -28,7 +28,7 @@ export function News({ section: s, data, text, editing = false }: SectionProps<"
       <section className={sectionPad}>
         <div className={`${wrap} flex flex-col gap-10`}>
           {head}
-          {editing && <EmptyHint>お知らせはサイドバーの「内容」で追加できます</EmptyHint>}
+          {editing && <EmptyHint list="items">お知らせはサイドバーの「内容」で追加できます</EmptyHint>}
           {!editing && ig && <IgBand href={ig} />}
         </div>
       </section>
@@ -57,7 +57,7 @@ export function News({ section: s, data, text, editing = false }: SectionProps<"
 
   // 一覧の 1 行(日付・札 → 見出し → 本文)
   const row = ({ item: it, i }: { item: NewsItem; i: number }, last: boolean) => (
-    <li key={i} className={`flex flex-col gap-1.5 py-4 @3xl:grid @3xl:grid-cols-[7.5em_1fr] @3xl:gap-x-4 ${last ? "" : "border-b border-(--lp-line)"} ${off(i)}`}>
+    <li key={i} className={`flex flex-col gap-1.5 py-4 @3xl:grid @3xl:grid-cols-[7.5em_1fr] @3xl:gap-x-4 ${last ? "" : "border-b border-(--lp-line)"} ${off(i)}`} {...itemAttrs(editing, "items", i, "お知らせ")}>
       <div className="flex flex-wrap items-center gap-2 @3xl:flex-col @3xl:items-start @3xl:gap-1.5">
         {date(it)}
         {tag(i, it)}
@@ -79,7 +79,7 @@ export function News({ section: s, data, text, editing = false }: SectionProps<"
     content = (
       <ul className="flex flex-wrap justify-center gap-4">
         {shown.map(({ item: it, i }) => (
-          <li key={i} className={`flex min-w-0 flex-col gap-2 rounded-2xl bg-(--lp-surface) p-6 ${w} ${off(i)}`}>
+          <li key={i} className={`flex min-w-0 flex-col gap-2 rounded-2xl bg-(--lp-surface) p-6 ${w} ${off(i)}`} {...itemAttrs(editing, "items", i, "お知らせ")}>
             <div className="flex flex-wrap items-center gap-2">
               {date(it)}
               {tag(i, it)}
@@ -99,12 +99,12 @@ export function News({ section: s, data, text, editing = false }: SectionProps<"
     const f = first.item;
     content = (
       <div className="flex flex-col gap-8">
-        <div className={`mx-auto grid w-full max-w-4xl items-center gap-6 @3xl:grid-cols-2 @3xl:gap-10 ${off(first.i)}`}>
+        <div className={`mx-auto grid w-full max-w-4xl items-center gap-6 @3xl:grid-cols-2 @3xl:gap-10 ${off(first.i)}`} {...itemAttrs(editing, "items", first.i, "お知らせ")}>
           <div className="relative aspect-[4/3] w-full overflow-hidden rounded-2xl bg-(--lp-surface)">
             {f.image ? (
-              <Photo src={f.image} />
+              <Photo src={f.image} editing={editing} path={`items.${first.i}.image`} label="お知らせの写真" />
             ) : (
-              <span className="flex size-full items-center justify-center bg-[linear-gradient(135deg,var(--lp-surface),var(--lp-line))] px-4 text-center text-[clamp(28px,7cqw,56px)] leading-none font-semibold text-(--lp-accent) tabular-nums" aria-hidden>
+              <span className="flex size-full items-center justify-center bg-[linear-gradient(135deg,var(--lp-surface),var(--lp-line))] px-4 text-center text-[clamp(28px,7cqw,56px)] leading-none font-semibold text-(--lp-accent) tabular-nums" {...(editing ? photoAttrs(`items.${first.i}.image`, "お知らせの写真", true) : { "aria-hidden": true })}>
                 {f.date ? dot(f.date) : "NEWS"}
               </span>
             )}
