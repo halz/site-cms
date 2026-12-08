@@ -53,6 +53,12 @@ const eslintConfig = defineConfig([
   ...nextVitals,
   ...nextTs,
   ...lpBoundaries,
+  {
+    // 実ブラウザのテスト(Playwright)。フィクスチャの引数 use は React のフックではない
+    name: "browser-tests",
+    files: ["tests/browser/**/*.{ts,mts}"],
+    rules: { "react-hooks/rules-of-hooks": "off" },
+  },
   // Override default ignores of eslint-config-next.
   globalIgnores([
     // Default ignores of eslint-config-next:
@@ -60,6 +66,8 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    "test-results/**",
+    "playwright-report/**",
   ]),
 ]);
 

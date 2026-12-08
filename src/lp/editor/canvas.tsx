@@ -195,7 +195,8 @@ export function Canvas({
       // 文字以外(セクションの余白・周りの灰色の部分)をクリックしたときは、選ぶ・選択を外すだけにする。
       // ブラウザは近くの文字の欄にカーソルを入れてしまうため、それを止めて、入力中の欄からも抜ける
       onMouseDown={(e) => {
-        if ((e.target as Element).closest("[contenteditable], a, button, input, textarea, select, label")) return;
+        // 欄が自分で扱ったとき(見た目どおりに描いた太字・リンクを押して記号の形に戻すとき、押した文字は DOM から外れている)は、そのまま
+        if (e.defaultPrevented || (e.target as Element).closest("[contenteditable], a, button, input, textarea, select, label")) return;
         e.preventDefault();
         (document.activeElement as HTMLElement | null)?.blur?.();
       }}

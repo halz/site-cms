@@ -192,6 +192,8 @@ export function RichToolbar({ wrapper, pages, notice }: { wrapper: HTMLElement |
   useEffect(() => {
     if (!open) return;
     root.current?.querySelector<HTMLElement>('[role="dialog"] input:not([type="radio"]), [role="dialog"] select')?.focus({ preventScroll: true });
+    // 狭い画面では、下の編集パネルが画面の下半分を占めて、キャンバスの見える範囲が狭い。ポップオーバー全体(反映・やめるのボタンまで)が見えるよう、キャンバスの中で動かす
+    root.current?.querySelector<HTMLElement>('[role="dialog"]')?.scrollIntoView({ block: "nearest" });
   }, [open]);
 
   if (!wrapper) return null;

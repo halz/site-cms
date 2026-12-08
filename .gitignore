@@ -44,3 +44,5 @@ next-env.d.ts
 # local sqlite
 *.db
 *.db-journal
+/test-results/
+/playwright-report/

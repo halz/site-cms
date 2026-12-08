@@ -1,5 +1,7 @@
 // 欄(contentEditable)の中身(DOM)から、文字とカーソル位置を読み取る処理のテスト。
-// ノードの木は、小さな偽のノード(文字・br・div)で作る。形は、実際の Chrome の編集画面で貼り付け・Enter のあとに写したもの
+// ノードの木は、小さな偽のノード(文字・br・div)で作る。形は、実際の Chrome の編集画面で貼り付け・Enter のあとに写したもの。
+// 「ブラウザごとの形」は、Playwright の Chromium 1243・Firefox 155・WebKit 26.6(Safari と同じエンジン。製品の Safari そのものではない)で、
+// contenteditable="plaintext-only" の欄に、Enter・execCommand("insertText"/"insertLineBreak"/"insertParagraph")・Backspace をして写したもの(2026-12 時点)
 import { describe, expect, it } from "vitest";
 import { domOffset, domPosition, domText, type TNode } from "../dom-text";
 import { fromDom } from "../editable-core";
@@ -152,4 +154,44 @@ describe("カーソルを置く位置(n 文字目)を求め、そこから数え
     expect(domPosition(r, 2).node.nodeType).toBe(3);
     expect(domPosition(r, 5).node.nodeType).toBe(3);
   });
+});
+
+// 形は、ブラウザの版で変わりうる。写した形が変わっても、読み取りの結果(打った文字)が変わらないことを固定する
+describe("ブラウザごとの形(欄の中身 → 打った文字)", () => {
+  type Case = { name: string; tree: TNode; typed: string; raw: string };
+  const cases: Record<"Chromium" | "Firefox" | "WebKit", Case[]> = {
+    Chromium: [
+      { name: "ab + Enter + cd", tree: root("ab\ncd"), typed: "ab\ncd", raw: "ab\ncd" },
+      { name: "ab + Enter(末尾): 補助の改行が 1 つ付く", tree: root("ab\n\n"), typed: "ab\n", raw: "ab\n\n" },
+      { name: "insertText '1\\n2\\n\\n4'", tree: root("1", el("div", "2"), el("div", br()), el("div", "4")), typed: "1\n2\n\n4", raw: "1\n2\n\n4" },
+      { name: "abc|def に insertText '1\\n2'", tree: root("abc1", el("div", "2def")), typed: "abc1\n2def", raw: "abc1\n2def" },
+      { name: "insertText 'x\\n'(末尾が改行)", tree: root("x", el("div", br())), typed: "x\n", raw: "x\n\n" },
+      { name: "insertParagraph", tree: root("a", el("div", "b")), typed: "a\nb", raw: "a\nb" },
+      { name: "改行を Backspace で消したあとの末尾の <br>(補助)", tree: root("ab", br()), typed: "ab", raw: "ab\n" },
+    ],
+    Firefox: [
+      { name: "ab + Enter + cd", tree: root("ab\ncd"), typed: "ab\ncd", raw: "ab\ncd" },
+      { name: "ab + Enter(末尾): 改行の文字 + 補助の <br>", tree: root("ab\n", br()), typed: "ab\n", raw: "ab\n\n" },
+      { name: "ab + Enter + Enter + c", tree: root("ab\n\nc"), typed: "ab\n\nc", raw: "ab\n\nc" },
+      { name: "insertText '1\\n2\\n\\n4': <div> に分けず、改行の文字のまま", tree: root("1\n2\n\n4"), typed: "1\n2\n\n4", raw: "1\n2\n\n4" },
+      { name: "insertText 'x\\n'(末尾が改行)", tree: root("x\n", br()), typed: "x\n", raw: "x\n\n" },
+      { name: "insertParagraph: 先頭の文字も <div> に入る", tree: root(el("div", "a"), el("div", "b")), typed: "a\nb", raw: "a\nb" },
+      { name: "Backspace で改行を消したあと: <br> は残らない", tree: root("ab"), typed: "ab", raw: "ab" },
+    ],
+    WebKit: [
+      { name: "ab + Enter + cd", tree: root("ab\ncd"), typed: "ab\ncd", raw: "ab\ncd" },
+      { name: "ab + Enter(末尾): 補助の改行が 1 つ付く", tree: root("ab\n\n"), typed: "ab\n", raw: "ab\n\n" },
+      { name: "insertText '1\\n2\\n\\n4'", tree: root("1", el("div", "2"), el("div", br()), el("div", "4")), typed: "1\n2\n\n4", raw: "1\n2\n\n4" },
+      { name: "abc|def に insertText '1\\n2'", tree: root("abc1", el("div", "2def")), typed: "abc1\n2def", raw: "abc1\n2def" },
+      { name: "insertText 'x\\n'(末尾が改行)", tree: root("x", el("div", br())), typed: "x\n", raw: "x\n\n" },
+      { name: "insertParagraph", tree: root("a", el("div", "b")), typed: "a\nb", raw: "a\nb" },
+      { name: "改行を Backspace で消したあとの末尾の <br>(補助)", tree: root("ab", br()), typed: "ab", raw: "ab\n" },
+    ],
+  };
+  for (const [browser, list] of Object.entries(cases))
+    for (const c of list)
+      it(`${browser}: ${c.name}`, () => {
+        expect(domText(c.tree)).toBe(c.raw);
+        expect(typed(c.tree)).toBe(c.typed);
+      });
 });
