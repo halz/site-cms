@@ -74,6 +74,7 @@ export const price = defineSection<"price", PriceProps>({
     { path: "categories", label: "カテゴリ", max: LP_LIST_MAX.priceCategories, create: () => ({ name: "", note: "", rows: [newPriceRow()] }) },
     { path: "categories.*.rows", label: "料金の行", max: LP_LIST_MAX.priceRows, create: newPriceRow },
   ],
+  rich: ["lead"],
   headerLinkLabel: "料金",
   usesImage: (variant) => variant === "photo",
   ai: {

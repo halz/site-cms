@@ -22,6 +22,7 @@ export const map = defineSection<"map", MapProps, "map">({
     directionsLabel: str(o.directionsLabel, 40, d.directionsLabel),
   }),
   needs: ["map"],
+  rich: ["note"],
   headerLinkLabel: "地図",
   headerLinkDefault: true,
   addGroup: "integration",

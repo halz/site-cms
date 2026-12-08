@@ -12,6 +12,7 @@ import type { AiInfo } from "./ai-panel";
 import { Canvas, sampleClass } from "./canvas";
 import { SampleBanner, SamplePublishDialog, useGoToNextSample } from "./sample-ui";
 import { type EditorOps, FIXED_CTA_ID, HEADER_ID, type NotifyOptions, Sidebar, type Tab } from "./sidebar";
+import type { LinkPage } from "./rich-toolbar";
 import type { Device } from "./thumb";
 import { type LpSiteView, sharedNoticeText } from "@/lp/core/site";
 
@@ -34,6 +35,7 @@ export function LpEditor({
   allowedTypes,
   welcome = false,
   site,
+  linkPages,
 }: {
   page: EditorPage;
   data: LpData;
@@ -46,6 +48,8 @@ export function LpEditor({
   welcome?: boolean;
   /** サイト共通のナビ・フッター(ページ間のナビのときだけ、ヘッダーとフッターが変わる) */
   site: LpSiteView;
+  /** リンク先に選べるページ(太字・リンクの道具) */
+  linkPages?: readonly LinkPage[];
 }) {
   const router = useRouter();
   const [hist, setHist] = useState(() => initHistory(page.draft));
@@ -437,6 +441,7 @@ export function LpEditor({
           onFocusPart={setFocusedPart}
           sample={left}
           site={site}
+          linkPages={linkPages}
           bannerOn={bannerOn}
           pageId={page.id}
           reordering={reordering}

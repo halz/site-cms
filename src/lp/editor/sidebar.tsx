@@ -443,7 +443,17 @@ function ContentFields({ doc, section, data, ops, pageId }: { doc: LpDoc; sectio
   // 文字・数・真偽・写真(値が 1 つ)の書き換えは、並びを変えない(leaf)。一覧などをまとめて置き換える書き換えは、申告しない(保存待ちの写真は入れない側へ)
   const set = (path: string, v: unknown, typing = true) =>
     ops.apply((d) => setSectionProp(d, section.id, path, v), typing ? `${section.id}:${path}` : null, v === null || typeof v !== "object" ? [{ k: "leaf", sectionId: section.id }] : []);
-  return <SectionFields section={section} doc={doc} data={data} ops={ops} pageId={pageId} set={set} />;
+  return (
+    <>
+      <SectionFields section={section} doc={doc} data={data} ops={ops} pageId={pageId} set={set} />
+      {/* 太字・リンクを使える欄がある種類(def.ts の rich): 書き方の補足(サイドバーの欄は記号のまま。デザイン仕様 3.6.4) */}
+      {sectionDef(section.type).rich?.length ? (
+        <p className="mt-4 rounded-lg bg-muted/60 p-3 text-[12px] leading-relaxed text-soft" data-lp-rich-hint>
+          文章の欄では、太字は **文字**、リンクは [文字](https://…) と書けます。画面上で文字を選んでも付けられます（記号も文字数に数えます）。
+        </p>
+      ) : null}
+    </>
+  );
 }
 
 // ---- セクションを追加 ----

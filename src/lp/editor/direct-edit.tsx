@@ -382,10 +382,44 @@ export function useDirectEdit({
   };
 
   // ---- 項目の操作 ----
+  /** 項目を足した直後の内容(足してから何も変えていない間だけ、⌘Z で足したことを取り消す。下の onKeyDownCapture) */
+  const justAdded = useRef<{ doc: LpDoc; sectionId: string; list: string; index: number; field: Element | null } | null>(null);
+  // 足した項目の欄(足した直後に自動でフォーカスが入る欄)から、フォーカスが離れたら、特例は終わり。一度離れて戻っても、復活させない(別の欄・サイドバー・ページの空白へ移った場合を含む)
+  useEffect(() => {
+    const fieldOf = (el: EventTarget | null) => (el instanceof Element ? (el.closest("[contenteditable]") ?? el) : null);
+    const onIn = (e: FocusEvent) => {
+      const j = justAdded.current;
+      if (!j) return;
+      const f = fieldOf(e.target);
+      if (!j.field && f?.closest(`[data-lp-item="${j.list}.${j.index}"]`) && f.closest("[contenteditable]")) j.field = f; // 足した項目の欄への、最初のフォーカス
+      else if (f !== j.field) justAdded.current = null;
+    };
+    const onOut = (e: FocusEvent) => {
+      const j = justAdded.current;
+      if (j && j.field && fieldOf(e.target) === j.field) justAdded.current = null;
+    };
+    document.addEventListener("focusin", onIn);
+    document.addEventListener("focusout", onOut);
+    return () => {
+      document.removeEventListener("focusin", onIn);
+      document.removeEventListener("focusout", onOut);
+    };
+  }, []);
   const addAt = (sectionId: string, list: string, index: number) => {
     const info = listInfo(sectionId, list);
     if (!info || info.count >= info.def.max || !info.def.create) return;
-    if (latest.current.ops.apply((d) => addListItem(d, sectionId, list, index), null, [{ k: "list-add", sectionId, list, index, n: 1 }])) {
+    const box: { doc: LpDoc | null } = { doc: null };
+    if (
+      latest.current.ops.apply(
+        (d) => {
+          box.doc = addListItem(d, sectionId, list, index);
+          return box.doc;
+        },
+        null,
+        [{ k: "list-add", sectionId, list, index, n: 1 }],
+      )
+    ) {
+      justAdded.current = box.doc ? { doc: box.doc, sectionId, list, index, field: null } : null;
       setFocusAfter({ k: "item", sectionId, list, index, editable: true });
       say(`${info.def.label} ${index + 1} を追加しました`);
     }
@@ -863,6 +897,25 @@ export function useDirectEdit({
       e.stopPropagation();
     };
     const typing = t.closest("[contenteditable], input, textarea, select");
+
+    // 項目を足した直後(まだ何も変えていない)の、足した項目の欄の中の ⌘/Ctrl + Z: 欄には元に戻す履歴が無く、何も起きないので、文書の「元に戻す」(足したこと)へ渡す。
+    // 1 文字でも入力した・ほかを変えた後は、これまでどおり(欄の「元に戻す」/ 欄の外は文書の「元に戻す」)。やり直し(Shift)・変換中は扱わない
+    const fresh = justAdded.current;
+    if (typing && mod && !e.shiftKey && !e.altKey && e.key.toLowerCase() === "z") {
+      if (fresh && fresh.sectionId === sectionId && latest.current.doc === fresh.doc && fresh.field !== null && fresh.field === t.closest("[contenteditable]")) {
+        const info = listInfo(sectionId, fresh.list);
+        stop();
+        justAdded.current = null;
+        if (info) {
+          const name = `${info.def.label} ${fresh.index + 1}`;
+          latest.current.ops.undoLast();
+          say(`${name} の追加を元に戻しました`);
+          setFocusAfter(...afterListShrinks(sectionId, fresh.list, fresh.index, info.count));
+        }
+        return;
+      }
+      justAdded.current = null;
+    }
 
     // 文字を打っている間は、乗せているだけの項目の道具は、選んでいる項目に戻す
     if (typing && !mod && e.key.length === 1) setHoverItem(null);

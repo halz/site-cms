@@ -17,6 +17,7 @@ export const access = defineSection<"access", AccessProps, "map">({
   defaults: () => ({ heading: "アクセス・営業時間", note: "", showHours: true, showMap: true }),
   normalize: (o, d) => ({ heading: str(o.heading, 80, d.heading), note: str(o.note, 400, d.note), showHours: bool(o.showHours, d.showHours), showMap: bool(o.showMap, d.showMap) }),
   needs: ["map"],
+  rich: ["note"],
   headerLinkLabel: "アクセス",
   headerLinkDefault: true,
   ai: {

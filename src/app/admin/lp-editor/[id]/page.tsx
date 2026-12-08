@@ -38,6 +38,8 @@ export default async function LpEditorPage({ params, searchParams }: PageProps<"
       welcome={welcome === "template"}
       // サイト共通のナビ・フッター(編集画面では、下書きのページも並べる。ページは移動しない)
       site={buildSiteView(lpSite, navPages, page.id, { saved: siteSaved, preview: true, homeHeader })}
+      // 太字・リンクの道具で、リンク先に選べるページ(公開中・下書きの両方。自分のページも)
+      linkPages={navPages.map((p) => ({ id: p.id, title: p.title, slug: p.slug, isHome: p.isHome, published: p.published }))}
     />
   );
 }

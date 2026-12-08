@@ -71,6 +71,22 @@ npx vitest run
 `core/__tests__/golden.test.ts` と `ui/__tests__/render.test.ts` は、いまの動き(既定値・正規化・AI の形・表示の HTML)を
 スナップショットで固定しています。わざと変えたときは `npx vitest run -u` で更新し、差分を確かめてください。
 
+本物のブラウザでの確かめ(入力・Enter・貼り付け・元に戻す・日本語入力の近似・太字とリンク・直接編集の操作)は `npm run test:browser`(`tests/browser`、Playwright)。
+`npm test` には入らない別のコマンドで、CI でも別のジョブ。先に `npm run build`。使い捨ての DB で `next start` を立てて動かし、終わると片付ける(`scripts/browser-test/run.mts`)。
+日本語入力は、CDP の `Input.imeSetComposition` で変換のイベントを出させる近似(OS の日本語入力そのものではない)。
+
+## 太字とリンク(段階 1)
+
+- 保存する文字列は `**太字**` と `[文字](URL)`。HTML は保存も表示もしない。解釈は `core/rich.ts` の `parseRich` / `serializeRich`(純関数)1 か所。公開側(`ui/rich.tsx`)・編集画面・保存時の正規化(`normalizeRich`)が同じものを通る。
+- 使える欄は、セクションの `def.ts` の `rich`(欄のパス。`items.*.a` の形)で決める。複数行の文章の欄だけ(見出し・ボタンの文字・名前・料金などは対象外。hero の `lead` は写真の上の文字色が決まっているので対象外)。
+- リンクの行き先は `safeHref` が決める: `https:` `http:` `tel:` `mailto:` ページ内の `#`・このサイトのページ(`/`)だけ。`javascript:` `data:` などは、リンクにせず文字だけ出す。外部リンクは `target="_blank" rel="noopener noreferrer"` と「新しいタブで開きます」(読み上げ用)。
+- 画面上の欄(`EditableText` の `rich`)は、フォーカスの間だけ記号を見せ、外れると見た目どおりに描く(`editor/rich-dom.ts`)。選択すると `RichToolbar`(太字・リンク。`position: fixed` なし)が出る。段階 2(記号を隠したまま編集)は作っていない。
+- このサイトのページへのリンクは、保存値に `page:<ID>` で持ち(`[予約](page:3)`。roadmap 7 章決定 2)、表示のとき(`resolvePageLinks`。`LpSiteView.pageLinks` = `pageLinkMap`)に URL へ直す: 公開ページは `/` か `/<URL 名>`(公開中のページだけ)、プレビュー・編集画面は `/admin/lp-preview/<ID>`。同じタブ。行き先のページが無い(消えた・未公開)ときは文字だけ。ポップオーバーは `<select>` の値に `page:<ID>` を入れ、確認の 1 行には `/` や `/<URL 名>` を出す。手で打った `/` から始まる行き先は、これまでどおり URL として使える。
+- 道具・札・ポップオーバー(`rich-toolbar.tsx` の `Floating`)は、実測した大きさを、キャンバスの見えている範囲(スクロールする枠のうち、下の編集パネルに隠れていない部分)の内側に置く(`placeFloating`。タッチは下を先に、収まらなければ上、それも収まらなければ範囲の内側へ寄せる)。
+- 文字数の上限は、記号を含む保存値の字数で数える。「サンプルのまま」の判定だけは、記号を除いた見える文字で見る(`sampleLeft`。装飾を付けただけでは数も黄色い目印も変わらず、文字を変えると外れる)。AI の編集は、今の内容にある記号を残し、リンクの URL を新しく作らせない(`applyProposal` の `keepKnownLinks`)。
+- 記号を持たない文字列は、解釈しても 1 バイトも変わらない(公開 HTML も保存値も同じ)。`**` や `[ ]( )` がたまたま入っていた文章は、形が正しければ太字・リンクとして出る。
+- 書き戻し(`serializeRich`)は、`parseRich(serializeRich(nodes))` が `nodes` と同じになる(乱数を含むテスト `rich-roundtrip.test.ts`)。装飾を外した結果、文字として書いた `**B**`・`[B](/menu)` だけが残るときは、「\」を足しても読み替えが無効の文章では「\」が見えてしまうため、最初の 1 文字を使えない行き先のリンク `[字](#)` で包む(リンクにならず、字だけが出る)。
+
 ## 見本(テンプレート)と「サンプルのまま」の数え方
 
 - 見本は `templates/<業種>-<名前>.ts` に 1 つずつ置き、`templates/index.ts` の `LP_TEMPLATES` に足す。ID は固定(作ったページの `doc.sample.template` に残る)。

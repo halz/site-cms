@@ -127,6 +127,29 @@ export function toolbarPlace(target: Rect, tool: { w: number; h: number }, frame
 }
 
 /**
+ * 太字・リンクの道具とリンクのポップオーバーの置き場(実測した大きさ size を、見えている範囲 frame の内側に置く)。
+ * 左右: 対象の中心に合わせ、frame の内側(pad)に収める。
+ * 上下: preferBelow(タッチ)なら対象の下、そうでなければ上を先に試し、収まらなければ反対側。どちらにも収まらなければ、frame の内側に押し込む(対象に重なってよい)。
+ * 「収まる」= 置いたあとの上端・下端が、frame の上下端から pad 以上内側。fits = 置いたあとの全体が frame の上下に収まっている(false ならスクロールで見せる)
+ */
+export function placeFloating(target: Rect, size: { w: number; h: number }, frame: Rect, preferBelow: boolean, gap = 8, pad = 4): { left: number; top: number; side: "below" | "above" | "inside"; fits: boolean } {
+  const left = Math.max(frame.left + pad, Math.min(frame.right - size.w - pad, (target.left + target.right) / 2 - size.w / 2));
+  const below = target.bottom + gap;
+  const above = target.top - gap - size.h;
+  // 収まる = 上端・下端の両方が frame の内側(選んだ文字が見える範囲の外にあるときは、上に出しても下端が範囲を越える)
+  const within = (top: number) => top >= frame.top + pad && top + size.h <= frame.bottom - pad;
+  const fitsBelow = within(below);
+  const fitsAbove = within(above);
+  const order: ("below" | "above")[] = preferBelow ? ["below", "above"] : ["above", "below"];
+  for (const side of order) {
+    if (side === "below" ? fitsBelow : fitsAbove) return { left, top: side === "below" ? below : above, side, fits: true };
+  }
+  const want = preferBelow ? below : above;
+  const top = Math.max(frame.top + pad, Math.min(want, frame.bottom - size.h - pad));
+  return { left, top, side: "inside", fits: top >= frame.top && top + size.h <= frame.bottom };
+}
+
+/**
  * 縦に積んだ並び(セクション)の境目のうち、ポインタに近いもの。index = 0(先頭の上)〜 長さ(末尾の下)。
  * exclude の境目は選ばない(掴んだものの前後 = 動かしても同じ位置)。y = 線を引く位置
  */

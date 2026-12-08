@@ -49,6 +49,7 @@ export const flow = defineSection<"flow", FlowProps>({
   lists: [
     { path: "steps", label: "ステップ", max: LP_LIST_MAX.flowSteps, create: newFlowStep },
   ],
+  rich: ["lead", "steps.*.body"],
   headerLinkLabel: "ご利用の流れ",
   usesImage: (variant) => variant === "photo",
   ai: {

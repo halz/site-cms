@@ -17,6 +17,7 @@ export const cta = defineSection<"cta", CtaProps>({
   defaults: () => ({ heading: "お気軽にご連絡ください", body: "ご予約・ご相談・お問い合わせを、お待ちしております。", button: { ...BOOKING_BUTTON } }),
   normalize: (o, d) => ({ heading: str(o.heading, 120, d.heading), body: str(o.body, 400, d.body), button: normalizeButton(o.button, d.button) }),
   needs: [],
+  rich: ["body"],
   headerLinkLabel: "ご予約",
   hasButton: true,
   ai: {

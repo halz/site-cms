@@ -1,7 +1,8 @@
 // セクションの種類の登録(表示)。種類ごとの表示(view.tsx)を 1 つの表にして、種類に合わせて振り分ける。
 // 表示の部品はフックを使わない(公開ページではサーバーで、編集画面ではブラウザで、同じ部品を描く)
 import type { ComponentType } from "react";
-import type { LpData, LpSection, LpSectionType } from "@/lp/core/doc";
+import { isRichPath } from "@/lp/core/rich";
+import { type LpData, type LpSection, type LpSectionType, sectionDef } from "@/lp/core/doc";
 import type { LpTextRender, SectionProps } from "@/lp/ui/section-kit";
 import { Access } from "./core/access/view";
 import { Concept } from "./core/concept/view";
@@ -54,5 +55,8 @@ export const SECTION_VIEWS: { [T in LpSectionType]: ComponentType<SectionProps<T
 export function LpSectionView({ section, data, text, editing = false }: { section: LpSection; data: LpData; text: LpTextRender; editing?: boolean }) {
   // 種類と内容の組み合わせは LpSection の型で保証されている(表から取り出すと TypeScript が追えないので、ここだけ型を合わせる)
   const View = SECTION_VIEWS[section.type] as ComponentType<SectionProps<LpSectionType>>;
-  return <View section={section} data={data} text={text} editing={editing} />;
+  // 太字・リンクを使える欄(def.ts の rich)を、文章の描き方に伝える(表示側の view.tsx は 1 か所も変えない)
+  const patterns = sectionDef(section.type).rich;
+  const richText: LpTextRender = patterns ? (t) => text({ ...t, rich: isRichPath(patterns, t.path) }) : text;
+  return <View section={section} data={data} text={richText} editing={editing} />;
 }

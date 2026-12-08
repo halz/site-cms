@@ -6,6 +6,14 @@
 //   - 改行("\n" の文字・<br>)は行の終わり。
 //   - <div>・<p> などのブロックは、前に文字があれば、その前で行が変わる。ブロックのあとに続く文字も、次の行から。
 //   - 空行は <div><br></div> の形でも、"\n" や <br> が並ぶ形でも、同じ 1 行として数える。
+//
+// 受け入れる形(src/lp/editor/__tests__/dom-text.test.ts の「ブラウザごとの形」で固定している。Chromium・Firefox・WebKit で実際に写した形):
+//   Chromium・WebKit(Safari): Enter = "\n" の文字。execCommand("insertText") で複数行を入れると、2 行目からが <div>("1<div>2</div><div><br></div><div>4</div>")。
+//                             文字のあとの空行は <div><br></div>。消したあとに残る補助は末尾の <br>。末尾の Enter は、補助の "\n" がもう 1 つ付く("ab\n\n")。
+//   Firefox:                  複数行を入れても <div> に分けず、"\n" の文字のまま。末尾の補助は "\n" の文字のあとの <br>("ab\n<br>")。
+//                             insertParagraph だけは、先頭の行も <div> に入る("<div>a</div><div>b</div>")。
+//   どれも同じ「文字」として読む(上の規則)。この外の形(<span> や <b> など書式の要素)は、中の文字だけを読む。
+//   Safari の製品版・日本語入力(IME)の途中の形は、実機で確かめていない(WebKit は Safari と同じエンジンだが、製品そのものではない)。
 // 返す文字の末尾の改行は、ブラウザが付ける補助を含むことがある(取り除くのは editable-core の fromDom)。
 
 /** 読み取りに使う、ノードの最小の形(本物の DOM の Node も、テストの偽のノードも、これに合う) */

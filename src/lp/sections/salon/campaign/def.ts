@@ -34,6 +34,7 @@ export const campaign = defineSection<"campaign", CampaignProps, "promotions">({
     hiddenPromotionIds: ids(o.hiddenPromotionIds),
   }),
   needs: ["promotions"],
+  rich: ["body"],
   headerLinkLabel: "キャンペーン",
   hasButton: true,
   usesImage: (variant) => variant === "image",

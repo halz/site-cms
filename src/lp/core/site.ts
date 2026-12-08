@@ -122,6 +122,8 @@ export type LpSiteView = {
   shared: boolean;
   /** shared のときの、全ページで同じヘッダーの設定(buildSiteView が決める)。無い・null = ページの doc.header を使う */
   header?: LpSiteHeader | null;
+  /** 文章の中の、このサイトのページへのリンク(page:<ID>)の行き先(ページの ID → URL)。公開ページは公開中のページだけ・プレビューと編集画面は下書きのページも。無いページへのリンクは文字だけ出す */
+  pageLinks?: Readonly<Record<number, string>>;
 };
 
 /** 共通設定を使うサイトか。lp-site が保存されていて(saved)、公開しているページが 2 つ以上。公開・プレビュー・編集画面・設定画面で同じ判定を使う */
@@ -147,7 +149,7 @@ export const sharedHeaderOf = (site: Pick<LpSite, "header">, homeHeader: LpSiteH
 export function buildSiteView(site: LpSite, pages: readonly LpNavPage[], currentPageId: number | null, opts: { saved: boolean; preview?: boolean; homeHeader?: LpSiteHeader | null }): LpSiteView {
   const nav = resolveNav(site, pages, currentPageId, { preview: opts.preview });
   const shared = isSharedSite(opts.saved, pages);
-  return { nav, footer: site.footer, shared, header: shared ? sharedHeaderOf(site, opts.homeHeader ?? null) : null };
+  return { nav, footer: site.footer, shared, header: shared ? sharedHeaderOf(site, opts.homeHeader ?? null) : null, pageLinks: pageLinkMap(pages, { preview: opts.preview }) };
 }
 
 /** そのページを描くときのヘッダーの設定: 複数ページなら共通の設定(ページ内のリンクだけページの値)、そうでなければページの doc.header そのまま */
@@ -180,6 +182,17 @@ export function navFit(labels: readonly string[]): LpNavFit {
 }
 
 const pageHref = (p: Pick<LpNavPage, "id" | "slug" | "isHome">, preview: boolean) => (preview ? `/admin/lp-preview/${p.id}` : p.isHome ? "/" : `/${p.slug}`);
+/**
+ * 文章の中のページへのリンク(page:<ID>)の行き先。ナビと同じ形: 公開ページでは / か /<URL 名>(公開中のページだけ)、プレビュー・編集画面では /admin/lp-preview/<ID>(下書きのページも)。
+ * ここに無い(消えた・未公開の)ページへのリンクは、表示のとき文字だけになる(resolvePageLinks)
+ */
+export function pageLinkMap(pages: readonly LpNavPage[], opts: { preview?: boolean } = {}): Record<number, string> {
+  const preview = opts.preview === true;
+  const out: Record<number, string> = {};
+  for (const p of pages) if (preview || p.published) out[p.id] = pageHref(p, preview);
+  return out;
+}
+
 /** 名前が空のときの、メニューでの名前(ページの名前の先頭 8 字) */
 export const shortTitle = (title: string) => clip(title, LP_NAV_LABEL_MAX);
 

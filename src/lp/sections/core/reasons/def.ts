@@ -32,6 +32,7 @@ export const reasons = defineSection<"reasons", ReasonsProps>({
   lists: [
     { path: "items", label: "理由", max: LP_LIST_MAX.reasons, create: () => ({ title: "", body: "" }) },
   ],
+  rich: ["lead", "items.*.body"],
   headerLinkLabel: "選ばれる理由",
   ai: {
     text: [

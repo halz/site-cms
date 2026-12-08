@@ -71,6 +71,7 @@ export const news = defineSection<"news", NewsProps>({
   lists: [
     { path: "items", label: "お知らせ", max: LP_LIST_MAX.news, create: newNewsItem },
   ],
+  rich: ["lead", "items.*.body"],
   headerLinkLabel: "お知らせ",
   usesImage: (variant) => variant === "latest",
   ai: {

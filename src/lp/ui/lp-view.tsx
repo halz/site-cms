@@ -9,7 +9,7 @@ import { LpHeader } from "./lp-header";
 import { LpMotion } from "./lp-motion";
 import { LpSectionView } from "@/lp/sections/views";
 import { LpSiteFooter } from "./lp-footer";
-import { LpFooter, plainText, type LpTextRender } from "./section-kit";
+import { LpFooter, plainText, plainTextWith, type LpTextRender } from "./section-kit";
 
 /** 配色・書体を CSS 変数にする(セクションはこの変数で色を付ける) */
 export function lpThemeStyle(theme: LpTheme): CSSProperties {
@@ -93,7 +93,9 @@ function LpBackdrop({ src }: { src: string | null }) {
  * site = サイト共通のナビとフッター。ページ間のナビ(site.nav.mode === "pages")のときだけ、ヘッダーのリンクをページどうしのリンクにし、
  * 「本文へ移動」・<main>・複数ページ用のフッターを足す。渡さない・ページ内のリンクのままのときは、これまでと同じ出力(1 バイトも変えない)
  */
-export function LpView({ doc, data, text = plainText, className = "", motion = false, site }: { doc: LpDoc; data: LpData; text?: LpTextRender; className?: string; motion?: boolean; site?: LpSiteView }) {
+export function LpView({ doc, data, text: textProp, className = "", motion = false, site }: { doc: LpDoc; data: LpData; text?: LpTextRender; className?: string; motion?: boolean; site?: LpSiteView }) {
+  // 文章の描き方: 渡されなければ公開ページ・プレビューの描き方(文章の中のページへのリンクは、site の行き先で URL に直す)
+  const text = textProp ?? (site?.pageLinks ? plainTextWith(site.pageLinks) : plainText);
   const moving = motion && doc.theme.motion !== "none";
   const pagesMode = site?.nav.mode === "pages";
   // 共通設定を使うサイト(lp-site があり、公開ページが 2 つ以上)は、ヘッダーの見た目を全ページ共通の設定にする(ページごとの「ヘッダーを出さない」も効かせない)。ページ内のリンクだけはページごと

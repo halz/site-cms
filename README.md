@@ -61,8 +61,10 @@ npm run typecheck
 npm run lint
 npm test
 npm run build
+npm run test:browser  # 実ブラウザ(Chromium)での自動テスト。先に npm run build。初回だけ npx playwright install chromium
 npm run new-site  # 新しいお店を Vercel に立ち上げる（docs/cms-deploy.md）
 ```
 
 `main` は全店の本番です（push すると全店の Vercel が再デプロイされます）。変更はブランチ + PR で入れます。
-PR と `main` への push のたびに、GitHub Actions（`.github/workflows/ci.yml`）が上の `typecheck`・`lint`・`test`・`build` を流します。CI が通ってからマージしてください。
+PR と `main` への push のたびに、GitHub Actions（`.github/workflows/ci.yml`）が上の `typecheck`・`lint`・`test`・`build` と、別のジョブで `test:browser` を流します。
+`test:browser` は、使い捨ての DB（OS の一時フォルダー。終わると消えます）と本番と同じ起動（`next start`、3170 番。`BROWSER_TEST_PORT` で変更）を立てて、本物の Chromium で操作を確かめます（外へは通信しません）。CI が通ってからマージしてください。

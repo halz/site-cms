@@ -18,6 +18,7 @@ import {
   navTextWidth,
   navUse,
   normalizeLpSite,
+  pageLinkMap,
   pageRef,
   parsePageRef,
   rebaseNavForHome,
@@ -377,5 +378,25 @@ describe("フッター", () => {
     expect(c.note).toBe("予約優先です");
     expect(resolveFooter(DEFAULT_LP_SITE.footer, nav1, data())!.pages).toBeNull();
     expect(resolveFooter(DEFAULT_LP_SITE.footer, nav2, data())!.hours).toBe("10:00〜19:00・火曜定休");
+  });
+});
+
+describe("文章の中のページへのリンクの行き先(pageLinkMap)", () => {
+  const pages = [page(1, { isHome: true, slug: "top" }), page(2, { slug: "menu" }), page(3, { slug: "news", published: false })];
+  it("公開ページ: 公開中のページだけ。ホームは /、それ以外は /<URL 名>。未公開・消えたページは無い", () => {
+    expect(pageLinkMap(pages)).toEqual({ 1: "/", 2: "/menu" });
+    expect(pageLinkMap(pages)[3]).toBeUndefined();
+  });
+  it("URL 名を変えると、行き先も変わる(ID で持つので、リンクは切れない)", () => {
+    expect(pageLinkMap(pages.map((p) => (p.id === 2 ? { ...p, slug: "price" } : p)))[2]).toBe("/price");
+  });
+  it("プレビュー・編集画面: 下書きのページも含めて、/admin/lp-preview/<ID>(ナビと同じ)", () => {
+    expect(pageLinkMap(pages, { preview: true })).toEqual({ 1: "/admin/lp-preview/1", 2: "/admin/lp-preview/2", 3: "/admin/lp-preview/3" });
+  });
+  it("buildSiteView が pageLinks に持つ(ナビの行き先と同じ形)", () => {
+    const v = buildSiteView(site([[2]]), pages, 1, { saved: true });
+    expect(v.pageLinks).toEqual({ 1: "/", 2: "/menu" });
+    expect(v.nav.items.map((i) => i.href)).toEqual(["/", "/menu"]);
+    expect(buildSiteView(site([[2]]), pages, 1, { saved: true, preview: true }).pageLinks?.[3]).toBe("/admin/lp-preview/3");
   });
 });

@@ -23,6 +23,7 @@ export const instagram = defineSection<"instagram", InstagramProps, "instagram">
     buttonLabel: str(o.buttonLabel, 40, d.buttonLabel),
   }),
   needs: ["instagram"],
+  rich: ["lead"],
   headerLinkLabel: "Instagram",
   addGroup: "integration",
   status: ({ instagram: ig }) => ({
