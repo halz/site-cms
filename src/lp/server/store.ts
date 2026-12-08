@@ -6,8 +6,8 @@ import { lpHost } from "@/lp/host/server";
 import { AUTO_CHECKPOINT_KEEP, isVersionKind, type LpVersionKind } from "@/lp/core/history";
 import { withToday } from "@/lp/core/today";
 import { LP_ASSET_ID_RE, lpAssetUrl, type LpData, type LpDoc, type LpImageType, normalizeLpDoc, offRedirectTarget } from "@/lp/core/doc";
-import { type LpNavPage, type LpSite } from "@/lp/core/site";
-import { getLpSite } from "@/lp/server/site";
+import { type LpNavPage, type LpSite, type LpSiteHeader } from "@/lp/core/site";
+import { getHomeHeader, getLpSite } from "@/lp/server/site";
 import { getLpSettings } from "@/lp/server/settings";
 
 /** 公開ページのキャッシュのタグ。LP の公開・設定の変更のたびに消す */
@@ -172,7 +172,7 @@ export async function getLpAsset(id: string) {
 export type PublicLp =
   | { kind: "off"; redirectTo: string | null } // LP 機能がオフ(転送先があればそこへ、なければ 404)
   | { kind: "missing" } // その URL 名の LP が無い・公開していない
-  | { kind: "ok"; id: number; title: string; doc: LpDoc; data: LpData; site: LpSite; pages: LpNavPage[] };
+  | { kind: "ok"; id: number; title: string; doc: LpDoc; data: LpData; site: LpSite; pages: LpNavPage[]; homeHeader: LpSiteHeader | null };
 
 async function loadPublicLp(slug: string | null): Promise<PublicLp> {
   const s = await getLpSettings();
@@ -182,7 +182,10 @@ async function loadPublicLp(slug: string | null): Promise<PublicLp> {
   // ナビとフッターに使う、サイト共通の設定と、公開しているページの一覧(中身は読まない)
   const published = await db.select({ id: lpPages.id, slug: lpPages.slug, title: lpPages.title, isHome: lpPages.isHome }).from(lpPages).where(isNotNull(lpPages.published));
   const pages: LpNavPage[] = published.map((p) => ({ ...p, isHome: Boolean(p.isHome), published: true }));
-  return { kind: "ok", id: row.id, title: row.title, doc: normalizeLpDoc(row.published), data: await lpHost.data.load({ live: true }), site: await getLpSite(), pages };
+  const site = await getLpSite();
+  // 共通のヘッダーの設定がまだ無いとき(複数ページ)だけ使う、ホームの公開中のヘッダー
+  const homeHeader = site.header ? null : await getHomeHeader();
+  return { kind: "ok", id: row.id, title: row.title, doc: normalizeLpDoc(row.published), data: await lpHost.data.load({ live: true }), site, pages, homeHeader };
 }
 
 /**

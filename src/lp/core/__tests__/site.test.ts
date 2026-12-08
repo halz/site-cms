@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
+import { DEFAULT_LP_HEADER } from "../doc";
 import {
   autoAddToNav,
+  buildSiteView,
+  DEFAULT_SITE_HEADER,
+  headerFor,
+  sharedHeaderOf,
   DEFAULT_LP_SITE,
   footerForm,
   type FooterData,
@@ -57,6 +62,14 @@ describe("normalizeLpSite", () => {
     expect(normalizeLpSite(s)).toEqual(s);
     expect(s.nav.kind).toBe("anchors");
     expect(s.nav.autoAdd).toBe(false);
+  });
+  it("ヘッダーの共通設定: 既定は null(設定なし)。入れた値は読み直しても同じで、ページ内のリンク(links)は持たない", () => {
+    expect(DEFAULT_LP_SITE.header).toBeNull();
+    const s = normalizeLpSite({ header: { ...DEFAULT_LP_HEADER, style: "float", tone: "accent", links: [{ sectionId: "x", label: "y" }] } });
+    expect(s.header?.style).toBe("float");
+    expect(s.header).not.toHaveProperty("links");
+    expect(normalizeLpSite(s)).toEqual(s);
+    expect(normalizeLpSite({ header: "x" }).header).toBeNull();
   });
   it("page:id の読み書き", () => {
     expect(parsePageRef(pageRef(12))).toBe(12);
@@ -149,8 +162,39 @@ describe("navFit(横に並べられるか)", () => {
   });
 });
 
+describe("ヘッダーの共通設定(複数ページのときだけ効く)", () => {
+  const pages = [page(1, { isHome: true }), page(2), page(3)];
+  const shared = normalizeLpSite({ header: { ...DEFAULT_LP_HEADER, style: "float" } });
+  const home = normalizeLpSite({ header: { ...DEFAULT_LP_HEADER, tone: "accent" } }).header;
+  it("共通設定 → ホームの公開中のヘッダー → 既定、の順", () => {
+    expect(sharedHeaderOf(shared, home)).toBe(shared.header);
+    expect(sharedHeaderOf(DEFAULT_LP_SITE, home)).toBe(home);
+    expect(sharedHeaderOf(DEFAULT_LP_SITE, null)).toBe(DEFAULT_SITE_HEADER);
+  });
+  it("2 ページ以上のナビなら、サイトの見た目を渡す(下書きのページしか無いナビ・1 ページなら渡さない)", () => {
+    expect(buildSiteView(site([[2], [3]], { kind: "anchors" }), pages, 1, { homeHeader: home }).header).toBe(home);
+    expect(buildSiteView(site([[2], [3]]), pages, 1, { homeHeader: null }).header).toBe(DEFAULT_SITE_HEADER);
+    expect(buildSiteView(site([[2]]), [page(1, { isHome: true }), page(2, { published: false })], 1, { homeHeader: home }).header).toBeNull();
+  });
+  it("headerFor: 共通設定があれば、見た目は共通・ページ内のリンクはそのページのもの。無ければ doc.header そのまま", () => {
+    const doc = { header: { ...DEFAULT_LP_HEADER, enabled: false, links: [{ sectionId: "a", label: "A" }] } };
+    expect(headerFor(doc, undefined)).toBe(doc.header);
+    expect(headerFor(doc, { header: null })).toBe(doc.header);
+    const h = headerFor(doc, buildSiteView(site([[2], [3]]), pages, 1, { homeHeader: shared.header }));
+    expect(h.enabled).toBe(true);
+    expect(h.style).toBe("float");
+    expect(h.links).toEqual(doc.header.links);
+  });
+});
+
 describe("mergeSite(保存の直前に読み直した値に、画面の変更を重ねる)", () => {
   const base = site([[2], [3]]);
+  it("ヘッダーの共通設定も、変えていなければ読み直した値のまま・変えていれば画面の値", () => {
+    const current = normalizeLpSite({ ...site([[2], [3]]), header: { ...DEFAULT_LP_HEADER, style: "float" } });
+    expect(mergeSite(current, base, { ...base, nav: { ...base.nav, homeLabel: "トップ" } }).header).toEqual(current.header);
+    const next = normalizeLpSite({ ...base, header: { ...DEFAULT_LP_HEADER, tone: "base" } });
+    expect(mergeSite(current, base, next).header?.tone).toBe("base");
+  });
   it("画面を開いたあとに別の人が足したページを落とさない", () => {
     const current = site([[2], [3], [5, "新着"]]);
     const next = site([[3], [2, "メニュー"]]); // 並べ替え + 名前

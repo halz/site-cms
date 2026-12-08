@@ -520,6 +520,15 @@
 .lp-header[data-tone="accent"] .lp-header-plink::after {
   background: currentColor;
 }
+/* 色が「強調」のとき、地は強調の色・文字は白。薄めると 5 配色のうちローズなどで 4.5:1 に届かないので、薄めずに出す
+   (現在地は下線・ページ内のリンクは動く下線、触れたときは薄い面で示す。ui/__tests__/multipage.test.ts で、白の文字が強調の色の上で 4.5:1 以上あることを確かめている) */
+.lp-header[data-tone="accent"] :is(.lp-header-plink, .lp-header-link, .lp-header-hours) {
+  opacity: 1;
+}
+.lp-header[data-tone="accent"] :is(.lp-header-plink, .lp-header-link):hover {
+  background: color-mix(in srgb, currentColor 14%, transparent);
+  border-radius: 999px;
+}
 .lp-header-plink:focus-visible,
 .lp-header-sheet a:focus-visible,
 .lp-header-brand:focus-visible {

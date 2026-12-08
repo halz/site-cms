@@ -4,9 +4,9 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { DEFAULT_LP_FIXED_CTA, LP_PALETTES, LP_PALETTE_IDS, type LpDoc } from "@/lp/core/doc";
+import { DEFAULT_LP_FIXED_CTA, LP_PALETTES, LP_PALETTE_IDS, type LpDoc, siteHeaderOf } from "@/lp/core/doc";
 import { allTypesDoc, EMPTY_DATA, FULL_DATA } from "@/lp/core/__tests__/fixtures";
-import { DEFAULT_LP_SITE, type LpNavPage, type LpSiteView, resolveNav } from "@/lp/core/site";
+import { buildSiteView, DEFAULT_LP_SITE, type LpNavPage, type LpSiteHeader, type LpSiteView, resolveNav } from "@/lp/core/site";
 import { LpView } from "../lp-view";
 
 const pages: LpNavPage[] = [
@@ -26,14 +26,22 @@ const docs = {
   noHeader: { ...allTypesDoc("standard"), header: { ...allTypesDoc("standard").header, enabled: false } },
 };
 
+const baseHeader = siteHeaderOf(allTypesDoc("standard").header);
+/** 共通のヘッダー: 浮かせる形・電話ボタンあり(ページの doc.header とは違う見た目) */
+const sharedHeader: LpSiteHeader = { ...baseHeader, enabled: true, style: "float", show: "always", phone: true };
+
 describe("ページ 1 つのサイトは、これまでと同じ出力", () => {
   const onePage = resolveNav(site, [pages[0], { ...pages[1], published: false }], 1);
   it("公開ページが 1 つなら、ナビはページ内のリンク(anchors)", () => expect(onePage.mode).toBe("anchors"));
   it.each(Object.keys(docs) as (keyof typeof docs)[])("%s: site を渡さない出力と 1 バイトも違わない", (name) => {
     const before = render(docs[name]);
     expect(render(docs[name], FULL_DATA, { nav: onePage, footer: site.footer })).toBe(before);
-    // ナビの設定が「ページの中のリンク」でも同じ
-    expect(render(docs[name], FULL_DATA, { nav: resolveNav({ ...site, nav: { ...site.nav, kind: "anchors" } }, pages, 1), footer: site.footer })).toBe(before);
+    // ナビの設定が「ページの中のリンク」でも同じ(公開ページが 1 つのまま)
+    const one = [pages[0], { ...pages[1], published: false }];
+    expect(render(docs[name], FULL_DATA, buildSiteView({ ...site, nav: { ...site.nav, kind: "anchors" } }, one, 1, { homeHeader: null }))).toBe(before);
+    // buildSiteView を通しても同じ(共通のヘッダーを設定していても、1 ページなら効かない)
+    const shared = { ...site, header: sharedHeader };
+    expect(render(docs[name], FULL_DATA, buildSiteView(shared, one, 1, { homeHeader: null }))).toBe(before);
   });
   it("お店の情報が空でも同じ(フッターが出ない・これまでの条件のまま)", () => {
     const before = render(docs.standard, EMPTY_DATA);
@@ -102,6 +110,42 @@ describe("ページ間のナビ", () => {
   });
 });
 
+describe("ヘッダーの見た目は、複数ページならサイト共通", () => {
+  const a = { ...allTypesDoc("standard"), header: { ...allTypesDoc("standard").header, enabled: true, style: "bar" as const, phone: false } };
+  const b = { ...allTypesDoc("standard"), header: { ...allTypesDoc("standard").header, enabled: false, phone: false } };
+  const withShared = { ...site, header: sharedHeader };
+  const headerOf = (html: string) => html.match(/<header[\s\S]*?<\/header>/)?.[0] ?? "";
+  it("lp-site の共通設定があれば、doc.header が違う 2 ページでも同じヘッダー(ページ別の「出さない」も効かない)", () => {
+    const ha = headerOf(render(a, FULL_DATA, buildSiteView(withShared, pages, 2, { homeHeader: null })));
+    const hb = headerOf(render(b, FULL_DATA, buildSiteView(withShared, pages, 2, { homeHeader: null })));
+    expect(ha).not.toBe("");
+    expect(hb).toBe(ha);
+    expect(ha).toContain("tel:");
+    expect(headerOf(render(a, FULL_DATA))).not.toContain("tel:");
+  });
+  it("共通設定が無ければ、ホームの公開中のヘッダー → 無ければ既定", () => {
+    const home = siteHeaderOf({ ...a.header, phone: true });
+    const fromHome = render(b, FULL_DATA, buildSiteView(site, pages, 2, { homeHeader: home }));
+    expect(headerOf(fromHome)).toContain("tel:");
+    const dflt = render(b, FULL_DATA, buildSiteView(site, pages, 2, { homeHeader: null }));
+    expect(dflt).toContain("<header");
+  });
+  it("ページ内のリンク(links)はページごとのまま(ナビが anchors のとき)", () => {
+    const anchors = { ...withShared, nav: { ...withShared.nav, kind: "anchors" as const } };
+    const html = render(a, FULL_DATA, buildSiteView(anchors, pages, 2, { homeHeader: null }));
+    expect(html).toContain("<header");
+    expect(html).not.toContain("lp-header-pnav");
+  });
+  it("複数ページで、ナビが anchors でも、共通のフッターの設定(ひとこと・営業時間・SNS)は出る。ページ一覧だけは pages のとき", () => {
+    const anchors = { ...site, nav: { ...site.nav, kind: "anchors" as const }, footer: { ...site.footer, note: "共通のひとこと" } };
+    const html = render(a, FULL_DATA, buildSiteView(anchors, pages, 2, { homeHeader: null }));
+    expect(html).toContain("共通のひとこと");
+    expect(html).not.toContain('aria-label="ページ一覧"');
+    const pg = render(a, FULL_DATA, buildSiteView({ ...anchors, nav: { ...anchors.nav, kind: "pages" } }, pages, 2, { homeHeader: null }));
+    expect(pg).toContain('aria-label="ページ一覧"');
+  });
+});
+
 describe("フッター", () => {
   const withFooter = (data = FULL_DATA) => render(docs.standard, data, view(1));
   it("店舗情報・ページ一覧・SNS があれば rich", () => expect(withFooter()).toContain('data-lp-footer="rich"'));
@@ -146,4 +190,8 @@ describe.each(LP_PALETTE_IDS)("配色 %s のコントラスト(4.5:1 以上)", (
   it("ナビのリンク(文字色 82%)が、ヘッダーの地(bg)の上で読める", () => expect(ratio(mix(p.fg, p.bg, 0.82), rgb(p.bg))).toBeGreaterThanOrEqual(4.5));
   it("現在のページのリンク(強調の色 78% + 文字色 22%)が、ヘッダーの地(bg)の上で読める", () => expect(ratio(mix(p.accent, p.fg, 0.78), rgb(p.bg))).toBeGreaterThanOrEqual(4.5));
   it("メニューの面でも同じ(地は bg)", () => expect(ratio(mix(p.accent, p.fg, 0.78), rgb(p.bg))).toBeGreaterThanOrEqual(4.5));
+  // 共通のヘッダー(色: 強調 = accent の帯・予約ボタン)も、どの配色でも読める
+  it("ヘッダーの色が「強調」: 帯(accent)の上の文字(accentFg)が読める", () => expect(ratio(rgb(p.accentFg), rgb(p.accent))).toBeGreaterThanOrEqual(4.5));
+  it("ヘッダーの色が「地の色」「すりガラス」: 地(bg)の上の文字(fg)が読める", () => expect(ratio(rgb(p.fg), rgb(p.bg))).toBeGreaterThanOrEqual(4.5));
+  it("ヘッダーのボタン: 強調の帯の上(accentFg の地に accent の文字)も、それ以外(accent の地に accentFg の文字)も読める", () => expect(ratio(rgb(p.accent), rgb(p.accentFg))).toBeGreaterThanOrEqual(4.5));
 });

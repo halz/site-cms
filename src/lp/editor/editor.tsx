@@ -185,7 +185,7 @@ export function LpEditor({
       void (async () => {
         await saveNow();
         leaving.current = true;
-        router.push(target === "nav" ? "/admin/lp/site" : "/admin/lp/site/footer");
+        router.push(target === "nav" ? "/admin/lp/site" : target === "header" ? "/admin/lp/site/header" : "/admin/lp/site/footer");
       })();
     },
   };

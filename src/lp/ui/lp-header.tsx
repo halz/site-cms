@@ -12,6 +12,7 @@ import { type MouseEvent, useEffect, useId, useRef, useState } from "react";
 import type { LpHeader as HeaderSettings, LpHeaderView, LpMotionId } from "@/lp/core/doc";
 import { lpSectionAnchor } from "@/lp/core/doc";
 import type { LpNavFit, LpNavItem } from "@/lp/core/site";
+import { watchMenuButton } from "./menu-fit";
 
 type Link = { id: string; label: string };
 
@@ -140,6 +141,15 @@ export function LpHeader({
     };
   }, [menu, pages]);
   const menuOpen = menu && shown;
+
+  // メニューを開いたまま、幅が横並びの側へ広がった(ウィンドウの幅・編集画面のキャンバスの幅のどちらでも): ボタンが CSS で隠れるので、メニューを閉じる
+  // (閉じないと、見えないメニューのために、本文の inert とフォーカスの制御が残る)。見方は ./menu-fit.ts
+  useEffect(() => {
+    if (!menu) return;
+    const root = wrap.current?.closest<HTMLElement>("[data-lp-root]");
+    if (!root) return;
+    return watchMenuButton(root, () => menuBtn.current, () => setMenu(false));
+  }, [menu]);
 
   // ページ間のメニューを開いている間: フォーカスをメニューの中に閉じ込める(ほかの部分は inert にして、Tab を端で折り返す)。開いたら最初のリンクへ
   const pagesOn = pages !== undefined;

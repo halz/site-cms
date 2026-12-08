@@ -71,7 +71,7 @@ async function create(o: Record<string, string>): Promise<{ error?: string; redi
 const pages = () => store.listLpPages();
 
 describe("createLp(サーバー側)", () => {
-  it("見本から作る: ページと sample(指紋)ができ、編集画面へ移る。見本に無い ID・空の名前・不正な URL 名は作らない", async () => {
+  it("見本から作る: ページと sample(指紋)ができ、編集画面へ移る", async () => {
     const r = await create({ title: "トップ", slug: "top", template: "salon-airy" });
     expect(r.redirect).toMatch(/^\/admin\/lp-editor\/\d+\?welcome=template$/);
     const [p] = await pages();
@@ -79,6 +79,15 @@ describe("createLp(サーバー側)", () => {
     expect(p.draft.sample?.template).toBe("salon-airy");
     expect(Object.keys(p.draft.sample?.hashes ?? {}).length).toBeGreaterThan(5);
     expect(audit).toHaveBeenCalledWith("lp.create", expect.objectContaining({ details: expect.objectContaining({ template: "salon-airy" }) }));
+  });
+
+  it("不正な URL 名(日本語・大文字・記号・長すぎる・予約語・空): 作らず、理由を返す", async () => {
+    for (const slug of ["メニュー", "A_B", "a b", "-a", "a".repeat(41), "admin", ""]) {
+      const r = await create({ title: "x", slug, template: "salon-airy" });
+      expect(r.error, `slug=${JSON.stringify(slug)}`).toBeTruthy();
+      expect(r.redirect).toBeUndefined();
+    }
+    expect(await pages()).toHaveLength(0);
   });
 
   it("存在しない見本の ID: 作らず、理由を返す", async () => {

@@ -9,7 +9,7 @@ import { LpRoot } from "@/lp/ui/lp-view";
 import { LpSectionView } from "@/lp/sections/views";
 import { LpFooter, lpFooterHasContent, type LpTextRender } from "@/lp/ui/section-kit";
 import { LpSiteFooter } from "@/lp/ui/lp-footer";
-import { type LpSiteView, resolveFooter } from "@/lp/core/site";
+import { headerFor, isMultiPage, type LpSiteView, resolveFooter } from "@/lp/core/site";
 import { fixedCtaLinks, headerLinks, headerView, LP_MAX_SECTIONS, LP_SECTIONS, type LpData, type LpDoc, type LpSection, lpSectionAnchor, parallaxBackdrop } from "@/lp/core/doc";
 import { setSectionProp, textLimit } from "@/lp/core/edit";
 import type { SampleLeft } from "@/lp/core/sample";
@@ -148,7 +148,10 @@ export function Canvas({
   const parallax = doc.theme.layout === "parallax";
   const backdrop = parallax ? parallaxBackdrop(doc.sections) : null;
   const pagesMode = site.nav.mode === "pages";
-  const siteFooter = pagesMode ? resolveFooter(site.footer, site.nav, data) : null;
+  // 複数ページ: ヘッダーの見た目・フッターは全ページ共通(ナビが「ページの中のリンク」でも)
+  const multi = isMultiPage(site.nav);
+  const hd = headerFor(doc, site);
+  const siteFooter = multi ? resolveFooter(site.footer, site.nav, data) : null;
   const windowId = backdrop ? doc.sections.find((s) => !s.hidden)?.id : undefined;
 
   return (
@@ -179,12 +182,12 @@ export function Canvas({
         >
           <LpRoot theme={doc.theme} layout={doc.theme.layout} backdrop={backdrop}>
             {/* ヘッダー: 押すとヘッダーの設定を開く(開いている間はいつも出す)。リンクを押すと、そのセクションまでスクロールする */}
-            {doc.header.enabled && (
+            {hd.enabled && (
               <LpHeader
                 // ページ間のナビでは「最初の画面を過ぎたら」を選べない(公開ページと同じく、いつも出す)
-                header={pagesMode && doc.header.show === "hero" ? { ...doc.header, show: "always" } : doc.header}
-                view={headerView(doc.header, data)}
-                links={pagesMode ? [] : headerLinks(doc)}
+                header={pagesMode && hd.show === "hero" ? { ...hd, show: "always" } : hd}
+                view={headerView(hd, data)}
+                links={pagesMode ? [] : headerLinks({ header: hd, sections: doc.sections })}
                 motion={doc.theme.motion}
                 pages={pagesMode ? { items: site.nav.items, fit: site.nav.fit } : undefined}
                 editing={{
@@ -195,7 +198,7 @@ export function Canvas({
                 }}
               />
             )}
-            {pagesMode && doc.header.enabled && <div className="lp-header-spacer" data-style={doc.header.style} aria-hidden />}
+            {pagesMode && hd.enabled && <div className="lp-header-spacer" data-style={hd.style} aria-hidden />}
             {doc.sections.length === 0 && (
               <div className="flex flex-col items-center gap-3 px-6 py-24 text-center font-sans">
                 <p className="text-[14px] text-(--lp-muted)">セクションがありません</p>
@@ -223,7 +226,7 @@ export function Canvas({
                 {!full && <InsertSlot index={i + 1} ops={ops} />}
               </Fragment>
             ))}
-            {pagesMode ? (
+            {multi ? (
               <div className="relative" data-lp-card={parallax ? "footer" : undefined}>
                 {siteFooter ? <LpSiteFooter content={siteFooter} /> : <p className="px-6 py-6 text-center font-sans text-[12px] text-(--lp-muted)/70">フッターに出す内容がありません</p>}
                 {/* フッターは全ページ共通。ここでは直さず、ナビ・フッターの設定へ移る(下書きは先に保存する) */}

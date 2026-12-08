@@ -1,18 +1,35 @@
 "use client";
 
-import { type ComponentProps, useActionState, useId, useState } from "react";
+import { useActionState, useId, useState } from "react";
 import { FormError, SubmitButton, Tag } from "@/lp/host/ui";
-import type { LpData, LpDoc } from "@/lp/core/doc";
-import { hasShopHours, hoursText, LP_FOOTER_NOTE_MAX, LP_NAV_LABEL_MAX, LP_NAV_MAX, type LpNavPage, type LpSite, navFit, pageRef, parsePageRef, resolveFooter, resolveNav, shortTitle } from "@/lp/core/site";
+import { headerView, LP_PALETTES, type LpData, type LpDoc } from "@/lp/core/doc";
+import {
+  hasShopHours,
+  hoursText,
+  isMultiPage,
+  LP_FOOTER_NOTE_MAX,
+  LP_NAV_LABEL_MAX,
+  LP_NAV_MAX,
+  type LpNavPage,
+  type LpSite,
+  type LpSiteHeader,
+  navFit,
+  pageRef,
+  parsePageRef,
+  resolveFooter,
+  resolveNav,
+  sharedHeaderOf,
+  shortTitle,
+} from "@/lp/core/site";
+import { HeaderControls } from "@/lp/editor/header-panel";
 import { LpHeader } from "@/lp/ui/lp-header";
 import { LpSiteFooter } from "@/lp/ui/lp-footer";
 import { LpRoot } from "@/lp/ui/lp-view";
 import { type LpSiteFormState, saveLpSiteAction } from "./actions";
 
 export type SitePreview = {
+  /** 見た目の確認に使う、ホームのページの配色・書体 */
   theme: LpDoc["theme"];
-  header: ComponentProps<typeof LpHeader>["header"];
-  view: ComponentProps<typeof LpHeader>["view"];
   homeId: number;
   data: LpData;
 };
@@ -22,7 +39,22 @@ const BTN = "btn-secondary h-11! min-w-11 px-3! text-[13px]!";
 /** 文字数(見た目の 1 文字) */
 const count = (s: string) => Array.from(s).length;
 
-export function SiteForm({ tab, site, pages, canEdit, preview }: { tab: "nav" | "footer"; site: LpSite; pages: LpNavPage[]; canEdit: boolean; preview: SitePreview | null }) {
+export function SiteForm({
+  tab,
+  site,
+  pages,
+  canEdit,
+  preview,
+  homeHeader,
+}: {
+  tab: "nav" | "header" | "footer";
+  site: LpSite;
+  pages: LpNavPage[];
+  canEdit: boolean;
+  preview: SitePreview | null;
+  /** ホームの公開中のヘッダーの設定(共通の設定がまだ無いときの出発点) */
+  homeHeader: LpSiteHeader | null;
+}) {
   const [state, action] = useActionState<LpSiteFormState, FormData>(saveLpSiteAction, null);
   const [draft, setDraft] = useState<LpSite>(site);
   const [base, setBase] = useState<LpSite>(site);
@@ -37,14 +69,23 @@ export function SiteForm({ tab, site, pages, canEdit, preview }: { tab: "nav" | 
   const dirty = JSON.stringify(draft) !== JSON.stringify(base);
   const nav = (patch: Partial<LpSite["nav"]>) => setDraft((d) => ({ ...d, nav: { ...d.nav, ...patch } }));
   const foot = (patch: Partial<LpSite["footer"]>) => setDraft((d) => ({ ...d, footer: { ...d.footer, ...patch } }));
+  // 共通のヘッダーの設定(まだ無いときは、ホームのヘッダーの設定から始める。直して保存すると、共通の設定になる)
+  const head = sharedHeaderOf(draft, homeHeader);
+  const setHead = (patch: Partial<LpSiteHeader>) => setDraft((d) => ({ ...d, header: { ...sharedHeaderOf(d, homeHeader), ...patch } }));
 
   return (
     <form action={action} className="space-y-5" data-lp-site-form>
       <input type="hidden" name="base" value={JSON.stringify(base)} />
       <input type="hidden" name="next" value={JSON.stringify(draft)} />
       <fieldset disabled={!canEdit} className="space-y-5">
-        {tab === "nav" ? <NavTab draft={draft} pages={pages} onChange={nav} /> : <FooterTab draft={draft} onChange={foot} data={preview?.data ?? null} />}
-        <Preview tab={tab} draft={draft} pages={pages} preview={preview} />
+        {tab === "nav" ? (
+          <NavTab draft={draft} pages={pages} onChange={nav} />
+        ) : tab === "header" ? (
+          <HeaderTab draft={draft} head={head} setHead={setHead} pages={pages} preview={preview} />
+        ) : (
+          <FooterTab draft={draft} onChange={foot} data={preview?.data ?? null} />
+        )}
+        <Preview tab={tab} draft={draft} pages={pages} preview={preview} head={head} />
       </fieldset>
       <FormError message={state?.error} />
       {state?.ok && !dirty && (
@@ -62,7 +103,7 @@ export function SiteForm({ tab, site, pages, canEdit, preview }: { tab: "nav" | 
           </span>
         </div>
       ) : (
-        <p className="text-[12px] text-subtle">ナビ・フッターの変更は、LP を公開できる人だけができます（設定 → 権限）。</p>
+        <p className="text-[12px] text-subtle">ナビ・ヘッダー・フッターの変更は、LP を公開できる人だけができます（設定 → 権限）。</p>
       )}
     </form>
   );
@@ -208,6 +249,34 @@ function NameInput({ label, value, placeholder, onChange }: { label: string; val
   );
 }
 
+// ---- ヘッダー(全ページ共通の見た目) ----
+
+function HeaderTab({ draft, head, setHead, pages, preview }: { draft: LpSite; head: LpSiteHeader; setHead: (p: Partial<LpSiteHeader>) => void; pages: LpNavPage[]; preview: SitePreview | null }) {
+  const multi = isMultiPage(resolveNav(draft, pages, null, { preview: true }));
+  const published = pages.filter((p) => p.published).length;
+  if (!preview) return <p className="card text-[13px] text-soft">ページを作ると、ここでヘッダーの見た目を決められます。</p>;
+  const palette = LP_PALETTES[preview.theme.palette];
+  return (
+    <section className="card space-y-4" data-header-tab>
+      <div className="space-y-1.5">
+        <h2 className="section-title mb-0">ヘッダーの見た目（全ページ共通）</h2>
+        <p className="text-[12px] leading-relaxed text-soft">
+          公開しているページが 2 つ以上あるとき、ヘッダーを出すか・いつ出すか・形・色・ボタンなどは、全ページでこの設定を使います。配色・書体は、ページごとのままです。ページ内のリンクは、各ページの編集画面で決めます。
+        </p>
+        {draft.header === null && (
+          <p className="banner-warning" data-header-unsaved>
+            まだ共通の設定を保存していません。いまは、ホームのページのヘッダーの設定を使っています。変えて保存すると、全ページ共通の設定になります。
+          </p>
+        )}
+        {!multi && <p className="text-[12px] leading-relaxed text-soft">いまは、メニューに出るページが 1 つなので、各ページ自身のヘッダーの設定を使っています。ページが増えると、この設定が全ページに効きます（公開 {published} ページ）。</p>}
+      </div>
+      <div className="space-y-6" data-header-controls>
+        <HeaderControls h={head} set={(p) => setHead(p)} palette={palette} motion={preview.theme.motion} pagesMode={draft.nav.kind === "pages"} data={preview.data} pageId={preview.homeId} />
+      </div>
+    </section>
+  );
+}
+
 // ---- フッター ----
 
 function FooterTab({ draft, onChange, data }: { draft: LpSite; onChange: (p: Partial<LpSite["footer"]>) => void; data: LpData | null }) {
@@ -253,44 +322,58 @@ function FooterTab({ draft, onChange, data }: { draft: LpSite; onChange: (p: Par
 
 // ---- 見た目の確認(実物と同じ部品) ----
 
-function Preview({ tab, draft, pages, preview }: { tab: "nav" | "footer"; draft: LpSite; pages: LpNavPage[]; preview: SitePreview | null }) {
+function Preview({ tab, draft, pages, preview, head }: { tab: "nav" | "header" | "footer"; draft: LpSite; pages: LpNavPage[]; preview: SitePreview | null; head: LpSiteHeader }) {
   if (!preview) return <p className="text-[12px] text-subtle">ページを作ると、ここに見た目が出ます。</p>;
-  // 下書きのページも並べる(「未公開」の札つき)。ページの中のリンクを選んでいても、ここではページどうしのリンクで見せる
-  const resolved = resolveNav({ ...draft, nav: { ...draft.nav, kind: "pages" } }, pages, preview.homeId, { preview: true });
-  const navView = { ...resolved, mode: "pages" as const };
-  const footer = resolveFooter(draft.footer, navView, { shop: preview.data.shop, instagram: preview.data.instagram });
-  const fit = navFit(navView.items.map((i) => i.label));
+  // 実際の条件のとおりに見せる(下書きのページも並べる。「未公開」の札つき)
+  const real = resolveNav(draft, pages, preview.homeId, { preview: true });
+  const multi = isMultiPage(real);
+  // ヘッダーの見た目は共通の設定(ページが 2 つ以上のときだけ効く。1 つのうちは、ホームの設定の見え方の目安)
+  const header = { show: "always" as const, style: head.style, tone: head.tone, progress: false };
+  const view = headerView(head, preview.data);
+  const fit = navFit(real.items.map((i) => i.label));
+  const anchors = draft.nav.kind === "anchors";
+  const footer = resolveFooter(draft.footer, real, { shop: preview.data.shop, instagram: preview.data.instagram });
   return (
     <section className="card space-y-2" aria-label="見た目の確認">
       <h2 className="section-title">見た目の確認</h2>
       <div className="overflow-clip rounded-lg border border-border" data-site-preview={tab}>
         <LpRoot theme={preview.theme} layout="standard">
-          {tab === "nav" ? (
-            <>
-              {navView.items.length >= 2 ? (
-                <div className="relative h-24 overflow-hidden">
-                  <LpHeader
-                    header={preview.header}
-                    view={preview.view}
-                    links={[]}
-                    motion="none"
-                    pages={{ items: navView.items.map((i) => ({ ...i, href: "#" })), fit }}
-                    editing={{ selected: true, onEdit: () => {}, onJump: () => {}, onNavClick: () => {} }}
-                  />
-                </div>
-              ) : (
-                <p className="px-4 py-8 text-center text-[13px] text-(--lp-muted)">ホームのほかに、ページがもう 1 つあると、メニューが出ます。</p>
-              )}
-            </>
-          ) : footer ? (
-            <LpSiteFooter content={footer} />
+          {tab === "footer" ? (
+            footer ? (
+              <LpSiteFooter content={footer} />
+            ) : (
+              <p className="px-4 py-8 text-center text-[13px] text-(--lp-muted)">出すものがないので、フッターは出ません。</p>
+            )
+          ) : tab === "nav" && anchors ? (
+            <p className="px-4 py-8 text-center text-[13px] text-(--lp-muted)">ほかのページへのリンクは出しません。各ページのヘッダーに、そのページの中のリンクが出ます。</p>
+          ) : tab === "nav" && !multi ? (
+            <p className="px-4 py-8 text-center text-[13px] text-(--lp-muted)">ホームのほかに、ページがもう 1 つあると、メニューが出ます。</p>
+          ) : head.enabled ? (
+            <div className="relative h-24 overflow-hidden">
+              <LpHeader
+                header={header}
+                view={view}
+                links={[]}
+                motion="none"
+                pages={!anchors && multi ? { items: real.items.map((i) => ({ ...i, href: "#" })), fit } : undefined}
+                editing={{ selected: true, onEdit: () => {}, onJump: () => {}, onNavClick: () => {} }}
+              />
+            </div>
           ) : (
-            <p className="px-4 py-8 text-center text-[13px] text-(--lp-muted)">出すものがないので、フッターは出ません。</p>
+            <p className="px-4 py-8 text-center text-[13px] text-(--lp-muted)">ヘッダーは出さない設定です。</p>
           )}
         </LpRoot>
       </div>
       <p className="text-[12px] text-soft">
-        {tab === "nav" ? (fit === "menu" ? "名前が長い・数が多いため、パソコンの広い画面でも、メニューのボタンにまとめます。" : "広い画面では横に並び、狭い画面ではメニューのボタンにまとまります。") : "ホームの配色で表示しています。"}
+        {tab === "footer"
+          ? multi
+            ? "ホームの配色で表示しています。ナビが「ページの中のリンク」のときも、ひとこと・営業時間・SNS は出ます（ページの一覧だけは、ページどうしのリンクのときに出ます）。"
+            : "ホームの配色で、ページが 2 つ以上になったときの見た目を表示しています。いまのお客様のページには、これまでのフッター（店名・住所・電話）が出ます。"
+          : tab === "header"
+            ? "ホームの配色で表示しています。ページが 2 つ以上のとき、全ページがこの見た目になります。"
+            : fit === "menu"
+              ? "名前が長い・数が多いため、パソコンの広い画面でも、メニューのボタンにまとめます。"
+              : "広い画面では横に並び、狭い画面ではメニューのボタンにまとまります。"}
         「未公開」のページは、公開するまでお客様には出ません。
       </p>
     </section>

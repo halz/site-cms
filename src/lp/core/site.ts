@@ -2,9 +2,12 @@
 // 保存先は settings テーブルの key = "lp-site"(新しいテーブル・マイグレーションは足さない。読み書きは server/site.ts)。
 //
 // - ナビに出すページは、ページの ID(page:<id>)で持つ。URL 名(slug)を変えてもリンクが切れない。表示のときに resolveNav が URL に直す
-// - ヘッダーの見た目(出し方・形・色・ボタン)はページごとの doc.header のまま。ここで持つのは「どのページをどの名前で並べるか」と、フッターの出し方だけ
+// - ヘッダーの見た目(出す・出さない・出し方・形・色・ボタン)は、ナビに 2 ページ以上あるとき(複数ページ)は、ここ(header)に持つ共通の設定を全ページで使う。
+//   ここに無いとき(header = null)は、ホームの(公開中の)ヘッダーの設定を使い、それも無ければ既定。ページ内のリンク(doc.header.links)だけはページごと。
+//   ナビに出るページが 1 つ以下のサイトは、これまでどおりそのページの doc.header を使う(公開 HTML を変えない)
 // - 公開ページが 1 つ(ナビに出るページがホームだけ)のときは、これまでと同じ「ページ内のリンク」(mode = "anchors")
 
+import { DEFAULT_LP_HEADER, type LpHeader, type LpSiteHeader, normalizeSiteHeader, siteHeaderOf } from "./doc";
 import type { LpData } from "./sources";
 
 // ---- 型・上限 ----
@@ -33,11 +36,16 @@ export type LpSite = {
     autoAdd: boolean;
   };
   footer: { pages: boolean; hours: boolean; sns: boolean; note: string };
+  /** ヘッダーの見た目の共通の設定(複数ページのとき)。null = まだ無い(ホームのヘッダーの設定を使う) */
+  header: LpSiteHeader | null;
 };
+
+export type { LpSiteHeader };
 
 export const DEFAULT_LP_SITE: LpSite = {
   nav: { kind: "pages", homeLabel: DEFAULT_HOME_LABEL, items: [], autoAdd: true },
   footer: { pages: true, hours: true, sns: true, note: "" },
+  header: null,
 };
 
 // ---- ページへのリンク(page:<id>) ----
@@ -80,6 +88,7 @@ export function normalizeLpSite(v: unknown): LpSite {
       autoAdd: bool(n.autoAdd, d.nav.autoAdd),
     },
     footer: { pages: bool(f.pages, d.footer.pages), hours: bool(f.hours, d.footer.hours), sns: bool(f.sns, d.footer.sns), note: clip(f.note, LP_FOOTER_NOTE_MAX) },
+    header: normalizeSiteHeader(o.header),
   };
 }
 
@@ -105,7 +114,38 @@ export type LpNavFit = "md" | "lg" | "menu";
 export type LpNavResolved = { mode: "pages" | "anchors"; items: LpNavItem[]; fit: LpNavFit };
 
 /** LpView に渡す、サイト共通のナビとフッター(ページ 1 つだけのサイトは、渡さなくてよい・anchors を渡してもこれまでと同じ表示) */
-export type LpSiteView = { nav: LpNavResolved; footer: LpSite["footer"] };
+export type LpSiteView = {
+  nav: LpNavResolved;
+  footer: LpSite["footer"];
+  /** 複数ページのときの、全ページで同じヘッダーの設定(buildSiteView が決める)。無い・null = ページの doc.header を使う(1 ページのサイト) */
+  header?: LpSiteHeader | null;
+};
+
+/** 複数ページ(ナビに 2 ページ以上)か。ナビが「ページの中のリンク」でも、2 ページ以上なら複数ページ */
+export const isMultiPage = (nav: Pick<LpNavResolved, "items">): boolean => nav.items.length >= 2;
+
+/** 共通のヘッダーの設定の、最後の既定(共通の設定もホームのヘッダーも無いとき) */
+export const DEFAULT_SITE_HEADER: LpSiteHeader = siteHeaderOf(DEFAULT_LP_HEADER);
+
+/**
+ * 全ページで同じヘッダーの設定。共通の設定(site.header)→ ホームの(公開中の)ヘッダー(homeHeader)→ 既定、の順。
+ * 公開ページ・プレビュー・編集画面・設定画面は、どれもこれを使う
+ */
+export const sharedHeaderOf = (site: Pick<LpSite, "header">, homeHeader: LpSiteHeader | null): LpSiteHeader => site.header ?? homeHeader ?? DEFAULT_SITE_HEADER;
+
+/**
+ * LpView・編集画面に渡す、サイト共通のナビ・フッター・ヘッダーを決める。
+ * homeHeader = ホームの公開中の doc.header(共通の設定がまだ無いときだけ使う。無ければ null)
+ */
+export function buildSiteView(site: LpSite, pages: readonly LpNavPage[], currentPageId: number | null, opts: { preview?: boolean; homeHeader?: LpSiteHeader | null } = {}): LpSiteView {
+  const nav = resolveNav(site, pages, currentPageId, { preview: opts.preview });
+  return { nav, footer: site.footer, header: isMultiPage(nav) ? sharedHeaderOf(site, opts.homeHeader ?? null) : null };
+}
+
+/** そのページを描くときのヘッダーの設定: 複数ページなら共通の設定(ページ内のリンクだけページの値)、そうでなければページの doc.header そのまま */
+export function headerFor(doc: { header: LpHeader }, site?: Pick<LpSiteView, "header"> | null): LpHeader {
+  return site?.header ? { ...site.header, links: doc.header.links } : doc.header;
+}
 
 /**
  * ヘッダーのナビを横に並べられる数と文字の目安。画面の幅は CSS のコンテナクエリが見るので、ここでは数と字数だけで決める。
@@ -193,6 +233,7 @@ export function mergeSite(current: LpSite, base: LpSite, next: LpSite): LpSite {
       sns: pick(current.footer.sns, base.footer.sns, next.footer.sns),
       note: pick(current.footer.note, base.footer.note, next.footer.note),
     },
+    header: pick(current.header, base.header, next.header),
   });
 }
 

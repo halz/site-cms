@@ -30,7 +30,7 @@ import { type AiInfo, AiPanel } from "./ai-panel";
 import { SectionStatus } from "./field-kit";
 import { FixedCtaPanel } from "./fixed-cta-panel";
 import { HeaderPanel } from "./header-panel";
-import type { LpSiteView } from "@/lp/core/site";
+import { headerFor, type LpSiteView } from "@/lp/core/site";
 import { HistoryPanel } from "./history-panel";
 import { ParallaxSettings } from "./parallax-settings";
 import { type Device, SectionThumb } from "./thumb";
@@ -48,7 +48,7 @@ export type EditorOps = {
   /** 画面の下に短い案内を出す */
   notify: (msg: string) => void;
   /** 下書きを保存して、サイト共通のナビ・フッターの設定へ移る */
-  openSite: (tab: "nav" | "footer") => void;
+  openSite: (tab: "nav" | "footer" | "header") => void;
 };
 
 export type Tab = "design" | "content" | "ai";
@@ -118,7 +118,7 @@ function PanelHeader({ title, onBack, backLabel, children }: { title: string; on
 
 // ---- ページ全体(何も選んでいないとき) ----
 
-function PagePanel({ doc, device, ops, pageId, publicUrl, isPublished }: Common & { publicUrl: string; isPublished: boolean }) {
+function PagePanel({ doc, device, ops, pageId, publicUrl, isPublished, site }: Common & { publicUrl: string; isPublished: boolean }) {
   return (
     <div>
       <PanelHeader title="ページ全体" />
@@ -257,7 +257,7 @@ function PagePanel({ doc, device, ops, pageId, publicUrl, isPublished }: Common 
           {/* ヘッダー(スクロールすると上に出る帯)。押すと設定を開く */}
           <button type="button" className="flex w-full items-center gap-2 rounded-lg border border-border px-3 py-2.5 text-left text-[13px] hover:bg-hover" onClick={() => ops.select(HEADER_ID)} data-open-header>
             <span className="flex-1 font-medium">ヘッダー</span>
-            <span className="text-[12px] text-subtle">{doc.header.enabled ? LP_HEADER_SHOWS[doc.header.show].label : "出さない"}</span>
+            <span className="text-[12px] text-subtle">{headerFor(doc, site).enabled ? LP_HEADER_SHOWS[headerFor(doc, site).show].label : "出さない"}{site.header ? "（全ページ共通）" : ""}</span>
           </button>
           {/* 画面に固定する予約・連絡ボタン(スマホの下の帯など)。押すと設定を開く */}
           <button type="button" className="flex w-full items-center gap-2 rounded-lg border border-border px-3 py-2.5 text-left text-[13px] hover:bg-hover" onClick={() => ops.select(FIXED_CTA_ID)} data-open-fixed-cta>

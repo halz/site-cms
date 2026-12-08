@@ -479,28 +479,28 @@ exports[`セクションの表示(種類 × デザイン案) > staff / circle 1`
 
 exports[`セクションの表示(種類 × デザイン案) > stats / band 1`] = `
 {
-  "editing": "3493 6444e01d945b34d6",
-  "emptyEditing": "3493 6444e01d945b34d6",
-  "emptyPublic": "3493 6444e01d945b34d6",
-  "public": "3493 6444e01d945b34d6",
+  "editing": "3494 62c867ff41539c14",
+  "emptyEditing": "3494 62c867ff41539c14",
+  "emptyPublic": "3494 62c867ff41539c14",
+  "public": "3494 62c867ff41539c14",
 }
 `;
 
 exports[`セクションの表示(種類 × デザイン案) > stats / photo 1`] = `
 {
-  "editing": "3883 a924b3065e913884",
-  "emptyEditing": "3493 6444e01d945b34d6",
-  "emptyPublic": "3493 6444e01d945b34d6",
-  "public": "3883 a924b3065e913884",
+  "editing": "3884 1f414a18b4d28b49",
+  "emptyEditing": "3494 62c867ff41539c14",
+  "emptyPublic": "3494 62c867ff41539c14",
+  "public": "3884 1f414a18b4d28b49",
 }
 `;
 
 exports[`セクションの表示(種類 × デザイン案) > stats / row 1`] = `
 {
-  "editing": "3609 5de427b067d335d8",
-  "emptyEditing": "3609 5de427b067d335d8",
-  "emptyPublic": "3609 5de427b067d335d8",
-  "public": "3609 5de427b067d335d8",
+  "editing": "3610 3d3a4c4c2a65cb19",
+  "emptyEditing": "3610 3d3a4c4c2a65cb19",
+  "emptyPublic": "3610 3d3a4c4c2a65cb19",
+  "public": "3610 3d3a4c4c2a65cb19",
 }
 `;
 

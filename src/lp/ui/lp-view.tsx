@@ -3,7 +3,7 @@
 import { type CSSProperties, Fragment, type ReactNode } from "react";
 import { fixedCtaLinks, headerLinks, headerView, LP_FONTS, LP_PALETTES, type LpData, type LpDoc, type LpLayoutId, type LpMotionId, type LpTheme, lpSectionAnchor, parallaxBackdrop } from "@/lp/core/doc";
 import { parallaxVars } from "@/lp/core/parallax";
-import { type LpSiteView, resolveFooter } from "@/lp/core/site";
+import { headerFor, isMultiPage, type LpSiteView, resolveFooter } from "@/lp/core/site";
 import { LpFixedCta } from "./lp-fixed-cta";
 import { LpHeader } from "./lp-header";
 import { LpMotion } from "./lp-motion";
@@ -96,10 +96,13 @@ function LpBackdrop({ src }: { src: string | null }) {
 export function LpView({ doc, data, text = plainText, className = "", motion = false, site }: { doc: LpDoc; data: LpData; text?: LpTextRender; className?: string; motion?: boolean; site?: LpSiteView }) {
   const moving = motion && doc.theme.motion !== "none";
   const pagesMode = site?.nav.mode === "pages";
-  const links = doc.header.enabled && !pagesMode ? headerLinks(doc) : [];
+  // 複数ページ(ナビに 2 ページ以上)は、ヘッダーの見た目を全ページ共通の設定にする(ページごとの「ヘッダーを出さない」も効かせない)。ページ内のリンクだけはページごと
+  const multi = site !== undefined && isMultiPage(site.nav);
+  const hd = headerFor(doc, site);
+  const links = hd.enabled && !pagesMode ? headerLinks({ header: hd, sections: doc.sections }) : [];
   const anchored = new Set(links.map((l) => l.id));
   // ページ間のナビでは、「最初の画面を過ぎたら」を選べない(最初の画面にナビが出ず、行き先が分からないため)。保存済みの値が hero なら、描くときだけ always にする
-  const header = pagesMode && doc.header.show === "hero" ? { ...doc.header, show: "always" as const } : doc.header;
+  const header = pagesMode && hd.show === "hero" ? { ...hd, show: "always" as const } : hd;
   const sections = doc.sections
     .filter((s) => !s.hidden)
     .map((s) => (
@@ -108,7 +111,8 @@ export function LpView({ doc, data, text = plainText, className = "", motion = f
         <LpSectionView section={s} data={data} text={text} />
       </Fragment>
     ));
-  const footer = site && pagesMode ? resolveFooter(site.footer, site.nav, data) : null;
+  // 共通フッター(ひとこと・営業時間・SNS など)は複数ページなら、ナビが「ページの中のリンク」でも使う(ページの一覧だけは、ページ間のナビのときだけ)
+  const footer = site && multi ? resolveFooter(site.footer, site.nav, data) : null;
   return (
     <>
       <LpRoot
@@ -118,10 +122,10 @@ export function LpView({ doc, data, text = plainText, className = "", motion = f
         layout={doc.theme.layout}
         backdrop={parallaxBackdrop(doc.sections)}
       >
-        {doc.header.enabled && (
-          <LpHeader header={header} view={headerView(doc.header, data)} links={links} motion={doc.theme.motion} pages={pagesMode && site ? { items: site.nav.items, fit: site.nav.fit } : undefined} />
+        {hd.enabled && (
+          <LpHeader header={header} view={headerView(hd, data)} links={links} motion={doc.theme.motion} pages={pagesMode && site ? { items: site.nav.items, fit: site.nav.fit } : undefined} />
         )}
-        {pagesMode && doc.header.enabled && header.show === "always" && <div className="lp-header-spacer" data-style={doc.header.style} aria-hidden />}
+        {pagesMode && hd.enabled && header.show === "always" && <div className="lp-header-spacer" data-style={hd.style} aria-hidden />}
         {pagesMode && doc.theme.layout !== "parallax" ? (
           // <main> は display: contents(箱を作らない)。動きの CSS とスクリプトは、<main> の直下のセクションも見る。
           // パララックスは、カード・背景の CSS とスクリプトが「ルートの直下のセクション」を前提にしているので、<main> で包まず、行き先の目印だけを置く
@@ -135,7 +139,7 @@ export function LpView({ doc, data, text = plainText, className = "", motion = f
             {sections}
           </>
         )}
-        {pagesMode ? footer && <LpSiteFooter content={footer} /> : <LpFooter data={data} />}
+        {multi ? footer && <LpSiteFooter content={footer} /> : <LpFooter data={data} />}
         {/* 画面に固定する予約・連絡ボタン(スマホの下の帯・パソコンの右端のタブ)。保存済みのページは「出さない」なので、何も増えない */}
         <LpFixedCta mode={doc.fixedCta.mode} links={fixedCtaLinks(doc.fixedCta, data)} />
       </LpRoot>
