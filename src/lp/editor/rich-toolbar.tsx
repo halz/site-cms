@@ -74,15 +74,17 @@ const toRect = (r: DOMRect, w: DOMRect): Rect => ({ x: r.left - w.left, y: r.top
 
 /**
  * いま見えている範囲(wrapper の座標)。左右 = ページの枠とスクロールする枠(キャンバス)の重なり、上下 = スクロールする枠の中身の見えている部分。
- * 下の編集パネル(狭い画面ではキャンバスの下に並ぶ)はスクロールする枠の外なので、含まれない
+ * 下の編集パネル(狭い画面ではキャンバスの下に並ぶ)はスクロールする枠の外なので、含まれない。
+ * 画面キーボードが出ているときは、見えている画面(visualViewport)の内側だけ
  */
 function visibleIn(wrapper: HTMLElement): GRect {
   const wr = wrapper.getBoundingClientRect();
   const sc = wrapper.closest<HTMLElement>("[data-lp-canvas]");
-  let left = Math.max(wr.left, 0);
-  let right = Math.min(wr.right, window.innerWidth);
-  let top = 0;
-  let bottom = window.innerHeight;
+  const vv = window.visualViewport;
+  let left = Math.max(wr.left, vv ? vv.offsetLeft : 0);
+  let right = Math.min(wr.right, vv ? vv.offsetLeft + vv.width : window.innerWidth);
+  let top = vv ? vv.offsetTop : 0;
+  let bottom = vv ? vv.offsetTop + vv.height : window.innerHeight;
   if (sc) {
     const sr = sc.getBoundingClientRect();
     left = Math.max(left, sr.left + sc.clientLeft);
@@ -95,8 +97,12 @@ function visibleIn(wrapper: HTMLElement): GRect {
 
 /**
  * 実測した大きさで置く浮かぶ部品(道具・札・ポップオーバー)。描いたあと(画面に出る前)に大きさを測り、見えている範囲の内側に置く。
+ * 置き直すのは、描き直しのときと、キャンバスのスクロール・大きさの変化(編集パネルの開閉・幅)・画面の大きさの変化(画面キーボードを含む)のとき。
+ * 変化は 1 フレームに 1 回にまとめ、同じ結果なら何も更新しない。向きの選び直し(上・下)と範囲の内側への寄せは、最初に置くときと同じ決まり(placeFloating)。
  * target = 選んだ文字の四角(wrapper の座標)。below = 下を先に試す(タッチ)。widthFor = 見えている範囲の幅から、部品の幅を決める(ポップオーバー)。
- * capHeight = 高さを見えている範囲の内側に抑える(ポップオーバー。中身が長いときは、中で動かす。下のボタンの行は、いつも見える)
+ * capHeight = 高さを見えている範囲の内側に抑える(ポップオーバー。中身が長いときは、中で動かす。下のボタンの行は、いつも見える)。
+ * hideOutside = 選んだ文字が見えている範囲の外へ出たら隠す(道具・札)。隠れているあいだは、フォーカスも押す面も残さない(visibility: hidden + inert)。
+ * ポップオーバーは隠さない: 開いているあいだは、範囲の内側にとどめる(選んだ文字が見えなくなっても閉じない)
  */
 function Floating({
   wrapper,
@@ -104,33 +110,73 @@ function Floating({
   below,
   widthFor,
   capHeight = false,
+  hideOutside = false,
   children,
   ...rest
-}: { wrapper: HTMLElement; target: Rect; below: boolean; widthFor?: (frameWidth: number) => number; capHeight?: boolean } & Omit<React.HTMLAttributes<HTMLDivElement>, "style">) {
+}: { wrapper: HTMLElement; target: Rect; below: boolean; widthFor?: (frameWidth: number) => number; capHeight?: boolean; hideOutside?: boolean } & Omit<React.HTMLAttributes<HTMLDivElement>, "style">) {
   const ref = useRef<HTMLDivElement>(null);
-  const [at, setAt] = useState<{ left: number; top: number; width?: number; maxHeight?: number } | null>(null);
+  const [at, setAt] = useState<{ left: number; top: number; width?: number; maxHeight?: number; shown: boolean } | null>(null);
   const placed = useRef("");
-  // 置くまでは見えない(opacity: 0。visibility だと、開いた直後の入力へのフォーカスが効かない)。描くたびに測る(中身・幅が変わったときも置き直すため)。同じ大きさ・対象なら何もしない(下の key)ので、更新は繰り返さない
-  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const place = useRef<() => void>(() => {});
+  // 置くまでは見えない(opacity: 0。visibility だと、開いた直後の入力へのフォーカスが効かない)。描くたびに測る(中身・幅が変わったときも置き直すため)
   useLayoutEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    const f = visibleIn(wrapper);
-    const width = widthFor?.(f.right - f.left);
-    const maxHeight = capHeight ? Math.max(120, Math.floor(f.bottom - f.top - 8)) : undefined;
-    const w = el.offsetWidth;
-    const h = el.offsetHeight;
-    // 大きさ・対象・左右の範囲が変わったときだけ置き直す(上下は、置いたあとにスクロールしても動かさない)
-    const key = [target.x, target.y, target.w, target.h, w, h, Math.round(f.left), Math.round(f.right), width ?? "", maxHeight ?? ""].join(",");
-    if (placed.current === key && at) return;
-    placed.current = key;
-    const p = placeFloating({ left: target.x, right: target.x + target.w, top: target.y, bottom: target.y + target.h }, { w, h }, f, below);
-    setAt({ left: p.left, top: p.top, width, maxHeight });
-    // 見えている範囲より大きくて収まらないときだけ、見える位置までスクロール
-    if (!p.fits) requestAnimationFrame(() => ref.current?.scrollIntoView({ block: "nearest", inline: "nearest" }));
+    place.current = () => {
+      const el = ref.current;
+      if (!el) return;
+      const f = visibleIn(wrapper);
+      const width = widthFor?.(f.right - f.left);
+      const maxHeight = capHeight ? Math.max(120, Math.floor(f.bottom - f.top - 8)) : undefined;
+      const w = el.offsetWidth;
+      const h = el.offsetHeight;
+      const tr = { left: target.x, right: target.x + target.w, top: target.y, bottom: target.y + target.h };
+      const shown = !hideOutside || (tr.right > f.left && tr.left < f.right && tr.bottom > f.top && tr.top < f.bottom);
+      // 対象・大きさ・見えている範囲・表示が変わったときだけ置き直す(同じなら、何も更新しない)
+      const key = [target.x, target.y, target.w, target.h, w, h, Math.round(f.left), Math.round(f.right), Math.round(f.top), Math.round(f.bottom), width ?? "", maxHeight ?? "", shown].join(",");
+      if (placed.current === key) return;
+      placed.current = key;
+      const p = placeFloating(tr, { w, h }, f, below);
+      setAt({ left: p.left, top: p.top, width, maxHeight, shown });
+    };
+    place.current();
   });
+  // キャンバスのスクロール・大きさ(編集パネルの開閉・幅)・画面の大きさ(画面キーボード = visualViewport)が変わったら、1 フレームに 1 回だけ置き直す
+  useEffect(() => {
+    let raf = 0;
+    const bump = () => {
+      if (raf) return;
+      raf = requestAnimationFrame(() => {
+        raf = 0;
+        place.current();
+      });
+    };
+    const sc = wrapper.closest<HTMLElement>("[data-lp-canvas]");
+    const vv = window.visualViewport;
+    sc?.addEventListener("scroll", bump, { passive: true });
+    window.addEventListener("resize", bump);
+    vv?.addEventListener("resize", bump);
+    vv?.addEventListener("scroll", bump);
+    const ro = new ResizeObserver(bump);
+    ro.observe(wrapper);
+    if (sc) ro.observe(sc);
+    if (ref.current) ro.observe(ref.current);
+    return () => {
+      cancelAnimationFrame(raf);
+      sc?.removeEventListener("scroll", bump);
+      window.removeEventListener("resize", bump);
+      vv?.removeEventListener("resize", bump);
+      vv?.removeEventListener("scroll", bump);
+      ro.disconnect();
+    };
+  }, [wrapper]);
+  const hidden = at !== null && !at.shown;
   return (
-    <div ref={ref} {...rest} style={{ left: at?.left ?? 0, top: at?.top ?? 0, width: at?.width ?? widthFor?.(Math.max(0, wrapper.clientWidth)), maxHeight: at?.maxHeight, opacity: at ? 1 : 0 }}>
+    <div
+      ref={ref}
+      {...rest}
+      inert={hidden || undefined}
+      aria-hidden={hidden || undefined}
+      style={{ left: at?.left ?? 0, top: at?.top ?? 0, width: at?.width ?? widthFor?.(Math.max(0, wrapper.clientWidth)), maxHeight: at?.maxHeight, opacity: at ? 1 : 0, visibility: hidden ? "hidden" : undefined }}
+    >
       {children}
     </div>
   );
@@ -218,14 +264,18 @@ export function RichToolbar({ wrapper, pages, notice }: { wrapper: HTMLElement |
     document.addEventListener("focusin", schedule);
     document.addEventListener("focusout", schedule);
     window.addEventListener("resize", schedule);
+    // ページの枠の大きさが変わったとき(編集パネルの開閉・幅の切り替え)は、文字の位置も動くので測り直す
+    const ro = new ResizeObserver(schedule);
+    if (wrapper) ro.observe(wrapper);
     return () => {
+      ro.disconnect();
       cancelAnimationFrame(raf.current);
       document.removeEventListener("selectionchange", schedule);
       document.removeEventListener("focusin", schedule);
       document.removeEventListener("focusout", schedule);
       window.removeEventListener("resize", schedule);
     };
-  }, [measure]);
+  }, [measure, wrapper]);
 
   const close = useCallback((refocus: boolean) => {
     const p = popRef.current;
@@ -317,6 +367,7 @@ export function RichToolbar({ wrapper, pages, notice }: { wrapper: HTMLElement |
           wrapper={wrapper}
           target={tool.rect}
           below={touch}
+          hideOutside
           role="toolbar"
           aria-label="文字の装飾"
           className="pointer-events-auto absolute flex w-max flex-col items-center rounded-[10px] bg-white p-1 text-[#16181d] shadow-[0_4px_16px_rgba(0,0,0,0.18)]"
@@ -430,6 +481,7 @@ function LinkChip({
       wrapper={wrapper}
       target={chip.rect}
       below
+      hideOutside
       role="group"
       aria-label="リンク"
       className={`pointer-events-auto absolute flex w-max max-w-[calc(100%-8px)] items-center gap-1 rounded-[10px] bg-white px-2 text-[12px] text-[#16181d] shadow-[0_4px_16px_rgba(0,0,0,0.18)] ${h}`}

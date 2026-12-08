@@ -104,6 +104,13 @@ test.describe("太字", () => {
     await setSavedProp("rich", "r1", "body", value);
     await page.reload();
     await select(body(page), 1000, 1001);
+    // 選んだ文字が見える範囲の外にあると道具は隠れる(それが仕様)。文字を打って選んだ場合と同じく、見える所へ運ぶ
+    await page.evaluate(() => {
+      const sc = document.querySelector<HTMLElement>("[data-lp-canvas]")!;
+      const r = window.getSelection()!.getRangeAt(0).getBoundingClientRect();
+      const b = sc.getBoundingClientRect();
+      sc.scrollTop += r.top - b.top - sc.clientHeight / 3;
+    });
     await expect(toolbar(page).getByRole("button", { name: "太字" })).toHaveAttribute("aria-pressed", "true");
     await toolbar(page).getByRole("button", { name: "太字" }).click();
     expect(await typed(body(page))).toBe(value);
@@ -617,7 +624,7 @@ test.describe("道具の置き場(見えている範囲の内側)", () => {
   });
 
   for (const width of [320, 390]) {
-    test(`幅 ${width}: 選んだ文字が編集パネルの裏へ隠れていても(再配置で動いたとき)、道具とポップオーバーは見える範囲の内側に出る`, async ({ page }) => {
+    test(`幅 ${width}: 選んだ文字が編集パネルの裏へ隠れたら道具は隠れ(押せる面を残さない)、見える所へ戻ると、見える範囲の内側に出て押せる`, async ({ page }) => {
       await setSavedProp("rich", "r1", "body", LONG);
       await page.setViewportSize({ width, height: 640 });
       await page.reload();
@@ -625,19 +632,28 @@ test.describe("道具の置き場(見えている範囲の内側)", () => {
       const rows = await rowsOf(page);
       const row = rows[rows.length - 2];
       await select(body(page), row.mid, row.mid + 1);
-      // 選んだ文字がキャンバスの下端より下(編集パネルの裏)になるまで、上へスクロールする。そのうえで、位置を測り直させる
+      const topOf = () =>
+        page.evaluate(() => {
+          const sc = document.querySelector<HTMLElement>("[data-lp-canvas]")!;
+          return window.getSelection()!.getRangeAt(0).getBoundingClientRect().top - sc.getBoundingClientRect().bottom;
+        });
+      // 選んだ文字がキャンバスの下端より下(編集パネルの裏)になるまで、上へスクロールする
       await page.evaluate(() => {
         const sc = document.querySelector<HTMLElement>("[data-lp-canvas]")!;
         const r = window.getSelection()!.getRangeAt(0).getBoundingClientRect();
         sc.scrollTop -= sc.getBoundingClientRect().bottom - r.top + 40;
         window.dispatchEvent(new Event("resize"));
       });
-      const hidden = await body(page).evaluate(() => {
+      expect(await topOf(), "テストの前提: 選んだ文字は、見える範囲の下にある").toBeGreaterThan(0);
+      // 隠れている間は、押せる面も、フォーカスできる所も無い
+      await expect(toolbar(page)).toHaveCount(0);
+      // 選んだ文字が見える所へ戻ると、道具は見える範囲の内側に出て、押せる
+      await page.evaluate(() => {
         const sc = document.querySelector<HTMLElement>("[data-lp-canvas]")!;
-        return window.getSelection()!.getRangeAt(0).getBoundingClientRect().top > sc.getBoundingClientRect().bottom;
+        const r = window.getSelection()!.getRangeAt(0).getBoundingClientRect();
+        sc.scrollTop += r.top - sc.getBoundingClientRect().top - sc.clientHeight / 2;
       });
-      expect(hidden, "テストの前提: 選んだ文字は、見える範囲の下にある").toBe(true);
-      await expectUsable(page, `幅 ${width} 文字が隠れているとき`);
+      await expectUsable(page, `幅 ${width} 文字が見える所へ戻ったとき`);
     });
   }
 
@@ -681,6 +697,145 @@ test.describe("道具の置き場(見えている範囲の内側)", () => {
       const bar = (await toolbar(page).boundingBox())!;
       expect(bar.y + bar.height).toBeLessThanOrEqual(sel.top + 1);
       await expectUsable(page, `幅 ${width} パネルの上の行`);
+    });
+  }
+});
+
+// 文字を選んだあとに、キャンバスをスクロールしても、道具・リンクの入力は見えている範囲の内側にあり、押せる(選んだ文字が範囲の外へ出た道具は隠れ、戻ると出る)
+test.describe("道具のスクロール追従", () => {
+  const tools = (page: Page) => page.locator('[role="toolbar"][aria-label="文字の装飾"]');
+  const VIEWS = [
+    { width: 320, height: 640, repeat: 3 },
+    { width: 390, height: 844, repeat: 3 },
+    { width: 1100, height: 600, repeat: 9 }, // 1 行が長いので、深い行まで届くよう、文章を長くする
+  ];
+
+  /** 本文を長くして、深い行の 1 文字を選ぶ(スクロールで、見える範囲のどこにでも置ける) */
+  async function selectDeep(page: Page, view: { width: number; height: number; repeat: number }) {
+    await setSavedProp("rich", "r1", "body", LONG.repeat(view.repeat));
+    await page.setViewportSize({ width: view.width, height: view.height });
+    await page.reload();
+    await expect(body(page)).toBeVisible();
+    await select(body(page), 0);
+    const rows = await rowsOf(page);
+    expect(rows.length).toBeGreaterThan(5);
+    const row = rows[rows.length - 3];
+    await select(body(page), row.mid, row.mid + 1);
+  }
+  /** 選んだ文字の上端が、見える範囲(キャンバス)の上端から y(px)の所に来るまでスクロールする。できた位置を返す */
+  async function scrollTargetTo(page: Page, y: number) {
+    return page.evaluate((want) => {
+      const sc = document.querySelector<HTMLElement>("[data-lp-canvas]")!;
+      const top = sc.getBoundingClientRect().top + sc.clientTop;
+      const r = window.getSelection()!.getRangeAt(0).getBoundingClientRect();
+      sc.scrollTop += r.top - top - want;
+      return { got: window.getSelection()!.getRangeAt(0).getBoundingClientRect().top - top, height: sc.clientHeight };
+    }, y);
+  }
+  const frameHeight = (page: Page) => page.evaluate(() => document.querySelector<HTMLElement>("[data-lp-canvas]")!.clientHeight);
+  /** 置き直し(1 フレーム後)まで待って、道具の全部が見える範囲の内側にあり、覆われていない */
+  async function expectToolsInView(page: Page, label: string) {
+    await expect(async () => {
+      await expectInView(page, tools(page), `${label} 道具全体`);
+      await expectInView(page, tools(page).getByRole("button", { name: "太字" }), `${label} B`);
+      await expectInView(page, tools(page).getByRole("button", { name: "リンク" }), `${label} リンク`);
+    }).toPass({ timeout: 5000 });
+  }
+  /** 本物のクリックで B を押せて、リンクの入力も開く(閉じて終わる) */
+  async function clickBoth(page: Page, label: string) {
+    const before = await typed(body(page));
+    await tools(page).getByRole("button", { name: "太字" }).click();
+    expect(await typed(body(page)), `${label}: B を押せた`).not.toBe(before);
+    await tools(page).getByRole("button", { name: "リンク" }).click();
+    await expect(dialog(page)).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(dialog(page)).toHaveCount(0);
+  }
+
+  for (const view of VIEWS) {
+    test.describe(`幅 ${view.width}×${view.height}`, () => {
+      test("選んだあとに、文字が見える範囲の下端の近くまでスクロールで動いても(QA の再現)、道具は上に出て、押せる", async ({ page }) => {
+        await selectDeep(page, view);
+        const H = await frameHeight(page);
+        await scrollTargetTo(page, H - 190); // 下に道具が出る余裕のある位置で選んだ状態にする(選び直して、下に出させる)
+        await select(body(page), (await selection(body(page)))!.start, (await selection(body(page)))!.end);
+        await expect(tools(page)).toBeVisible();
+        const moved = await scrollTargetTo(page, H - 22); // 170px 前後を戻すスクロール: 文字は下端の近く(パネルの上)
+        expect(Math.abs(moved.got - (H - 22)), "テストの前提: 位置まで動かせた").toBeLessThan(3);
+        await expectToolsInView(page, `幅 ${view.width} 下端の近く`);
+        const bar = (await tools(page).boundingBox())!;
+        const textTop = await body(page).evaluate(() => window.getSelection()!.getRangeAt(0).getBoundingClientRect().top);
+        expect(bar.y + bar.height, "道具は選んだ文字の上").toBeLessThanOrEqual(textTop + 1);
+        await clickBoth(page, `幅 ${view.width} 下端の近く`);
+      });
+
+      test("反対向き: 文字が見える範囲の上端の近くまで動いても、道具は下に出て、押せる", async ({ page }) => {
+        await selectDeep(page, view);
+        const H = await frameHeight(page);
+        await scrollTargetTo(page, H - 22);
+        await select(body(page), (await selection(body(page)))!.start, (await selection(body(page)))!.end);
+        await expect(tools(page)).toBeVisible();
+        const moved = await scrollTargetTo(page, 24); // 上へ送るスクロール
+        expect(Math.abs(moved.got - 24), "テストの前提: 位置まで動かせた").toBeLessThan(3);
+        await expectToolsInView(page, `幅 ${view.width} 上端の近く`);
+        const bar = (await tools(page).boundingBox())!;
+        const textBottom = await body(page).evaluate(() => window.getSelection()!.getRangeAt(0).getBoundingClientRect().bottom);
+        expect(bar.y, "道具は選んだ文字の下").toBeGreaterThanOrEqual(textBottom - 1);
+        await clickBoth(page, `幅 ${view.width} 上端の近く`);
+      });
+
+      test("選んだ文字が見える範囲の外へ出たら道具は隠れ(見えないボタンにフォーカスも押す面も残らない)、戻ると出る", async ({ page }) => {
+        await selectDeep(page, view);
+        const H = await frameHeight(page);
+        await scrollTargetTo(page, H / 2);
+        await expect(tools(page)).toBeVisible();
+        for (const out of [H + 80, -120]) {
+          await scrollTargetTo(page, out); // 下(パネルの裏)・上(スクロールの外)
+          await expect(tools(page)).toBeHidden();
+          // 隠れているあいだは inert + visibility: hidden: フォーカスも、押す面も無い
+          const st = await tools(page).evaluate((el) => ({ inert: el.hasAttribute("inert"), vis: getComputedStyle(el).visibility, hit: (() => { const r = el.getBoundingClientRect(); const h = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return h ? el.contains(h) : false; })() }));
+          expect(st).toEqual({ inert: true, vis: "hidden", hit: false });
+          expect(await page.evaluate(() => document.activeElement?.closest('[role="toolbar"]') !== null)).toBe(false);
+          expect(await selection(body(page)), "選択範囲は変わらない").not.toBeNull();
+          await scrollTargetTo(page, H / 2); // 戻る
+          await expect(tools(page)).toBeVisible();
+          await expectToolsInView(page, `幅 ${view.width} 戻ったあと`);
+        }
+        await clickBoth(page, `幅 ${view.width} 戻ったあと`);
+      });
+
+      test("リンクの入力を開いたままスクロール(Code reviewer の再現): 入力・4 つのタブ・やめる・反映が見える範囲の内側にあり、押せる。フォーカスは見える部品。選んだ文字が外へ出ても閉じない", async ({ page }) => {
+        await selectDeep(page, view);
+        const H = await frameHeight(page);
+        await scrollTargetTo(page, H / 2);
+        await select(body(page), (await selection(body(page)))!.start, (await selection(body(page)))!.end);
+        await tools(page).getByRole("button", { name: "リンク" }).click();
+        await expect(dialog(page)).toBeVisible();
+        await dialog(page).getByRole("radio", { name: "URL" }).check({ force: true });
+        await dialog(page).getByRole("textbox", { name: "URL" }).fill("example.com/keep"); // 入力中の内容
+        const parts = async (label: string) => {
+          await expect(async () => {
+            await expectInView(page, dialog(page), `${label} ポップオーバー`);
+            for (const k of ["このサイトのページ", "URL", "電話", "メール"]) await expectInView(page, dialog(page).locator("label", { hasText: new RegExp(`^${k}$`) }), `${label} タブ「${k}」`);
+            await expectInView(page, dialog(page).getByRole("textbox", { name: "URL" }), `${label} 入力`);
+            await expectInView(page, dialog(page).getByRole("button", { name: "やめる", exact: true }), `${label} やめる`);
+            await expectInView(page, dialog(page).getByRole("button", { name: "反映", exact: true }), `${label} 反映`);
+          }).toPass({ timeout: 5000 });
+          // フォーカスは、見えている部品(ポップオーバーの中)にある
+          await expectInView(page, page.locator(":focus"), `${label} フォーカス`);
+          expect(await dialog(page).evaluate((d) => d.contains(document.activeElement))).toBe(true);
+        };
+        await parts("開いた直後");
+        for (const [i, y] of [H - 22, 24, H + 120, -160, H / 2].entries()) {
+          await scrollTargetTo(page, y);
+          await parts(`スクロール ${i + 1}(文字の上端 y=${Math.round(y)})`);
+        }
+        // 入力中の内容は残っていて、本物のクリックで「反映」できる
+        await expect(dialog(page).getByRole("textbox", { name: "URL" })).toHaveValue("example.com/keep");
+        await dialog(page).getByRole("button", { name: "反映", exact: true }).click();
+        await expect(dialog(page)).toHaveCount(0);
+        expect(await typed(body(page))).toContain("](https://example.com/keep)");
+      });
     });
   }
 });
