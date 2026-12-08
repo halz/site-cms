@@ -576,6 +576,9 @@ export function useDirectEdit({
     const room = info.def.max - info.count;
     if (room <= 0) return notify(`${info.def.max} 枚までです`);
     const take = files.slice(0, room);
+    // 追加先は「そのセクションの、その一覧」。保存待ちのあいだに、元に戻す・やり直す・AI の反映・一覧のまとめての置き換え・セクションの削除が入ったら、入れない
+    // (一覧の中の項目の追加・削除・並べ替えは、末尾へ足すので関係しない。入れ先の書き換えは、写真の差し替えと同じ resolveSlot)
+    const slot: PhotoSlot = { target: { sectionId, path: list }, seq: latest.current.ops.seq };
     setBulk(sectionId);
     const urls: string[] = [];
     let failed: string | null = null;
@@ -586,6 +589,10 @@ export function useDirectEdit({
       else urls.push(r.url);
     }
     setBulk(null);
+    if (!resolveSlot(slot, latest.current.ops.opsSince(slot.seq))) {
+      if (urls.length || failed) notify("入れる場所が変わったため、入れていません。もう一度、写真を選んでください", { ms: 8000 });
+      return;
+    }
     if (urls.length) {
       // 追加のあとのフォーカス: 操作を始めた要素にあったとき(押せない間に落ちたときも)だけ、足した最初の写真へ。なければ「写真を追加」→ 操作の帯。別の場所へ移っていたら、そのまま
       const keepFocus = focusHeld(origin);

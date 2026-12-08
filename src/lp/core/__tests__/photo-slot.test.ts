@@ -370,6 +370,49 @@ describe("写真の入れ先を、起きた操作で追いかける", () => {
   });
 });
 
+describe("ギャラリーの「写真を追加」(一覧そのものが入れ先): 保存待ちのあいだの変更で、追えなければ入れない", () => {
+  const slotOf = (sim: Sim) => sim.slot("g", "images"); // direct-edit.tsx の addGallery と同じ控え(セクション + 一覧)
+  it("一覧の中の項目の追加・削除・並べ替え・文字の入力・セクションの移動・複製は関係しない(末尾へ足す)", () => {
+    const sim = new Sim(gallery());
+    const slot = slotOf(sim);
+    sim.move("g", "images", 0, 2);
+    sim.remove("g", "images", 1);
+    sim.add("g", "images", 0, { src: url("n"), caption: "" });
+    sim.type("g", "heading", "見出し");
+    sim.apply((d) => moveSectionTo(d, "g", 0));
+    sim.apply((d) => duplicateSection(d, "g", "g2"));
+    expect(sim.at(slot)).toBe("images");
+  });
+  it("元に戻す・やり直す(再現: 待ち中に見出しを編集して元に戻す)・セクションの削除・AI の反映・履歴の復元は、入れない", () => {
+    const sim = new Sim(gallery());
+    const slot = slotOf(sim);
+    sim.type("g", "heading", "見出し");
+    sim.undo();
+    expect(sim.at(slot)).toBeNull();
+    const sim2 = new Sim(gallery());
+    const slot2 = slotOf(sim2);
+    sim2.apply((d) => removeSection(d, "g"));
+    expect(sim2.at(slot2)).toBeNull();
+    const sim3 = new Sim(gallery());
+    const slot3 = slotOf(sim3);
+    const g = sim3.doc.sections.find((s) => s.id === "g")!;
+    sim3.apply((d) => ({ ...d, sections: d.sections.map((s) => (s.id === "g" ? ({ ...g, props: { ...(g.props as object) } } as LpSection) : s)) }));
+    expect(sim3.at(slot3)).toBeNull();
+    const sim4 = new Sim(gallery());
+    const slot4 = slotOf(sim4);
+    sim4.apply((d) => ({ ...d, sections: [...d.sections] }));
+    sim4.redo();
+    expect(sim4.at(slot4)).toBe("images"); // 何も起きない redo は記録されない
+  });
+  it("別のセクションの変更は関係しない", () => {
+    const sim = new Sim(docOf(sec("gallery", "g"), sec("flow", "f")));
+    const slot = slotOf(sim);
+    sim.remove("f", "steps", 0);
+    sim.apply((d) => removeSection(d, "f"));
+    expect(sim.at(slot)).toBe("images");
+  });
+});
+
 describe("placePhotos: 複数枚を 1 回で入れる(1 操作 = 履歴 1 段)", () => {
   it("ギャラリーの写真の上に 3 枚を落とす: 1 枚目は差し替え、残りはその後ろ。元に戻す 1 回で、落とす前に戻る", () => {
     const d = gallery();
