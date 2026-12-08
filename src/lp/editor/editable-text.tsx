@@ -2,7 +2,7 @@
 
 import { useEffect, useLayoutEffect, useRef } from "react";
 import { clampText } from "@/lp/core/edit";
-import { hasMarkup, normalizeRich, parseRich, rawIndexOfVisible, type RichEdit, toggleBold } from "@/lp/core/rich";
+import { normalizeRich, rawIndexOfVisible, richChars, type RichEdit, toggleBold } from "@/lp/core/rich";
 import { domOffset, domPosition, domText } from "./dom-text";
 import { type Adapter, createEditable, fromDom, toDom } from "./editable-core";
 import { caretAt, renderRichDom } from "./rich-dom";
@@ -135,10 +135,14 @@ export function EditableText({
     onNoticeRef.current = onNotice;
   });
 
-  /** フォーカスが無いときの見せ方: 記号があれば見た目どおりに描き、無ければ文字のまま */
+  /**
+   * フォーカスが無いときの見せ方: 記号があれば見た目どおりに描き、無ければ文字のまま。
+   * 「記号がある」は、太字・リンクのノードができるかではなく、記号の形(richChars の markup)で見る: 装飾を外したあとの文字として書いた記号の形を守る「[字](#)」のように、
+   * 装飾にならない記号があっても、保存値のままではなく、見える文字で描く(公開ページと同じ)
+   */
   const showFor = (el: HTMLElement, v: string) => {
     shownRef.current = v;
-    if (rich && hasMarkup(parseRich(v))) {
+    if (rich && richChars(v).markup) {
       renderRichDom(el, v);
       modeRef.current = "rendered";
     } else {

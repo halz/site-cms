@@ -100,6 +100,40 @@ test.describe("太字", () => {
   });
 });
 
+test.describe("装飾を外したあと、文字として書いた記号が装飾にならない(書き戻しの往復)", () => {
+  const links = (page: Page) => body(page).locator("a");
+  test("太字を外す: 操作していない「\\[B](/menu)」(文字として書いたリンクの形)は、リンクにならず、見た目も文字のまま", async ({ page }) => {
+    await setSavedProp("rich", "r1", "body", "**A** \\[B](/menu)");
+    await page.reload();
+    await pick(page, "A");
+    await toolbar(page).getByRole("button", { name: "太字" }).click();
+    await page.keyboard.press("Escape"); // 欄を出る(記号が見た目に戻る)
+    await expect(links(page)).toHaveCount(0);
+    expect(await body(page).evaluate((el) => el.textContent)).toBe("A [B](/menu)");
+    await waitSaved(page);
+    const saved = String((await savedProps("rich", "r1")).body);
+    expect(saved).not.toMatch(/(^|[^\\])\[B\]\(\/menu\)/); // 保存値に、エスケープの無いリンクの形が無い
+    await page.reload();
+    await expect(links(page)).toHaveCount(0);
+    expect(await body(page).evaluate((el) => el.textContent)).toBe("A [B](/menu)");
+  });
+
+  test("リンクを外す: 操作していない「\\[B](/menu)」は、リンクにならない", async ({ page }) => {
+    await setSavedProp("rich", "r1", "body", "[A](/t-input) \\[B](/menu)");
+    await page.reload();
+    await links(page).first().click(); // 押すと記号の形に戻り、カーソルがリンクの中に入る
+    const chip = page.getByRole("group", { name: "リンク" });
+    await expect(chip).toBeVisible();
+    await chip.getByRole("button", { name: "外す" }).click();
+    await heading(page).click(); // 別の欄へ移る(本文の記号が見た目に戻る。このとき保存時の整えも通る)
+    await expect(links(page)).toHaveCount(0);
+    expect(await body(page).evaluate((el) => el.textContent)).toBe("A [B](/menu)");
+    await waitSaved(page);
+    await page.reload();
+    await expect(links(page)).toHaveCount(0);
+  });
+});
+
 test.describe("リンク", () => {
   test("URL: 選んで「リンク」→ URL を入れて反映。保存値は [文字](URL)。外すと見た目のリンクになる", async ({ page }) => {
     await pick(page, "予約ページ");

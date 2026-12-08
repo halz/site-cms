@@ -213,9 +213,23 @@ export const hasMarkup = (nodes: readonly RichNode[]) => nodes.some((n) => n.t !
 
 const esc = (s: string) => s.replace(/[\\*[\]]/g, "\\$&");
 
-/** ノードを保存値に書き戻す。記号が無いときは文字をそのまま(「\」を足さない)。ある文章では、書き手が打った \ * [ ] の前に「\」を足す */
+/**
+ * ノードを保存値に書き戻す。parseRich(serializeRich(nodes)) が nodes と同じになる(文字・装飾・行き先が、意図したとおりに読み直される)。
+ *  - 太字かリンクがあるとき: すべての文字の \ * [ ] の前に「\」を足す。
+ *  - 太字もリンクも無く、文字をそのまま書いても記号として読まれないとき: 文字をそのまま(「\」を足さない。記号の無い文章は読み替えをしないため、保存済みの文章は 1 バイトも変わらない)。
+ *  - 太字もリンクも無いのに、文字が太字・リンクの形をしているとき(「**B**」「[B](/menu)」を文字として書いた・装飾を外した結果): 「\」を足しても、記号が 1 つも無い文章は読み替えをしないので、
+ *    「\」がそのまま見えてしまう。そこで、最初の 1 文字(改行を除く)を、使えない行き先のリンク「[字](#)」で包んで「記号のある文章」にする(「[字](#)」は、リンクにならず、字だけが出る)。
+ *    見える文字・装飾・行き先は意図したとおりで、文字として書いた記号は、装飾にならない
+ */
 export function serializeRich(nodes: readonly RichNode[]): string {
-  if (!hasMarkup(nodes)) return nodes.map((n) => (n.t === "text" ? n.s : "")).join("");
+  if (!hasMarkup(nodes)) {
+    const raw = nodes.map((n) => (n.t === "text" ? n.s : "")).join("");
+    if (!richChars(raw).markup) return raw;
+    const at = raw.search(/[^\n]/);
+    if (at < 0) return raw;
+    const head = String.fromCodePoint(raw.codePointAt(at)!); // サロゲートペアを割らない
+    return `${raw.slice(0, at)}[${esc(head)}](#)${esc(raw.slice(at + head.length))}`;
+  }
   const inline = (n: RichText | RichBold) => (n.t === "bold" ? `**${esc(n.s)}**` : esc(n.s));
   return nodes.map((n) => (n.t === "link" ? `[${n.c.map(inline).join("")}](${n.href})` : inline(n))).join("");
 }
