@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { autoScrollSpeed, nearestBoundary, containsPoint, distanceToRect, dragStarted, finalIndex, innermostAt, insertionFor, isGrid, outsideBy, type Rect, toolbarPlace } from "../direct-geometry";
+import { autoScrollSpeed, nearestBoundary, containsPoint, distanceToRect, dragStarted, finalIndex, innermostAt, insertionFor, isGrid, outsideBy, type Rect, toolbarPlace, visibleFrame, overlaps, chipRect } from "../direct-geometry";
 
 const R = (left: number, top: number, w: number, h: number): Rect => ({ left, top, right: left + w, bottom: top + h });
 const column = [R(0, 0, 100, 40), R(0, 50, 100, 40), R(0, 100, 100, 40)];
@@ -88,6 +88,42 @@ describe("道具の置き場", () => {
   it("左右は frame の中に収める", () => {
     expect(toolbarPlace(R(0, 200, 100, 80), { w: 200, h: 44 }, frame).left).toBe(4);
     expect(toolbarPlace(R(700, 200, 300, 80), { w: 200, h: 44 }, frame).left).toBe(596);
+  });
+});
+
+describe("道具の置き場を決める枠(見えている範囲)", () => {
+  it("セクションの上端が画面の上にはみ出していれば、見えている上端で決める(上端の項目の道具は、下へ反転する)", () => {
+    const section = R(0, -500, 800, 2000); // 上へ 500px はみ出している
+    const scroller = R(0, 60, 800, 700); // 画面の見える範囲(上のバーの下)
+    const frame = visibleFrame(section, scroller);
+    expect(frame).toEqual({ left: 0, right: 800, top: 60, bottom: 760 });
+    // 項目の上端は 70(見える範囲の 10px 下): 上に道具(44)を置くと 22 になりバーの下に隠れる → 下へ
+    expect(toolbarPlace(R(100, 70, 300, 80), { w: 200, h: 44 }, section).flipped).toBe(false); // セクションの枠で決めると、上に置いてしまう
+    expect(toolbarPlace(R(100, 70, 300, 80), { w: 200, h: 44 }, frame).flipped).toBe(true);
+    // 十分に下にある項目は、上のまま
+    expect(toolbarPlace(R(100, 300, 300, 80), { w: 200, h: 44 }, frame).flipped).toBe(false);
+  });
+  it("測れなければ、セクションのまま。セクションが見える範囲より小さければ、セクションの枠", () => {
+    const section = R(0, 100, 800, 300);
+    expect(visibleFrame(section, null)).toBe(section);
+    expect(visibleFrame(section, R(0, 0, 800, 1000))).toEqual(section);
+  });
+});
+
+describe("重なり・「＋ 追加」の見積り", () => {
+  it("overlaps: 接するだけは重ならない。margin で広げると重なる", () => {
+    expect(overlaps(R(0, 0, 10, 10), R(10, 0, 10, 10))).toBe(false);
+    expect(overlaps(R(0, 0, 10, 10), R(10, 0, 10, 10), 4)).toBe(true);
+    expect(overlaps(R(0, 0, 10, 10), R(5, 5, 10, 10))).toBe(true);
+    expect(overlaps(R(0, 0, 10, 10), R(0, 40, 10, 10), 4)).toBe(false);
+  });
+  it("chipRect: 中心 cx に揃えた、文字数に応じた幅", () => {
+    const a = chipRect(400, 100, 10, 32);
+    expect((a.left + a.right) / 2).toBe(400);
+    expect(a.top).toBe(100);
+    expect(a.bottom).toBe(132);
+    const b = chipRect(400, 100, 20, 32);
+    expect(b.right - b.left).toBeGreaterThan(a.right - a.left);
   });
 });
 

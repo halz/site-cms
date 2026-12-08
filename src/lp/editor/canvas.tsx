@@ -175,7 +175,7 @@ export function Canvas({
       multiline={!isSingleLine(path, typeOf(doc, sectionId))}
       // 保存するときに切られる長さ。定義の上限をそのまま使い、入力の時点で止める
       maxLength={limitOf(doc, sectionId, path)}
-      onChange={(v) => ops.apply((d) => setSectionProp(d, sectionId, path, v), `${sectionId}:${path}`)}
+      onChange={(v) => ops.apply((d) => setSectionProp(d, sectionId, path, v), `${sectionId}:${path}`, [{ k: "leaf", sectionId }])}
       onFocus={() => onFocusPart({ sectionId, path })}
     />
   );
