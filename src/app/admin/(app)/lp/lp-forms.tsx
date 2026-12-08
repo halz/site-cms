@@ -2,35 +2,9 @@
 
 import { useActionState, useTransition } from "react";
 import { FormError, KeepForm, SubmitButton, TrashIcon } from "@/lp/host/ui";
-import { createLp, deleteLp, saveLpInfo, type LpFormState } from "./actions";
+import { deleteLp, saveLpInfo, type LpFormState } from "./actions";
 
-const SLUG_HINT = "半角の英小文字・数字・ハイフン（例: spring-campaign）。ページの URL の最後に付きます。";
-
-export function LpCreateForm() {
-  const [state, action] = useActionState<LpFormState, FormData>(createLp, null);
-  return (
-    <KeepForm action={action} className="card space-y-4">
-      <div>
-        <label className="label" htmlFor="title">
-          LP の名前
-        </label>
-        <input id="title" name="title" className="field" maxLength={60} placeholder="例: 春のキャンペーン" required autoFocus />
-        <p className="mt-1.5 text-[12px] text-soft">管理画面で見分けるための名前です。あとで変えられます。</p>
-      </div>
-      <div>
-        <label className="label" htmlFor="slug">
-          URL 名
-        </label>
-        <input id="slug" name="slug" className="field" maxLength={40} placeholder="spring-campaign" autoCapitalize="none" autoCorrect="off" spellCheck={false} required />
-        <p className="mt-1.5 text-[12px] text-soft">{SLUG_HINT}</p>
-      </div>
-      <FormError message={state?.error} />
-      <SubmitButton className="btn-primary" pendingText="作成中…">
-        作成する
-      </SubmitButton>
-    </KeepForm>
-  );
-}
+export const SLUG_HINT = "半角の英小文字・数字・ハイフン（例: spring-campaign）。ページの URL の最後に付きます。";
 
 export function LpInfoForm({ page, canEdit }: { page: { id: number; title: string; slug: string; metaTitle: string; metaDescription: string }; canEdit: boolean }) {
   const [state, action] = useActionState<LpFormState, FormData>(saveLpInfo.bind(null, page.id), null);

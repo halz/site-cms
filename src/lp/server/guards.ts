@@ -15,10 +15,14 @@ export async function requireLpView(): Promise<LpAccess> {
   return a;
 }
 
+/** 編集できない理由(編集できるなら null)。画面に出す文 */
+export const editDeniedReason = (a: LpAccess): string | null => (a.edit ? null : a.enabled ? "LP を編集する権限がありません" : "LP 作成の機能はオフになっています");
+
 /** Server Action の先頭で呼ぶ。編集できなければ例外 */
 export async function requireLpEdit(): Promise<LpAccess> {
   const a = await lpAccess();
-  if (!a.edit) throw new Error(a.enabled ? "LP を編集する権限がありません" : "LP 作成の機能はオフになっています");
+  const denied = editDeniedReason(a);
+  if (denied) throw new Error(denied);
   return a;
 }
 

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { CopyButton, PageHeader, SubmitButton, Tag } from "@/lp/host/ui";
+import { sampleLeft } from "@/lp/core/sample";
 import { lpHost } from "@/lp/host/server";
 import { getLpPage } from "@/lp/server/store";
 import { LP_SECTIONS, LP_STATUS_LABELS, lpStatus, sectionsWithHiddenButton } from "@/lp/core/doc";
@@ -9,6 +10,7 @@ import { lpPublicUrl } from "@/lp/core/routing";
 import { requireLpView } from "@/lp/server/guards";
 import { publishLp, setLpHomePage, unpublishLp } from "../actions";
 import { DeleteLpButton, LpInfoForm } from "../lp-forms";
+import { PublishForm } from "./publish-form";
 import { lpUrlOptions } from "@/lp/server/origin";
 
 export const metadata: Metadata = { title: "LP" };
@@ -24,6 +26,9 @@ export default async function LpDetailPage({ params }: PageProps<"/admin/lp/[id]
   const noButton = sectionsWithHiddenButton(page.draft, data);
   const status = lpStatus(page);
   const url = lpPublicUrl(page, urlOpts);
+  // サンプルの文章が残っていれば、公開の前に確認を出す(止めない)
+  const left = sampleLeft(page.draft);
+  const sampleRows = left.items.map((i) => ({ key: `${i.sectionId}:${i.path}`, sectionLabel: LP_SECTIONS[page.draft.sections.find((s) => s.id === i.sectionId)!.type].label, excerpt: i.excerpt }));
 
   return (
     <div className="mx-auto max-w-3xl space-y-5">
@@ -74,11 +79,13 @@ export default async function LpDetailPage({ params }: PageProps<"/admin/lp/[id]
         {access.publish ? (
           <div className="flex flex-wrap items-center gap-2">
             {status !== "published" && (
-              <form action={publishLp.bind(null, page.id)}>
-                <SubmitButton className="btn-primary" pendingText="公開中…">
-                  {status === "draft" ? "公開する" : "変更を公開"}
-                </SubmitButton>
-              </form>
+              <PublishForm
+                action={publishLp.bind(null, page.id)}
+                label={status === "draft" ? "公開する" : "変更を公開"}
+                total={left.total}
+                rows={sampleRows}
+                editHref={access.edit ? `/admin/lp-editor/${page.id}` : null}
+              />
             )}
             {page.published && (
               <form action={unpublishLp.bind(null, page.id)}>

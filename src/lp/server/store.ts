@@ -168,7 +168,8 @@ async function loadPublicLp(slug: string | null): Promise<PublicLp> {
 /**
  * 公開ページの内容(slug = null は「ホーム」の LP)。
  * お客様が何度開いても DB を読みにいかないよう 60 秒キャッシュする。LP の公開・設定の変更ではすぐ消す(LP_CACHE_TAG)。
- * メニューや店舗情報の変更は、最長 60 秒で反映される。
+ * メニューや店舗情報の変更は、すぐには反映されない。作ってから 60 秒たつと「作り直してよい」状態になり、そのあとの最初の 1 回は
+ * 古い値を返しながら、裏で作り直す(作り直しが終われば、次の 1 回から新しい値になる)。
  */
 const getPublicLpCached = unstable_cache(loadPublicLp, ["lp-public"], { tags: [LP_CACHE_TAG], revalidate: 60 });
 
@@ -176,7 +177,8 @@ const getPublicLpCached = unstable_cache(loadPublicLp, ["lp-public"], { tags: [L
  * 公開ページに出す内容。キャッシュの中身に、いまの日本時間の「今日」を重ねて返す。
  * unstable_cache は、期限が切れたあとの最初の 1 回は古い値を返す(裏で作り直す)ので、「今日」をキャッシュの中で決めると、
  * 日付が変わったあとも前日の判定(お知らせの「古くなったら隠す」)で出てしまう。「今日」だけは、表示のたびにキャッシュの外で決める。
- * 逆に、お知らせの出し入れ以外(店舗情報・メニューなど)は、これまでどおり最長 60 秒で反映される(期限切れの直後の 1 回は古い値)
+ * 逆に、お知らせの出し入れ以外(店舗情報・メニューなど)は、これまでどおり 60 秒たったあとの最初の 1 回は古い値を返し、
+ * 裏で作り直した値が次の 1 回から出る
  */
 export async function getPublicLp(slug: string | null, now: Date = new Date()): Promise<PublicLp> {
   const lp = await getPublicLpCached(slug);

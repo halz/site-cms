@@ -58,7 +58,17 @@ export default async function LpListPage() {
       </div>
 
       {pages.length === 0 ? (
-        <p className="rounded-xl border border-dashed border-border px-4 py-10 text-center text-[13px] text-subtle">まだ LP はありません</p>
+        <div className="flex flex-col items-center gap-3 rounded-xl border border-dashed border-border px-4 py-10 text-center">
+          <h2 className="text-[16px] font-semibold">最初のページを作りましょう</h2>
+          <p className="max-w-md text-[13px] leading-relaxed text-soft">お店に近い見本を選ぶと、文章・色・並びが入った状態から始められます。</p>
+          {access.edit ? (
+            <Link href="/admin/lp/new" className="btn-primary h-11! px-5! text-[14px]!">
+              見本から作る
+            </Link>
+          ) : (
+            <p className="text-[12px] text-subtle">ページを作る権限がありません</p>
+          )}
+        </div>
       ) : (
         <ul className="list">
           {pages.map((p) => {

@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment } from "react";
+import { Fragment, type ReactNode, useMemo } from "react";
 import { ChevronDown, ChevronUp, CopyIcon, EyeIcon, EyeOffIcon, PlusIcon, TrashIcon } from "@/lp/host/ui";
 import { EditableText } from "@/lp/editor/editable-text";
 import { LpFixedCta } from "@/lp/ui/lp-fixed-cta";
@@ -10,6 +10,7 @@ import { LpSectionView } from "@/lp/sections/views";
 import { LpFooter, lpFooterHasContent, type LpTextRender } from "@/lp/ui/section-kit";
 import { fixedCtaLinks, headerLinks, headerView, LP_MAX_SECTIONS, LP_SECTIONS, type LpData, type LpDoc, type LpSection, lpSectionAnchor, parallaxBackdrop } from "@/lp/core/doc";
 import { setSectionProp, textLimit } from "@/lp/core/edit";
+import type { SampleLeft } from "@/lp/core/sample";
 import { type EditorOps, FIXED_CTA_ID, HEADER_ID } from "./sidebar";
 import type { Device } from "./thumb";
 
@@ -85,6 +86,14 @@ const limitOf = (doc: LpDoc, sectionId: string, path: string) => {
   return s ? textLimit(s, path) : null;
 };
 
+/**
+ * サンプルのままの文章の目印(編集中だけ。公開ページには出ない): 点線の下線(#b45309。白地で 5:1 以上)と薄い黄の地。文字の色は変えない。
+ * lp-sample-mark は「次の場所へ」が探す目印
+ */
+const SAMPLE_MARK_CLASS = "lp-sample-mark underline decoration-dotted decoration-[#b45309] decoration-[1.5px] underline-offset-4 bg-[rgb(255_214_102/0.22)]";
+/** 文章 1 か所の目印のクラス(公開の確認の一覧から、その場所へ移るために使う) */
+export const sampleClass = (sectionId: string, path: string) => `lps-${sectionId}-${path.replace(/\./g, "_")}`;
+
 /** 実物と同じ部品で LP を描き、セクションの選択・文字の直接入力・追加の入口を重ねる */
 export function Canvas({
   doc,
@@ -93,6 +102,9 @@ export function Canvas({
   selectedId,
   ops,
   onFocusPart,
+  sample,
+  banner,
+  bannerOn = false,
 }: {
   doc: LpDoc;
   data: LpData;
@@ -100,12 +112,24 @@ export function Canvas({
   selectedId: string | null;
   ops: EditorOps;
   onFocusPart: (p: { sectionId: string; path: string }) => void;
+  /** サンプルのまま残っている文章(目印とセクションごとの数に使う) */
+  sample: SampleLeft;
+  /** 画面の上端に貼りつく案内の帯(作成した直後だけ) */
+  banner?: ReactNode;
+  /** 帯が出ているか(出ている間、ヘッダーの貼りつく位置を帯の分だけ下げる) */
+  bannerOn?: boolean;
 }) {
+  const marked = useMemo(() => new Set(sample.items.map((i) => `${i.sectionId}\0${i.path}`)), [sample]);
+  const perSection = useMemo(() => {
+    const m = new Map<string, number>();
+    for (const i of sample.items) m.set(i.sectionId, (m.get(i.sectionId) ?? 0) + 1);
+    return m;
+  }, [sample]);
   const text: LpTextRender = ({ sectionId, path, value, as, className }) => (
     <EditableText
       value={value}
       as={as}
-      className={className}
+      className={marked.has(`${sectionId}\0${path}`) ? `${className ?? ""} ${SAMPLE_MARK_CLASS} ${sampleClass(sectionId, path)}` : className}
       placeholder={placeholderFor(path, typeOf(doc, sectionId))}
       multiline={!isSingleLine(path, typeOf(doc, sectionId))}
       // 保存するときに切られる長さ。定義の上限をそのまま使い、入力の時点で止める
@@ -134,7 +158,9 @@ export function Canvas({
         (document.activeElement as HTMLElement | null)?.blur?.();
       }}
       data-lp-canvas
+      style={bannerOn ? ({ "--lp-sticky-top": "48px" } as React.CSSProperties) : undefined}
     >
+      {banner}
       <div className={`mx-auto mt-3 transition-[width] duration-300 ease-out-3 lg:mt-6 ${device === "sp" ? "w-[390px] max-w-full" : "w-full max-w-[1280px]"}`}>
         <div
           // overflow-clip: 角を丸く切りつつ、パララックスの背景(sticky)がこの枠ではなく、外のスクロールに合わせて止まるように
@@ -178,6 +204,7 @@ export function Canvas({
                   selected={s.id === selectedId}
                   ops={ops}
                   full={full}
+                  samples={perSection.get(s.id) ?? 0}
                   card={parallax ? (s.id === windowId ? "first" : "rest") : undefined}
                 >
                   <LpSectionView section={s} data={data} text={text} editing />
@@ -212,6 +239,7 @@ function SectionFrame({
   selected,
   ops,
   full,
+  samples,
   card,
   children,
 }: {
@@ -221,6 +249,8 @@ function SectionFrame({
   selected: boolean;
   ops: EditorOps;
   full: boolean;
+  /** サンプルのまま残っている文章の数 */
+  samples: number;
   /** パララックスのとき: first = 背景を見せる窓 / rest = カード */
   card?: "first" | "rest";
   children: React.ReactNode;
@@ -252,6 +282,11 @@ function SectionFrame({
         {def.label}
         <span className="opacity-75">・{variant}</span>
         {s.hidden && <span className="ml-1 rounded-full bg-white/25 px-1.5">非表示</span>}
+        {samples > 0 && (
+          <span className="ml-1 rounded-full border border-[var(--tag-amber-border)] bg-[var(--tag-amber-bg)] px-1.5 py-0.5 text-[var(--tag-amber-text)]" data-testid="sample-tag">
+            サンプル {samples}
+          </span>
+        )}
       </span>
       {selected && (
         <div className="absolute top-2 right-2 z-30 flex items-center gap-0.5 rounded-full bg-card p-1 font-sans text-foreground shadow-overlay" onClick={(e) => e.stopPropagation()}>
