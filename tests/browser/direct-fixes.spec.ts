@@ -171,9 +171,20 @@ test.describe("2. フォーカスは body に落ちない", () => {
     await expect(page.locator('[data-lp-photo-tool="image"] button[data-lp-tools]')).toBeVisible();
     await frame.focus();
     await expect(frame).toBeFocused();
+    // 開かなかったときに原因が分かるよう、キーの届き方を記録しておく(CI でだけ起きる揺れの調査用)
+    await page.evaluate(() => {
+      const w = window as unknown as { __keys: unknown[] };
+      w.__keys = [];
+      const d = (e: Event) => `${(e.target as HTMLElement).tagName}:${(e.target as HTMLElement).getAttribute("data-lp-photo") ?? ""}`;
+      addEventListener("keydown", (e) => w.__keys.push(["capture", e.key, d(e)]), true);
+      addEventListener("keydown", (e) => w.__keys.push(["bubble", e.key, e.defaultPrevented]));
+    });
     const opened = page.waitForEvent("filechooser", { timeout: 5000 });
     await page.keyboard.press("Enter");
-    const chooser: FileChooser = await opened;
+    const chooser: FileChooser = await opened.catch(async (e: unknown) => {
+      const info = await page.evaluate(() => ({ keys: (window as unknown as { __keys: unknown[] }).__keys, active: `${document.activeElement?.tagName}:${document.activeElement?.getAttribute("data-lp-photo") ?? ""}`, fileInputs: document.querySelectorAll("[data-lp-file-input]").length }));
+      throw new Error(`${String(e)} / ${JSON.stringify(info)}`);
+    });
     await chooser.setFiles({ name: "n.png", mimeType: "image/png", buffer: colorPng(10, 10, 250) });
     await expect.poll(async () => (await savedProps("direct2", "c")).image, { timeout: 15_000 }).toEqual(NEW);
     await expect(page.locator('[data-section-id="c"] [data-lp-photo="image"]')).toBeFocused();
