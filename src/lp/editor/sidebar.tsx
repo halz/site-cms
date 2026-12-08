@@ -434,7 +434,17 @@ function SectionPanel({
 function ContentFields({ doc, section, data, ops, pageId }: { doc: LpDoc; section: LpSection; data: LpData; ops: EditorOps; pageId: number }) {
   // 文字の入力は、続けて打った分を「元に戻す」1 回にまとめる(key)。切り替え・選択は毎回 1 回
   const set = (path: string, v: unknown, typing = true) => ops.apply((d) => setSectionProp(d, section.id, path, v), typing ? `${section.id}:${path}` : null);
-  return <SectionFields section={section} doc={doc} data={data} ops={ops} pageId={pageId} set={set} />;
+  return (
+    <>
+      <SectionFields section={section} doc={doc} data={data} ops={ops} pageId={pageId} set={set} />
+      {/* 太字・リンクを使える欄がある種類(def.ts の rich): 書き方の補足(サイドバーの欄は記号のまま。デザイン仕様 3.6.4) */}
+      {sectionDef(section.type).rich?.length ? (
+        <p className="mt-4 rounded-lg bg-muted/60 p-3 text-[12px] leading-relaxed text-soft" data-lp-rich-hint>
+          文章の欄では、太字は **文字**、リンクは [文字](https://…) と書けます。画面上で文字を選んでも付けられます（記号も文字数に数えます）。
+        </p>
+      ) : null}
+    </>
+  );
 }
 
 // ---- セクションを追加 ----

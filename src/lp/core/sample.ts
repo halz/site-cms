@@ -8,7 +8,9 @@
 //      例外: 前後の空白を除いて、ちょうど「◯」1 文字だけの文字は数えない(「あり」の印として使うため)
 // 数えないもの: 見本に無い欄・項目で足した文章(見本の文章を写したものは、①で数える)、非表示のセクション(公開されないため)
 
+import { SECTION_DEFS } from "@/lp/sections/defs";
 import { obj, str } from "./kit";
+import { isRichPath, richPlain } from "./rich";
 import type { LpDoc } from "./doc";
 
 /** 見本から作ったページが持つもの。template = 見本の ID / hashes = "<セクション ID>.<場所>" → 文章の指紋 */
@@ -88,8 +90,10 @@ export function sampleLeft(doc: Pick<LpDoc, "sections" | "sample">): SampleLeft 
   const items: SampleItem[] = [];
   for (const s of doc.sections) {
     if (s.hidden) continue;
+    const rich = SECTION_DEFS[s.type]?.rich;
     for (const { path, value } of stringLeaves(s.props)) {
-      const text = value.trim();
+      // 太字・リンクを使える欄は、記号を外した見える文字で見る(「**◯**」も「◯」だけ。指紋は保存値そのもので照合するので、記号を足して書き換えたものは「サンプルのまま」でなくなる)
+      const text = (rich && isRichPath(rich, path) ? richPlain(value) : value).trim();
       if (!text || text === SAMPLE_MARK) continue; // 空・「◯」だけ(「あり」の印)は数えない
       if (text.includes(SAMPLE_MARK) || known.get(`${s.id}.${shapeOf(path)}`)?.has(sampleHash(value))) items.push({ sectionId: s.id, path, excerpt: excerptOf(value) });
     }

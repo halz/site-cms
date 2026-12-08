@@ -2,6 +2,7 @@
 // AI が変えられるのは「文章」「デザイン案の選択」「表示の設定」だけ。写真・ボタンのリンク先 URL・載せるメニューの選択は変えない。
 // 種類ごとの「直してもらえる場所」「今の内容」は、それぞれの定義(src/lp/sections/**/def.ts の ai)に書く。
 // AI の答えの形(zod)は src/lp/sections/ai-schemas.ts(ここでは zod を読まない。編集画面のブラウザ側からも使うため)
+import { keepKnownLinks, mapRichStrings } from "./rich";
 import { LP_SECTION_TYPES, LP_SECTIONS, type LpData, type LpSection, type LpSectionType, normalizeLpDoc, sectionDef } from "./doc";
 
 /** パーツ(1 か所の文章)の名前。編集画面の「どこを直すか」に出す。一覧の項目は textParts で番号ごとに足す */
@@ -89,7 +90,12 @@ export function applyProposal(section: LpSection, fields: Record<string, unknown
   }
   const next = { ...section, variant: part === null ? (merged.variant as string) : section.variant, props };
   const [normalized] = normalizeLpDoc({ sections: [next] }).sections;
-  return { ...normalized, id: section.id } as LpSection;
+  // 太字・リンクを使える欄: 保存と同じ検査(使えない行き先は落ちる)のうえで、元の文章に無い行き先は外す(AI に行き先を作らせない。太字はそのまま)
+  const props2 = mapRichStrings(normalized.props, sectionDef(section.type).rich, (v, path) => {
+    const orig = getAt(section.props, path);
+    return keepKnownLinks(typeof orig === "string" ? orig : "", v);
+  });
+  return { ...normalized, props: props2, id: section.id } as LpSection;
 }
 
 /**
@@ -101,7 +107,7 @@ export const lpAiSystem = (persona: string) => `あなたは${persona}の LP(ホ
 守ること:
 - 日本語で、読みやすく自然に。誇大な表現・根拠のない No.1 表現・医療的な効果の断定は使わない。
 - 料金・割引率・期間・店名・住所などの事実は、指示か「店の情報」にあるものだけを使う。新しい数字を作らない。
-- HTML や記号での装飾は使わない。改行は \\n。
+- HTML は使わない。改行は \\n。今の内容にある **太字** と [文字](URL) の記号は、そのまま残す(消さない・増やさない)。リンクの URL を新しく作らない。
 - 見出しは短く(目安 25 文字以内)、ボタンの文字は 12 文字以内。
 - 指定された「直す場所」があれば、そこだけを変え、ほかの項目は今の値をそのまま返す。
 - 一覧(items・images)は、今と同じ数・同じ順番で返す。項目を足したり消したりしない。

@@ -30,6 +30,7 @@ export const staff = defineSection<"staff", StaffProps, "staff">({
     };
   },
   needs: ["staff"],
+  rich: ["lead"],
   headerLinkLabel: "スタッフ",
   headerLinkDefault: true,
   ai: {

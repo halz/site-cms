@@ -22,6 +22,7 @@ export const menu = defineSection<"menu", MenuProps, "menus">({
     note: str(o.note, 400, d.note),
   }),
   needs: ["menus"],
+  rich: ["lead", "note"],
   headerLinkLabel: "メニュー",
   headerLinkDefault: true,
   ai: {

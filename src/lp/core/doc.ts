@@ -5,6 +5,7 @@
 import { LP_SECTION_ORDER, LP_STARTER_SECTIONS, SECTION_DEFS } from "@/lp/sections/defs";
 import { bool, image, type LpButton, type LpVariant, normalizeButton, obj, safeUrl, str } from "./kit";
 import { DEFAULT_LP_FIXED_CTA, type LpContactMethod, type LpFixedCta, normalizeContacts, normalizeFixedCta } from "./contacts";
+import { mapRichStrings, normalizeRich } from "./rich";
 import { type LpSample, normalizeSample } from "./sample";
 import type { ListDef, SectionDef } from "./section-def";
 import type { LpData, LpLinkData, LpSourceName, LpSources } from "./sources";
@@ -379,7 +380,8 @@ function normalizeSection(v: unknown, used: Set<string>): LpSection | null {
     type,
     variant: variants.some((x) => x.id === o.variant) ? (o.variant as string) : variants[0].id,
     hidden: bool(o.hidden, false),
-    props: normalizeProps(type, o.props),
+    // 太字・リンクを使える文章は、保存のとき(読むときも)壊れた記号をそろえる。記号が無い文章は変わらない(core/rich.ts)
+    props: mapRichStrings(normalizeProps(type, o.props), SECTION_DEFS[type].rich, normalizeRich),
   } as LpSection;
 }
 

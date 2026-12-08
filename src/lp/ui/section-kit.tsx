@@ -6,15 +6,18 @@
 // data-lpm-stagger(ul・ol 以外の一覧)・data-lpm-row(横に流す一覧)・data-lp-btn(ボタン)。セクションの中身と ul・ol の一覧には目印なしで動きが付く
 import type { ReactNode } from "react";
 import { type LpButton, type LpLinkData, type LpSectionData, type LpSectionOf, type LpSectionType, type LpSources, resolveButton } from "@/lp/core/doc";
+import { richContent } from "./rich";
 
 /**
  * 文章 1 か所の描き方。公開ページではただの文字、編集画面ではその場で打ち替えられる欄に差し替える。
  * path = セクションの props の中の場所(例: "title", "button.label")
+ * rich = 太字とリンクを使える欄(def.ts の rich。LpSectionView が決めて渡す。表示側の view.tsx は気にしなくてよい)
  */
-export type LpTextRender = (t: { sectionId: string; path: string; value: string; as: "h1" | "h2" | "p" | "span"; className?: string }) => ReactNode;
+export type LpTextRender = (t: { sectionId: string; path: string; value: string; as: "h1" | "h2" | "p" | "span"; className?: string; rich?: boolean }) => ReactNode;
 
-/** 公開ページ用: 空の文章は出さない。改行はそのまま改行にする */
-export const plainText: LpTextRender = ({ value, as: As, className = "" }) => (value.trim() ? <As className={`whitespace-pre-line ${className}`}>{value}</As> : null);
+/** 公開ページ用: 空の文章は出さない。改行はそのまま改行にする。rich の欄は、太字・リンクの記号を描く(記号が無い文章は、値そのままで HTML が変わらない) */
+export const plainText: LpTextRender = ({ value, as: As, className = "", rich }) =>
+  value.trim() ? <As className={`whitespace-pre-line ${className}`}>{rich ? richContent(value) : value}</As> : null;
 
 /** editing = 編集画面で描く(空のボタン・表示されないボタン・未設定の写真も、場所が分かるように出す) */
 export type SectionProps<T extends LpSectionType> = { section: LpSectionOf<T>; data: LpSectionData<T>; text: LpTextRender; editing?: boolean };

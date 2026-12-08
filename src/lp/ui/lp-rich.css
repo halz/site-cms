@@ -1,0 +1,26 @@
+/*
+ * 文章の中の太字とリンク(core/rich.ts。公開ページ・編集画面とも、同じノードを rich.tsx / editor の rich-dom.ts が描く)。
+ * 太字 = スタイルごとの太さ(--lp-fw-strong。無いときは 600)。リンク = 配色の強調色 + 下線 1px(オフセット 3px、ホバーで 2px)、:focus-visible は 2px の枠。
+ * 色帯・写真の上(強調色・反転色の面)では、色は周りの文字色のまま下線だけで示す
+ */
+.lp-rich-strong {
+  font-weight: var(--lp-fw-strong, 600);
+}
+.lp-rich-link {
+  color: var(--lp-accent);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+}
+.lp-rich-link:hover {
+  text-decoration-thickness: 2px;
+}
+.lp-rich-link:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+  border-radius: 2px;
+}
+[class*="bg-(--lp-accent)"] .lp-rich-link,
+[class*="bg-(--lp-accent-fg)"] .lp-rich-link {
+  color: inherit;
+}

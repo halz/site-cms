@@ -20,6 +20,7 @@ export const concept = defineSection<"concept", ConceptProps>({
   }),
   normalize: (o, d) => ({ heading: str(o.heading, 80, d.heading), body: str(o.body, 2000, d.body), image: image(o.image) }),
   needs: [],
+  rich: ["body"],
   headerLinkLabel: "コンセプト",
   usesImage: (variant) => variant === "photo",
   ai: {

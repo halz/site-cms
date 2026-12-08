@@ -3,6 +3,7 @@
 import { Fragment, type PointerEvent, type ReactNode, useMemo, useState } from "react";
 import { ChevronDown, ChevronUp, CopyIcon, EyeIcon, EyeOffIcon, PlusIcon, TrashIcon } from "@/lp/host/ui";
 import { EditableText } from "@/lp/editor/editable-text";
+import { type LinkPage, RichToolbar } from "./rich-toolbar";
 import { LpFixedCta } from "@/lp/ui/lp-fixed-cta";
 import { LpHeader } from "@/lp/ui/lp-header";
 import { LpRoot } from "@/lp/ui/lp-view";
@@ -113,6 +114,7 @@ export function Canvas({
   bannerOn = false,
   pageId,
   reordering = false,
+  linkPages = [],
 }: {
   doc: LpDoc;
   data: LpData;
@@ -132,6 +134,8 @@ export function Canvas({
   pageId: number;
   /** セクションの並べ替えモード(ページ本体を、1 行ずつの一覧に畳む) */
   reordering?: boolean;
+  /** リンク先に選べるページ(太字・リンクの道具。公開中・下書きの両方) */
+  linkPages?: readonly LinkPage[];
 }) {
   // 画面の上での直接編集(写真・項目・セクションのドラッグ)。イベントはここ(枠とキャンバス)で 1 か所に受け、重ね描きの層は枠の中に 1 枚
   const [wrapper, setWrapper] = useState<HTMLDivElement | null>(null);
@@ -153,7 +157,7 @@ export function Canvas({
     for (const i of sample.items) m.set(i.sectionId, (m.get(i.sectionId) ?? 0) + 1);
     return m;
   }, [sample]);
-  const text: LpTextRender = ({ sectionId, path, value, as, className }) => (
+  const text: LpTextRender = ({ sectionId, path, value, as, className, rich }) => (
     <EditableText
       value={value}
       as={as}
@@ -162,7 +166,10 @@ export function Canvas({
       multiline={!isSingleLine(path, typeOf(doc, sectionId))}
       // 保存するときに切られる長さ。定義の上限をそのまま使い、入力の時点で止める
       maxLength={limitOf(doc, sectionId, path)}
-      onChange={(v) => ops.apply((d) => setSectionProp(d, sectionId, path, v), `${sectionId}:${path}`)}
+      // 太字・リンクを使える欄(def.ts の rich)。記号を付ける・外す変更は、文字を打つ変更とは別の 1 手
+      rich={rich === true}
+      onNotice={ops.notify}
+      onChange={(v, kind) => ops.apply((d) => setSectionProp(d, sectionId, path, v), kind === "fmt" ? `${sectionId}:${path}:fmt` : `${sectionId}:${path}`)}
       onFocus={() => onFocusPart({ sectionId, path })}
     />
   );
@@ -301,6 +308,7 @@ export function Canvas({
             />
           </LpRoot>
           {de.overlay}
+          <RichToolbar wrapper={wrapper} pages={linkPages} notice={ops.notify} />
         </div>
         )}
         <p className="mt-3 text-center text-[12px] text-subtle">文字はクリックすると、その場で書き換えられます。変更は自動で下書きに保存されます。</p>

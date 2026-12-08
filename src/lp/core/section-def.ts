@@ -35,6 +35,11 @@ export type SectionDef<T extends string, P, N extends LpSourceName = never> = {
   needs: readonly N[];
   /** 画面の上で足す・消す・並べ替えができる一覧(入れ子は外側が先) */
   lists?: readonly ListDef[];
+  /**
+   * 太字とリンク(**太字** と [文字](行き先))を使える文章の場所。複数行の文章の欄だけ(見出し・ボタンの文字・価格・名前など 1 行の欄は対象外)。
+   * 書き方は textLimit などと同じ(一覧の番号は *。例: "items.*.body")。読み方・描き方は core/rich.ts(公開ページと編集画面で同じ parseRich を通す)
+   */
+  rich?: readonly string[];
   /** ヘッダーのページ内リンクの短い名前(既定)。headerLinkDefault = 新しいページのヘッダーに、はじめからリンクを置く */
   headerLinkLabel: string;
   headerLinkDefault?: true;

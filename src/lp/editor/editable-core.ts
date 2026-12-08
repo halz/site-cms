@@ -1,5 +1,8 @@
 // 文字の直接入力(EditableText)の「上限で止める」処理の本体。DOM を直接触らない(アダプター経由)ので、イベントの順序をテストで再現できる。
 // 守ること: 上限に達していても、入力した位置の前後に元からあった文字は消さない。入る分だけ入れ、カーソルは入力した位置に残す。
+// 直すときは、ブラウザの編集(execCommand)で置き換える(欄の中身を丸ごと書き換えると、ブラウザの「元に戻す」の履歴が消えるため)。
+// 上限を超えた状態は、一瞬だけ「元に戻す」の履歴に残る(変換の確定そのもの)。元に戻す・やり直すでその状態に着いたら、もう 1 回進めて飛び越える。
+// 入力の前後の形が合わない想定外の入力で上限を超えたときは、末尾を切らずに、入力の直前の値へ戻す
 import { clampText } from "@/lp/core/edit";
 
 /** 入力の直前の状態(文字と、選択範囲の位置。start = end ならカーソルだけ) */
@@ -11,10 +14,12 @@ export type Adapter = {
   read(): string;
   /** いまの選択範囲。欄の中に無ければ null */
   selection(): { start: number; end: number } | null;
-  /** 打った文字をまるごと書き換えて、カーソルを caret の位置に置く(補助の改行は、書く側が足す) */
-  write(text: string, caret: number): void;
+  /** 打った文字の [from, to) を insert に置き換えて、カーソルを caret の位置に置く(ブラウザの入力と同じ扱い。元に戻すに残る。補助の改行は、書く側が足す) */
+  replace(from: number, to: number, insert: string, caret: number): void;
   /** いまの選択範囲を text に置き換える(ブラウザの入力と同じ扱い。元に戻すに残る) */
   insert(text: string): void;
+  /** ブラウザの「元に戻す」「やり直す」を 1 回進める */
+  history(dir: "undo" | "redo"): void;
 };
 
 // 欄の中身(DOM)と「打った文字」の対応。
@@ -30,11 +35,15 @@ export function roomOf(snap: Snap, max: number | null): number {
   return max === null ? Infinity : Math.max(0, max - (snap.text.length - (snap.end - snap.start)));
 }
 
+/** 上限を超えた入力の直し方: [from, to) を insert に置き換えると、text になる(カーソルは caret) */
+export type Fix = { text: string; caret: number; from: number; to: number; insert: string };
+
 /**
  * 入力のあとに上限を超えていたら、入力の直前の状態(snap)から「入力された文字」を取り出し、入る分だけ入れ直した結果を返す。
- * 超えていなければ null。直前の状態と合わないとき(想定外の操作)は、末尾を切るだけにする
+ * 超えていなければ null。直前の状態と合わないとき(想定外の操作)は、末尾を切らずに、入力の直前の値へ戻す(fallback = 直前の状態が無いときの、最後に確かだった値)。
+ * 戻す先がまったく無いとき(開いて最初の入力など)だけ、末尾を切る
  */
-export function recover(snap: Snap | null, current: string, max: number | null): { text: string; caret: number } | null {
+export function recover(snap: Snap | null, current: string, max: number | null, fallback: Snap | null = null): Fix | null {
   if (max === null || current.length <= max) return null;
   if (snap) {
     const prefix = snap.text.slice(0, snap.start);
@@ -42,19 +51,26 @@ export function recover(snap: Snap | null, current: string, max: number | null):
     if (current.length >= prefix.length + suffix.length && current.startsWith(prefix) && current.endsWith(suffix)) {
       const inserted = current.slice(prefix.length, current.length - suffix.length);
       const kept = clampText(inserted, roomOf(snap, max));
-      return { text: prefix + kept + suffix, caret: prefix.length + kept.length };
+      return { text: prefix + kept + suffix, caret: prefix.length + kept.length, from: prefix.length, to: current.length - suffix.length, insert: kept };
     }
   }
+  const base = snap ?? fallback;
+  if (base) return { text: base.text, caret: Math.min(base.start, base.text.length), from: 0, to: current.length, insert: base.text };
   const cut = clampText(current, max);
-  return { text: cut, caret: cut.length };
+  return { text: cut, caret: cut.length, from: cut.length, to: current.length, insert: "" };
 }
 
 export type BeforeInput = { inputType: string; data: string | null; isComposing: boolean; preventDefault(): void };
+export type InputEv = { isComposing: boolean; inputType?: string };
 
 /** 欄ひとつ分の入力の状態(直前の状態・変換中か)と、各イベントの処理 */
 export function createEditable(adapter: Adapter, getMax: () => number | null) {
   let snap: Snap | null = null;
   let composing = false;
+  /** 最後に、上限の中に収まっていた値(直前の状態が無いときの戻し先) */
+  let committed: Snap | null = null;
+  /** 元に戻す・やり直すを、こちらから進めている間(そこで出る input は、数えない) */
+  let stepping = false;
   /** 選択範囲(打った文字の範囲に収める。補助の改行の後ろにカーソルがあっても、末尾として扱う) */
   const selection = () => {
     const s = adapter.selection();
@@ -68,10 +84,16 @@ export function createEditable(adapter: Adapter, getMax: () => number | null) {
   };
   /** 入力のあとの後始末: 上限を超えていたら入れ直す。入れ直したか、そのままかを問わず、いまの文字を返す */
   const settle = (): string => {
-    const r = recover(snap, adapter.read(), getMax());
-    if (r) adapter.write(r.text, r.caret);
+    const max = getMax();
+    const r = recover(snap, adapter.read(), max, committed);
+    if (r) adapter.replace(r.from, r.to, r.insert, r.caret);
     capture();
-    return adapter.read();
+    const text = adapter.read();
+    if (max === null || text.length <= max) {
+      const s = selection();
+      committed = { text, start: s?.start ?? text.length, end: s?.end ?? text.length };
+    }
+    return text;
   };
   /** 入る分だけ入れる(入らなければ何もしない) */
   const insertWithin = (text: string) => {
@@ -103,9 +125,29 @@ export function createEditable(adapter: Adapter, getMax: () => number | null) {
       ev.preventDefault();
       insertWithin(typed);
     },
-    /** 入力のあと(変換中は何もしない)。いまの文字を返す。変換中は null */
-    input(ev: { isComposing: boolean }): string | null {
-      if (composing || ev.isComposing) return null;
+    /** 入力のあと(変換中は何もしない)。いまの文字を返す。変換中・元に戻す途中の入力は null */
+    input(ev: InputEv): string | null {
+      if (composing || ev.isComposing || stepping) return null;
+      // 元に戻す・やり直すで、上限を超えた(一瞬だけ履歴に残った)状態に着いたら、もう 1 回進めて飛び越える。
+      // 飛び越えたあとが元に戻す前と同じ文字なら(入る分が無かった変換の確定)、押しても何も起きないので、もう 1 回進める
+      if (ev.inputType === "historyUndo" || ev.inputType === "historyRedo") {
+        const max = getMax();
+        const dir = ev.inputType === "historyUndo" ? "undo" : "redo";
+        const before = committed?.text;
+        let skipped = false;
+        stepping = true;
+        try {
+          for (let i = 0; i < 4; i++) {
+            const t = adapter.read();
+            if (max !== null && t.length > max) skipped = true;
+            else if (!(skipped && t === before)) break;
+            else skipped = false;
+            adapter.history(dir);
+          }
+        } finally {
+          stepping = false;
+        }
+      }
       return settle();
     },
     /** 貼り付け(文字だけ)。入る分だけ入れる */

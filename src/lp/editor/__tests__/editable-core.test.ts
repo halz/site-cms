@@ -23,8 +23,16 @@ function field(text: string, start: number, end = start, max: number | null = 12
     {
       read: () => fromDom(st.text),
       selection: () => ({ start: st.start, end: st.end }),
-      write: (t, c) => Object.assign(st, { text: toDom(t), start: c, end: c }),
+      // ブラウザの編集(execCommand)で置き換えるので、元に戻すの履歴に 1 手として残る
+      replace: (from, to, ins, caret) => {
+        const cur = fromDom(st.text);
+        undoStack.push({ ...st });
+        redoStack.length = 0;
+        Object.assign(st, { text: toDom(cur.slice(0, from) + ins + cur.slice(to)), start: caret, end: caret });
+      },
       insert: (t) => typeText("insertText", t),
+      // execCommand("undo" / "redo")。ブラウザと同じく、すぐに input(historyUndo / historyRedo)が出る
+      history: (dir) => (dir === "undo" ? undo() : redo()),
     },
     () => max,
   );
@@ -62,6 +70,22 @@ function field(text: string, start: number, end = start, max: number | null = 12
     const v = core.input({ isComposing: false });
     if (v !== null) changes.push(v);
   }
+  function undo() {
+    const prev = undoStack.pop();
+    if (!prev) return;
+    redoStack.push({ ...st });
+    Object.assign(st, prev);
+    const v = core.input({ isComposing: false, inputType: "historyUndo" });
+    if (v !== null) changes.push(v);
+  }
+  function redo() {
+    const next = redoStack.pop();
+    if (!next) return;
+    undoStack.push({ ...st });
+    Object.assign(st, next);
+    const v = core.input({ isComposing: false, inputType: "historyRedo" });
+    if (v !== null) changes.push(v);
+  }
   return {
     st,
     changes,
@@ -89,20 +113,15 @@ function field(text: string, start: number, end = start, max: number | null = 12
       const v = core.compositionEnd();
       changes.push(v);
     },
-    undo() {
-      const prev = undoStack.pop();
-      if (!prev) return;
-      redoStack.push({ ...st });
-      Object.assign(st, prev);
-      const v = core.input({ isComposing: false });
-      if (v !== null) changes.push(v);
-    },
-    redo() {
-      const next = redoStack.pop();
-      if (!next) return;
+    undo,
+    redo,
+    /** 想定外の入力: 入力のあとの欄の中身が、入力の前の形と合わない(自動修正・音声入力などで、別の場所も変わる) */
+    unexpected(t: string) {
+      core.beforeInput({ inputType: "insertReplacementText", data: null, isComposing: false, preventDefault: () => {} });
       undoStack.push({ ...st });
-      Object.assign(st, next);
-      const v = core.input({ isComposing: false });
+      redoStack.length = 0;
+      Object.assign(st, { text: toDom(t), start: t.length, end: t.length });
+      const v = core.input({ isComposing: false, inputType: "insertReplacementText" });
       if (v !== null) changes.push(v);
     },
   };
@@ -254,6 +273,68 @@ describe("想定外の入力(ドロップなど、事前に止められないも
   });
 });
 
+describe("上限を超えた変換を一部だけ入れた直後の「元に戻す」(持ち越し課題)", () => {
+  const text = "1234567890あ"; // 11 字 / 上限 12
+  it("一部だけ入った直後に元に戻すと、変換する前の文字に戻る(上限を超えた確定の状態に止まらない)", () => {
+    const f = field(text, 4);
+    f.compose("日本語");
+    expect(f.value()).toBe("1234日567890あ");
+    f.undo();
+    expect(f.value()).toBe(text);
+    expect(f.changes.at(-1)).toBe(text);
+    expect(f.undoDepth()).toBe(0); // これ以上戻る履歴は無い(変換前まで 1 回で戻った)
+  });
+  it("やり直すと、一部だけ入った状態に戻る。もう一度元に戻すと変換前", () => {
+    const f = field(text, 4);
+    f.compose("日本語");
+    f.undo();
+    f.redo();
+    expect(f.value()).toBe("1234日567890あ");
+    expect(f.changes.at(-1)).toBe("1234日567890あ");
+    f.undo();
+    expect(f.value()).toBe(text);
+  });
+  it("入る分が無くて変換前に戻ったあとも、元に戻すで 1 つ前の入力へ戻れる", () => {
+    const f = field("12345678901", 11); // 11 字
+    f.key("a"); // 12 字
+    f.compose("日本語"); // 入らない → 変換前の状態に戻る
+    expect(f.value()).toBe("12345678901a");
+    f.undo(); // 変換は入らなかったので、押しても何も起きない状態にならず、1 つ前(a を打つ前)へ戻る
+    expect(f.value()).toBe("12345678901");
+  });
+  it("貼り付け・キー入力で一部だけ入ったあとも、1 回の元に戻すで戻る", () => {
+    const f = field(text, 4);
+    f.paste("あいう");
+    expect(f.value()).toBe("1234あ567890あ");
+    f.undo();
+    expect(f.value()).toBe(text);
+  });
+});
+
+describe("想定外の入力で上限を超えたとき(末尾を切らない)", () => {
+  it("入力の前後の形が合わないときは、入力の直前の値へ戻す。末尾の文字は消えない", () => {
+    const f = field("1234567890あ", 4); // 11 字
+    f.unexpected("ZZ" + "1234567890あ".slice(2) + "追加の文字"); // 先頭も末尾も変わった(入力の前後の形が合わない)
+    expect(f.value()).toBe("1234567890あ");
+    expect(f.st).toMatchObject({ start: 4, end: 4 });
+    expect(f.changes.at(-1)).toBe("1234567890あ");
+  });
+  it("戻したあとも、元に戻すで 1 つ前へ戻れる(上限を超えた状態に止まらない)", () => {
+    const f = field("1234567890あ", 4);
+    f.key("X"); // 12 字
+    f.unexpected("ZZ" + "1234X567890あ".slice(2) + "追加");
+    expect(f.value()).toBe("1234X567890あ");
+    f.undo(); // 超えた状態も、何も起きない 1 回も飛び越えて、X を打つ前へ
+    expect(f.value()).toBe("1234567890あ");
+  });
+  it("選択範囲があるときは、選択を戻す", () => {
+    const f = field("1234567890あ", 2, 5);
+    f.unexpected("あ".repeat(30));
+    expect(f.value()).toBe("1234567890あ");
+    expect(f.st.start).toBe(2);
+  });
+});
+
 describe("末尾の Enter(ブラウザが補助の改行を足す)", () => {
   it("上限 12・10 字の欄: 末尾で Enter → 1 字打てる(レビューの再現)", () => {
     const f = field("abcdefghij", 10);
@@ -387,9 +468,15 @@ describe("recover(入力の直前の状態と比べて直す)", () => {
     expect(recover({ text: "abc", start: 1, end: 1 }, "aXbc", 12)).toBeNull();
     expect(recover(null, "abc", null)).toBeNull();
   });
-  it("直前の状態と合わないとき(想定外)は、末尾を切るだけ", () => {
-    expect(recover({ text: "zzzz", start: 0, end: 0 }, "abcdefg", 5)).toEqual({ text: "abcde", caret: 5 });
-    expect(recover(null, "abcdefg", 5)).toEqual({ text: "abcde", caret: 5 });
+  it("直前の状態と合わないとき(想定外)は、末尾を切らずに、直前の値へ戻す", () => {
+    expect(recover({ text: "zzzz", start: 1, end: 2 }, "abcdefg", 5)).toEqual({ text: "zzzz", caret: 1, from: 0, to: 7, insert: "zzzz" });
+  });
+  it("直前の状態が無いときは、最後に確かだった値へ戻す。戻す先が無いときだけ末尾を切る", () => {
+    expect(recover(null, "abcdefg", 5, { text: "xyz", start: 3, end: 3 })).toEqual({ text: "xyz", caret: 3, from: 0, to: 7, insert: "xyz" });
+    expect(recover(null, "abcdefg", 5)).toEqual({ text: "abcde", caret: 5, from: 5, to: 7, insert: "" });
+  });
+  it("入る分だけ入れ直すときは、置き換える範囲と入れる文字を返す(ブラウザの編集で置き換えるため)", () => {
+    expect(recover({ text: "1234567890あ", start: 4, end: 4 }, "1234ABCDE567890あ", 12)).toEqual({ text: "1234A567890あ", caret: 5, from: 4, to: 9, insert: "A" });
   });
   it("絵文字(2 つで 1 文字)の途中では切らない", () => {
     const r = recover({ text: "abcdefghij", start: 10, end: 10 }, "abcdefghij😀😀", 11)!;

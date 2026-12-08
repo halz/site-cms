@@ -30,6 +30,7 @@ export const reviews = defineSection<"reviews", ReviewsProps, "googleReviews">({
     linkLabel: str(o.linkLabel, 40, d.linkLabel),
   }),
   needs: ["googleReviews"],
+  rich: ["lead"],
   headerLinkLabel: "口コミ",
   addGroup: "integration",
   status: ({ googleReviews: g }) => ({

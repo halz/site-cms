@@ -52,6 +52,7 @@ export const contact = defineSection<"contact", ContactProps>({
   lists: [
     { path: "methods", label: "連絡手段", max: LP_LIST_MAX.contactMethods, create: () => newContactMethod() },
   ],
+  rich: ["lead"],
   headerLinkLabel: "ご予約",
   usesImage: (variant) => variant === "split",
   ai: {
