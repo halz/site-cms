@@ -52,7 +52,7 @@ export const SECTION_AI_FIELDS: { [T in LpSectionType]: z.ZodRawShape } = {
 
 /** AI の答えの形: 3 つの案。それぞれに短い説明(summary)を付ける。fields = デザイン案(その種類で選べるもの)と、その種類の項目 */
 export function proposalSchema(type: LpSectionType) {
-  const variant = z.enum(SECTION_DEFS[type].variants.map((v) => v.id) as [string, ...string[]]).describe("デザイン案の ID");
+  const variant = z.enum(SECTION_DEFS[type].variants.filter((v) => !v.aiHidden).map((v) => v.id) as [string, ...string[]]).describe("デザイン案の ID");
   return z.object({
     proposals: z.array(z.object({ summary: z.string().describe("この案の特徴を 20 文字程度で(例: 短く言い切る)"), fields: z.object({ variant, ...SECTION_AI_FIELDS[type] }) })).describe("3 つの案"),
   });

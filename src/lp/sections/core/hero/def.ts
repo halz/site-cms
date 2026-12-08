@@ -12,6 +12,8 @@ export const hero = defineSection<"hero", HeroProps>({
     { id: "center", label: "中央寄せ" },
     { id: "split", label: "左右分割" },
     { id: "photo", label: "写真を大きく" },
+    // 2 ページ目以降の先頭: 見出しだけの小さなメインビジュアル(写真・ボタンなし)
+    { id: "compact", label: "小さく（見出しだけ）", aiHidden: true },
   ],
   defaults: () => ({
     eyebrow: "WELCOME",
@@ -27,7 +29,7 @@ export const hero = defineSection<"hero", HeroProps>({
   backdropImage: (p) => p.image,
   metaDescription: (p) => p.lead,
   // 中央寄せは背景に、左右分割は右側に、写真を大きくは全面に敷く
-  usesImage: () => true,
+  usesImage: (variant) => variant !== "compact",
   ai: {
     text: [
       { path: "eyebrow", label: "小見出し" },

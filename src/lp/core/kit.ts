@@ -14,7 +14,8 @@ export type LpButtonKind = (typeof LP_BUTTON_KINDS)[number];
 /** 新しく置いたセクションのボタン(予約・問い合わせ先へ) */
 export const BOOKING_BUTTON: LpButton = { label: "ご予約はこちら", kind: "booking", url: "" };
 
-export type LpVariant = { id: string; label: string };
+/** aiHidden = AI のデザイン案の候補に出さない(ページの種類から作ったページの先頭にだけ置く形など) */
+export type LpVariant = { id: string; label: string; aiHidden?: true };
 
 /** 一覧のあるセクションの、項目の数の上限 */
 export const LP_LIST_MAX = {

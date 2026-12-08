@@ -342,6 +342,7 @@ export function starterDoc(ids: () => string = newSectionId, allowed: readonly L
  */
 export function parallaxBackdrop(sections: LpSection[]): string | null {
   const first = sections.find((s) => !s.hidden);
+  if (first?.type === "hero" && first.variant === "compact") return null; // 小さなメインビジュアルは、写真を出さない
   return (first && sectionDef(first.type).backdropImage?.(first.props)) || null;
 }
 
@@ -551,6 +552,7 @@ export function resolveButton(b: LpButton, data: LpLinkData): LpResolvedLink | n
 export function sectionsWithHiddenButton(doc: LpDoc, data: LpLinkData): LpSection[] {
   return doc.sections.filter((s) => {
     if (s.hidden || !sectionDef(s.type).hasButton) return false;
+    if (s.type === "hero" && s.variant === "compact") return false; // 小さなメインビジュアルは、ボタンを出さない
     const { button } = s.props as { button: LpButton };
     return button.label.trim() !== "" && resolveButton(button, data) === null;
   });

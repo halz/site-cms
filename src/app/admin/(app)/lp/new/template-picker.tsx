@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useMemo, useRef, useState } from "react";
 import { PageHeader } from "@/lp/host/ui";
 import type { LpData } from "@/lp/core/doc";
@@ -25,6 +26,7 @@ export function TemplatePicker({
   priorityIndustry,
   notice,
   ctx,
+  pageKindsHref = null,
   industries: industryDefs = LP_TEMPLATE_INDUSTRIES,
 }: {
   templates: readonly LpTemplate[];
@@ -36,6 +38,8 @@ export function TemplatePicker({
   /** URL の見本が無くなっていた */
   notice: boolean;
   ctx: CreateContext;
+  /** ページがすでにあるとき: ページの種類を選ぶ画面へのリンク(右上に出す) */
+  pageKindsHref?: string | null;
   /** 業種の一覧(既定は製品の業種。見本の件数を変えて確かめるテストが差し替える) */
   industries?: readonly IndustryDef[];
 }) {
@@ -55,6 +59,8 @@ export function TemplatePicker({
 
   const sync = (nextFilter: Filter, nextTemplate: string | null) => {
     const q = new URLSearchParams();
+    // ページがすでにあるときは、見本の選択にいることを URL に残す(再読み込みで、ページの種類の画面へ戻らないように)
+    if (pageKindsHref) q.set("mode", "template");
     if (nextFilter !== "all") q.set("industry", nextFilter);
     if (nextTemplate) q.set("template", nextTemplate);
     window.history.replaceState(null, "", q.size ? `?${q}` : window.location.pathname);
@@ -89,7 +95,17 @@ export function TemplatePicker({
 
   return (
     <div className="mx-auto max-w-[1120px] @container">
-      <PageHeader title="ページを作成" back="/admin/lp" />
+      <PageHeader
+        title="ページを作成"
+        back="/admin/lp"
+        action={
+          pageKindsHref && (
+            <Link href={pageKindsHref} className={`inline-flex min-h-11 items-center text-[13px] text-soft underline hover:text-foreground ${FOCUS_RING}`}>
+              ページの種類から作る
+            </Link>
+          )
+        }
+      />
       <p className="mb-4 text-[14px] text-soft">お店に近いものを選んでください。文章・色・並びが入った状態から始められます。あとから全部書き換えられます。</p>
 
       {notice && (

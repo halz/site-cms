@@ -21,6 +21,7 @@ import {
 } from "@/lp/core/doc";
 import { setHeader, setHeaderLinkLabel, toggleHeaderLink } from "@/lp/core/edit";
 import { ButtonField, ImageField, Toggle } from "./fields";
+import type { LpSiteView } from "@/lp/core/site";
 import type { EditorOps } from "./sidebar";
 
 const card = (active: boolean) => `rounded-lg border px-3 py-2.5 text-left transition-colors ${active ? "border-primary bg-accent-soft ring-1 ring-primary" : "border-border hover:bg-hover"}`;
@@ -32,7 +33,8 @@ const MOTION_NOTE = {
   lively: "上から少しはずむように降りてきます。中身は店名 → リンク → ボタンの順に少しずつ遅れて出ます。隠れるときは短く上へ抜けます。",
 } as const;
 
-export function HeaderPanel({ doc, data, ops, pageId }: { doc: LpDoc; data: LpData; ops: EditorOps; pageId: number }) {
+export function HeaderPanel({ doc, data, ops, pageId, site }: { doc: LpDoc; data: LpData; ops: EditorOps; pageId: number; site: LpSiteView }) {
+  const pagesMode = site.nav.mode === "pages";
   const h = doc.header;
   const set = (patch: Partial<LpHeader>, key: string | null = null) => ops.apply((d) => setHeader(d, patch), key);
   const palette = LP_PALETTES[doc.theme.palette];
@@ -46,16 +48,39 @@ export function HeaderPanel({ doc, data, ops, pageId }: { doc: LpDoc; data: LpDa
 
       {h.enabled && (
         <>
+          {pagesMode && (
+            <section className="space-y-2" data-header-nav>
+              <h3 className="section-title">ナビ（全ページ共通）</h3>
+              <ol className="flex flex-wrap gap-1.5" aria-label="ナビに出ているページ">
+                {site.nav.items.map((it) => (
+                  <li key={it.id} className={`rounded-full border px-3 py-1 text-[12px] ${it.current ? "border-primary bg-accent-soft font-medium" : "border-border"}`}>
+                    {it.label}
+                    {it.draft && <span className="ml-1 text-subtle">（未公開）</span>}
+                  </li>
+                ))}
+              </ol>
+              <p className="text-[12px] leading-relaxed text-soft">公開しているページが 2 つ以上あるので、ページ内のリンクの代わりに、ページどうしのリンクを出しています。名前・並び・出すページは、全ページで同じです。</p>
+              <button type="button" className="btn-secondary h-11! w-full" onClick={() => ops.openSite("nav")}>
+                ナビ・フッターの設定を開く
+              </button>
+            </section>
+          )}
+
           <section className="space-y-2">
             <h3 className="section-title">いつ出すか</h3>
             <div className="grid gap-1.5">
-              {LP_HEADER_SHOW_IDS.map((id) => (
-                <button key={id} type="button" aria-pressed={h.show === id} className={card(h.show === id)} onClick={() => set({ show: id })}>
-                  <span className="block text-[13px] font-medium">{LP_HEADER_SHOWS[id].label}</span>
-                  <span className="mt-0.5 block text-[12px] leading-relaxed text-soft">{LP_HEADER_SHOWS[id].hint}</span>
-                </button>
-              ))}
+              {LP_HEADER_SHOW_IDS.map((id) => {
+                // ページ間のナビは、最初の画面から出しておく(開いた直後にナビが無いと、ほかのページへ行けないため)
+                const off = pagesMode && id === "hero";
+                return (
+                  <button key={id} type="button" aria-pressed={h.show === id} disabled={off} className={`${card(h.show === id)} disabled:cursor-not-allowed disabled:opacity-50`} onClick={() => set({ show: id })}>
+                    <span className="block text-[13px] font-medium">{LP_HEADER_SHOWS[id].label}</span>
+                    <span className="mt-0.5 block text-[12px] leading-relaxed text-soft">{off ? "ナビがあるサイトでは選べません（ナビを、最初の画面から出すため。いまは「いつも」と同じ動きです）" : LP_HEADER_SHOWS[id].hint}</span>
+                  </button>
+                );
+              })}
             </div>
+            {pagesMode && h.show === "up" && <p className="text-[12px] leading-relaxed text-soft">ページを開いた直後は、ナビが隠れています。少し下へ読み進めて、上へ戻ると出ます。</p>}
           </section>
 
           <section className="space-y-2">
@@ -113,6 +138,7 @@ export function HeaderPanel({ doc, data, ops, pageId }: { doc: LpDoc; data: LpDa
             )}
           </section>
 
+          {!pagesMode && (
           <section className="space-y-2">
             <div className="flex items-baseline justify-between">
               <h3 className="section-title">ページ内のリンク</h3>
@@ -154,6 +180,7 @@ export function HeaderPanel({ doc, data, ops, pageId }: { doc: LpDoc; data: LpDa
             </ul>
             {full && <p className="text-[12px] text-soft">リンクは {LP_HEADER_LINK_MAX} つまでです。</p>}
           </section>
+          )}
 
           <section className="space-y-3">
             <h3 className="section-title">右に出すもの</h3>

@@ -116,7 +116,7 @@ export function lpAiPrompt(input: { section: LpSection; part: string | null; ins
   return [
     `# ページ\n${input.pageTitle}`,
     `# 店の情報\n店名: ${data.shop.name}\n${menus ? `メニュー:\n${menus}` : ""}`,
-    `# セクション\n種類: ${def.label}\n選べるデザイン案: ${def.variants.map((v) => `${v.id}(${v.label})`).join("、")}`,
+    `# セクション\n種類: ${def.label}\n選べるデザイン案: ${def.variants.filter((v) => !v.aiHidden).map((v) => `${v.id}(${v.label})`).join("、")}`,
     `# 今の内容(JSON)\n${JSON.stringify(currentFields(section))}`,
     `# 直す場所\n${partLabel ? `${partLabel}(${partField(part!)}) だけ` : "このセクション全体"}`,
     `# 指示\n${instruction.slice(0, LP_AI_INSTRUCTION_MAX)}`,

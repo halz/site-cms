@@ -30,6 +30,7 @@ import { type AiInfo, AiPanel } from "./ai-panel";
 import { SectionStatus } from "./field-kit";
 import { FixedCtaPanel } from "./fixed-cta-panel";
 import { HeaderPanel } from "./header-panel";
+import type { LpSiteView } from "@/lp/core/site";
 import { HistoryPanel } from "./history-panel";
 import { ParallaxSettings } from "./parallax-settings";
 import { type Device, SectionThumb } from "./thumb";
@@ -44,6 +45,10 @@ export type EditorOps = {
   duplicate: (id: string) => void;
   remove: (id: string) => void;
   setHidden: (id: string, hidden: boolean) => void;
+  /** 画面の下に短い案内を出す */
+  notify: (msg: string) => void;
+  /** 下書きを保存して、サイト共通のナビ・フッターの設定へ移る */
+  openSite: (tab: "nav" | "footer") => void;
 };
 
 export type Tab = "design" | "content" | "ai";
@@ -53,7 +58,7 @@ export const HEADER_ID = "__header";
 /** 「選んでいるもの」が画面に固定する予約・連絡ボタンのときの目印 */
 export const FIXED_CTA_ID = "__fixed-cta";
 
-type Common = { doc: LpDoc; data: LpData; device: Device; pageId: number; ops: EditorOps };
+type Common = { doc: LpDoc; data: LpData; device: Device; pageId: number; ops: EditorOps; site: LpSiteView };
 /** AI の情報(LP の AI 編集が使えないときは null)と、ページ上で最後にクリックした文章の場所 */
 type AiProps = { ai: AiInfo | null; focusedPart: { sectionId: string; path: string } | null; onAiApply: (next: LpSection) => void };
 
@@ -84,7 +89,7 @@ export function Sidebar(
     return (
       <div>
         <PanelHeader title="ヘッダー" onBack={() => props.ops.select(null)} backLabel="ページ全体に戻る" />
-        <HeaderPanel doc={props.doc} data={props.data} ops={props.ops} pageId={props.pageId} />
+        <HeaderPanel doc={props.doc} data={props.data} ops={props.ops} pageId={props.pageId} site={props.site} />
       </div>
     );
   if (props.fixedOpen)

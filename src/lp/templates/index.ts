@@ -9,6 +9,7 @@ import { SALON_POP } from "./salon-pop";
 import { LP_TEMPLATE_INDUSTRIES, type LpTemplate, type LpTemplateIndustry } from "./types";
 
 export { buildTemplateDoc } from "./build";
+export { buildPageKindDoc, getPageKind, LP_PAGE_KINDS, pageKindChips, type LpPageKind, type LpPageKindId } from "./page-kinds";
 export { previewData } from "./preview";
 export { LP_TEMPLATE_INDUSTRIES, templateSection, type LpTemplate, type LpTemplateIndustry, type LpTemplateSection } from "./types";
 

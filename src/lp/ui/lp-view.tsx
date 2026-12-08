@@ -3,10 +3,12 @@
 import { type CSSProperties, Fragment, type ReactNode } from "react";
 import { fixedCtaLinks, headerLinks, headerView, LP_FONTS, LP_PALETTES, type LpData, type LpDoc, type LpLayoutId, type LpMotionId, type LpTheme, lpSectionAnchor, parallaxBackdrop } from "@/lp/core/doc";
 import { parallaxVars } from "@/lp/core/parallax";
+import { type LpSiteView, resolveFooter } from "@/lp/core/site";
 import { LpFixedCta } from "./lp-fixed-cta";
 import { LpHeader } from "./lp-header";
 import { LpMotion } from "./lp-motion";
 import { LpSectionView } from "@/lp/sections/views";
+import { LpSiteFooter } from "./lp-footer";
 import { LpFooter, plainText, type LpTextRender } from "./section-kit";
 
 /** 配色・書体を CSS 変数にする(セクションはこの変数で色を付ける) */
@@ -87,12 +89,26 @@ function LpBackdrop({ src }: { src: string | null }) {
 
 /**
  * motion = 設定の動きを付ける(公開ページ・プレビュー)。
- * ヘッダー(スクロールすると上に出る帯)があれば先頭に置き、ページ内のリンクの行き先のセクションの前に目印(lp-anchor)を置く
+ * ヘッダー(スクロールすると上に出る帯)があれば先頭に置き、ページ内のリンクの行き先のセクションの前に目印(lp-anchor)を置く。
+ * site = サイト共通のナビとフッター。ページ間のナビ(site.nav.mode === "pages")のときだけ、ヘッダーのリンクをページどうしのリンクにし、
+ * 「本文へ移動」・<main>・複数ページ用のフッターを足す。渡さない・ページ内のリンクのままのときは、これまでと同じ出力(1 バイトも変えない)
  */
-export function LpView({ doc, data, text = plainText, className = "", motion = false }: { doc: LpDoc; data: LpData; text?: LpTextRender; className?: string; motion?: boolean }) {
+export function LpView({ doc, data, text = plainText, className = "", motion = false, site }: { doc: LpDoc; data: LpData; text?: LpTextRender; className?: string; motion?: boolean; site?: LpSiteView }) {
   const moving = motion && doc.theme.motion !== "none";
-  const links = doc.header.enabled ? headerLinks(doc) : [];
+  const pagesMode = site?.nav.mode === "pages";
+  const links = doc.header.enabled && !pagesMode ? headerLinks(doc) : [];
   const anchored = new Set(links.map((l) => l.id));
+  // ページ間のナビでは、「最初の画面を過ぎたら」を選べない(最初の画面にナビが出ず、行き先が分からないため)。保存済みの値が hero なら、描くときだけ always にする
+  const header = pagesMode && doc.header.show === "hero" ? { ...doc.header, show: "always" as const } : doc.header;
+  const sections = doc.sections
+    .filter((s) => !s.hidden)
+    .map((s) => (
+      <Fragment key={s.id}>
+        {anchored.has(s.id) && <span id={lpSectionAnchor(s.id)} className="lp-anchor" aria-hidden />}
+        <LpSectionView section={s} data={data} text={text} />
+      </Fragment>
+    ));
+  const footer = site && pagesMode ? resolveFooter(site.footer, site.nav, data) : null;
   return (
     <>
       <LpRoot
@@ -102,16 +118,24 @@ export function LpView({ doc, data, text = plainText, className = "", motion = f
         layout={doc.theme.layout}
         backdrop={parallaxBackdrop(doc.sections)}
       >
-        {doc.header.enabled && <LpHeader header={doc.header} view={headerView(doc.header, data)} links={links} motion={doc.theme.motion} />}
-        {doc.sections
-          .filter((s) => !s.hidden)
-          .map((s) => (
-            <Fragment key={s.id}>
-              {anchored.has(s.id) && <span id={lpSectionAnchor(s.id)} className="lp-anchor" aria-hidden />}
-              <LpSectionView section={s} data={data} text={text} />
-            </Fragment>
-          ))}
-        <LpFooter data={data} />
+        {doc.header.enabled && (
+          <LpHeader header={header} view={headerView(doc.header, data)} links={links} motion={doc.theme.motion} pages={pagesMode && site ? { items: site.nav.items, fit: site.nav.fit } : undefined} />
+        )}
+        {pagesMode && doc.header.enabled && header.show === "always" && <div className="lp-header-spacer" data-style={doc.header.style} aria-hidden />}
+        {pagesMode && doc.theme.layout !== "parallax" ? (
+          // <main> は display: contents(箱を作らない)。動きの CSS とスクリプトは、<main> の直下のセクションも見る。
+          // パララックスは、カード・背景の CSS とスクリプトが「ルートの直下のセクション」を前提にしているので、<main> で包まず、行き先の目印だけを置く
+          <main className="contents">
+            <span id="lp-main" tabIndex={-1} className="lp-anchor" aria-hidden />
+            {sections}
+          </main>
+        ) : (
+          <>
+            {pagesMode && <span id="lp-main" tabIndex={-1} className="lp-anchor" aria-hidden />}
+            {sections}
+          </>
+        )}
+        {pagesMode ? footer && <LpSiteFooter content={footer} /> : <LpFooter data={data} />}
         {/* 画面に固定する予約・連絡ボタン(スマホの下の帯・パソコンの右端のタブ)。保存済みのページは「出さない」なので、何も増えない */}
         <LpFixedCta mode={doc.fixedCta.mode} links={fixedCtaLinks(doc.fixedCta, data)} />
       </LpRoot>

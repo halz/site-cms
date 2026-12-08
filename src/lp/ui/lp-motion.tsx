@@ -22,7 +22,11 @@ export function LpMotion() {
       { rootMargin: "0px 0px -10% 0px" },
     );
     for (const root of document.querySelectorAll<HTMLElement>("[data-lp-motion]")) {
-      const sections = Array.from(root.children).filter((el) => el.tagName === "SECTION").slice(1);
+      // ページ間のナビがあるページは、セクションが <main>(display: contents)の中に並ぶ
+      const sections = Array.from(root.children)
+        .flatMap((el) => (el.tagName === "MAIN" ? Array.from(el.children) : [el]))
+        .filter((el) => el.tagName === "SECTION")
+        .slice(1);
       for (const s of sections) {
         if (s.hasAttribute("data-lp-in") || s.hasAttribute("data-lp-static")) continue;
         const r = s.getBoundingClientRect();

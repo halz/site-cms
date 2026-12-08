@@ -1,5 +1,5 @@
 // メインビジュアル
-import { balance, Button, Photo, type SectionProps, wrap } from "@/lp/ui/section-kit";
+import { balance, Button, h2, Photo, type SectionProps, wrap } from "@/lp/ui/section-kit";
 
 export function Hero({ section: s, data, text, editing }: SectionProps<"hero">) {
   const p = s.props;
@@ -15,6 +15,20 @@ export function Hero({ section: s, data, text, editing }: SectionProps<"hero">) 
       </div>
     );
   };
+  if (s.variant === "compact") {
+    // 小さなメインビジュアル: 写真なし・ボタンなし。ページの見出し(h1)は 1 ページに 1 つ。高さは中身 + 余白(最小 168px / 広い画面 220px)
+    return (
+      <section className="bg-(--lp-surface)">
+        <div className={`${wrap} flex min-h-[168px] items-end pt-20 pb-10 @3xl:min-h-[220px] @3xl:pt-24 @3xl:pb-14`}>
+          <div className="flex flex-col gap-3 text-left" data-lpm-hero>
+            {text({ sectionId: s.id, path: "eyebrow", value: p.eyebrow, as: "p", className: "text-[12px] leading-none font-medium tracking-[0.28em] text-(--lp-muted)" })}
+            {text({ sectionId: s.id, path: "title", value: p.title, as: "h1", className: h2 })}
+            {text({ sectionId: s.id, path: "lead", value: p.lead, as: "p", className: "max-w-xl text-[15px] leading-[1.9] text-pretty text-(--lp-muted)" })}
+          </div>
+        </div>
+      </section>
+    );
+  }
   if (s.variant === "photo") {
     return (
       <section className="relative isolate overflow-hidden bg-(--lp-accent) text-white">

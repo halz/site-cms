@@ -8,11 +8,21 @@
 // いつ出すか(header.show):
 //   hero = 最初のセクションの下端が帯の下を過ぎたら / up = それに加えて、上へ戻っているときだけ / always = いつも
 // 編集画面でヘッダーの設定を開いている間(editing.selected)は、いつも出す
-import { type MouseEvent, useEffect, useRef, useState } from "react";
+import { type MouseEvent, useEffect, useId, useRef, useState } from "react";
 import type { LpHeader as HeaderSettings, LpHeaderView, LpMotionId } from "@/lp/core/doc";
 import { lpSectionAnchor } from "@/lp/core/doc";
+import type { LpNavFit, LpNavItem } from "@/lp/core/site";
 
 type Link = { id: string; label: string };
+
+/** ページどうしのリンク(複数ページのサイト)。ページ内のリンク(links)の代わりに、これを渡す */
+export type LpHeaderPages = {
+  items: LpNavItem[];
+  /** 横に並べられるか(md = 幅 768px から / lg = 幅 1024px から / menu = いつもメニューのボタン) */
+  fit: LpNavFit;
+  /** 最初からメニューを開いた形で出す(設定画面の見え方) */
+  initialOpen?: boolean;
+};
 
 /** 帯の高さ(これより上に最初のセクションの下端が来たら「過ぎた」) */
 const BAR_H = 64;
@@ -34,21 +44,26 @@ export function LpHeader({
   links,
   motion,
   editing,
+  pages,
 }: {
   header: Pick<HeaderSettings, "show" | "style" | "tone" | "progress">;
   /** 中身(サーバーで headerView で決めたもの。お店の情報をまるごと渡さない) */
   view: LpHeaderView;
   links: Link[];
   motion: LpMotionId;
-  /** 編集画面: リンクでは移動せず onJump、帯を押すと onEdit。selected = ヘッダーの設定を開いている */
-  editing?: { selected: boolean; onEdit: () => void; onJump: (id: string) => void };
+  /** 編集画面: リンクでは移動せず onJump、帯を押すと onEdit。selected = ヘッダーの設定を開いている。onNavClick = ページ間のリンクを押した(移動はしない) */
+  editing?: { selected: boolean; onEdit: () => void; onJump: (id: string) => void; onNavClick?: () => void };
+  /** ページどうしのリンク(あれば、links は使わない) */
+  pages?: LpHeaderPages;
 }) {
   const wrap = useRef<HTMLDivElement>(null);
   const nav = useRef<HTMLElement>(null);
+  const menuBtn = useRef<HTMLButtonElement>(null);
+  const sheetId = useId();
   const [past, setPast] = useState(false);
   const [up, setUp] = useState(false);
   const [active, setActive] = useState<string | null>(null);
-  const [menu, setMenu] = useState(false);
+  const [menu, setMenu] = useState(pages?.initialOpen === true);
   const [bar, setBar] = useState<{ x: number; w: number } | null>(null);
   const linkKey = links.map((l) => l.id).join(",");
 
@@ -111,7 +126,11 @@ export function LpHeader({
   useEffect(() => {
     if (!menu) return;
     const close = (e: Event) => {
-      if (e instanceof KeyboardEvent ? e.key === "Escape" : !wrap.current?.contains(e.target as Node)) setMenu(false);
+      if (e instanceof KeyboardEvent ? e.key === "Escape" : !wrap.current?.contains(e.target as Node)) {
+        setMenu(false);
+        // Esc で閉じたら、開いたボタンへフォーカスを戻す(ページ間のメニュー)
+        if (e instanceof KeyboardEvent && pages) menuBtn.current?.focus();
+      }
     };
     document.addEventListener("pointerdown", close);
     document.addEventListener("keydown", close);
@@ -119,8 +138,39 @@ export function LpHeader({
       document.removeEventListener("pointerdown", close);
       document.removeEventListener("keydown", close);
     };
-  }, [menu]);
+  }, [menu, pages]);
   const menuOpen = menu && shown;
+
+  // ページ間のメニューを開いている間: フォーカスをメニューの中に閉じ込める(ほかの部分は inert にして、Tab を端で折り返す)。開いたら最初のリンクへ
+  const pagesOn = pages !== undefined;
+  useEffect(() => {
+    if (!pagesOn || !menuOpen) return;
+    const el = wrap.current;
+    const root = el?.closest<HTMLElement>("[data-lp-root]");
+    if (!el || !root) return;
+    const others = Array.from(root.children).filter((c): c is HTMLElement => c instanceof HTMLElement && c !== el);
+    for (const c of others) c.inert = true;
+    el.querySelector<HTMLElement>(".lp-header-sheet a")?.focus({ preventScroll: true });
+    const trap = (e: KeyboardEvent) => {
+      if (e.key !== "Tab") return;
+      const items = Array.from(el.querySelectorAll<HTMLElement>("a[href], button:not([disabled])")).filter((x) => x.getClientRects().length > 0 && !x.closest("[inert]") && !x.classList.contains("lp-skip"));
+      if (!items.length) return;
+      const first = items[0];
+      const last = items[items.length - 1];
+      if (e.shiftKey && document.activeElement === first) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && document.activeElement === last) {
+        e.preventDefault();
+        first.focus();
+      }
+    };
+    document.addEventListener("keydown", trap);
+    return () => {
+      document.removeEventListener("keydown", trap);
+      for (const c of others) c.inert = false;
+    };
+  }, [pagesOn, menuOpen]);
 
   const jump = (e: MouseEvent, id: string) => {
     setMenu(false);
@@ -145,11 +195,19 @@ export function LpHeader({
 
   return (
     <div ref={wrap} className="lp-header-wrap" data-lp-header-wrap>
+      {/* ページ間のメニューがあるページ: 先頭のスキップリンク(画面の外に隠し、フォーカスしたときだけ出す)。編集画面には出さない */}
+      {pages && !editing && (
+        <a href="#lp-main" className="lp-skip">
+          本文へ移動
+        </a>
+      )}
       <header
         className="lp-header"
         data-style={header.style}
         data-tone={header.tone}
         data-motion={motion}
+        data-pages={pages ? "" : undefined}
+        data-fit={pages?.fit}
         data-shown={shown ? "" : undefined}
         data-selected={editing?.selected ? "" : undefined}
         data-editing={editing ? "" : undefined}
@@ -166,7 +224,12 @@ export function LpHeader({
       >
         <div className="lp-header-inner">
           {logo || name ? (
-            <a href="#" className="lp-header-brand" onClick={toTop} aria-label={`${name || "ページ"}の先頭へ`}>
+            <a
+              href={pages ? (pages.items.find((i) => i.home)?.href ?? "/") : "#"}
+              className="lp-header-brand"
+              onClick={pages ? undefined : toTop}
+              aria-label={pages ? `${name || "ページ"}のトップへ` : `${name || "ページ"}の先頭へ`}
+            >
               {logo ? (
                 // eslint-disable-next-line @next/next/no-img-element -- お店がアップロードしたロゴ(大きさが決まっていないので img で出す)
                 <img src={logo} alt={name} />
@@ -182,7 +245,17 @@ export function LpHeader({
           ) : (
             <span className="lp-header-brand" aria-hidden />
           )}
-          {links.length > 0 && (
+          {pages && pages.items.length > 0 && (
+            <nav className="lp-header-pnav" aria-label="メインメニュー">
+              {pages.items.map((it) => (
+                <a key={it.id} href={it.href} className="lp-header-plink" aria-current={it.current ? "page" : undefined} onClick={editing?.onNavClick ? () => editing.onNavClick?.() : undefined}>
+                  {it.label}
+                  {it.draft && <span className="lp-header-draft">未公開</span>}
+                </a>
+              ))}
+            </nav>
+          )}
+          {!pages && links.length > 0 && (
             <nav ref={nav} className="lp-header-nav" aria-label="ページ内のリンク">
               {links.map((l) => (
                 <a key={l.id} href={`#${lpSectionAnchor(l.id)}`} className="lp-header-link" data-link={l.id} aria-current={active === l.id ? "location" : undefined} onClick={(e) => jump(e, l.id)}>
@@ -210,11 +283,13 @@ export function LpHeader({
                 {cta.label}
               </a>
             )}
-            {links.length > 0 && (
+            {(pages ? pages.items.length > 0 : links.length > 0) && (
               <button
+                ref={menuBtn}
                 type="button"
                 className="lp-header-icon lp-header-menu-btn"
                 aria-expanded={menuOpen}
+                aria-controls={pages ? sheetId : undefined}
                 aria-label={menuOpen ? "メニューを閉じる" : "メニューを開く"}
                 onClick={(e) => {
                   e.stopPropagation();
@@ -228,7 +303,20 @@ export function LpHeader({
         </div>
         {header.progress && <span className="lp-header-progress" aria-hidden />}
       </header>
-      {links.length > 0 && (
+      {pages && pages.items.length > 0 && (
+        <nav id={sheetId} className="lp-header-sheet" data-pages data-fit={pages.fit} data-tone={header.tone} data-style={header.style} data-motion={motion} data-open={menuOpen ? "" : undefined} inert={!menuOpen} aria-label="メニュー">
+          {pages.items.map((it, i) => (
+            <a key={it.id} href={it.href} style={{ "--i": i } as React.CSSProperties} aria-current={it.current ? "page" : undefined} onClick={editing?.onNavClick ? () => editing.onNavClick?.() : () => setMenu(false)}>
+              <span>
+                {it.label}
+                {it.draft && <span className="lp-header-draft">未公開</span>}
+              </span>
+              {it.current && <CheckIcon />}
+            </a>
+          ))}
+        </nav>
+      )}
+      {!pages && links.length > 0 && (
         <div className="lp-header-sheet" data-tone={header.tone} data-style={header.style} data-motion={motion} data-open={menuOpen ? "" : undefined} inert={!menuOpen}>
           {links.map((l, i) => (
             <a key={l.id} href={`#${lpSectionAnchor(l.id)}`} style={{ "--i": i } as React.CSSProperties} aria-current={active === l.id ? "location" : undefined} onClick={(e) => jump(e, l.id)}>
@@ -262,6 +350,13 @@ function MenuIcon() {
   return (
     <svg {...svg}>
       <path d="M4 7h16M4 12h16M4 17h16" />
+    </svg>
+  );
+}
+function CheckIcon() {
+  return (
+    <svg {...svg} strokeWidth={2.2} className="lp-header-check">
+      <path d="M5 12.5l4.5 4.5L19 7.5" />
     </svg>
   );
 }

@@ -14,8 +14,10 @@ export function HeroFields({ section, doc, data, ops, pageId, set }: FieldsProps
       <TextField label="小見出し" value={p.eyebrow} maxLength={60} onChange={(v) => set("eyebrow", v)} placeholder="例: WELCOME" />
       <TextField label="キャッチコピー" value={p.title} multiline rows={2} maxLength={120} onChange={(v) => set("title", v)} />
       <TextField label="説明文" value={p.lead} multiline rows={4} maxLength={400} onChange={(v) => set("lead", v)} />
-      <ButtonField value={p.button} data={data} onChange={(k, v) => set(`button.${k}`, v, k !== "kind")} />
-      <ImageField pageId={pageId} value={p.image} onChange={(url) => set("image", url, false)} hint={imageHint} />
+      {/* 小さなメインビジュアルは、写真もボタンも出さない */}
+      {section.variant !== "compact" && <ButtonField value={p.button} data={data} onChange={(k, v) => set(`button.${k}`, v, k !== "kind")} />}
+      {section.variant !== "compact" && <ImageField pageId={pageId} value={p.image} onChange={(url) => set("image", url, false)} hint={imageHint} />}
+      {section.variant === "compact" && <p className="text-[12px] leading-relaxed text-soft">見出しだけの小さなメインビジュアルです。写真とボタンは出しません（ほかのデザイン案に切り替えると、また出せます）。</p>}
       {/* パララックスで、この写真がページの背景になっているとき: 背景としての位置・大きさ(ページ全体の「レイアウト」と同じ) */}
       {doc.theme.layout === "parallax" && p.image && parallaxBackdrop(doc.sections) === p.image && doc.sections.find((x) => !x.hidden)?.id === section.id && (
         <div className="space-y-2 rounded-lg border border-border p-3" data-hero-backdrop>

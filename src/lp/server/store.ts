@@ -1,11 +1,13 @@
 import "server-only";
-import { and, count, desc, eq, inArray, ne } from "drizzle-orm";
+import { and, count, desc, eq, inArray, isNotNull, ne, sql } from "drizzle-orm";
 import { unstable_cache } from "next/cache";
 import { db, lpAssets, lpPages, lpPageVersions } from "@/lp/host/db";
 import { lpHost } from "@/lp/host/server";
 import { AUTO_CHECKPOINT_KEEP, isVersionKind, type LpVersionKind } from "@/lp/core/history";
 import { withToday } from "@/lp/core/today";
 import { LP_ASSET_ID_RE, lpAssetUrl, type LpData, type LpDoc, type LpImageType, normalizeLpDoc, offRedirectTarget } from "@/lp/core/doc";
+import { type LpNavPage, type LpSite } from "@/lp/core/site";
+import { getLpSite } from "@/lp/server/site";
 import { getLpSettings } from "@/lp/server/settings";
 
 /** 公開ページのキャッシュのタグ。LP の公開・設定の変更のたびに消す */
@@ -21,6 +23,21 @@ const toPage = (r: Row): LpPage => ({ ...r, draft: normalizeLpDoc(r.draft), publ
 export async function listLpPages(): Promise<LpPage[]> {
   const rows = await db.select().from(lpPages).orderBy(desc(lpPages.isHome), desc(lpPages.updatedAt));
   return rows.map(toPage);
+}
+
+/** ナビを決めるのに要るページの情報だけ(中身は読まない)。published = 公開中か */
+export async function listLpNavPages(): Promise<LpNavPage[]> {
+  const rows = await db
+    .select({ id: lpPages.id, slug: lpPages.slug, title: lpPages.title, isHome: lpPages.isHome, published: sql<number>`${lpPages.published} is not null` })
+    .from(lpPages)
+    .orderBy(desc(lpPages.isHome), desc(lpPages.updatedAt));
+  return rows.map((r) => ({ ...r, isHome: Boolean(r.isHome), published: Boolean(r.published) }));
+}
+
+/** そのページを、これまでに公開したことがあるか(公開の履歴がある)。「初めて公開したとき」だけナビに足すために使う */
+export async function hasPublishedBefore(pageId: number): Promise<boolean> {
+  const row = await db.query.lpPageVersions.findFirst({ where: and(eq(lpPageVersions.pageId, pageId), eq(lpPageVersions.kind, "publish")), columns: { id: true } });
+  return Boolean(row);
 }
 
 export async function getLpPage(id: number): Promise<LpPage | null> {
@@ -155,14 +172,17 @@ export async function getLpAsset(id: string) {
 export type PublicLp =
   | { kind: "off"; redirectTo: string | null } // LP 機能がオフ(転送先があればそこへ、なければ 404)
   | { kind: "missing" } // その URL 名の LP が無い・公開していない
-  | { kind: "ok"; title: string; doc: LpDoc; data: LpData };
+  | { kind: "ok"; id: number; title: string; doc: LpDoc; data: LpData; site: LpSite; pages: LpNavPage[] };
 
 async function loadPublicLp(slug: string | null): Promise<PublicLp> {
   const s = await getLpSettings();
   if (!s.enabled) return { kind: "off", redirectTo: offRedirectTarget(s) };
   const row = await db.query.lpPages.findFirst({ where: slug == null ? eq(lpPages.isHome, true) : eq(lpPages.slug, slug) });
   if (!row?.published) return { kind: "missing" };
-  return { kind: "ok", title: row.title, doc: normalizeLpDoc(row.published), data: await lpHost.data.load({ live: true }) };
+  // ナビとフッターに使う、サイト共通の設定と、公開しているページの一覧(中身は読まない)
+  const published = await db.select({ id: lpPages.id, slug: lpPages.slug, title: lpPages.title, isHome: lpPages.isHome }).from(lpPages).where(isNotNull(lpPages.published));
+  const pages: LpNavPage[] = published.map((p) => ({ ...p, isHome: Boolean(p.isHome), published: true }));
+  return { kind: "ok", id: row.id, title: row.title, doc: normalizeLpDoc(row.published), data: await lpHost.data.load({ live: true }), site: await getLpSite(), pages };
 }
 
 /**

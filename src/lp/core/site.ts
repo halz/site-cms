@@ -1,0 +1,296 @@
+// サイト共通の設定(複数ページのナビとフッター)。DB・画面には触らない純関数。
+// 保存先は settings テーブルの key = "lp-site"(新しいテーブル・マイグレーションは足さない。読み書きは server/site.ts)。
+//
+// - ナビに出すページは、ページの ID(page:<id>)で持つ。URL 名(slug)を変えてもリンクが切れない。表示のときに resolveNav が URL に直す
+// - ヘッダーの見た目(出し方・形・色・ボタン)はページごとの doc.header のまま。ここで持つのは「どのページをどの名前で並べるか」と、フッターの出し方だけ
+// - 公開ページが 1 つ(ナビに出るページがホームだけ)のときは、これまでと同じ「ページ内のリンク」(mode = "anchors")
+
+import type { LpData } from "./sources";
+
+// ---- 型・上限 ----
+
+/** ナビに並べるページの上限(ホームは別。ホームを含めて 8 件) */
+export const LP_NAV_MAX = 7;
+/** メニューでの名前の長さ(横に並べたときの幅の上限。全角 8 字) */
+export const LP_NAV_LABEL_MAX = 8;
+export const LP_FOOTER_NOTE_MAX = 60;
+export const DEFAULT_HOME_LABEL = "ホーム";
+
+export type LpNavSetting = {
+  /** ページへのリンク。"page:<ページの ID>" */
+  to: string;
+  /** メニューでの名前(空ならページの名前の先頭 8 字) */
+  label: string;
+};
+
+export type LpSite = {
+  nav: {
+    /** pages = ページどうしのリンク(公開ページが 2 つ以上のとき)/ anchors = ページの中のリンク(いままでと同じ) */
+    kind: "pages" | "anchors";
+    homeLabel: string;
+    items: LpNavSetting[];
+    /** 初めて公開したページを、ナビの末尾に足す */
+    autoAdd: boolean;
+  };
+  footer: { pages: boolean; hours: boolean; sns: boolean; note: string };
+};
+
+export const DEFAULT_LP_SITE: LpSite = {
+  nav: { kind: "pages", homeLabel: DEFAULT_HOME_LABEL, items: [], autoAdd: true },
+  footer: { pages: true, hours: true, sns: true, note: "" },
+};
+
+// ---- ページへのリンク(page:<id>) ----
+
+export const pageRef = (id: number): string => `page:${id}`;
+
+/** "page:12" → 12。形が違えば null */
+export function parsePageRef(v: unknown): number | null {
+  if (typeof v !== "string") return null;
+  const m = /^page:([1-9]\d{0,9})$/.exec(v);
+  return m ? Number(m[1]) : null;
+}
+
+// ---- 読み込み(壊れた値・古い値は既定に戻す) ----
+
+const bool = (v: unknown, d: boolean) => (typeof v === "boolean" ? v : d);
+const isObj = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
+/** 文字数は、見た目の 1 文字(サロゲートペア・結合しない)で数える */
+const clip = (v: unknown, max: number): string => (typeof v === "string" ? Array.from(v.trim()).slice(0, max).join("") : "");
+
+export function normalizeLpSite(v: unknown): LpSite {
+  const o = isObj(v) ? v : {};
+  const n = isObj(o.nav) ? o.nav : {};
+  const f = isObj(o.footer) ? o.footer : {};
+  const seen = new Set<number>();
+  const items: LpNavSetting[] = [];
+  for (const raw of Array.isArray(n.items) ? n.items : []) {
+    if (!isObj(raw)) continue;
+    const id = parsePageRef(raw.to);
+    if (id === null || seen.has(id)) continue;
+    seen.add(id);
+    items.push({ to: pageRef(id), label: clip(raw.label, LP_NAV_LABEL_MAX) });
+  }
+  const d = DEFAULT_LP_SITE;
+  return {
+    nav: {
+      kind: n.kind === "anchors" ? "anchors" : "pages",
+      homeLabel: clip(n.homeLabel, LP_NAV_LABEL_MAX) || DEFAULT_HOME_LABEL,
+      items: items.slice(0, LP_NAV_MAX),
+      autoAdd: bool(n.autoAdd, d.nav.autoAdd),
+    },
+    footer: { pages: bool(f.pages, d.footer.pages), hours: bool(f.hours, d.footer.hours), sns: bool(f.sns, d.footer.sns), note: clip(f.note, LP_FOOTER_NOTE_MAX) },
+  };
+}
+
+// ---- ナビを決める ----
+
+/** ナビを決めるのに要るページの情報(ページの中身は要らない) */
+export type LpNavPage = { id: number; slug: string; title: string; isHome: boolean; published: boolean };
+
+export type LpNavItem = {
+  id: number;
+  label: string;
+  href: string;
+  /** いま開いているページ(aria-current="page") */
+  current: boolean;
+  home: boolean;
+  /** プレビュー・編集画面だけ: まだ公開していないページ(「未公開」の札を付ける)。公開ページには出ない */
+  draft?: boolean;
+};
+
+/** 横に並べられるか。md = 幅 768px から横並び / lg = 幅 1024px から横並び / menu = いつもメニューのボタンにまとめる */
+export type LpNavFit = "md" | "lg" | "menu";
+
+export type LpNavResolved = { mode: "pages" | "anchors"; items: LpNavItem[]; fit: LpNavFit };
+
+/** LpView に渡す、サイト共通のナビとフッター(ページ 1 つだけのサイトは、渡さなくてよい・anchors を渡してもこれまでと同じ表示) */
+export type LpSiteView = { nav: LpNavResolved; footer: LpSite["footer"] };
+
+/**
+ * ヘッダーのナビを横に並べられる数と文字の目安。画面の幅は CSS のコンテナクエリが見るので、ここでは数と字数だけで決める。
+ * 実際の書体で、5 配色・2 書体・予約ボタン・電話・営業時間をすべて出した状態ではみ出さない値を、ブラウザで測って決めた(src/lp/README.md)
+ */
+export const NAV_FIT_LIMITS = {
+  md: { count: 4, chars: 16 },
+  lg: { count: 6, chars: 30 },
+} as const;
+
+/** 字数(全角 1・半角 0.5 で数えて切り上げる) */
+export function navTextWidth(label: string): number {
+  let w = 0;
+  for (const ch of label) w += /[ -~｡-ﾟ]/.test(ch) ? 0.5 : 1;
+  return Math.ceil(w);
+}
+
+export function navFit(labels: readonly string[]): LpNavFit {
+  const count = labels.length;
+  const chars = labels.reduce((s, l) => s + navTextWidth(l), 0);
+  if (count <= NAV_FIT_LIMITS.md.count && chars <= NAV_FIT_LIMITS.md.chars) return "md";
+  if (count <= NAV_FIT_LIMITS.lg.count && chars <= NAV_FIT_LIMITS.lg.chars) return "lg";
+  return "menu";
+}
+
+const pageHref = (p: Pick<LpNavPage, "id" | "slug" | "isHome">, preview: boolean) => (preview ? `/admin/lp-preview/${p.id}` : p.isHome ? "/" : `/${p.slug}`);
+/** 名前が空のときの、メニューでの名前(ページの名前の先頭 8 字) */
+export const shortTitle = (title: string) => clip(title, LP_NAV_LABEL_MAX);
+
+/**
+ * ナビに出すページを決める。
+ * - 公開しているページだけ(preview = true のときは下書きのページも並べ、draft の印を付ける)
+ * - ホーム(公開中の isHome)が先頭。ホームがまだ・もう公開されていなければ出さない
+ * - そのあとに、設定の並びで、存在して公開中のページ(消えたページ・下書きは捨てる。同じページは 1 回だけ)
+ * - ナビに出るページが 2 つ以上で、設定が「ページどうしのリンク」のときだけ mode = "pages"。それ以外は "anchors"(これまでと同じ)
+ * - current = currentPageId のページ。ナビに無いページを開いているときは、どれも current ではない
+ */
+export function resolveNav(site: LpSite, pages: readonly LpNavPage[], currentPageId: number | null, opts: { preview?: boolean } = {}): LpNavResolved {
+  const preview = opts.preview === true;
+  const eligible = (p: LpNavPage) => preview || p.published;
+  const byId = new Map(pages.map((p) => [p.id, p]));
+  const items: LpNavItem[] = [];
+  const seen = new Set<number>();
+  const push = (p: LpNavPage, label: string, home: boolean) => {
+    seen.add(p.id);
+    items.push({ id: p.id, label, href: pageHref(p, preview), current: p.id === currentPageId, home, ...(preview && !p.published ? { draft: true } : {}) });
+  };
+  const home = pages.find((p) => p.isHome && eligible(p));
+  if (home) push(home, site.nav.homeLabel, true);
+  for (const it of site.nav.items.slice(0, LP_NAV_MAX)) {
+    const id = parsePageRef(it.to);
+    const p = id === null ? undefined : byId.get(id);
+    if (!p || !eligible(p) || seen.has(p.id)) continue;
+    push(p, it.label.trim() || shortTitle(p.title), false);
+  }
+  const mode = site.nav.kind === "pages" && items.length >= 2 ? "pages" : "anchors";
+  return { mode, items, fit: navFit(items.map((i) => i.label)) };
+}
+
+// ---- 設定を重ねる(同時に保存したとき) ----
+
+/**
+ * 保存の直前に読み直した値(current)に、画面で変えた分(base → next)を重ねる。後に保存した人が勝つが、
+ * 画面を開いたあとに別の人が足したページ(base にも next にも無いもの)は落とさない。
+ * - 一覧: next の並び・名前を使い、画面で外したもの(base にあって next に無い)は current からも外す。base にも next にも無く current にだけあるものは末尾に残す
+ * - ほかの値: 画面で変えた値(base と next が違う)だけを上書きする。変えていない値は current のまま
+ */
+export function mergeSite(current: LpSite, base: LpSite, next: LpSite): LpSite {
+  const pick = <T,>(c: T, b: T, n: T): T => (JSON.stringify(b) === JSON.stringify(n) ? c : n);
+  const baseIds = new Set(base.nav.items.map((i) => i.to));
+  const nextIds = new Set(next.nav.items.map((i) => i.to));
+  const items: LpNavSetting[] = [...next.nav.items];
+  for (const c of current.nav.items) if (!baseIds.has(c.to) && !nextIds.has(c.to)) items.push(c);
+  const itemsChanged = JSON.stringify(base.nav.items) !== JSON.stringify(next.nav.items);
+  return normalizeLpSite({
+    nav: {
+      kind: pick(current.nav.kind, base.nav.kind, next.nav.kind),
+      homeLabel: pick(current.nav.homeLabel, base.nav.homeLabel, next.nav.homeLabel),
+      items: itemsChanged ? items : current.nav.items,
+      autoAdd: pick(current.nav.autoAdd, base.nav.autoAdd, next.nav.autoAdd),
+    },
+    footer: {
+      pages: pick(current.footer.pages, base.footer.pages, next.footer.pages),
+      hours: pick(current.footer.hours, base.footer.hours, next.footer.hours),
+      sns: pick(current.footer.sns, base.footer.sns, next.footer.sns),
+      note: pick(current.footer.note, base.footer.note, next.footer.note),
+    },
+  });
+}
+
+// ---- ナビの自動更新 ----
+
+/** ページがナビに入っているか(ホームは常に入っている)。ナビの設定に残っている行も数える */
+export function navUse(site: LpSite, pages: readonly LpNavPage[], pageId: number): { home: boolean; inItems: boolean; label: string | null } {
+  const p = pages.find((x) => x.id === pageId);
+  const it = site.nav.items.find((i) => parsePageRef(i.to) === pageId);
+  return { home: Boolean(p?.isHome), inItems: Boolean(it), label: it ? it.label.trim() || (p ? shortTitle(p.title) : null) : null };
+}
+
+/**
+ * 初めて公開したページをナビの末尾に足す(autoAdd がオンで、ホームでなく、まだ入っておらず、7 件に満たないとき)。
+ * 戻り値: 足したか(足したら、画面でお知らせする)
+ */
+export function autoAddToNav(site: LpSite, page: Pick<LpNavPage, "id" | "title" | "isHome">): { site: LpSite; added: boolean } {
+  if (!site.nav.autoAdd || page.isHome) return { site, added: false };
+  if (site.nav.items.length >= LP_NAV_MAX || site.nav.items.some((i) => parsePageRef(i.to) === page.id)) return { site, added: false };
+  return { site: { ...site, nav: { ...site.nav, items: [...site.nav.items, { to: pageRef(page.id), label: "" }] } }, added: true };
+}
+
+/**
+ * ホームを付け替える(または外す)とき、ナビから消えるページが出ないようにする。
+ * ナビの先頭は常に「いまのホーム」なので、そのままだと元のホームがナビから消える。元のホームを、新しいホームがいた位置(新しいホームが一覧に無ければ先頭)に入れる。
+ * 一覧が 7 件でいっぱいで入らないときだけ、元のホームは外れる(dropped = true)
+ */
+export function rebaseNavForHome(site: LpSite, change: { oldHome: Pick<LpNavPage, "id" | "title"> | null; newHomeId: number | null }): { site: LpSite; dropped: boolean } {
+  const { oldHome, newHomeId } = change;
+  if (!oldHome || oldHome.id === newHomeId) return { site, dropped: false };
+  const oldRef = pageRef(oldHome.id);
+  const items = site.nav.items.filter((i) => i.to !== oldRef);
+  const entry: LpNavSetting = { to: oldRef, label: shortTitle(oldHome.title) };
+  const at = newHomeId === null ? -1 : items.findIndex((i) => parsePageRef(i.to) === newHomeId);
+  let dropped = false;
+  if (at >= 0) {
+    // 新しいホームは先頭に出るので、その行を元のホームに入れ替える
+    items.splice(at, 1, entry);
+  } else if (items.length < LP_NAV_MAX) {
+    items.unshift(entry);
+  } else {
+    dropped = true;
+  }
+  return { site: { ...site, nav: { ...site.nav, items } }, dropped };
+}
+
+// ---- フッター ----
+
+export type LpFooterSns = { kind: "instagram"; label: string; href: string };
+
+/** フッターに出す中身(出すものだけが入る。pages / sns / hours が null・空なら、その塊は出さない) */
+export type LpFooterContent = {
+  name: string;
+  note: string;
+  address: string;
+  phone: string;
+  hours: string | null;
+  pages: LpNavItem[] | null;
+  sns: LpFooterSns[];
+};
+
+export type LpFooterForm = "rich" | "split" | "simple" | "name";
+
+/** 営業時間の表示(例: 「10:00〜19:00・火曜定休」) */
+export function hoursText(shop: Pick<LpData["shop"], "openMin" | "closeMin" | "closedWeekdays">): string {
+  const hm = (m: number) => `${Math.floor(m / 60)}:${String(m % 60).padStart(2, "0")}`;
+  const days = ["日", "月", "火", "水", "木", "金", "土"];
+  const closed = [...shop.closedWeekdays].sort((a, b) => a - b).map((d) => days[d]).filter(Boolean);
+  return `${hm(shop.openMin)}〜${hm(shop.closeMin)}${closed.length ? `・${closed.join("・")}曜定休` : ""}`;
+}
+
+/** お店の営業時間が入っているか(開店より閉店が遅い) */
+export const hasShopHours = (shop: Pick<LpData["shop"], "openMin" | "closeMin">) => shop.closeMin > shop.openMin;
+
+export type FooterData = { shop: LpData["shop"]; instagram: { profileUrl: string } | null };
+
+/**
+ * フッターの中身を決める(ページ一覧は、ページ間のナビのときだけ)。出すものが何も無ければ null(フッターごと出さない)。
+ * 店舗情報が空でも、ページ一覧・SNS・ひとことがあれば出す
+ */
+export function resolveFooter(f: LpSite["footer"], nav: LpNavResolved, data: FooterData): LpFooterContent | null {
+  const shop = data.shop;
+  const pages = f.pages && nav.mode === "pages" && nav.items.length >= 2 ? nav.items : null;
+  const sns: LpFooterSns[] = f.sns && data.instagram?.profileUrl ? [{ kind: "instagram", label: "Instagram", href: data.instagram.profileUrl }] : [];
+  const c: LpFooterContent = {
+    name: shop.name.trim(),
+    note: f.note.trim(),
+    address: shop.address.trim(),
+    phone: shop.phone.trim(),
+    hours: f.hours && hasShopHours(shop) && (shop.name.trim() || shop.address.trim() || shop.phone.trim()) ? hoursText(shop) : null,
+    pages,
+    sns,
+  };
+  return c.name || c.note || c.address || c.phone || c.pages || c.sns.length ? c : null;
+}
+
+/** 店舗情報の塊(B)・ページ一覧(C)・SNS(D)のうち中身のあるものの数で、形を決める(管理画面で形は選ばせない) */
+export function footerForm(c: LpFooterContent): LpFooterForm {
+  const blocks = [Boolean(c.address || c.phone || c.hours), c.pages !== null, c.sns.length > 0].filter(Boolean).length;
+  return blocks >= 3 ? "rich" : blocks === 2 ? "split" : blocks === 1 ? "simple" : "name";
+}

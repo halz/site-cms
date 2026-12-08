@@ -12,6 +12,7 @@ import { Canvas, sampleClass } from "./canvas";
 import { SampleBanner, SamplePublishDialog, useGoToNextSample } from "./sample-ui";
 import { type EditorOps, FIXED_CTA_ID, HEADER_ID, Sidebar, type Tab } from "./sidebar";
 import type { Device } from "./thumb";
+import type { LpSiteView } from "@/lp/core/site";
 
 export type EditorPage = { id: number; title: string; updatedAt: string; draft: LpDoc; published: LpDoc | null };
 
@@ -28,6 +29,7 @@ export function LpEditor({
   ai,
   allowedTypes,
   welcome = false,
+  site,
 }: {
   page: EditorPage;
   data: LpData;
@@ -38,6 +40,8 @@ export function LpEditor({
   allowedTypes: LpSectionType[];
   /** 見本から作った直後(?welcome=template): サンプルの文章の案内の帯を出す */
   welcome?: boolean;
+  /** サイト共通のナビ・フッター(ページ間のナビのときだけ、ヘッダーとフッターが変わる) */
+  site: LpSiteView;
 }) {
   const router = useRouter();
   const [hist, setHist] = useState(() => initHistory(page.draft));
@@ -176,6 +180,14 @@ export function LpEditor({
       apply((d) => setHidden(d, id, hidden));
       if (hidden) flash("お客様のページには表示しません（編集画面では薄く表示されます）");
     },
+    notify: flash,
+    openSite: (target) => {
+      void (async () => {
+        await saveNow();
+        leaving.current = true;
+        router.push(target === "nav" ? "/admin/lp/site" : "/admin/lp/site/footer");
+      })();
+    },
   };
 
   // キーボード: ⌘/Ctrl + Z で元に戻す、⌘/Ctrl + Shift + Z(または Y)でやり直す、Esc で選択を外す。
@@ -212,7 +224,7 @@ export function LpEditor({
         setSavedDoc(target);
         setPublished(target);
         setPhase("idle");
-        flash("公開しました。お客様のページに反映されています");
+        flash(r.navAdded ? `公開しました。ナビに「${r.navAdded}」を追加しました（変更は「ナビ・フッター」で）` : "公開しました。お客様のページに反映されています");
       } else if ("conflict" in r) {
         setPhase("conflict");
       } else {
@@ -337,6 +349,7 @@ export function LpEditor({
           ops={ops}
           onFocusPart={setFocusedPart}
           sample={left}
+          site={site}
           bannerOn={bannerOn}
           banner={welcome ? <SampleBanner pageId={page.id} total={left.total} onNext={goNext} onShownChange={setBannerOn} /> : null}
         />
@@ -351,6 +364,7 @@ export function LpEditor({
           <Sidebar
             doc={doc}
             data={data}
+            site={site}
             device={device}
             pageId={page.id}
             ops={ops}

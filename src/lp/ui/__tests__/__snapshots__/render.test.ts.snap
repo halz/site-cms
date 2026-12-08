@@ -207,6 +207,15 @@ exports[`セクションの表示(種類 × デザイン案) > hero / center 1`]
 }
 `;
 
+exports[`セクションの表示(種類 × デザイン案) > hero / compact 1`] = `
+{
+  "editing": "681 d4853cbe184bf9cc",
+  "emptyEditing": "681 d4853cbe184bf9cc",
+  "emptyPublic": "681 d4853cbe184bf9cc",
+  "public": "681 d4853cbe184bf9cc",
+}
+`;
+
 exports[`セクションの表示(種類 × デザイン案) > hero / photo 1`] = `
 {
   "editing": "1508 90c23f6c8411f49e",

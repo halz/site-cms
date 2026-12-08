@@ -27,12 +27,19 @@ export default async function LpListPage() {
     <div className="space-y-4">
       <Toolbar
         action={
-          access.edit && (
-            <Link href="/admin/lp/new" className="btn-primary">
-              <PlusIcon className="size-3" />
-              LP を作成
-            </Link>
-          )
+          <>
+            {pages.length > 0 && (
+              <Link href="/admin/lp/site" className="btn-secondary">
+                ナビ・フッター
+              </Link>
+            )}
+            {access.edit && (
+              <Link href="/admin/lp/new" className="btn-primary">
+                <PlusIcon className="size-3" />
+                LP を作成
+              </Link>
+            )}
+          </>
         }
       >
         <p className="text-[13px] text-soft">お店の紹介やキャンペーンのページ（LP）を作って公開します。料金・営業時間などは「設定」の内容が自動で反映されます。</p>
