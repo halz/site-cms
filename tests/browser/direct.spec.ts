@@ -125,6 +125,12 @@ test.describe("項目(流れのステップ)", () => {
     await page.mouse.move(g.x + g.width / 2, g.y + g.height / 2 + 20, { steps: 4 });
     await page.mouse.move(third.x + third.width / 2, third.y + third.height - 4, { steps: 12 });
     await page.mouse.up();
+    // DIAG(一時)
+    console.log("DIAG grip", JSON.stringify(g), "third", JSON.stringify(third), "vp", JSON.stringify(page.viewportSize()));
+    console.log("DIAG items", JSON.stringify(await Promise.all([0, 1, 2, 3].map(async (i) => item(page, i).boundingBox()))));
+    console.log("DIAG at", await page.evaluate(([x, y]) => { const e = document.elementFromPoint(x, y); return e ? `${e.tagName}.${e.className}|${e.getAttribute("data-lp-item")}` : "none"; }, [third.x + third.width / 2, third.y + third.height - 4]));
+    console.log("DIAG scroll", await page.evaluate(() => JSON.stringify([...document.querySelectorAll("*")].filter((e) => e.scrollTop > 0).map((e) => `${e.tagName}.${String(e.className).slice(0, 30)}:${e.scrollTop}`))));
+    console.log("DIAG titles", JSON.stringify(await stepTitles()));
     await expect.poll(stepTitles).toEqual(["い", "う", "あ", "え"]);
     await undo(page);
     await expect.poll(stepTitles).toEqual(TITLES);
