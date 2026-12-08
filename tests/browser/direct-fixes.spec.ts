@@ -4,7 +4,7 @@
 //  3. ギャラリーへ複数枚を 1 回でドロップしても、元に戻すは 1 回
 //  4. 幅 320 でも、項目の道具は全部が画面の中で押せる
 //  5. 保存に失敗したら、元の写真に戻る / 6. 「写真を追加」が幅 390・320 で切れない
-import type { Page } from "@playwright/test";
+import type { FileChooser, Page } from "@playwright/test";
 import { expect, openEditor, resetPage, savedProps, setSavedProp, test } from "./fixtures";
 import { GALLERY_ASSETS } from "./docs";
 import { colorPng } from "./pixel";
@@ -21,7 +21,12 @@ test.beforeEach(async ({ page }) => {
 });
 
 /** セクションを選ぶ(中の文字の欄を押す。道具は、選んでいるセクションの中だけに出る) */
-const selectSection = (page: Page, id: string) => page.locator(`[data-section-id="${id}"] [contenteditable]`).first().click();
+/** 選ばれたことまで確かめる(画面の初期化が終わる前の押下は効かないので、選ばれるまでやり直す) */
+const selectSection = (page: Page, id: string) =>
+  expect(async () => {
+    await page.locator(`[data-section-id="${id}"] [contenteditable]`).first().click();
+    await expect(page.locator(`[data-section-id="${id}"][data-selected]`)).toHaveCount(1, { timeout: 2000 });
+  }).toPass({ timeout: 20_000 });
 const focused = (page: Page) => page.evaluate(() => document.activeElement?.tagName ?? "");
 const undoButton = (page: Page) => page.getByRole("button", { name: "元に戻す", exact: true }).first();
 
@@ -159,10 +164,15 @@ test.describe("2. フォーカスは body に落ちない", () => {
   test("空の写真の枠で Enter → 写真を選ぶ → 保存が終わったら、その写真の枠にフォーカスが戻る", async ({ page }) => {
     await selectSection(page, "c");
     const frame = page.locator('[data-section-id="c"] [data-lp-photo="image"]');
-    await frame.focus();
-    const chooser = page.waitForEvent("filechooser");
-    await page.keyboard.press("Enter");
-    await (await chooser).setFiles({ name: "n.png", mimeType: "image/png", buffer: colorPng(10, 10, 250) });
+    // Enter でファイル選択が開くまで(画面の準備が遅くて、最初の Enter が効かないことがあるので)やり直す
+    let chooser!: FileChooser;
+    await expect(async () => {
+      const opened = page.waitForEvent("filechooser", { timeout: 2500 });
+      await frame.focus();
+      await page.keyboard.press("Enter");
+      chooser = await opened;
+    }).toPass({ timeout: 20_000 });
+    await chooser.setFiles({ name: "n.png", mimeType: "image/png", buffer: colorPng(10, 10, 250) });
     await expect.poll(async () => (await savedProps("direct2", "c")).image, { timeout: 15_000 }).toEqual(NEW);
     await expect(page.locator('[data-section-id="c"] [data-lp-photo="image"]')).toBeFocused();
   });
