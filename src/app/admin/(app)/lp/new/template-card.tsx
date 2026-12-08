@@ -26,12 +26,17 @@ export function PaletteDots({ template, size = 16 }: { template: LpTemplate; siz
  */
 export function TemplateCard({ template: t, data, selected, onSelect, onPreview }: { template: LpTemplate; data: LpData; selected: boolean; onSelect: () => void; onPreview: (trigger: HTMLElement) => void }) {
   return (
-    <li className="relative flex [contain-intrinsic-size:auto_340px] [content-visibility:auto]">
+    // li の content-visibility: auto は、li の外へはみ出すものを切る(paint の包含)。フォーカスの枠(カードの外に 3px)が切れないよう、
+    // li に 4px の余白を付け(p-1)、同じだけ外へ出して(-m-1)並びの大きさは変えない。「大きく見る」の位置は、その 4px 分を足している
+    <li className="relative -m-1 flex p-1 [contain-intrinsic-size:auto_348px] [content-visibility:auto]">
       <label className="group flex min-w-0 flex-1 cursor-pointer">
         <input type="radio" name="template" value={t.id} checked={selected} onChange={onSelect} className="peer sr-only" />
         <span
-          className={`relative flex min-w-0 flex-1 flex-col gap-2 rounded-xl border bg-card p-3 transition-shadow duration-[120ms] ease-out group-hover:border-line-strong group-hover:shadow-card peer-focus-visible:shadow-[0_0_0_2px_#4124fb,0_0_0_3px_#fff] ${
-            selected ? "border-primary shadow-[0_0_0_1px_var(--primary),0_0_0_2px_#fff]" : "border-border"
+          className={`relative flex min-w-0 flex-1 flex-col gap-2 rounded-xl border bg-card p-3 transition-shadow duration-[120ms] ease-out group-hover:border-line-strong group-hover:shadow-card ${
+            // 選択中の枠(太い青の線)とフォーカスの枠が重なっても見分けがつくよう、選択中のフォーカスは、白い隙間をあけた外側の枠にする
+            selected
+              ? "border-primary shadow-[0_0_0_1px_var(--primary),0_0_0_2px_#fff] peer-focus-visible:shadow-[0_0_0_2px_#fff,0_0_0_4px_#4124fb]"
+              : "border-border peer-focus-visible:shadow-[0_0_0_2px_#4124fb,0_0_0_3px_#fff]"
           }`}
         >
           <TemplateThumb template={t} data={data} />
@@ -62,7 +67,7 @@ export function TemplateCard({ template: t, data, selected, onSelect, onPreview 
         type="button"
         onClick={(e) => onPreview(e.currentTarget)}
         aria-label={`${t.label}(${industryLabel(t)})を大きく見る`}
-        className={`absolute right-3 bottom-3 inline-flex min-h-11 min-w-11 items-center justify-center rounded-full px-3 text-[13px] font-medium text-primary hover:bg-accent-soft ${FOCUS_RING}`}
+        className={`absolute right-4 bottom-4 inline-flex min-h-11 min-w-11 items-center justify-center rounded-full px-3 text-[13px] font-medium text-primary hover:bg-accent-soft ${FOCUS_RING}`}
       >
         大きく見る
       </button>

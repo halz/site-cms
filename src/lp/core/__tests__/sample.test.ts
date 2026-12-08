@@ -49,7 +49,7 @@ describe("sampleLeft", () => {
     expect(sampleLeft(setSectionProp(d, "f1", "items.0.q", "営業は 10 時からです")).total).toBe(0);
   });
 
-  it("項目の入れ替え・削除のあとも、残った見本の文章を数える。足した項目は数えない", () => {
+  it("項目の入れ替え・削除のあとも、残った見本の文章を数える。足した項目も、自分で書いた文章は数えない", () => {
     const base = doc([sec()], hashes);
     const swapped = { ...base, sections: [faq("f1", [{ q: "b", a: B }, { q: "a", a: A }])] };
     expect(sampleLeft(swapped).total).toBe(2);
@@ -59,11 +59,31 @@ describe("sampleLeft", () => {
     expect(sampleLeft(added).total).toBe(2);
   });
 
-  it("別のセクションの同じ文章は数えない(見本の欄ごとに照合する)。複製したセクション(新しい ID)は数えず、元は数える", () => {
+  it("足した項目でも、見本の文章をそのまま写したものは数える(同じ欄の指紋と照合する)", () => {
+    const base = doc([sec()], hashes);
+    const copied = { ...base, sections: [faq("f1", [{ q: "a", a: A }, { q: "b", a: B }, { q: "足した質問", a: A }])] };
+    expect(sampleLeft(copied).total).toBe(3);
+  });
+
+  it("別のセクションの同じ文章は数えない(見本の欄ごとに照合する)", () => {
     const base = doc([sec(), faq("f2", [{ q: "a", a: A }])], hashes);
     const r = sampleLeft(base);
     expect(r.items.every((i) => i.sectionId === "f1")).toBe(true);
     expect(r.total).toBe(2);
+  });
+
+  it("複製したセクション(新しい ID)は、指紋が無いので、見本の文章でも数えない。「◯」が残っていれば数える", () => {
+    const dup = faq("f9", [{ q: "a", a: A }]);
+    expect(sampleLeft(doc([sec(), dup], hashes)).items.filter((i) => i.sectionId === "f9")).toEqual([]);
+    const withMark = faq("f9", [{ q: "営業は◯時から", a: A }]);
+    expect(sampleLeft(doc([sec(), withMark], hashes)).items.filter((i) => i.sectionId === "f9").map((i) => i.path)).toEqual(["items.0.q"]);
+  });
+
+  it("ちょうど「◯」1 文字だけの文字は数えない(前後の空白は無視)。「◯」を含むほかの文字は、見本から作ったページかどうかに関わらず数える", () => {
+    const mark = faq("f1", [{ q: "◯", a: " ◯ " }, { q: "　◯\n", a: "◯◯" }, { q: "◯ あり", a: "あり ◯" }]);
+    const r = sampleLeft({ sections: [mark], sample: undefined });
+    expect(r.items.map((i) => i.path)).toEqual(["items.1.a", "items.2.q", "items.2.a"]);
+    expect(sampleLeft(doc([mark])).total).toBe(3);
   });
 
   it("非表示のセクションは数えない(公開されないため)", () => {
