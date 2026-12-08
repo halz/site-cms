@@ -17,10 +17,12 @@ import {
 import { type LpDoc, lpImageProblem, normalizeLpDoc, sniffImageType } from "@/lp/core/doc";
 import { checkpointLabel, shouldAutoCheckpoint } from "@/lp/core/history";
 import { invalidateLpInAction } from "@/lp/server/cache";
+import { addToNavAfterFirstPublish, isFirstPublish, type NavShared } from "@/lp/server/nav";
 import { requireLpEdit } from "@/lp/server/guards";
 import { rememberAdminOrigin } from "@/lp/server/origin";
 
-export type SaveResult = { ok: true; updatedAt: string } | { conflict: true } | { error: string };
+/** navAdded = 初めて公開して、ナビの末尾に足したときの、ページの名前 / navFull = 足したかったがナビがいっぱいで足せなかった / navShared = 共通のヘッダー・ナビ・フッターに切り替わった(いずれも画面でお知らせする) */
+export type SaveResult = { ok: true; updatedAt: string; navAdded?: string; navFull?: true; navShared?: NavShared } | { conflict: true } | { error: string };
 
 /** 自動保存の監査ログは、同じ人・同じ LP について 30 分に 1 件にまとめる */
 const EDIT_AUDIT_WINDOW_MS = 30 * 60 * 1000;
@@ -64,10 +66,12 @@ export async function publishDraft(id: number, doc: LpDoc, base: string): Promis
     if (page.updatedAt !== base) return { conflict: true };
     const draft = normalizeLpDoc(doc);
     await rememberAdminOrigin();
+    const first = await isFirstPublish(id);
     const at = await publishLpPage(id, draft, await lpHost.auth.actor());
     await lpHost.audit.record("lp.publish", { pageId: id, details: { title: page.title, slug: page.slug, sections: draft.sections.length, first: page.published == null } });
+    const nav = await addToNavAfterFirstPublish(id, first);
     invalidateLpInAction();
-    return { ok: true, updatedAt: at };
+    return { ok: true, updatedAt: at, ...(nav.shared ? { navShared: nav.shared } : nav.added ? { navAdded: nav.added } : nav.full ? { navFull: true as const } : {}) };
   } catch (e) {
     return fail(e);
   }

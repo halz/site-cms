@@ -4,12 +4,14 @@ import { notFound } from "next/navigation";
 import { CopyButton, PageHeader, SubmitButton, Tag } from "@/lp/host/ui";
 import { sampleLeft } from "@/lp/core/sample";
 import { lpHost } from "@/lp/host/server";
-import { getLpPage } from "@/lp/server/store";
+import { getLpPage, listLpNavPages } from "@/lp/server/store";
+import { getLpSite } from "@/lp/server/site";
+import { LP_NAV_MAX, navUse, sharedNoticeText } from "@/lp/core/site";
 import { LP_SECTIONS, LP_STATUS_LABELS, lpStatus, sectionsWithHiddenButton } from "@/lp/core/doc";
 import { lpPublicUrl } from "@/lp/core/routing";
 import { requireLpView } from "@/lp/server/guards";
-import { publishLp, setLpHomePage, unpublishLp } from "../actions";
-import { DeleteLpButton, LpInfoForm } from "../lp-forms";
+import { publishLp, setLpHomePage } from "../actions";
+import { DeleteLpButton, LpInfoForm, UnpublishLpButton } from "../lp-forms";
 import { PublishForm } from "./publish-form";
 import { lpUrlOptions } from "@/lp/server/origin";
 
@@ -17,12 +19,20 @@ export const metadata: Metadata = { title: "LP" };
 
 const dateTime = (iso: string) => new Date(iso).toLocaleString("ja-JP", { timeZone: "Asia/Tokyo", year: "numeric", month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" });
 
-export default async function LpDetailPage({ params }: PageProps<"/admin/lp/[id]">) {
+export default async function LpDetailPage({ params, searchParams }: PageProps<"/admin/lp/[id]">) {
   const access = await requireLpView();
   const { id } = await params;
   const page = await getLpPage(Number(id));
   if (!page) notFound();
-  const [urlOpts, data] = await Promise.all([lpUrlOptions(), lpHost.data.load({ live: true })]);
+  const [urlOpts, data, lpSite, navPages] = await Promise.all([lpUrlOptions(), lpHost.data.load({ live: true }), getLpSite(), listLpNavPages()]);
+  // ナビに出ているページか(出ているなら、非公開・削除の前に確かめる)。ホームは、公開しているページが 2 つ以上あるときだけナビに出る
+  const use = navUse(lpSite, navPages, page.id);
+  const otherPublished = navPages.some((p) => p.published && p.id !== page.id);
+  const navLabel = use.home ? (otherPublished && lpSite.nav.kind === "pages" ? lpSite.nav.homeLabel : null) : use.inItems && lpSite.nav.kind === "pages" ? use.label : null;
+  const { navAdded, navFull, navNoRoom, navShared, navLeft, navBy } = await searchParams;
+  // 共通のヘッダー・ナビ・フッターに切り替わったお知らせ(数字は表示だけに使う)
+  const sharedPages = /^\d{1,3}$/.test(String(navShared ?? "")) ? Number(navShared) : null;
+  const sharedLeft = /^\d{1,3}$/.test(String(navLeft ?? "")) ? Number(navLeft) : 0;
   const noButton = sectionsWithHiddenButton(page.draft, data);
   const status = lpStatus(page);
   const url = lpPublicUrl(page, urlOpts);
@@ -49,6 +59,28 @@ export default async function LpDetailPage({ params }: PageProps<"/admin/lp/[id]
           </>
         }
       />
+
+      {sharedPages !== null && (
+        <p role="status" className={sharedLeft > 0 ? "banner-warning" : "banner-success"} data-nav-shared>
+          {sharedNoticeText(navBy === "home" ? "home" : "publish", { pages: sharedPages, left: sharedLeft })}
+          変更は「<Link href="/admin/lp/site" className="underline">ナビ・フッター</Link>」で。
+        </p>
+      )}
+      {navAdded === "1" && (
+        <p role="status" className="banner-success">
+          公開しました。ナビの最後に追加しました。名前・並びは「<Link href="/admin/lp/site" className="underline">ナビ・フッター</Link>」で変えられます。
+        </p>
+      )}
+      {navNoRoom === "1" && (
+        <p role="status" className="banner-warning">
+          公開しました。ナビがいっぱい（{LP_NAV_MAX} ページ）のため、ナビには追加していません。「<Link href="/admin/lp/site" className="underline">ナビ・フッター</Link>」で入れ替えられます。
+        </p>
+      )}
+      {navFull === "1" && (
+        <p role="status" className="banner-warning">
+          ホームを付け替えました。ナビがいっぱい（{LP_NAV_MAX} ページ）のため、元のホームはナビから外れています。「<Link href="/admin/lp/site" className="underline">ナビ・フッター</Link>」で入れ替えてください。
+        </p>
+      )}
 
       {noButton.length > 0 && (
         <p className="banner-warning">
@@ -88,11 +120,7 @@ export default async function LpDetailPage({ params }: PageProps<"/admin/lp/[id]
               />
             )}
             {page.published && (
-              <form action={unpublishLp.bind(null, page.id)}>
-                <SubmitButton className="btn-secondary" pendingText="処理中…">
-                  非公開にする
-                </SubmitButton>
-              </form>
+              <UnpublishLpButton id={page.id} navLabel={navLabel} />
             )}
             <form action={setLpHomePage.bind(null, page.id, !page.isHome)}>
               <SubmitButton className="btn-secondary" pendingText="処理中…">
@@ -100,7 +128,7 @@ export default async function LpDetailPage({ params }: PageProps<"/admin/lp/[id]
               </SubmitButton>
             </form>
             <span className="ml-auto">
-              <DeleteLpButton id={page.id} published={page.published != null} />
+              <DeleteLpButton id={page.id} published={page.published != null} inNav={page.published != null && navLabel !== null} />
             </span>
           </div>
         ) : (

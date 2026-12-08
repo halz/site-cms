@@ -8,6 +8,8 @@ import { LpHeader } from "@/lp/ui/lp-header";
 import { LpRoot } from "@/lp/ui/lp-view";
 import { LpSectionView } from "@/lp/sections/views";
 import { LpFooter, lpFooterHasContent, type LpTextRender } from "@/lp/ui/section-kit";
+import { LpSiteFooter } from "@/lp/ui/lp-footer";
+import { headerFor, isMultiPage, type LpSiteView, resolveFooter } from "@/lp/core/site";
 import { fixedCtaLinks, headerLinks, headerView, LP_MAX_SECTIONS, LP_SECTIONS, type LpData, type LpDoc, type LpSection, lpSectionAnchor, parallaxBackdrop } from "@/lp/core/doc";
 import { setSectionProp, textLimit } from "@/lp/core/edit";
 import type { SampleLeft } from "@/lp/core/sample";
@@ -103,6 +105,7 @@ export function Canvas({
   ops,
   onFocusPart,
   sample,
+  site,
   banner,
   bannerOn = false,
 }: {
@@ -114,6 +117,8 @@ export function Canvas({
   onFocusPart: (p: { sectionId: string; path: string }) => void;
   /** サンプルのまま残っている文章(目印とセクションごとの数に使う) */
   sample: SampleLeft;
+  /** サイト共通のナビ・フッター。ページ間のナビのときは、ヘッダーの行き先がほかのページ(押しても移動しない)になり、フッターも複数ページ用になる */
+  site: LpSiteView;
   /** 画面の上端に貼りつく案内の帯(作成した直後だけ) */
   banner?: ReactNode;
   /** 帯が出ているか(出ている間、ヘッダーの貼りつく位置を帯の分だけ下げる) */
@@ -142,6 +147,11 @@ export function Canvas({
   // パララックス: 背景の写真と、背景を見せる「窓」になる最初のセクション(メインビジュアルに写真があるとき)。ほかの枠はカードにする
   const parallax = doc.theme.layout === "parallax";
   const backdrop = parallax ? parallaxBackdrop(doc.sections) : null;
+  const pagesMode = site.nav.mode === "pages";
+  // 共通設定を使うサイト(公開ページが 2 つ以上): ヘッダーの見た目・フッターは全ページ共通(ナビが「ページの中のリンク」でも)
+  const multi = isMultiPage(site);
+  const hd = headerFor(doc, site);
+  const siteFooter = multi ? resolveFooter(site.footer, site.nav, data) : null;
   const windowId = backdrop ? doc.sections.find((s) => !s.hidden)?.id : undefined;
 
   return (
@@ -172,19 +182,23 @@ export function Canvas({
         >
           <LpRoot theme={doc.theme} layout={doc.theme.layout} backdrop={backdrop}>
             {/* ヘッダー: 押すとヘッダーの設定を開く(開いている間はいつも出す)。リンクを押すと、そのセクションまでスクロールする */}
-            {doc.header.enabled && (
+            {hd.enabled && (
               <LpHeader
-                header={doc.header}
-                view={headerView(doc.header, data)}
-                links={headerLinks(doc)}
+                // ページ間のナビでは「最初の画面を過ぎたら」を選べない(公開ページと同じく、いつも出す)
+                header={pagesMode && hd.show === "hero" ? { ...hd, show: "always" } : hd}
+                view={headerView(hd, data)}
+                links={pagesMode ? [] : headerLinks({ header: hd, sections: doc.sections })}
                 motion={doc.theme.motion}
+                pages={pagesMode ? { items: site.nav.items, fit: site.nav.fit } : undefined}
                 editing={{
                   selected: selectedId === HEADER_ID,
                   onEdit: () => ops.select(HEADER_ID),
+                  onNavClick: () => ops.notify("編集画面では、ページを移動しません。プレビューで確かめられます"),
                   onJump: (id) => document.getElementById(lpSectionAnchor(id))?.scrollIntoView({ behavior: "smooth", block: "start" }),
                 }}
               />
             )}
+            {pagesMode && hd.enabled && <div className="lp-header-spacer" data-style={hd.style} aria-hidden />}
             {doc.sections.length === 0 && (
               <div className="flex flex-col items-center gap-3 px-6 py-24 text-center font-sans">
                 <p className="text-[14px] text-(--lp-muted)">セクションがありません</p>
@@ -212,12 +226,26 @@ export function Canvas({
                 {!full && <InsertSlot index={i + 1} ops={ops} />}
               </Fragment>
             ))}
-            <div className="relative" data-lp-card={parallax ? "footer" : undefined}>
-              <LpFooter data={data} />
-              {/* 店名・住所・電話がまだ無いとき、公開ページにはフッターが出ない。編集画面では、入れる場所を案内する */}
-              {!lpFooterHasContent(data) && <p className="px-6 py-6 text-center font-sans text-[12px] text-(--lp-muted)/70">フッターは、「設定 → 店舗情報」に店名・住所・電話を入れると自動で出ます</p>}
-              {lpFooterHasContent(data) && <span className="pointer-events-none absolute top-2 right-3 font-sans text-[11px] text-(--lp-muted)/70">フッター（店名・住所・電話は自動で入ります）</span>}
-            </div>
+            {multi ? (
+              <div className="relative" data-lp-card={parallax ? "footer" : undefined}>
+                {siteFooter ? <LpSiteFooter content={siteFooter} /> : <p className="px-6 py-6 text-center font-sans text-[12px] text-(--lp-muted)/70">フッターに出す内容がありません</p>}
+                {/* フッターは全ページ共通。ここでは直さず、ナビ・フッターの設定へ移る(下書きは先に保存する) */}
+                <button
+                  type="button"
+                  className="absolute top-2 right-3 z-20 inline-flex min-h-11 items-center rounded-full bg-card px-3 font-sans text-[12px] text-foreground shadow-overlay hover:bg-hover"
+                  onClick={(e) => (e.stopPropagation(), ops.openSite("footer"))}
+                >
+                  フッターは全ページ共通です・設定を開く
+                </button>
+              </div>
+            ) : (
+              <div className="relative" data-lp-card={parallax ? "footer" : undefined}>
+                <LpFooter data={data} />
+                {/* 店名・住所・電話がまだ無いとき、公開ページにはフッターが出ない。編集画面では、入れる場所を案内する */}
+                {!lpFooterHasContent(data) && <p className="px-6 py-6 text-center font-sans text-[12px] text-(--lp-muted)/70">フッターは、「設定 → 店舗情報」に店名・住所・電話を入れると自動で出ます</p>}
+                {lpFooterHasContent(data) && <span className="pointer-events-none absolute top-2 right-3 font-sans text-[11px] text-(--lp-muted)/70">フッター（店名・住所・電話は自動で入ります）</span>}
+              </div>
+            )}
             {/* 画面に固定する予約・連絡ボタン: 押すと設定を開く(ページの枠の下端・右端に重なる) */}
             <LpFixedCta
               mode={doc.fixedCta.mode}

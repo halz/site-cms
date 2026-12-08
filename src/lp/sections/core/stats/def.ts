@@ -29,7 +29,7 @@ export const stats = defineSection<"stats", StatsProps>({
       { value: "◯◯", unit: "年", label: "営業年数", caption: "開業からの年数" },
       { value: "◯,◯◯◯", unit: "件", label: "ご利用実績", caption: "◯◯◯◯年の集計" },
       { value: "◯◯", unit: "分", label: "ご返信までの目安", caption: "お問い合わせから" },
-      { value: "◯", unit: "日", label: "最短の対応", caption: "ご依頼から" },
+      { value: "◯◯", unit: "日", label: "最短の対応", caption: "ご依頼から" },
     ],
     image: null,
   }),

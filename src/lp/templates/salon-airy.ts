@@ -28,7 +28,7 @@ export const SALON_AIRY: LpTemplate = {
       lead: "お店のことを、数字でご紹介します。",
       items: [
         { value: "◯◯", unit: "年", label: "営業年数", caption: "◯◯◯◯年に開業" },
-        { value: "◯", unit: "席", label: "セット面の数", caption: "ゆったりした間隔" },
+        { value: "◯◯", unit: "席", label: "セット面の数", caption: "ゆったりした間隔" },
         { value: "◯◯◯", unit: "人", label: "年間のご来店", caption: "◯◯◯◯年の実績" },
       ],
     }),

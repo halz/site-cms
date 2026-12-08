@@ -3,7 +3,7 @@
 import { type RefObject, useActionState, useId, useState } from "react";
 import { FormError, KeepForm, SubmitButton } from "@/lp/host/ui";
 import { lpPublicUrl } from "@/lp/core/routing";
-import { businessKindOf, type LpTemplate } from "@/lp/templates";
+import { businessKindOf, type LpPageKind, type LpTemplate } from "@/lp/templates";
 import { createLp, type LpFormState } from "../actions";
 import { SLUG_HINT } from "../lp-forms";
 import { FOCUS_RING, Modal } from "@/lp/editor/modal";
@@ -43,16 +43,17 @@ function freeSlug(base: string, used: string[]): string {
  * C. 名前と URL 名を決めるダイアログ(PC: 中央 480px / スマホ: 下からのシート)。
  * template = null は「基本の形(見本なし)」。送信が成功した 1 回だけページが作られ、編集画面へ移る
  */
-export function CreateDialog({ template, ctx, onBack, returnFocusRef }: { template: LpTemplate | null; ctx: CreateContext; onBack: () => void; returnFocusRef: RefObject<HTMLElement | null> }) {
+export function CreateDialog({ template, pageKind = null, ctx, onBack, returnFocusRef }: { template: LpTemplate | null; pageKind?: Pick<LpPageKind, "id" | "label" | "slug"> | null; ctx: CreateContext; onBack: () => void; returnFocusRef: RefObject<HTMLElement | null> }) {
   const [state, action] = useActionState<LpFormState, FormData>(createWithRetry, null);
   const uid = useId();
-  const canHome = ctx.canPublish && ctx.homeTitle === null;
+  // ページの種類から作るとき(2 つ目以降)は、ホームにしない・業種も変えない
+  const canHome = !pageKind && ctx.canPublish && ctx.homeTitle === null;
   const [home, setHome] = useState(canHome);
-  const [title, setTitle] = useState(ctx.pageCount === 0 ? "トップページ" : "新しいページ");
+  const [title, setTitle] = useState(pageKind ? pageKind.label : ctx.pageCount === 0 ? "トップページ" : "新しいページ");
   const [slugEdited, setSlugEdited] = useState<string | null>(null);
-  const slug = slugEdited ?? (home ? freeSlug("top", ctx.slugs) : freeSlug(`page-${ctx.pageCount + 1}`, ctx.slugs));
+  const slug = slugEdited ?? (pageKind ? freeSlug(pageKind.slug, ctx.slugs) : home ? freeSlug("top", ctx.slugs) : freeSlug(`page-${ctx.pageCount + 1}`, ctx.slugs));
   const kindLabel = template ? businessKindOf(template.industry) : null;
-  const showKind = Boolean(template && ctx.canPublish && ctx.businessKindEmpty);
+  const showKind = Boolean(template && !pageKind && ctx.canPublish && ctx.businessKindEmpty);
   const [kind, setKind] = useState(true);
   const url = lpPublicUrl({ slug: slug || "…", isHome: home }, ctx.urlOpts);
 
@@ -62,7 +63,9 @@ export function CreateDialog({ template, ctx, onBack, returnFocusRef }: { templa
         <div>
           <h2 className="text-[18px] leading-snug font-semibold">ページの名前を決めましょう</h2>
           <p className="mt-1.5 flex items-center gap-2 text-[13px] text-soft">
-            {template ? (
+            {pageKind ? (
+              <span>ページの種類: {pageKind.label}（配色・書体・ヘッダーは、ホームに揃えます）</span>
+            ) : template ? (
               <>
                 <PaletteDots template={template} size={14} />
                 <span>
@@ -75,6 +78,7 @@ export function CreateDialog({ template, ctx, onBack, returnFocusRef }: { templa
           </p>
         </div>
         {template && <input type="hidden" name="template" value={template.id} />}
+        {pageKind && <input type="hidden" name="kind" value={pageKind.id} />}
 
         <div>
           <label className="label" htmlFor={`${uid}-title`}>

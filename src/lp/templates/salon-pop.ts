@@ -34,7 +34,7 @@ export const SALON_POP: LpTemplate = {
         { value: "◯◯◯", unit: "色", label: "カラーの種類", caption: "好みの色が見つかる" },
         { value: "◯◯", unit: "年", label: "営業年数", caption: "◯◯◯◯年に開業" },
         { value: "◯◯◯", unit: "人", label: "年間のご来店", caption: "◯◯◯◯年の実績" },
-        { value: "◯", unit: "分", label: "駅からの距離", caption: "歩いてすぐ" },
+        { value: "◯◯", unit: "分", label: "駅からの距離", caption: "歩いてすぐ" },
       ],
     }),
     sec("reasons", "numbered", {

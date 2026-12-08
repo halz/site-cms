@@ -156,7 +156,7 @@ export const ACTION_LABELS: Record<string, string> = {
   "lp.unpublish": "LP を非公開にする",
   "lp.home": "LP のホーム指定を変更",
   "lp.delete": "LP を削除",
-  "lp.settings": "LP の業種・予約ボタンの行き先を変更",
+  "lp.settings": "LP の業種・予約ボタンの行き先・ナビ・フッターを変更",
   "export.sales": "会計明細を CSV で書き出し",
   "export.daily": "日報を CSV で書き出し",
   "export.cash": "収入・支出を CSV で書き出し",

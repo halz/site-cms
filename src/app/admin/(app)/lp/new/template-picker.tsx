@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useMemo, useRef, useState } from "react";
 import { PageHeader } from "@/lp/host/ui";
 import type { LpData } from "@/lp/core/doc";
@@ -25,6 +26,7 @@ export function TemplatePicker({
   priorityIndustry,
   notice,
   ctx,
+  pageKindsHref = null,
   industries: industryDefs = LP_TEMPLATE_INDUSTRIES,
 }: {
   templates: readonly LpTemplate[];
@@ -36,6 +38,8 @@ export function TemplatePicker({
   /** URL の見本が無くなっていた */
   notice: boolean;
   ctx: CreateContext;
+  /** ページがすでにあるとき: ページの種類を選ぶ画面へのリンク(右上に出す) */
+  pageKindsHref?: string | null;
   /** 業種の一覧(既定は製品の業種。見本の件数を変えて確かめるテストが差し替える) */
   industries?: readonly IndustryDef[];
 }) {
@@ -55,6 +59,8 @@ export function TemplatePicker({
 
   const sync = (nextFilter: Filter, nextTemplate: string | null) => {
     const q = new URLSearchParams();
+    // ページがすでにあるときは、見本の選択にいることを URL に残す(再読み込みで、ページの種類の画面へ戻らないように)
+    if (pageKindsHref) q.set("mode", "template");
     // 「すべて」も残す(無いと、再読み込みでサイトの業種の絞り込みへ戻る)
     q.set("industry", nextFilter);
     if (nextTemplate) q.set("template", nextTemplate);
@@ -90,7 +96,17 @@ export function TemplatePicker({
 
   return (
     <div className="mx-auto max-w-[1120px] @container">
-      <PageHeader title="ページを作成" back="/admin/lp" />
+      <PageHeader
+        title="ページを作成"
+        back="/admin/lp"
+        action={
+          pageKindsHref && (
+            <Link href={pageKindsHref} className={`inline-flex min-h-11 items-center text-[13px] text-soft underline hover:text-foreground ${FOCUS_RING}`}>
+              ページの種類から作る
+            </Link>
+          )
+        }
+      />
       <p className="mb-4 text-[14px] text-soft">お店に近いものを選んでください。文章・色・並びが入った状態から始められます。あとから全部書き換えられます。</p>
 
       {notice && (
@@ -112,7 +128,7 @@ export function TemplatePicker({
                   <input type="radio" name="industry" value={c.id} checked={on} onChange={() => pickFilter(c.id)} className="peer sr-only" />
                   <span
                     className={`inline-flex min-h-11 items-center gap-2 rounded-full border px-4 text-[14px] font-medium peer-focus-visible:shadow-[0_0_0_2px_#4124fb,0_0_0_3px_#fff] ${
-                      on ? "border-primary bg-accent-soft text-primary shadow-[inset_0_0_0_1px_var(--primary)]" : "border-line-strong bg-secondary text-foreground hover:bg-hover"
+                      on ? "border-primary bg-accent-soft text-accent shadow-[inset_0_0_0_1px_var(--primary)]" : "border-line-strong bg-secondary text-foreground hover:bg-hover"
                     }`}
                   >
                     {c.label}
@@ -152,7 +168,7 @@ export function TemplatePicker({
       {/* 操作バー: 画面の下に貼りつく */}
       <div className="sticky bottom-0 z-20 -mx-4 mt-6 border-t border-border bg-card px-4 pb-[env(safe-area-inset-bottom)] shadow-[0_-4px_16px_rgb(0_0_0/0.06)] lg:-mx-6 lg:px-6">
         <div className="flex min-h-16 flex-wrap items-center gap-x-3 gap-y-2 py-2">
-          <p className="flex min-w-0 flex-1 items-center gap-2 text-[14px]" aria-live="polite">
+          <p className="flex min-w-[8rem] flex-1 basis-40 items-center gap-2 text-[14px]" aria-live="polite">
             {current ? (
               <>
                 <PaletteDots template={current} />

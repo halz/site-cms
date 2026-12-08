@@ -152,35 +152,35 @@
 
 @media screen {
   /* まだ画面に入っていないセクションは隠しておく(スクリプトが動いてから) */
-  [data-lp-motion-ready] > section:not(:first-of-type):not([data-lp-in]):not([data-lp-static]) > div:not(.absolute) {
+  :is([data-lp-motion-ready] > section, [data-lp-motion-ready] > main > section):not(:first-of-type):not([data-lp-in]):not([data-lp-static]) > div:not(.absolute) {
     opacity: 0;
   }
 
   /* セクションの中身のかたまり: 下から現れる(メインビジュアルは文字ごとに動かすので除く) */
-  :is([data-lp-motion] > section:first-of-type, [data-lp-motion] > section[data-lp-in]) > div:not(.absolute):not(:has([data-lpm-hero])) {
+  :is([data-lp-motion] > section:first-of-type, [data-lp-motion] > section[data-lp-in], [data-lp-motion] > main > section:first-of-type, [data-lp-motion] > main > section[data-lp-in]) > div:not(.absolute):not(:has([data-lpm-hero])) {
     animation: lpm-rise calc(var(--lpm-block) * var(--lpm-k)) var(--lpm-enter) backwards;
   }
 
   /* 一覧(カード・メニュー・写真など): 見出しのあとに、順に現れる */
-  :is([data-lp-motion] > section:first-of-type, [data-lp-motion] > section[data-lp-in]) :is(ul, ol, [data-lpm-stagger]) > * {
+  :is([data-lp-motion] > section:first-of-type, [data-lp-motion] > section[data-lp-in], [data-lp-motion] > main > section:first-of-type, [data-lp-motion] > main > section[data-lp-in]) :is(ul, ol, [data-lpm-stagger]) > * {
     animation: lpm-item calc(var(--lpm-item) * var(--lpm-k)) var(--lpm-enter) backwards;
     animation-delay: calc(var(--lpm-lead) * var(--lpm-k) + var(--lpm-i, 0) * var(--lpm-stagger) * var(--lpm-sk));
   }
-  :is([data-lp-motion] > section:first-of-type, [data-lp-motion] > section[data-lp-in]) [data-lpm-row] > * {
+  :is([data-lp-motion] > section:first-of-type, [data-lp-motion] > section[data-lp-in], [data-lp-motion] > main > section:first-of-type, [data-lp-motion] > main > section[data-lp-in]) [data-lpm-row] > * {
     animation-name: lpm-pop;
   }
 
   /* メインビジュアル: 小見出し → 見出し → 説明 → ボタン。写真は少し大きい状態からゆっくり落ち着く */
-  :is([data-lp-motion] > section:first-of-type, [data-lp-motion] > section[data-lp-in]) [data-lpm-hero] > * {
+  :is([data-lp-motion] > section:first-of-type, [data-lp-motion] > section[data-lp-in], [data-lp-motion] > main > section:first-of-type, [data-lp-motion] > main > section[data-lp-in]) [data-lpm-hero] > * {
     animation: lpm-hero calc(var(--lpm-hero) * var(--lpm-k)) var(--lpm-enter) backwards;
     animation-delay: calc(var(--lpm-hero-lead) * var(--lpm-k) + var(--lpm-i, 0) * var(--lpm-hero-stagger) * var(--lpm-sk));
   }
-  :is([data-lp-motion] > section:first-of-type, [data-lp-motion] > section[data-lp-in]) [data-lpm-settle] {
+  :is([data-lp-motion] > section:first-of-type, [data-lp-motion] > section[data-lp-in], [data-lp-motion] > main > section:first-of-type, [data-lp-motion] > main > section[data-lp-in]) [data-lpm-settle] {
     animation: lpm-settle calc(var(--lpm-settle) * var(--lpm-k)) cubic-bezier(0.33, 1, 0.68, 1) backwards;
   }
 
   /* 見出しの下の飾り線: 見出しのあとに引かれる */
-  :is([data-lp-motion] > section:first-of-type, [data-lp-motion] > section[data-lp-in]) [data-lpm-line] {
+  :is([data-lp-motion] > section:first-of-type, [data-lp-motion] > section[data-lp-in], [data-lp-motion] > main > section:first-of-type, [data-lp-motion] > main > section[data-lp-in]) [data-lpm-line] {
     animation: lpm-line calc(var(--lpm-item) * var(--lpm-k)) var(--lpm-ease) backwards;
     animation-delay: calc(var(--lpm-lead) * 2 * var(--lpm-k));
     transform-origin: left center;

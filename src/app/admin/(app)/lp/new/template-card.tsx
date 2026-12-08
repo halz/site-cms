@@ -67,7 +67,7 @@ export function TemplateCard({ template: t, data, selected, onSelect, onPreview 
         type="button"
         onClick={(e) => onPreview(e.currentTarget)}
         aria-label={`${t.label}(${industryLabel(t)})を大きく見る`}
-        className={`absolute right-4 bottom-4 inline-flex min-h-11 min-w-11 items-center justify-center rounded-full px-3 text-[13px] font-medium text-primary hover:bg-accent-soft ${FOCUS_RING}`}
+        className={`absolute right-4 bottom-4 inline-flex min-h-11 min-w-11 items-center justify-center rounded-full px-3 text-[13px] font-medium text-accent hover:bg-accent-soft ${FOCUS_RING}`}
       >
         大きく見る
       </button>

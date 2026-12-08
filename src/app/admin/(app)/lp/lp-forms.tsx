@@ -2,7 +2,7 @@
 
 import { useActionState, useTransition } from "react";
 import { FormError, KeepForm, SubmitButton, TrashIcon } from "@/lp/host/ui";
-import { deleteLp, saveLpInfo, type LpFormState } from "./actions";
+import { deleteLp, saveLpInfo, type LpFormState, unpublishLp } from "./actions";
 
 export const SLUG_HINT = "半角の英小文字・数字・ハイフン（例: spring-campaign）。ページの URL の最後に付きます。";
 
@@ -50,14 +50,32 @@ export function LpInfoForm({ page, canEdit }: { page: { id: number; title: strin
   );
 }
 
-export function DeleteLpButton({ id, published }: { id: number; published: boolean }) {
+/** 非公開にする。ナビに出ているページは、お客様に見えなくなることを先に確かめる(navLabel = ナビでの名前。ナビに出ていなければ null) */
+export function UnpublishLpButton({ id, navLabel }: { id: number; navLabel: string | null }) {
+  const [pending, start] = useTransition();
+  return (
+    <button
+      type="button"
+      className="btn-secondary"
+      disabled={pending}
+      onClick={() => {
+        if (navLabel !== null && !confirm(`このページを非公開にしますか？\nナビの「${navLabel}」は、お客様に表示されなくなります。\n（ナビの設定には残るので、公開し直すと元の場所に戻ります）`)) return;
+        start(() => unpublishLp(id));
+      }}
+    >
+      {pending ? "処理中…" : "非公開にする"}
+    </button>
+  );
+}
+
+export function DeleteLpButton({ id, published, inNav = false }: { id: number; published: boolean; inNav?: boolean }) {
   const [pending, start] = useTransition();
   return (
     <button
       type="button"
       className="btn-danger"
       disabled={pending}
-      onClick={() => confirm(`この LP を削除しますか？\n${published ? "公開中のページも見られなくなります。" : ""}元に戻せません。`) && start(() => deleteLp(id))}
+      onClick={() => confirm(`この LP を削除しますか？\n${published ? "公開中のページも見られなくなります。" : ""}${inNav ? "ナビにも出ているページです。ナビからも外れます。\n" : ""}元に戻せません。`) && start(() => deleteLp(id))}
     >
       <TrashIcon />
       削除

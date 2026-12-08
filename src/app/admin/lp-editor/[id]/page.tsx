@@ -2,7 +2,9 @@ import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { connection } from "next/server";
 import { lpHost } from "@/lp/host/server";
-import { getLpPage } from "@/lp/server/store";
+import { getLpPage, listLpNavPages } from "@/lp/server/store";
+import { getHomeHeader, readLpSite } from "@/lp/server/site";
+import { buildSiteView } from "@/lp/core/site";
 import { availableSectionTypes } from "@/lp/core/doc";
 import { lpPublicUrl } from "@/lp/core/routing";
 import { requireLpView } from "@/lp/server/guards";
@@ -21,7 +23,7 @@ export default async function LpEditorPage({ params, searchParams }: PageProps<"
   if (!page) notFound();
   if (!access.edit) redirect(`/admin/lp/${page.id}`);
   // 編集画面では地図を読み込まず目印を出す(縮小表示がいくつも並ぶため)
-  const [data, urlOpts, ai] = await Promise.all([lpHost.data.load({ live: false }), lpUrlOptions(), lpHost.ai.status()]);
+  const [data, urlOpts, ai, { site: lpSite, saved: siteSaved }, navPages, homeHeader] = await Promise.all([lpHost.data.load({ live: false }), lpUrlOptions(), lpHost.ai.status(), readLpSite(), listLpNavPages(), getHomeHeader()]);
   return (
     <LpEditor
       page={{ id: page.id, title: page.title, updatedAt: page.updatedAt, draft: page.draft, published: page.published }}
@@ -34,6 +36,8 @@ export default async function LpEditorPage({ params, searchParams }: PageProps<"
       allowedTypes={availableSectionTypes(lpHost.features().sources)}
       // 見本から作った直後: サンプルの文章を書き換える案内を出す
       welcome={welcome === "template"}
+      // サイト共通のナビ・フッター(編集画面では、下書きのページも並べる。ページは移動しない)
+      site={buildSiteView(lpSite, navPages, page.id, { saved: siteSaved, preview: true, homeHeader })}
     />
   );
 }

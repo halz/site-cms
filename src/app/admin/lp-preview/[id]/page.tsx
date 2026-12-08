@@ -4,7 +4,9 @@ import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { LpView } from "@/lp/ui/lp-view";
 import { lpHost } from "@/lp/host/server";
-import { getLpPage, getLpVersion } from "@/lp/server/store";
+import { getLpPage, getLpVersion, listLpNavPages } from "@/lp/server/store";
+import { getHomeHeader, readLpSite } from "@/lp/server/site";
+import { buildSiteView } from "@/lp/core/site";
 import { LP_VERSION_KIND_LABELS } from "@/lp/core/history";
 import { requireLpView } from "@/lp/server/guards";
 
@@ -23,7 +25,9 @@ export default async function LpPreviewPage({ params, searchParams }: PageProps<
   const v = (await searchParams).v;
   const version = typeof v === "string" ? await getLpVersion(page.id, Number(v)) : null;
   if (typeof v === "string" && !version) notFound();
-  const data = await lpHost.data.load({ live: true });
+  const [data, { site: lpSite, saved: siteSaved }, navPages, homeHeader] = await Promise.all([lpHost.data.load({ live: true }), readLpSite(), listLpNavPages(), getHomeHeader()]);
+  // ナビの行き先は、ほかのページのプレビュー。下書きのページも並べ、「未公開」の印を付ける
+  const site = buildSiteView(lpSite, navPages, page.id, { saved: siteSaved, preview: true, homeHeader });
   const when = version ? new Date(version.createdAt).toLocaleString("ja-JP", { timeZone: "Asia/Tokyo", year: "numeric", month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" }) : null;
   return (
     <div className="flex min-h-dvh flex-col">
@@ -40,7 +44,7 @@ export default async function LpPreviewPage({ params, searchParams }: PageProps<
         </Link>
       </div>
       <div className="flex-1" style={{ "--lp-sticky-top": "48px" } as React.CSSProperties}>
-        <LpView doc={version?.doc ?? page.draft} data={data} motion />
+        <LpView doc={version?.doc ?? page.draft} data={data} motion site={site} />
       </div>
     </div>
   );

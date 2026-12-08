@@ -2832,6 +2832,11 @@ exports[`セクションの種類ごとの決まり > hero: 名前・デザイ�
         "id": "photo",
         "label": "写真を大きく",
       },
+      {
+        "aiHidden": true,
+        "id": "compact",
+        "label": "小さく（見出しだけ）",
+      },
     ],
   },
   "defaults": {
@@ -2876,6 +2881,10 @@ exports[`セクションの種類ごとの決まり > hero: 名前・デザイ�
     [
       "photo",
       true,
+    ],
+    [
+      "compact",
+      false,
     ],
   ],
 }
@@ -3624,7 +3633,7 @@ exports[`セクションの種類ごとの決まり > stats: 名前・デザイ�
         "caption": "ご依頼から",
         "label": "最短の対応",
         "unit": "日",
-        "value": "◯",
+        "value": "◯◯",
       },
     ],
     "lead": "実績や条件を、数字でわかりやすくご紹介します。",

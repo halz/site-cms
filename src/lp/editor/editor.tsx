@@ -12,6 +12,7 @@ import { Canvas, sampleClass } from "./canvas";
 import { SampleBanner, SamplePublishDialog, useGoToNextSample } from "./sample-ui";
 import { type EditorOps, FIXED_CTA_ID, HEADER_ID, Sidebar, type Tab } from "./sidebar";
 import type { Device } from "./thumb";
+import { type LpSiteView, sharedNoticeText } from "@/lp/core/site";
 
 export type EditorPage = { id: number; title: string; updatedAt: string; draft: LpDoc; published: LpDoc | null };
 
@@ -28,6 +29,7 @@ export function LpEditor({
   ai,
   allowedTypes,
   welcome = false,
+  site,
 }: {
   page: EditorPage;
   data: LpData;
@@ -38,6 +40,8 @@ export function LpEditor({
   allowedTypes: LpSectionType[];
   /** 見本から作った直後(?welcome=template): サンプルの文章の案内の帯を出す */
   welcome?: boolean;
+  /** サイト共通のナビ・フッター(ページ間のナビのときだけ、ヘッダーとフッターが変わる) */
+  site: LpSiteView;
 }) {
   const router = useRouter();
   const [hist, setHist] = useState(() => initHistory(page.draft));
@@ -51,6 +55,8 @@ export function LpEditor({
   const [tab, setTab] = useState<Tab>("design");
   const [device, setDevice] = useState<Device>("pc");
   const [notice, setNotice] = useState<string | null>(null);
+  // 公開で共通のヘッダー・ナビ・フッターに切り替わったときのお知らせ(消えるまで残す。「ナビ・フッター」へ行けるボタン付き)
+  const [sharedNote, setSharedNote] = useState<string | null>(null);
   const [focusedPart, setFocusedPart] = useState<{ sectionId: string; path: string } | null>(null); // ページ上で最後にクリックした文章
   const [historyOpen, setHistoryOpen] = useState(false);
   const [publishing, startPublish] = useTransition();
@@ -176,6 +182,14 @@ export function LpEditor({
       apply((d) => setHidden(d, id, hidden));
       if (hidden) flash("お客様のページには表示しません（編集画面では薄く表示されます）");
     },
+    notify: flash,
+    openSite: (target) => {
+      void (async () => {
+        await saveNow();
+        leaving.current = true;
+        router.push(target === "nav" ? "/admin/lp/site" : target === "header" ? "/admin/lp/site/header" : "/admin/lp/site/footer");
+      })();
+    },
   };
 
   // キーボード: ⌘/Ctrl + Z で元に戻す、⌘/Ctrl + Shift + Z(または Y)でやり直す、Esc で選択を外す。
@@ -212,7 +226,17 @@ export function LpEditor({
         setSavedDoc(target);
         setPublished(target);
         setPhase("idle");
-        flash("公開しました。お客様のページに反映されています");
+        if (r.navShared) {
+          setSharedNote(sharedNoticeText("publish", r.navShared));
+        } else {
+          flash(
+            r.navAdded
+              ? `公開しました。ナビに「${r.navAdded}」を追加しました（変更は「ナビ・フッター」で）`
+              : r.navFull
+                ? "公開しました。ナビがいっぱいのため、ナビには追加していません。「ナビ・フッター」で入れ替えられます"
+                : "公開しました。お客様のページに反映されています",
+          );
+        }
       } else if ("conflict" in r) {
         setPhase("conflict");
       } else {
@@ -337,6 +361,7 @@ export function LpEditor({
           ops={ops}
           onFocusPart={setFocusedPart}
           sample={left}
+          site={site}
           bannerOn={bannerOn}
           banner={welcome ? <SampleBanner pageId={page.id} total={left.total} onNext={goNext} onShownChange={setBannerOn} /> : null}
         />
@@ -351,6 +376,7 @@ export function LpEditor({
           <Sidebar
             doc={doc}
             data={data}
+            site={site}
             device={device}
             pageId={page.id}
             ops={ops}
@@ -402,6 +428,17 @@ export function LpEditor({
         />
       )}
 
+      {sharedNote && (
+        <div role="status" data-nav-shared className="fixed bottom-5 left-1/2 z-50 flex w-[min(92vw,640px)] -translate-x-1/2 flex-wrap items-center gap-x-3 gap-y-2 rounded-xl bg-foreground px-4 py-3 text-[13px] leading-relaxed text-background shadow-overlay">
+          <span className="w-full sm:w-auto sm:min-w-0 sm:flex-1">{sharedNote}変更は「ナビ・フッター」で。</span>
+          <button type="button" className="h-9 shrink-0 rounded-full bg-background px-3 text-[13px] font-medium text-foreground touch:h-11" onClick={() => (setSharedNote(null), ops.openSite("nav"))}>
+            ナビ・フッターを開く
+          </button>
+          <button type="button" className="h-9 shrink-0 rounded-full px-2 text-[13px] underline touch:h-11" onClick={() => setSharedNote(null)}>
+            閉じる
+          </button>
+        </div>
+      )}
       {notice && (
         <div role="status" className="pointer-events-none fixed bottom-5 left-1/2 z-50 -translate-x-1/2 rounded-full bg-foreground px-4 py-2 text-[13px] text-background shadow-overlay">
           {notice}

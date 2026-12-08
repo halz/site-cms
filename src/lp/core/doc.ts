@@ -246,6 +246,8 @@ export type LpHeader = {
   hours: boolean;
   progress: boolean;
 };
+/** サイト共通のヘッダーの設定(複数ページのとき、全ページで同じ。ページ内のリンクはページごとなので含まない。lp-site に持つ) */
+export type LpSiteHeader = Omit<LpHeader, "links">;
 export const DEFAULT_LP_HEADER: LpHeader = {
   enabled: true,
   show: "hero",
@@ -288,7 +290,7 @@ export type LpHeaderView = {
   instagram: string | null;
   hours: string | null;
 };
-export function headerView(h: LpHeader, data: LpData): LpHeaderView {
+export function headerView(h: LpSiteHeader, data: LpData): LpHeaderView {
   const tel = data.shop.phone.replace(/[^\d+]/g, "");
   return {
     name: data.shop.name.trim(),
@@ -342,6 +344,7 @@ export function starterDoc(ids: () => string = newSectionId, allowed: readonly L
  */
 export function parallaxBackdrop(sections: LpSection[]): string | null {
   const first = sections.find((s) => !s.hidden);
+  if (first?.type === "hero" && first.variant === "compact") return null; // 小さなメインビジュアルは、写真を出さない
   return (first && sectionDef(first.type).backdropImage?.(first.props)) || null;
 }
 
@@ -415,6 +418,19 @@ function normalizeHeader(v: unknown, sections: LpSection[]): LpHeader {
     hours: bool(o.hours, d.hours),
     progress: bool(o.progress, d.progress),
   };
+}
+
+/** サイト共通のヘッダーの設定を読む(無い・壊れているときは null = まだ共通の設定が無い) */
+export function normalizeSiteHeader(v: unknown): LpSiteHeader | null {
+  if (v === undefined || v === null || typeof v !== "object" || Array.isArray(v)) return null;
+  return siteHeaderOf(normalizeHeader(v, []));
+}
+
+/** ヘッダーの設定から、ページ内のリンクを除いたもの(サイト共通の設定の形) */
+export function siteHeaderOf(h: LpHeader): LpSiteHeader {
+  const { links: _links, ...rest } = h;
+  void _links;
+  return rest;
 }
 
 export function normalizeLpDoc(v: unknown): LpDoc {
@@ -551,6 +567,7 @@ export function resolveButton(b: LpButton, data: LpLinkData): LpResolvedLink | n
 export function sectionsWithHiddenButton(doc: LpDoc, data: LpLinkData): LpSection[] {
   return doc.sections.filter((s) => {
     if (s.hidden || !sectionDef(s.type).hasButton) return false;
+    if (s.type === "hero" && s.variant === "compact") return false; // 小さなメインビジュアルは、ボタンを出さない
     const { button } = s.props as { button: LpButton };
     return button.label.trim() !== "" && resolveButton(button, data) === null;
   });
