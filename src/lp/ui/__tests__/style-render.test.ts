@@ -82,7 +82,11 @@ describe("スタイルあり", () => {
       expect(html).toContain("--lp-accent-text:");
       expect(html).toContain("--lp-fw-strong:");
       expect(html).toContain("data-lp-k=");
-      expect(html).not.toMatch(/fonts\.(googleapis|gstatic)\.com|@import|<link[^>]+stylesheet/);
+      // 外のフォントは読み込まない。<link> は、そのスタイルの Web フォントの CSS(自分のサイト)1 本だけ
+      expect(html).not.toMatch(/fonts\.(googleapis|gstatic)\.com|@import/);
+      const links = [...html.matchAll(/<link[^>]*rel="stylesheet"[^>]*>/g)].map((m) => /href="([^"]*)"/.exec(m[0])?.[1]);
+      expect(links).toEqual([`/site-assets/fonts/v1-${style}.css`]);
+      expect(html).toContain("data-lp-webfont");
     }
   });
 
@@ -132,9 +136,9 @@ describe("lp-style.css: 蛍光マーカー(--lp-hl)を地に使う所は、上�
   const rules = [...css.matchAll(/([^{}]+)\{([^{}]*var\(--lp-hl\)[^{}]*)\}/g)].map((m) => ({ selector: m[1].trim().replace(/\s+/g, " "), body: m[2] }));
 
   it("使っているのは、番号の丸(背景)と、見出しのマーカー(太い下線)の 2 か所だけ", () => {
-    expect(rules.map((r) => r.selector.replace(/^:where\(([^)]*)\)/, "$1 ·").replace(/\s+/g, " "))).toEqual([
-      '[data-lp-style][data-lp-rule="marker"] · [data-lp-k~="head"] h2',
-      '[data-lp-style][data-lp-num="badge"] · .lp-num',
+    expect(rules.map((r) => r.selector.replace(/^:where\((.*)\)$/, "$1").replace(/\s+/g, " "))).toEqual([
+      '[data-lp-style][data-lp-rule="marker"] [data-lp-k~="head"] h2',
+      '[data-lp-style][data-lp-num="badge"] .lp-num',
     ]);
   });
   it("番号の丸は、地(--lp-hl)と文字(--lp-fg)を同じ規則で決める。マーカーは地の背景を使わない(最後の行にしか付かない)", () => {

@@ -3,6 +3,7 @@
 // ページ全体の「スタイル」「色」「余白の密度」「書体」の設定(ページごとの設定。共通のヘッダー・フッターは、表示しているページの値に従う)。
 // スタイルを選ぶと、全セクションの色・余白・角・見出しの飾りがまとめて変わる(内容は変わらない)。「これまでの見た目」はいつでも選べる(戻せる)。
 // 選んだ結果は、ページの左にすぐ出る。お店の色の続けた操作(色の選び・文字入力)は「元に戻す」1 回にまとめる(apply の key)
+// 選択肢は 1 つだけ選ぶ組なので、ラジオグループ(radio-group.tsx)。矢印キーで動かして選べる
 import { useState } from "react";
 import { type LpDoc, type LpFontId, LP_FONTS, LP_PALETTE_IDS, LP_PALETTES } from "@/lp/core/doc";
 import { setColor, setDensity, setStyle, setTheme } from "@/lp/core/edit";
@@ -22,6 +23,8 @@ import {
   resolveTheme,
   styledColors,
 } from "@/lp/core/style";
+import { LP_FONT_LICENSE_PATH, LP_WEB_PLAN } from "@/lp/core/fonts";
+import { RadioGroup } from "./radio-group";
 import type { EditorOps } from "./sidebar";
 
 /** 選択肢のボタンの共通の見た目(44px 以上の押せる高さ) */
@@ -72,18 +75,36 @@ export function StylePanel({ doc, ops }: { doc: LpDoc; ops: EditorOps }) {
     <>
       <section className="space-y-2" data-style-panel>
         <h3 className="section-title">スタイル</h3>
-        <div className="grid grid-cols-2 gap-1.5" role="group" aria-label="スタイル">
-          {LP_STYLE_IDS.map((id) => (
-            <button key={id} type="button" aria-pressed={style === id} data-style-option={id} onClick={() => ops.apply((d) => setStyle(d, id))} className={`${OPTION} ${on(style === id)}`}>
-              <StyleSample id={id} />
-              <span className="mt-1.5 block font-medium">{LP_STYLES[id].label}</span>
-            </button>
-          ))}
-          <button type="button" aria-pressed={style === undefined} data-style-option="legacy" onClick={() => ops.apply((d) => setStyle(d, null))} className={`${OPTION} ${on(style === undefined)}`}>
-            <LegacySample palette={doc.theme.palette} />
-            <span className="mt-1.5 block font-medium">これまでの見た目</span>
-          </button>
-        </div>
+        <RadioGroup
+          label="スタイル"
+          className="grid grid-cols-2 gap-1.5"
+          value={style ?? "legacy"}
+          onSelect={(v) => ops.apply((d) => setStyle(d, v === "legacy" ? null : v))}
+          options={[
+            ...LP_STYLE_IDS.map((id) => ({
+              value: id as LpStyleId | "legacy",
+              data: { "data-style-option": id },
+              className: `${OPTION} ${on(style === id)}`,
+              children: (
+                <>
+                  <StyleSample id={id} />
+                  <span className="mt-1.5 block font-medium">{LP_STYLES[id].label}</span>
+                </>
+              ),
+            })),
+            {
+              value: "legacy" as const,
+              data: { "data-style-option": "legacy" },
+              className: `${OPTION} ${on(style === undefined)}`,
+              children: (
+                <>
+                  <LegacySample palette={doc.theme.palette} />
+                  <span className="mt-1.5 block font-medium">これまでの見た目</span>
+                </>
+              ),
+            },
+          ]}
+        />
         <p className="text-[12px] leading-relaxed text-soft">
           {style ? LP_STYLES[style].hint : "スタイルを選ぶと、色・余白・角の丸み・見出しの飾りが全部のセクションでそろいます。内容は変わりません。いつでもこの見た目に戻せます。"}
         </p>
@@ -117,13 +138,13 @@ function ColorSection({ doc, style, ops }: { doc: LpDoc; style: LpStyleId; ops: 
   return (
     <section className="space-y-2" data-color-section>
       <h3 className="section-title">色</h3>
-      <div className="grid grid-cols-3 gap-1.5" role="group" aria-label="色の決め方">
-        {COLOR_KINDS.map(({ kind, label }) => (
-          <button key={kind} type="button" aria-pressed={color.kind === kind} data-color-kind={kind} onClick={() => pick(kind)} className={`${OPTION} text-center leading-tight ${on(color.kind === kind)}`}>
-            {label}
-          </button>
-        ))}
-      </div>
+      <RadioGroup
+        label="色の決め方"
+        className="grid grid-cols-3 gap-1.5"
+        value={color.kind}
+        onSelect={pick}
+        options={COLOR_KINDS.map(({ kind, label }) => ({ value: kind, data: { "data-color-kind": kind }, className: `${OPTION} text-center leading-tight ${on(color.kind === kind)}`, children: label }))}
+      />
       {color.kind === "style" && (
         <p className="flex items-center gap-2 text-[12px] leading-relaxed text-soft">
           <Swatches colors={[colors.bg, colors.surface, colors.accent]} />
@@ -131,18 +152,23 @@ function ColorSection({ doc, style, ops }: { doc: LpDoc; style: LpStyleId; ops: 
         </p>
       )}
       {color.kind === "preset" && (
-        <div className="grid grid-cols-1 gap-1.5" role="group" aria-label="プリセットの配色">
-          {LP_PRESET_IDS.map((id) => {
-            const p = LP_PRESETS[id];
-            const active = color.id === id;
-            return (
-              <button key={id} type="button" aria-pressed={active} data-preset={id} onClick={() => ops.apply((d) => setColor(d, { kind: "preset", id }))} className={`flex items-center gap-3 ${OPTION} ${on(active)}`}>
-                <Swatches colors={[p.bg, p.surface, p.accent]} />
-                <span className="flex-1">{p.label}</span>
-              </button>
-            );
-          })}
-        </div>
+        <RadioGroup
+          label="プリセットの配色"
+          className="grid grid-cols-1 gap-1.5"
+          value={color.id}
+          onSelect={(id) => ops.apply((d) => setColor(d, { kind: "preset", id }))}
+          options={LP_PRESET_IDS.map((id) => ({
+            value: id,
+            data: { "data-preset": id },
+            className: `flex items-center gap-3 ${OPTION} ${on(color.id === id)}`,
+            children: (
+              <>
+                <Swatches colors={[LP_PRESETS[id].bg, LP_PRESETS[id].surface, LP_PRESETS[id].accent]} />
+                <span className="flex-1">{LP_PRESETS[id].label}</span>
+              </>
+            ),
+          }))}
+        />
       )}
       {color.kind === "brand" && <BrandColor hex={color.hex} style={style} ops={ops} />}
     </section>
@@ -241,16 +267,25 @@ function DensitySection({ doc, style, ops }: { doc: LpDoc; style: LpStyleId; ops
   return (
     <section className="space-y-2" data-density-section>
       <h3 className="section-title">余白の密度</h3>
-      <div className="grid grid-cols-3 gap-1.5" role="group" aria-label="余白の密度">
-        {LP_DENSITY_IDS.map((id) => (
-          <button key={id} type="button" aria-pressed={current === id} data-density={id} onClick={() => ops.apply((d) => setDensity(d, id))} className={`${OPTION} text-center leading-tight ${on(current === id)}`}>
-            <span className="block" aria-hidden>
-              <DensityBars id={id} />
-            </span>
-            {LP_DENSITIES[id].label}
-          </button>
-        ))}
-      </div>
+      <RadioGroup
+        label="余白の密度"
+        className="grid grid-cols-3 gap-1.5"
+        value={current}
+        onSelect={(id) => ops.apply((d) => setDensity(d, id))}
+        options={LP_DENSITY_IDS.map((id) => ({
+          value: id,
+          data: { "data-density": id },
+          className: `${OPTION} text-center leading-tight ${on(current === id)}`,
+          children: (
+            <>
+              <span className="block" aria-hidden>
+                <DensityBars id={id} />
+              </span>
+              {LP_DENSITIES[id].label}
+            </>
+          ),
+        }))}
+      />
       <p className="text-[12px] leading-relaxed text-soft">
         {LP_STYLES[style].label}の標準は「{LP_DENSITIES[base].label}」です。セクションの上下の余白・項目の間・カードの内側が変わります。
       </p>
@@ -284,20 +319,36 @@ function FontSection({ doc, style, ops }: { doc: LpDoc; style: LpStyleId; ops: E
   return (
     <section className="space-y-2" data-font-section>
       <h3 className="section-title">書体</h3>
-      <div className="grid grid-cols-3 gap-1.5" role="group" aria-label="書体">
-        {STYLED_FONTS.map(({ id, label }) => {
-          const active = doc.theme.font === id;
-          return (
-            <button key={id} type="button" aria-pressed={active} data-font={id} onClick={() => ops.apply((d) => setTheme(d, { font: id }))} className={`${OPTION} ${on(active)}`}>
+      <RadioGroup
+        label="書体"
+        className="grid grid-cols-3 gap-1.5"
+        value={doc.theme.font}
+        onSelect={(id) => ops.apply((d) => setTheme(d, { font: id }))}
+        options={STYLED_FONTS.map(({ id, label }) => ({
+          value: id,
+          data: { "data-font": id },
+          className: `${OPTION} ${on(doc.theme.font === id)}`,
+          children: (
+            <>
+              {/* 小さな見本は端末の書体のまま(パネルを開いただけで、5 スタイルぶんの日本語フォントを読み込まない) */}
               <span className="block text-[15px] leading-tight" style={{ fontFamily: stackOf(id) }} aria-hidden>
                 あいう
               </span>
               <span className="mt-1 block text-[12px] leading-tight text-soft">{label}</span>
-            </button>
-          );
-        })}
-      </div>
-      <p className="text-[12px] leading-relaxed text-soft">「スタイルの書体」は、スタイルごとの見出し・本文・英字の書体です(お使いの端末にある書体で表示します)。</p>
+            </>
+          ),
+        }))}
+      />
+      <p className="text-[12px] leading-relaxed text-soft" data-font-note>
+        「スタイルの書体」は、スタイルごとの{LP_WEB_PLAN[style].body ? "見出し・本文・英字" : "見出し・英字"}の専用フォント(Web フォント)で表示します。
+        {LP_WEB_PLAN[style].body ? "" : "本文はお使いの端末の書体です。"}
+        上の小さな見本は、お使いの端末の書体です。
+      </p>
+      <p className="text-[12px] leading-relaxed text-soft">
+        <a href={LP_FONT_LICENSE_PATH} target="_blank" rel="noopener noreferrer" data-font-license className="underline underline-offset-2 hover:text-foreground">
+          フォントのライセンス(SIL OFL 1.1)
+        </a>
+      </p>
     </section>
   );
 }
@@ -310,35 +361,44 @@ function LegacyThemeSections({ doc, ops }: { doc: LpDoc; ops: EditorOps }) {
     <>
       <section className="space-y-2">
         <h3 className="section-title">配色</h3>
-        <div className="grid grid-cols-1 gap-1.5">
-          {LP_PALETTE_IDS.map((id) => {
-            const p = LP_PALETTES[id];
-            const active = doc.theme.palette === id;
-            return (
-              <button key={id} type="button" aria-pressed={active} onClick={() => ops.apply((d) => setTheme(d, { palette: id }))} className={`flex items-center gap-3 ${OPTION} ${on(active)}`}>
-                <Swatches colors={[p.bg, p.surface, p.accent]} />
-                <span className="flex-1">{p.label}</span>
-              </button>
-            );
-          })}
-        </div>
+        <RadioGroup
+          label="配色"
+          className="grid grid-cols-1 gap-1.5"
+          value={doc.theme.palette}
+          onSelect={(id) => ops.apply((d) => setTheme(d, { palette: id }))}
+          options={LP_PALETTE_IDS.map((id) => ({
+            value: id,
+            className: `flex items-center gap-3 ${OPTION} ${on(doc.theme.palette === id)}`,
+            children: (
+              <>
+                <Swatches colors={[LP_PALETTES[id].bg, LP_PALETTES[id].surface, LP_PALETTES[id].accent]} />
+                <span className="flex-1">{LP_PALETTES[id].label}</span>
+              </>
+            ),
+          }))}
+        />
       </section>
 
       <section className="space-y-2">
         <h3 className="section-title">書体</h3>
-        <div className="grid grid-cols-2 gap-1.5">
-          {device.map((id) => {
-            const active = doc.theme.font === id;
-            return (
-              <button key={id} type="button" aria-pressed={active} onClick={() => ops.apply((d) => setTheme(d, { font: id }))} className={`${OPTION} ${on(active)}`}>
+        <RadioGroup
+          label="書体"
+          className="grid grid-cols-2 gap-1.5"
+          value={doc.theme.font === "serif" ? "serif" : "sans"}
+          onSelect={(id) => ops.apply((d) => setTheme(d, { font: id }))}
+          options={device.map((id) => ({
+            value: id,
+            className: `${OPTION} ${on(doc.theme.font === id)}`,
+            children: (
+              <>
                 <span className="block text-[18px] leading-tight" style={{ fontFamily: LP_FONTS[id].stack }}>
                   {FONT_SAMPLE}
                 </span>
                 <span className="mt-1 block text-[12px] text-soft">{LP_FONTS[id].label}</span>
-              </button>
-            );
-          })}
-        </div>
+              </>
+            ),
+          }))}
+        />
       </section>
     </>
   );

@@ -7,7 +7,8 @@
  * 色・余白・角丸の値は持たない。幅の切り替えは、LpRoot が基準のコンテナクエリ(768px 以上 = PC。いまの @3xl と同じ)。スクリプトは使わない
  *
  * 書き方の約束: Tailwind のクラス(layer の中)より強く、ヘッダー・固定ボタンなどの個別の CSS には負けるように、
- * 詳しさ(specificity)が 0 の :where() で包む。同じ要素に複数の役割が当たるときは、あとに書いたほうが勝つ
+ * 詳しさ(specificity)が 0 になるよう、セレクタ全体を 1 つの :where() で包む(疑似要素の ::before・::after だけ外に付ける)。
+ * 同じ要素に複数の役割が当たるときは、あとに書いたほうが勝つ
  */
 
 /* ---- 根元: 本文の文字(書体・太さ・大きさ・行間・字間) ---- */
@@ -18,51 +19,61 @@
   line-height: var(--lp-lh-body);
   letter-spacing: var(--lp-ls-body);
 }
+/* Web フォントを読み込むページ(P5b。core/fonts.ts): 見出しの太字(ボタンなどの --lp-fw-strong)は、読み込んだ 1 本の太さで出す。足りない太さをブラウザーが太らせて作らない */
+:where([data-lp-webfont]) {
+  font-synthesis-weight: none;
+}
 /* 根元の直下(ヘッダー・セクション・フッター)の文字の大きさは、PC では PC 用。根元そのものはコンテナなので、自分の幅では切り替えられない */
 @container (min-width: 48rem) {
-  :where([data-lp-style]) > *,
-  :where([data-lp-style]) > main > * {
+  :where([data-lp-style] > *),
+  :where([data-lp-style] > main > *) {
     font-size: var(--lp-fs-body-pc);
   }
 }
 
+/* ---- 強調色を「文字」に使う所(英字ラベル・番号・数字・リンク・札の文字): 地・面の両方で 4.5:1 以上の色(--lp-accent-text) ----
+   従来のクラス text-(--lp-accent) の意味(強調色の文字)を、スタイルがあるときだけ読み替える。色帯・ボタンの上(accent・accent-fg が地)は、読み替えない */
+:where([data-lp-style] [class~="text-(--lp-accent)"]:not([class~="bg-(--lp-accent-fg)"], [class~="bg-(--lp-accent)"])) {
+  color: var(--lp-accent-text);
+}
+
 /* ---- 見出し(h1・h2): 書体・太さ・大きさ・行間・字間 ---- */
-:where([data-lp-style]) :is(h1, h2) {
+:where([data-lp-style] :is(h1, h2)) {
   font-family: var(--lp-font-head);
   font-weight: var(--lp-fw-head);
   line-height: var(--lp-lh-head);
 }
-:where([data-lp-style]) h1 {
+:where([data-lp-style] h1) {
   font-size: var(--lp-fs-h1);
   letter-spacing: var(--lp-ls-h1);
 }
-:where([data-lp-style]) h2 {
+:where([data-lp-style] h2) {
   font-size: var(--lp-fs-h2);
   letter-spacing: var(--lp-ls-h2);
 }
 /* 項目の見出し(lp-h3: カード・ステップ・人の名前・カテゴリ名): 見出しの書体・太さ + --lp-fs-h3 */
-:where([data-lp-style]) .lp-h3 {
+:where([data-lp-style] .lp-h3) {
   font-family: var(--lp-font-head);
   font-weight: var(--lp-fw-head);
   font-size: var(--lp-fs-h3);
 }
 /* 行の名前・問い・お知らせの題・ラベル(lp-strong): 本文の大きさのまま、太さだけ --lp-fw-strong */
-:where([data-lp-style]) .lp-strong {
+:where([data-lp-style] .lp-strong) {
   font-weight: var(--lp-fw-strong);
 }
 /* 大きな数字(lp-stat。「数字で見る」の 1 項目の数字 + 単位の枠): 大きさは --lp-fs-num まで。列に収まる大きさ(--lp-stat-fit。個数と幅から決まる)のほうが小さいときは、それに合わせる */
-:where([data-lp-style]) .lp-stat {
+:where([data-lp-style] .lp-stat) {
   font-size: min(var(--lp-fs-num), var(--lp-stat-fit, 9999px));
 }
 /* 数字・価格・項目の番号は英字の書体 */
-:where([data-lp-style]) :is(.lp-num, .lp-latin) {
+:where([data-lp-style] :is(.lp-num, .lp-latin)) {
   font-family: var(--lp-font-latin);
   font-weight: var(--lp-fw-latin);
   font-variant-numeric: tabular-nums;
 }
 
 /* ---- 英字ラベル(lp-eyebrow): 形は data-lp-eyebrow で決まる ---- */
-:where([data-lp-style]) .lp-eyebrow {
+:where([data-lp-style] .lp-eyebrow) {
   display: inline-flex;
   width: fit-content;
   max-width: 100%;
@@ -76,28 +87,28 @@
   color: var(--lp-accent-text);
   text-transform: none;
 }
-:where([data-lp-style][data-lp-label="upper"]) .lp-eyebrow {
+:where([data-lp-style][data-lp-label="upper"] .lp-eyebrow) {
   text-transform: uppercase;
 }
-:where([data-lp-style][data-lp-eyebrow="line"]) .lp-eyebrow::before {
+:where([data-lp-style][data-lp-eyebrow="line"] .lp-eyebrow)::before {
   content: "";
   width: 28px;
   height: 1px;
   background: currentColor;
 }
-:where([data-lp-style][data-lp-eyebrow="italic"]) .lp-eyebrow {
+:where([data-lp-style][data-lp-eyebrow="italic"] .lp-eyebrow) {
   font-style: italic;
   font-size: calc(var(--lp-fs-label) + 2px);
 }
-:where([data-lp-style][data-lp-eyebrow="italic"]) .lp-eyebrow::before,
-:where([data-lp-style][data-lp-eyebrow="italic"]) .lp-eyebrow::after {
+:where([data-lp-style][data-lp-eyebrow="italic"] .lp-eyebrow)::before,
+:where([data-lp-style][data-lp-eyebrow="italic"] .lp-eyebrow)::after {
   content: "";
   width: 6px;
   height: 6px;
   border-radius: 50%;
   background: var(--lp-accent);
 }
-:where([data-lp-style][data-lp-eyebrow="pill"]) .lp-eyebrow {
+:where([data-lp-style][data-lp-eyebrow="pill"] .lp-eyebrow) {
   background: var(--lp-accent-soft);
   padding: 5px 14px;
   border-radius: var(--lp-r-chip);
@@ -112,65 +123,65 @@
   height: 0;
   counter-reset: lp-sec;
 }
-:where([data-lp-style][data-lp-eyebrow="kanji"]) .lp-eyebrow {
+:where([data-lp-style][data-lp-eyebrow="kanji"] .lp-eyebrow) {
   flex-direction: column;
   gap: 4px;
   font-style: italic;
   counter-increment: lp-sec;
 }
-:where([data-lp-style][data-lp-eyebrow="kanji"]) .lp-eyebrow::before {
+:where([data-lp-style][data-lp-eyebrow="kanji"] .lp-eyebrow)::before {
   content: "其の" counter(lp-sec, japanese-informal);
   font-family: var(--lp-font-head);
   font-style: normal;
   font-size: calc(var(--lp-fs-label) + 2px);
   letter-spacing: 0.2em;
 }
-:where([data-lp-style][data-lp-eyebrow="kanji"]) :is(.lp-nonum, [data-lp-hidden] .lp-eyebrow) {
+:where([data-lp-style][data-lp-eyebrow="kanji"] :is(.lp-nonum, [data-lp-hidden] .lp-eyebrow)) {
   counter-increment: none;
 }
-:where([data-lp-style][data-lp-eyebrow="kanji"]) :is(.lp-nonum, [data-lp-hidden] .lp-eyebrow)::before {
+:where([data-lp-style][data-lp-eyebrow="kanji"] :is(.lp-nonum, [data-lp-hidden] .lp-eyebrow))::before {
   content: none;
 }
-:where([data-lp-style][data-lp-eyebrow="bar"]) .lp-eyebrow {
+:where([data-lp-style][data-lp-eyebrow="bar"] .lp-eyebrow) {
   border-left: 6px solid var(--lp-accent);
   padding-left: 10px;
   color: var(--lp-fg);
 }
-/* 色の帯・写真の上(SectionHead の invert = text-current): 帯の文字色のまま、札の地・線は付けない */
-:where([data-lp-style]) :is(.lp-eyebrow, .lp-lead, .lp-body).text-current {
-  color: inherit;
-}
-:where([data-lp-style]) .lp-eyebrow.text-current {
-  background: transparent;
-  border-left-color: currentColor;
-}
-
 /* ---- 要約・本文 ---- */
-:where([data-lp-style]) .lp-lead,
-:where([data-lp-style]) .lp-body {
+:where([data-lp-style] .lp-lead),
+:where([data-lp-style] .lp-body) {
   font-size: var(--lp-fs-body-sp);
   line-height: var(--lp-lh-body);
   letter-spacing: var(--lp-ls-body);
 }
-:where([data-lp-style]) .lp-lead {
+:where([data-lp-style] .lp-lead) {
   color: var(--lp-muted);
 }
 @container (min-width: 48rem) {
-  :where([data-lp-style]) :is(.lp-lead, .lp-body) {
+  :where([data-lp-style] :is(.lp-lead, .lp-body)) {
     font-size: var(--lp-fs-body-pc);
   }
 }
 
+/* 色の帯・写真の上(SectionHead の invert = text-current): 帯の文字色のまま、札の地・線は付けない */
+:where([data-lp-style] :is(.lp-eyebrow, .lp-lead, .lp-body).text-current) {
+  color: inherit;
+}
+:where([data-lp-style] .lp-eyebrow.text-current) {
+  background: transparent;
+  border-left-color: currentColor;
+}
+
 /* ---- 見出しのまとまり(head): 寄せは data-lp-align、下の飾りは data-lp-rule ---- */
-:where([data-lp-style][data-lp-align="left"]) [data-lp-k~="head"] {
+:where([data-lp-style][data-lp-align="left"] [data-lp-k~="head"]) {
   align-items: flex-start;
   text-align: left;
 }
-:where([data-lp-style][data-lp-align="center"]) [data-lp-k~="head"] {
+:where([data-lp-style][data-lp-align="center"] [data-lp-k~="head"]) {
   align-items: center;
   text-align: center;
 }
-:where([data-lp-style][data-lp-rule="double"]) [data-lp-k~="head"] h2::after {
+:where([data-lp-style][data-lp-rule="double"] [data-lp-k~="head"] h2)::after {
   content: "";
   display: block;
   width: 56px;
@@ -178,7 +189,7 @@
   margin: 14px auto 0;
   border-block: 1px solid var(--lp-accent);
 }
-:where([data-lp-style][data-lp-rule="bar"]) [data-lp-k~="head"] h2::after {
+:where([data-lp-style][data-lp-rule="bar"] [data-lp-k~="head"] h2)::after {
   content: "";
   display: block;
   width: 64px;
@@ -186,131 +197,125 @@
   margin-top: 12px;
   background: var(--lp-accent);
 }
-:where([data-lp-style][data-lp-rule="marker"]) [data-lp-k~="head"] h2 {
+:where([data-lp-style][data-lp-rule="marker"] [data-lp-k~="head"] h2) {
   /* 蛍光ペンは、折り返した行ごとに(行の中の文字の幅だけ)引く。block の背景は最後の行にしか付かないので、下線の太い線で描く(文字の下に描かれる) */
   text-decoration: underline var(--lp-hl) 0.42em;
   text-underline-offset: -0.34em;
   text-decoration-skip-ink: none;
 }
 /* 左寄せのスタイルでは、見出しのまとまりを内容の左端にそろえ(中央に置かれた箱の中で左寄せにならない)、注・空の案内(lp-aligned)も左寄せにする */
-:where([data-lp-style][data-lp-align="left"]) [data-lp-k~="head"] {
+:where([data-lp-style][data-lp-align="left"] [data-lp-k~="head"]) {
   align-self: stretch;
   width: 100%;
 }
-:where([data-lp-style][data-lp-align="left"]) .lp-aligned {
+:where([data-lp-style][data-lp-align="left"] .lp-aligned) {
   text-align: left;
 }
 /* 文字の色が決まっている面(色帯・写真の上)では、飾りも周りの文字色にそろえる */
-:where([data-lp-style]) :is([class~="bg-(--lp-accent)"], [class~="text-(--lp-accent-fg)"]) [data-lp-k~="head"] h2::after {
+:where([data-lp-style] :is([class~="bg-(--lp-accent)"], [class~="text-(--lp-accent-fg)"]) [data-lp-k~="head"] h2)::after {
   background: currentColor;
   border-color: currentColor;
 }
-:where([data-lp-style][data-lp-rule="double"]) :is([class~="bg-(--lp-accent)"], [class~="text-(--lp-accent-fg)"]) [data-lp-k~="head"] h2::after {
+:where([data-lp-style][data-lp-rule="double"] :is([class~="bg-(--lp-accent)"], [class~="text-(--lp-accent-fg)"]) [data-lp-k~="head"] h2)::after {
   background: transparent;
 }
-:where([data-lp-style][data-lp-rule="marker"]) :is([class~="bg-(--lp-accent)"], [class~="text-(--lp-accent-fg)"]) [data-lp-k~="head"] h2 {
+:where([data-lp-style][data-lp-rule="marker"] :is([class~="bg-(--lp-accent)"], [class~="text-(--lp-accent-fg)"]) [data-lp-k~="head"] h2) {
   text-decoration: none;
 }
 
-/* ---- 強調色を「文字」に使う所(英字ラベル・番号・数字・リンク・札の文字): 地・面の両方で 4.5:1 以上の色(--lp-accent-text) ----
-   従来のクラス text-(--lp-accent) の意味(強調色の文字)を、スタイルがあるときだけ読み替える。色帯・ボタンの上(accent・accent-fg が地)は、読み替えない */
-:where([data-lp-style] [class~="text-(--lp-accent)"]:not([class~="bg-(--lp-accent-fg)"], [class~="bg-(--lp-accent)"])) {
-  color: var(--lp-accent-text);
-}
-
 /* ---- セクションの上下の余白(sec): 密度のトークン ---- */
-:where([data-lp-style]) [data-lp-k~="sec"] {
+:where([data-lp-style] [data-lp-k~="sec"]) {
   padding-block: var(--lp-sec-y-sp);
 }
 @container (min-width: 48rem) {
-  :where([data-lp-style]) [data-lp-k~="sec"] {
+  :where([data-lp-style] [data-lp-k~="sec"]) {
     padding-block: var(--lp-sec-y-pc);
   }
 }
 /* 見出しのまとまりと中身の間(stack) */
-:where([data-lp-style]) [data-lp-k~="stack"] {
+:where([data-lp-style] [data-lp-k~="stack"]) {
   gap: var(--lp-head-gap-sp);
 }
 /* 項目の間(gap)・行の上下の余白(row) */
-:where([data-lp-style]) [data-lp-k~="gap"] {
+:where([data-lp-style] [data-lp-k~="gap"]) {
   gap: var(--lp-gap-sp);
 }
-:where([data-lp-style]) [data-lp-k~="row"] {
+:where([data-lp-style] [data-lp-k~="row"]) {
   padding-block: var(--lp-row-pad-sp);
 }
 @container (min-width: 48rem) {
-  :where([data-lp-style]) [data-lp-k~="stack"] {
+  :where([data-lp-style] [data-lp-k~="stack"]) {
     gap: var(--lp-head-gap-pc);
   }
-  :where([data-lp-style]) [data-lp-k~="gap"] {
+  :where([data-lp-style] [data-lp-k~="gap"]) {
     gap: var(--lp-gap-pc);
   }
-  :where([data-lp-style]) [data-lp-k~="row"] {
+  :where([data-lp-style] [data-lp-k~="row"]) {
     padding-block: var(--lp-row-pad-pc);
   }
 }
 
 /* ---- カード(card・flush): 形は data-lp-card、角丸・枠・影はトークン。card は内側の余白もトークン ---- */
-:where([data-lp-style]) :is([data-lp-k~="card"], [data-lp-k~="flush"], [data-lp-k~="shape"]) {
+:where([data-lp-style] :is([data-lp-k~="card"], [data-lp-k~="flush"], [data-lp-k~="shape"])) {
   border-radius: var(--lp-r-card);
 }
-:where([data-lp-style]) [data-lp-k~="card"] {
+:where([data-lp-style] [data-lp-k~="card"]) {
   padding: var(--lp-card-pad-sp);
 }
 @container (min-width: 48rem) {
-  :where([data-lp-style]) [data-lp-k~="card"] {
+  :where([data-lp-style] [data-lp-k~="card"]) {
     padding: var(--lp-card-pad-pc);
   }
 }
-:where([data-lp-style][data-lp-card="fill"]) :is([data-lp-k~="card"], [data-lp-k~="flush"]) {
+:where([data-lp-style][data-lp-card="fill"] :is([data-lp-k~="card"], [data-lp-k~="flush"])) {
   background: var(--lp-surface);
   border: 0;
 }
-:where([data-lp-style][data-lp-card="outline"]) :is([data-lp-k~="card"], [data-lp-k~="flush"]) {
+:where([data-lp-style][data-lp-card="outline"] :is([data-lp-k~="card"], [data-lp-k~="flush"])) {
   background: transparent;
   border: var(--lp-bw) solid var(--lp-line);
 }
-:where([data-lp-style][data-lp-card="pop"]) :is([data-lp-k~="card"], [data-lp-k~="flush"]) {
+:where([data-lp-style][data-lp-card="pop"] :is([data-lp-k~="card"], [data-lp-k~="flush"])) {
   background: var(--lp-surface);
   border: var(--lp-bw) solid var(--lp-fg);
   box-shadow: var(--lp-shadow);
 }
-:where([data-lp-style][data-lp-card="frame"]) :is([data-lp-k~="card"], [data-lp-k~="flush"]) {
+:where([data-lp-style][data-lp-card="frame"] :is([data-lp-k~="card"], [data-lp-k~="flush"])) {
   background: var(--lp-surface);
   border: var(--lp-bw) solid var(--lp-line);
   outline: 1px solid var(--lp-line);
   outline-offset: -6px;
 }
-:where([data-lp-style][data-lp-card="ruled"]) :is([data-lp-k~="card"], [data-lp-k~="flush"]) {
+:where([data-lp-style][data-lp-card="ruled"] :is([data-lp-k~="card"], [data-lp-k~="flush"])) {
   background: var(--lp-surface);
   border: var(--lp-bw) solid var(--lp-line);
   border-top: 4px solid var(--lp-accent);
 }
 
 /* ---- 写真の枠(img)・札(chip)・ボタン(btn) ---- */
-:where([data-lp-style]) [data-lp-k~="img"] {
+:where([data-lp-style] [data-lp-k~="img"]) {
   border-radius: var(--lp-r-img);
 }
-:where([data-lp-style]) [data-lp-k~="chip"] {
+:where([data-lp-style] [data-lp-k~="chip"]) {
   border-radius: var(--lp-r-chip);
 }
-:where([data-lp-style]) [data-lp-k~="btn"] {
+:where([data-lp-style] [data-lp-k~="btn"]) {
   border-radius: var(--lp-r-btn);
   min-height: var(--lp-btn-h);
   font-family: var(--lp-font-head);
   font-weight: var(--lp-fw-strong);
 }
-:where([data-lp-style][data-lp-btnform="solid-pill-shadow"]) [data-lp-k~="btn"] {
+:where([data-lp-style][data-lp-btnform="solid-pill-shadow"] [data-lp-k~="btn"]) {
   box-shadow: 3px 3px 0 var(--lp-fg);
   border: var(--lp-bw) solid var(--lp-fg);
 }
-:where([data-lp-style][data-lp-btnform="solid-square-bold"]) [data-lp-k~="btn"] {
+:where([data-lp-style][data-lp-btnform="solid-square-bold"] [data-lp-k~="btn"]) {
   font-weight: 900;
   letter-spacing: 0.04em;
 }
 
 /* ---- 番号(lp-num): 形は data-lp-num ---- */
-:where([data-lp-style][data-lp-num="badge"]) .lp-num {
+:where([data-lp-style][data-lp-num="badge"] .lp-num) {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -322,12 +327,12 @@
   font-size: 14px;
   line-height: 1;
 }
-:where([data-lp-style][data-lp-num="big"]) .lp-num {
+:where([data-lp-style][data-lp-num="big"] .lp-num) {
   font-size: clamp(32px, 7cqw, 44px);
   line-height: 1;
   letter-spacing: 0;
 }
-:where([data-lp-style][data-lp-num="kanji"]) .lp-num {
+:where([data-lp-style][data-lp-num="kanji"] .lp-num) {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -342,34 +347,34 @@
 }
 
 /* ---- ヘッダー・フッター・固定ボタン(それぞれの CSS のクラスに、トークンを当てる) ---- */
-:where([data-lp-style]) .lp-header {
+:where([data-lp-style] .lp-header) {
   font-family: var(--lp-font-body);
 }
-:where([data-lp-style]) .lp-header-brand {
+:where([data-lp-style] .lp-header-brand) {
   font-family: var(--lp-font-head);
   font-weight: var(--lp-fw-head);
 }
-:where([data-lp-style]) .lp-header-tel-num {
+:where([data-lp-style] .lp-header-tel-num) {
   font-family: var(--lp-font-latin);
   font-weight: var(--lp-fw-latin);
 }
-:where([data-lp-style]) .lp-header-cta {
+:where([data-lp-style] .lp-header-cta) {
   border-radius: var(--lp-r-btn);
   font-family: var(--lp-font-head);
   font-weight: var(--lp-fw-strong);
 }
-:where([data-lp-style]) .lp-fixed-btn,
-:where([data-lp-style]) .lp-fixed-side {
+:where([data-lp-style] .lp-fixed-btn),
+:where([data-lp-style] .lp-fixed-side) {
   font-family: var(--lp-font-head);
   font-weight: var(--lp-fw-strong);
 }
-:where([data-lp-style]) .lp-fixed-side {
+:where([data-lp-style] .lp-fixed-side) {
   border-radius: var(--lp-r-btn) 0 0 var(--lp-r-btn);
 }
-:where([data-lp-style]) [data-lp-footer] {
+:where([data-lp-style] [data-lp-footer]) {
   font-size: var(--lp-fs-small);
   line-height: var(--lp-lh-body);
 }
-:where([data-lp-style]) [data-lp-footer] :is(p, a):first-child {
+:where([data-lp-style] [data-lp-footer] :is(p, a):first-child) {
   font-family: var(--lp-font-head);
 }

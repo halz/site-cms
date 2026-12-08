@@ -53,7 +53,7 @@ export function LpRoot({
   children: ReactNode;
 }) {
   const parallax = layout === "parallax";
-  const { attrs } = resolveTheme(theme);
+  const { attrs, webCss } = resolveTheme(theme);
   const clear = parallax && theme.parallax.cardClear > 0;
   return (
     <div
@@ -69,6 +69,10 @@ export function LpRoot({
       // パララックスの背景の動き(奥行き)。カードの動きと違い、編集画面でも出す(lp-parallax.css)
       data-lpp-depth={parallax && theme.motion !== "none" ? theme.motion : undefined}
     >
+      {/* Web フォント(スタイルがあり、書体が「スタイルの書体」のページだけ)。スタイルごとに別の CSS。precedence は付けない(付けると <head> に残り続け、
+          編集画面でスタイルを替えたあとも前のスタイルのフォントの宣言が残って、端末標準の並びの中の同じ名前(Noto Sans JP など)まで Web フォントになる)。
+          ルートの先頭に置くので、表示をふさぐのは本文より前(スタイルの CSS は 1 年キャッシュ) */}
+      {webCss && <link rel="stylesheet" href={webCss} />}
       {parallax && <LpBackdrop src={backdrop} />}
       {children}
     </div>

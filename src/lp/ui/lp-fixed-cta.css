@@ -59,9 +59,12 @@
   padding: 0 4px;
   color: var(--lp-fg);
   font-size: 12px;
-  font-weight: 600;
   line-height: 1.2;
   text-decoration: none;
+}
+/* 太さ・角の丸みは :where()(詳しさ 0)で。スタイルがあるページでは、スタイルの値(lp-style.css)が勝つ */
+:where(.lp-fixed-btn) {
+  font-weight: 600;
 }
 .lp-fixed-btn + .lp-fixed-btn {
   border-left: 1px solid var(--lp-line);
@@ -102,12 +105,14 @@
   padding: 16px 0;
   align-items: center;
   justify-content: center;
-  border-radius: 12px 0 0 12px;
   background: var(--lp-accent);
   color: var(--lp-accent-fg);
   text-decoration: none;
   box-shadow: 0 4px 16px rgb(0 0 0 / 0.12);
   pointer-events: auto;
+}
+:where(.lp-fixed-side) {
+  border-radius: 12px 0 0 12px;
 }
 .lp-fixed-side-text {
   display: block;

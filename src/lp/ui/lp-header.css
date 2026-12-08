@@ -167,8 +167,11 @@
   min-width: 0;
   align-items: center;
   font-size: 15px;
-  font-weight: 600;
   letter-spacing: 0.08em;
+}
+/* 太さは、詳しさ 0 の :where() で(スタイルがあるページでは、スタイルの太さ lp-style.css が、あとに書いてあるので勝つ) */
+:where(.lp-header-brand) {
+  font-weight: 600;
 }
 .lp-header-brand span {
   overflow: hidden;
@@ -178,12 +181,14 @@
 /* 店名が未設定のとき(編集画面だけ)。仮の店名に見えないよう、薄く小さくする */
 .lp-header-brand-unset {
   font-size: 12px;
-  font-weight: 400;
   letter-spacing: 0.02em;
   opacity: 0.55;
   border: 1px dashed currentColor;
   border-radius: 6px;
   padding: 2px 8px;
+}
+:where(.lp-header-brand-unset) {
+  font-weight: 400;
 }
 .lp-header-brand img {
   display: block;
@@ -301,13 +306,16 @@
   align-items: center;
   height: 38px;
   padding: 0 16px;
-  border-radius: 999px;
   background: var(--lp-accent);
   color: var(--lp-accent-fg) !important;
   font-size: 13px;
-  font-weight: 600;
   letter-spacing: 0.04em;
   white-space: nowrap;
+}
+/* 角の丸み・太さは :where()(詳しさ 0)で。スタイルがあるページでは、スタイルの値(lp-style.css)が勝つ */
+:where(.lp-header-cta) {
+  border-radius: 999px;
+  font-weight: 600;
 }
 @container (min-width: 768px) {
   .lp-header-cta {
