@@ -23,8 +23,8 @@ function shopLines(data: Pick<LpSources, "shop">, k: LpLook): Line[] {
   const line = (key: string, label: string, value: ReactNode, isTel = false): Line => ({ key, label, value, empty: false, tel: isTel });
   return [
     ...(shop.address.trim() ? [line("address", "住所", <span key="a" className="whitespace-pre-line">{shop.address}</span>)] : []),
-    ...(tel ? [line("tel", "電話", <a key="t" href={`tel:${tel}`} className={`${linkClass} tabular-nums${k.cls("lp-latin")}`}>{shop.phone}</a>, true)] : []),
-    line("hours", "営業時間", <span key="h" className={`tabular-nums${k.cls("lp-latin")}`}>{minToHm(shop.openMin)}〜{minToHm(shop.closeMin)}</span>),
+    ...(tel ? [line("tel", "電話", <a key="t" href={`tel:${tel}`} className={`${linkClass} tabular-nums${k.cls("lp-time")}`}>{shop.phone}</a>, true)] : []),
+    line("hours", "営業時間", <span key="h" className={`tabular-nums${k.cls("lp-time")}`}>{minToHm(shop.openMin)}〜{minToHm(shop.closeMin)}</span>),
     ...(closed.length ? [line("closed", "定休日", `${closed.join("・")}曜日`)] : []),
   ];
 }
@@ -33,7 +33,7 @@ function shopLines(data: Pick<LpSources, "shop">, k: LpLook): Line[] {
 function withLink(kind: InfoKind, value: string, node: ReactNode, editing: boolean, k: LpLook): ReactNode {
   if (editing) return node;
   const v = value.trim();
-  if (kind === "tel" && TEL(v)) return <a href={`tel:${TEL(v)}`} className={`${linkClass} tabular-nums${k.cls("lp-latin")}`}>{node}</a>;
+  if (kind === "tel" && TEL(v)) return <a href={`tel:${TEL(v)}`} className={`${linkClass} tabular-nums${k.cls("lp-time")}`}>{node}</a>;
   if (kind === "mail" && MAIL.test(v)) return <a href={`mailto:${v}`} className={linkClass}>{node}</a>;
   if (kind === "url" && safeUrl(v)) return <a href={safeUrl(v)} target="_blank" rel="noopener noreferrer" className={linkClass}>{node}</a>;
   return node;
@@ -48,7 +48,7 @@ export function Info({ section: s, data, text, editing = false, look: k = LEGACY
       key: `r${i}`,
       // 項目名が空で値がある行は、値だけを表の全幅に出す(公開ページ)
       label: text({ sectionId: s.id, path: `rows.${i}.label`, value: row.label, as: "span" }),
-      value: withLink(row.kind, row.value, text({ sectionId: s.id, path: `rows.${i}.value`, value: row.value, as: "span", className: row.kind === "tel" ? `tabular-nums${k.cls("lp-latin")}` : "" }), editing, k),
+      value: withLink(row.kind, row.value, text({ sectionId: s.id, path: `rows.${i}.value`, value: row.value, as: "span", className: row.kind === "tel" ? `tabular-nums${k.cls("lp-time")}` : "" }), editing, k),
       empty: !row.label.trim() && !editing,
       tel: row.kind === "tel",
       attrs: itemAttrs(editing, "rows", i, "項目"),
@@ -94,7 +94,7 @@ export function Info({ section: s, data, text, editing = false, look: k = LEGACY
           <circle cx="60" cy="21" r="3" />
         </svg>
         {tel && (
-          <a href={`tel:${tel}`} className={`text-[clamp(20px,3.6cqw,28px)] font-semibold tracking-[0.04em] text-(--lp-fg) tabular-nums${k.cls("lp-latin")}`}>
+          <a href={`tel:${tel}`} className={`text-[clamp(20px,3.6cqw,28px)] font-semibold tracking-[0.04em] text-(--lp-fg) tabular-nums${k.cls("lp-time")}`}>
             {data.shop.phone}
           </a>
         )}

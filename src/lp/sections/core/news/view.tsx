@@ -53,7 +53,7 @@ export function News({ section: s, data, text, editing = false, look: k = LEGACY
     it.tag.trim() || editing ? (
       <span className="inline-flex rounded-full border border-(--lp-accent) px-2.5 py-0.5 text-[12px] leading-snug font-semibold text-(--lp-accent)" {...k.at("chip")}>{text({ sectionId: s.id, path: `items.${i}.tag`, value: it.tag, as: "span" })}</span>
     ) : null;
-  const date = (it: NewsItem) => (it.date ? <time dateTime={it.date} className={`text-[13px] text-(--lp-muted) tabular-nums${k.cls("lp-latin")}`}>{dot(it.date)}</time> : null);
+  const date = (it: NewsItem) => (it.date ? <time dateTime={it.date} className={`text-[13px] text-(--lp-muted) tabular-nums${k.cls("lp-time")}`}>{dot(it.date)}</time> : null);
 
   // 一覧の 1 行(日付・札 → 見出し → 本文)
   const row = ({ item: it, i }: { item: NewsItem; i: number }, last: boolean) => (

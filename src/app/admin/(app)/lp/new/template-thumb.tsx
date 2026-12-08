@@ -2,6 +2,7 @@
 
 import { Component, type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import type { LpData, LpTheme } from "@/lp/core/doc";
+import { lpUsesWebFont } from "@/lp/core/fonts";
 import { LpSectionView } from "@/lp/sections/views";
 import { LpRoot } from "@/lp/ui/lp-view";
 import { plainText } from "@/lp/ui/section-kit";
@@ -37,7 +38,7 @@ function ThumbBody({ template, data, width }: { template: LpTemplate; data: LpDa
     <div inert aria-hidden className="pointer-events-none absolute top-0 left-0 origin-top-left select-none" style={{ width: BASE_W, height: BASE_H, transform: `scale(${scale})` }}>
       <LpRoot theme={theme} className="h-full overflow-hidden">
         {sections.map((s) => (
-          <LpSectionView key={s.id} section={s} data={data} text={plainText} styled={theme.style !== undefined} />
+          <LpSectionView key={s.id} section={s} data={data} text={plainText} styled={theme.style !== undefined} webfont={lpUsesWebFont(theme)} />
         ))}
       </LpRoot>
     </div>

@@ -52,12 +52,12 @@ export const SECTION_VIEWS: { [T in LpSectionType]: ComponentType<SectionProps<T
   contact: Contact,
 };
 
-/** セクション 1 つを、その種類の表示で描く。editing = 編集画面で描く。styled = スタイルがあるページ(新方式。見た目の役割の印を付ける。従来方式は何も足さない)。rhythm = このセクションの余白・帯(core/rhythm.ts の planRhythm。新方式だけ) */
-export function LpSectionView({ section, data, text, editing = false, styled = false, rhythm }: { section: LpSection; data: LpData; text: LpTextRender; editing?: boolean; styled?: boolean; rhythm?: LpRhythm }) {
+/** セクション 1 つを、その種類の表示で描く。editing = 編集画面で描く。styled = スタイルがあるページ(新方式。見た目の役割の印を付ける。従来方式は何も足さない)。rhythm = このセクションの余白・帯(core/rhythm.ts の planRhythm。新方式だけ)。webfont = Web フォントを読み込むページ(core/fonts.ts の lpUsesWebFont) */
+export function LpSectionView({ section, data, text, editing = false, styled = false, webfont = false, rhythm }: { section: LpSection; data: LpData; text: LpTextRender; editing?: boolean; styled?: boolean; webfont?: boolean; rhythm?: LpRhythm }) {
   // 種類と内容の組み合わせは LpSection の型で保証されている(表から取り出すと TypeScript が追えないので、ここだけ型を合わせる)
   const View = SECTION_VIEWS[section.type] as ComponentType<SectionProps<LpSectionType>>;
   // 太字・リンクを使える欄(def.ts の rich)を、文章の描き方に伝える(表示側の view.tsx は気にしなくてよい)
   const patterns = sectionDef(section.type).rich;
   const richText: LpTextRender = patterns ? (t) => text({ ...t, rich: isRichPath(patterns, t.path) }) : text;
-  return <View section={section} data={data} text={richText} editing={editing} look={lookOf(styled, rhythm)} />;
+  return <View section={section} data={data} text={richText} editing={editing} look={lookOf(styled, webfont, rhythm)} />;
 }

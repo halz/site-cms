@@ -3,8 +3,11 @@
 //   - 読み込むのは、スタイルがあり、書体が「スタイルの書体」(font: "style")のページだけ。従来方式・書体がゴシック/明朝のページは何も読み込まない(HTML も変えない)
 //   - 1 ページで読むフォントは 3 種まで(見出し・本文・英字)、1 種あたり 2〜3 本まで。ほかのスタイルのフォントは読み込まない(スタイルごとに CSS ファイルを分ける)
 //   - 日本語のフォントは 1 本の CSS が約 30KB(gzip)になる(字を 120 本ほどに分けて配る unicode-range の宣言が並ぶため)。
-//     見出しと本文を両方読むと表示をふさぐ CSS が 50KB を超えるので、5 系統のうち 4 系統は「見出し(日本語)+ 英字だけ Web フォント、本文は端末標準」にする。
-//     力強い・カタログだけは、見出し(900)と本文(400/700)が同じ Noto Sans JP の 1 つの可変フォントなので、本文まで読み込める
+//     見出しと本文を両方読むと表示をふさぐ CSS が 50KB を超えるので、本文は端末標準を基本にする(5 系統のうち 3 系統は「見出し(日本語)+ 英字だけ Web フォント」)。
+//     本文まで読むのは 2 系統だけで、そのスタイルに限り上限を 60KB(gzip)にゆるめる:
+//       ・力強い・カタログ: 見出し(900)と本文(400/700)が同じ Noto Sans JP の 1 つの可変フォント
+//       ・親しみ・ポップ: 見出し 700 と本文 500 が同じ Zen Maru Gothic(Windows・Android には日本語の丸ゴシックが無く、本文だけ普通のゴシックになるため)。
+//         字は絞らず、配られているスライスを全部読む(人名などのまれな漢字だけ別の書体になるのを避ける)。本文中の太字は、読み込み済みの 700 で出す
 //   - CSS・フォントのファイルは public/site-assets/fonts/ に置いた、配られている形のままのファイル(scripts/fonts/build.mts が取り込む。加工しない)。
 //     自分のサイトから配る(訪問者のブラウザーから Google などへは通信しない)
 
@@ -17,6 +20,10 @@ export const LP_WEB_FONT_VERSION = "v1";
 /** 各フォントの著作権表示とライセンス(SIL OFL 1.1)の全文 */
 export const LP_FONT_LICENSE_PATH = `${LP_WEB_FONT_BASE}/LICENSE.txt`;
 
+/** 表示をふさぐ CSS(スタイルごとに 1 本)の上限(gzip)。本文まで Web フォントで読むスタイルに限り、ゆるめる */
+export const LP_WEB_CSS_MAX_KB = 50;
+export const LP_WEB_CSS_MAX_KB_WITH_BODY = 60;
+
 export type LpWebRole = "head" | "body" | "latin";
 /** 読み込む 1 本: フォントの名前・太さ(CSS の font-weight。可変フォントは範囲 "400..900")・斜体も読むか */
 export type LpWebFace = { family: string; weight: string; italic: boolean };
@@ -26,12 +33,13 @@ const face = (family: string, weight: string, italic = false): LpWebFace => ({ f
 
 /**
  * スタイルごとの読み込み。値は仕様 1.5 の書体の欄(見出し・本文・英字の名前と太さ)。
- * 無い役割(body)は、端末標準の並びのまま。見出しの太字(--lp-fw-strong。ボタンなど)は、同じ見出しの 1 本の太さで出す(font-synthesis-weight: none。lp-style.css)
+ * 無い役割(body)は、端末標準の並びのまま。Web フォントで描く役割(見出し・ボタン・ラベル・番号・価格など)の太字(--lp-fw-strong)は、読み込んだ太さで出す
+ * (font-synthesis-weight: none。lp-style.css)。端末の書体で描く本文の太字には付けない(ブラウザーが太字を作れるように)
  */
 export const LP_WEB_PLAN: Record<LpStyleId, LpWebPlan> = {
   minimal: { head: face("Zen Kaku Gothic New", "500"), latin: face("Jost", "500") },
   natural: { head: face("Shippori Mincho", "500"), latin: face("Cormorant Garamond", "500", true) },
-  pop: { head: face("Zen Maru Gothic", "700"), latin: face("Jost", "600") },
+  pop: { head: face("Zen Maru Gothic", "700"), body: face("Zen Maru Gothic", "500"), latin: face("Jost", "600") },
   classic: { head: face("Zen Old Mincho", "700"), latin: face("Cormorant Garamond", "500", true) },
   bold: { head: face("Noto Sans JP", "400..900"), body: face("Noto Sans JP", "400..900"), latin: face("Oswald", "600") },
 };
@@ -44,6 +52,9 @@ export function lpWebPlan(style: LpStyleId | undefined, font: string): LpWebPlan
   if (!style || font !== "style") return null;
   return LP_WEB_PLAN[style];
 }
+
+/** Web フォントを読み込むページか(lpWebPlan が null でない)。表示(view.tsx)の一部は、Web フォントを読むときだけ、印を足す(端末の書体のページの HTML を変えないため) */
+export const lpUsesWebFont = (theme: { style?: LpStyleId; font: string }): boolean => lpWebPlan(theme.style, theme.font) !== null;
 
 /** 同じ名前・太さ・斜体は 1 本にまとめた、読み込むフォントの一覧(見出しと本文が同じフォントなら 1 本) */
 export function lpWebFaces(plan: LpWebPlan): LpWebFace[] {

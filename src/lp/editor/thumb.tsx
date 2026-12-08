@@ -6,6 +6,7 @@ import { LpRoot } from "@/lp/ui/lp-view";
 import { LpSectionView } from "@/lp/sections/views";
 import { plainText } from "@/lp/ui/section-kit";
 import type { LpData, LpSection, LpTheme } from "@/lp/core/doc";
+import { lpUsesWebFont } from "@/lp/core/fonts";
 
 export type Device = "pc" | "sp";
 
@@ -59,7 +60,7 @@ export function SectionThumb({
         {/* 枠より短いデザインでも、下に白い帯が出ないよう、枠の高さいっぱいまで地の色で埋める */}
         <div inert className="pointer-events-none absolute top-0 left-0 origin-top-left select-none" style={{ width: base, height: h / (w / base), transform: `scale(${w / base})` }}>
           <LpRoot theme={theme} className="min-h-full">
-            <LpSectionView section={section} data={data} text={plainText} styled={theme.style !== undefined} />
+            <LpSectionView section={section} data={data} text={plainText} styled={theme.style !== undefined} webfont={lpUsesWebFont(theme)} />
           </LpRoot>
         </div>
         {active && (

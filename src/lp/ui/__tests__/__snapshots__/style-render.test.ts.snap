@@ -2,120 +2,120 @@
 
 exports[`スタイルあり > bold > 密度 airy 1`] = `
 {
-  "editing": "177557 cdd9a039fe6336ba",
-  "empty": "95931 3e585e94da9d77e3",
-  "public": "153583 ed7c7197d74c1779",
+  "editing": "177650 0ef5c43f14394c11",
+  "empty": "96032 a6e04a1a6cf68bec",
+  "public": "153663 25d5d7ac55300a8f",
 }
 `;
 
 exports[`スタイルあり > bold > 密度 normal 1`] = `
 {
-  "editing": "177557 cdd9a039fe6336ba",
-  "empty": "95933 271695e72651b00d",
-  "public": "153585 ec4d847fad25c585",
+  "editing": "177650 0ef5c43f14394c11",
+  "empty": "96034 7c7526d2740a3de2",
+  "public": "153665 430de6bfe44e856a",
 }
 `;
 
 exports[`スタイルあり > bold > 密度 tight 1`] = `
 {
-  "editing": "177557 cdd9a039fe6336ba",
-  "empty": "95932 27136b6cc1e5ce8f",
-  "public": "153584 61e7bfd78137f1e0",
+  "editing": "177650 0ef5c43f14394c11",
+  "empty": "96033 c61019f4fe428f34",
+  "public": "153664 59d665ef65f16628",
 }
 `;
 
 exports[`スタイルあり > classic > 密度 airy 1`] = `
 {
-  "editing": "177557 cdd9a039fe6336ba",
-  "empty": "95732 19f418858b800cbb",
-  "public": "153384 3ddd3bd481921e10",
+  "editing": "177650 0ef5c43f14394c11",
+  "empty": "95833 abea9e768c718c59",
+  "public": "153464 707caec394338324",
 }
 `;
 
 exports[`スタイルあり > classic > 密度 normal 1`] = `
 {
-  "editing": "177557 cdd9a039fe6336ba",
-  "empty": "95734 20c0771d8dd90d9c",
-  "public": "153386 6276a5dc1fe2b85a",
+  "editing": "177650 0ef5c43f14394c11",
+  "empty": "95835 ae491349fb94a7d7",
+  "public": "153466 47b3c5b8ef73e271",
 }
 `;
 
 exports[`スタイルあり > classic > 密度 tight 1`] = `
 {
-  "editing": "177557 cdd9a039fe6336ba",
-  "empty": "95733 7d45c02ac8ae3974",
-  "public": "153385 03877affc5a27459",
+  "editing": "177650 0ef5c43f14394c11",
+  "empty": "95834 93af42fe7389dbb3",
+  "public": "153465 c5bfc782d0853baa",
 }
 `;
 
 exports[`スタイルあり > minimal > 密度 airy 1`] = `
 {
-  "editing": "177557 cdd9a039fe6336ba",
-  "empty": "95890 51ae664789dc7db2",
-  "public": "153542 9394ebdf206d379b",
+  "editing": "177650 0ef5c43f14394c11",
+  "empty": "95991 1c4443a230c77a95",
+  "public": "153622 aa91ff472fdbf3a0",
 }
 `;
 
 exports[`スタイルあり > minimal > 密度 normal 1`] = `
 {
-  "editing": "177557 cdd9a039fe6336ba",
-  "empty": "95892 a83ad71d7e7a7610",
-  "public": "153544 c86942225e4624c9",
+  "editing": "177650 0ef5c43f14394c11",
+  "empty": "95993 79d38fedf5307b13",
+  "public": "153624 8db23ae03c2b1ef5",
 }
 `;
 
 exports[`スタイルあり > minimal > 密度 tight 1`] = `
 {
-  "editing": "177557 cdd9a039fe6336ba",
-  "empty": "95891 b84567fd2bb9b2ef",
-  "public": "153543 acb5dab8e9732f3b",
+  "editing": "177650 0ef5c43f14394c11",
+  "empty": "95992 ba169e2ff3b20ce1",
+  "public": "153623 a6fb1f672265137a",
 }
 `;
 
 exports[`スタイルあり > natural > 密度 airy 1`] = `
 {
-  "editing": "177557 cdd9a039fe6336ba",
-  "empty": "95810 749cd562b523c656",
-  "public": "153462 fb80166e6acb04e1",
+  "editing": "177650 0ef5c43f14394c11",
+  "empty": "95911 267b887d481a5d0e",
+  "public": "153542 63705a4eaeba45de",
 }
 `;
 
 exports[`スタイルあり > natural > 密度 normal 1`] = `
 {
-  "editing": "177557 cdd9a039fe6336ba",
-  "empty": "95812 9b4bc1e6f3037f52",
-  "public": "153464 2dd207ec0dfb0881",
+  "editing": "177650 0ef5c43f14394c11",
+  "empty": "95913 88595ff55f31d2c1",
+  "public": "153544 08cc9aaa06a7a585",
 }
 `;
 
 exports[`スタイルあり > natural > 密度 tight 1`] = `
 {
-  "editing": "177557 cdd9a039fe6336ba",
-  "empty": "95811 e76894673c800d4b",
-  "public": "153463 6110c5f62d6c874a",
+  "editing": "177650 0ef5c43f14394c11",
+  "empty": "95912 4678b770ec35bf44",
+  "public": "153543 d12d85569a0985cf",
 }
 `;
 
 exports[`スタイルあり > pop > 密度 airy 1`] = `
 {
-  "editing": "177557 cdd9a039fe6336ba",
-  "empty": "96024 966b52524c586249",
-  "public": "153676 4336af3f9af14e07",
+  "editing": "177650 0ef5c43f14394c11",
+  "empty": "96183 d64d0c673120d59c",
+  "public": "153814 8866bc1e922f4cb4",
 }
 `;
 
 exports[`スタイルあり > pop > 密度 normal 1`] = `
 {
-  "editing": "177557 cdd9a039fe6336ba",
-  "empty": "96026 847886cb23882e5c",
-  "public": "153678 a4db7e0079364c2b",
+  "editing": "177650 0ef5c43f14394c11",
+  "empty": "96185 2a2196e8e9e248f2",
+  "public": "153816 c2d43b95f541ef0c",
 }
 `;
 
 exports[`スタイルあり > pop > 密度 tight 1`] = `
 {
-  "editing": "177557 cdd9a039fe6336ba",
-  "empty": "96025 6832f3334705c21e",
-  "public": "153677 28f14e14e0d170b3",
+  "editing": "177650 0ef5c43f14394c11",
+  "empty": "96184 45756ea8ae4044cb",
+  "public": "153815 3cb3c0b933c53acb",
 }
 `;

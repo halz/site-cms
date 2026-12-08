@@ -35,31 +35,47 @@ export function plainTextWith(pageLinks: Readonly<Record<number, string>>): LpTe
 //       hero = メインビジュアルの高さ(最小の高さ・上下の余白。lp-style.css)/ heroMin・heroPad = 左右分割の、枠の最小の高さ・文字の側の上下の余白 / heroPhoto = hero の、写真を大きく(高さの目安だけ大きい)/ heroImg = 左右分割の写真(スマホでは文字の下に積むので、低くする)
 //       sec には、ページの上から決めた余白・帯(core/rhythm.ts)が data-lp-size / data-lp-band / data-lp-merge / data-lp-compact として付く(lookOf の第 2 引数)
 // 文章の役割はクラス(text() の className に足す。編集画面の文字欄にもそのまま付く): lp-eyebrow = 英字ラベル / lp-lead = 要約 / lp-body = 本文 /
-//       lp-num = 項目の番号(01・STEP 01。形は data-lp-num) / lp-latin = 数字・価格(英字の書体) /
+//       lp-num = 項目の番号(01・STEP 01。形は data-lp-num) / lp-step = 番号の前の「STEP」「POINT」の文字 / lp-latin = 数字・価格(英字の書体) / lp-time = 時刻・電話・日付・営業時間の数字(本文の書体 + 桁をそろえる) /
 //       lp-h3 = 項目の見出し(カード・ステップ・人の名前・カテゴリ名。--lp-fs-h3) / lp-strong = 行の名前・問い・お知らせの題(太さだけ --lp-fw-strong) /
 //       lp-stat = 「数字で見る」の大きな数字の枠(--lp-fs-num) / lp-nonum = lp-eyebrow に添えて、和の章の番号(其の一)を付けない・数えない(メインビジュアル) /
 //       lp-aligned = セクションの注・空の案内(従来は中央寄せ)。見出しを左寄せにするスタイル(data-lp-align=left)では、見出しに合わせて左寄せにする
 export type LpRole = "sec" | "card" | "flush" | "shape" | "img" | "btn" | "chip" | "row" | "gap" | "gapy" | "stack" | "head" | "hero" | "heroMin" | "heroPad" | "heroPhoto" | "heroImg";
-export type LpTextRole = "lp-eyebrow" | "lp-lead" | "lp-body" | "lp-num" | "lp-latin" | "lp-h3" | "lp-strong" | "lp-stat" | "lp-nonum" | "lp-aligned";
+export type LpTextRole = "lp-eyebrow" | "lp-lead" | "lp-body" | "lp-num" | "lp-step" | "lp-latin" | "lp-time" | "lp-h3" | "lp-strong" | "lp-stat" | "lp-nonum" | "lp-aligned";
 export type LpLook = {
   /** スタイルがあるか(新方式) */
   styled: boolean;
+  /** Web フォントを読み込むページか(スタイルがあり、書体が「スタイルの書体」)。端末の書体のページの HTML を変えないため、lp-time・lp-step はこのときだけ付く */
+  web: boolean;
   /** 要素に足す属性(従来方式は何も足さない)。使い方: <section {...k.at("sec")}> */
   at: (...roles: LpRole[]) => { "data-lp-k"?: string; "data-lp-size"?: string; "data-lp-band"?: string; "data-lp-merge"?: string; "data-lp-compact"?: string };
   /** 文章の className に足す(先頭の空白つき。従来方式は空文字) */
   cls: (...roles: LpTextRole[]) => string;
 };
 const NO_ATTRS = {} as const;
-export const LEGACY_LOOK: LpLook = { styled: false, at: () => NO_ATTRS, cls: () => "" };
-export const STYLED_LOOK: LpLook = { styled: true, at: (...roles) => ({ "data-lp-k": roles.join(" ") }), cls: (...roles) => ` ${roles.join(" ")}` };
+export const LEGACY_LOOK: LpLook = { styled: false, web: false, at: () => NO_ATTRS, cls: () => "" };
+/**
+ * スタイルがあり、Web フォントを読まないページ(書体がゴシック体・明朝体): lp-time は、これまでどおり lp-latin(英字の書体 = 端末の並び)、lp-step は付けない。
+ * 公開 HTML・見た目をこれまでと同じにするため(Web フォントを読むときだけ、新しい役割を使う)
+ */
+export const STYLED_LOOK: LpLook = {
+  styled: true,
+  web: false,
+  at: (...roles) => ({ "data-lp-k": roles.join(" ") }),
+  cls: (...roles) => {
+    const rs = roles.filter((r) => r !== "lp-step").map((r) => (r === "lp-time" ? "lp-latin" : r));
+    return rs.length ? ` ${rs.join(" ")}` : "";
+  },
+};
+export const STYLED_WEB_LOOK: LpLook = { styled: true, web: true, at: STYLED_LOOK.at, cls: (...roles) => ` ${roles.join(" ")}` };
 /** 余白・帯(rhythm)の印: 短い・通常・長い / 帯の色 / 続く短い塊の 2 つ目 / メインビジュアルの直後の数字。値は lp-style.css が決める */
 const rhythmAttrs = (r: LpRhythm) => ({ "data-lp-size": r.size, "data-lp-band": r.band, "data-lp-merge": r.merge ? "" : undefined, "data-lp-compact": r.compact ? "" : undefined });
-/** rhythm = このセクションの余白・帯(planRhythm の結果)。渡さない・従来方式のときは、余白・帯の印を付けない */
-export const lookOf = (styled: boolean | undefined, rhythm?: LpRhythm): LpLook => {
+/** web = Web フォントを読み込むページ。rhythm = このセクションの余白・帯(planRhythm の結果)。渡さない・従来方式のときは、余白・帯の印を付けない */
+export const lookOf = (styled: boolean | undefined, web?: boolean, rhythm?: LpRhythm): LpLook => {
   if (!styled) return LEGACY_LOOK;
-  if (!rhythm) return STYLED_LOOK;
+  const base = web ? STYLED_WEB_LOOK : STYLED_LOOK;
+  if (!rhythm) return base;
   const extra = rhythmAttrs(rhythm);
-  return { styled: true, at: (...roles) => ({ "data-lp-k": roles.join(" "), ...(roles.includes("sec") ? extra : null) }), cls: STYLED_LOOK.cls };
+  return { styled: true, web: base.web, at: (...roles) => ({ "data-lp-k": roles.join(" "), ...(roles.includes("sec") ? extra : null) }), cls: base.cls };
 };
 
 /** editing = 編集画面で描く(空のボタン・表示されないボタン・未設定の写真も、場所が分かるように出す) */

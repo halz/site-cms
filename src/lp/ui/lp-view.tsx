@@ -4,6 +4,7 @@ import { type CSSProperties, Fragment, type ReactNode } from "react";
 import { docHasRichLink, fixedCtaLinks, headerLinks, headerView, type LpData, type LpDoc, type LpLayoutId, type LpMotionId, type LpTheme, lpSectionAnchor, parallaxBackdrop } from "@/lp/core/doc";
 import { parallaxVars } from "@/lp/core/parallax";
 import { planRhythm } from "@/lp/core/rhythm";
+import { lpUsesWebFont } from "@/lp/core/fonts";
 import { legacyLinkVars, resolveTheme } from "@/lp/core/style";
 import { headerFor, isMultiPage, type LpSiteView, resolveFooter } from "@/lp/core/site";
 import { LpFixedCta } from "./lp-fixed-cta";
@@ -123,7 +124,7 @@ export function LpView({ doc, data, text: textProp, className = "", motion = fal
     .map((s) => (
       <Fragment key={s.id}>
         {anchored.has(s.id) && <span id={lpSectionAnchor(s.id)} className="lp-anchor" aria-hidden />}
-        <LpSectionView section={s} data={data} text={text} styled={styled} rhythm={rhythm?.get(s.id)} />
+        <LpSectionView section={s} data={data} text={text} styled={styled} webfont={lpUsesWebFont(doc.theme)} rhythm={rhythm?.get(s.id)} />
       </Fragment>
     ));
   // 共通フッター(ひとこと・営業時間・SNS など)は共通設定を使うサイトなら、ナビが「ページの中のリンク」でも使う(ページの一覧だけは、ページ間のナビのときだけ)

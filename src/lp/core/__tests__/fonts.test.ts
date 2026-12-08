@@ -3,7 +3,7 @@ import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { gzipSync } from "node:zlib";
 import { describe, expect, it } from "vitest";
-import { faceId, LP_FONT_LICENSE_PATH, LP_WEB_FONT_BASE, LP_WEB_JA_FAMILIES, LP_WEB_PLAN, lpWebFaceDir, lpWebFaces, lpWebFontCssHref, lpWebPlan } from "../fonts";
+import { faceId, LP_FONT_LICENSE_PATH, LP_WEB_CSS_MAX_KB, LP_WEB_CSS_MAX_KB_WITH_BODY, LP_WEB_FONT_BASE, LP_WEB_JA_FAMILIES, LP_WEB_PLAN, lpWebFaceDir, lpWebFaces, lpWebFontCssHref, lpWebPlan } from "../fonts";
 import { LP_FONTS } from "../palette";
 import { LP_FONT_ROLE_STACKS, LP_STYLE_IDS, LP_STYLES, resolveTheme } from "../style";
 
@@ -11,11 +11,11 @@ const PUBLIC = join(__dirname, "../../../../public");
 const FONT_DIR = join(PUBLIC, LP_WEB_FONT_BASE);
 const read = (p: string) => readFileSync(join(PUBLIC, p), "utf8");
 
-/** スタイルごとに読むフォント・太さ(仕様 5 章の「採用候補の組み合わせ」から、本文を端末標準にしたもの)。変えたら、この表も変える */
+/** スタイルごとに読むフォント・太さ(仕様 5 章の「採用候補の組み合わせ」から、本文を端末標準にしたもの。本文まで読むのは、力強い・ポップだけ)。変えたら、この表も変える */
 const EXPECTED: Record<string, { head: string; body: string | null; latin: string }> = {
   minimal: { head: "Zen Kaku Gothic New 500", body: null, latin: "Jost 500" },
   natural: { head: "Shippori Mincho 500", body: null, latin: "Cormorant Garamond 500 italic" },
-  pop: { head: "Zen Maru Gothic 700", body: null, latin: "Jost 600" },
+  pop: { head: "Zen Maru Gothic 700", body: "Zen Maru Gothic 500", latin: "Jost 600" },
   classic: { head: "Zen Old Mincho 700", body: null, latin: "Cormorant Garamond 500 italic" },
   bold: { head: "Noto Sans JP 400..900", body: "Noto Sans JP 400..900", latin: "Oswald 600" },
 };
@@ -49,8 +49,10 @@ describe("どのスタイルが、どのフォントを読むか", () => {
       const faces = lpWebFaces(LP_WEB_PLAN[style]);
       const families = new Set(faces.map((f) => f.family));
       expect(families.size, style).toBeLessThanOrEqual(3);
-      for (const fam of families) expect(faces.filter((f) => f.family === fam).length, `${style} ${fam}`).toBeLessThanOrEqual(1);
+      // 同じ家族を 2 つの太さで読むのは、ポップ(見出し 700 + 本文 500)だけ
+      for (const fam of families) expect(faces.filter((f) => f.family === fam).length, `${style} ${fam}`).toBeLessThanOrEqual(style === "pop" && fam === "Zen Maru Gothic" ? 2 : 1);
     }
+    expect(lpWebFaces(LP_WEB_PLAN.pop).map(faceId)).toEqual(["zen-maru-gothic-700", "zen-maru-gothic-500", "jost-600"]);
     // 見出しと本文が同じフォント・太さなら 1 本にまとまる(力強い・カタログの Noto Sans JP)
     expect(lpWebFaces(LP_WEB_PLAN.bold).map((f) => f.family)).toEqual(["Noto Sans JP", "Oswald"]);
     expect(lpWebFaces(LP_WEB_PLAN.minimal).map((f) => f.family)).toEqual(["Zen Kaku Gothic New", "Jost"]);
@@ -96,6 +98,24 @@ describe("どのスタイルが、どのフォントを読むか", () => {
       }
     }
   });
+
+  it("ポップの本文は、Web フォントを読むので、Zen Maru Gothic が先頭。読まないページ(書体がゴシック体・従来方式)の並びは変わらない", () => {
+    const v = resolveTheme({ palette: "linen", font: "style", style: "pop" }).vars;
+    expect(v["--lp-font-body"]).toBe(`"Zen Maru Gothic", ${LP_FONT_ROLE_STACKS.maru}`);
+    expect(v["--lp-font-body"]).toMatch(/^"Zen Maru Gothic", "Hiragino Maru Gothic ProN", /);
+    const sans = resolveTheme({ palette: "linen", font: "sans", style: "pop" }).vars;
+    expect(sans["--lp-font-body"]).toBe(LP_FONTS.sans.stack);
+  });
+
+  it("本文を Web フォントにしないスタイルの本文は、端末標準のまま(和の本文: 端末の明朝の並び)", () => {
+    for (const style of ["minimal", "natural", "classic"] as const) {
+      const v = resolveTheme({ palette: "linen", font: "style", style }).vars;
+      expect(v["--lp-font-body"], style).toBe(LP_FONT_ROLE_STACKS[LP_STYLES[style].fonts.body]);
+    }
+    // 和の本文の並び(仕様 5 章は "Hiragino Mincho ProN","Yu Mincho","YuMincho","Noto Serif CJK JP","Noto Serif JP",serif。いまは YuMincho・Noto Serif CJK JP が無く、MS PMincho がある。
+    // 端末の書体のページの見た目を変えないため、今回は変えない = 現状を固定して、変えたときに気づけるようにする)
+    expect(LP_FONT_ROLE_STACKS.mincho).toBe('"Hiragino Mincho ProN", "Yu Mincho", "Noto Serif JP", "MS PMincho", serif');
+  });
 });
 
 describe("置いたファイル(public/site-assets/fonts)", () => {
@@ -130,10 +150,12 @@ describe("置いたファイル(public/site-assets/fonts)", () => {
       expect(rules.filter((r) => r.includes(`${lpWebFaceDir(f)}/`)).length, `${style} ${f.family}`).toBeGreaterThan(100);
   });
 
-  it("表示をふさぐ CSS は、スタイルごとに 50KB(gzip)以内", () => {
+  it("表示をふさぐ CSS は、スタイルごとに 50KB(gzip)以内。本文まで Web フォントで読むスタイル(力強い・ポップ)だけ 60KB 以内", () => {
+    expect(LP_STYLE_IDS.filter((s) => LP_WEB_PLAN[s].body)).toEqual(["pop", "bold"]);
     for (const style of LP_STYLE_IDS) {
       const gz = gzipSync(readFileSync(join(PUBLIC, lpWebFontCssHref(style))), { level: 9 }).length;
-      expect(gz, `${style} ${gz}B`).toBeLessThan(50 * 1024);
+      const max = LP_WEB_PLAN[style].body ? LP_WEB_CSS_MAX_KB_WITH_BODY : LP_WEB_CSS_MAX_KB;
+      expect(gz, `${style} ${gz}B`).toBeLessThan(max * 1024);
     }
   });
 

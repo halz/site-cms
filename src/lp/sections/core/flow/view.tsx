@@ -74,7 +74,7 @@ export function Flow({ section: s, text, editing = false, look: k = LEGACY_LOOK 
                     k.styled ? (
                       // 新方式: 番号の面(丸・四角)に「STEP」が入らないよう、「STEP」と番号(lp-num)を分ける
                       <p className="flex items-center gap-2 text-[12px] leading-none font-semibold tracking-[0.2em] text-(--lp-accent)">
-                        <span>STEP</span>
+                        <span className={k.web ? "lp-step" : undefined}>STEP</span>
                         <span className="lp-num">{pad2(kk + 1)}</span>
                       </p>
                     ) : (

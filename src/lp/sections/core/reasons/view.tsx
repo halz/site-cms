@@ -56,7 +56,14 @@ export function Reasons({ section: s, text, editing, look: k = LEGACY_LOOK }: Se
                 {k.styled ? (
                   // 番号の形(丸・漢数字の枠など)は「番号」だけに当てる(「POINT」まで丸に入れない)
                   <p className="flex items-center gap-2 text-[12px] leading-none font-semibold tracking-[0.2em] text-(--lp-accent) lp-latin">
-                    POINT <span className="lp-num">{pad2(n + 1)}</span>
+                    {k.web ? (
+                      <>
+                        <span className="lp-step">POINT</span>{" "}
+                      </>
+                    ) : (
+                      "POINT "
+                    )}
+                    <span className="lp-num">{pad2(n + 1)}</span>
                   </p>
                 ) : (
                   <p className="text-[12px] leading-none font-semibold tracking-[0.2em] text-(--lp-accent)">POINT {pad2(n + 1)}</p>
