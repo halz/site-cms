@@ -25,6 +25,7 @@ import {
   sectionDef,
 } from "@/lp/core/doc";
 import { setSectionProp, setTheme, setVariant } from "@/lp/core/edit";
+import type { DocOp } from "@/lp/core/track";
 import { SectionFields } from "@/lp/sections/fields";
 import { type AiInfo, AiPanel } from "./ai-panel";
 import { SectionStatus } from "./field-kit";
@@ -40,7 +41,13 @@ export type NotifyOptions = { undo?: boolean; action?: { label: string; run: () 
 
 export type EditorOps = {
   /** 内容を変える(履歴に 1 手として残る。key が同じ入力は続けて 1 手にまとまる)。何も変わらなかったときは false */
-  apply: (fn: (d: LpDoc) => LpDoc, key?: string | null) => boolean;
+  apply: (fn: (d: LpDoc) => LpDoc, key?: string | null, hints?: readonly DocOp[] | ((before: LpDoc, after: LpDoc) => readonly DocOp[])) => boolean;
+  /**
+   * 文書を変えた操作の数(いまの画面に対応する)と、ある数からあとの操作(core/track.ts)。写真の保存待ちの入れ先を追いかける。
+   * hints = セクションの中の操作の申告(項目の追加・削除・移動、文字・写真だけの書き換え = leaf)。申告の無い内容の変更は、そのセクションの保存待ちの写真を「入れない」にする
+   */
+  seq: number;
+  opsSince: (seq: number) => readonly DocOp[];
   select: (id: string | null, opts?: { scroll?: boolean }) => void;
   openAdd: (index: number) => void;
   closeAdd: () => void;
@@ -433,7 +440,9 @@ function SectionPanel({
 /** セクションの種類ごとの「内容」(編集フォームは src/lp/sections/<パック>/<種類>/fields.tsx) */
 function ContentFields({ doc, section, data, ops, pageId }: { doc: LpDoc; section: LpSection; data: LpData; ops: EditorOps; pageId: number }) {
   // 文字の入力は、続けて打った分を「元に戻す」1 回にまとめる(key)。切り替え・選択は毎回 1 回
-  const set = (path: string, v: unknown, typing = true) => ops.apply((d) => setSectionProp(d, section.id, path, v), typing ? `${section.id}:${path}` : null);
+  // 文字・数・真偽・写真(値が 1 つ)の書き換えは、並びを変えない(leaf)。一覧などをまとめて置き換える書き換えは、申告しない(保存待ちの写真は入れない側へ)
+  const set = (path: string, v: unknown, typing = true) =>
+    ops.apply((d) => setSectionProp(d, section.id, path, v), typing ? `${section.id}:${path}` : null, v === null || typeof v !== "object" ? [{ k: "leaf", sectionId: section.id }] : []);
   return (
     <>
       <SectionFields section={section} doc={doc} data={data} ops={ops} pageId={pageId} set={set} />

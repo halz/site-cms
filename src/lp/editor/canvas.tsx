@@ -182,7 +182,7 @@ export function Canvas({
       // 太字・リンクを使える欄(def.ts の rich)。記号を付ける・外す変更は、文字を打つ変更とは別の 1 手
       rich={rich === true}
       onNotice={ops.notify}
-      onChange={(v, kind) => ops.apply((d) => setSectionProp(d, sectionId, path, v), kind === "fmt" ? `${sectionId}:${path}:fmt` : `${sectionId}:${path}`)}
+      onChange={(v, kind) => ops.apply((d) => setSectionProp(d, sectionId, path, v), kind === "fmt" ? `${sectionId}:${path}:fmt` : `${sectionId}:${path}`, [{ k: "leaf", sectionId }])}
       onFocus={() => onFocusPart({ sectionId, path })}
     />
   );

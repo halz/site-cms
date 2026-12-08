@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from
 import { ChevronLeft, ClockIcon, MonitorIcon, RedoIcon, SmartphoneIcon, Tag, UndoIcon } from "@/lp/host/ui";
 import { type LpData, type LpDoc, LP_SECTIONS, type LpSection, type LpSectionType, LP_STATUS_LABELS, lpStatus, newSectionId } from "@/lp/core/doc";
 import { sampleLeft } from "@/lp/core/sample";
+import { type DocOp, opsFor } from "@/lp/core/track";
 import { commit, duplicateSection, type History, initHistory, insertSection, moveSection, moveSectionTo, redo, removeSection, setHidden, undo } from "@/lp/core/edit";
 import { createCheckpoint, publishDraft, saveDraft } from "./actions";
 import type { AiInfo } from "./ai-panel";
@@ -54,11 +55,19 @@ export function LpEditor({
   const [hist, setHist] = useState(() => initHistory(page.draft));
   // 履歴の最新(状態の更新を待たずに読める控え)。通知の「元に戻す」が、その操作の直後の内容かを確かめるために使う。履歴の更新は必ず update を通す
   const histRef = useRef(hist);
-  const update = useCallback((fn: (h: History) => History) => {
-    const next = fn(histRef.current);
-    if (next === histRef.current) return;
+  // 写真の保存待ちの入れ先を追うための、文書を変えた操作の記録(core/track.ts)。並びを変えない変更(文字・写真・設定)は残さない。
+  // 文書を変える入口はすべてこの update を通る: apply は操作の申告(hints)を確かめて記録し、申告の無い・確かめられない変更と、元に戻す・やり直す(hints なし)は「入れない」側に記録する
+  const opLog = useRef<DocOp[]>([]);
+  const [opSeq, setOpSeq] = useState(0);
+  const update = useCallback((fn: (h: History) => History, hints?: readonly DocOp[] | ((before: LpDoc, after: LpDoc) => readonly DocOp[])) => {
+    const prev = histRef.current;
+    const next = fn(prev);
+    if (next === prev) return;
     histRef.current = next;
+    const ops = opsFor(prev.present, next.present, typeof hints === "function" ? hints(prev.present, next.present) : hints);
+    if (ops.length) opLog.current = [...opLog.current, ...ops];
     setHist(next);
+    setOpSeq(opLog.current.length);
   }, []);
   const doc = hist.present;
   const [savedDoc, setSavedDoc] = useState(page.draft); // サーバーに保存済みの内容
@@ -180,9 +189,9 @@ export function LpEditor({
 
   /** 内容を変える(履歴に 1 手として残る)。変わったか(何もしない操作でなかったか)を返す */
   const apply = useCallback(
-    (fn: (d: LpDoc) => LpDoc, key: string | null = null) => {
+    (fn: (d: LpDoc) => LpDoc, key: string | null = null, hints: readonly DocOp[] | ((before: LpDoc, after: LpDoc) => readonly DocOp[]) = []) => {
       const before = histRef.current;
-      update((h) => commit(h, fn(h.present), key, Date.now()));
+      update((h) => commit(h, fn(h.present), key, Date.now()), hints);
       return histRef.current !== before;
     },
     [update],
@@ -190,6 +199,8 @@ export function LpEditor({
 
   const ops: EditorOps = {
     apply,
+    seq: opSeq,
+    opsSince: (seq) => opLog.current.slice(seq),
     select: (id, opts) => {
       setSelectedId(id);
       setAdding(null);
@@ -503,14 +514,14 @@ export function LpEditor({
       <div
         role="status"
         aria-live="polite"
-        className={`fixed bottom-5 left-1/2 z-50 -translate-x-1/2 ${notice ? "" : "pointer-events-none"}`}
+        className={`fixed bottom-5 left-1/2 z-50 w-max max-w-[calc(100vw-2rem)] -translate-x-1/2 ${notice ? "" : "pointer-events-none"}`}
         onMouseEnter={() => (noticeHeld.current = true)}
         onMouseLeave={() => (noticeHeld.current = false)}
         onFocus={() => (noticeHeld.current = true)}
         onBlur={() => (noticeHeld.current = false)}
       >
         {notice && (
-          <div className="flex max-w-[calc(100vw-2rem)] items-center gap-2 rounded-full bg-foreground py-2 pr-2 pl-4 text-[13px] text-background shadow-overlay" data-lp-notice>
+          <div className="flex items-center gap-2 rounded-3xl bg-foreground py-2 pr-2 pl-4 text-[13px] text-background shadow-overlay" data-lp-notice>
             <span className="min-w-0 [overflow-wrap:anywhere]">{notice.text}</span>
             {(notice.action || (notice.undoOf && notice.undoOf === hist.present)) && (
               <button

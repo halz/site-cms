@@ -1,8 +1,28 @@
-// 写真の保存待ちのあいだに、項目の並べ替え・削除・セクションの移動や削除・元に戻すが入っても、
-// 別の項目へ写真が入らないこと(core/edit.ts の photoSlot・locatePhoto・placePhotos)。見分けられなくなったときは「入れない」(null)
+// 写真の保存待ちのあいだに、項目の追加・削除・並べ替え、親(カテゴリ)の動き、セクションの移動・削除・複製、元に戻すが入っても、
+// 別の項目へ写真が入らないこと。入れ先は、待っているあいだに起きた「操作」を当てはめて追いかける(core/track.ts。中身の照合はしない)。
+// 追いかけられなければ「入れない」(null)。Sim は、editor.tsx の update と同じ手順(opsFor で記録 → resolveSlot で当てはめる)
 import { describe, expect, it } from "vitest";
 import { type LpDoc, type LpSection, LP_LIST_MAX, newSection, starterDoc } from "../doc";
-import { addListItem, commit, getSectionProp, initHistory, locatePhoto, moveListItem, moveSectionTo, photoSlot, placePhotos, removeListItem, removeSection, setSectionProp, undo } from "../edit";
+import {
+  addListItem,
+  commit,
+  duplicateSection,
+  getSectionProp,
+  type History,
+  initHistory,
+  insertSection,
+  moveListItem,
+  moveSection,
+  moveSectionTo,
+  placePhotos,
+  redo,
+  removeListItem,
+  removeSection,
+  setSectionProp,
+  setVariant,
+  undo,
+} from "../edit";
+import { type DocOp, opsFor, type PhotoSlot, placeHints, resolveSlot } from "../track";
 
 const sec = (type: Parameters<typeof newSection>[0], id: string) => newSection(type, id) as LpSection;
 const docOf = (...sections: LpSection[]): LpDoc => ({ ...starterDoc(), sections });
@@ -11,240 +31,342 @@ const url = (n: string) => `/site-assets/${n}`;
 /** ギャラリー: A, B, C の 3 枚(写真は /site-assets/a・b・c) */
 const gallery = (names = ["a", "b", "c"]): LpDoc => names.reduce((d, n, i) => addListItem(d, "g", "images", i, { src: url(n), caption: n.toUpperCase() }), docOf(sec("hero", "h"), sec("gallery", "g")));
 const srcs = (d: LpDoc) => (get(d, "g", "images") as { src: string }[]).map((x) => x.src.replace("/site-assets/", ""));
-const slotOf = (d: LpDoc, path = "images.0.src") => photoSlot(d, "g", path)!;
 
-describe("写真の場所を追いかける(保存待ちのあいだの変更)", () => {
-  it("何も動かなければ、選んだ場所にそのまま入る", () => {
-    const d = gallery();
-    const slot = slotOf(d, "images.1.src");
-    expect(locatePhoto(d, slot)).toBe("images.1.src");
-    expect(srcs(placePhotos(d, slot, [url("x")])!.doc)).toEqual(["a", "x", "c"]);
+type Hints = readonly DocOp[] | undefined;
+class Sim {
+  h: History;
+  log: DocOp[] = [];
+  constructor(doc: LpDoc) {
+    this.h = initHistory(doc);
+  }
+  get doc() {
+    return this.h.present;
+  }
+  /** editor.tsx の apply と同じ: 変更を記録する。hints = 呼び出し側の申告(省略 = 申告なし) */
+  apply(fn: (d: LpDoc) => LpDoc, hints: Hints = [], key: string | null = null) {
+    const next = commit(this.h, fn(this.h.present), key, this.log.length + 1);
+    this.record(next, hints);
+  }
+  /** 元に戻す・やり直す(申告できない変更) */
+  undo() {
+    this.record(undo(this.h), undefined);
+  }
+  redo() {
+    this.record(redo(this.h), undefined);
+  }
+  private record(next: History, hints: Hints) {
+    if (next === this.h) return;
+    this.log.push(...opsFor(this.h.present, next.present, hints));
+    this.h = next;
+  }
+  // direct-edit.tsx と同じ申告
+  add(sectionId: string, list: string, index: number, item?: unknown) {
+    this.apply((d) => addListItem(d, sectionId, list, index, item), [{ k: "list-add", sectionId, list, index, n: 1 }]);
+  }
+  remove(sectionId: string, list: string, index: number) {
+    this.apply((d) => removeListItem(d, sectionId, list, index), [{ k: "list-remove", sectionId, list, index }]);
+  }
+  move(sectionId: string, list: string, from: number, to: number) {
+    this.apply((d) => moveListItem(d, sectionId, list, from, to), [{ k: "list-move", sectionId, list, from, to }]);
+  }
+  /** 文字の入力(canvas・サイドバー): 並びを変えない */
+  type(sectionId: string, path: string, v: string) {
+    this.apply((d) => setSectionProp(d, sectionId, path, v), [{ k: "leaf", sectionId }], `${sectionId}:${path}`);
+  }
+  /** 写真を選んだ時点の控え */
+  slot(sectionId: string, path: string): PhotoSlot {
+    return { target: { sectionId, path }, seq: this.log.length };
+  }
+  at(slot: PhotoSlot) {
+    const t = resolveSlot(slot, this.log.slice(slot.seq));
+    return t ? t.path : null;
+  }
+}
+/** 保存が終わったときの入れ方(direct-edit.tsx の runUpload と同じ: 入れ先を当てはめ → placePhotos → placeHints を申告)。入れられなければ null */
+function place(sim: Sim, slot: PhotoSlot, urls: string[]) {
+  const t = resolveSlot(slot, sim.log.slice(slot.seq));
+  if (!t) return null;
+  const box: { v: ReturnType<typeof placePhotos> } = { v: null };
+  const before = sim.h;
+  const next = commit(before, (() => {
+    box.v = placePhotos(before.present, t.sectionId, t.path, urls);
+    return box.v ? box.v.doc : before.present;
+  })(), null, 0);
+  if (next !== before) {
+    sim.log.push(...opsFor(before.present, next.present, placeHints(t.sectionId, box.v)));
+    sim.h = next;
+  }
+  return box.v;
+}
+
+describe("写真の入れ先を、起きた操作で追いかける", () => {
+  it("何も起きなければ、選んだ場所にそのまま入る", () => {
+    const sim = new Sim(gallery());
+    const slot = sim.slot("g", "images.1.src");
+    expect(sim.at(slot)).toBe("images.1.src");
+    expect(srcs(place(sim, slot, [url("x")])!.doc)).toEqual(["a", "x", "c"]);
   });
 
   it("並べ替え: A(先頭)を選んだあとに A を 2 番目へ動かすと、動いた先の A に入る(B の写真は消えない)", () => {
-    const d = gallery();
-    const slot = slotOf(d);
-    const moved = moveListItem(d, "g", "images", 0, 1); // B, A, C
-    expect(locatePhoto(moved, slot)).toBe("images.1.src");
-    const out = placePhotos(moved, slot, [url("x")])!;
-    expect(srcs(out.doc)).toEqual(["b", "x", "c"]);
-    expect(out.path).toBe("images.1.src");
-    // 動かしたのが別の項目でも同じ(B を先頭の前へ → B, A, C)
-    const other = moveListItem(d, "g", "images", 1, 0);
-    expect(srcs(placePhotos(other, slot, [url("x")])!.doc)).toEqual(["b", "x", "c"]);
+    const sim = new Sim(gallery());
+    const slot = sim.slot("g", "images.0.src");
+    sim.move("g", "images", 0, 1); // B, A, C
+    expect(sim.at(slot)).toBe("images.1.src");
+    place(sim, slot, [url("x")]);
+    expect(srcs(sim.doc)).toEqual(["b", "x", "c"]);
+  });
+
+  it("並べ替え: 別の項目を動かして、選んだ項目の番号がずれても追いかける(前へ・後ろへ・間をまたぐ)", () => {
+    for (const [from, to, expected] of [[2, 0, 1], [1, 0, 1], [0, 2, 0], [2, 1, 2], [1, 2, 1]] as const) {
+      // 選んだ項目 = 番号 1(B)。動かしたあと B がどこにあるかを、元の内容で確かめる
+      const sim = new Sim(gallery());
+      const slot = sim.slot("g", "images.1.src");
+      sim.move("g", "images", from, to);
+      const where = srcs(sim.doc).indexOf("b");
+      expect(sim.at(slot), `${from}→${to}`).toBe(`images.${where}.src`);
+      void expected;
+    }
   });
 
   it("削除: 前の項目を消すと番号がずれても、同じ写真に入る。別の項目を消しても同じ", () => {
-    const d = gallery();
-    const slot = slotOf(d, "images.2.src"); // C
-    const afterB = removeListItem(d, "g", "images", 1); // A, C
-    expect(srcs(placePhotos(afterB, slot, [url("x")])!.doc)).toEqual(["a", "x"]);
-    const afterA = removeListItem(d, "g", "images", 0); // B, C
-    expect(srcs(placePhotos(afterA, slot, [url("x")])!.doc)).toEqual(["b", "x"]);
+    const sim = new Sim(gallery());
+    const slot = sim.slot("g", "images.2.src"); // C
+    sim.remove("g", "images", 1);
+    expect(sim.at(slot)).toBe("images.1.src");
+    place(sim, slot, [url("x")]);
+    expect(srcs(sim.doc)).toEqual(["a", "x"]);
   });
 
-  it("選んだ項目そのものを消したら、見つからない(null)。入れない・doc は変わらない", () => {
-    const d = gallery();
-    const slot = slotOf(d, "images.1.src");
-    const gone = removeListItem(d, "g", "images", 1);
-    expect(locatePhoto(gone, slot)).toBeNull();
-    expect(placePhotos(gone, slot, [url("x")])).toBeNull();
-    expect(srcs(gone)).toEqual(["a", "c"]);
+  it("選んだ項目そのものを消したら、入れない(null)。doc は変わらない", () => {
+    const sim = new Sim(gallery());
+    const slot = sim.slot("g", "images.1.src");
+    sim.remove("g", "images", 1);
+    expect(sim.at(slot)).toBeNull();
+    const before = sim.doc;
+    expect(place(sim, slot, [url("x")])).toBeNull();
+    expect(sim.doc).toBe(before);
+    expect(srcs(sim.doc)).toEqual(["a", "c"]);
   });
 
-  it("項目を足しても、同じ写真に入る(足した位置が前でも後ろでも)", () => {
-    const d = gallery();
-    const slot = slotOf(d, "images.1.src");
-    const added = addListItem(d, "g", "images", 0, { src: url("n"), caption: "" }); // N, A, B, C
-    expect(srcs(placePhotos(added, slot, [url("x")])!.doc)).toEqual(["n", "a", "x", "c"]);
+  it("項目を足しても、同じ写真に入る(足した位置が前でも後ろでも。選んだ項目の位置への追加は、その項目を後ろへずらす)", () => {
+    const sim = new Sim(gallery());
+    const slot = sim.slot("g", "images.1.src");
+    sim.add("g", "images", 0, { src: url("n"), caption: "" }); // N, A, B, C
+    expect(sim.at(slot)).toBe("images.2.src");
+    sim.add("g", "images", 2, { src: url("m"), caption: "" }); // N, A, M, B, C: 選んだ B の位置(2)への追加 = B は後ろへ
+    expect(sim.at(slot)).toBe("images.3.src");
+    place(sim, slot, [url("x")]);
+    expect(srcs(sim.doc)).toEqual(["n", "a", "m", "x", "c"]);
   });
 
-  it("文字の入力など、写真の並びを変えない変更は、そのまま入る(キャプションを打ちながら待てる)", () => {
-    const d = gallery();
-    const slot = slotOf(d, "images.1.src");
-    const typed = setSectionProp(d, "g", "images.1.caption", "入力中");
-    const out = placePhotos(typed, slot, [url("x")])!;
-    expect(srcs(out.doc)).toEqual(["a", "x", "c"]);
-    expect(get(out.doc, "g", "images.1.caption")).toBe("入力中");
+  it("再現(Code reviewer): 選んだ項目を消して、同じ位置に別の項目を足す → 入れない(足した項目に入らない)", () => {
+    const sim = new Sim(docOf(sec("flow", "f")));
+    const slot = sim.slot("f", "steps.0.image");
+    sim.remove("f", "steps", 0);
+    sim.add("f", "steps", 0); // 同じ位置に、新しい空のステップ
+    expect(sim.at(slot)).toBeNull();
+    const before = sim.doc;
+    expect(place(sim, slot, [url("x")])).toBeNull();
+    expect(sim.doc).toBe(before);
+    expect(get(sim.doc, "f", "steps.0.image")).toBeNull(); // 足した空の項目は、空のまま
   });
 
-  it("セクションの移動は関係ない(id で探す)。セクションを削除したら null", () => {
-    const d = gallery();
-    const slot = slotOf(d, "images.1.src");
-    const movedSection = moveSectionTo(d, "g", 0);
-    expect(srcs(placePhotos(movedSection, slot, [url("x")])!.doc)).toEqual(["a", "x", "c"]);
-    const removed = removeSection(d, "g");
-    expect(locatePhoto(removed, slot)).toBeNull();
-    expect(placePhotos(removed, slot, [url("x")])).toBeNull();
+  it("元に戻す・やり直すが入ったら、入れない(戻した結果と追いかけ済みの状態を対応づけられないため)", () => {
+    const sim = new Sim(docOf(sec("flow", "f")));
+    const slot = sim.slot("f", "steps.0.image");
+    sim.remove("f", "steps", 0);
+    sim.add("f", "steps", 0);
+    sim.undo(); // 足したのを戻す
+    expect(sim.at(slot)).toBeNull();
+    sim.undo(); // 削除を戻す(選んだ時点の内容に戻っても、入れない)
+    expect(sim.at(slot)).toBeNull();
+    sim.redo();
+    expect(sim.at(slot)).toBeNull();
+    // 元に戻す・やり直したあとに選んだ写真は、新しく追いかける
+    const fresh = sim.slot("f", "steps.0.image");
+    sim.move("f", "steps", 0, 1);
+    expect(sim.at(fresh)).toBe("steps.1.image");
   });
 
-  it("元に戻す: 待っているあいだに項目の削除を元に戻しても、同じ項目に入る。削除したままなら入れない", () => {
-    const d = gallery();
-    const slot = slotOf(d, "images.2.src"); // C
-    let h = initHistory(d);
-    h = commit(h, removeListItem(h.present, "g", "images", 0), null, 1); // 待っているあいだに A を削除 → B, C
-    expect(srcs(placePhotos(h.present, slot, [url("x")])!.doc)).toEqual(["b", "x"]);
-    h = undo(h); // A を戻す → A, B, C
-    expect(srcs(placePhotos(h.present, slot, [url("x")])!.doc)).toEqual(["a", "b", "x"]);
-    // 選んだ項目の追加(足した直後に写真を選んだ)を元に戻した → 項目が無い
-    const base = gallery(["a", "b"]);
-    let h2 = initHistory(base);
-    h2 = commit(h2, addListItem(h2.present, "g", "images", 2, { src: url("c"), caption: "" }), null, 1);
-    const slot2 = photoSlot(h2.present, "g", "images.2.src")!;
-    expect(placePhotos(undo(h2).present, slot2, [url("x")])).toBeNull();
+  it("再現(QA): 削除 → 足す → 動かす(先頭へ) → 入れない", () => {
+    const sim = new Sim(docOf(sec("people", "p")));
+    const slot = sim.slot("p", "items.0.photo");
+    sim.remove("p", "items", 0);
+    sim.add("p", "items", 1); // 下に足す
+    sim.move("p", "items", 1, 0); // 先頭へ
+    expect(sim.at(slot)).toBeNull();
   });
 
-  it("別の項目の説明を打っていても、同じ項目に入る。選んだ項目の説明を打ちながら並べ替えたときは、写真で追いかける", () => {
-    const d = gallery();
-    const slot = slotOf(d, "images.1.src"); // B
-    const typedElsewhere = setSectionProp(d, "g", "images.0.caption", "別の項目に入力");
-    expect(srcs(placePhotos(typedElsewhere, slot, [url("x")])!.doc)).toEqual(["a", "x", "c"]);
-    const typedAndMoved = moveListItem(setSectionProp(d, "g", "images.1.caption", "入力中"), "g", "images", 1, 0); // B(入力中), A, C
-    expect(locatePhoto(typedAndMoved, slot)).toBe("images.0.src");
+  it("文字を打っても、そのまま入る(キャプション・ほかの項目の入力・見出し)。打ちながら動かしても、操作で追う", () => {
+    const sim = new Sim(gallery());
+    const slot = sim.slot("g", "images.1.src");
+    sim.type("g", "images.1.caption", "入力中");
+    sim.type("g", "images.0.caption", "別の項目");
+    sim.type("g", "heading", "見出し");
+    expect(sim.at(slot)).toBe("images.1.src");
+    sim.move("g", "images", 1, 0); // 入力した B が先頭へ
+    sim.type("g", "images.0.caption", "もっと入力");
+    expect(sim.at(slot)).toBe("images.0.src");
+    place(sim, slot, [url("x")]);
+    expect(srcs(sim.doc)).toEqual(["x", "a", "c"]);
+    expect(get(sim.doc, "g", "images.0.caption")).toBe("もっと入力");
   });
 
-  it("まったく同じ中身の項目どうしは区別できない: 並べ替えたら入れない(null)。出現順では対応させない。中身が違えば追いかける", () => {
-    const same = gallery(["a", "a", "b"]); // A, A, B: 写真も説明も同じ 2 つ
-    const slot = slotOf(same, "images.0.src");
-    // 何も変えていなければ、そのまま
-    expect(locatePhoto(same, slot)).toBe("images.0.src");
-    // 動かすと、同じ中身のどちらか分からない → 入れない
-    expect(locatePhoto(moveListItem(same, "g", "images", 0, 2), slot)).toBeNull();
-    expect(locatePhoto(removeListItem(same, "g", "images", 1), slot)).toBeNull();
-    expect(placePhotos(moveListItem(same, "g", "images", 0, 2), slot, [url("x")])).toBeNull();
-    // 同じ中身どうしのまま、説明を打っても入れない(同じ項目の説明か、入れ替わったあとの項目か分からない)
-    expect(locatePhoto(setSectionProp(same, "g", "images.0.caption", "打った"), slot)).toBeNull();
-    // 中身が違えば追いかける
-    const distinct = setSectionProp(same, "g", "images.1.caption", "2 つ目");
-    expect(locatePhoto(moveListItem(distinct, "g", "images", 0, 2), slotOf(distinct, "images.0.src"))).toBe("images.2.src");
+  it("まったく同じ中身の項目が並んでいても、中身ではなく操作で追う: 動かした項目に入る", () => {
+    const sim = new Sim(gallery(["a", "a", "b"])); // A, A, B: 写真も説明も同じ 2 つ
+    const slot0 = sim.slot("g", "images.0.src");
+    const slot1 = sim.slot("g", "images.1.src");
+    sim.move("g", "images", 0, 2); // A(0 番)を後ろへ → A, B, A'
+    expect(sim.at(slot0)).toBe("images.2.src");
+    expect(sim.at(slot1)).toBe("images.0.src");
+    sim.type("g", "images.2.caption", "打った"); // 動かした項目に打つ
+    expect(sim.at(slot0)).toBe("images.2.src");
   });
 
-  it("再現 ②: 同じ写真の 2 項目(説明 A・B)。A で選んだあと A の説明を B に書き換えて A を後ろへ動かしても、旧番号には入れない(null)", () => {
-    const d = addListItem(addListItem(docOf(sec("gallery", "g")), "g", "images", 0, { src: url("p"), caption: "A" }), "g", "images", 1, { src: url("p"), caption: "B" });
-    const slot = slotOf(d, "images.0.src");
-    let h = initHistory(d);
-    h = commit(h, setSectionProp(h.present, "g", "images.0.caption", "B"), "caption", 1);
-    expect(locatePhoto(h.present, slot)).toBeNull(); // 書き換えただけの時点でも、別の項目と同じ中身になった → 入れない
-    h = commit(h, moveListItem(h.present, "g", "images", 0, 1), null, 2);
-    expect(locatePhoto(h.present, slot)).toBeNull();
-    expect(placePhotos(h.present, slot, [url("x")])).toBeNull();
-    expect(srcs(h.present)).toEqual(["p", "p"]);
-    // 元に戻していけば、また入る
-    expect(locatePhoto(undo(undo(h)).present, slot)).toBe("images.0.src");
+  it("セクションの移動・複製・追加・非表示は、入れ先に関係しない。削除は入れない", () => {
+    const sim = new Sim(gallery());
+    const slot = sim.slot("g", "images.1.src");
+    sim.apply((d) => moveSectionTo(d, "g", 0));
+    sim.apply((d) => moveSection(d, "g", 1));
+    sim.apply((d) => duplicateSection(d, "g", "g2"));
+    sim.apply((d) => insertSection(d, 0, "faq", "q"));
+    sim.apply((d) => setVariant(d, "g", "grid"));
+    expect(sim.at(slot)).toBe("images.1.src");
+    place(sim, slot, [url("x")]);
+    expect(srcs(sim.doc)).toEqual(["a", "x", "c"]); // 複製(g2)は変わらない
+    expect(((get(sim.doc, "g2", "images") as { src: string }[])[1]).src).toBe(url("b"));
+    const slot2 = sim.slot("g", "images.0.src");
+    sim.apply((d) => removeSection(d, "g"));
+    expect(sim.at(slot2)).toBeNull();
+    expect(place(sim, slot2, [url("y")])).toBeNull();
   });
 
-  it("同じ写真・別の説明の 2 項目: 説明を打ちながら動かしても、写真が同じ 2 つなので、説明を打っただけ(動かさない)のときだけ入る", () => {
-    const d = addListItem(addListItem(docOf(sec("gallery", "g")), "g", "images", 0, { src: url("p"), caption: "A" }), "g", "images", 1, { src: url("p"), caption: "B" });
-    const slot = slotOf(d, "images.0.src");
-    const typed = setSectionProp(d, "g", "images.0.caption", "A です");
-    expect(locatePhoto(typed, slot)).toBe("images.0.src"); // その場で打っただけ → 同じ項目
-    const typedMoved = moveListItem(typed, "g", "images", 0, 1);
-    expect(locatePhoto(typedMoved, slot)).toBeNull(); // 打って動かした: 写真が同じで、中身も変わった → 入れない
-    const moved = moveListItem(d, "g", "images", 0, 1);
-    expect(locatePhoto(moved, slot)).toBe("images.1.src"); // 動かしただけ: 中身が唯一 → 追いかける
+  it("確実に書き換えられない変更(AI の反映・履歴の復元・並びをまとめて置き換える・申告と形が違う書き換え)は、そのセクションの入れ先を無くす。ほかのセクションは変わらない", () => {
+    const d0 = docOf(sec("gallery", "g"), sec("flow", "f"));
+    const sim = new Sim(d0);
+    const g = sim.slot("g", "images.0.src");
+    const f = sim.slot("f", "steps.0.image");
+    // AI の反映: セクションを丸ごと置き換える(申告なし)
+    const next = { ...sec("gallery", "g"), props: { ...(d0.sections[0].props as object) } } as LpSection;
+    sim.apply((d) => ({ ...d, sections: d.sections.map((s) => (s.id === "g" ? next : s)) }));
+    expect(sim.at(g)).toBeNull();
+    expect(sim.at(f)).toBe("steps.0.image");
+    // サイドバーの、一覧をまとめて置き換える書き換え(申告なし)
+    const steps = (get(sim.doc, "f", "steps") as unknown[]).slice().reverse();
+    sim.apply((d) => setSectionProp(d, "f", "steps", steps));
+    expect(sim.at(f)).toBeNull();
+    // 申告(leaf)と形が違う書き換え(一覧の長さが変わった)は、確かめて、入れない側へ
+    const sim2 = new Sim(docOf(sec("flow", "f")));
+    const slot = sim2.slot("f", "steps.0.image");
+    sim2.apply((d) => removeListItem(d, "f", "steps", 1), [{ k: "leaf", sectionId: "f" }]);
+    expect(sim2.at(slot)).toBeNull();
+    // 履歴の復元(文書ごと置き換える。申告なし)は、すべて入れない
+    const sim3 = new Sim(docOf(sec("gallery", "g"), sec("flow", "f")));
+    const a = sim3.slot("g", "images.0.src");
+    const b = sim3.slot("f", "steps.0.image");
+    const restored = docOf(sec("gallery", "g"), sec("flow", "f"));
+    sim3.apply(() => restored);
+    expect(sim3.at(a)).toBeNull();
+    expect(sim3.at(b)).toBeNull();
   });
 
-  it("写真の無い項目(空の写真)も、項目の中身で追いかける。項目を消したら null", () => {
-    const d = docOf(sec("flow", "f"));
-    const slot = photoSlot(d, "f", "steps.1.image")!;
-    expect(slot.was).toBeNull();
-    expect(locatePhoto(d, slot)).toBe("steps.1.image");
-    expect(locatePhoto(moveListItem(d, "f", "steps", 1, 0), slot)).toBe("steps.0.image");
-    expect(locatePhoto(moveListItem(d, "f", "steps", 0, 2), slot)).toBe("steps.0.image");
-    expect(locatePhoto(removeListItem(d, "f", "steps", 1), slot)).toBeNull();
-    const placed = placePhotos(d, slot, [url("x")])!;
-    expect(get(placed.doc, "f", "steps.1.image")).toBe(url("x"));
-    // 空の写真の項目の説明を打ちながら待っても、同じ項目に入る
-    const typed = setSectionProp(d, "f", "steps.1.title", "入力中");
-    expect(locatePhoto(typed, slot)).toBe("steps.1.image");
+  it("入れ子の一覧(料金表): 親のカテゴリを動かすと、動いた先の行へ(再現 ①)。親を消したら入れない。ほかのカテゴリの行を消す・足すと番号がずれる", () => {
+    const row = (name: string, photo: string | null) => ({ name, price: "¥1,000", from: false, unit: "", duration: "", desc: "", tag: "", photo });
+    const cat = (name: string, rows: ReturnType<typeof row>[]) => ({ name, note: "", rows });
+    const base = setSectionProp(docOf(sec("price", "p")), "p", "categories", [cat("A", [row("a1", url("pa")), row("a2", url("pa2"))]), cat("B", [row("b1", url("pb"))])]);
+    const mk = () => new Sim(base);
+    // 再現 ①
+    let sim = mk();
+    let slot = sim.slot("p", "categories.0.rows.0.photo");
+    sim.move("p", "categories", 0, 1); // B, A
+    expect(sim.at(slot)).toBe("categories.1.rows.0.photo");
+    place(sim, slot, [url("x")]);
+    expect(get(sim.doc, "p", "categories.1.rows.0.photo")).toBe(url("x"));
+    expect(get(sim.doc, "p", "categories.0.rows.0.photo")).toBe(url("pb")); // B の行は変わらない
+    // 親を消す・前のカテゴリを消す
+    sim = mk();
+    slot = sim.slot("p", "categories.1.rows.0.photo"); // B の行
+    sim.remove("p", "categories", 0); // A を消す → B が先頭
+    expect(sim.at(slot)).toBe("categories.0.rows.0.photo");
+    sim.remove("p", "categories", 0); // B を消す
+    expect(sim.at(slot)).toBeNull();
+    // 同じカテゴリの前の行を消す・足す
+    sim = mk();
+    slot = sim.slot("p", "categories.0.rows.1.photo");
+    sim.remove("p", "categories.0.rows", 0);
+    expect(sim.at(slot)).toBe("categories.0.rows.0.photo");
+    sim.add("p", "categories.0.rows", 0);
+    expect(sim.at(slot)).toBe("categories.0.rows.1.photo");
+    // 別のカテゴリの行の操作は、関係しない
+    sim.move("p", "categories", 0, 1); // B, A
+    sim.add("p", "categories.0.rows", 0); // B に行を足す
+    expect(sim.at(slot)).toBe("categories.1.rows.1.photo");
+    // 親を動かしながら、行の文字を打っても追いかける
+    sim.type("p", "categories.1.rows.1.name", "入力");
+    expect(sim.at(slot)).toBe("categories.1.rows.1.photo");
   });
 
-  it("入れ子の一覧(料金表の行の写真)も、行の並べ替えを追いかける", () => {
-    const base = docOf(sec("price", "p"));
-    const rows = get(base, "p", "categories.0.rows") as unknown[];
-    const withPhotos = rows.reduce<LpDoc>((d, _, i) => setSectionProp(d, "p", `categories.0.rows.${i}.photo`, url(`r${i}`)), base);
-    const slot = photoSlot(withPhotos, "p", "categories.0.rows.0.photo")!;
-    const moved = moveListItem(withPhotos, "p", "categories.0.rows", 0, 1);
-    expect(locatePhoto(moved, slot)).toBe("categories.0.rows.1.photo");
-    expect(get(placePhotos(moved, slot, [url("x")])!.doc, "p", "categories.0.rows.1.photo")).toBe(url("x"));
+  it("同じ中身の行が別のカテゴリにあっても(中身では区別できない)、操作で追うので、動かした方に入る", () => {
+    const row = { name: "同じ", price: "¥1", from: false, unit: "", duration: "", desc: "", tag: "", photo: url("same") };
+    const base = setSectionProp(docOf(sec("price", "p")), "p", "categories", [
+      { name: "A", note: "", rows: [row] },
+      { name: "B", note: "", rows: [row] },
+    ]);
+    const sim = new Sim(base);
+    const slot = sim.slot("p", "categories.0.rows.0.photo");
+    sim.move("p", "categories", 0, 1);
+    expect(sim.at(slot)).toBe("categories.1.rows.0.photo");
   });
 
-  describe("価格表: 親のカテゴリの移動・削除(行の写真)", () => {
-    const cat = (name: string, rows: { name: string; photo: string | null }[]) => ({ name, note: "", rows: rows.map((r) => ({ name: r.name, price: "¥1,000", from: false, unit: "", duration: "", desc: "", tag: "", photo: r.photo })) });
-    const priceDoc = (cats: ReturnType<typeof cat>[]) => setSectionProp(docOf(sec("price", "p")), "p", "categories", cats);
-    const moveCat = (d: LpDoc, from: number, to: number) => moveListItem(d, "p", "categories", from, to);
-    const photoOf = (d: LpDoc, path: string) => get(d, "p", path);
+  it("保存待ちが 2 枚同時: それぞれが自分の項目を追いかける。片方が先に入ったあとの追加(ギャラリー)で、もう片方がずれる", () => {
+    const sim = new Sim(gallery());
+    const a = sim.slot("g", "images.0.src");
+    const c = sim.slot("g", "images.2.src");
+    sim.move("g", "images", 0, 1); // B, A, C
+    expect(sim.at(a)).toBe("images.1.src");
+    expect(sim.at(c)).toBe("images.2.src");
+    // A の保存が先に終わる(3 枚落とした: 1 枚目は A の差し替え、残り 2 枚は A の後ろへ)
+    const placed = place(sim, a, [url("x"), url("y"), url("z")])!;
+    expect(placed.added).toBe(2);
+    expect(srcs(sim.doc)).toEqual(["b", "x", "y", "z", "c"]);
+    expect(sim.at(c)).toBe("images.4.src"); // C は、足された 2 枚の後ろへずれた
+    place(sim, c, [url("w")]);
+    expect(srcs(sim.doc)).toEqual(["b", "x", "y", "z", "w"]);
+  });
 
-    it("再現 ①: カテゴリ A・B に写真の行が 1 つずつ。A の行の写真を待つあいだに A を B の後ろへ動かすと、動いた先の A の行に入る(B の行は変わらない)", () => {
-      const d = priceDoc([cat("A", [{ name: "a1", photo: url("pa") }]), cat("B", [{ name: "b1", photo: url("pb") }])]);
-      const slot = photoSlot(d, "p", "categories.0.rows.0.photo")!;
-      const moved = moveCat(d, 0, 1); // B, A
-      expect(locatePhoto(moved, slot)).toBe("categories.1.rows.0.photo");
-      const out = placePhotos(moved, slot, [url("x")])!;
-      expect(photoOf(out.doc, "categories.1.rows.0.photo")).toBe(url("x"));
-      expect(photoOf(out.doc, "categories.0.rows.0.photo")).toBe(url("pb")); // B の行の写真は、そのまま
-    });
+  it("ギャラリーの複数ドロップの途中で並びが変わる: 差し替え + 追加は、動いた先の項目に入る。項目を消したなら、1 枚も入れない", () => {
+    const sim = new Sim(gallery());
+    const slot = sim.slot("g", "images.0.src");
+    sim.move("g", "images", 0, 2); // B, C, A
+    sim.type("g", "images.2.caption", "打った");
+    const placed = place(sim, slot, [url("x"), url("y")])!;
+    expect(placed).toMatchObject({ path: "images.2.src", added: 1 });
+    expect(srcs(sim.doc)).toEqual(["b", "c", "x", "y"]);
+    const sim2 = new Sim(gallery());
+    const slot2 = sim2.slot("g", "images.0.src");
+    sim2.remove("g", "images", 0);
+    expect(place(sim2, slot2, [url("x"), url("y")])).toBeNull();
+    expect(srcs(sim2.doc)).toEqual(["b", "c"]);
+  });
 
-    it("同じ行(名前・価格・写真が同じ)が A と B にあるときは、親を動かしたら見分けられない → 入れない。動かさなければ入る", () => {
-      const row = { name: "同じ", photo: url("same") };
-      const d = priceDoc([cat("A", [row]), cat("B", [row])]);
-      const slot = photoSlot(d, "p", "categories.0.rows.0.photo")!;
-      expect(locatePhoto(d, slot)).toBe("categories.0.rows.0.photo");
-      expect(locatePhoto(moveCat(d, 0, 1), slot)).toBeNull(); // 見かけ上は同じ doc だが、カテゴリの名前が入れ替わった → 区別できない
-      expect(locatePhoto(setSectionProp(d, "p", "categories.0.name", "A2"), slot)).toBeNull();
-    });
-
-    it("カテゴリ A を削除したら入れない。B を削除しても、A の行に入る。削除を元に戻せば入る", () => {
-      const d = priceDoc([cat("A", [{ name: "a1", photo: url("pa") }]), cat("B", [{ name: "b1", photo: url("pb") }])]);
-      const slot = photoSlot(d, "p", "categories.0.rows.0.photo")!;
-      let h = initHistory(d);
-      h = commit(h, removeListItem(h.present, "p", "categories", 0), null, 1);
-      expect(locatePhoto(h.present, slot)).toBeNull();
-      expect(placePhotos(h.present, slot, [url("x")])).toBeNull();
-      expect(photoOf(h.present, "categories.0.rows.0.photo")).toBe(url("pb")); // B の行には入っていない
-      expect(locatePhoto(undo(h).present, slot)).toBe("categories.0.rows.0.photo");
-      const bGone = removeListItem(d, "p", "categories", 1);
-      expect(locatePhoto(bGone, slot)).toBe("categories.0.rows.0.photo");
-    });
-
-    it("写真が空の行でも、同じ中身の行が別のカテゴリにあれば、親を動かしたとき入れない。中身が違えば追いかける", () => {
-      const d = priceDoc([cat("A", [{ name: "", photo: null }]), cat("B", [{ name: "", photo: null }])]);
-      const slot = photoSlot(d, "p", "categories.0.rows.0.photo")!;
-      expect(locatePhoto(moveCat(d, 0, 1), slot)).toBeNull();
-      const distinct = priceDoc([cat("A", [{ name: "a1", photo: null }]), cat("B", [{ name: "b1", photo: null }])]);
-      expect(locatePhoto(moveCat(distinct, 0, 1), photoSlot(distinct, "p", "categories.0.rows.0.photo")!)).toBe("categories.1.rows.0.photo");
-    });
-
-    it("行の名前を打ちながら親を動かした: 写真が唯一なら追いかける。同じ写真が 2 つあれば入れない", () => {
-      const d = priceDoc([cat("A", [{ name: "a1", photo: url("pa") }]), cat("B", [{ name: "b1", photo: url("pb") }])]);
-      const slot = photoSlot(d, "p", "categories.0.rows.0.photo")!;
-      const typedMoved = moveCat(setSectionProp(d, "p", "categories.0.rows.0.name", "打った"), 0, 1);
-      expect(locatePhoto(typedMoved, slot)).toBe("categories.1.rows.0.photo");
-      const dup = priceDoc([cat("A", [{ name: "a1", photo: url("p") }]), cat("B", [{ name: "b1", photo: url("p") }])]);
-      const dupSlot = photoSlot(dup, "p", "categories.0.rows.0.photo")!;
-      const dupTypedMoved = moveCat(setSectionProp(dup, "p", "categories.0.rows.0.name", "打った"), 0, 1);
-      expect(locatePhoto(dupTypedMoved, dupSlot)).toBeNull();
-      // その場で打っただけなら、元の行に入る
-      expect(locatePhoto(setSectionProp(dup, "p", "categories.0.rows.0.name", "打った"), dupSlot)).toBe("categories.0.rows.0.photo");
-    });
-
-    it("元に戻す・やり直す: 親を動かしたあと元に戻すと元の行、やり直すと動いた先の行", () => {
-      const d = priceDoc([cat("A", [{ name: "a1", photo: url("pa") }]), cat("B", [{ name: "b1", photo: url("pb") }])]);
-      const slot = photoSlot(d, "p", "categories.0.rows.0.photo")!;
-      let h = initHistory(d);
-      h = commit(h, moveCat(h.present, 0, 1), null, 1);
-      expect(locatePhoto(h.present, slot)).toBe("categories.1.rows.0.photo");
-      h = undo(h);
-      expect(locatePhoto(h.present, slot)).toBe("categories.0.rows.0.photo");
-    });
+  it("写真の無い項目(空の写真)も、操作で追う。項目を消したら入れない", () => {
+    const sim = new Sim(docOf(sec("flow", "f")));
+    const slot = sim.slot("f", "steps.1.image");
+    sim.move("f", "steps", 1, 0);
+    expect(sim.at(slot)).toBe("steps.0.image");
+    sim.type("f", "steps.0.title", "入力中");
+    place(sim, slot, [url("x")]);
+    expect(get(sim.doc, "f", "steps.0.image")).toBe(url("x"));
+    expect(get(sim.doc, "f", "steps.0.title")).toBe("入力中");
   });
 
   it("一覧の中の写真でない場所(メインビジュアル)は、番号の追いかけが要らない。セクションがあればそのまま", () => {
-    const d = docOf(sec("hero", "h"));
-    const slot = photoSlot(d, "h", "image")!;
-    expect(slot.item).toBeNull();
-    expect(get(placePhotos(d, slot, [url("x")])!.doc, "h", "image")).toBe(url("x"));
-    expect(photoSlot(d, "zz", "image")).toBeNull();
+    const sim = new Sim(docOf(sec("hero", "h")));
+    const slot = sim.slot("h", "image");
+    sim.type("h", "title", "入力");
+    sim.apply((d) => moveSectionTo(d, "h", 0));
+    place(sim, slot, [url("x")]);
+    expect(get(sim.doc, "h", "image")).toBe(url("x"));
   });
 });
 
@@ -252,7 +374,7 @@ describe("placePhotos: 複数枚を 1 回で入れる(1 操作 = 履歴 1 段)",
   it("ギャラリーの写真の上に 3 枚を落とす: 1 枚目は差し替え、残りはその後ろ。元に戻す 1 回で、落とす前に戻る", () => {
     const d = gallery();
     let h = initHistory(d);
-    const placed = placePhotos(h.present, slotOf(h.present, "images.1.src"), [url("x"), url("y"), url("z")])!;
+    const placed = placePhotos(h.present, "g", "images.1.src", [url("x"), url("y"), url("z")])!;
     expect(placed).toMatchObject({ added: 2, skipped: 0, path: "images.1.src" });
     h = commit(h, placed.doc, null, 1);
     expect(srcs(h.present)).toEqual(["a", "x", "y", "z", "c"]);
@@ -263,7 +385,7 @@ describe("placePhotos: 複数枚を 1 回で入れる(1 操作 = 履歴 1 段)",
   it("上限(24 枚)を超えるぶんは足さず、数を返す", () => {
     const names = Array.from({ length: LP_LIST_MAX.gallery - 1 }, (_, i) => `p${i}`);
     const d = gallery(names);
-    const placed = placePhotos(d, slotOf(d, "images.0.src"), [url("x"), url("y"), url("z")])!;
+    const placed = placePhotos(d, "g", "images.0.src", [url("x"), url("y"), url("z")])!;
     expect(placed.added).toBe(1);
     expect(placed.skipped).toBe(1);
     expect(srcs(placed.doc)).toHaveLength(LP_LIST_MAX.gallery);
@@ -272,14 +394,14 @@ describe("placePhotos: 複数枚を 1 回で入れる(1 操作 = 履歴 1 段)",
 
   it("ギャラリーでない写真(メインビジュアル)に複数が渡されても、1 枚目だけ入れる(残りは足せない)", () => {
     const d = docOf(sec("hero", "h"));
-    const placed = placePhotos(d, photoSlot(d, "h", "image")!, [url("x"), url("y")])!;
+    const placed = placePhotos(d, "h", "image", [url("x"), url("y")])!;
     expect(get(placed.doc, "h", "image")).toBe(url("x"));
     expect(placed).toMatchObject({ added: 0, skipped: 1 });
   });
 
   it("写真として使えない URL は、何も入れない(null)", () => {
     const d = gallery();
-    expect(placePhotos(d, slotOf(d), ["javascript:alert(1)"])).toBeNull();
-    expect(placePhotos(d, slotOf(d), [])).toBeNull();
+    expect(placePhotos(d, "g", "images.0.src", ["javascript:alert(1)"])).toBeNull();
+    expect(placePhotos(d, "g", "images.0.src", [])).toBeNull();
   });
 });

@@ -122,11 +122,12 @@ export function DirectOverlay({
       {photos.map((p) => (
         <PhotoToolView key={p.key} t={p} actions={actions} touch={touch} />
       ))}
-      {item && <ItemToolView t={item} actions={actions} />}
       {landed && <div className="absolute rounded-md outline-3 outline-primary" style={{ left: landed.x - 3, top: landed.y - 3, width: landed.w + 6, height: landed.h + 6 }} />}
       {chips.map((c) => (
         <AddChipView key={c.key} c={c} actions={actions} touch={touch} />
       ))}
+      {/* 項目の道具は、「＋ 追加」や写真の道具より前(後に描く)。選んだ項目の道具は、いつも全部押せる */}
+      {item && <ItemToolView t={item} actions={actions} />}
       {drag && <DragView d={drag} />}
       {children}
     </div>

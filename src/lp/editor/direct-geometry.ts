@@ -93,6 +93,25 @@ export function autoScrollSpeed(pointerY: number, top: number, bottom: number, e
 /** ポインタが四角の外へ margin(px)以上出たか(ドラッグをやめる判定) */
 export const outsideBy = (r: Rect, x: number, y: number, margin: number) => x < r.left - margin || x > r.right + margin || y < r.top - margin || y > r.bottom + margin;
 
+/**
+ * 道具の置き場を決める枠: セクションの四角のうち、スクロールする枠の中で実際に見えている部分(上端・下端)。
+ * セクションの上端が画面の上にはみ出していても、見えている範囲で上・下を決める(上端の項目の道具が、上のバーの下に隠れないように)。
+ * scroller が無い(測れない)ときはセクションのまま
+ */
+export function visibleFrame(section: Rect, scroller: Rect | null): Rect {
+  if (!scroller) return section;
+  return { left: section.left, right: section.right, top: Math.max(section.top, scroller.top), bottom: Math.min(section.bottom, scroller.bottom) };
+}
+
+/** 2 つの四角が、margin(px)ぶん広げても重なるか */
+export const overlaps = (a: Rect, b: Rect, margin = 0) => a.left - margin < b.right && a.right + margin > b.left && a.top - margin < b.bottom && a.bottom + margin > b.top;
+
+/** 「＋ 追加」の置き場(中心 x・上端 y)から、占める四角を見積もる(幅は文字数から。実測の前に、道具と重なるかを決めるため、やや大きめに) */
+export function chipRect(cx: number, y: number, chars: number, h: number): Rect {
+  const w = 56 + chars * 14 + 72;
+  return { left: cx - w / 2, right: cx + w / 2, top: y, bottom: y + h };
+}
+
 /** 道具(ボタンの帯)の置き場: 対象の四角の上の外側(4px 上)・右端に揃える。上にスペースが無い(frame の上端から 8px 未満)なら下の外側。幅が frame を超えるなら右端に合わせる */
 export function toolbarPlace(target: Rect, tool: { w: number; h: number }, frame: Rect, gap = 4): { left: number; top: number; flipped: boolean } {
   const flipped = target.top - gap - tool.h < frame.top + 8;
