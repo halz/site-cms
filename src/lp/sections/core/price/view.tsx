@@ -3,20 +3,13 @@
 // (1 行は幅 560 の 1 枚 / 2 行は 2 列 / 3 行は 3 列 / 4 行以上は 2 列。1 行だけのカテゴリが、細いカードと大きな空きにならないように)。空の行・カテゴリは公開ページでは出さない。
 // 色は --lp-*、余白は他のセクションと同じ(sectionPad)。スタイルがあるページ(新方式)では、役割の印(look)から lp-style.css が値をトークンで決める
 import type { ReactNode } from "react";
-import { EmptyHint, itemAttrs, LEGACY_LOOK, type LpLook, Photo, SectionHead, sectionPad, type SectionProps, shownItems, wrap } from "@/lp/ui/section-kit";
-import type { PriceCategory, PriceRow } from "./def";
+import { EmptyHint, itemAttrs, LEGACY_LOOK, type LpLook, Photo, SectionHead, sectionPad, type SectionProps, wrap } from "@/lp/ui/section-kit";
+import { type PriceRow, type ShownPriceCategory, shownPriceCategories } from "./def";
 
 type Text = SectionProps<"price">["text"];
-type Shown = { cat: PriceCategory; ci: number; rows: { row: PriceRow; ri: number }[] };
+type Shown = ShownPriceCategory;
 
 const TAX_TEXT = { incl: "表示価格はすべて税込です", excl: "表示価格はすべて税別です" } as const;
-
-/** 公開ページでは、品名の空の行・行の無いカテゴリを除く(編集画面では全部出す) */
-function shownCategories(cats: PriceCategory[], editing: boolean): Shown[] {
-  return cats
-    .map((cat, ci) => ({ cat, ci, rows: shownItems(cat.rows, editing, (r) => Boolean(r.name.trim())).map(({ item, i }) => ({ row: item, ri: i })) }))
-    .filter((c) => editing || c.rows.length > 0);
-}
 
 function Tag({ children, look: k }: { children: ReactNode; look: LpLook }) {
   return (
@@ -61,7 +54,7 @@ function CategoryHead({ sectionId, text, c, editing, look: k }: { sectionId: str
 
 export function Price({ section: s, text, editing = false, look: k = LEGACY_LOOK }: SectionProps<"price">) {
   const p = s.props;
-  const cats = shownCategories(p.categories, editing);
+  const cats = shownPriceCategories(p.categories, editing); // 表示する行を選ぶ関数は def.ts(余白・帯の判定 core/rhythm.ts と同じ)
   const total = cats.reduce((n, c) => n + c.rows.length, 0);
   if (!total && !editing) return null;
   const tax = p.taxLabel === "none" ? null : TAX_TEXT[p.taxLabel];
