@@ -100,7 +100,10 @@ function visibleIn(wrapper: HTMLElement): GRect {
  * 置き直すのは、描き直しのときと、キャンバスのスクロール・大きさの変化(編集パネルの開閉・幅)・画面の大きさの変化(画面キーボードを含む)のとき。
  * 変化は 1 フレームに 1 回にまとめ、同じ結果なら何も更新しない。向きの選び直し(上・下)と範囲の内側への寄せは、最初に置くときと同じ決まり(placeFloating)。
  * target = 選んだ文字の四角(wrapper の座標)。below = 下を先に試す(タッチ)。widthFor = 見えている範囲の幅から、部品の幅を決める(ポップオーバー)。
- * capHeight = 高さを見えている範囲の内側に抑える(ポップオーバー。中身が長いときは、中で動かす。下のボタンの行は、いつも見える)。
+ * capHeight = 高さを実際に見えている範囲の内側に抑える(ポップオーバー。下限は置かない。中身が長いときは、中で動かす)。
+ *   中は 2 通り: 「本体(data-floating-body)だけが動き、下のボタンの行(data-floating-foot)は固定」と、
+ *   本体で欄が 1 つも見えない高さ(ボタンの行 + 余白 + 欄 1 つぶんに足りない)のときの「全体が 1 つのスクロール(data-short)」。
+ *   どちらでも、フォーカスのある欄が動く枠の外に隠れたら、置き直しのたびに、その枠の中の見える位置へ運ぶ(revealFocus。枠の中だけ。キャンバスは動かさない)。
  * hideOutside = 選んだ文字が見えている範囲の外へ出たら隠す(道具・札)。隠れているあいだは、フォーカスも押す面も残さない(visibility: hidden + inert)。
  * ポップオーバーは隠さない: 開いているあいだは、範囲の内側にとどめる(選んだ文字が見えなくなっても閉じない)
  */
@@ -115,7 +118,7 @@ function Floating({
   ...rest
 }: { wrapper: HTMLElement; target: Rect; below: boolean; widthFor?: (frameWidth: number) => number; capHeight?: boolean; hideOutside?: boolean } & Omit<React.HTMLAttributes<HTMLDivElement>, "style">) {
   const ref = useRef<HTMLDivElement>(null);
-  const [at, setAt] = useState<{ left: number; top: number; width?: number; maxHeight?: number; shown: boolean } | null>(null);
+  const [at, setAt] = useState<{ left: number; top: number; width?: number; maxHeight?: number; shown: boolean; short: boolean } | null>(null);
   const placed = useRef("");
   const place = useRef<() => void>(() => {});
   // 置くまでは見えない(opacity: 0。visibility だと、開いた直後の入力へのフォーカスが効かない)。描くたびに測る(中身・幅が変わったときも置き直すため)
@@ -125,19 +128,24 @@ function Floating({
       if (!el) return;
       const f = visibleIn(wrapper);
       const width = widthFor?.(f.right - f.left);
-      const maxHeight = capHeight ? Math.max(120, Math.floor(f.bottom - f.top - 8)) : undefined;
+      const maxHeight = capHeight ? Math.max(0, Math.floor(f.bottom - f.top - 8)) : undefined;
+      // 下のボタンの行を固定したまま、欄が 1 つ(44px)見える高さが無いときは、全体を 1 つのスクロールにする(上下の余白 24 + 間 12 + ボタンの行 + 欄 1 つ)
+      const foot = el.querySelector<HTMLElement>("[data-floating-foot]");
+      const short = maxHeight !== undefined && foot !== null && maxHeight < 24 + 12 + foot.offsetHeight + FIELD_MIN;
       const w = el.offsetWidth;
       const h = el.offsetHeight;
       const tr = { left: target.x, right: target.x + target.w, top: target.y, bottom: target.y + target.h };
       const shown = !hideOutside || (tr.right > f.left && tr.left < f.right && tr.bottom > f.top && tr.top < f.bottom);
       // 対象・大きさ・見えている範囲・表示が変わったときだけ置き直す(同じなら、何も更新しない)
-      const key = [target.x, target.y, target.w, target.h, w, h, Math.round(f.left), Math.round(f.right), Math.round(f.top), Math.round(f.bottom), width ?? "", maxHeight ?? "", shown].join(",");
+      const key = [target.x, target.y, target.w, target.h, w, h, Math.round(f.left), Math.round(f.right), Math.round(f.top), Math.round(f.bottom), width ?? "", maxHeight ?? "", shown, short].join(",");
       if (placed.current === key) return;
       placed.current = key;
       const p = placeFloating(tr, { w, h }, f, below);
-      setAt({ left: p.left, top: p.top, width, maxHeight, shown });
+      setAt({ left: p.left, top: p.top, width, maxHeight, shown, short });
     };
     place.current();
+    // 置き直しのあと(高さが変わった・モードが替わった・中のフォーカスが移ったあと)、フォーカスのある欄を動く枠の中の見える位置へ(同じなら何もしない)
+    if (capHeight && ref.current) revealFocus(ref.current);
   });
   // キャンバスのスクロール・大きさ(編集パネルの開閉・幅)・画面の大きさ(画面キーボード = visualViewport)が変わったら、1 フレームに 1 回だけ置き直す
   useEffect(() => {
@@ -175,11 +183,34 @@ function Floating({
       {...rest}
       inert={hidden || undefined}
       aria-hidden={hidden || undefined}
+      data-short={at?.short ? "" : undefined}
+      // パネルの中でフォーカスが移ったとき(Tab・クリック)も、動く枠の中の見える位置へ
+      onFocusCapture={capHeight ? (e) => revealFocus(e.currentTarget) : undefined}
       style={{ left: at?.left ?? 0, top: at?.top ?? 0, width: at?.width ?? widthFor?.(Math.max(0, wrapper.clientWidth)), maxHeight: at?.maxHeight, opacity: at ? 1 : 0, visibility: hidden ? "hidden" : undefined }}
     >
       {children}
     </div>
   );
+}
+
+/** 欄 1 つぶんの高さ(入力・選ぶ欄は最大 44px) */
+const FIELD_MIN = 44;
+
+/**
+ * 部品の中のフォーカスのある要素が、動く枠(data-short のときは部品全体、そうでなければ data-floating-body)の見える範囲の外なら、
+ * その枠の中だけをスクロールして見える位置へ運ぶ(scrollIntoView は、外側のキャンバスも動かすので使わない)。枠の外(下のボタンの行)にフォーカスがあるときは何もしない
+ */
+function revealFocus(el: HTMLElement) {
+  const active = document.activeElement as HTMLElement | null;
+  if (!active || !el.contains(active)) return;
+  const scroller = el.hasAttribute("data-short") ? el : el.querySelector<HTMLElement>("[data-floating-body]");
+  if (!scroller || !scroller.contains(active) || scroller === active) return;
+  const c = scroller.getBoundingClientRect();
+  const a = active.getBoundingClientRect();
+  const top = c.top + scroller.clientTop;
+  const bottom = top + scroller.clientHeight;
+  if (a.top < top) scroller.scrollTop += a.top - top;
+  else if (a.bottom > bottom) scroller.scrollTop += Math.min(a.bottom - bottom, a.top - top);
 }
 
 /** ポップオーバーの中で Tab を回す(先頭で Shift + Tab なら最後へ、最後で Tab なら先頭へ。外へは出さない) */
@@ -420,7 +451,7 @@ export function RichToolbar({ wrapper, pages, notice }: { wrapper: HTMLElement |
           capHeight
           role="dialog"
           aria-label="リンクを付ける"
-          className="pointer-events-auto absolute flex flex-col gap-3 rounded-xl bg-white p-3 text-[#16181d] shadow-[0_8px_28px_rgba(0,0,0,0.22)]"
+          className="pointer-events-auto absolute flex flex-col gap-3 rounded-xl bg-white p-3 text-[#16181d] shadow-[0_8px_28px_rgba(0,0,0,0.22)] data-short:overflow-y-auto data-short:overscroll-contain"
           onKeyDown={(e) => {
             if (e.key === "Escape") {
               e.stopPropagation();
@@ -529,8 +560,8 @@ function PopBody({
   const missing = pop.kind === "page" && pop.input !== "" && !pages.some((p) => pageValue(p) === pop.input);
   return (
     <>
-      {/* 中身が見える範囲より長いときは、ここだけが動く(下のボタンの行は、いつも見える) */}
-      <div className="flex min-h-0 flex-col gap-3 overflow-y-auto overscroll-contain">
+      {/* 中身が見える範囲より長いときは、ここだけが動く(下のボタンの行は固定)。欄が 1 つも見えない高さのときは、部品全体が 1 つのスクロール(data-short)になり、ここは動かない */}
+      <div className="flex min-h-0 flex-col gap-3 overflow-y-auto overscroll-contain in-data-short:min-h-fit in-data-short:shrink-0 in-data-short:overflow-visible" data-floating-body>
         <div role="radiogroup" aria-label="リンクの種類" className="grid grid-cols-4 gap-1 text-[12px]">
           {KINDS.map((k) => (
             <label key={k.id} className={`flex cursor-pointer items-center justify-center rounded-md border border-[#d7dae0] px-1 text-center leading-tight has-checked:border-[#2f4bd8] has-checked:bg-[#eef0ff] has-focus-visible:outline-2 has-focus-visible:outline-[#2f4bd8] ${h}`}>
@@ -592,7 +623,7 @@ function PopBody({
           {pop.error ? <span className="text-[#dc2626]">{pop.error}</span> : "href" in built ? `できあがるリンク: ${shownHref(built.href, pages)}` : ""}
         </p>
       </div>
-      <div className="flex shrink-0 flex-wrap items-center justify-end gap-2">
+      <div className="flex shrink-0 flex-wrap items-center justify-end gap-2" data-floating-foot>
         {pop.existing && (
           <button type="button" className={`btn-secondary mr-auto ${h}`} onClick={onRemove}>
             リンクを外す

@@ -839,3 +839,115 @@ test.describe("道具のスクロール追従", () => {
     });
   }
 });
+
+// リンクの入力を開いたまま、見える高さが縮んだとき(編集パネル・ウィンドウの高さ・画面キーボード)。
+// 決めた形: パネルの高さは実際の見える範囲までにする(下限なし)。フォーカスのある欄は、パネルの中の見える位置へ運ぶ。
+// 欄が 1 つも見えない高さなら、ボタンの行の固定をやめ、全体を 1 つのスクロールにする(Tab・スクロールですべてに届く)。入力中の内容は残り、閉じない
+test.describe("リンクの入力の、見える高さが縮んだとき", () => {
+  const WIDTH = 1100;
+  /** キャンバスの見える高さ(clientHeight)がちょうど h になるよう、画面の高さを変える(キャンバスの外の高さは、画面の高さに関わらず一定) */
+  async function setFrame(page: Page, h: number) {
+    const chrome = await page.evaluate(() => window.innerHeight - document.querySelector<HTMLElement>("[data-lp-canvas]")!.clientHeight);
+    await page.setViewportSize({ width: WIDTH, height: h + chrome });
+    await expect.poll(() => page.evaluate(() => document.querySelector<HTMLElement>("[data-lp-canvas]")!.clientHeight)).toBe(h);
+  }
+  /** 見える範囲(キャンバス)に、部品の全体が収まっていて、中心が覆われていない(スクロールは待たない) */
+  const inView = (page: Page, loc: ReturnType<Page["locator"]>, label: string) => expectInView(page, loc, label);
+  /** 本文の文字を選び、リンクの入力を開く。field = フォーカスのある欄(ページを選ぶ欄 / URL の欄) */
+  async function openPop(page: Page, field: "page" | "url") {
+    await setSavedProp("rich", "r1", "body", LONG);
+    await page.setViewportSize({ width: WIDTH, height: 700 });
+    await page.reload();
+    await expect(body(page)).toBeVisible();
+    await select(body(page), 2, 8);
+    await toolbar(page).getByRole("button", { name: "リンク" }).click();
+    await expect(dialog(page)).toBeVisible();
+    if (field === "page") {
+      const sel = dialog(page).getByRole("combobox", { name: "ページ" });
+      const values = await sel.locator("option").evaluateAll((os) => os.map((o) => (o as HTMLOptionElement).value));
+      expect(values.length).toBeGreaterThan(1);
+      await sel.selectOption(values[1]); // 入力中の内容 = 2 番目のページ
+      await sel.focus();
+      return { control: sel, expectValue: values[1], result: `](${values[1]})` };
+    }
+    await dialog(page).getByRole("radio", { name: "URL" }).check({ force: true });
+    const url = dialog(page).getByRole("textbox", { name: "URL" });
+    await url.fill("example.com/keep"); // 入力中の内容
+    return { control: url, expectValue: "example.com/keep", result: "](https://example.com/keep)" };
+  }
+  const isFocused = (loc: ReturnType<Page["locator"]>) => loc.evaluate((el) => el === document.activeElement);
+
+  for (const field of ["page", "url"] as const) {
+    const label = field === "page" ? "ページを選ぶ欄" : "URL の欄";
+
+    test(`${label}にフォーカス: 高さ 300 → 150 に縮めても、欄・やめる・反映が見える範囲の内側にあり、押せる。入力中の内容は残る`, async ({ page }) => {
+      const part = await openPop(page, field);
+      await setFrame(page, 300);
+      const { control } = part;
+      await expect(async () => {
+        await inView(page, dialog(page), "300 ポップオーバー");
+        await inView(page, control, "300 欄");
+      }).toPass({ timeout: 5000 });
+      await setFrame(page, 150);
+      await expect(async () => {
+        await inView(page, dialog(page), "150 ポップオーバー");
+        await inView(page, control, "150 フォーカスのある欄"); // 「やめる・反映」の行の下に隠れない
+        await inView(page, dialog(page).getByRole("button", { name: "やめる", exact: true }), "150 やめる");
+        await inView(page, dialog(page).getByRole("button", { name: "反映", exact: true }), "150 反映");
+      }).toPass({ timeout: 5000 });
+      expect(await isFocused(control), "フォーカスは欄に残っている").toBe(true);
+      await expect(dialog(page)).toBeVisible(); // 閉じない
+      // ボタンの行は固定のまま(全体のスクロールにはならない)
+      expect(await dialog(page).evaluate((d) => d.hasAttribute("data-short"))).toBe(false);
+      await expect(control).toHaveValue(part.expectValue);
+      await dialog(page).getByRole("button", { name: "反映", exact: true }).click(); // 本物のクリック
+      await expect(dialog(page)).toHaveCount(0);
+      expect(await typed(body(page))).toContain(part.result);
+    });
+
+    test(`${label}にフォーカス: 見える高さが 120 未満(100)でも、パネルは見える範囲に収まり、欄が見え、Tab とスクロールで やめる・反映・タブへ届く。入力中の内容は残る`, async ({ page }) => {
+      const part = await openPop(page, field);
+      const { control } = part;
+      await setFrame(page, 100);
+      await expect(async () => {
+        await inView(page, dialog(page), "100 ポップオーバー(下限 120 を置かない)");
+        await inView(page, control, "100 フォーカスのある欄");
+      }).toPass({ timeout: 5000 });
+      // 欄が 1 つも見えない高さ: ボタンの行の固定をやめ、全体が 1 つのスクロール
+      expect(await dialog(page).evaluate((d) => ({ short: d.hasAttribute("data-short"), overflow: getComputedStyle(d).overflowY, scrolls: d.scrollHeight > d.clientHeight }))).toEqual({ short: true, overflow: "auto", scrolls: true });
+      expect(await dialog(page).evaluate((d) => d.getBoundingClientRect().height)).toBeLessThanOrEqual(100);
+      // Tab で やめる → 反映。フォーカスのあるボタンは、いつも見える範囲の内側(押す前にスクロールで見える)
+      await page.keyboard.press("Tab");
+      await expect(dialog(page).getByRole("button", { name: "やめる", exact: true })).toBeFocused();
+      await expect(async () => inView(page, dialog(page).getByRole("button", { name: "やめる", exact: true }), "100 やめる(Tab)")).toPass({ timeout: 5000 });
+      await page.keyboard.press("Tab");
+      await expect(dialog(page).getByRole("button", { name: "反映", exact: true })).toBeFocused();
+      await expect(async () => inView(page, dialog(page).getByRole("button", { name: "反映", exact: true }), "100 反映(Tab)")).toPass({ timeout: 5000 });
+      // 一番上へ戻すと、種類のタブ 4 つも見える
+      await dialog(page).evaluate((d) => (d.scrollTop = 0));
+      for (const k of ["このサイトのページ", "URL", "電話", "メール"]) await inView(page, dialog(page).locator("label", { hasText: new RegExp(`^${k}$`) }), `100 タブ「${k}」`);
+      await expect(control).toHaveValue(part.expectValue);
+      // 反映は、本物のホイールのスクロール(パネルの中)で見える位置にして、本物のクリックで押す
+      await dialog(page).hover();
+      await page.mouse.wheel(0, 400);
+      await expect(async () => inView(page, dialog(page).getByRole("button", { name: "反映", exact: true }), "100 反映(スクロールのあと)")).toPass({ timeout: 5000 });
+      await dialog(page).getByRole("button", { name: "反映", exact: true }).click();
+      await expect(dialog(page)).toHaveCount(0);
+      expect(await typed(body(page))).toContain(part.result);
+    });
+  }
+
+  test("縮めたあと、また広げると、ボタンの行の固定に戻る(欄・やめる・反映が見える)", async ({ page }) => {
+    const { control: url } = await openPop(page, "url");
+    await setFrame(page, 100);
+    await expect(dialog(page)).toHaveAttribute("data-short", "");
+    await setFrame(page, 400);
+    await expect(dialog(page)).not.toHaveAttribute("data-short", "");
+    await expect(async () => {
+      await inView(page, dialog(page), "400 ポップオーバー");
+      await inView(page, url, "400 欄");
+      await inView(page, dialog(page).getByRole("button", { name: "反映", exact: true }), "400 反映");
+    }).toPass({ timeout: 5000 });
+    await expect(url).toHaveValue("example.com/keep");
+  });
+});
