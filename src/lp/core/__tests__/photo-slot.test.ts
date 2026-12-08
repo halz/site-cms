@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 import { type LpDoc, type LpSection, LP_LIST_MAX, newSection, starterDoc } from "../doc";
 import {
   addListItem,
+  addListItems,
   commit,
   duplicateSection,
   getSectionProp,
@@ -14,6 +15,7 @@ import {
   moveListItem,
   moveSection,
   moveSectionTo,
+  photoAddNotice,
   placePhotos,
   redo,
   removeListItem,
@@ -446,5 +448,82 @@ describe("placePhotos: 複数枚を 1 回で入れる(1 操作 = 履歴 1 段)",
     const d = gallery();
     expect(placePhotos(d, "g", "images.0.src", ["javascript:alert(1)"])).toBeNull();
     expect(placePhotos(d, "g", "images.0.src", [])).toBeNull();
+  });
+});
+
+// ---- 写真を入れたあとの通知: 枚数は実際に入った数。上限のため入らなかった分は、その数と理由を同じ通知で。1 枚も入らなければ「追加しました」と言わない ----
+describe("写真を入れたあとの通知(photoAddNotice)", () => {
+  const MAX = LP_LIST_MAX.gallery;
+  const n = (done: number, leftOut: number, failed: string | null = null, verb: "追加" | "入れ" = "追加") => photoAddNotice({ done, leftOut, failed, max: MAX, verb });
+  it("全部入る: 入った枚数。元に戻すを付ける", () => {
+    expect(n(2, 0)).toEqual({ text: "2 枚の写真を追加しました", undo: true });
+    expect(n(3, 0, null, "入れ")).toEqual({ text: "3 枚の写真を入れました", undo: true });
+  });
+  it("一部だけ入る: 入った数 + 入らなかった数と理由(同じ通知)。元に戻すを付ける", () => {
+    expect(n(1, 1)).toEqual({ text: `1 枚の写真を追加しました。上限（${MAX} 枚）のため、1 枚は入れていません`, undo: true });
+  });
+  it("1 枚も入らない: 「追加しました」と言わない。元に戻すも付けない", () => {
+    const r = n(0, 2);
+    expect(r.text).toBe(`上限（${MAX} 枚）のため、写真を追加できませんでした（2 枚）`);
+    expect(r.text).not.toContain("しました");
+    expect(r.undo).toBe(false);
+  });
+  it("保存できなかった写真があるとき: 入った数も合わせて知らせる。何も入らなければ、保存の失敗だけ", () => {
+    expect(n(1, 0, "通信")).toEqual({ text: "1 枚の写真を追加しました。保存できなかった写真があります（通信）", undo: true });
+    expect(n(0, 0, "通信")).toEqual({ text: "写真を保存できませんでした（通信）", undo: false });
+  });
+  it("上限の数が分からない(複数ドロップ)ときは「ギャラリーの上限」", () => {
+    expect(photoAddNotice({ done: 2, leftOut: 1, failed: null, verb: "入れ" }).text).toBe("2 枚の写真を入れました。ギャラリーの上限のため、1 枚は入れていません");
+  });
+
+  /** direct-edit.tsx の addGallery と同じ数え方: 完了時の一覧の長さの増え分 = 実際に入った数 */
+  const complete = (d: LpDoc, urls: string[], asked: number, taken: number) => {
+    const len = srcs(d).length;
+    const out = addListItems(d, "g", "images", len, urls.map((src) => ({ src, caption: "" })));
+    const added = srcs(out).length - len;
+    return { out, added, notice: photoAddNotice({ done: added, leftOut: asked - taken + (urls.length - added), failed: null, max: MAX, verb: "追加" }) };
+  };
+  it("再現(QA): 22 枚のギャラリーで 2 枚の追加を待つ間に、別の写真が先に入って空きが 1 枚に減る → 1 枚だけ入り、通知も 1 枚(元に戻す 1 回で、その 1 枚だけが戻る)", () => {
+    const base = gallery(Array.from({ length: MAX - 2 }, (_, i) => `p${i}`)); // 22 枚。追加を始めたとき、空きは 2
+    expect(MAX - srcs(base).length).toBe(2);
+    // 待っている間に、別の写真(複数ドロップなど)が先に 1 枚入って、空きが 1 に減る
+    let h = commit(initHistory(base), addListItem(base, "g", "images", MAX - 2, { src: url("early"), caption: "" }), null, 1);
+    const before = h.present;
+    const r = complete(before, [url("n1"), url("n2")], 2, 2);
+    expect(r.added).toBe(1);
+    expect(r.notice.text).toBe(`1 枚の写真を追加しました。上限（${MAX} 枚）のため、1 枚は入れていません`);
+    expect(r.notice.text).not.toContain("2 枚の写真を追加しました");
+    h = commit(h, r.out, null, 2);
+    expect(srcs(h.present)).toHaveLength(MAX);
+    expect(h.past).toHaveLength(2); // 先に入れた 1 手 + この追加の 1 手
+    expect(srcs(undo(h).present)).toEqual(srcs(before)); // 戻るのは、実際に入った 1 枚だけ(先に入れた分は残る)
+  });
+  it("待ち中に空きが 0 になる: 1 枚も入らない(文書は変わらない)。通知は「追加しました」ではない", () => {
+    const full = gallery(Array.from({ length: MAX }, (_, i) => `p${i}`));
+    const r = complete(full, [url("n1"), url("n2")], 2, 2);
+    expect(r.added).toBe(0);
+    expect(r.out).toBe(full);
+    expect(r.notice.text).toBe(`上限（${MAX} 枚）のため、写真を追加できませんでした（2 枚）`);
+    expect(r.notice.undo).toBe(false);
+  });
+  it("空きが足りている: 全部入る。選んだ枚数が空きより多かった(最初から切り詰めた)分は、入れていない数に数える", () => {
+    const d = gallery(Array.from({ length: MAX - 3 }, (_, i) => `p${i}`));
+    const ok = complete(d, [url("n1"), url("n2")], 2, 2);
+    expect(ok.added).toBe(2);
+    expect(ok.notice).toEqual({ text: "2 枚の写真を追加しました", undo: true });
+    const cut = complete(d, [url("a1"), url("a2"), url("a3")], 5, 3); // 5 枚選んで、空き 3 で 3 枚だけ保存した
+    expect(cut.added).toBe(3);
+    expect(cut.notice.text).toBe(`3 枚の写真を追加しました。上限（${MAX} 枚）のため、2 枚は入れていません`);
+  });
+  it("写真の上への複数ドロップ(placePhotos): 空きが足りなければ、差し替えた 1 枚 + 足せた数だけを入れた数にする。通知も同じ", () => {
+    const d = gallery(Array.from({ length: MAX - 1 }, (_, i) => `p${i}`)); // 空き 1
+    const placed = placePhotos(d, "g", "images.0.src", [url("x"), url("y"), url("z")])!;
+    expect(placed).toMatchObject({ added: 1, skipped: 1 });
+    const urlsN = 3;
+    expect(photoAddNotice({ done: urlsN - placed.skipped, leftOut: placed.skipped, failed: null, verb: "入れ" })).toEqual({ text: "2 枚の写真を入れました。ギャラリーの上限のため、1 枚は入れていません", undo: true });
+    const full = gallery(Array.from({ length: MAX }, (_, i) => `p${i}`)); // 空き 0: 差し替えだけ入る
+    const p2 = placePhotos(full, "g", "images.0.src", [url("x"), url("y")])!;
+    expect(p2).toMatchObject({ added: 0, skipped: 1 });
+    expect(photoAddNotice({ done: 2 - p2.skipped, leftOut: p2.skipped, failed: null, verb: "入れ" }).text).toBe("1 枚の写真を入れました。ギャラリーの上限のため、1 枚は入れていません");
   });
 });

@@ -296,6 +296,21 @@ export function placePhotos(
   return { doc: out, path, added, skipped: rest.length - added, addedAt: added > 0 ? { list: at.list, index: at.index + 1, n: added } : null };
 }
 
+/**
+ * 写真を入れたあとの通知(ギャラリーの「写真を追加」・写真の上への複数ドロップ)。枚数は実際に入った数(done)。
+ * 上限のため入れなかった分(leftOut)があれば、その数と理由を同じ通知で知らせる。1 枚も入らなければ「追加しました」とは言わない。
+ * undo = 「元に戻す」を付けるか(実際に入った分があるときだけ。戻るのは、その 1 手)。
+ * failed = 保存できなかった写真があるときの理由。max = ギャラリーの上限(分かるとき)。verb = 「追加」(末尾へ足す)か「入れ」(差し替えと足す)
+ */
+export function photoAddNotice(o: { done: number; leftOut: number; failed: string | null; max?: number; verb: "追加" | "入れ" }): { text: string; undo: boolean } {
+  const parts: string[] = [];
+  const limit = o.max === undefined ? "ギャラリーの上限" : `上限（${o.max} 枚）`;
+  if (o.done > 0) parts.push(`${o.done} 枚の写真を${o.verb === "追加" ? "追加しました" : "入れました"}`);
+  if (o.leftOut > 0) parts.push(o.done > 0 ? `${limit}のため、${o.leftOut} 枚は入れていません` : `${limit}のため、写真を${o.verb === "追加" ? "追加できません" : "入れられません"}でした（${o.leftOut} 枚）`);
+  if (o.failed) parts.push(o.done > 0 || o.leftOut > 0 ? `保存できなかった写真があります（${o.failed}）` : `写真を保存できませんでした（${o.failed}）`);
+  return { text: parts.join("。"), undo: o.done > 0 };
+}
+
 // ---- 元に戻す・やり直す ----
 
 export type History = { past: LpDoc[]; present: LpDoc; future: LpDoc[]; lastKey: string | null; lastAt: number };
