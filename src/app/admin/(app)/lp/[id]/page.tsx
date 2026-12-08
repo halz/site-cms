@@ -29,7 +29,7 @@ export default async function LpDetailPage({ params, searchParams }: PageProps<"
   const use = navUse(lpSite, navPages, page.id);
   const otherPublished = navPages.some((p) => p.published && p.id !== page.id);
   const navLabel = use.home ? (otherPublished && lpSite.nav.kind === "pages" ? lpSite.nav.homeLabel : null) : use.inItems && lpSite.nav.kind === "pages" ? use.label : null;
-  const { navAdded, navFull } = await searchParams;
+  const { navAdded, navFull, navNoRoom } = await searchParams;
   const noButton = sectionsWithHiddenButton(page.draft, data);
   const status = lpStatus(page);
   const url = lpPublicUrl(page, urlOpts);
@@ -60,6 +60,11 @@ export default async function LpDetailPage({ params, searchParams }: PageProps<"
       {navAdded === "1" && (
         <p role="status" className="banner-success">
           公開しました。ナビの最後に追加しました。名前・並びは「<Link href="/admin/lp/site" className="underline">ナビ・フッター</Link>」で変えられます。
+        </p>
+      )}
+      {navNoRoom === "1" && (
+        <p role="status" className="banner-warning">
+          公開しました。ナビがいっぱい（{LP_NAV_MAX} ページ）のため、ナビには追加していません。「<Link href="/admin/lp/site" className="underline">ナビ・フッター</Link>」で入れ替えられます。
         </p>
       )}
       {navFull === "1" && (
@@ -114,7 +119,7 @@ export default async function LpDetailPage({ params, searchParams }: PageProps<"
               </SubmitButton>
             </form>
             <span className="ml-auto">
-              <DeleteLpButton id={page.id} published={page.published != null} inNav={use.home ? otherPublished : use.inItems} />
+              <DeleteLpButton id={page.id} published={page.published != null} inNav={page.published != null && navLabel !== null} />
             </span>
           </div>
         ) : (

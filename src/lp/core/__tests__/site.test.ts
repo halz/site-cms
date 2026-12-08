@@ -172,15 +172,15 @@ describe("ヘッダーの共通設定(複数ページのときだけ効く)", ()
     expect(sharedHeaderOf(DEFAULT_LP_SITE, null)).toBe(DEFAULT_SITE_HEADER);
   });
   it("2 ページ以上のナビなら、サイトの見た目を渡す(下書きのページしか無いナビ・1 ページなら渡さない)", () => {
-    expect(buildSiteView(site([[2], [3]], { kind: "anchors" }), pages, 1, { homeHeader: home }).header).toBe(home);
-    expect(buildSiteView(site([[2], [3]]), pages, 1, { homeHeader: null }).header).toBe(DEFAULT_SITE_HEADER);
-    expect(buildSiteView(site([[2]]), [page(1, { isHome: true }), page(2, { published: false })], 1, { homeHeader: home }).header).toBeNull();
+    expect(buildSiteView(site([[2], [3]], { kind: "anchors" }), pages, 1, { saved: true, homeHeader: home }).header).toBe(home);
+    expect(buildSiteView(site([[2], [3]]), pages, 1, { saved: true, homeHeader: null }).header).toBe(DEFAULT_SITE_HEADER);
+    expect(buildSiteView(site([[2]]), [page(1, { isHome: true }), page(2, { published: false })], 1, { saved: true, homeHeader: home }).header).toBeNull();
   });
   it("headerFor: 共通設定があれば、見た目は共通・ページ内のリンクはそのページのもの。無ければ doc.header そのまま", () => {
     const doc = { header: { ...DEFAULT_LP_HEADER, enabled: false, links: [{ sectionId: "a", label: "A" }] } };
     expect(headerFor(doc, undefined)).toBe(doc.header);
     expect(headerFor(doc, { header: null })).toBe(doc.header);
-    const h = headerFor(doc, buildSiteView(site([[2], [3]]), pages, 1, { homeHeader: shared.header }));
+    const h = headerFor(doc, buildSiteView(site([[2], [3]]), pages, 1, { saved: true, homeHeader: shared.header }));
     expect(h.enabled).toBe(true);
     expect(h.style).toBe("float");
     expect(h.links).toEqual(doc.header.links);

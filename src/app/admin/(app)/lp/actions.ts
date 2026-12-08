@@ -115,9 +115,11 @@ export async function publishLp(id: number): Promise<void> {
   await publishLpPage(id, page.draft, await lpHost.auth.actor());
   await lpHost.audit.record("lp.publish", { pageId: id, details: { title: page.title, slug: page.slug, sections: page.draft.sections.length, first: page.published == null } });
   // 初めて公開したページは、ナビの末尾に足す(設定でオンのとき)。足したら、画面でお知らせする
-  const added = await addToNavAfterFirstPublish(id, first);
+  const nav = await addToNavAfterFirstPublish(id, first);
   refresh();
-  if (added) redirect(`/admin/lp/${id}?navAdded=1`);
+  if (nav.added) redirect(`/admin/lp/${id}?navAdded=1`);
+  // ナビがいっぱいで足せなかったときも、画面でお知らせする
+  if (nav.full) redirect(`/admin/lp/${id}?navNoRoom=1`);
 }
 
 export async function unpublishLp(id: number): Promise<void> {

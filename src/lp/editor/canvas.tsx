@@ -148,8 +148,8 @@ export function Canvas({
   const parallax = doc.theme.layout === "parallax";
   const backdrop = parallax ? parallaxBackdrop(doc.sections) : null;
   const pagesMode = site.nav.mode === "pages";
-  // 複数ページ: ヘッダーの見た目・フッターは全ページ共通(ナビが「ページの中のリンク」でも)
-  const multi = isMultiPage(site.nav);
+  // 共通設定を使うサイト(公開ページが 2 つ以上): ヘッダーの見た目・フッターは全ページ共通(ナビが「ページの中のリンク」でも)
+  const multi = isMultiPage(site);
   const hd = headerFor(doc, site);
   const siteFooter = multi ? resolveFooter(site.footer, site.nav, data) : null;
   const windowId = backdrop ? doc.sections.find((s) => !s.hidden)?.id : undefined;

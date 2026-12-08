@@ -96,8 +96,8 @@ function LpBackdrop({ src }: { src: string | null }) {
 export function LpView({ doc, data, text = plainText, className = "", motion = false, site }: { doc: LpDoc; data: LpData; text?: LpTextRender; className?: string; motion?: boolean; site?: LpSiteView }) {
   const moving = motion && doc.theme.motion !== "none";
   const pagesMode = site?.nav.mode === "pages";
-  // 複数ページ(ナビに 2 ページ以上)は、ヘッダーの見た目を全ページ共通の設定にする(ページごとの「ヘッダーを出さない」も効かせない)。ページ内のリンクだけはページごと
-  const multi = site !== undefined && isMultiPage(site.nav);
+  // 共通設定を使うサイト(lp-site があり、公開ページが 2 つ以上)は、ヘッダーの見た目を全ページ共通の設定にする(ページごとの「ヘッダーを出さない」も効かせない)。ページ内のリンクだけはページごと
+  const multi = site !== undefined && isMultiPage(site);
   const hd = headerFor(doc, site);
   const links = hd.enabled && !pagesMode ? headerLinks({ header: hd, sections: doc.sections }) : [];
   const anchored = new Set(links.map((l) => l.id));
@@ -111,7 +111,7 @@ export function LpView({ doc, data, text = plainText, className = "", motion = f
         <LpSectionView section={s} data={data} text={text} />
       </Fragment>
     ));
-  // 共通フッター(ひとこと・営業時間・SNS など)は複数ページなら、ナビが「ページの中のリンク」でも使う(ページの一覧だけは、ページ間のナビのときだけ)
+  // 共通フッター(ひとこと・営業時間・SNS など)は共通設定を使うサイトなら、ナビが「ページの中のリンク」でも使う(ページの一覧だけは、ページ間のナビのときだけ)
   const footer = site && multi ? resolveFooter(site.footer, site.nav, data) : null;
   return (
     <>
@@ -130,12 +130,12 @@ export function LpView({ doc, data, text = plainText, className = "", motion = f
           // <main> は display: contents(箱を作らない)。動きの CSS とスクリプトは、<main> の直下のセクションも見る。
           // パララックスは、カード・背景の CSS とスクリプトが「ルートの直下のセクション」を前提にしているので、<main> で包まず、行き先の目印だけを置く
           <main className="contents">
-            <span id="lp-main" tabIndex={-1} className="lp-anchor" aria-hidden />
+            <span id="lp-main" tabIndex={-1} className="lp-anchor" />
             {sections}
           </main>
         ) : (
           <>
-            {pagesMode && <span id="lp-main" tabIndex={-1} className="lp-anchor" aria-hidden />}
+            {pagesMode && <span id="lp-main" tabIndex={-1} className="lp-anchor" />}
             {sections}
           </>
         )}

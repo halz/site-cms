@@ -224,7 +224,13 @@ export function LpEditor({
         setSavedDoc(target);
         setPublished(target);
         setPhase("idle");
-        flash(r.navAdded ? `公開しました。ナビに「${r.navAdded}」を追加しました（変更は「ナビ・フッター」で）` : "公開しました。お客様のページに反映されています");
+        flash(
+          r.navAdded
+            ? `公開しました。ナビに「${r.navAdded}」を追加しました（変更は「ナビ・フッター」で）`
+            : r.navFull
+              ? "公開しました。ナビがいっぱいのため、ナビには追加していません。「ナビ・フッター」で入れ替えられます"
+              : "公開しました。お客様のページに反映されています",
+        );
       } else if ("conflict" in r) {
         setPhase("conflict");
       } else {
