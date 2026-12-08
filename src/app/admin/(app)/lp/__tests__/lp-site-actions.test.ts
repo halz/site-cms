@@ -12,6 +12,8 @@ import { DEFAULT_LP_SITE, LP_NAV_MAX, type LpSite, normalizeLpSite, pageRef, res
 
 const access: { value: LpAccess } = vi.hoisted(() => ({ value: { enabled: true, edit: true, publish: true, view: true } }));
 const audit = vi.hoisted(() => vi.fn(async () => {}));
+/** 処理の順番を止めるための合図。ページ一覧を読んだ直後(= lp-site の最初の存在確認のあと、保存直前の読み直しより前)に、skip 回数ぶん見送ってから 1 度だけ run を動かす */
+const race = vi.hoisted(() => ({ skip: 0, run: null as null | (() => Promise<void>) }));
 vi.hoisted(() => {
   process.env.TURSO_DATABASE_URL = `file:${process.env.TMPDIR ?? "/tmp"}/lp-site-actions-${process.pid}-${Date.now()}.db`;
 });
@@ -23,6 +25,24 @@ vi.mock("next/navigation", () => ({
     throw Object.assign(new Error("NEXT_REDIRECT"), { digest: `NEXT_REDIRECT;replace;${to};307;` });
   },
 }));
+vi.mock("@/lp/server/store", async (orig) => {
+  const real = await orig<typeof import("@/lp/server/store")>();
+  return {
+    ...real,
+    listLpNavPages: async () => {
+      const pages = await real.listLpNavPages();
+      if (race.run) {
+        if (race.skip > 0) race.skip--;
+        else {
+          const run = race.run;
+          race.run = null;
+          await run();
+        }
+      }
+      return pages;
+    },
+  };
+});
 vi.mock("@/lp/server/origin", () => ({ rememberAdminOrigin: async () => {} }));
 vi.mock("@/lp/host/server", () => ({
   lpHost: { auth: { access: async () => access.value, actor: async () => "test" }, audit: { record: audit }, features: lpFeatures },
@@ -53,6 +73,8 @@ afterAll(() => {
 beforeEach(async () => {
   access.value = { enabled: true, edit: true, publish: true, view: true };
   audit.mockClear();
+  race.skip = 0;
+  race.run = null;
   await db.delete(schema.lpPageVersions);
   await db.delete(schema.lpPages);
   await db.delete(schema.settings);
@@ -395,5 +417,105 @@ describe("lp-site を自動の書き込みで初めて作るとき、公開中�
     const [, a] = await mainSite(3);
     expect(await publishTo(a)).toBeNull();
     expect(await db.query.settings.findFirst()).toBeUndefined();
+  });
+});
+
+describe("lp-site を初めて作る途中で、持ち主が「ナビ・フッター」で保存を終えたとき(保存直前の読み直し)", () => {
+  const publishTo = async (id: number): Promise<string | null> => {
+    try {
+      await lpActions.publishLp(id);
+      return null;
+    } catch (e) {
+      const digest = (e as { digest?: string }).digest;
+      if (digest?.startsWith("NEXT_REDIRECT")) return digest.split(";")[2];
+      throw e;
+    }
+  };
+  /** main で作ったサイト: ホーム(公開中)+ 公開中のページ n 個(古い順に updatedAt を固定)。lp-site は無い */
+  async function mainSite(others: number) {
+    const ids: number[] = [];
+    for (let i = 0; i <= others; i++) {
+      const doc = starterDoc();
+      const id = await store.createLpPage({ title: `ページ ${i}`, slug: `p${i}`, draft: doc });
+      if (i === 0) await store.setLpHome(id, true);
+      await store.publishLpPage(id, doc, "test");
+      await db.update(schema.lpPages).set({ updatedAt: `2026-01-01T00:00:${String(10 + i).padStart(2, "0")}.000Z` }).where(eq(schema.lpPages.id, id));
+      ids.push(id);
+    }
+    await db.delete(schema.settings);
+    return ids;
+  }
+  /** 持ち主が別の画面で「自動追加オフ・ナビは選んだ 1 ページ・名前 持ち主」にして保存を終える(本物の saveLpSiteAction) */
+  const ownerSaves = (pageId: number, autoAdd = false) => async () => {
+    const r = await siteActions.saveLpSiteAction(null, form(DEFAULT_LP_SITE, withNav([pageId], { homeLabel: "持ち主", autoAdd })));
+    expect(r?.ok).toContain("保存しました");
+  };
+  const savedNav = async () => (await siteStore.getLpSite()).nav;
+  const itemRefs = async () => (await savedNav()).items.map((i) => i.to);
+
+  it("初めての公開: 持ち主が保存した 1 行・名前・自動追加オフが残り、navShared は返らない(自動追加がオフなので、足しもしない)", async () => {
+    const [, a] = await mainSite(2);
+    const draft = await store.createLpPage({ title: "新しいページ", slug: "new", draft: starterDoc() });
+    race.run = ownerSaves(a);
+    expect(await publishTo(draft)).toBeNull(); // navShared へは移らない
+    expect(race.run).toBeNull(); // 止めた場所で、持ち主の保存が動いた
+    const nav = await savedNav();
+    expect(nav.items.map((i) => i.to)).toEqual([pageRef(a)]);
+    expect(nav.homeLabel).toBe("持ち主");
+    expect(nav.autoAdd).toBe(false);
+  });
+
+  it("初めての公開: 持ち主が自動追加オンで保存していれば、通常の処理で最後に足し、「ナビに追加しました」(navAdded)へ移る。持ち主の名前・行は残る", async () => {
+    const [, a] = await mainSite(2);
+    const draft = await store.createLpPage({ title: "新しいページ", slug: "new", draft: starterDoc() });
+    race.run = ownerSaves(a, true);
+    expect(await publishTo(draft)).toBe(`/admin/lp/${draft}?navAdded=1`);
+    const nav = await savedNav();
+    expect(nav.items.map((i) => i.to)).toEqual([pageRef(a), pageRef(draft)]);
+    expect(nav.homeLabel).toBe("持ち主");
+    expect(nav.autoAdd).toBe(true);
+  });
+
+  it("編集画面からの公開(publishDraft)でも、navShared を返さない(持ち主の保存が残る)", async () => {
+    const [, a] = await mainSite(2);
+    const draft = await store.createLpPage({ title: "新しいページ", slug: "new", draft: starterDoc() });
+    const page = (await store.getLpPage(draft))!;
+    race.run = ownerSaves(a);
+    const r = await editorActions.publishDraft(draft, page.draft, page.updatedAt);
+    expect(r).toMatchObject({ ok: true });
+    expect(r).not.toHaveProperty("navShared");
+    expect(r).not.toHaveProperty("navAdded");
+    expect(await itemRefs()).toEqual([pageRef(a)]);
+    expect((await savedNav()).homeLabel).toBe("持ち主");
+  });
+
+  it("ホームの付け替え: 持ち主の名前・自動追加オフ・選んだ行が残り、navShared へは移らない。前のホームは、通常の付け替えどおりナビに残る", async () => {
+    const [home, a, b] = await mainSite(2);
+    race.skip = 1; // 1 回目は keepOldHomeInNav の一覧、2 回目が createSharedSite の一覧
+    race.run = ownerSaves(a);
+    await lpActions.setLpHomePage(b, true); // navShared の redirect は起きない(足りない数も無い)
+    expect(race.run).toBeNull();
+    const nav = await savedNav();
+    expect(nav.homeLabel).toBe("持ち主");
+    expect(nav.autoAdd).toBe(false);
+    expect(nav.items.map((i) => i.to)).toEqual([pageRef(home), pageRef(a)]);
+    expect((await store.getLpPage(b))?.isHome).toBe(true);
+  });
+
+  it("ホームの付け替え: 持ち主が選んだ行に新しいホームが入っていれば、通常どおり、前のホームがその位置に入る", async () => {
+    const [home, a, b] = await mainSite(2);
+    race.skip = 1;
+    race.run = ownerSaves(b);
+    await lpActions.setLpHomePage(b, true);
+    const nav = await savedNav();
+    expect(nav.items.map((i) => i.to)).toEqual([pageRef(home)]);
+    expect(nav.homeLabel).toBe("持ち主");
+    void a;
+  });
+
+  it("対照: 保存が間に入らなければ、これまでどおり lp-site を作って navShared へ移る", async () => {
+    await mainSite(2);
+    const draft = await store.createLpPage({ title: "新しいページ", slug: "new", draft: starterDoc() });
+    expect(await publishTo(draft)).toBe(`/admin/lp/${draft}?navShared=4&navLeft=0`);
   });
 });

@@ -1,7 +1,7 @@
 import "server-only";
 import { autoAddToNav, initialNav, LP_NAV_MAX, parsePageRef, rebaseNavForHome } from "@/lp/core/site";
 import { getLpPage, hasPublishedBefore, listLpNavPages } from "@/lp/server/store";
-import { getHomeHeader, getLpSite, readLpSite, updateLpSite } from "@/lp/server/site";
+import { getHomeHeader, getLpSite, readLpSite, updateLpSite, updateLpSiteWith } from "@/lp/server/site";
 
 // ページの公開・ホームの付け替え・削除にあわせて、サイト共通のナビ(lp-site)を直す。
 // 呼ぶ側(Server Action)が、このあと invalidateLpInAction() で公開ページのキャッシュを消す
@@ -39,7 +39,7 @@ export type NavShared = { pages: number; left: number };
 /**
  * lp-site が無いサイト(main で作った既存のサイト)で、公開ページが 2 つ以上あるとき、lp-site を初めて作る。
  * 公開中のページをすべてナビに入れる(ホームが先頭、あとは管理画面の並び順、上限まで)。ホームの公開中ヘッダーも同じ書き込みで写す。
- * 公開ページが 1 つ以下、または lp-site がすでにある(持ち主が「ナビ・フッター」で保存した・前に作られた)ときは何もしない(null)。
+ * 公開ページが 1 つ以下、または lp-site がすでにある(持ち主が「ナビ・フッター」で保存した・前に作られた。書く直前の読み直しでも確かめる)ときは何もしない(null)。
  * homeId = 付け替えたあとのホーム(省略は、いまのホーム)
  */
 async function createSharedSite(homeId?: number | null): Promise<NavShared | null> {
@@ -48,8 +48,14 @@ async function createSharedSite(homeId?: number | null): Promise<NavShared | nul
   const plan = initialNav(await listLpNavPages(), homeId);
   if (plan.published < 2) return null;
   const header = await getHomeHeader();
-  await updateLpSite((current) => ({ ...current, nav: { ...current.nav, items: plan.items }, header: current.header ?? header }));
-  return { pages: plan.pages, left: plan.left };
+  // 書く直前に読み直して、行がすでにあれば作らない(最初の確認のあとに、持ち主が「ナビ・フッター」で保存していた場合。持ち主が保存した値を残し、呼ぶ側は既存の設定への通常の処理へ進む)
+  let created = false;
+  await updateLpSiteWith((current, savedNow) => {
+    if (savedNow) return null;
+    created = true;
+    return { ...current, nav: { ...current.nav, items: plan.items }, header: current.header ?? header };
+  });
+  return created ? { pages: plan.pages, left: plan.left } : null;
 }
 
 /** 公開したあとの、ナビの更新の結果。added = 足したときのページの名前 / full = 足したかったがナビがいっぱいで足せなかった / shared = 共通のヘッダー・ナビ・フッターに切り替わった(画面でお知らせする) */
