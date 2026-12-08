@@ -263,64 +263,122 @@ export function setSectionPhoto(doc: LpDoc, id: string, path: string, url: strin
 }
 
 // ---- 写真の保存待ちのあいだの追いかけ(画面の上での直接編集) ----
-// 写真を選んでから保存が終わるまでのあいだに、項目の並べ替え・削除・セクションの移動や削除・元に戻すが入ることがある。
-// 番号つきの場所("items.0.photo")をそのまま使うと、別の項目へ入ってしまう。選んだ時点で「その項目の中身(と、同じ一覧の項目の中身・写真の並び)」を控え、
-// 終わったときに、いまの内容の中から同じ項目を探す。見分けられなければ null(入れない)。
+// 写真を選んでから保存が終わるまでのあいだに、項目の並べ替え・削除・親(価格表のカテゴリなど)の移動や削除・セクションの移動や削除・元に戻すが入ることがある。
+// 番号つきの場所("items.0.photo")をそのまま使うと、別の項目へ入ってしまう。保存するデータに ID は持たない(形を変えない)ので、
+// 選んだ時点で「その項目の中身・同じ種類の項目の中での重複の数・写真の使われ方・項目以外の内容」を控え、終わったときに、いまの内容と突き合わせる。
+// 確実に同じ項目だと言えるときだけ場所を返す。言えなければ null(入れない。利用者には「入れる場所が変わったため、入れていません」と案内する)。
+// 同じ中身の項目どうしを、並びの順番だけで対応させることはしない
 
-/** 一覧の項目の中の写真の場所("steps.1.image" → 一覧 "steps"・番号 1・"image") */
-const PHOTO_IN_LIST = /^(.*)\.(\d+)\.([^.]+)$/;
+/** 一覧の項目の中の写真の場所("steps.1.image" → 一覧 "steps"・番号 1・"image"。入れ子は一番内側の番号) */
+const PHOTO_IN_LIST = /^(.*)\.(\d+)\.(.+)$/;
 const asUrl = (v: unknown): string | null => (typeof v === "string" ? v : null);
+const json = (v: unknown): string => JSON.stringify(v) ?? "";
+
+/** 一覧の項目の中の写真の控え。generic = 項目の種類("categories.*.rows.*")・leaf = 項目の中の写真の場所 */
+type PhotoItem = {
+  generic: string;
+  leaf: string;
+  /** 選んだときの項目の中身 */
+  json: string;
+  /** 同じ種類の項目(全カテゴリをまたぐ)のうち、中身がまったく同じものの数(自分を含む) */
+  same: number;
+  /** 同じ種類の項目のうち、選んだ写真と同じ写真の項目の数(自分を含む。写真が無ければ 0) */
+  wasCount: number;
+  /** 自分の項目を空に置き換えた、セクションの内容全体(項目の外が変わっていないかの確認用) */
+  outside: string;
+};
 
 /**
- * 保存待ちの写真の場所の控え。was = 選んだときの写真(無ければ null)/
- * list = 同じ一覧の、項目の中身(JSON)と写真の並び(一覧の中の写真でなければ null)
+ * 保存待ちの写真の場所の控え。was = 選んだときの写真(無ければ null)/ before = 選んだときのセクションの内容全体 /
+ * item = 一覧の項目の中の写真なら、その項目の控え(セクションの直下の写真なら null)
  */
-export type PhotoSlot = { sectionId: string; path: string; was: string | null; list: { items: string[]; photos: (string | null)[] } | null };
+export type PhotoSlot = { sectionId: string; path: string; was: string | null; before: string; item: PhotoItem | null };
 
-/** 一覧の項目の中身と写真の並びを読む */
-function readPhotoList(sec: LpSection, list: string, leaf: string): { items: string[]; photos: (string | null)[] } | null {
-  const arr = getSectionProp(sec, list);
-  if (!Array.isArray(arr)) return null;
-  return { items: arr.map((x) => JSON.stringify(x) ?? ""), photos: arr.map((_, i) => asUrl(getSectionProp(sec, `${list}.${i}.${leaf}`))) };
+/** "categories.*.rows.*" のような種類に当てはまる、いまの項目の場所をすべて(番号つきで)挙げる */
+function itemPaths(sec: LpSection, generic: string): string[] {
+  const segs = generic.split(".");
+  const expand = (at: number, prefix: string[]): string[][] => {
+    if (at === segs.length) return [prefix];
+    if (segs[at] !== "*") return expand(at + 1, [...prefix, segs[at]]);
+    const arr = getSectionProp(sec, prefix.join("."));
+    return Array.isArray(arr) ? arr.flatMap((_, i) => expand(at + 1, [...prefix, String(i)])) : [];
+  };
+  return expand(0, []).map((p) => p.join("."));
 }
 
-/** 写真の場所の控えを作る。セクションが無い・一覧が無いときは null */
+/** 項目(itemPath)を空に置き換えた、セクションの内容全体 */
+function propsWithout(sec: LpSection, itemPath: string): string {
+  const copy = structuredClone(sec.props) as unknown;
+  const segs = itemPath.split(".");
+  let o: unknown = copy;
+  for (const k of segs.slice(0, -1)) o = o && typeof o === "object" ? (o as Record<string, unknown>)[k] : undefined;
+  if (o && typeof o === "object") (o as Record<string, unknown>)[segs[segs.length - 1]] = null;
+  return json(copy);
+}
+
+/** 写真の場所の控えを作る。セクションが無い・項目が無いときは null */
 export function photoSlot(doc: LpDoc, sectionId: string, path: string): PhotoSlot | null {
   const sec = doc.sections.find((s) => s.id === sectionId);
   if (!sec) return null;
   const was = asUrl(getSectionProp(sec, path));
+  const before = json(sec.props);
   const m = PHOTO_IN_LIST.exec(path);
-  if (!m) return { sectionId, path, was, list: null };
-  const list = readPhotoList(sec, m[1], m[3]);
-  return list ? { sectionId, path, was, list } : null;
+  if (!m) return { sectionId, path, was, before, item: null };
+  const itemPath = `${m[1]}.${m[2]}`;
+  const own = getSectionProp(sec, itemPath);
+  if (own === undefined || own === null) return null;
+  const generic = genericListPath(itemPath);
+  const leaf = m[3];
+  const all = itemPaths(sec, generic);
+  const ownJson = json(own);
+  return {
+    sectionId,
+    path,
+    was,
+    before,
+    item: {
+      generic,
+      leaf,
+      json: ownJson,
+      same: all.filter((p) => json(getSectionProp(sec, p)) === ownJson).length,
+      wasCount: was === null ? 0 : all.filter((p) => getSectionProp(sec, `${p}.${leaf}`) === was).length,
+      outside: propsWithout(sec, itemPath),
+    },
+  };
 }
 
 /**
- * 控えの写真が、いまの内容のどこにあるか(番号つきの場所)。見分けられなければ null。順に確かめる:
- *  1. 選んだ項目と中身がまったく同じ項目(同じ中身が複数あれば、同じ順番のもの)
- *  2. 中身を書き換えていたとき(写真の説明を打った など): 選んだ写真がちょうど 1 つなら、それ
- *  3. 選んだ項目の中身だけが変わって、ほかの項目と並びが同じなら、同じ番号
- * セクションが無い・一覧が無い・どれにも当てはまらない(項目を消した・並べ替えと書き換えが重なった)ときは null
+ * 控えの写真が、いまの内容のどこにあるか(番号つきの場所)。確実に特定できなければ null。順に確かめる:
+ *  1. セクションの内容が選んだときと同じ → 元の場所
+ *  2. セクションの直下の写真 → 元の場所(セクションは ID で追う)
+ *  3. 選んだ項目の中身が、同じ種類の項目の中で唯一のものだった(同じ中身が無かった)とき、いまも同じ中身の項目がちょうど 1 つ → それ(親の移動・並べ替えに追従)
+ *  4. 選んだ写真が、同じ種類の項目の中で唯一のものだった(同じ写真が無かった)とき、いまその写真の項目がちょうど 1 つ → それ(項目の中身を書き換えたあとの移動に追従)
+ *  5. 元の場所の項目の中身だけが書き換わったとき(項目の外は選んだときのまま・書き換え後の中身がほかの項目と重ならない・選んだときも唯一) → 元の場所
+ * どれでもなければ null(項目を消した・親ごと動かして書き換えた・同じ中身が複数ある など)。「ほかの項目が同じ」という理由だけで元の番号は採らない
  */
 export function locatePhoto(doc: LpDoc, slot: PhotoSlot): string | null {
   const sec = doc.sections.find((s) => s.id === slot.sectionId);
   if (!sec) return null;
-  const m = PHOTO_IN_LIST.exec(slot.path);
-  if (!m || slot.list === null) return slot.path;
-  const idx = Number(m[2]);
-  const now = readPhotoList(sec, m[1], m[3]);
-  if (!now) return null;
-  const at = (i: number) => `${m[1]}.${i}.${m[3]}`;
-  const own = slot.list.items[idx];
-  const before = slot.list.items.flatMap((x, i) => (x === own ? [i] : []));
-  const same = now.items.flatMap((x, i) => (x === own ? [i] : []));
-  if (same.length > 0 && same.length === before.length) return at(same[before.indexOf(idx)]);
-  if (slot.was !== null) {
-    const was = slot.was;
-    const found = now.photos.flatMap((v, i) => (v === was ? [i] : []));
-    if (slot.list.photos.filter((v) => v === was).length === 1 && found.length === 1) return at(found[0]);
+  if (json(sec.props) === slot.before) return slot.path;
+  const it = slot.item;
+  if (!it) return slot.path;
+  const all = itemPaths(sec, it.generic);
+  const at = (p: string) => `${p}.${it.leaf}`;
+  if (it.same === 1) {
+    const hit = all.filter((p) => json(getSectionProp(sec, p)) === it.json);
+    if (hit.length === 1) return at(hit[0]);
   }
-  if (now.items.length === slot.list.items.length && now.items.every((x, i) => i === idx || x === slot.list!.items[i])) return slot.path;
+  if (slot.was !== null && it.wasCount === 1) {
+    const hit = all.filter((p) => getSectionProp(sec, at(p)) === slot.was);
+    if (hit.length === 1) return at(hit[0]);
+  }
+  const m = PHOTO_IN_LIST.exec(slot.path);
+  const own = m ? `${m[1]}.${m[2]}` : null;
+  if (own && it.same === 1 && all.includes(own)) {
+    const now = json(getSectionProp(sec, own));
+    const collides = all.some((p) => p !== own && json(getSectionProp(sec, p)) === now);
+    if (!collides && propsWithout(sec, own) === it.outside) return slot.path;
+  }
   return null;
 }
 
