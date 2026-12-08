@@ -178,6 +178,14 @@ describe("placeFloating(太字・リンクの道具の置き場)", () => {
     expect(p.top).toBeGreaterThanOrEqual(104);
     expect(p.top + tool.h).toBeLessThanOrEqual(216);
   });
+  it("選んだ文字が見える範囲の外(下の編集パネルの裏)にあるとき: 上に出しても下端が範囲を越えるなら、範囲の内側に寄せる", () => {
+    // 見える範囲は上端 0〜下端 300。文字は 376(範囲の下)。上に置くと 306〜368 で、上端は範囲の内側でも下端が越える
+    const low = R(0, 0, 320, 300);
+    const q = placeFloating(R(100, 376, 20, 20), tool, low, true);
+    expect(q.side).toBe("inside");
+    expect(q.top + tool.h).toBeLessThanOrEqual(296);
+    expect(q.top).toBeGreaterThanOrEqual(4);
+  });
   it("frame より大きいときは fits が false(スクロールで見せる)", () => {
     expect(placeFloating(R(100, 40, 20, 20), { w: 100, h: 500 }, frame, true).fits).toBe(false);
   });

@@ -617,6 +617,31 @@ test.describe("道具の置き場(見えている範囲の内側)", () => {
   });
 
   for (const width of [320, 390]) {
+    test(`幅 ${width}: 選んだ文字が編集パネルの裏へ隠れていても(再配置で動いたとき)、道具とポップオーバーは見える範囲の内側に出る`, async ({ page }) => {
+      await setSavedProp("rich", "r1", "body", LONG);
+      await page.setViewportSize({ width, height: 640 });
+      await page.reload();
+      await expect(body(page)).toBeVisible();
+      const rows = await rowsOf(page);
+      const row = rows[rows.length - 2];
+      await select(body(page), row.mid, row.mid + 1);
+      // 選んだ文字がキャンバスの下端より下(編集パネルの裏)になるまで、上へスクロールする。そのうえで、位置を測り直させる
+      await page.evaluate(() => {
+        const sc = document.querySelector<HTMLElement>("[data-lp-canvas]")!;
+        const r = window.getSelection()!.getRangeAt(0).getBoundingClientRect();
+        sc.scrollTop -= sc.getBoundingClientRect().bottom - r.top + 40;
+        window.dispatchEvent(new Event("resize"));
+      });
+      const hidden = await body(page).evaluate(() => {
+        const sc = document.querySelector<HTMLElement>("[data-lp-canvas]")!;
+        return window.getSelection()!.getRangeAt(0).getBoundingClientRect().top > sc.getBoundingClientRect().bottom;
+      });
+      expect(hidden, "テストの前提: 選んだ文字は、見える範囲の下にある").toBe(true);
+      await expectUsable(page, `幅 ${width} 文字が隠れているとき`);
+    });
+  }
+
+  for (const width of [320, 390]) {
     test(`幅 ${width}: 編集パネルが下に出ている状態で、パネルのすぐ上の行の文字を選ぶ → 道具は上に出て、見えていて押せる`, async ({ page }) => {
       await setSavedProp("rich", "r1", "body", LONG);
       await page.setViewportSize({ width, height: 640 });
