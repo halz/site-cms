@@ -165,14 +165,14 @@ test.describe("2. フォーカスは body に落ちない", () => {
   test("空の写真の枠で Enter → 写真を選ぶ → 保存が終わったら、その写真の枠にフォーカスが戻る", async ({ page }) => {
     await selectSection(page, "c");
     const frame = page.locator('[data-section-id="c"] [data-lp-photo="image"]');
-    // Enter でファイル選択が開くまで(画面の準備が遅くて、最初の Enter が効かないことがあるので)やり直す
-    let chooser!: FileChooser;
-    await expect(async () => {
-      const opened = page.waitForEvent("filechooser", { timeout: 2500 });
-      await frame.focus();
-      await page.keyboard.press("Enter");
-      chooser = await opened;
-    }).toPass({ timeout: 20_000 });
+    // 画面の準備ができたことを、具体的に待つ(重ね描きの「写真を選ぶ」が測定されて出る = 道具と、枠のキー操作の受け口が付いている)。そのあと、Enter は 1 回だけ。
+    // 開かなければ、最初の入力を取りこぼすアプリの不具合として落とす(Enter を繰り返して隠さない)
+    await expect(page.locator('[data-lp-photo-tool="image"] button[data-lp-tools]')).toBeVisible();
+    await frame.focus();
+    await expect(frame).toBeFocused();
+    const opened = page.waitForEvent("filechooser", { timeout: 5000 });
+    await page.keyboard.press("Enter");
+    const chooser: FileChooser = await opened;
     await chooser.setFiles({ name: "n.png", mimeType: "image/png", buffer: colorPng(10, 10, 250) });
     await expect.poll(async () => (await savedProps("direct2", "c")).image, { timeout: 15_000 }).toEqual(NEW);
     await expect(page.locator('[data-section-id="c"] [data-lp-photo="image"]')).toBeFocused();
@@ -516,4 +516,50 @@ test.describe("14. 料金表「2 段組」: 幅 1920・1100・390 で、「＋ �
       expect(overlaps).toEqual([]);
     });
   }
+});
+
+test.describe("15. 項目を足した直後の ⌘/Ctrl + Z", () => {
+  const MOD = "ControlOrMeta";
+  const stepCount = async () => (await stepTitles()).length;
+
+  test("「ステップを追加」で足した直後(欄が未入力)の ⌘Z: 足したことが取り消され、フォーカスは body に落ちない", async ({ page }) => {
+    await selectSection(page, "f");
+    const before = await stepCount();
+    await page.locator('[data-lp-add="steps"]').click();
+    const field = page.locator(`[data-section-id="f"] [data-lp-item="steps.${before}"] [contenteditable]`).first();
+    await expect(field).toBeFocused();
+    await expect.poll(stepCount).toBe(before + 1);
+    await page.keyboard.press(`${MOD}+Z`);
+    await expect.poll(stepCount).toBe(before);
+    await expect(page.locator(`[data-section-id="f"] [data-lp-item="steps.${before}"]`)).toHaveCount(0);
+    await expect.poll(() => focused(page)).not.toBe("BODY");
+    // 文書の「やり直す」で戻る
+    await page.keyboard.press(`${MOD}+Shift+Z`);
+    await expect.poll(stepCount).toBe(before + 1);
+  });
+
+  test("足したあとに 1 文字入力したら、⌘Z は欄の元に戻す(その 1 文字が戻る。足した項目は残る)", async ({ page }) => {
+    await selectSection(page, "f");
+    const before = await stepCount();
+    await page.locator('[data-lp-add="steps"]').click();
+    const field = page.locator(`[data-section-id="f"] [data-lp-item="steps.${before}"] [contenteditable]`).first();
+    await expect(field).toBeFocused();
+    await page.keyboard.type("あ");
+    await expect.poll(async () => (await stepTitles())[before]).toBe("あ");
+    await page.keyboard.press(`${MOD}+Z`);
+    await expect.poll(async () => (await stepTitles())[before]).toBe("");
+    expect(await stepCount()).toBe(before + 1); // 足した項目は残っている
+    await expect(field).toBeFocused();
+  });
+
+  test("足した項目から別の欄・別の項目へ移したあとの ⌘Z は、足したことを取り消さない", async ({ page }) => {
+    await selectSection(page, "f");
+    const before = await stepCount();
+    await page.locator('[data-lp-add="steps"]').click();
+    await expect(page.locator(`[data-section-id="f"] [data-lp-item="steps.${before}"] [contenteditable]`).first()).toBeFocused();
+    const other = page.locator('[data-section-id="f"] [data-lp-item="steps.0"] [contenteditable]').first();
+    await other.click();
+    await page.keyboard.press(`${MOD}+Z`); // 別の欄(何も入力していない): ブラウザの元に戻す(何も起きない)
+    await expect.poll(stepCount).toBe(before + 1);
+  });
 });
