@@ -13,7 +13,7 @@
 
 import { type DragEvent, type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactNode, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { LP_SECTIONS, type LpDoc, sectionListDef } from "@/lp/core/doc";
-import { addListItem, addListItems, listInstances, moveListItem, removeListItem, setSectionPhoto } from "@/lp/core/edit";
+import { addListItem, addListItems, galleryItemOf, listInstances, locatePhoto, moveListItem, type PhotoSlot, photoSlot, placePhotos, removeListItem, setSectionPhoto } from "@/lp/core/edit";
 import { type AddChip, type Box, DirectOverlay, type DragVisual, type ItemRef, type ItemTool, type PhotoRef, type PhotoTool } from "./direct-overlay";
 import { finalIndex, innermostAt, insertionFor, nearestBoundary, rectOf, toolbarPlace } from "./direct-geometry";
 import { IMAGE_ACCEPT, uploadLpPhoto } from "./fields";
@@ -58,7 +58,14 @@ function focusEnd(el: HTMLElement) {
   sel.addRange(r);
 }
 
-type Upload = { preview: string | null; error: string | null; file: File };
+/** 写真の保存待ち(1 つの写真の差し替え。ギャラリーに複数を落としたときは files が複数)。場所は番号でなく控え(slot)で持つ: 待っているあいだに項目が動いても追いかける */
+type Upload = { slot: PhotoSlot; preview: string | null; error: string | null; files: File[] };
+/** 操作のあとにフォーカスを入れる先(先頭から順に、入れられたものまで試す) */
+type FocusTarget =
+  | { k: "item"; sectionId: string; list: string; index: number; editable: boolean }
+  | { k: "photo"; sectionId: string; path: string }
+  | { k: "add"; sectionId: string; list: string }
+  | { k: "handle"; sectionId: string };
 type Layout = { photos: PhotoTool[]; item: ItemTool | null; chips: AddChip[]; landed: Box | null; touch: boolean };
 const EMPTY: Layout = { photos: [], item: null, chips: [], landed: null, touch: false };
 
@@ -165,7 +172,10 @@ export function useDirectEdit({
         const parentPath = act.list.replace(/\.\d+\.[^.]+$/, "");
         const hasParent = parentPath !== act.list && /\.\d+\./.test(act.list);
         const parentDef = hasParent ? sectionListDef(section.type, generic(parentPath)) : undefined;
-        const toolW = (hasParent ? size + 40 : 0) + size * 4 + 96 + 16;
+        // 狭い幅(幅 320 など)では、文字つきのボタンをアイコンだけにして、帯が画面の幅に収まるようにする
+        const fullW = (hasParent ? size + 40 : 0) + size * 4 + 96 + 16;
+        const compact = fullW - 20 > wr.width - 8;
+        const toolW = compact ? (hasParent ? size : 0) + size * 5 + 8 : fullW;
         const toolH = size + 4;
         const at = toolbarPlace(rectOf(ir), { w: toolW, h: toolH }, rectOf(sr));
         item = {
@@ -178,9 +188,17 @@ export function useDirectEdit({
           max: info.def.max,
           selected: sameItem(selItem, act),
           size,
-          showName: ir.width >= toolW + 110,
+          showName: !compact && ir.width >= toolW + 110,
+          compact,
         };
       }
+    }
+
+    // 保存待ちの写真は、控えから「いまの場所」を探す(待っているあいだに項目が動いても、同じ項目の上に出す)
+    const upAt = new Map<string, Upload>();
+    for (const u of Object.values(cur.uploads)) {
+      const at = locatePhoto(cur.doc, u.slot);
+      if (at) upAt.set(photoKey({ sectionId: u.slot.sectionId, path: at }), u);
     }
 
     // 写真の道具: 空の写真はいつも・乗せている写真・選んでいる写真・保存中の写真・ファイルを乗せている写真
@@ -193,7 +211,7 @@ export function useDirectEdit({
       const ref = { sectionId, path };
       const key = photoKey(ref);
       const empty = el.hasAttribute("data-lp-photo-empty");
-      const up = cur.uploads[key] ?? null;
+      const up = upAt.get(key) ?? null;
       const hovered = samePhoto(hoverPhoto, ref) && (!itemNode || itemNode.contains(el));
       const selected = samePhoto(selPhoto, ref) && sectionId === selectedId;
       if (seen.has(key) || !(empty || up || hovered || selected || dropKey === key)) return;
@@ -291,40 +309,82 @@ export function useDirectEdit({
     };
   }, [wrapper, schedule]);
 
-  // ---- 項目の操作 ----
-  // 操作のあとに、フォーカスを入れる項目(内容が変わって描き直されたあとに入れる)
-  const pending = useRef<{ sectionId: string; list: string; index: number; editable: boolean } | null>(null);
-  useLayoutEffect(() => {
-    const p = pending.current;
-    const root = wrapperRef.current;
-    if (!p || !root) return;
-    pending.current = null;
-    const el = itemEl(root, p);
-    if (!el) return;
-    const editable = p.editable ? el.querySelector<HTMLElement>("[contenteditable]") : null;
-    if (editable) focusEnd(editable);
-    else el.focus({ preventScroll: true });
+  // ---- フォーカスの行き先 ----
+  // 操作のあとは、押していた部品が消えるので、近くの部品へフォーカスを移す(body に落とさない)。内容が変わって描き直されたあと(と、「＋ 追加」は位置を計り直したあと)に入れる
+  const pending = useRef<FocusTarget[] | null>(null);
+  const focusOn = (root: HTMLElement, t: FocusTarget): boolean => {
+    const sec = sectionEl(root, t.sectionId);
+    let el: HTMLElement | null = null;
+    if (t.k === "item") {
+      el = itemEl(root, t);
+      const editable = t.editable ? (el?.querySelector<HTMLElement>("[contenteditable]") ?? null) : null;
+      if (editable) {
+        focusEnd(editable);
+        el?.scrollIntoView({ block: "nearest" });
+        return true;
+      }
+    } else if (t.k === "photo") el = sec?.querySelector<HTMLElement>(`[data-lp-photo="${t.path}"]`) ?? null;
+    else if (t.k === "add") el = root.querySelector<HTMLElement>(`[data-lp-add="${t.list}"]:not(:disabled)`);
+    else el = sec?.querySelector<HTMLElement>("[data-lp-section-handle]") ?? null;
+    if (!el) return false;
+    el.focus({ preventScroll: true });
+    if (document.activeElement !== el) return false;
     el.scrollIntoView({ block: "nearest" });
+    return true;
+  };
+  const runFocus = (final: boolean) => {
+    const list = pending.current;
+    const root = wrapperRef.current;
+    if (!list || !root) return;
+    for (const t of list) {
+      if (focusOn(root, t)) break;
+      if (t.k === "add" && !final) return; // 「＋ 追加」は、位置を計り直したあとに現れる
+    }
+    pending.current = null;
+  };
+  const runFocusRef = useRef(runFocus);
+  useLayoutEffect(() => {
+    runFocusRef.current = runFocus;
+  });
+  useLayoutEffect(() => {
+    runFocusRef.current(false);
   }, [doc]);
+  useLayoutEffect(() => {
+    runFocusRef.current(true);
+  }, [layout]);
+  const setFocusAfter = (...targets: FocusTarget[]) => {
+    pending.current = targets;
+  };
 
+  // ---- 項目の操作 ----
   const addAt = (sectionId: string, list: string, index: number) => {
     const info = listInfo(sectionId, list);
     if (!info || info.count >= info.def.max || !info.def.create) return;
     if (latest.current.ops.apply((d) => addListItem(d, sectionId, list, index))) {
-      pending.current = { sectionId, list, index, editable: true };
+      setFocusAfter({ k: "item", sectionId, list, index, editable: true });
       say(`${info.def.label} ${index + 1} を追加しました`);
     }
+  };
+  /** 一覧から項目が無くなったあとの行き先: 隣の項目 → 空になったら一覧の「＋ 追加」→(入れ子なら親の項目)→ セクションの操作の帯 */
+  const afterListShrinks = (sectionId: string, list: string, index: number, count: number): FocusTarget[] => {
+    const parent = /^(.*)\.(\d+)\.[^.]+$/.exec(list);
+    return [
+      ...(count > 1 ? [{ k: "item", sectionId, list, index: Math.min(index, count - 2), editable: false } as const] : []),
+      { k: "add", sectionId, list },
+      ...(parent ? [{ k: "item", sectionId, list: parent[1], index: Number(parent[2]), editable: false } as const] : []),
+      { k: "handle", sectionId },
+    ];
   };
   const removeItemAt = (r: ItemRef) => {
     const info = listInfo(r.sectionId, r.list);
     if (!info) return;
     const name = `${info.def.label} ${r.index + 1}`;
     if (!latest.current.ops.apply((d) => removeListItem(d, r.sectionId, r.list, r.index))) return;
-    notify(`${name}を削除しました`, { undo: true });
-    say(`${name}を削除しました`);
+    notify(`${name} を削除しました`, { undo: true });
+    say(`${name} を削除しました`);
     setSelItem(null);
     setHoverItem(null);
-    if (info.count > 1) pending.current = { sectionId: r.sectionId, list: r.list, index: Math.min(r.index, info.count - 2), editable: false };
+    setFocusAfter(...afterListShrinks(r.sectionId, r.list, r.index, info.count));
   };
   const moveItemTo = (r: ItemRef, to: number) => {
     const info = listInfo(r.sectionId, r.list);
@@ -337,42 +397,90 @@ export function useDirectEdit({
   // ---- 写真の操作 ----
   const input = useRef<HTMLInputElement>(null);
   const picking = useRef<{ kind: "photo"; ref: PhotoRef } | { kind: "gallery"; sectionId: string; list: string } | null>(null);
+  const uploadSeq = useRef(0);
 
-  /** 写真が一覧の 1 項目そのもの(ギャラリー)なら、その場所 */
-  const photoItemOf = (r: PhotoRef): { list: string; index: number } | null => {
-    const s = sectionOf(r.sectionId);
-    const m = /^(.*)\.(\d+)\.([^.]+)$/.exec(r.path);
-    if (!s || !m) return null;
-    return sectionListDef(s.type, generic(m[1]))?.photo === m[3] ? { list: m[1], index: Number(m[2]) } : null;
+  /** その写真の場所で、いま保存待ち(または失敗中)の写真 */
+  const uploadAt = (ref: PhotoRef): { id: string; up: Upload } | null => {
+    const cur = latest.current;
+    for (const [id, up] of Object.entries(cur.uploads)) if (up.slot.sectionId === ref.sectionId && locatePhoto(cur.doc, up.slot) === ref.path) return { id, up };
+    return null;
   };
-
-  const startUpload = async (ref: PhotoRef, file: File, rest: File[] = []) => {
-    const key = photoKey(ref);
-    if (latest.current.uploads[key] && latest.current.uploads[key].error === null) return; // 保存中は、別の写真を受けない
-    const preview = canPreview(file) ? URL.createObjectURL(file) : null;
-    setUploads((u) => ({ ...u, [key]: { preview, error: null, file } }));
-    const r = await uploadLpPhoto(latest.current.pageId, file);
-    if ("error" in r) {
-      setUploads((u) => ({ ...u, [key]: { preview, error: r.error, file } }));
-      notify(`写真を保存できませんでした（${r.error}）`, { action: { label: "もう一度", run: () => void startUpload(ref, file, rest) }, ms: 8000 });
-      return;
-    }
-    // 差し替え(1 回の差し替えが 1 手。まとめない: まとめると前の写真に戻れない)
-    latest.current.ops.apply((d) => setSectionPhoto(d, ref.sectionId, ref.path, r.url));
+  const dropUpload = (id: string) =>
     setUploads((u) => {
-      const { [key]: gone, ...others } = u;
+      const { [id]: gone, ...others } = u;
       if (gone?.preview) URL.revokeObjectURL(gone.preview);
       return others;
     });
-    const at = photoItemOf(ref);
-    if (rest.length && at) {
-      // ギャラリーに複数を落としたとき: 最初の 1 枚は差し替え、残りはその後ろに足す
-      await addGallery(ref.sectionId, at.list, rest, at.index + 1);
-    }
+  const failUpload = (id: string, error: string) => {
+    setUploads((u) => {
+      const cur = u[id];
+      if (!cur) return u;
+      if (cur.preview) URL.revokeObjectURL(cur.preview); // 失敗したら、選んだ写真の控えは外して、元の写真に戻す
+      return { ...u, [id]: { ...cur, preview: null, error } };
+    });
+    notify(`写真を保存できませんでした（${error}）`, { action: { label: "もう一度", run: () => retryUpload(id) }, ms: 8000 });
   };
 
+  /**
+   * 保存して、できたら 1 回の差し替えで入れる(ギャラリーに複数を落としたときも、差し替えと追加で 1 手)。
+   * 入れる場所は、保存が終わったときの内容から控え(slot)で探す。並べ替え・削除で見分けられなくなったときは、入れずに選び直しを案内する
+   */
+  const runUpload = async (id: string, up: Upload) => {
+    const { files } = up;
+    const urls: string[] = [];
+    let failed: string | null = null;
+    for (const [i, f] of files.entries()) {
+      if (i > 0) notify(`写真を保存中…（${i + 1} / ${files.length}）`, { ms: 60000 });
+      const r = await uploadLpPhoto(latest.current.pageId, f);
+      if ("error" in r) {
+        if (i === 0) return failUpload(id, r.error); // 最初の 1 枚が保存できなければ、何も入れない
+        failed ??= r.error;
+      } else urls.push(r.url);
+    }
+    const active = document.activeElement;
+    const keepFocus = !active || active === document.body || active.hasAttribute("data-lp-photo") || Boolean(active.closest("[data-lp-overlay]"));
+    const box: { v: ReturnType<typeof placePhotos> } = { v: null };
+    latest.current.ops.apply((d) => {
+      box.v = placePhotos(d, up.slot, urls);
+      return box.v ? box.v.doc : d;
+    });
+    dropUpload(id);
+    const placed = box.v;
+    if (!placed) {
+      const msg = "写真は保存しましたが、入れる場所が変わったため、入れていません。もう一度、写真を選んでください";
+      notify(msg, { ms: 8000 });
+      say(msg);
+      return;
+    }
+    if (keepFocus) setFocusAfter({ k: "photo", sectionId: up.slot.sectionId, path: placed.path }, { k: "handle", sectionId: up.slot.sectionId });
+    if (failed) notify(`写真を保存できませんでした（${failed}）`);
+    else if (placed.skipped > 0) notify(`ギャラリーの上限です。${urls.length - placed.skipped} 枚を入れました`);
+    else if (files.length > 1) notify(`${urls.length} 枚の写真を入れました`, { undo: true });
+  };
+
+  const startUpload = (ref: PhotoRef, files: File[]) => {
+    const hit = uploadAt(ref);
+    if (hit && hit.up.error === null) return; // 保存中は、別の写真を受けない
+    const slot = photoSlot(latest.current.doc, ref.sectionId, ref.path);
+    if (!slot || !files.length) return;
+    const id = `u${++uploadSeq.current}`;
+    const up: Upload = { slot, preview: canPreview(files[0]) ? URL.createObjectURL(files[0]) : null, error: null, files };
+    if (hit) dropUpload(hit.id); // 失敗していた写真は、選び直したものに置き換える
+    setUploads((u) => ({ ...u, [id]: up }));
+    void runUpload(id, up);
+  };
+  function retryUpload(id: string) {
+    const old = latest.current.uploads[id];
+    if (!old || old.error === null) return;
+    const at = locatePhoto(latest.current.doc, old.slot);
+    const slot = (at && photoSlot(latest.current.doc, old.slot.sectionId, at)) || old.slot;
+    const up: Upload = { slot, preview: canPreview(old.files[0]) ? URL.createObjectURL(old.files[0]) : null, error: null, files: old.files };
+    setUploads((u) => ({ ...u, [id]: up }));
+    void runUpload(id, up);
+  }
+
   /** ギャラリーに、複数の写真をまとめて足す(1 手) */
-  const addGallery = async (sectionId: string, list: string, files: File[], at?: number) => {
+  const addGallery = async (sectionId: string, list: string, files: File[]) => {
     const info = listInfo(sectionId, list);
     if (!info) return;
     const room = info.def.max - info.count;
@@ -392,7 +500,7 @@ export function useDirectEdit({
       latest.current.ops.apply((d) => {
         const s = d.sections.find((x) => x.id === sectionId);
         const len = s ? (listInstances(s).find((l) => l.path === list)?.count ?? 0) : 0;
-        return addListItems(d, sectionId, list, Math.min(at ?? len, len), urls.map((src) => ({ src, caption: "" })));
+        return addListItems(d, sectionId, list, len, urls.map((src) => ({ src, caption: "" })));
       });
     }
     if (failed) notify(`写真を保存できませんでした（${failed}）`);
@@ -404,12 +512,14 @@ export function useDirectEdit({
     const files = all.filter(isImageFile);
     if (!files.length) return notify("画像ではありません");
     if (target.kind === "gallery") return void addGallery(target.sectionId, target.list, files);
-    const [first, ...rest] = files;
-    void startUpload(target.ref, first, photoItemOf(target.ref) ? rest : []);
+    // ギャラリーの写真の上に複数を落としたとき: 最初の 1 枚は差し替え、残りはその後ろに足す(1 手)
+    const sec = sectionOf(target.ref.sectionId);
+    const gallery = sec ? galleryItemOf(sec, target.ref.path) : null;
+    startUpload(target.ref, gallery ? files : files.slice(0, 1));
   };
 
   const pickFile = (t: NonNullable<typeof picking.current>) => {
-    if (t.kind === "photo" && latest.current.uploads[photoKey(t.ref)]?.error === null) return;
+    if (t.kind === "photo" && uploadAt(t.ref)?.up.error === null) return;
     picking.current = t;
     const el = input.current;
     if (!el) return;
@@ -419,12 +529,23 @@ export function useDirectEdit({
   };
 
   const removePhotoAt = (r: PhotoRef) => {
-    const at = photoItemOf(r);
+    const sec = sectionOf(r.sectionId);
+    const at = sec ? galleryItemOf(sec, r.path) : null;
+    const info = at ? listInfo(r.sectionId, at.list) : undefined;
     const ok = at ? latest.current.ops.apply((d) => removeListItem(d, r.sectionId, at.list, at.index)) : latest.current.ops.apply((d) => setSectionPhoto(d, r.sectionId, r.path, null));
     if (!ok) return;
     notify("写真を外しました", { undo: true });
     say("写真を外しました");
     setSelPhoto(null);
+    if (at && info) {
+      // ギャラリー: 隣の写真 → 空になったら「写真を追加」
+      const leaf = r.path.slice(r.path.lastIndexOf(".") + 1);
+      setFocusAfter(
+        ...(info.count > 1 ? [{ k: "photo", sectionId: r.sectionId, path: `${at.list}.${Math.min(at.index, info.count - 2)}.${leaf}` } as const] : []),
+        { k: "add", sectionId: r.sectionId, list: at.list },
+        { k: "handle", sectionId: r.sectionId },
+      );
+    } else setFocusAfter({ k: "photo", sectionId: r.sectionId, path: r.path }, { k: "handle", sectionId: r.sectionId });
   };
 
   // ---- ドラッグ ----
@@ -480,6 +601,7 @@ export function useDirectEdit({
           const moved = { ...ref, index: to };
           setSelItem(moved);
           setLanded(moved);
+          setFocusAfter({ k: "item", ...moved, editable: false });
           window.setTimeout(() => setLanded((l) => (sameItem(l, moved) ? null : l)), 700);
         }
       },
@@ -544,6 +666,7 @@ export function useDirectEdit({
         notify(`「${LP_SECTIONS[sec.type].label}」を ${to + 1} 番目へ移しました${bgChanged ? "。最初のセクションが変わったため、背景が変わります" : ""}`, { undo: true });
         say(`${LP_SECTIONS[sec.type].label}を ${to + 1} 番目へ移しました`);
         latest.current.ops.select(id, { scroll: true });
+        setFocusAfter({ k: "handle", sectionId: id });
       },
       onCancel: () => undefined,
       onEnd: () => {
@@ -668,7 +791,7 @@ export function useDirectEdit({
       if (e.altKey && (e.key === "ArrowUp" || e.key === "ArrowDown")) {
         stop();
         const to = frame.index + (e.key === "ArrowUp" ? -1 : 1);
-        if (moveItemTo(r, to)) pending.current = { ...r, index: to, editable: false };
+        if (moveItemTo(r, to)) setFocusAfter({ k: "item", ...r, index: to, editable: false });
       } else if (e.key === "ArrowUp" || e.key === "ArrowDown") {
         stop();
         focusItemFrame({ ...r, index: frame.index + (e.key === "ArrowUp" ? -1 : 1) });
@@ -772,14 +895,11 @@ export function useDirectEdit({
         pickPhoto: (r) => pickFile({ kind: "photo", ref: r }),
         removePhoto: removePhotoAt,
         retryPhoto: (r) => {
-          const up = latest.current.uploads[photoKey(r)];
-          if (!up) return;
-          void startUpload(r, up.file);
+          const hit = uploadAt(r);
+          if (hit) retryUpload(hit.id);
         },
         moveItem: (r, delta) => {
-          if (moveItemTo(r, r.index + delta)) {
-            pending.current = { ...r, index: r.index + delta, editable: false };
-          }
+          if (moveItemTo(r, r.index + delta)) setFocusAfter({ k: "item", ...r, index: r.index + delta, editable: false });
         },
         addBelow: (r) => addAt(r.sectionId, r.list, r.index + 1),
         removeItem: removeItemAt,

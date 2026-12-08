@@ -20,7 +20,7 @@ export function Reasons({ section: s, text, editing }: SectionProps<"reasons">) 
   );
   const title = (i: number, value: string) => text({ sectionId: s.id, path: `items.${i}.title`, value, as: "p", className: itemTitle });
   const body = (i: number, value: string) => text({ sectionId: s.id, path: `items.${i}.body`, value, as: "p", className: itemBody });
-  const empty = !p.items.length && <EmptyHint list="items">理由はサイドバーの「内容」で追加できます</EmptyHint>;
+  const empty = !p.items.length && <EmptyHint list="items">理由はまだありません</EmptyHint>;
 
   if (s.variant === "numbered") {
     return (

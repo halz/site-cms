@@ -58,7 +58,7 @@ export function Info({ section: s, data, text, editing = false }: SectionProps<"
   if (!n && !editing) return null;
   const head = <SectionHead sectionId={s.id} text={text} eyebrow={p.eyebrow} autoEyebrow="INFO" heading={p.heading} lead={p.lead} editing={editing} />;
   const noteNode = text({ sectionId: s.id, path: "note", value: p.note, as: "p", className: "text-[13px] leading-[1.8] text-(--lp-muted)" });
-  const empty = !n && <EmptyHint list="rows">項目はサイドバーの「内容」で追加できます</EmptyHint>;
+  const empty = !n && <EmptyHint list="rows">項目はまだありません</EmptyHint>;
 
   const table = (ls: Line[], extra = "") => (
     <dl className={`border-t-2 border-(--lp-fg) ${extra}`}>

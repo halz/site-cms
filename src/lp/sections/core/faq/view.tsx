@@ -16,7 +16,7 @@ export function Faq({ section: s, text, editing }: SectionProps<"faq">) {
     <section className={sectionPad}>
       <div className={`${wrap} flex flex-col gap-10`}>
         {text({ sectionId: s.id, path: "heading", value: p.heading, as: "h2", className: `${h2} text-center` })}
-        {!p.items.length && <EmptyHint list="items">質問はサイドバーの「内容」で追加できます</EmptyHint>}
+        {!p.items.length && <EmptyHint list="items">質問はまだありません</EmptyHint>}
         <div className="mx-auto flex w-full max-w-3xl flex-col" data-lpm-stagger>
           {items.map(({ item: it, i }) =>
             // 開いて読むデザインは、公開ページでは押すと開く。編集画面では、文字を直せるよう開いたまま出す

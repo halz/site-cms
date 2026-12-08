@@ -14,7 +14,7 @@ export function People({ section: s, text, editing = false }: SectionProps<"peop
   if (!people.length && !editing) return null;
   const n = people.length;
   const head = <SectionHead sectionId={s.id} text={text} eyebrow={p.eyebrow} autoEyebrow="STAFF" heading={p.heading} lead={p.lead} editing={editing} />;
-  const empty = !p.items.length && <EmptyHint list="items">人はサイドバーの「内容」で追加できます</EmptyHint>;
+  const empty = !p.items.length && <EmptyHint list="items">人はまだありません</EmptyHint>;
 
   // 編集画面では、省略(行数の制限)も、スマホで畳むこともしない(全部の文字を見ながら直せるように)
   const clamp = (c: string) => (editing ? "" : c);

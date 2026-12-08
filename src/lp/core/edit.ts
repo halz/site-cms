@@ -262,6 +262,92 @@ export function setSectionPhoto(doc: LpDoc, id: string, path: string, url: strin
   return after && getSectionProp(after, path) === url ? out : doc;
 }
 
+// ---- 写真の保存待ちのあいだの追いかけ(画面の上での直接編集) ----
+// 写真を選んでから保存が終わるまでのあいだに、項目の並べ替え・削除・セクションの移動や削除・元に戻すが入ることがある。
+// 番号つきの場所("items.0.photo")をそのまま使うと、別の項目へ入ってしまう。選んだ時点で「その項目の中身(と、同じ一覧の項目の中身・写真の並び)」を控え、
+// 終わったときに、いまの内容の中から同じ項目を探す。見分けられなければ null(入れない)。
+
+/** 一覧の項目の中の写真の場所("steps.1.image" → 一覧 "steps"・番号 1・"image") */
+const PHOTO_IN_LIST = /^(.*)\.(\d+)\.([^.]+)$/;
+const asUrl = (v: unknown): string | null => (typeof v === "string" ? v : null);
+
+/**
+ * 保存待ちの写真の場所の控え。was = 選んだときの写真(無ければ null)/
+ * list = 同じ一覧の、項目の中身(JSON)と写真の並び(一覧の中の写真でなければ null)
+ */
+export type PhotoSlot = { sectionId: string; path: string; was: string | null; list: { items: string[]; photos: (string | null)[] } | null };
+
+/** 一覧の項目の中身と写真の並びを読む */
+function readPhotoList(sec: LpSection, list: string, leaf: string): { items: string[]; photos: (string | null)[] } | null {
+  const arr = getSectionProp(sec, list);
+  if (!Array.isArray(arr)) return null;
+  return { items: arr.map((x) => JSON.stringify(x) ?? ""), photos: arr.map((_, i) => asUrl(getSectionProp(sec, `${list}.${i}.${leaf}`))) };
+}
+
+/** 写真の場所の控えを作る。セクションが無い・一覧が無いときは null */
+export function photoSlot(doc: LpDoc, sectionId: string, path: string): PhotoSlot | null {
+  const sec = doc.sections.find((s) => s.id === sectionId);
+  if (!sec) return null;
+  const was = asUrl(getSectionProp(sec, path));
+  const m = PHOTO_IN_LIST.exec(path);
+  if (!m) return { sectionId, path, was, list: null };
+  const list = readPhotoList(sec, m[1], m[3]);
+  return list ? { sectionId, path, was, list } : null;
+}
+
+/**
+ * 控えの写真が、いまの内容のどこにあるか(番号つきの場所)。見分けられなければ null。順に確かめる:
+ *  1. 選んだ項目と中身がまったく同じ項目(同じ中身が複数あれば、同じ順番のもの)
+ *  2. 中身を書き換えていたとき(写真の説明を打った など): 選んだ写真がちょうど 1 つなら、それ
+ *  3. 選んだ項目の中身だけが変わって、ほかの項目と並びが同じなら、同じ番号
+ * セクションが無い・一覧が無い・どれにも当てはまらない(項目を消した・並べ替えと書き換えが重なった)ときは null
+ */
+export function locatePhoto(doc: LpDoc, slot: PhotoSlot): string | null {
+  const sec = doc.sections.find((s) => s.id === slot.sectionId);
+  if (!sec) return null;
+  const m = PHOTO_IN_LIST.exec(slot.path);
+  if (!m || slot.list === null) return slot.path;
+  const idx = Number(m[2]);
+  const now = readPhotoList(sec, m[1], m[3]);
+  if (!now) return null;
+  const at = (i: number) => `${m[1]}.${i}.${m[3]}`;
+  const own = slot.list.items[idx];
+  const before = slot.list.items.flatMap((x, i) => (x === own ? [i] : []));
+  const same = now.items.flatMap((x, i) => (x === own ? [i] : []));
+  if (same.length > 0 && same.length === before.length) return at(same[before.indexOf(idx)]);
+  if (slot.was !== null) {
+    const was = slot.was;
+    const found = now.photos.flatMap((v, i) => (v === was ? [i] : []));
+    if (slot.list.photos.filter((v) => v === was).length === 1 && found.length === 1) return at(found[0]);
+  }
+  if (now.items.length === slot.list.items.length && now.items.every((x, i) => i === idx || x === slot.list!.items[i])) return slot.path;
+  return null;
+}
+
+/** 写真が一覧の 1 項目そのもの(ギャラリー)なら、その一覧と番号 */
+export function galleryItemOf(section: LpSection, path: string): { list: string; index: number } | null {
+  const m = PHOTO_IN_LIST.exec(path);
+  return m && sectionListDef(section.type, genericListPath(m[1]))?.photo === m[3] ? { list: m[1], index: Number(m[2]) } : null;
+}
+
+/**
+ * 保存できた写真を、控えの場所へ入れる(1 回の差し替え = 1 つの doc。ギャラリーの項目なら、2 枚目以降はその後ろへ足す。まとめて 1 手)。
+ * 場所が見分けられない・差し替えが通らないときは null(何も入れない)。added = 足した枚数 / skipped = 上限で足せなかった枚数
+ */
+export function placePhotos(doc: LpDoc, slot: PhotoSlot, urls: string[]): { doc: LpDoc; path: string; added: number; skipped: number } | null {
+  const path = locatePhoto(doc, slot);
+  if (!path || urls.length === 0) return null;
+  const first = setSectionPhoto(doc, slot.sectionId, path, urls[0]);
+  if (first === doc) return null;
+  const rest = urls.slice(1);
+  const sec = first.sections.find((s) => s.id === slot.sectionId);
+  const at = sec ? galleryItemOf(sec, path) : null;
+  if (!rest.length || !at) return { doc: first, path, added: 0, skipped: at ? 0 : rest.length };
+  const out = addListItems(first, slot.sectionId, at.list, at.index + 1, rest.map((src) => ({ src, caption: "" })));
+  const added = listLength(out, slot.sectionId, at.list) - listLength(first, slot.sectionId, at.list);
+  return { doc: out, path, added, skipped: rest.length - added };
+}
+
 // ---- 元に戻す・やり直す ----
 
 export type History = { past: LpDoc[]; present: LpDoc; future: LpDoc[]; lastKey: string | null; lastAt: number };

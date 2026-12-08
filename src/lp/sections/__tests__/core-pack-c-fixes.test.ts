@@ -25,7 +25,7 @@ const NO_IG: LpData = { ...FULL_DATA, instagram: null };
 
 describe("0 件: 3 種類 × 3 案 × 公開・編集", () => {
   const EMPTY_PROPS: Record<T, Record<string, unknown>> = { people: { items: [] }, news: { items: [] }, contact: { methods: [] } };
-  const HINT: Record<T, string> = { people: "人はサイドバーの", news: "お知らせはサイドバーの", contact: "連絡手段はサイドバーの" };
+  const HINT: Record<T, string> = { people: "人はまだありません", news: "お知らせはまだありません", contact: "連絡手段はまだありません" };
   const cases = (["people", "news", "contact"] as const).flatMap((t) => LP_SECTIONS[t].variants.map((v) => [t, v.id] as const));
   it.each(cases)("%s / %s: 公開ページは出さない(お知らせは Instagram が無いとき)", (t, v) => {
     expect(html(sec(t, v, EMPTY_PROPS[t]), { data: NO_IG })).toBe("");

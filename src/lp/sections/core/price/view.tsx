@@ -67,7 +67,7 @@ export function Price({ section: s, text, editing = false }: SectionProps<"price
       {tax && <p className="text-[13px] font-semibold text-(--lp-accent)">{tax}</p>}
     </div>
   );
-  const empty = !p.categories.length && <EmptyHint list="categories">カテゴリはサイドバーの「内容」で追加できます</EmptyHint>;
+  const empty = !p.categories.length && <EmptyHint list="categories">カテゴリはまだありません</EmptyHint>;
   const footnote = text({ sectionId: s.id, path: "footnote", value: p.footnote, as: "p", className: "text-[13px] leading-[1.8] text-(--lp-muted)" });
   const rowPath = (c: Shown, r: { ri: number }) => `categories.${c.ci}.rows.${r.ri}`;
 

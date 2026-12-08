@@ -14,7 +14,7 @@ export function Flow({ section: s, text, editing = false }: SectionProps<"flow">
   if (!steps.length && !editing) return null;
   const n = steps.length;
   const head = <SectionHead sectionId={s.id} text={text} eyebrow={p.eyebrow} autoEyebrow="FLOW" heading={p.heading} lead={p.lead} editing={editing} />;
-  const empty = !p.steps.length && <EmptyHint list="steps">ステップはサイドバーの「内容」で追加できます</EmptyHint>;
+  const empty = !p.steps.length && <EmptyHint list="steps">ステップはまだありません</EmptyHint>;
   const title = (i: number, v: string) => text({ sectionId: s.id, path: `steps.${i}.title`, value: v, as: "p", className: "text-[17px] leading-snug font-semibold" });
   const body = (i: number, v: string) => text({ sectionId: s.id, path: `steps.${i}.body`, value: v, as: "p", className: "text-[14px] leading-[1.9] text-(--lp-muted)" });
   const duration = (i: number, v: string) =>

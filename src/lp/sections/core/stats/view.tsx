@@ -36,7 +36,7 @@ export function Stats({ section: s, text, editing = false }: SectionProps<"stats
   const body = (
     <div className={`${wrap} flex flex-col gap-10`}>
       <SectionHead sectionId={s.id} text={text} eyebrow={p.eyebrow} autoEyebrow="NUMBERS" heading={p.heading} lead={p.lead} invert={coloured} editing={editing} />
-      {!p.items.length && <EmptyHint list="items">数字はサイドバーの「内容」で追加できます</EmptyHint>}
+      {!p.items.length && <EmptyHint list="items">数字はまだありません</EmptyHint>}
       <ul className="flex flex-wrap justify-center">
         {items.map(({ item: it, i }, k) => {
           // 縦の細線: 段の先頭には付けない(スマホは 2 列、PC は cols 列)

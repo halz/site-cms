@@ -24,7 +24,7 @@ export function Contact({ section: s, data, text, editing = false }: SectionProp
   const n = rows.length;
   if (!n && !editing) return null;
   const head = (align: "center" | "left" = "center") => <SectionHead sectionId={s.id} text={text} eyebrow={p.eyebrow} autoEyebrow="CONTACT" heading={p.heading} lead={p.lead} align={align} editing={editing} />;
-  const empty = !p.methods.length && <EmptyHint list="methods">連絡手段はサイドバーの「内容」で追加できます</EmptyHint>;
+  const empty = !p.methods.length && <EmptyHint list="methods">連絡手段はまだありません</EmptyHint>;
 
   const labelOf = (r: Row) => r.item.label.trim() || r.link?.label || "連絡手段";
   const note = (r: Row, cls = "") => text({ sectionId: s.id, path: `methods.${r.i}.note`, value: r.item.note, as: "p", className: `[overflow-wrap:anywhere] text-[13px] leading-[1.7] text-(--lp-muted) ${cls}` });
