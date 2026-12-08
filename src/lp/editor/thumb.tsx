@@ -59,7 +59,7 @@ export function SectionThumb({
         {/* 枠より短いデザインでも、下に白い帯が出ないよう、枠の高さいっぱいまで地の色で埋める */}
         <div inert className="pointer-events-none absolute top-0 left-0 origin-top-left select-none" style={{ width: base, height: h / (w / base), transform: `scale(${w / base})` }}>
           <LpRoot theme={theme} className="min-h-full">
-            <LpSectionView section={section} data={data} text={plainText} />
+            <LpSectionView section={section} data={data} text={plainText} styled={theme.style !== undefined} />
           </LpRoot>
         </div>
         {active && (

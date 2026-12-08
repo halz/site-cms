@@ -13,7 +13,6 @@ import {
   LP_HEADER_TONE_IDS,
   LP_HEADER_TONES,
   LP_MOTIONS,
-  LP_PALETTES,
   LP_SECTIONS,
   type LpData,
   type LpDoc,
@@ -25,6 +24,7 @@ import {
 import { setHeader, setHeaderLinkLabel, toggleHeaderLink } from "@/lp/core/edit";
 import { ButtonField, ImageField, Toggle } from "./fields";
 import { headerFor, isMultiPage, type LpSiteView } from "@/lp/core/site";
+import { resolveTheme } from "@/lp/core/style";
 import type { ReactNode } from "react";
 import type { EditorOps } from "./sidebar";
 
@@ -54,7 +54,7 @@ export function HeaderControls({
 }: {
   h: LpSiteHeader;
   set: (patch: Partial<LpSiteHeader>, key?: string | null) => void;
-  palette: LpPalette;
+  palette: Omit<LpPalette, "label">;
   motion: LpMotionId;
   pagesMode: boolean;
   data: LpData;
@@ -285,7 +285,7 @@ export function HeaderPanel({ doc, data, ops, pageId, site }: { doc: LpDoc; data
           いま公開しているページは 1 つです。ナビに未公開のページが入っているので、編集画面とプレビューのヘッダーには、ページどうしのリンクも出ています。お客様のページは、公開しているページが 2 つになるまで、ここで設定する「ページ内のリンク」のままです。2 つになると、ヘッダーの見た目は全ページ共通の設定に切り替わります。
         </p>
       )}
-      <HeaderControls h={h} set={set} palette={LP_PALETTES[doc.theme.palette]} motion={doc.theme.motion} pagesMode={false} data={data} pageId={pageId} linksSlot={<HeaderLinks doc={doc} ops={ops} />} />
+      <HeaderControls h={h} set={set} palette={resolveTheme(doc.theme).colors} motion={doc.theme.motion} pagesMode={false} data={data} pageId={pageId} linksSlot={<HeaderLinks doc={doc} ops={ops} />} />
     </div>
   );
 }

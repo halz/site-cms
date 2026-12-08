@@ -2,7 +2,8 @@
 
 import { useActionState, useEffect, useId, useRef, useState } from "react";
 import { FormError, SubmitButton, Tag } from "@/lp/host/ui";
-import { headerView, LP_PALETTES, type LpData, type LpDoc } from "@/lp/core/doc";
+import { headerView, type LpData, type LpDoc } from "@/lp/core/doc";
+import { resolveTheme } from "@/lp/core/style";
 import {
   hasShopHours,
   hoursText,
@@ -289,7 +290,7 @@ function HeaderTab({ draft, head, setHead, pages, preview }: { draft: LpSite; he
   const multi = isSharedSite(true, pages);
   const published = pages.filter((p) => p.published).length;
   if (!preview) return <p className="card text-[13px] text-soft">ページを作ると、ここでヘッダーの見た目を決められます。</p>;
-  const palette = LP_PALETTES[preview.theme.palette];
+  const palette = resolveTheme(preview.theme).colors;
   return (
     <section className="card space-y-4" data-header-tab>
       <div className="space-y-1.5">

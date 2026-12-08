@@ -25,8 +25,34 @@ export function plainTextWith(pageLinks: Readonly<Record<number, string>>): LpTe
   return render;
 }
 
+// ---- スタイル(段階 2A): 描き方の「役割」の印 ----
+// スタイルがあるページ(新方式)だけ、見た目を決める要素に data-lp-k="<役割>" を付け、色・余白・角丸・形は lp-style.css が(トークンから)決める。
+// 従来方式(スタイルが無いページ)は何も付けない = 今のクラスのまま描く(公開 HTML を 1 バイトも変えない)。
+// 役割: sec = セクションの上下の余白 / card = カード(形・角丸・内側の余白) / flush = カードの形だけ(内側の余白は中身が決める) /
+//       shape = 角丸だけ(色の帯・写真の上など、地の色が決まっている面のカード) / img = 写真の枠の角丸 / btn = ボタンの形 / chip = 札・チップの角丸 /
+//       row = 一覧の行の上下の余白 / gap = 項目の間 / stack = 見出しと中身の間 / head = 見出しのまとまりの寄せ・下の飾り
+// 文章の役割はクラス(text() の className に足す。編集画面の文字欄にもそのまま付く): lp-eyebrow = 英字ラベル / lp-lead = 要約 / lp-body = 本文 /
+//       lp-num = 項目の番号(01・STEP 01。形は data-lp-num) / lp-latin = 数字・価格(英字の書体) /
+//       lp-h3 = 項目の見出し(カード・ステップ・人の名前・カテゴリ名。--lp-fs-h3) / lp-strong = 行の名前・問い・お知らせの題(太さだけ --lp-fw-strong) /
+//       lp-stat = 「数字で見る」の大きな数字の枠(--lp-fs-num) / lp-nonum = lp-eyebrow に添えて、和の章の番号(其の一)を付けない・数えない(メインビジュアル) /
+//       lp-aligned = セクションの注・空の案内(従来は中央寄せ)。見出しを左寄せにするスタイル(data-lp-align=left)では、見出しに合わせて左寄せにする
+export type LpRole = "sec" | "card" | "flush" | "shape" | "img" | "btn" | "chip" | "row" | "gap" | "stack" | "head";
+export type LpTextRole = "lp-eyebrow" | "lp-lead" | "lp-body" | "lp-num" | "lp-latin" | "lp-h3" | "lp-strong" | "lp-stat" | "lp-nonum" | "lp-aligned";
+export type LpLook = {
+  /** スタイルがあるか(新方式) */
+  styled: boolean;
+  /** 要素に足す属性(従来方式は何も足さない)。使い方: <section {...k.at("sec")}> */
+  at: (...roles: LpRole[]) => { "data-lp-k"?: string };
+  /** 文章の className に足す(先頭の空白つき。従来方式は空文字) */
+  cls: (...roles: LpTextRole[]) => string;
+};
+const NO_ATTRS = {} as const;
+export const LEGACY_LOOK: LpLook = { styled: false, at: () => NO_ATTRS, cls: () => "" };
+export const STYLED_LOOK: LpLook = { styled: true, at: (...roles) => ({ "data-lp-k": roles.join(" ") }), cls: (...roles) => ` ${roles.join(" ")}` };
+export const lookOf = (styled: boolean | undefined): LpLook => (styled ? STYLED_LOOK : LEGACY_LOOK);
+
 /** editing = 編集画面で描く(空のボタン・表示されないボタン・未設定の写真も、場所が分かるように出す) */
-export type SectionProps<T extends LpSectionType> = { section: LpSectionOf<T>; data: LpSectionData<T>; text: LpTextRender; editing?: boolean };
+export type SectionProps<T extends LpSectionType> = { section: LpSectionOf<T>; data: LpSectionData<T>; text: LpTextRender; editing?: boolean; look?: LpLook };
 
 export const wrap = "mx-auto w-full max-w-5xl px-6 @3xl:px-10";
 
@@ -44,6 +70,7 @@ export function Button({
   sectionId,
   text,
   editing = false,
+  look = LEGACY_LOOK,
 }: {
   button: LpButton;
   data: LpLinkData;
@@ -51,6 +78,7 @@ export function Button({
   sectionId: string;
   text: LpTextRender;
   editing?: boolean;
+  look?: LpLook;
 }) {
   const link = resolveButton(button, data);
   const color = tone === "accent" ? "bg-(--lp-accent) text-(--lp-accent-fg)" : "bg-(--lp-accent-fg) text-(--lp-accent)";
@@ -59,13 +87,13 @@ export function Button({
     if (!editing) return null;
     // 編集画面では、お客様には出ないボタンも薄く出して、文字を直せるようにする
     return (
-      <span className={`${cls} opacity-45`} title="いまはお客様に表示されないボタンです（文字が空、または行き先が未設定）">
+      <span className={`${cls} opacity-45`} {...look.at("btn")} title="いまはお客様に表示されないボタンです（文字が空、または行き先が未設定）">
         {text({ sectionId, path: "button.label", value: button.label, as: "span" })}
       </span>
     );
   }
   return (
-    <a href={link.href} {...(link.external ? { target: "_blank", rel: "noopener noreferrer" } : {})} className={`${cls} transition-opacity hover:opacity-85`} data-lp-btn>
+    <a href={link.href} {...(link.external ? { target: "_blank", rel: "noopener noreferrer" } : {})} className={`${cls} transition-opacity hover:opacity-85`} {...look.at("btn")} data-lp-btn>
       {text({ sectionId, path: "button.label", value: editing ? button.label : link.label, as: "span" })}
     </a>
   );
@@ -74,7 +102,7 @@ export function Button({
 /**
  * 見出しのまとまり(英字ラベル + 見出し + 1 行の要約)。新しい種類(料金表・基本情報・数字・流れ)が使う。
  * eyebrow が空なら、公開ページでは autoEyebrow(種類から決めた英字)を出す。invert = 色の帯・写真の上(文字は不透明のまま、帯の文字色)。
- * 見た目のトークン(字間・飾り・余白)は、あとでスタイルから決められるよう、ここに集める
+ * 見た目のトークン(字間・飾り・余白)は、スタイルがあるページでは lp-style.css が決める(look の印を付ける。従来方式は何も足さない)
  */
 export function SectionHead({
   sectionId,
@@ -86,10 +114,12 @@ export function SectionHead({
   align = "center",
   invert = false,
   editing = false,
+  look = LEGACY_LOOK,
 }: {
   sectionId: string;
   text: LpTextRender;
   editing?: boolean;
+  look?: LpLook;
   eyebrow: string;
   autoEyebrow: string;
   heading: string;
@@ -103,12 +133,12 @@ export function SectionHead({
   const leadColor = invert ? "text-current" : "text-(--lp-muted)";
   const hasAny = Boolean(eyebrow.trim() || heading.trim() || lead.trim());
   return (
-    <div className={`flex flex-col gap-3 ${place}`}>
+    <div className={`flex flex-col gap-3 ${place}`} {...look.at("head")}>
       {eyebrow.trim() || editing
-        ? text({ sectionId, path: "eyebrow", value: eyebrow, as: "p", className: `text-[12px] leading-none font-semibold tracking-[0.2em] uppercase ${eyebrowColor}` })
-        : hasAny && <p className={`text-[12px] leading-none font-semibold tracking-[0.2em] uppercase ${eyebrowColor}`}>{autoEyebrow}</p>}
+        ? text({ sectionId, path: "eyebrow", value: eyebrow, as: "p", className: `text-[12px] leading-none font-semibold tracking-[0.2em] uppercase ${eyebrowColor}${look.cls("lp-eyebrow")}` })
+        : hasAny && <p className={`text-[12px] leading-none font-semibold tracking-[0.2em] uppercase ${eyebrowColor}${look.cls("lp-eyebrow")}`}>{autoEyebrow}</p>}
       {text({ sectionId, path: "heading", value: heading, as: "h2", className: h2 })}
-      {text({ sectionId, path: "lead", value: lead, as: "p", className: `max-w-xl text-[15px] leading-[1.9] ${leadColor}` })}
+      {text({ sectionId, path: "lead", value: lead, as: "p", className: `max-w-xl text-[15px] leading-[1.9] ${leadColor}${look.cls("lp-lead")}` })}
     </div>
   );
 }
@@ -151,12 +181,15 @@ export const itemAttrs = (editing: boolean | undefined, list: string, i: number,
  * Google マップの地図。編集画面(live = false)では、地図を読み込まず目印だけを出す
  * (縮小表示がいくつも並ぶため・クリックでセクションを選べるようにするため)
  */
-export function MapFrame({ data, className }: { data: Pick<LpSources, "map" | "shop">; className: string }) {
+export function MapFrame({ data, className, look }: { data: Pick<LpSources, "map" | "shop">; className: string; look?: LpLook }) {
   const { embedUrl, live } = data.map;
   if (!embedUrl) return null;
+  // 新方式(look)では、角丸はスタイルが決める(img の役割。className の rounded-2xl は外す)。従来方式は className のまま
+  const img = look?.styled ? look.at("img") : null;
+  if (img) className = className.replace(/\brounded-2xl\b/, "").replace(/\s+/g, " ").trim();
   if (!live)
     return (
-      <div className={`${className} flex flex-col items-center justify-center gap-2 bg-(--lp-surface) text-(--lp-muted)`}>
+      <div className={`${className} flex flex-col items-center justify-center gap-2 bg-(--lp-surface) text-(--lp-muted)`} {...img}>
         <svg viewBox="0 0 24 24" className="size-8" fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
           <path d="M12 21s-6.5-6.2-6.5-11.2a6.5 6.5 0 1 1 13 0C18.5 14.8 12 21 12 21z" />
           <circle cx="12" cy="9.8" r="2.3" />
@@ -164,7 +197,7 @@ export function MapFrame({ data, className }: { data: Pick<LpSources, "map" | "s
         <span className="text-[12px]">Google マップ（公開ページで表示）</span>
       </div>
     );
-  return <iframe src={embedUrl} title={data.shop.name.trim() ? `${data.shop.name}の地図` : "お店の地図"} loading="lazy" referrerPolicy="no-referrer-when-downgrade" allowFullScreen className={`${className} border-0 bg-(--lp-surface)`} />;
+  return <iframe src={embedUrl} title={data.shop.name.trim() ? `${data.shop.name}の地図` : "お店の地図"} loading="lazy" referrerPolicy="no-referrer-when-downgrade" allowFullScreen className={`${className} border-0 bg-(--lp-surface)`} {...img} />;
 }
 
 /** 編集画面で、空の一覧の場所を示す(公開ページでは出さない) */

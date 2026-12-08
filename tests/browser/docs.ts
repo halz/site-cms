@@ -1,11 +1,11 @@
 // 実ブラウザのテストで使うページの内容。seed.mts が最初に入れ、各テストの前に reset で元に戻す(テスト同士が影響しない)
 import { PIXEL_URL as PIXEL } from "./pixel";
-import { type LpDoc, type LpSection, newSection, normalizeLpDoc, starterDoc } from "@/lp/core/doc";
+import { type LpDoc, LP_SECTION_TYPES, LP_SECTIONS, type LpSection, newSection, normalizeLpDoc, starterDoc } from "@/lp/core/doc";
 
-export type PageKind = "input" | "rich" | "direct" | "direct2" | "pubA" | "pubB" | "pubC";
+export type PageKind = "input" | "rich" | "direct" | "direct2" | "pubA" | "pubB" | "pubC" | "style" | "styleAll" | "pubD";
 /** ページの ID(seed.mts が、この番号で入れる) */
-export const PAGE_ID: Record<PageKind, number> = { input: 1, rich: 2, direct: 3, pubA: 4, pubB: 5, direct2: 6, pubC: 7 };
-export const PAGE_SLUG: Record<PageKind, string> = { input: "t-input", rich: "t-rich", direct: "t-direct", pubA: "t-pub-a", pubB: "t-pub-b", direct2: "t-direct2", pubC: "t-pub-c" };
+export const PAGE_ID: Record<PageKind, number> = { input: 1, rich: 2, direct: 3, pubA: 4, pubB: 5, direct2: 6, pubC: 7, style: 8, styleAll: 9, pubD: 10 };
+export const PAGE_SLUG: Record<PageKind, string> = { input: "t-input", rich: "t-rich", direct: "t-direct", pubA: "t-pub-a", pubB: "t-pub-b", direct2: "t-direct2", pubC: "t-pub-c", style: "t-style", styleAll: "t-style-all", pubD: "t-pub-d" };
 /** direct2 のギャラリーの写真 A・B・C(seed.mts が入れる。色が違うので、どれが入ったか見分けられる) */
 export const GALLERY_ASSETS = ["00000000000000000000000000000011", "00000000000000000000000000000012", "00000000000000000000000000000013"] as const;
 
@@ -35,7 +35,27 @@ export function pageDoc(kind: PageKind): LpDoc {
       }),
       sec("faq", "r2"),
     ];
-  } else if (kind === "pubA" || kind === "pubB" || kind === "pubC") {
+  } else if (kind === "style") {
+    // スタイル(P5a): 見出し・料金表・よくある質問・予約の案内(スタイルで見た目が変わる代表)
+    sections = [
+      sec("concept", "s1", (s) => {
+        props(s).heading = "スタイルの確認";
+        props(s).body = "文章は、スタイルを替えても変わりません。";
+      }),
+      sec("price", "s2"),
+      sec("faq", "s3"),
+      sec("cta", "s4"),
+    ];
+  } else if (kind === "styleAll") {
+    // 全部の種類の全部のデザイン案(はみ出しの確認用。テストが、スタイル・密度を書き換えて、プレビューで幅を変えて見る)
+    sections = LP_SECTION_TYPES.flatMap((type) =>
+      LP_SECTIONS[type].variants.map((v) =>
+        sec(type, `a-${type}-${v.id}`, (s) => {
+          s.variant = v.id;
+        }),
+      ),
+    );
+  } else if (kind === "pubA" || kind === "pubB" || kind === "pubC" || kind === "pubD") {
     // 公開ページの表示の確認用(テストが本文を書き換えて公開する。公開ページは 60 秒キャッシュされるので、ページを分けて 1 回ずつ使う)
     sections = [
       sec("concept", "p1", (s) => {

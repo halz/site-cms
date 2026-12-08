@@ -64,6 +64,14 @@ describe("ページの種類の作り方", () => {
     const doc = buildPageKindDoc(LP_PAGE_KINDS[0], allTypesDoc("parallax"), ids);
     expect(doc.theme.layout).toBe("standard");
   });
+  it("ホームがスタイルありなら、スタイル・色の決め方・密度・書体も同じにする。従来方式のホームなら、どれも付けない", () => {
+    const styled: LpDoc = { ...allTypesDoc(), theme: { ...allTypesDoc().theme, font: "style", style: "pop", color: { kind: "brand", hex: "#2e7d32" }, density: "airy" } };
+    const doc = buildPageKindDoc(LP_PAGE_KINDS[0], styled, ids);
+    expect(doc.theme).toMatchObject({ font: "style", style: "pop", color: { kind: "brand", hex: "#2e7d32" }, density: "airy" });
+    expect(normalizeLpDoc(doc)).toEqual(doc);
+    const legacy = buildPageKindDoc(LP_PAGE_KINDS[0], allTypesDoc(), ids);
+    for (const k of ["style", "color", "density"]) expect(legacy.theme).not.toHaveProperty(k);
+  });
   it("ホームが無ければ、既定の配色になる", () => expect(buildPageKindDoc(LP_PAGE_KINDS[0], null, ids).theme.palette).toBe("linen"));
   it("使えない種類(Instagram の連携が無いなど)は飛ばす", () => {
     const allowed = LP_SECTION_TYPES.filter((t): t is LpSectionType => t !== "instagram");

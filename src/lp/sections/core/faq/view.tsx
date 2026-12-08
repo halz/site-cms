@@ -1,28 +1,35 @@
 // よくある質問
-import { EmptyHint, h2, itemAttrs, sectionPad, type SectionProps, shownItems, wrap } from "@/lp/ui/section-kit";
+import { EmptyHint, h2, itemAttrs, LEGACY_LOOK, sectionPad, type SectionProps, shownItems, wrap } from "@/lp/ui/section-kit";
 
-export function Faq({ section: s, text, editing }: SectionProps<"faq">) {
+export function Faq({ section: s, text, editing, look: k = LEGACY_LOOK }: SectionProps<"faq">) {
   const p = s.props;
   const items = shownItems(p.items, editing, (x) => Boolean(x.q.trim()));
   if (!items.length && !editing) return null;
-  const q = (i: number, value: string) => text({ sectionId: s.id, path: `items.${i}.q`, value, as: "span", className: "text-[15px] leading-relaxed font-semibold" });
-  const a = (i: number, value: string) => text({ sectionId: s.id, path: `items.${i}.a`, value, as: "p", className: "text-[14px] leading-[1.9] text-(--lp-muted)" });
+  const q = (i: number, value: string) => text({ sectionId: s.id, path: `items.${i}.q`, value, as: "span", className: `text-[15px] leading-relaxed font-semibold${k.cls("lp-strong")}` });
+  const a = (i: number, value: string) => text({ sectionId: s.id, path: `items.${i}.a`, value, as: "p", className: `text-[14px] leading-[1.9] text-(--lp-muted)${k.cls("lp-body")}` });
   const mark = (c: string, accent: boolean) => (
-    <span className={`mt-0.5 shrink-0 text-[15px] leading-relaxed font-semibold ${accent ? "text-(--lp-accent)" : "text-(--lp-muted)"}`} aria-hidden>
+    <span className={`mt-0.5 shrink-0 text-[15px] leading-relaxed font-semibold ${accent ? "text-(--lp-accent)" : "text-(--lp-muted)"}${k.cls("lp-latin")}`} aria-hidden>
       {c}
     </span>
   );
   return (
-    <section className={sectionPad}>
-      <div className={`${wrap} flex flex-col gap-10`}>
-        {text({ sectionId: s.id, path: "heading", value: p.heading, as: "h2", className: `${h2} text-center` })}
+    <section className={sectionPad} {...k.at("sec")}>
+      <div className={`${wrap} flex flex-col gap-10`} {...k.at("stack")}>
+        {k.styled ? (
+          // 見出しだけのまとまり(寄せ・下の飾りはスタイルが決める)
+          <div className="flex flex-col items-center" {...k.at("head")}>
+            {text({ sectionId: s.id, path: "heading", value: p.heading, as: "h2", className: h2 })}
+          </div>
+        ) : (
+          text({ sectionId: s.id, path: "heading", value: p.heading, as: "h2", className: `${h2} text-center` })
+        )}
         {!p.items.length && <EmptyHint list="items">質問はまだありません</EmptyHint>}
         <div className="mx-auto flex w-full max-w-3xl flex-col" data-lpm-stagger>
           {items.map(({ item: it, i }) =>
             // 開いて読むデザインは、公開ページでは押すと開く。編集画面では、文字を直せるよう開いたまま出す
             s.variant === "accordion" && !editing ? (
               <details key={i} className="group border-b border-(--lp-line) first:border-t" {...itemAttrs(editing, "items", i, "質問")}>
-                <summary className="flex cursor-pointer list-none items-start gap-3 py-5 [&::-webkit-details-marker]:hidden">
+                <summary className="flex cursor-pointer list-none items-start gap-3 py-5 [&::-webkit-details-marker]:hidden" {...k.at("row")}>
                   {mark("Q", true)}
                   <span className="flex-1">{q(i, it.q)}</span>
                   <span className="mt-1 text-(--lp-muted) transition-transform group-open:rotate-45" aria-hidden>
@@ -35,7 +42,7 @@ export function Faq({ section: s, text, editing }: SectionProps<"faq">) {
                 </div>
               </details>
             ) : (
-              <div key={i} className="flex flex-col gap-3 border-b border-(--lp-line) py-5 first:border-t" {...itemAttrs(editing, "items", i, "質問")}>
+              <div key={i} className="flex flex-col gap-3 border-b border-(--lp-line) py-5 first:border-t" {...k.at("row")} {...itemAttrs(editing, "items", i, "質問")}>
                 <div className="flex gap-3">
                   {mark("Q", true)}
                   <span className="flex-1">{q(i, it.q)}</span>

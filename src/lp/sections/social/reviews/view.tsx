@@ -1,6 +1,6 @@
 // Google の口コミ(ビジネスプロフィールから取り込んだ口コミをカードで。Instagram・Google 連携)
 import { type LpReview, pickReviews } from "@/lp/core/doc";
-import { cardWidth, centeredCards, EmptyHint, h2, sectionPad, type SectionProps, wrap } from "@/lp/ui/section-kit";
+import { cardWidth, centeredCards, EmptyHint, h2, LEGACY_LOOK, sectionPad, type SectionProps, wrap } from "@/lp/ui/section-kit";
 
 function Stars({ n, className = "" }: { n: number; className?: string }) {
   return (
@@ -16,35 +16,35 @@ const reviewMonth = (iso: string) => {
   return Number.isNaN(d.getTime()) ? "" : `${d.getFullYear()}年${d.getMonth() + 1}月`;
 };
 
-export function GoogleReviews({ section: s, data, text, editing }: SectionProps<"reviews">) {
+export function GoogleReviews({ section: s, data, text, editing, look: k = LEGACY_LOOK }: SectionProps<"reviews">) {
   const p = s.props;
   const g = data.googleReviews;
   const items = g ? pickReviews(g.items, p.sort, p.count) : [];
   if (!items.length && !editing) return null;
   const scroll = s.variant === "scroll";
   const card = (r: LpReview) => (
-    <article className="flex h-full flex-col gap-3 rounded-2xl bg-(--lp-surface) p-6">
+    <article className="flex h-full flex-col gap-3 rounded-2xl bg-(--lp-surface) p-6" {...k.at("card")}>
       <Stars n={r.stars} className="text-[15px]" />
-      <p className="line-clamp-[8] text-[14px] leading-[1.9] whitespace-pre-line">{r.text}</p>
+      <p className={`line-clamp-[8] text-[14px] leading-[1.9] whitespace-pre-line${k.cls("lp-body")}`}>{r.text}</p>
       <p className="mt-auto flex items-center justify-between gap-3 pt-2 text-[12px] text-(--lp-muted)">
         <span className="truncate">{p.showNames && r.name ? r.name : "Google のユーザー"}</span>
-        <span className="shrink-0 tabular-nums">{reviewMonth(r.date)}</span>
+        <span className={`shrink-0 tabular-nums${k.cls("lp-latin")}`}>{reviewMonth(r.date)}</span>
       </p>
     </article>
   );
   return (
-    <section className={sectionPad}>
-      <div className={`${scroll ? "" : wrap} flex flex-col gap-8`}>
-        <div className={`flex flex-col items-center gap-3 text-center ${scroll ? wrap : ""}`}>
+    <section className={sectionPad} {...k.at("sec")}>
+      <div className={`${scroll ? "" : wrap} flex flex-col gap-8`} {...k.at("stack")}>
+        <div className={`flex flex-col items-center gap-3 text-center ${scroll ? wrap : ""}`} {...k.at("head")}>
           {text({ sectionId: s.id, path: "heading", value: p.heading, as: "h2", className: h2 })}
           {p.showSummary && g?.average != null && (
             <p className="flex items-center gap-2 text-[15px]">
               <Stars n={Math.round(g.average)} />
-              <span className="font-semibold tabular-nums">{g.average.toFixed(1)}</span>
+              <span className={`font-semibold tabular-nums${k.cls("lp-latin")}`}>{g.average.toFixed(1)}</span>
               {g.total != null && <span className="text-(--lp-muted)">（Google の口コミ {g.total.toLocaleString()} 件）</span>}
             </p>
           )}
-          {text({ sectionId: s.id, path: "lead", value: p.lead, as: "p", className: "max-w-2xl text-[15px] text-(--lp-muted)" })}
+          {text({ sectionId: s.id, path: "lead", value: p.lead, as: "p", className: `max-w-2xl text-[15px] text-(--lp-muted)${k.cls("lp-lead")}` })}
         </div>
         {!items.length && (
           <EmptyHint>
@@ -53,7 +53,7 @@ export function GoogleReviews({ section: s, data, text, editing }: SectionProps<
         )}
         {items.length > 0 &&
           (scroll ? (
-            <ul className="flex snap-x snap-mandatory gap-3 overflow-x-auto px-6 pb-2 @3xl:px-10" data-lpm-row>
+            <ul className="flex snap-x snap-mandatory gap-3 overflow-x-auto px-6 pb-2 @3xl:px-10" {...k.at("gap")} data-lpm-row>
               {items.map((r) => (
                 <li key={r.id} className="w-[80%] shrink-0 snap-start @3xl:w-[340px]">
                   {card(r)}

@@ -116,6 +116,8 @@ test.describe("項目(流れのステップ)", () => {
   });
 
   test("ドラッグ: 持ち手を本物のマウスでつかみ、1 つめを 3 つめの下へ。1 回の操作 = 元に戻す 1 回", async ({ page }) => {
+    // 3 つめの下まで画面に収まる高さにする(スタイルのあるページ(新しい空のページの既定)は項目が高く、3 つめの下が画面の外へ出る。外へのマウス操作は環境で扱いが違う)
+    await page.setViewportSize({ width: 1280, height: 1400 });
     await hoverItem(page, 0);
     const grip = page.getByRole("toolbar", { name: "ステップ 1 の道具" }).locator('[title="ドラッグして並べ替え"]');
     const g = (await grip.boundingBox())!;
@@ -123,6 +125,41 @@ test.describe("項目(流れのステップ)", () => {
     await page.mouse.move(g.x + g.width / 2, g.y + g.height / 2);
     await page.mouse.down();
     await page.mouse.move(g.x + g.width / 2, g.y + g.height / 2 + 20, { steps: 4 });
+    await page.mouse.move(third.x + third.width / 2, third.y + third.height - 4, { steps: 12 });
+    await page.mouse.up();
+    await expect.poll(stepTitles).toEqual(["い", "う", "あ", "え"]);
+    await undo(page);
+    await expect.poll(stepTitles).toEqual(TITLES);
+  });
+
+  for (const vh of [800, 900]) test(`ドラッグ(通常の高さ ${vh}): 3 つめの下が画面の外にあっても、端での自動スクロールで届き、並べ替わる`, async ({ page }) => {
+    // 項目を高くして、3 つめの下が(この高さでは)画面の外になるようにする
+    const body = "ステップの説明です。".repeat(14);
+    await setSavedProp("direct", "d2", "steps", TITLES.map((title) => ({ title, body, duration: "", image: null })));
+    await openEditor(page, "direct");
+    await page.setViewportSize({ width: 1280, height: vh });
+    await hoverItem(page, 0);
+    const before = (await item(page, 2).boundingBox())!;
+    expect(before.y + before.height, "前提: 3 つめの下は画面の外").toBeGreaterThan(vh);
+    const grip = page.getByRole("toolbar", { name: "ステップ 1 の道具" }).locator('[title="ドラッグして並べ替え"]');
+    const g = (await grip.boundingBox())!;
+    const x = g.x + g.width / 2;
+    await page.mouse.move(x, g.y + g.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(x, g.y + g.height / 2 + 20, { steps: 4 });
+    // 下の端に入れて、3 つめの下が画面に入るまで待つ(端に入っているあいだ、キャンバスが自動でスクロールする)。マウスは端の中で 1px ずつ動かす
+    let flip = 0;
+    await expect
+      .poll(
+        async () => {
+          await page.mouse.move(x, vh - 10 - (flip++ % 2));
+          const b = await item(page, 2).boundingBox();
+          return b ? b.y + b.height : Infinity;
+        },
+        { timeout: 20_000, message: "端でのスクロールで、3 つめの下が画面に入る" },
+      )
+      .toBeLessThan(vh - 100);
+    const third = (await item(page, 2).boundingBox())!;
     await page.mouse.move(third.x + third.width / 2, third.y + third.height - 4, { steps: 12 });
     await page.mouse.up();
     await expect.poll(stepTitles).toEqual(["い", "う", "あ", "え"]);

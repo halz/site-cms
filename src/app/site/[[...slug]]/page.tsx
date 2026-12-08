@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { LpView } from "@/lp/ui/lp-view";
 import { getPublicLp } from "@/lp/server/store";
-import { LP_PALETTES, lpMeta, neededSources } from "@/lp/core/doc";
+import { lpMeta, neededSources } from "@/lp/core/doc";
+import { themeBackground } from "@/lp/core/style";
 import { lpHost } from "@/lp/host/server";
 import { isAdminDomain } from "@/lp/server/origin";
 import { buildSiteView } from "@/lp/core/site";
@@ -51,7 +52,7 @@ export default async function LpPublicPage({ params }: Props) {
   return (
     <>
       {/* 管理画面の配色(端末がダークモードだと暗い地色)が LP の外側に出ないよう、ページの地色を LP の配色に合わせる */}
-      <style>{`html{color-scheme:light}body{background:${LP_PALETTES[lp.doc.theme.palette].bg}}`}</style>
+      <style>{`html{color-scheme:light}body{background:${themeBackground(lp.doc.theme)}}`}</style>
       <LpView doc={lp.doc} data={lp.data} className="min-h-dvh" motion site={site} />
     </>
   );
