@@ -922,6 +922,8 @@ export function useDirectEdit({
         tabIndex={-1}
         aria-hidden
         data-lp-file-input
+        // 選ぶための click が、キャンバスの「選択を外す」へ伝わらないように(写真を選んだあとも、選んでいたセクションのまま)
+        onClick={(e) => e.stopPropagation()}
         onChange={(e) => {
           const files = Array.from(e.target.files ?? []);
           e.target.value = "";
