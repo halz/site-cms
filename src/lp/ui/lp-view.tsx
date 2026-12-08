@@ -3,6 +3,7 @@
 import { type CSSProperties, Fragment, type ReactNode } from "react";
 import { docHasRichLink, fixedCtaLinks, headerLinks, headerView, type LpData, type LpDoc, type LpLayoutId, type LpMotionId, type LpTheme, lpSectionAnchor, parallaxBackdrop } from "@/lp/core/doc";
 import { parallaxVars } from "@/lp/core/parallax";
+import { planRhythm } from "@/lp/core/rhythm";
 import { legacyLinkVars, resolveTheme } from "@/lp/core/style";
 import { headerFor, isMultiPage, type LpSiteView, resolveFooter } from "@/lp/core/site";
 import { LpFixedCta } from "./lp-fixed-cta";
@@ -115,12 +116,14 @@ export function LpView({ doc, data, text: textProp, className = "", motion = fal
   const anchored = new Set(links.map((l) => l.id));
   // ページ間のナビでは、「最初の画面を過ぎたら」を選べない(最初の画面にナビが出ず、行き先が分からないため)。保存済みの値が hero なら、描くときだけ always にする
   const header = pagesMode && hd.show === "hero" ? { ...hd, show: "always" as const } : hd;
+  // 余白・帯(新方式だけ): ページの上から、内容の量で決める(core/rhythm.ts)
+  const rhythm = styled ? planRhythm(doc.sections, data, { parallax: doc.theme.layout === "parallax" }) : null;
   const sections = doc.sections
     .filter((s) => !s.hidden)
     .map((s) => (
       <Fragment key={s.id}>
         {anchored.has(s.id) && <span id={lpSectionAnchor(s.id)} className="lp-anchor" aria-hidden />}
-        <LpSectionView section={s} data={data} text={text} styled={styled} />
+        <LpSectionView section={s} data={data} text={text} styled={styled} rhythm={rhythm?.get(s.id)} />
       </Fragment>
     ));
   // 共通フッター(ひとこと・営業時間・SNS など)は共通設定を使うサイトなら、ナビが「ページの中のリンク」でも使う(ページの一覧だけは、ページ間のナビのときだけ)

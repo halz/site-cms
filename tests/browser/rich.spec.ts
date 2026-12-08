@@ -625,7 +625,8 @@ test.describe("道具の置き場(見えている範囲の内側)", () => {
 
   for (const width of [320, 390]) {
     test(`幅 ${width}: 選んだ文字が編集パネルの裏へ隠れたら道具は隠れ(押せる面を残さない)、見える所へ戻ると、見える範囲の内側に出て押せる`, async ({ page }) => {
-      await setSavedProp("rich", "r1", "body", LONG);
+      // 本文を 2 倍にする: 余白が内容の量で変わる(P6a)ので、短い本文だと、選んだ文字が最初から画面の中ほどに収まり、「スクロールで隠す」前提が成り立たない
+      await setSavedProp("rich", "r1", "body", LONG + LONG);
       await page.setViewportSize({ width, height: 640 });
       await page.reload();
       await expect(body(page)).toBeVisible();

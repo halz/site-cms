@@ -6,6 +6,7 @@
 // data-lpm-stagger(ul・ol 以外の一覧)・data-lpm-row(横に流す一覧)・data-lp-btn(ボタン)。セクションの中身と ul・ol の一覧には目印なしで動きが付く
 import type { ReactNode } from "react";
 import { type LpButton, type LpLinkData, type LpSectionData, type LpSectionOf, type LpSectionType, type LpSources, resolveButton } from "@/lp/core/doc";
+import type { LpRhythm } from "@/lp/core/rhythm";
 import { richContent } from "./rich";
 
 /**
@@ -30,26 +31,36 @@ export function plainTextWith(pageLinks: Readonly<Record<number, string>>): LpTe
 // 従来方式(スタイルが無いページ)は何も付けない = 今のクラスのまま描く(公開 HTML を 1 バイトも変えない)。
 // 役割: sec = セクションの上下の余白 / card = カード(形・角丸・内側の余白) / flush = カードの形だけ(内側の余白は中身が決める) /
 //       shape = 角丸だけ(色の帯・写真の上など、地の色が決まっている面のカード) / img = 写真の枠の角丸 / btn = ボタンの形 / chip = 札・チップの角丸 /
-//       row = 一覧の行の上下の余白 / gap = 項目の間 / stack = 見出しと中身の間 / head = 見出しのまとまりの寄せ・下の飾り
+//       row = 一覧の行の上下の余白 / gap = 項目の間 / gapy = gap + 段の間(縦)を広く(名前の下の段が詰まらないように。丸い写真の並び) / stack = 見出しと中身の間 / head = 見出しのまとまりの寄せ・下の飾り /
+//       hero = メインビジュアルの高さ(最小の高さ・上下の余白。lp-style.css)/ heroMin・heroPad = 左右分割の、枠の最小の高さ・文字の側の上下の余白 / heroPhoto = hero の、写真を大きく(高さの目安だけ大きい)/ heroImg = 左右分割の写真(スマホでは文字の下に積むので、低くする)
+//       sec には、ページの上から決めた余白・帯(core/rhythm.ts)が data-lp-size / data-lp-band / data-lp-merge / data-lp-compact として付く(lookOf の第 2 引数)
 // 文章の役割はクラス(text() の className に足す。編集画面の文字欄にもそのまま付く): lp-eyebrow = 英字ラベル / lp-lead = 要約 / lp-body = 本文 /
 //       lp-num = 項目の番号(01・STEP 01。形は data-lp-num) / lp-latin = 数字・価格(英字の書体) /
 //       lp-h3 = 項目の見出し(カード・ステップ・人の名前・カテゴリ名。--lp-fs-h3) / lp-strong = 行の名前・問い・お知らせの題(太さだけ --lp-fw-strong) /
 //       lp-stat = 「数字で見る」の大きな数字の枠(--lp-fs-num) / lp-nonum = lp-eyebrow に添えて、和の章の番号(其の一)を付けない・数えない(メインビジュアル) /
 //       lp-aligned = セクションの注・空の案内(従来は中央寄せ)。見出しを左寄せにするスタイル(data-lp-align=left)では、見出しに合わせて左寄せにする
-export type LpRole = "sec" | "card" | "flush" | "shape" | "img" | "btn" | "chip" | "row" | "gap" | "stack" | "head";
+export type LpRole = "sec" | "card" | "flush" | "shape" | "img" | "btn" | "chip" | "row" | "gap" | "gapy" | "stack" | "head" | "hero" | "heroMin" | "heroPad" | "heroPhoto" | "heroImg";
 export type LpTextRole = "lp-eyebrow" | "lp-lead" | "lp-body" | "lp-num" | "lp-latin" | "lp-h3" | "lp-strong" | "lp-stat" | "lp-nonum" | "lp-aligned";
 export type LpLook = {
   /** スタイルがあるか(新方式) */
   styled: boolean;
   /** 要素に足す属性(従来方式は何も足さない)。使い方: <section {...k.at("sec")}> */
-  at: (...roles: LpRole[]) => { "data-lp-k"?: string };
+  at: (...roles: LpRole[]) => { "data-lp-k"?: string; "data-lp-size"?: string; "data-lp-band"?: string; "data-lp-merge"?: string; "data-lp-compact"?: string };
   /** 文章の className に足す(先頭の空白つき。従来方式は空文字) */
   cls: (...roles: LpTextRole[]) => string;
 };
 const NO_ATTRS = {} as const;
 export const LEGACY_LOOK: LpLook = { styled: false, at: () => NO_ATTRS, cls: () => "" };
 export const STYLED_LOOK: LpLook = { styled: true, at: (...roles) => ({ "data-lp-k": roles.join(" ") }), cls: (...roles) => ` ${roles.join(" ")}` };
-export const lookOf = (styled: boolean | undefined): LpLook => (styled ? STYLED_LOOK : LEGACY_LOOK);
+/** 余白・帯(rhythm)の印: 短い・通常・長い / 帯の色 / 続く短い塊の 2 つ目 / メインビジュアルの直後の数字。値は lp-style.css が決める */
+const rhythmAttrs = (r: LpRhythm) => ({ "data-lp-size": r.size, "data-lp-band": r.band, "data-lp-merge": r.merge ? "" : undefined, "data-lp-compact": r.compact ? "" : undefined });
+/** rhythm = このセクションの余白・帯(planRhythm の結果)。渡さない・従来方式のときは、余白・帯の印を付けない */
+export const lookOf = (styled: boolean | undefined, rhythm?: LpRhythm): LpLook => {
+  if (!styled) return LEGACY_LOOK;
+  if (!rhythm) return STYLED_LOOK;
+  const extra = rhythmAttrs(rhythm);
+  return { styled: true, at: (...roles) => ({ "data-lp-k": roles.join(" "), ...(roles.includes("sec") ? extra : null) }), cls: STYLED_LOOK.cls };
+};
 
 /** editing = 編集画面で描く(空のボタン・表示されないボタン・未設定の写真も、場所が分かるように出す) */
 export type SectionProps<T extends LpSectionType> = { section: LpSectionOf<T>; data: LpSectionData<T>; text: LpTextRender; editing?: boolean; look?: LpLook };
@@ -227,6 +238,10 @@ export function shownItems<T extends Record<string, unknown>>(items: T[], editin
 export const centeredCards = "flex flex-wrap justify-center gap-4";
 
 export const cardWidth = "w-full @2xl:w-[calc(50%-8px)] @4xl:w-[calc(33.333%-11px)]";
+
+/** 新方式: 並べるカードの幅。項目の間(--lp-gap-sp / --lp-gap-pc。スタイルの密度で変わる)を引いて等分する(従来方式は固定の 16px で計算した上の幅のまま) */
+export const cardWidthGap = "w-full @2xl:w-[calc((100%_-_var(--lp-gap-sp))_/_2)] @3xl:w-[calc((100%_-_var(--lp-gap-pc))_/_2)] @4xl:w-[calc((100%_-_2_*_var(--lp-gap-pc))_/_3)]";
+export const cardWidthOf = (k: LpLook): string => (k.styled ? cardWidthGap : cardWidth);
 
 /** フッターに出す内容(店名・住所・電話)がひとつでもあるか */
 export const lpFooterHasContent = (data: Pick<LpSources, "shop">) => Boolean(data.shop.name.trim() || data.shop.address.trim() || data.shop.phone.trim());

@@ -59,7 +59,8 @@ try {
   await c.execute("PRAGMA journal_mode = WAL");
   c.close();
   if (run("npx", ["tsx", "tests/browser/seed.mts"]).status !== 0) throw new Error("見本のページを入れられませんでした");
-  server = spawn("npx", ["next", "start", "-p", String(port), "-H", "localhost"], { cwd: root, env, stdio: ["ignore", "ignore", "inherit"] });
+  // next を直接(node で)起動する。npx 経由だと、止めるときの SIGTERM が間の npx にしか届かず、next の本体が残ることがある(名前で探して止める操作を使わずに済ませる)
+  server = spawn(process.execPath, [join(root, "node_modules", "next", "dist", "bin", "next"), "start", "-p", String(port), "-H", "localhost"], { cwd: root, env, stdio: ["ignore", "ignore", "inherit"] });
   server.on("exit", (c) => {
     if (server) console.error(`サーバーが止まりました(コード ${c})`);
   });

@@ -30,9 +30,9 @@ export function Gallery({ section: s, text, editing, look: k = LEGACY_LOOK }: Se
             ))}
           </ul>
         ) : (
-          <ul className="flex flex-wrap justify-center gap-2 @3xl:gap-3">
+          <ul className="flex flex-wrap justify-center gap-2 @3xl:gap-3" {...k.at("gap")}>
             {p.images.map((im, i) => (
-              <li key={i} className="w-[calc(50%-4px)] @3xl:w-[calc(33.333%-8px)]" {...itemAttrs(editing, "images", i, "写真")}>
+              <li key={i} className={k.styled ? "w-[calc((100%_-_var(--lp-gap-sp))_/_2)] @3xl:w-[calc((100%_-_2_*_var(--lp-gap-pc))_/_3)]" : "w-[calc(50%-4px)] @3xl:w-[calc(33.333%-8px)]"} {...itemAttrs(editing, "images", i, "写真")}>
                 <div className="aspect-square overflow-hidden rounded-xl" {...k.at("img")}>
                   <Photo src={im.src} editing={editing} path={`images.${i}.src`} label={`${i + 1} 枚目`} />
                 </div>

@@ -7,6 +7,7 @@ import { type LinkPage, RichToolbar } from "./rich-toolbar";
 import { LpFixedCta } from "@/lp/ui/lp-fixed-cta";
 import { LpHeader } from "@/lp/ui/lp-header";
 import { LpRoot } from "@/lp/ui/lp-view";
+import { type LpSize, planRhythm } from "@/lp/core/rhythm";
 import { LpSectionView } from "@/lp/sections/views";
 import { LpFooter, lpFooterHasContent, type LpTextRender } from "@/lp/ui/section-kit";
 import { LpSiteFooter } from "@/lp/ui/lp-footer";
@@ -196,6 +197,18 @@ export function Canvas({
   const multi = isMultiPage(site);
   const hd = headerFor(doc, site);
   const siteFooter = multi ? resolveFooter(site.footer, site.nav, data) : null;
+  // 余白・帯(新方式だけ): 公開ページと同じ関数・同じ規則で、編集のたびに計算し直す(非表示のセクションは判定に入れない)
+  // 文字を打っている間は、短い・通常・長いの判定を、打ち始めたときの値に固定する(字数が 160 字の境目をまたいでも、本文が動かない)。欄を離れたら固定をやめて数え直す
+  const [frozen, setFrozen] = useState<ReadonlyMap<string, LpSize> | null>(null);
+  const live = useMemo(() => (doc.theme.style !== undefined ? planRhythm(doc.sections, data, { parallax }) : null), [doc.sections, doc.theme.style, data, parallax]);
+  const rhythm = useMemo(() => (frozen && live ? planRhythm(doc.sections, data, { parallax, sizes: frozen }) : live), [frozen, live, doc.sections, data, parallax]);
+  const typingStart = (e: React.FocusEvent) => {
+    if (!live || !(e.target as HTMLElement).isContentEditable) return;
+    setFrozen((cur) => cur ?? new Map([...live].map(([id, r]) => [id, r.size] as const)));
+  };
+  const typingEnd = (e: React.FocusEvent) => {
+    if ((e.target as HTMLElement).isContentEditable) setFrozen(null);
+  };
   const windowId = backdrop ? doc.sections.find((s) => !s.hidden)?.id : undefined;
 
   return (
@@ -249,6 +262,8 @@ export function Canvas({
           onPointerMove={de.card.onPointerMove}
           onPointerLeave={de.card.onPointerLeave}
           onFocus={de.card.onFocus}
+          onFocusCapture={typingStart}
+          onBlurCapture={typingEnd}
           onKeyDownCapture={de.card.onKeyDownCapture}
         >
           <LpRoot theme={doc.theme} layout={doc.theme.layout} backdrop={backdrop} links={docHasRichLink(doc)}>
@@ -293,7 +308,7 @@ export function Canvas({
                   card={parallax ? (s.id === windowId ? "first" : "rest") : undefined}
                   onDragHandle={de.startSectionDrag}
                 >
-                  <LpSectionView section={s} data={data} text={text} editing styled={doc.theme.style !== undefined} />
+                  <LpSectionView section={s} data={data} text={text} editing styled={doc.theme.style !== undefined} rhythm={rhythm?.get(s.id)} />
                 </SectionFrame>
                 {!full && <InsertSlot index={i + 1} ops={ops} persist={s.id === selectedId} />}
               </Fragment>

@@ -47,18 +47,18 @@ export function Hero({ section: s, data, text, editing, look: k = LEGACY_LOOK }:
         )}
         {/* 編集画面だけ: 写真が未設定のとき、「写真を選ぶ」を出すための、見えない写真の場所(色の面のまま) */}
         {editing && !p.image && <div className="absolute inset-0 -z-20" {...photoAttrs("image", "背景の写真", true)} />}
-        <div className={`${wrap} flex min-h-[520px] items-end pt-32 pb-14 @3xl:min-h-[680px] @3xl:pb-20`}>{copy("items-start text-left", true)}</div>
+        <div className={`${wrap} flex min-h-[520px] items-end pt-32 pb-14 @3xl:min-h-[680px] @3xl:pb-20`} {...k.at("hero", "heroPhoto")}>{copy("items-start text-left", true)}</div>
       </section>
     );
   }
   if (s.variant === "split") {
     return (
       <section className="bg-(--lp-surface)">
-        <div className="mx-auto grid w-full max-w-6xl @3xl:min-h-[560px] @3xl:grid-cols-2">
-          <div className="flex items-center px-6 py-16 @3xl:px-12 @3xl:py-20" data-lp-split-text>
+        <div className="mx-auto grid w-full max-w-6xl @3xl:min-h-[560px] @3xl:grid-cols-2" {...k.at("heroMin")}>
+          <div className="flex items-center px-6 py-16 @3xl:px-12 @3xl:py-20" {...k.at("heroPad")} data-lp-split-text>
             {copy("items-start text-left")}
           </div>
-          <div className="aspect-[4/3] overflow-hidden @3xl:aspect-auto" {...k.at("img")} data-lp-split-photo>
+          <div className="aspect-[4/3] overflow-hidden @3xl:aspect-auto" {...k.at("img", "heroImg")} data-lp-split-photo>
             <div className="size-full" data-lpm-settle>
               <Photo src={p.image} editing={editing} path="image" label="メインの写真" />
             </div>
@@ -78,7 +78,7 @@ export function Hero({ section: s, data, text, editing, look: k = LEGACY_LOOK }:
         </>
       )}
       {editing && !p.image && <div className="absolute inset-0 -z-20" {...photoAttrs("image", "背景の写真", true)} />}
-      <div className={`${wrap} flex min-h-[460px] items-center justify-center py-20 @3xl:min-h-[600px]`}>{copy("items-center text-center")}</div>
+      <div className={`${wrap} flex min-h-[460px] items-center justify-center py-20 @3xl:min-h-[600px]`} {...k.at("hero")}>{copy("items-center text-center")}</div>
     </section>
   );
 }

@@ -1,5 +1,5 @@
 // 選ばれる理由
-import { cardWidth, centeredCards, EmptyHint, h2, itemAttrs, LEGACY_LOOK, sectionPad, type SectionProps, shownItems, wrap } from "@/lp/ui/section-kit";
+import { cardWidthOf, centeredCards, EmptyHint, h2, itemAttrs, LEGACY_LOOK, sectionPad, type SectionProps, shownItems, wrap } from "@/lp/ui/section-kit";
 
 const pad2 = (n: number) => String(n).padStart(2, "0");
 
@@ -75,9 +75,9 @@ export function Reasons({ section: s, text, editing, look: k = LEGACY_LOOK }: Se
       <div className={`${wrap} flex flex-col gap-10`} {...k.at("stack")}>
         {head("items-center text-center")}
         {empty}
-        <ul className={centeredCards}>
+        <ul className={centeredCards} {...k.at("gap")}>
           {items.map(({ item: it, i }, n) => (
-            <li key={i} className={`flex flex-col gap-3 rounded-2xl bg-(--lp-surface) p-6 @3xl:p-8 ${cardWidth}`} {...k.at("card")} {...itemAttrs(editing, "items", i, "理由")}>
+            <li key={i} className={`flex flex-col gap-3 rounded-2xl bg-(--lp-surface) p-6 @3xl:p-8 ${cardWidthOf(k)}`} {...k.at("card")} {...itemAttrs(editing, "items", i, "理由")}>
               <span className={`text-[13px] leading-none font-semibold tracking-[0.2em] text-(--lp-accent) tabular-nums${k.cls("lp-num")}`}>{pad2(n + 1)}</span>
               {title(i, it.title)}
               {body(i, it.body)}

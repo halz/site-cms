@@ -1,6 +1,6 @@
 // Google の口コミ(ビジネスプロフィールから取り込んだ口コミをカードで。Instagram・Google 連携)
 import { type LpReview, pickReviews } from "@/lp/core/doc";
-import { cardWidth, centeredCards, EmptyHint, h2, LEGACY_LOOK, sectionPad, type SectionProps, wrap } from "@/lp/ui/section-kit";
+import { cardWidthOf, centeredCards, EmptyHint, h2, LEGACY_LOOK, sectionPad, type SectionProps, wrap } from "@/lp/ui/section-kit";
 
 function Stars({ n, className = "" }: { n: number; className?: string }) {
   return (
@@ -61,9 +61,9 @@ export function GoogleReviews({ section: s, data, text, editing, look: k = LEGAC
               ))}
             </ul>
           ) : (
-            <ul className={centeredCards}>
+            <ul className={centeredCards} {...k.at("gap")}>
               {items.map((r) => (
-                <li key={r.id} className={cardWidth}>
+                <li key={r.id} className={cardWidthOf(k)}>
                   {card(r)}
                 </li>
               ))}
