@@ -486,8 +486,7 @@ test.describe("13. 通信の失敗は、写真が読めない失敗と分けて�
     const chooser = page.waitForEvent("filechooser");
     await page.getByRole("button", { name: "写真を変える（1 枚目）" }).click();
     await (await chooser).setFiles(png(250, 20, 20));
-    await expect(page.getByRole("alert").filter({ hasText: "写真を保存できませんでした" })).toBeVisible({ timeout: 15_000 });
-    await expect(page.locator("[data-lp-notice]")).toContainText("通信がうまくいかず、保存できませんでした");
+    await expect(page.locator("[data-lp-notice]")).toContainText("通信がうまくいかず、保存できませんでした", { timeout: 15_000 }); // 幅が狭いと、写真の上の赤い帯は印だけになる。文言は知らせに出る
     await expect(page.getByText("写真を読み込めませんでした")).toHaveCount(0);
     await expect.poll(images).toEqual([A, B, C]);
   });
