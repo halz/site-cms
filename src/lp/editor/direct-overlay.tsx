@@ -231,6 +231,7 @@ function ItemToolView({ t, actions }: { t: ItemTool; actions: DirectActions }) {
         role="toolbar"
         aria-label={`${t.label} ${ref.index + 1} の道具`}
         data-lp-tools
+        data-lp-item-tools={`${ref.list}.${ref.index}`}
         {...keep}
         className="pointer-events-auto absolute flex items-center rounded-xl bg-white px-1 text-[#16181d] shadow-overlay"
         style={{ right: t.place.right, top: t.place.top, height: t.size + 4 }}

@@ -7,8 +7,9 @@
 //  9〜14(2 回目の修正): 親(カテゴリ)の移動を追う・フォーカスを取らない・小さい写真の失敗表示・「＋ 追加」の選択とフォーカス・通信失敗の文言・料金表の「＋ 追加」の重なり
 import type { FileChooser, Page } from "@playwright/test";
 import { expect, openDb, openEditor, resetPage, savedProps, setSavedProp, test } from "./fixtures";
-import { GALLERY_ASSETS, PAGE_ID } from "./docs";
+import { GALLERY_ASSETS, PAGE_ID, pageDoc } from "./docs";
 import { colorPng } from "./pixel";
+import { LP_SECTION_TYPES, newSection } from "@/lp/core/doc";
 
 const [A, B, C] = GALLERY_ASSETS.map((id) => `/site-assets/${id}`);
 /** 新しく保存した写真(最初から入れてある A・B・C は除く) */
@@ -363,7 +364,7 @@ test.describe("9. 必須 1: 親(料金表のカテゴリ)が動いても、別�
     await expect.poll(async () => (await priceCats()).map((c) => [c.name, c.rows[0].photo]), { timeout: 15_000 }).toEqual([["B", B]]);
   });
 
-  test("A と B の行がまったく同じ中身(同じ写真・同じ名前)のとき、A を動かしたら見分けられない: 入れずに案内する(どちらの行も変わらない)", async ({ page }) => {
+  test("A と B の行がまったく同じ中身(同じ写真・同じ名前)でも、中身ではなく操作で追う: 動かした A の行に入る(B の行は変わらない)", async ({ page }) => {
     await priceWithPhotos(page, [priceCat("A", [priceRow("同じ", A)]), priceCat("B", [priceRow("同じ", A)])]);
     const gate = await holdUploads(page);
     await startReplacingPriceRow(page, 0);
@@ -371,9 +372,9 @@ test.describe("9. 必須 1: 親(料金表のカテゴリ)が動いても、別�
     await page.keyboard.press("Alt+ArrowDown");
     const order = () => page.locator('[data-section-id="pr"] [data-lp-item^="categories."]:not([data-lp-item*=".rows"])').evaluateAll((els) => els.map((e) => e.querySelector("[contenteditable]")?.textContent));
     await expect.poll(order).toEqual(["B", "A"]); // 画面では動いた(保存待ちのあいだは下書きの保存も待つ)
+    await expect(page.locator('[data-lp-photo-tool="categories.1.rows.0.photo"] .lp-progress')).toBeVisible();
     gate.release();
-    await expect(page.locator("[data-lp-notice]")).toContainText("入れる場所が変わったため、入れていません", { timeout: 15_000 });
-    await expect.poll(async () => (await priceCats()).map((c) => [c.name, c.rows[0].photo]), { timeout: 15_000 }).toEqual([["B", A], ["A", A]]);
+    await expect.poll(async () => (await priceCats()).map((c) => [c.name, c.rows[0].photo]), { timeout: 15_000 }).toEqual([["B", A], ["A", NEW]]);
   });
 });
 
@@ -562,4 +563,211 @@ test.describe("15. 項目を足した直後の ⌘/Ctrl + Z", () => {
     await page.keyboard.press(`${MOD}+Z`); // 別の欄(何も入力していない): ブラウザの元に戻す(何も起きない)
     await expect.poll(stepCount).toBe(before + 1);
   });
+});
+
+// ---- 3 回目の修正(PR #10 のレビュー・QA の指摘) ----
+
+test.describe("16. 必須 1: 保存待ちの入れ先は、中身ではなく「操作」で追う", () => {
+  const people = (names: string[], photoOfFirst: string | null) => names.map((name, i) => ({ name, role: "", bio: "", facts: ["", "", ""], photo: i === 0 ? photoOfFirst : null, links: [] }));
+  const cards = (page: Page) => page.locator('[data-section-id="pe"] [data-lp-item^="items."]:not([data-lp-item*=".facts"])');
+  /** カードの文字(肩書・名前・紹介…を続けたもの。名前の入った欄の文字で見分ける) */
+  const cardNames = (page: Page) => cards(page).evaluateAll((els) => els.map((e) => e.textContent ?? ""));
+  const savedCards = async () => (await savedProps("direct2", "pe")).items as { name: string; photo: string | null }[];
+  async function startReplacingCard(page: Page, index: number) {
+    const photo = page.locator(`[data-section-id="pe"] [data-lp-photo="items.${index}.photo"]`);
+    await photo.scrollIntoViewIfNeeded();
+    await photo.hover();
+    const chooser = page.waitForEvent("filechooser");
+    await page.locator(`[data-lp-photo-tool="items.${index}.photo"] button[data-lp-tools]`).first().click();
+    await (await chooser).setFiles(png(250, 20, 20));
+    await expect(page.locator(`[data-lp-photo-tool="items.${index}.photo"] .lp-progress`)).toBeVisible();
+  }
+  const notice = (page: Page) => expect(page.locator("[data-lp-notice]")).toContainText("入れる場所が変わったため、入れていません", { timeout: 15_000 });
+
+  test("レビューの再現: 1 枚目を保存待ち → 1 枚目を消す → 同じ位置に新しい空のカードを足す: 足したカードには入らない", async ({ page }) => {
+    await setSavedProp("direct2", "pe", "items", people(["A さん"], A));
+    await page.reload();
+    await selectSection(page, "pe");
+    const gate = await holdUploads(page);
+    await startReplacingCard(page, 0);
+    await cards(page).first().focus();
+    await page.keyboard.press("Delete");
+    await expect(cards(page)).toHaveCount(0);
+    await page.locator('[data-lp-add="items"]').click(); // 空になった一覧の同じ位置(0 番)へ、空のカード
+    await expect(cards(page)).toHaveCount(1);
+    expect(await cardNames(page)).not.toEqual(["A さん"]);
+    gate.release();
+    await notice(page);
+    await expect.poll(async () => (await savedCards()).map((c) => c.photo), { timeout: 15_000 }).toEqual([null]);
+  });
+
+  test("その「元に戻す」: 足したことを戻し、消したことを戻しても(1 枚目に写真が戻っても)、入れずに案内する", async ({ page }) => {
+    await setSavedProp("direct2", "pe", "items", people(["A さん"], A));
+    await page.reload();
+    await selectSection(page, "pe");
+    const gate = await holdUploads(page);
+    await startReplacingCard(page, 0);
+    await cards(page).first().focus();
+    await page.keyboard.press("Delete");
+    await expect(cards(page)).toHaveCount(0);
+    await page.locator('[data-lp-add="items"]').click();
+    await expect(cards(page)).toHaveCount(1);
+    await undoButton(page).click(); // 足したことを戻す
+    await expect(cards(page)).toHaveCount(0);
+    await page.getByRole("button", { name: "元に戻す", exact: true }).first().click(); // 消したことを戻す
+    await expect(cards(page)).toHaveCount(1);
+    gate.release();
+    await notice(page);
+    await expect.poll(async () => (await savedCards()).map((c) => [c.name, c.photo]), { timeout: 15_000 }).toEqual([["A さん", A]]);
+  });
+
+  test("QA の再現: 1 枚目を保存待ち → 消す → 下に足す → Esc → 足したカードを上へ(Alt + ↑): 足したカードにも、元のカードにも入らない", async ({ page }) => {
+    await setSavedProp("direct2", "pe", "items", people(["A さん", "B さん"], A));
+    await page.reload();
+    await selectSection(page, "pe");
+    const gate = await holdUploads(page);
+    await startReplacingCard(page, 0);
+    await cards(page).first().focus();
+    await page.keyboard.press("Delete"); // [B さん]
+    await expect(cards(page)).toHaveCount(1);
+    await page.locator('[data-lp-add="items"]').click(); // [B さん, 新しいカード]
+    await expect(cards(page)).toHaveCount(2);
+    await page.keyboard.press("Escape");
+    await cards(page).nth(1).focus();
+    await page.keyboard.press("Alt+ArrowUp"); // [新しいカード, B さん]
+    await expect.poll(async () => (await cardNames(page))[1]).toContain("B さん");
+    gate.release();
+    await notice(page);
+    await expect.poll(async () => (await savedCards()).map((c) => c.photo), { timeout: 15_000 }).toEqual([null, null]);
+  });
+
+  test("文字を打ちながら並べ替えても、動かしたカードに入る", async ({ page }) => {
+    await setSavedProp("direct2", "pe", "items", people(["A さん", "B さん"], A));
+    await page.reload();
+    await selectSection(page, "pe");
+    const gate = await holdUploads(page);
+    await startReplacingCard(page, 0);
+    await cards(page).first().focus();
+    await page.keyboard.press("Alt+ArrowDown"); // [B さん, A さん]
+    await expect.poll(async () => (await cardNames(page))[1]).toContain("A さん");
+    const name = cards(page).nth(1).locator("[contenteditable]", { hasText: "A さん" });
+    await name.click();
+    await page.keyboard.type("改");
+    await expect(name).toContainText("改");
+    gate.release();
+    await expect.poll(async () => (await savedCards()).map((c) => [c.name, c.photo]), { timeout: 15_000 }).toEqual([["B さん", null], ["A さん改", NEW]]);
+  });
+
+  test("ギャラリーの複数ドロップの途中で並びが変わっても、動いた先の 1 枚目に入る(差し替え 1 枚 + 追加 1 枚)", async ({ page }) => {
+    const gate = await holdUploads(page);
+    await selectSection(page, "g");
+    await page.locator('[data-section-id="g"] [data-lp-photo="images.0.src"]').hover();
+    // 1 枚目の写真の上に 2 枚を落とす(1 枚目は差し替え、1 枚は後ろへ足す)
+    const target = page.locator('[data-section-id="g"] [data-lp-photo="images.0.src"]');
+    const box = (await target.boundingBox())!;
+    const dt = await page.evaluateHandle((list) => {
+      const d = new DataTransfer();
+      list.forEach((b64, i) => d.items.add(new File([Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))], `d${i}.png`, { type: "image/png" })));
+      return d;
+    }, [colorPng(250, 20, 20), colorPng(20, 250, 20)].map((b) => b.toString("base64")));
+    const init = { dataTransfer: dt, clientX: box.x + box.width / 2, clientY: box.y + box.height / 2, bubbles: true, cancelable: true };
+    await target.dispatchEvent("dragover", init);
+    await target.dispatchEvent("drop", init);
+    await expect(page.locator('[data-lp-photo-tool="images.0.src"] .lp-progress')).toBeVisible();
+    await itemFrame(page, 0).focus();
+    await page.keyboard.press("Alt+ArrowDown"); // [B, A, C]
+    await expect.poll(() => canvasImages(page)).toEqual([B, A, C]);
+    gate.release();
+    await expect.poll(images, { timeout: 15_000 }).toEqual([B, NEW, NEW, C]);
+  });
+});
+
+/** 項目の道具の全ボタンが、前面にあって押せる(中心に、そのボタン自身がある。押せない = 別のもの(「＋ 追加」など)が上にある・画面の外)。使えない(無効の)ボタンは数えない。道具が出そろうまで少し待つ */
+async function toolsReachable(page: Page, itemSelector: string): Promise<string[]> {
+  const item = page.locator(itemSelector).first();
+  await item.evaluate((el) => el.scrollIntoView({ block: "center" }));
+  await item.focus();
+  const bar = page.locator(`[role="toolbar"][data-lp-item-tools="${itemSelector.match(/data-lp-item="([^"]+)"/)![1]}"]`); // この項目の道具(前の項目の道具ではない)
+  await expect(bar).toBeVisible();
+  const probe = () =>
+    bar.evaluate((el) => {
+      const out: string[] = [];
+      for (const b of el.querySelectorAll<HTMLElement>("button:not(:disabled), [role=presentation]")) {
+        const r = b.getBoundingClientRect();
+        const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+        if (!hit || !(b === hit || b.contains(hit))) out.push(`${b.getAttribute("aria-label") ?? b.getAttribute("title")}: ${hit?.getAttribute("data-lp-add") ? `「＋ 追加」(${hit.getAttribute("data-lp-add")})` : (hit?.tagName ?? "画面の外")}`);
+      }
+      return out;
+    });
+  let last: string[] = [];
+  await expect.poll(async () => (last = await probe()), { timeout: 3000 }).toEqual([]).catch(() => {});
+  return last;
+}
+
+test.describe("17. 必須 2: 料金表の 2 番目以降のカテゴリの道具が、前のカテゴリの「＋ 追加」に隠れない", () => {
+  for (const variant of ["list", "columns", "photo"] as const) {
+    for (const width of [320, 390, 1100, 1920]) {
+      test(`${variant} 幅 ${width}: 道具の全ボタンが押せ、押した結果が合う`, async ({ page }) => {
+        await setSavedVariant("pr", variant);
+        await setSavedProp("direct2", "pr", "categories", ["A", "B", "C"].map((n) => priceCat(n, [priceRow(`${n}0`, variant === "photo" ? A : null), priceRow(`${n}1`, variant === "photo" ? B : null)])));
+        await page.setViewportSize({ width, height: 900 });
+        await page.reload();
+        await selectSection(page, "pr");
+        // カテゴリ 2・3 と、その行(前の「＋ 追加」のすぐ下)の道具
+        for (const sel of ['[data-lp-item="categories.1"]', '[data-lp-item="categories.2"]', '[data-lp-item="categories.1.rows.0"]', '[data-lp-item="categories.2.rows.0"]']) {
+          expect(await toolsReachable(page, `[data-section-id="pr"] ${sel}`), sel).toEqual([]);
+        }
+        // 押した結果: カテゴリ 2 の「上へ」→ 順番が B, A, C
+        await page.locator('[data-section-id="pr"] [data-lp-item="categories.1"]').focus();
+        await page.getByRole("button", { name: "カテゴリ 2 を上へ" }).click();
+        await expect.poll(async () => (await priceCats()).map((c) => c.name)).toEqual(["B", "A", "C"]);
+        // 「下へ」(カテゴリ 2 = A を下へ → B, C, A)
+        await page.locator('[data-section-id="pr"] [data-lp-item="categories.1"]').focus();
+        await page.getByRole("button", { name: "カテゴリ 2 を下へ" }).click();
+        await expect.poll(async () => (await priceCats()).map((c) => c.name)).toEqual(["B", "C", "A"]);
+        // 「下に追加」(カテゴリ 2 の下に新しいカテゴリ。行は増えない)
+        await page.locator('[data-section-id="pr"] [data-lp-item="categories.1"]').focus();
+        await page.getByRole("button", { name: "カテゴリ 2 の下に追加" }).click();
+        await expect.poll(async () => (await priceCats()).map((c) => c.name)).toHaveLength(4);
+        expect((await priceCats()).map((c) => c.rows.length)).toEqual([2, 2, expect.any(Number), 2]);
+        expect((await priceCats()).map((c) => c.name)[1]).toBe("C");
+      });
+    }
+  }
+});
+
+test.describe("17b. 全部の種類のセクション: 一覧の項目の道具が、全部押せる(幅 320・390・1100・1920)", () => {
+  for (const width of [320, 390, 1100, 1920]) {
+    test(`幅 ${width}`, async ({ page }) => {
+      test.setTimeout(240_000);
+      const types = LP_SECTION_TYPES.filter((t) => t !== "hero");
+      const doc = pageDoc("direct2");
+      const all = types.map((t, i) => newSection(t, `a${i}`));
+      const c = await openDb();
+      await c.execute({ sql: "update lp_pages set draft = ? where id = ?", args: [JSON.stringify({ ...doc, sections: all }), PAGE_ID.direct2] });
+      c.close();
+      await page.setViewportSize({ width, height: 900 });
+      await page.reload();
+      const bad: string[] = [];
+      let checked = 0;
+      for (const [i, s] of all.entries()) {
+        const el = page.locator(`[data-section-id="a${i}"]`);
+        await el.scrollIntoViewIfNeeded();
+        await el.locator("[contenteditable]").first().click({ force: true, timeout: 5000 }).catch(() => {});
+        const paths = await el.locator("[data-lp-item]").evaluateAll((els) => els.map((e) => e.getAttribute("data-lp-item") ?? ""));
+        // 一覧ごとに、先頭・2 番目・最後の項目
+        const byList = new Map<string, string[]>();
+        for (const p of paths) byList.set(p.replace(/\.\d+$/, ""), [...(byList.get(p.replace(/\.\d+$/, "")) ?? []), p]);
+        for (const items of byList.values()) {
+          for (const p of [...new Set([items[0], items[1], items.at(-1)])].filter(Boolean)) {
+            checked++;
+            const r = await toolsReachable(page, `[data-section-id="a${i}"] [data-lp-item="${p}"]`).catch((e) => [`道具が出ない: ${String(e).slice(0, 60)}`]);
+            if (r.length) bad.push(`${s.type} ${p}: ${r.join(" / ")}`);
+          }
+        }
+      }
+      expect(bad).toEqual([]);
+      expect(checked).toBeGreaterThanOrEqual(20); // 項目を見つけられずに素通りしていない
+    });
+  }
 });

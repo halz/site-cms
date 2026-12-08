@@ -112,10 +112,16 @@ export function chipRect(cx: number, y: number, chars: number, h: number): Rect 
   return { left: cx - w / 2, right: cx + w / 2, top: y, bottom: y + h };
 }
 
-/** 道具(ボタンの帯)の置き場: 対象の四角の上の外側(4px 上)・右端に揃える。上にスペースが無い(frame の上端から 8px 未満)なら下の外側。幅が frame を超えるなら右端に合わせる */
+/** 道具(ボタンの帯)の置き場: 対象の四角の上の外側(4px 上)・右端に揃える。上にスペースが無い(frame の上端から 8px 未満)なら下の外側。下にも収まらなければ、項目の内側の、frame の上端のすぐ下。幅が frame を超えるなら右端に合わせる */
 export function toolbarPlace(target: Rect, tool: { w: number; h: number }, frame: Rect, gap = 4): { left: number; top: number; flipped: boolean } {
-  const flipped = target.top - gap - tool.h < frame.top + 8;
-  const top = flipped ? target.bottom + gap : target.top - gap - tool.h;
+  const above = target.top - gap - tool.h;
+  const flipped = above < frame.top + 8;
+  let top = above;
+  if (flipped) {
+    top = target.bottom + gap;
+    // 下にも収まらない(背の高い項目で、上端は見える範囲の上・下端は下に出ている)なら、項目の内側の、見える範囲の上端のすぐ下
+    if (top + tool.h > frame.bottom - 4) top = Math.min(Math.max(target.top + gap, frame.top + 4), Math.max(frame.top + 4, frame.bottom - tool.h - 4));
+  }
   const left = Math.max(frame.left + 4, Math.min(target.right - tool.w, frame.right - tool.w - 4));
   return { left, top, flipped };
 }
