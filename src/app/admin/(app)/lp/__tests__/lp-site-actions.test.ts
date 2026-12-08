@@ -1,13 +1,14 @@
 // サイト共通の設定(lp-site)の保存と、初めて公開したページのナビへの自動追加を、本物の Server Action・保存(一時ファイルの SQLite)で固定する。
 // 差し替えるのは、ログイン(cookie)・Next.js の再読み込み・redirect・アクセス元の URL だけ
 import { rmSync } from "node:fs";
+import { eq } from "drizzle-orm";
 import path from "node:path";
 import { migrate } from "drizzle-orm/libsql/migrator";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { lpFeatures } from "@/lp/host/features";
 import type { LpAccess } from "@/lp/core/ports";
 import { DEFAULT_LP_HEADER, siteHeaderOf, starterDoc } from "@/lp/core/doc";
-import { DEFAULT_LP_SITE, LP_NAV_MAX, type LpSite, normalizeLpSite, pageRef } from "@/lp/core/site";
+import { DEFAULT_LP_SITE, LP_NAV_MAX, type LpSite, normalizeLpSite, pageRef, resolveNav } from "@/lp/core/site";
 
 const access: { value: LpAccess } = vi.hoisted(() => ({ value: { enabled: true, edit: true, publish: true, view: true } }));
 const audit = vi.hoisted(() => vi.fn(async () => {}));
@@ -29,6 +30,7 @@ vi.mock("@/lp/host/server", () => ({
 
 let siteActions: typeof import("../site/actions");
 let lpActions: typeof import("../actions");
+let editorActions: typeof import("@/lp/editor/actions");
 let db: typeof import("@/db/client").db;
 let schema: typeof import("@/db/schema");
 let store: typeof import("@/lp/server/store");
@@ -42,6 +44,7 @@ beforeAll(async () => {
   await migrate(db, { migrationsFolder: path.resolve(__dirname, "../../../../../../drizzle") });
   siteActions = await import("../site/actions");
   lpActions = await import("../actions");
+  editorActions = await import("@/lp/editor/actions");
 });
 afterAll(() => {
   const file = process.env.TURSO_DATABASE_URL?.replace(/^file:/, "");
@@ -218,7 +221,8 @@ describe("共通のヘッダーが無いまま複数ページになるとき、�
     await publishPage(b);
     // 共通ヘッダーが保存されていない状態(P3 より前から 2 ページ公開しているサイト)にする
     await db.delete(schema.settings);
-    await lpActions.setLpHomePage(b, true);
+    // lp-site が無いので、新しく作って共通設定に切り替わる(知らせへ移る)
+    await expect(lpActions.setLpHomePage(b, true)).rejects.toMatchObject({ digest: expect.stringContaining("navShared=2") });
     const saved = await siteStore.getLpSite();
     expect(saved.header?.enabled).toBe(true);
     expect(saved.header?.style).toBe("float");
@@ -256,5 +260,140 @@ describe("ナビがいっぱいで足せなかったときの知らせ", () => {
     await siteStore.updateLpSite((s) => ({ ...s, nav: { ...s.nav, autoAdd: false, items: Array.from({ length: LP_NAV_MAX }, (_, i) => ({ to: pageRef(1000 + i), label: "" })) } }));
     const id = await pageWithHeader("menu", { enabled: true });
     expect(await publishPage(id)).toBeNull();
+  });
+});
+
+// ---- lp-site が無い既存のサイト(main で作った)で、初めての公開・ホームの付け替えが lp-site を作るとき ----
+// 公開ページが 2 つ以上あるのに lp-site が無いサイトで、自動の書き込みが「ホーム + 1 ページ」だけのナビを作ると、ほかの公開ページへ行けなくなる(QA の不合格)。
+// 作るときは、公開中のページをすべてナビに入れる(ホームが先頭、あとはページ一覧の順、上限まで)
+describe("lp-site を自動の書き込みで初めて作るとき、公開中のページをすべてナビに入れる", () => {
+  const publishTo = async (id: number): Promise<string | null> => {
+    try {
+      await lpActions.publishLp(id);
+      return null;
+    } catch (e) {
+      const digest = (e as { digest?: string }).digest;
+      if (digest?.startsWith("NEXT_REDIRECT")) return digest.split(";")[2];
+      throw e;
+    }
+  };
+  /** main で作ったサイト: ホーム(公開中・ヘッダーを出す)と、公開中のページ n 個。lp-site は無い。ページ一覧の並びは、あとに作ったものほど上(新しい) */
+  async function mainSite(others: number) {
+    const ids: number[] = [];
+    for (let i = 0; i <= others; i++) {
+      const doc = { ...starterDoc(), header: { ...starterDoc().header, enabled: i === 0 ? true : false, style: i === 0 ? ("float" as const) : ("bar" as const) } };
+      const id = await store.createLpPage({ title: `ページ ${i}`, slug: `p${i}`, draft: doc });
+      if (i === 0) await store.setLpHome(id, true);
+      await store.publishLpPage(id, doc, "test");
+      await db.update(schema.lpPages).set({ updatedAt: `2026-01-01T00:00:${String(10 + i).padStart(2, "0")}.000Z` }).where(eq(schema.lpPages.id, id));
+      ids.push(id);
+    }
+    await db.delete(schema.settings); // main には lp-site が無い
+    return ids;
+  }
+  const navIds = async () => resolveNav(await siteStore.getLpSite(), await store.listLpNavPages(), null).items.map((i) => i.id);
+
+  it("(a) 公開 4 ページ + 下書き 1 + lp-site なし → 下書きを公開: ナビに 5 ページ、ホームが先頭。ヘッダーは写す。知らせへ移る", async () => {
+    const [home, ...rest] = await mainSite(3);
+    const draft = await store.createLpPage({ title: "新しいページ", slug: "new", draft: starterDoc() });
+    expect(await publishTo(draft)).toBe(`/admin/lp/${draft}?navShared=5&navLeft=0`);
+    const ids = await navIds();
+    expect(ids).toHaveLength(5);
+    expect(ids[0]).toBe(home);
+    expect(new Set(ids)).toEqual(new Set([home, ...rest, draft]));
+    const saved = await siteStore.getLpSite();
+    expect(saved.header?.style).toBe("float"); // ホームの公開中のヘッダー
+    expect(saved.header?.enabled).toBe(true);
+  });
+
+  it("(b) 公開 4 ページ + lp-site なし → ホームを付け替え: ナビに 4 ページ、新しいホームが先頭。前のホームも残る", async () => {
+    const [home, a, b, c] = await mainSite(3);
+    await expect(lpActions.setLpHomePage(b, true)).rejects.toMatchObject({ digest: expect.stringContaining(`/admin/lp/${b}?navShared=4&navLeft=0&navBy=home`) });
+    const ids = await navIds();
+    expect(ids).toHaveLength(4);
+    expect(ids[0]).toBe(b);
+    expect(new Set(ids)).toEqual(new Set([home, a, b, c]));
+    // 付け替え前のホームのヘッダーが共通設定として残る(ヘッダーを出さないページがホームになっても、全ページのヘッダーが消えない)
+    expect((await siteStore.getLpSite()).header?.enabled).toBe(true);
+    expect((await store.getLpPage(b))?.isHome).toBe(true);
+  });
+
+  it(`(c) 公開ページが上限より多い → ナビに上限(${LP_NAV_MAX} ページ + ホーム)まで入り、入りきらない数を知らせる`, async () => {
+    const [home, ...rest] = await mainSite(LP_NAV_MAX + 1); // 公開 9 ページ(ホーム + 8)
+    const draft = await store.createLpPage({ title: "新しいページ", slug: "new", draft: starterDoc() });
+    expect(await publishTo(draft)).toBe(`/admin/lp/${draft}?navShared=${LP_NAV_MAX + 1}&navLeft=2`); // 公開 10 ページ: ホーム + 9 のうち 7 + 入りきらない 2
+    const ids = await navIds();
+    expect(ids).toHaveLength(LP_NAV_MAX + 1);
+    expect(ids[0]).toBe(home);
+    // 並びはページ一覧の順(新しいものが上)。いちばん古い 2 ページが入っていない
+    expect(ids[1]).toBe(draft);
+    expect(ids).not.toContain(rest[0]);
+    expect(ids).not.toContain(rest[1]);
+  });
+
+  it("(c') ホームの付け替えでも、上限を超えるぶんは入れず、知らせる", async () => {
+    const [, ...rest] = await mainSite(LP_NAV_MAX + 1);
+    await expect(lpActions.setLpHomePage(rest[3], true)).rejects.toMatchObject({ digest: expect.stringContaining(`navShared=${LP_NAV_MAX + 1}&navLeft=1&navBy=home`) });
+    expect(await navIds()).toHaveLength(LP_NAV_MAX + 1);
+  });
+
+  it("(d) lp-site がすでにあるときは、上書きしない(初めての公開のページを最後に足すだけ。持ち主が保存した設定も残る)", async () => {
+    await mainSite(3);
+    await siteStore.updateLpSite((s) => normalizeLpSite({ ...s, footer: { ...s.footer, note: "持ち主が保存した" }, nav: { ...s.nav, items: [] } }));
+    const draft = await store.createLpPage({ title: "新しいページ", slug: "new", draft: starterDoc() });
+    expect(await publishTo(draft)).toBe(`/admin/lp/${draft}?navAdded=1`);
+    const saved = await siteStore.getLpSite();
+    expect(saved.nav.items.map((i) => i.to)).toEqual([pageRef(draft)]);
+    expect(saved.footer.note).toBe("持ち主が保存した");
+    expect(await navIds()).toHaveLength(2); // ホーム + 足したページだけ(持ち主の設定のまま)
+  });
+
+  it("(d') lp-site があるときのホームの付け替えも、これまでどおり(前のホームを新しいホームの位置へ)", async () => {
+    const [home, a, b] = await mainSite(2);
+    await siteStore.updateLpSite((s) => ({ ...s, nav: { ...s.nav, items: [a, b].map((id) => ({ to: pageRef(id), label: "" })) } }));
+    await lpActions.setLpHomePage(a, true);
+    expect((await siteStore.getLpSite()).nav.items.map((i) => i.to)).toEqual([pageRef(home), pageRef(b)]);
+  });
+
+  it("(e) 公開 1 → 2 ページ目の初めての公開(新しいサイト): ナビはホーム + 2 ページ目。lp-site が先に作られていても、無くても同じ形", async () => {
+    // lp-site が先にある: 1 ページ目をこの画面から公開(ホームは足さない)→ 2 ページ目を足す
+    const top = await store.createLpPage({ title: "トップ", slug: "top", draft: starterDoc() });
+    await store.setLpHome(top, true);
+    expect(await publishTo(top)).toBeNull();
+    const menu = await store.createLpPage({ title: "メニュー", slug: "menu", draft: starterDoc() });
+    expect(await publishTo(menu)).toBe(`/admin/lp/${menu}?navAdded=1`);
+    expect(await navIds()).toEqual([top, menu]);
+    // lp-site が無い(1 ページ目を main で公開した)サイト: 2 ページ目の初公開で、同じ形(ホーム + 2 ページ目)になり、切り替わりを知らせる
+    await db.delete(schema.settings);
+    const gallery = await store.createLpPage({ title: "ギャラリー", slug: "gallery", draft: starterDoc() });
+    await db.delete(schema.lpPages).where(eq(schema.lpPages.id, menu));
+    await db.delete(schema.settings);
+    expect(await publishTo(gallery)).toBe(`/admin/lp/${gallery}?navShared=2&navLeft=0`);
+    expect(await navIds()).toEqual([top, gallery]);
+  });
+
+  it("公開 1 ページのサイト(最初の公開)では、共通設定に切り替わらない(知らせも出ない)", async () => {
+    const top = await store.createLpPage({ title: "トップ", slug: "top", draft: starterDoc() });
+    await store.setLpHome(top, true);
+    expect(await publishTo(top)).toBeNull();
+    expect((await siteStore.getLpSite()).header).toBeNull();
+  });
+
+  it("編集画面からの公開(publishDraft)でも、navShared を返す", async () => {
+    const [home, ...rest] = await mainSite(3);
+    const draft = await store.createLpPage({ title: "新しいページ", slug: "new", draft: starterDoc() });
+    const page = (await store.getLpPage(draft))!;
+    const r = await editorActions.publishDraft(draft, page.draft, page.updatedAt);
+    expect(r).toMatchObject({ ok: true, navShared: { pages: 5, left: 0 } });
+    expect(r).not.toHaveProperty("navAdded");
+    expect(await navIds()).toHaveLength(5);
+    void home;
+    void rest;
+  });
+
+  it("すでに公開したことのあるページを公開し直しても、lp-site を作らない(公開 HTML を変えない)", async () => {
+    const [, a] = await mainSite(3);
+    expect(await publishTo(a)).toBeNull();
+    expect(await db.query.settings.findFirst()).toBeUndefined();
   });
 });

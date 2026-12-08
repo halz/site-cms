@@ -280,6 +280,11 @@ export function HeaderPanel({ doc, data, ops, pageId, site }: { doc: LpDoc; data
 
   return (
     <div className="space-y-6 p-4" data-header-panel>
+      {pagesMode && (
+        <p className="rounded-lg border border-border px-3 py-2 text-[12px] leading-relaxed text-soft" data-header-pages-note>
+          いま公開しているページは 1 つです。ナビに未公開のページが入っているので、編集画面とプレビューのヘッダーには、ページどうしのリンクも出ています。お客様のページは、公開しているページが 2 つになるまで、ここで設定する「ページ内のリンク」のままです。2 つになると、ヘッダーの見た目は全ページ共通の設定に切り替わります。
+        </p>
+      )}
       <HeaderControls h={h} set={set} palette={LP_PALETTES[doc.theme.palette]} motion={doc.theme.motion} pagesMode={false} data={data} pageId={pageId} linksSlot={<HeaderLinks doc={doc} ops={ops} />} />
     </div>
   );

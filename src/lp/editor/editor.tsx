@@ -12,7 +12,7 @@ import { Canvas, sampleClass } from "./canvas";
 import { SampleBanner, SamplePublishDialog, useGoToNextSample } from "./sample-ui";
 import { type EditorOps, FIXED_CTA_ID, HEADER_ID, type NotifyOptions, Sidebar, type Tab } from "./sidebar";
 import type { Device } from "./thumb";
-import type { LpSiteView } from "@/lp/core/site";
+import { type LpSiteView, sharedNoticeText } from "@/lp/core/site";
 
 export type EditorPage = { id: number; title: string; updatedAt: string; draft: LpDoc; published: LpDoc | null };
 
@@ -276,13 +276,18 @@ export function LpEditor({
         setSavedDoc(target);
         setPublished(target);
         setPhase("idle");
-        notify(
-          r.navAdded
-            ? `公開しました。ナビに「${r.navAdded}」を追加しました（変更は「ナビ・フッター」で）`
-            : r.navFull
-              ? "公開しました。ナビがいっぱいのため、ナビには追加していません。「ナビ・フッター」で入れ替えられます"
-              : "公開しました。お客様のページに反映されています",
-        );
+        if (r.navShared) {
+          // 共通のヘッダー・ナビ・フッターに切り替わったお知らせ。長めに出し、「ナビ・フッター」へ行けるボタンを付ける
+          notify(`${sharedNoticeText("publish", r.navShared)}変更は「ナビ・フッター」で。`, { action: { label: "ナビ・フッターを開く", run: () => ops.openSite("nav") }, ms: 15000 });
+        } else {
+          notify(
+            r.navAdded
+              ? `公開しました。ナビに「${r.navAdded}」を追加しました（変更は「ナビ・フッター」で）`
+              : r.navFull
+                ? "公開しました。ナビがいっぱいのため、ナビには追加していません。「ナビ・フッター」で入れ替えられます"
+                : "公開しました。お客様のページに反映されています",
+          );
+        }
       } else if ("conflict" in r) {
         setPhase("conflict");
       } else {
