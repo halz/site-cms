@@ -155,7 +155,16 @@ export function ReorderMode({ doc, ops, grab, onDone }: { doc: LpDoc; ops: Edito
       <div className="sticky top-0 z-20 flex h-12 items-center gap-3 rounded-t-xl border-b border-border bg-card px-4">
         <p className="flex-1 text-[14px] font-medium">並べ替え中</p>
         <p className="hidden text-[12px] text-soft sm:block">持ち手をドラッグ、または行で Space を押して上下の矢印</p>
-        <button type="button" className="btn-primary min-h-9" onClick={() => onDone(last.current)} data-reorder-done autoFocus>
+        <button
+          type="button"
+          className="btn-primary min-h-9"
+          onClick={(e) => {
+            e.stopPropagation(); // キャンバスの「選択を外す」へ伝えない(出たあとに、選んでいたセクションを選んだ状態にするため)
+            onDone(last.current);
+          }}
+          data-reorder-done
+          autoFocus
+        >
           完了
         </button>
       </div>
