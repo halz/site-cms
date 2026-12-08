@@ -19,8 +19,10 @@
   line-height: var(--lp-lh-body);
   letter-spacing: var(--lp-ls-body);
 }
-/* Web フォントを読み込むページ(P5b。core/fonts.ts): 見出しの太字(ボタンなどの --lp-fw-strong)は、読み込んだ 1 本の太さで出す。足りない太さをブラウザーが太らせて作らない */
-:where([data-lp-webfont]) {
+/* Web フォントを読み込むページ(P5b。core/fonts.ts): Web フォントで描く役割(見出し・項目の見出し・ボタン・ヘッダーと固定ボタン・英字ラベル・番号・価格)の太字は、
+   読み込んだ 1 本の太さで出す(足りない太さをブラウザーが太らせて作らない)。端末の書体で描く本文(strong・lp-strong・行の名前)には付けない:
+   端末の書体に太字が無いとき(Mac・iPhone の丸ゴシックなど)は、ブラウザーが太字を作って、本文中の太字が太字に見えるようにする(P5b の差し戻し) */
+:where([data-lp-webfont] :is(h1, h2, .lp-h3, .lp-num, .lp-latin, .lp-eyebrow, [data-lp-k~="btn"], .lp-header-brand, .lp-header-cta, .lp-fixed-btn, .lp-fixed-side, [data-lp-footer] :is(p, a):first-child)) {
   font-synthesis-weight: none;
 }
 /* 根元の直下(ヘッダー・セクション・フッター)の文字の大きさは、PC では PC 用。根元そのものはコンテナなので、自分の幅では切り替えられない */
@@ -69,6 +71,14 @@
 :where([data-lp-style] :is(.lp-num, .lp-latin)) {
   font-family: var(--lp-font-latin);
   font-weight: var(--lp-fw-latin);
+  font-variant-numeric: tabular-nums;
+}
+
+/* 時刻・電話・日付・営業時間の数字(lp-time): 英字の書体ではなく本文の書体 + 桁をそろえる数字。英字の書体(特に Cormorant Garamond)は数字が小さく、1 が I に見える。
+   価格(lp-latin)と「数字で見る」の大きな数字は、英字の書体のまま */
+:where([data-lp-style] .lp-time) {
+  font-family: var(--lp-font-body);
+  font-weight: var(--lp-fw-body);
   font-variant-numeric: tabular-nums;
 }
 
@@ -346,6 +356,40 @@
   letter-spacing: 0;
 }
 
+/* ---- ナチュラル・和(英字の書体が Cormorant Garamond)で、その Web フォントを読んでいるとき ----
+   Cormorant は x 高さが小さく(Jost の約 0.8 倍)、同じ大きさで指定しても小さく読みにくい(1 が I に見える)。英字ラベル・番号を大きくする(design/style-review-p5.md 5.3)。
+   端末の書体のページ(書体がゴシック体・明朝体)は、Web フォントを読まない(data-lp-webfont が無い)ので、変わらない。
+   並び数字(lining-nums): Cormorant の数字は、そのままだと古い形(old-style。1 が小さな I に見え、0 が小さな o に見える)。
+   配られているファイルにも lnum があり、効く(tests/browser/style-fonts.spec.ts が幅を比べる)ので、価格・番号・大きな数字・英字ラベルに使う */
+:where([data-lp-webfont]:is([data-lp-style="natural"], [data-lp-style="classic"]) :is(.lp-num, .lp-latin, .lp-eyebrow, .lp-step)) {
+  font-variant-numeric: lining-nums tabular-nums;
+}
+:where([data-lp-webfont]:is([data-lp-style="natural"], [data-lp-style="classic"]) .lp-eyebrow) {
+  font-size: 15px;
+}
+:where([data-lp-webfont]:is([data-lp-style="natural"], [data-lp-style="classic"]) .lp-step) {
+  font-size: 15px;
+}
+:where([data-lp-webfont][data-lp-style="natural"][data-lp-num="plain"] .lp-num) {
+  font-size: 17px;
+  font-weight: 500;
+  letter-spacing: 0.12em;
+}
+:where([data-lp-webfont][data-lp-style="classic"][data-lp-num="kanji"] .lp-num) {
+  font-size: 16px;
+}
+/* 流れの番号の丸(ナチュラル 32px)・四角(和 34px)の中の数字は 16px */
+:where([data-lp-webfont][data-lp-style="natural"] .size-10[data-lp-k~="chip"].lp-latin) {
+  width: 32px;
+  height: 32px;
+  font-size: 16px;
+}
+:where([data-lp-webfont][data-lp-style="classic"] .size-10[data-lp-k~="chip"].lp-latin) {
+  width: 34px;
+  height: 34px;
+  font-size: 16px;
+}
+
 /* ---- ヘッダー・フッター・固定ボタン(それぞれの CSS のクラスに、トークンを当てる) ---- */
 :where([data-lp-style] .lp-header) {
   font-family: var(--lp-font-body);
@@ -357,6 +401,12 @@
 :where([data-lp-style] .lp-header-tel-num) {
   font-family: var(--lp-font-latin);
   font-weight: var(--lp-fw-latin);
+}
+/* Web フォントを読むときは、ヘッダーの電話の数字も本文の書体(lp-time と同じ理由。端末の書体のページは変えない) */
+:where([data-lp-webfont] .lp-header-tel-num) {
+  font-family: var(--lp-font-body);
+  font-weight: var(--lp-fw-body);
+  font-variant-numeric: tabular-nums;
 }
 :where([data-lp-style] .lp-header-cta) {
   border-radius: var(--lp-r-btn);

@@ -18,7 +18,7 @@ import { plainText } from "../section-kit";
 
 const digest = (html: string) => `${html.length} ${createHash("sha256").update(html).digest("hex").slice(0, 16)}`;
 const render = (doc: LpDoc, data = FULL_DATA) => renderToStaticMarkup(createElement(LpView, { doc, data }));
-const view = (s: LpSection, styled: boolean, editing = false, data = FULL_DATA) => renderToStaticMarkup(createElement(LpSectionView, { section: s, data, text: plainText, editing, styled }));
+const view = (s: LpSection, styled: boolean, editing = false, data = FULL_DATA) => renderToStaticMarkup(createElement(LpSectionView, { section: s, data, text: plainText, editing, styled, webfont: styled }));
 
 /** 全部の種類の全部のデザイン案を 1 ページに並べた内容 */
 function everyCaseDoc(theme: Partial<LpDoc["theme"]>): LpDoc {

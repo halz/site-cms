@@ -6,13 +6,33 @@
 //      英字のフォントは、使わない言語(cyrillic・vietnamese など)の宣言を CSS から外す(ファイルも取り込まない)。日本語のフォントはすべて残す
 //   4. スタイルごとに 1 本の CSS(v1-<style>.css)にまとめる
 //   5. 各フォントの OFL.txt(著作権表示・ライセンス全文)を google/fonts リポジトリから取って、そのまま LICENSE.txt に並べる
+//   6. 取得元の URL・取得日・sha256 の一覧を scripts/fonts/manifest.json に書く(src/lp/core/__tests__/fonts-manifest.test.ts が、置いたファイルと照らし合わせる)
 // 訪問者のブラウザーは Google へは通信しない(このスクリプトを動かす手元だけが通信する)。
-import { mkdirSync, rmSync, writeFileSync } from "node:fs";
+//
+// 上書きの禁止: ファイル・CSS は 1 年の immutable キャッシュで配る(名前に版 LP_WEB_FONT_VERSION が入る)。同じ版のまま中身が変わると、
+// 訪問者のブラウザーに残った古いファイルと食い違う。そこで、いまの manifest.json と同じ版で、すでにあるファイル・CSS の中身が変わるときは、書かずに止める。
+//   ・main に入ったあとにフォントを足す・変える → src/lp/core/fonts.ts の LP_WEB_FONT_VERSION を上げてから動かす(新しい版のフォルダー・CSS ができる)
+//   ・まだ main に入っていない版を直すときだけ、--force で上書きする
+import { createHash } from "node:crypto";
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { faceId, LP_WEB_FONT_BASE, LP_WEB_FONT_VERSION, LP_WEB_JA_FAMILIES, LP_WEB_PLAN, lpWebFaceDir, lpWebFaces, type LpWebFace } from "../../src/lp/core/fonts";
 import { LP_STYLE_IDS } from "../../src/lp/core/style";
 
 const OUT = join(process.cwd(), "public", LP_WEB_FONT_BASE);
+const MANIFEST = join(process.cwd(), "scripts", "fonts", "manifest.json");
+const FORCE = process.argv.includes("--force");
+const sha256 = (b: Buffer | string) => createHash("sha256").update(b).digest("hex");
+
+export type ManifestFile = { url: string; sha256: string; bytes: number };
+export type ManifestFace = { cssUrl: string; retrieved: string; files: Record<string, ManifestFile> };
+export type Manifest = {
+  version: string;
+  faces: Record<string, ManifestFace>;
+  styles: Record<string, { sha256: string; bytes: number }>;
+  license: { sha256: string; bytes: number; sources: Record<string, string>; retrieved: string };
+};
+const TODAY = new Date().toISOString().slice(0, 10);
 // css2 API が woff2 を返す、新しめのブラウザーの User-Agent(これで woff2 + unicode-range の分割になる)
 const UA = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36";
 const LATIN_KEEP = new Set(["latin", "latin-ext"]);
@@ -69,11 +89,10 @@ async function pool<T>(items: T[], n: number, fn: (x: T) => Promise<void>) {
   );
 }
 
-async function buildFace(f: LpWebFace): Promise<string> {
+type Built = { css: string; face: ManifestFace; data: Map<string, Buffer> };
+
+async function buildFace(f: LpWebFace, before: ManifestFace | undefined): Promise<Built> {
   const id = faceId(f);
-  const dir = join(process.cwd(), "public", lpWebFaceDir(f));
-  rmSync(dir, { recursive: true, force: true });
-  mkdirSync(dir, { recursive: true });
   const ja = (LP_WEB_JA_FAMILIES as readonly string[]).includes(f.family);
   const css = await (await get(cssUrl(f), { headers: { "User-Agent": UA } })).text();
   const blocks = parseBlocks(css).filter((b) => ja || LATIN_KEEP.has(b.subset));
@@ -81,6 +100,8 @@ async function buildFace(f: LpWebFace): Promise<string> {
   const files = new Map<string, string>(); // 元の URL → 保存したファイル名
   const out: string[] = [];
   const todo: { url: string; name: string }[] = [];
+  const data = new Map<string, Buffer>(); // ファイル名 → 中身
+  const entries: Record<string, ManifestFile> = {};
   for (const b of blocks) {
     const m = /url\(([^)]+)\)/.exec(b.css);
     if (!m) throw new Error(`${f.family}: url() が見つかりません`);
@@ -97,29 +118,69 @@ async function buildFace(f: LpWebFace): Promise<string> {
   await pool(todo, 8, async ({ url, name }) => {
     const buf = Buffer.from(await (await get(url)).arrayBuffer());
     if (buf.subarray(0, 4).toString("latin1") !== "wOF2") throw new Error(`${f.family}: woff2 ではありません ${url}`);
-    writeFileSync(join(dir, name), buf);
+    data.set(name, buf);
+    entries[name] = { url, sha256: sha256(buf), bytes: buf.length };
   });
   console.log(`${id}: ${blocks.length} 宣言 / ${files.size} ファイル`);
-  return out.join("\n");
+  // 取得日: 中身(URL・ハッシュ)が前と同じなら、前の取得日のまま(動かすたびに manifest が変わらないように)
+  const same = before && Object.keys(entries).length === Object.keys(before.files).length && Object.entries(entries).every(([k, v]) => before.files[k]?.sha256 === v.sha256 && before.files[k]?.url === v.url);
+  const sorted = Object.fromEntries(Object.entries(entries).sort(([a], [b]) => parseInt(a) - parseInt(b)));
+  return { css: out.join("\n"), face: { cssUrl: cssUrl(f), retrieved: same ? before.retrieved : TODAY, files: sorted }, data };
 }
 
 async function main() {
-  mkdirSync(OUT, { recursive: true });
-  const cache = new Map<string, string>();
+  const old: Manifest | null = existsSync(MANIFEST) ? (JSON.parse(readFileSync(MANIFEST, "utf8")) as Manifest) : null;
+  const before = old && old.version === LP_WEB_FONT_VERSION ? old : null; // 版が上がっていれば、前の版とは別のフォルダー・CSS なので比べない
+  const built = new Map<string, Built>();
+  const styleCss: Record<string, string> = {};
   for (const style of LP_STYLE_IDS) {
     const parts = [`/* Web フォント(${style})。scripts/fonts/build.mts が作る。url() 以外は Google Fonts の配信のまま。ライセンス: ${LP_WEB_FONT_BASE}/LICENSE.txt */`];
     for (const f of lpWebFaces(LP_WEB_PLAN[style])) {
       const id = faceId(f);
-      if (!cache.has(id)) cache.set(id, await buildFace(f));
-      parts.push(cache.get(id)!);
+      if (!built.has(id)) built.set(id, await buildFace(f, before?.faces[id]));
+      parts.push(built.get(id)!.css);
     }
-    writeFileSync(join(OUT, `${LP_WEB_FONT_VERSION}-${style}.css`), parts.join("\n") + "\n");
+    styleCss[style] = parts.join("\n") + "\n";
+  }
+
+  // 上書きの禁止(上のコメント): 同じ版で、すでにあるファイル・CSS の中身が変わるなら止める
+  if (before && !FORCE) {
+    const changed: string[] = [];
+    for (const [id, b] of built) {
+      const was = before.faces[id];
+      if (!was) continue;
+      for (const [name, e] of Object.entries(b.face.files)) if (was.files[name] && was.files[name].sha256 !== e.sha256) changed.push(`${id}/${name}`);
+      for (const name of Object.keys(was.files)) if (!b.face.files[name]) changed.push(`${id}/${name}(無くなる)`);
+    }
+    for (const style of LP_STYLE_IDS) if (before.styles[style] && before.styles[style].sha256 !== sha256(styleCss[style])) changed.push(`${LP_WEB_FONT_VERSION}-${style}.css`);
+    if (changed.length) {
+      console.error(`版 ${LP_WEB_FONT_VERSION} のファイル・CSS が ${changed.length} 件、前と中身が変わります(1 年の immutable キャッシュと食い違うので、書きません):`);
+      for (const c of changed.slice(0, 20)) console.error(`  ${c}`);
+      console.error("src/lp/core/fonts.ts の LP_WEB_FONT_VERSION を上げてから、もう一度動かしてください(まだ main に入っていない版を直すときだけ --force)。");
+      process.exit(1);
+    }
+  }
+
+  // 書く: 版のフォルダーを作り直し(使わなくなったファイルを残さない)、CSS・ファイルを置く
+  rmSync(join(OUT, LP_WEB_FONT_VERSION), { recursive: true, force: true });
+  mkdirSync(OUT, { recursive: true });
+  for (const f of new Set(LP_STYLE_IDS.flatMap((s) => lpWebFaces(LP_WEB_PLAN[s])))) {
+    const dir = join(process.cwd(), "public", lpWebFaceDir(f));
+    mkdirSync(dir, { recursive: true });
+    for (const [name, buf] of built.get(faceId(f))!.data) writeFileSync(join(dir, name), buf);
+  }
+  const styles: Manifest["styles"] = {};
+  for (const style of LP_STYLE_IDS) {
+    writeFileSync(join(OUT, `${LP_WEB_FONT_VERSION}-${style}.css`), styleCss[style]);
+    styles[style] = { sha256: sha256(styleCss[style]), bytes: Buffer.byteLength(styleCss[style]) };
   }
 
   // ライセンス: 使うフォントの OFL.txt を、そのまま並べる
   const used = [...new Set(LP_STYLE_IDS.flatMap((s) => lpWebFaces(LP_WEB_PLAN[s]).map((f) => f.family)))].sort();
-  const date = new Date().toISOString().slice(0, 10);
-  const sections: string[] = [
+  const licensePath = join(OUT, "LICENSE.txt");
+  const existing = existsSync(licensePath) ? readFileSync(licensePath, "utf8") : "";
+  const oldDate = /retrieved (\d{4}-\d{2}-\d{2})/.exec(existing)?.[1];
+  const sectionsOf = (date: string): string[] => [
     "Fonts used by the web pages of this site / このサイトのページが使うフォント",
     "",
     "Each font below is distributed under the SIL Open Font License, Version 1.1 (OFL).",
@@ -129,15 +190,36 @@ async function main() {
     `Fonts: ${used.join(", ")}`,
     `Source of each licence text: https://github.com/google/fonts (ofl/<font>/OFL.txt), retrieved ${date}`,
   ];
+  const texts: [string, string, string][] = [];
   for (const fam of used) {
     const dir = OFL_DIR[fam];
     if (!dir) throw new Error(`${fam}: OFL.txt の場所が未登録です`);
     const url = `https://raw.githubusercontent.com/google/fonts/main/ofl/${dir}/OFL.txt`;
-    const text = (await (await get(url)).text()).replace(/\r\n/g, "\n").trimEnd();
-    sections.push("", "=".repeat(78), `${fam}`, `Source: https://github.com/google/fonts/blob/main/ofl/${dir}/OFL.txt`, "=".repeat(78), "", text);
+    texts.push([fam, dir, (await (await get(url)).text()).replace(/\r\n/g, "\n").trimEnd()]);
   }
-  writeFileSync(join(OUT, "LICENSE.txt"), sections.join("\n") + "\n");
+  const compose = (date: string) => {
+    const sections = sectionsOf(date);
+    for (const [fam, dir, text] of texts) sections.push("", "=".repeat(78), `${fam}`, `Source: https://github.com/google/fonts/blob/main/ofl/${dir}/OFL.txt`, "=".repeat(78), "", text);
+    return sections.join("\n") + "\n";
+  };
+  // ライセンスの中身が前と同じなら、取得日も前のまま(動かすたびにファイルが変わらないように)
+  const date = oldDate && compose(oldDate) === existing ? oldDate : TODAY;
+  const licenseText = compose(date);
+  writeFileSync(licensePath, licenseText);
   console.log(`LICENSE.txt: ${used.length} フォント`);
+
+  // 取得元・ハッシュの一覧
+  const faces: Manifest["faces"] = {};
+  for (const id of [...built.keys()].sort()) faces[id] = built.get(id)!.face;
+  const licenseSources = Object.fromEntries(used.map((fam) => [fam, `https://github.com/google/fonts/blob/main/ofl/${OFL_DIR[fam]}/OFL.txt`]));
+  const manifest: Manifest = {
+    version: LP_WEB_FONT_VERSION,
+    faces,
+    styles,
+    license: { sha256: sha256(licenseText), bytes: Buffer.byteLength(licenseText), sources: licenseSources, retrieved: date },
+  };
+  writeFileSync(MANIFEST, JSON.stringify(manifest, null, 1) + "\n");
+  console.log(`manifest.json: ${Object.keys(faces).length} フォント / ${Object.values(faces).reduce((n, f) => n + Object.keys(f.files).length, 0)} ファイル`);
 }
 
 main().catch((e) => {

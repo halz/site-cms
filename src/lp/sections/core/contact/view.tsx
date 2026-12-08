@@ -69,7 +69,7 @@ export function Contact({ section: s, data, text, editing = false, look: k = LEG
                       <ContactIcon kind={r.link.kind} className="size-5 shrink-0 text-(--lp-accent)" />
                       <span className="[overflow-wrap:anywhere]">{labelOf(r)}</span>
                     </p>
-                    {value(r, r.link.kind === "tel" ? `text-[clamp(22px,3.8cqw,28px)] leading-tight font-semibold tabular-nums${k.cls("lp-latin")}` : "text-[16px] leading-snug font-semibold")}
+                    {value(r, r.link.kind === "tel" ? `text-[clamp(22px,3.8cqw,28px)] leading-tight font-semibold tabular-nums${k.cls("lp-time")}` : "text-[16px] leading-snug font-semibold")}
                     {(r.item.note.trim() || editing) && note(r)}
                     <a
                       href={r.link.href}
@@ -124,7 +124,7 @@ export function Contact({ section: s, data, text, editing = false, look: k = LEG
                           </span>
                           <span className="flex min-w-0 flex-1 flex-col">
                             <span className={`text-[15px] leading-snug font-semibold [overflow-wrap:anywhere]${k.cls("lp-strong")}`}>{labelOf(r)}</span>
-                            {value(r, `text-[15px] leading-snug tabular-nums${k.cls("lp-latin")}`)}
+                            {value(r, `text-[15px] leading-snug tabular-nums${k.cls("lp-time")}`)}
                           </span>
                           <span className="shrink-0 text-[13px] font-semibold text-(--lp-accent)" aria-hidden>
                             <span className="hidden @md:inline">{CONTACT_ACTIONS[r.link.kind]} </span>→
@@ -163,7 +163,7 @@ export function Contact({ section: s, data, text, editing = false, look: k = LEG
               r.link ? (
                 <li key={r.i} className={`flex min-w-0 flex-col items-center gap-2 text-center ${grid}`} {...itemAttrs(editing, "methods", r.i, "連絡手段")}>
                   {btn(r)}
-                  {value(r, `text-[14px] leading-snug text-(--lp-fg) tabular-nums${k.cls("lp-latin")}`)}
+                  {value(r, `text-[14px] leading-snug text-(--lp-fg) tabular-nums${k.cls("lp-time")}`)}
                   {(r.item.note.trim() || editing) && note(r)}
                 </li>
               ) : (

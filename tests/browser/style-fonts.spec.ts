@@ -9,6 +9,7 @@
 import { writeFileSync } from "node:fs";
 import type { Page } from "@playwright/test";
 import { LP_FONT_LICENSE_PATH, LP_WEB_FONT_BASE, LP_WEB_PLAN, lpWebFaceDir, lpWebFaces, lpWebFontCssHref } from "@/lp/core/fonts";
+import { LP_SECTIONS, type LpSection, type LpSectionType, newSection } from "@/lp/core/doc";
 import { LP_STYLE_IDS, LP_STYLES, type LpStyleId } from "@/lp/core/style";
 import { expect, openDb, openEditor, publishDirect, resetPage, test } from "./fixtures";
 import { PAGE_ID, PAGE_SLUG } from "./docs";
@@ -19,6 +20,35 @@ async function setTheme(patch: Theme, kind: "styleAll" | "style" = "styleAll") {
   const r = await c.execute({ sql: "select draft from lp_pages where id = ?", args: [PAGE_ID[kind]] });
   const doc = JSON.parse(String(r.rows[0].draft)) as { theme: Theme };
   await c.execute({ sql: "update lp_pages set draft = ? where id = ?", args: [JSON.stringify({ ...doc, theme: { ...doc.theme, ...patch } }), PAGE_ID[kind]] });
+  c.close();
+}
+/**
+ * styleAll の下書きのセクションを、数字・太字・番号を確かめるための種類(全部のデザイン案)に入れ替える。
+ * styleAll(全種類)は、セクション数の上限で、あとのほうの種類(よくある質問・アクセス・基本情報・お知らせなど)が切れてしまうため
+ */
+const SAMPLE_TYPES: LpSectionType[] = ["concept", "stats", "reasons", "price", "flow", "faq", "access", "info", "news"];
+async function useSampleSections(opts: { boldBody?: string } = {}) {
+  const sections: LpSection[] = [];
+  for (const type of SAMPLE_TYPES) {
+    for (const v of LP_SECTIONS[type].variants) {
+      const sec = newSection(type, `x-${type}-${v.id}`) as LpSection;
+      sec.variant = v.id;
+      const props = sec.props as Record<string, unknown>;
+      if (type === "concept" && opts.boldBody) props.body = opts.boldBody;
+      // 時刻・電話・日付の数字が出るように: 基本情報の電話の行・日付つきのお知らせ(日付の古いものを隠さない)
+      if (type === "info") props.rows = [{ label: "電話", value: "03-1234-5678", kind: "tel" }, { label: "駐車場", value: "あり", kind: "text" }];
+      if (type === "news") {
+        props.staleDays = 0;
+        props.items = [{ date: "2026-12-01", title: "年末年始の営業について", body: "営業時間は 10:00〜19:00 です。", tag: "", url: "", image: null }];
+      }
+      sections.push(sec);
+    }
+  }
+  const c = await openDb();
+  const r = await c.execute({ sql: "select draft from lp_pages where id = ?", args: [PAGE_ID.styleAll] });
+  const doc = JSON.parse(String(r.rows[0].draft)) as { sections: unknown[] };
+  doc.sections = sections;
+  await c.execute({ sql: "update lp_pages set draft = ? where id = ?", args: [JSON.stringify(doc), PAGE_ID.styleAll] });
   c.close();
 }
 /** 公開ページは 60 秒キャッシュされるので、URL 名を毎回変えて(キャッシュに当たらない)公開する */
@@ -228,10 +258,22 @@ test.describe("フォントが遅い・読み込めないときも、文字は�
   });
 });
 
-test.describe("フォントが遅れて届いても、レイアウトのずれ(CLS)が小さい", () => {
+/** 次の描画を 2 回待つ(固定の時間は使わない。ずれの記録が出そろう) */
+const frames = (page: Page) => page.evaluate(() => new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r()))));
+
+// 入れ替わりのずれ(CLS)を、入れ替わる前後を分けて測る:
+//   1. フォントのファイルの応答を止めておく(CSS は通す)。文字が端末の書体で描かれ、フォントが「読み込み中」のままであることを確かめてから、測り始める。
+//      測り始める前に Web フォントで描かれていたら、テストを失敗させる(入れ替わりを測れていないため)
+//   2. 応答を流す。全部のフォントが読み込まれ、見出しが Web フォントで描かれたあとのずれを足す(= 入れ替わりで起きたずれ)
+// ずれの記録は PerformanceObserver の takeRecords() で、その場で取り出す(配られるのを待たない)
+// しきい値 0.005: 実測(全部の種類のページ。5 スタイル × 幅 1100・390)は 0.0004〜0.0012(Code reviewer・QA の別の測り方でも 0.0004〜0.0019)。
+//   実測の約 4 倍の余裕を見て 0.005。Google の「良い」の基準(0.1)よりずっと厳しいが、フォントの入れ替わりだけなら、折り返しが変わらないかぎり 0.00x にとどまる。
+//   0.005 を超えたら、見出し・本文の行の折り返しや高さが変わっている(端末の書体と字幅が合っていない)と見て、調べる
+const CLS_SWAP_MAX = 0.005;
+test.describe("フォントが届いて入れ替わるときの、レイアウトのずれ(CLS)", () => {
   for (const style of LP_STYLE_IDS) {
     for (const width of [1100, 390]) {
-      test(`${style} × 幅 ${width}: フォントを 1 秒遅らせて、端末の書体 → Web フォントに入れ替わるときのずれ`, async ({ page }) => {
+      test(`${style} × 幅 ${width}: 端末の書体で描かれたあと、フォントの応答を流して入れ替わるときのずれ`, async ({ page }) => {
         test.setTimeout(60_000);
         await resetPage("styleAll");
         await setTheme({ style, color: { kind: "style" }, font: "style" });
@@ -239,31 +281,204 @@ test.describe("フォントが遅れて届いても、レイアウトのずれ(C
         await publishAs(slug);
         try {
           await page.setViewportSize({ width, height: 900 });
+          let release!: () => void;
+          const gate = new Promise<void>((r) => (release = r));
+          let held = 0;
           await page.route("**/site-assets/fonts/v1/**", async (route) => {
-            await new Promise((r) => setTimeout(r, 1000));
+            held++;
+            await gate;
             await route.fallback();
           });
           await page.addInitScript(() => {
-            (window as unknown as { __cls: number }).__cls = 0;
-            new PerformanceObserver((list) => {
-              for (const e of list.getEntries() as unknown as { value: number; hadRecentInput: boolean }[]) if (!e.hadRecentInput) (window as unknown as { __cls: number }).__cls += e.value;
-            }).observe({ type: "layout-shift", buffered: true });
+            const w = window as unknown as { __cls: number; __po: PerformanceObserver; __flush: () => number };
+            w.__cls = 0;
+            const add = (es: PerformanceEntryList) => {
+              for (const e of es as unknown as { value: number; hadRecentInput: boolean }[]) if (!e.hadRecentInput) w.__cls += e.value;
+            };
+            w.__po = new PerformanceObserver((list) => add(list.getEntries()));
+            w.__po.observe({ type: "layout-shift", buffered: true });
+            w.__flush = () => {
+              add(w.__po.takeRecords());
+              return w.__cls;
+            };
           });
-          await page.goto(`/${slug}`, { waitUntil: "load" });
+          await page.goto(`/${slug}`, { waitUntil: "domcontentloaded" });
           await expect(root(page)).toHaveAttribute("data-lp-style", style);
-          await page.waitForTimeout(300);
-          const before = await page.evaluate(() => (window as unknown as { __cls: number }).__cls);
+          const h2 = page.locator("[data-lp-root] h2").first();
+          await expect(h2).toBeVisible();
+          await frames(page);
+          // 測り始める前の確認: 端末の書体で描かれている(Web フォントではない)。フォントは読み込み中のまま
+          const early = await platformFonts(page, "[data-lp-root] h2");
+          expect(early.some((f) => f.custom), `測り始める前に Web フォントで描かれている(入れ替わりを測れない): ${JSON.stringify(early)}`).toBe(false);
+          const states = await page.evaluate((fams) => [...document.fonts].filter((f) => fams.includes(f.family.replace(/^["']|["']$/g, ""))).map((f) => f.status), ALL_FAMILIES);
+          expect(states.includes("loaded"), `測り始める前に読み込み済みのフォントがある: ${states.join(",")}`).toBe(false);
+          expect(states.includes("loading"), "フォントが読み込み中になっていない").toBe(true);
+          expect(held, "止めたフォントの要求がある").toBeGreaterThan(0);
+          const before = await page.evaluate(() => (window as unknown as { __flush: () => number }).__flush());
+
+          release();
           await page.evaluate(() => document.fonts.ready);
-          await expect.poll(async () => (await platformFonts(page, "[data-lp-root] h2")).some((f) => f.custom), { timeout: 15_000 }).toBe(true);
-          await page.waitForTimeout(500);
-          const after = await page.evaluate(() => (window as unknown as { __cls: number }).__cls);
-          REPORT.push(`cls\t${style}\t${width}\tbefore-swap=${before.toFixed(4)}\ttotal=${after.toFixed(4)}\tswap=${(after - before).toFixed(4)}`);
-          expect(after - before, "入れ替わるときのずれ").toBeLessThan(0.01);
+          await expect.poll(async () => (await platformFonts(page, "[data-lp-root] h2")).some((f) => f.custom && f.name.startsWith(LP_STYLES[style].web.head))).toBe(true);
+          await frames(page);
+          const after = await page.evaluate(() => (window as unknown as { __flush: () => number }).__flush());
+          const swap = after - before;
+          REPORT.push(`cls\t${style}\t${width}\tbefore-swap=${before.toFixed(4)}\ttotal=${after.toFixed(4)}\tswap=${swap.toFixed(4)}\theld=${held}`);
+          expect(swap, "入れ替わるときのずれ").toBeLessThan(CLS_SWAP_MAX);
         } finally {
           await restoreSlug();
         }
       });
     }
+  }
+});
+
+// 本文中の太字・行の名前が、5 スタイルとも太字に見える(実描画: 計算後の太さ・font-synthesis-weight・描いた書体)
+// Web フォントで描く役割(見出し・項目の見出し・ボタン・英字ラベル・価格・番号)は、足りない太さをブラウザーが作らない(font-synthesis-weight: none)。
+// 端末の書体で描く本文は、作ってよい(auto)。ポップの本文は、読み込んだ Zen Maru Gothic で、本文中の太字は読み込み済みの 700
+test.describe("太字が太字に見える(本文中の太字・行の名前)", () => {
+  const BOLD_BODY = "本文の中の **太字の文字** です。ご予約はお電話から **お早めに** どうぞ。";
+  const strongWeight = (style: LpStyleId) => LP_STYLES[style].weight.strong;
+  for (const style of LP_STYLE_IDS) {
+    test(`${style}: 本文の太字・行の名前は太字(合成を止めない)。見出し・ボタン・ラベルは合成しない`, async ({ page }) => {
+      test.setTimeout(60_000);
+      await resetPage("styleAll");
+      await setTheme({ style, color: { kind: "style" }, font: "style" });
+      await useSampleSections({ boldBody: BOLD_BODY });
+      await page.goto(`/admin/lp-preview/${PAGE_ID.styleAll}`, { waitUntil: "networkidle" });
+      await expect(root(page)).toHaveAttribute("data-lp-webfont", "");
+      await page.evaluate(() => document.fonts.ready);
+
+      const read = (sel: string) =>
+        page.locator(sel).evaluateAll((els) =>
+          els.slice(0, 40).map((el) => {
+            const cs = getComputedStyle(el);
+            return { weight: Number(cs.fontWeight), synth: cs.getPropertyValue("font-synthesis-weight"), text: (el.textContent ?? "").trim().slice(0, 12) };
+          }),
+        );
+      // 本文中の太字
+      const strong = await read("[data-lp-root] .lp-body strong");
+      expect(strong.length, "本文中の太字がある").toBeGreaterThan(0);
+      for (const x of strong) {
+        expect(x.weight, `太字 ${x.text}`).toBe(strongWeight(style));
+        expect(x.synth, `太字 ${x.text}: 合成を止めない`).toBe("auto");
+      }
+      // 行の名前・問い・お知らせの題・ラベル(料金のメニュー名・数字のラベル・よくある質問の問いなど)
+      const names = await read("[data-lp-root] .lp-strong");
+      expect(names.length, "行の名前がある").toBeGreaterThan(5);
+      for (const x of names) {
+        expect(x.weight, `行の名前 ${x.text}`).toBe(strongWeight(style));
+        expect(x.synth, `行の名前 ${x.text}: 合成を止めない`).toBe("auto");
+      }
+      // Web フォントで描く役割は、合成しない
+      for (const sel of ["[data-lp-root] h1", "[data-lp-root] h2", "[data-lp-root] .lp-h3", "[data-lp-root] [data-lp-k~='btn']", "[data-lp-root] .lp-latin", "[data-lp-root] .lp-eyebrow"]) {
+        const xs = await read(sel);
+        for (const x of xs) expect(x.synth, `${sel} ${x.text}`).toBe("none");
+      }
+      // 描いた書体: ポップの本文は Zen Maru Gothic(読み込み済み)で、太字も同じ書体の 700。力強いは Noto Sans JP。ほかは端末の書体(Web フォントではない)
+      const bodyWeb = LP_WEB_PLAN[style].body ? LP_STYLES[style].web.body : null;
+      for (const sel of ["[data-lp-root] .lp-body strong", "[data-lp-root] .lp-strong", "[data-lp-root] .lp-body"]) {
+        const used = await platformFonts(page, sel);
+        if (bodyWeb) expect(used.some((f) => f.custom && f.name.startsWith(bodyWeb)), `${sel}: ${JSON.stringify(used)}`).toBe(true);
+        else expect(used.some((f) => f.custom), `${sel}: ${JSON.stringify(used)}`).toBe(false);
+      }
+      if (style === "pop") {
+        // 読み込み済みの Zen Maru Gothic は 500(本文)と 700(見出し・本文中の太字)
+        const weights = await page.evaluate(() => [...document.fonts].filter((f) => f.status === "loaded" && f.family.includes("Zen Maru Gothic")).map((f) => f.weight));
+        expect([...new Set(weights)].sort()).toEqual(["500", "700"]);
+      }
+    });
+  }
+});
+
+// 数字・番号の読みやすさ(ナチュラル・和。英字の書体が Cormorant Garamond): 時刻・電話・日付は本文の書体、英字ラベル・番号は大きく、価格・番号は並び数字
+test.describe("数字・番号の読みやすさ(Cormorant Garamond)", () => {
+  const props = (sel: string) =>
+    (page: Page) =>
+      page.locator(sel).evaluateAll((els) =>
+        els.slice(0, 30).map((el) => {
+          const cs = getComputedStyle(el);
+          return { family: cs.fontFamily, size: parseFloat(cs.fontSize), weight: Number(cs.fontWeight), nums: cs.fontVariantNumeric, w: (el as HTMLElement).offsetWidth, h: (el as HTMLElement).offsetHeight, text: (el.textContent ?? "").trim().slice(0, 10) };
+        }),
+      );
+  async function open(page: Page, style: LpStyleId, font: "style" | "sans") {
+    await resetPage("styleAll");
+    await setTheme({ style, color: { kind: "style" }, font });
+    await useSampleSections();
+    await page.setViewportSize({ width: 1100, height: 900 });
+    await page.goto(`/admin/lp-preview/${PAGE_ID.styleAll}`, { waitUntil: "networkidle" });
+    await expect(root(page)).toHaveAttribute("data-lp-style", style);
+    await page.evaluate(() => document.fonts.ready);
+  }
+
+  test("並び数字(lining-nums)は、配られているファイルで効く(古い形の数字と幅が違う)", async ({ page }) => {
+    await open(page, "natural", "style");
+    await page.evaluate(() => document.fonts.load('500 20px "Cormorant Garamond"', "0123456789"));
+    const w = await page.evaluate(() => {
+      const host = document.querySelector("[data-lp-root]")!;
+      const mk = (nums: string) => {
+        const e = document.createElement("span");
+        e.setAttribute("style", `font-family:"Cormorant Garamond";font-weight:500;font-size:40px;white-space:nowrap;position:absolute;font-variant-numeric:${nums}`);
+        e.textContent = "10:00 0123456789";
+        host.appendChild(e);
+        const width = e.getBoundingClientRect().width;
+        e.remove();
+        return width;
+      };
+      return { old: mk("oldstyle-nums"), lining: mk("lining-nums") };
+    });
+    expect(w.lining, JSON.stringify(w)).toBeGreaterThan(w.old + 5);
+  });
+
+  for (const style of ["natural", "classic"] as const) {
+    test(`${style}: 時刻・電話・日付は本文の書体(英字の書体にしない)。英字ラベル・番号・流れの丸(四角)は大きく。価格・番号は並び数字`, async ({ page }) => {
+      await open(page, style, "style");
+      const body = await page.locator("[data-lp-root]").evaluate((el) => getComputedStyle(el).getPropertyValue("--lp-font-body"));
+      const times = await props("[data-lp-root] .lp-time")(page);
+      expect(times.length, "時刻・電話・日付の数字がある").toBeGreaterThan(3);
+      for (const t of times) {
+        expect(t.family, `時刻・電話・日付 ${t.text}`).not.toContain("Cormorant");
+        expect(t.family).toBe(body);
+        expect(t.nums).toContain("tabular-nums");
+      }
+      expect((await platformFonts(page, "[data-lp-root] .lp-time")).some((f) => f.name.includes("Cormorant"))).toBe(false);
+      for (const e of await props("[data-lp-root] .lp-eyebrow")(page)) expect(e.size, `英字ラベル ${e.text}`).toBe(15);
+      for (const e of await props("[data-lp-root] .lp-step")(page)) expect(e.size, `STEP・POINT ${e.text}`).toBe(15);
+      const latin = await props("[data-lp-root] .lp-latin")(page);
+      expect(latin.length).toBeGreaterThan(5);
+      for (const e of [...latin, ...(await props("[data-lp-root] .lp-num")(page))]) expect(e.nums, `並び数字 ${e.text}`).toContain("lining-nums");
+      const chips = await props("[data-lp-root] .size-10[data-lp-k~='chip'].lp-latin")(page);
+      expect(chips.length, "流れの丸(四角)がある").toBeGreaterThan(0);
+      for (const c of chips) {
+        expect([c.w, c.h], `流れの番号 ${c.text}`).toEqual(style === "natural" ? [32, 32] : [34, 34]);
+        expect(c.size).toBe(16);
+      }
+      const nums = await props("[data-lp-root] .lp-num")(page);
+      expect(nums.length).toBeGreaterThan(0);
+      if (style === "natural") for (const n of nums) expect([n.size, n.weight], `番号 ${n.text}`).toEqual([17, 500]);
+      else for (const n of nums) expect([n.size, n.h], `和の番号の四角 ${n.text}`).toEqual([16, 34]);
+    });
+
+    test(`${style}: 書体を「ゴシック体」にした(Web フォントを読まない)ページの大きさは変わらない`, async ({ page }) => {
+      await open(page, style, "sans");
+      await expect(root(page)).not.toHaveAttribute("data-lp-webfont", /.*/);
+      const label = style === "natural" ? 15 : 13; // ナチュラルは(ラベル 13 + 2)、和は 13(今までどおり)
+      for (const e of await props("[data-lp-root] .lp-eyebrow")(page)) expect(e.size, `英字ラベル ${e.text}`).toBe(label);
+      for (const c of await props("[data-lp-root] .size-10[data-lp-k~='chip'].lp-latin")(page)) expect([c.w, c.h], `流れの番号 ${c.text}`).toEqual([40, 40]);
+      for (const e of await props("[data-lp-root] .lp-latin")(page)) expect(e.nums, `並び数字にしない ${e.text}`).not.toContain("lining-nums");
+    });
+  }
+
+  for (const style of LP_STYLE_IDS) {
+    test(`${style}: 時刻・電話・日付の数字は、5 スタイルとも本文の書体 + 桁をそろえる数字`, async ({ page }) => {
+      await open(page, style, "style");
+      const body = await page.locator("[data-lp-root]").evaluate((el) => getComputedStyle(el).getPropertyValue("--lp-font-body"));
+      const times = await props("[data-lp-root] .lp-time")(page);
+      expect(times.length).toBeGreaterThan(3);
+      for (const t of times) {
+        expect(t.family, `${t.text}`).toBe(body);
+        expect(t.nums).toContain("tabular-nums");
+      }
+    });
   }
 });
 

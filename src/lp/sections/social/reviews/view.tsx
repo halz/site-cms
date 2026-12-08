@@ -28,7 +28,7 @@ export function GoogleReviews({ section: s, data, text, editing, look: k = LEGAC
       <p className={`line-clamp-[8] text-[14px] leading-[1.9] whitespace-pre-line${k.cls("lp-body")}`}>{r.text}</p>
       <p className="mt-auto flex items-center justify-between gap-3 pt-2 text-[12px] text-(--lp-muted)">
         <span className="truncate">{p.showNames && r.name ? r.name : "Google のユーザー"}</span>
-        <span className={`shrink-0 tabular-nums${k.cls("lp-latin")}`}>{reviewMonth(r.date)}</span>
+        <span className={`shrink-0 tabular-nums${k.cls("lp-time")}`}>{reviewMonth(r.date)}</span>
       </p>
     </article>
   );
