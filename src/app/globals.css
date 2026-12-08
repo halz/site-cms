@@ -1,4 +1,11 @@
 @import "tailwindcss";
+
+/* タッチの端末・狭い画面(幅 768px 未満): 新しい編集の道具のボタンを 44 × 44px にする(デザイン仕様 3.1。既存のボタンは触らない) */
+@custom-variant touch {
+  @media (pointer: coarse), (max-width: 767px) {
+    @slot;
+  }
+}
 @import "../lp/ui/lp-motion.css";
 @import "../lp/ui/lp-parallax.css";
 @import "../lp/ui/lp-header.css";
@@ -335,6 +342,34 @@
 }
 @utility btn-icon-ghost {
   @apply inline-flex size-8 shrink-0 items-center justify-center rounded-full text-subtle transition-colors duration-150 hover:bg-hover-strong hover:text-icon sm:size-7;
+}
+
+/* 画面の上での直接編集の道具(src/lp/editor/direct-overlay.tsx)のボタン: マウス 32px / タッチ・狭い画面 44px */
+@utility lp-tool-btn {
+  @apply inline-flex size-8 shrink-0 items-center justify-center rounded-full text-[13px] transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-primary disabled:pointer-events-none disabled:opacity-40 touch:h-11 touch:min-w-11;
+}
+/* 保存中の線(不確定の動き)。動きを減らす設定のときは止める */
+@keyframes lp-progress {
+  from {
+    background-position: -100% 0;
+  }
+  to {
+    background-position: 200% 0;
+  }
+}
+.lp-progress {
+  background-image: linear-gradient(90deg, transparent, var(--primary) 50%, transparent);
+  background-size: 50% 100%;
+  background-repeat: no-repeat;
+  animation: lp-progress 1.2s linear infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .lp-progress {
+    animation: none;
+    background-size: 100% 100%;
+    background-image: linear-gradient(var(--primary), var(--primary));
+    opacity: 0.6;
+  }
 }
 
 /* ---------- 入力 ---------- */

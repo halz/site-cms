@@ -25,6 +25,7 @@ import {
   sectionDef,
 } from "@/lp/core/doc";
 import { setSectionProp, setTheme, setVariant } from "@/lp/core/edit";
+import type { DocOp } from "@/lp/core/track";
 import { SectionFields } from "@/lp/sections/fields";
 import { type AiInfo, AiPanel } from "./ai-panel";
 import { SectionStatus } from "./field-kit";
@@ -35,18 +36,34 @@ import { HistoryPanel } from "./history-panel";
 import { ParallaxSettings } from "./parallax-settings";
 import { type Device, SectionThumb } from "./thumb";
 
+/** 通知(画面の下)。undo = 直前の操作を元に戻すボタンを出す(その操作が直前の 1 手のときだけ有効) / action = 別の操作のボタン(「もう一度」など) / ms = 出す長さ */
+export type NotifyOptions = { undo?: boolean; action?: { label: string; run: () => void }; ms?: number };
+
 export type EditorOps = {
-  apply: (fn: (d: LpDoc) => LpDoc, key?: string | null) => void;
+  /** 内容を変える(履歴に 1 手として残る。key が同じ入力は続けて 1 手にまとまる)。何も変わらなかったときは false */
+  apply: (fn: (d: LpDoc) => LpDoc, key?: string | null, hints?: readonly DocOp[] | ((before: LpDoc, after: LpDoc) => readonly DocOp[])) => boolean;
+  /**
+   * 文書を変えた操作の数(いまの画面に対応する)と、ある数からあとの操作(core/track.ts)。写真の保存待ちの入れ先を追いかける。
+   * hints = セクションの中の操作の申告(項目の追加・削除・移動、文字・写真だけの書き換え = leaf)。申告の無い内容の変更は、そのセクションの保存待ちの写真を「入れない」にする
+   */
+  seq: number;
+  opsSince: (seq: number) => readonly DocOp[];
   select: (id: string | null, opts?: { scroll?: boolean }) => void;
   openAdd: (index: number) => void;
   closeAdd: () => void;
   insert: (type: LpSectionType) => void;
   move: (id: string, delta: number) => void;
+  /** 指定の位置(動かしたあとの並びでの番号)へ動かす(ドラッグ用。履歴に 1 手)。動いたか */
+  moveTo: (id: string, index: number) => boolean;
   duplicate: (id: string) => void;
   remove: (id: string) => void;
   setHidden: (id: string, hidden: boolean) => void;
-  /** 画面の下に短い案内を出す */
-  notify: (msg: string) => void;
+  /** 画面の下に短い案内を出す(同時に 1 つ) */
+  notify: (msg: string, opts?: NotifyOptions) => void;
+  /** 履歴を 1 つ戻す(通知の「元に戻す」と同じ) */
+  undoLast: () => void;
+  /** セクションの並べ替えモードに入る・出る */
+  reorder: (on: boolean) => void;
   /** 下書きを保存して、サイト共通のナビ・フッターの設定へ移る */
   openSite: (tab: "nav" | "footer" | "header") => void;
 };
@@ -286,6 +303,10 @@ function PagePanel({ doc, device, ops, pageId, publicUrl, isPublished, site }: C
             <PlusIcon className="size-3" />
             セクションを追加
           </button>
+          <button type="button" className="btn-secondary w-full" disabled={doc.sections.length < 2} onClick={() => ops.reorder(true)} data-reorder-open>
+            <ChevronUp className="size-3" />
+            セクションを並べ替える
+          </button>
         </section>
 
         <section className="space-y-1.5 border-t border-border pt-4 text-[12px] leading-relaxed text-soft">
@@ -419,7 +440,9 @@ function SectionPanel({
 /** セクションの種類ごとの「内容」(編集フォームは src/lp/sections/<パック>/<種類>/fields.tsx) */
 function ContentFields({ doc, section, data, ops, pageId }: { doc: LpDoc; section: LpSection; data: LpData; ops: EditorOps; pageId: number }) {
   // 文字の入力は、続けて打った分を「元に戻す」1 回にまとめる(key)。切り替え・選択は毎回 1 回
-  const set = (path: string, v: unknown, typing = true) => ops.apply((d) => setSectionProp(d, section.id, path, v), typing ? `${section.id}:${path}` : null);
+  // 文字・数・真偽・写真(値が 1 つ)の書き換えは、並びを変えない(leaf)。一覧などをまとめて置き換える書き換えは、申告しない(保存待ちの写真は入れない側へ)
+  const set = (path: string, v: unknown, typing = true) =>
+    ops.apply((d) => setSectionProp(d, section.id, path, v), typing ? `${section.id}:${path}` : null, v === null || typeof v !== "object" ? [{ k: "leaf", sectionId: section.id }] : []);
   return <SectionFields section={section} doc={doc} data={data} ops={ops} pageId={pageId} set={set} />;
 }
 

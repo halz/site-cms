@@ -5,12 +5,13 @@ import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from
 import { ChevronLeft, ClockIcon, MonitorIcon, RedoIcon, SmartphoneIcon, Tag, UndoIcon } from "@/lp/host/ui";
 import { type LpData, type LpDoc, LP_SECTIONS, type LpSection, type LpSectionType, LP_STATUS_LABELS, lpStatus, newSectionId } from "@/lp/core/doc";
 import { sampleLeft } from "@/lp/core/sample";
-import { commit, duplicateSection, initHistory, insertSection, moveSection, redo, removeSection, setHidden, undo } from "@/lp/core/edit";
+import { type DocOp, opsFor } from "@/lp/core/track";
+import { commit, duplicateSection, type History, initHistory, insertSection, moveSection, moveSectionTo, redo, removeSection, setHidden, undo } from "@/lp/core/edit";
 import { createCheckpoint, publishDraft, saveDraft } from "./actions";
 import type { AiInfo } from "./ai-panel";
 import { Canvas, sampleClass } from "./canvas";
 import { SampleBanner, SamplePublishDialog, useGoToNextSample } from "./sample-ui";
-import { type EditorOps, FIXED_CTA_ID, HEADER_ID, Sidebar, type Tab } from "./sidebar";
+import { type EditorOps, FIXED_CTA_ID, HEADER_ID, type NotifyOptions, Sidebar, type Tab } from "./sidebar";
 import type { Device } from "./thumb";
 import { type LpSiteView, sharedNoticeText } from "@/lp/core/site";
 
@@ -20,6 +21,9 @@ export type EditorPage = { id: number; title: string; updatedAt: string; draft: 
 const AUTOSAVE_MS = 800;
 
 type Phase = "idle" | "saving" | "error" | "conflict";
+
+/** 画面の下の通知。undoOf = 「元に戻す」を出すときの、その操作の直後の内容(いまの内容と違えば、別の操作が入ったので出さない) */
+type Notice = { id: number; text: string; ms: number; action?: { label: string; run: () => void }; undoOf?: LpDoc };
 
 export function LpEditor({
   page,
@@ -45,6 +49,22 @@ export function LpEditor({
 }) {
   const router = useRouter();
   const [hist, setHist] = useState(() => initHistory(page.draft));
+  // 履歴の最新(状態の更新を待たずに読める控え)。通知の「元に戻す」が、その操作の直後の内容かを確かめるために使う。履歴の更新は必ず update を通す
+  const histRef = useRef(hist);
+  // 写真の保存待ちの入れ先を追うための、文書を変えた操作の記録(core/track.ts)。並びを変えない変更(文字・写真・設定)は残さない。
+  // 文書を変える入口はすべてこの update を通る: apply は操作の申告(hints)を確かめて記録し、申告の無い・確かめられない変更と、元に戻す・やり直す(hints なし)は「入れない」側に記録する
+  const opLog = useRef<DocOp[]>([]);
+  const [opSeq, setOpSeq] = useState(0);
+  const update = useCallback((fn: (h: History) => History, hints?: readonly DocOp[] | ((before: LpDoc, after: LpDoc) => readonly DocOp[])) => {
+    const prev = histRef.current;
+    const next = fn(prev);
+    if (next === prev) return;
+    histRef.current = next;
+    const ops = opsFor(prev.present, next.present, typeof hints === "function" ? hints(prev.present, next.present) : hints);
+    if (ops.length) opLog.current = [...opLog.current, ...ops];
+    setHist(next);
+    setOpSeq(opLog.current.length);
+  }, []);
   const doc = hist.present;
   const [savedDoc, setSavedDoc] = useState(page.draft); // サーバーに保存済みの内容
   const [published, setPublished] = useState(page.published);
@@ -54,9 +74,8 @@ export function LpEditor({
   const [adding, setAdding] = useState<number | null>(null); // セクションを追加する位置(追加パネルを開いている間)
   const [tab, setTab] = useState<Tab>("design");
   const [device, setDevice] = useState<Device>("pc");
-  const [notice, setNotice] = useState<string | null>(null);
-  // 公開で共通のヘッダー・ナビ・フッターに切り替わったときのお知らせ(消えるまで残す。「ナビ・フッター」へ行けるボタン付き)
-  const [sharedNote, setSharedNote] = useState<string | null>(null);
+  const [notice, setNotice] = useState<Notice | null>(null);
+  const [reordering, setReordering] = useState(false); // セクションの並べ替えモード
   const [focusedPart, setFocusedPart] = useState<{ sectionId: string; path: string } | null>(null); // ページ上で最後にクリックした文章
   const [historyOpen, setHistoryOpen] = useState(false);
   const [publishing, startPublish] = useTransition();
@@ -79,12 +98,41 @@ export function LpEditor({
   }, [doc, phase]);
 
   const selected = doc.sections.find((s) => s.id === selectedId) ?? null;
+  const selectedRef = useRef(selectedId);
+  useEffect(() => {
+    selectedRef.current = selectedId;
+  }, [selectedId]);
   const status = lpStatus({ draft: doc, published });
   const dirty = doc !== savedDoc;
 
-  const flash = useCallback((msg: string) => {
-    setNotice(msg);
-    window.setTimeout(() => setNotice((m) => (m === msg ? null : m)), 2800);
+  // 通知(同時に 1 つ。置き換わったら前の通知は消える。操作つきは 6 秒、ほかは 2.8 秒。マウスを乗せている間・ボタンにフォーカスがある間は消えない)
+  const noticeSeq = useRef(0);
+  const noticeHeld = useRef(false);
+  const notify = useCallback((text: string, opts?: NotifyOptions) => {
+    // undo = 直前の操作を元に戻す。いまの内容(その操作の直後)を覚えておき、別の操作が入ったら出さない
+    setNotice({ id: ++noticeSeq.current, text, action: opts?.action, undoOf: opts?.undo ? histRef.current.present : undefined, ms: opts?.ms ?? (opts?.undo || opts?.action ? 6000 : 2800) });
+  }, []);
+  useEffect(() => {
+    if (!notice) return;
+    let t = 0;
+    const tick = () => {
+      if (noticeHeld.current) t = window.setTimeout(tick, 2000);
+      else setNotice((n) => (n?.id === notice.id ? null : n));
+    };
+    t = window.setTimeout(tick, notice.ms);
+    return () => window.clearTimeout(t);
+  }, [notice]);
+
+  /** 押したボタンが消えてフォーカスが body に落ちたとき、近くの部品へ移す(選んでいるセクションの「移動」ボタン → キャンバス) */
+  const restoreFocus = useCallback(() => {
+    requestAnimationFrame(() => {
+      const a = document.activeElement;
+      if (a && a !== document.body) return;
+      const canvas = document.querySelector<HTMLElement>("[data-lp-canvas]");
+      const id = selectedRef.current;
+      const handle = id ? canvas?.querySelector<HTMLElement>(`[data-section-id="${id}"] [data-lp-section-handle]`) : null;
+      (handle ?? canvas)?.focus({ preventScroll: true });
+    });
   }, []);
 
   /** いまの内容を下書きに保存する(保存中なら、それが終わってから) */
@@ -135,13 +183,20 @@ export function LpEditor({
     requestAnimationFrame(() => document.getElementById(`lp-sec-${id}`)?.scrollIntoView({ behavior: "smooth", block: "start" }));
   }, []);
 
-  const apply = useCallback((fn: (d: LpDoc) => LpDoc, key: string | null = null) => {
-    const now = Date.now();
-    setHist((h) => commit(h, fn(h.present), key, now));
-  }, []);
+  /** 内容を変える(履歴に 1 手として残る)。変わったか(何もしない操作でなかったか)を返す */
+  const apply = useCallback(
+    (fn: (d: LpDoc) => LpDoc, key: string | null = null, hints: readonly DocOp[] | ((before: LpDoc, after: LpDoc) => readonly DocOp[]) = []) => {
+      const before = histRef.current;
+      update((h) => commit(h, fn(h.present), key, Date.now()), hints);
+      return histRef.current !== before;
+    },
+    [update],
+  );
 
   const ops: EditorOps = {
     apply,
+    seq: opSeq,
+    opsSince: (seq) => opLog.current.slice(seq),
     select: (id, opts) => {
       setSelectedId(id);
       setAdding(null);
@@ -173,16 +228,28 @@ export function LpEditor({
       setSelectedId(copy);
       scrollTo(copy);
     },
+    moveTo: (id, index) => apply((d) => moveSectionTo(d, id, index)),
     remove: (id) => {
+      const s = doc.sections.find((x) => x.id === id);
       apply((d) => removeSection(d, id));
       setSelectedId(null);
-      flash("セクションを削除しました（「元に戻す」で戻せます）");
+      notify(`「${s ? LP_SECTIONS[s.type].label : "セクション"}」を削除しました`, { undo: true });
+      restoreFocus();
     },
     setHidden: (id, hidden) => {
       apply((d) => setHidden(d, id, hidden));
-      if (hidden) flash("お客様のページには表示しません（編集画面では薄く表示されます）");
+      if (hidden) notify("お客様のページには表示しません（編集画面では薄く表示されます）");
     },
-    notify: flash,
+    notify,
+    undoLast: () => update(undo),
+    reorder: (on) => {
+      setReordering(on);
+      if (on) {
+        setSelectedId(null);
+        setAdding(null);
+        setHistoryOpen(false);
+      }
+    },
     openSite: (target) => {
       void (async () => {
         await saveNow();
@@ -202,18 +269,25 @@ export function LpEditor({
       if (typing) return;
       if (mod && k === "z") {
         e.preventDefault();
-        setHist(e.shiftKey ? redo : undo);
+        update(e.shiftKey ? redo : undo);
       } else if (mod && k === "y") {
         e.preventDefault();
-        setHist(redo);
+        update(redo);
       } else if (e.key === "Escape") {
         setSelectedId(null);
         setAdding(null);
+      } else if (e.altKey && !mod && (e.key === "ArrowUp" || e.key === "ArrowDown") && !e.isComposing) {
+        // 文字入力の外で、セクションを選んでいるとき: Alt(⌥)+ ↑ / ↓ で上下へ移す(Delete は効かせない。文字を消すつもりで、セクションごと消す事故を避ける)
+        const id = selectedRef.current;
+        if (!id || !docRef.current.sections.some((x) => x.id === id)) return;
+        e.preventDefault();
+        const delta = e.key === "ArrowUp" ? -1 : 1;
+        if (apply((d) => moveSection(d, id, delta))) scrollTo(id);
       }
     };
     window.addEventListener("keydown", h);
     return () => window.removeEventListener("keydown", h);
-  }, []);
+  }, [update, apply, scrollTo]);
 
   const publish = () =>
     startPublish(async () => {
@@ -227,9 +301,10 @@ export function LpEditor({
         setPublished(target);
         setPhase("idle");
         if (r.navShared) {
-          setSharedNote(sharedNoticeText("publish", r.navShared));
+          // 共通のヘッダー・ナビ・フッターに切り替わったお知らせ。長めに出し、「ナビ・フッター」へ行けるボタンを付ける
+          notify(`${sharedNoticeText("publish", r.navShared)}変更は「ナビ・フッター」で。`, { action: { label: "ナビ・フッターを開く", run: () => ops.openSite("nav") }, ms: 15000 });
         } else {
-          flash(
+          notify(
             r.navAdded
               ? `公開しました。ナビに「${r.navAdded}」を追加しました（変更は「ナビ・フッター」で）`
               : r.navFull
@@ -313,10 +388,10 @@ export function LpEditor({
         </div>
 
         <div className="flex items-center gap-1">
-          <button type="button" className="btn-icon-ghost" aria-label="元に戻す" title="元に戻す（⌘/Ctrl + Z）" disabled={!hist.past.length} onClick={() => setHist(undo)}>
+          <button type="button" className="btn-icon-ghost" aria-label="元に戻す" title="元に戻す（⌘/Ctrl + Z）" disabled={!hist.past.length} onClick={() => update(undo)}>
             <UndoIcon />
           </button>
-          <button type="button" className="btn-icon-ghost" aria-label="やり直す" title="やり直す（⌘/Ctrl + Shift + Z）" disabled={!hist.future.length} onClick={() => setHist(redo)}>
+          <button type="button" className="btn-icon-ghost" aria-label="やり直す" title="やり直す（⌘/Ctrl + Shift + Z）" disabled={!hist.future.length} onClick={() => update(redo)}>
             <RedoIcon />
           </button>
           <button
@@ -363,6 +438,8 @@ export function LpEditor({
           sample={left}
           site={site}
           bannerOn={bannerOn}
+          pageId={page.id}
+          reordering={reordering}
           banner={welcome ? <SampleBanner pageId={page.id} total={left.total} onNext={goNext} onShownChange={setBannerOn} /> : null}
         />
         {/*
@@ -395,14 +472,14 @@ export function LpEditor({
               // 反映する前の内容を、履歴に「AI で変える前」として残す(元に戻すが効かなくなった後でも戻せるように)
               void createCheckpoint(page.id, docRef.current, "ai", "AI の案を反映する前");
               apply((d) => ({ ...d, sections: d.sections.map((s) => (s.id === next.id ? next : s)) }));
-              flash("AI の案を反映しました（「元に戻す」で戻せます）");
+              notify("AI の案を反映しました（「元に戻す」で戻せます）");
             }}
             history={
               historyOpen
                 ? {
                     onRestore: (restored, when) => {
                       apply(() => restored);
-                      flash(`${when} の版に戻しました（下書き。公開するまでお客様側は変わりません）`);
+                      notify(`${when} の版に戻しました（下書き。公開するまでお客様側は変わりません）`);
                     },
                     onClose: () => setHistoryOpen(false),
                   }
@@ -428,22 +505,36 @@ export function LpEditor({
         />
       )}
 
-      {sharedNote && (
-        <div role="status" data-nav-shared className="fixed bottom-5 left-1/2 z-50 flex w-[min(92vw,640px)] -translate-x-1/2 flex-wrap items-center gap-x-3 gap-y-2 rounded-xl bg-foreground px-4 py-3 text-[13px] leading-relaxed text-background shadow-overlay">
-          <span className="w-full sm:w-auto sm:min-w-0 sm:flex-1">{sharedNote}変更は「ナビ・フッター」で。</span>
-          <button type="button" className="h-9 shrink-0 rounded-full bg-background px-3 text-[13px] font-medium text-foreground touch:h-11" onClick={() => (setSharedNote(null), ops.openSite("nav"))}>
-            ナビ・フッターを開く
-          </button>
-          <button type="button" className="h-9 shrink-0 rounded-full px-2 text-[13px] underline touch:h-11" onClick={() => setSharedNote(null)}>
-            閉じる
-          </button>
-        </div>
-      )}
-      {notice && (
-        <div role="status" className="pointer-events-none fixed bottom-5 left-1/2 z-50 -translate-x-1/2 rounded-full bg-foreground px-4 py-2 text-[13px] text-background shadow-overlay">
-          {notice}
-        </div>
-      )}
+      {/* 通知。同時に 1 つ。「元に戻す」は、その操作が直前の 1 手のときだけ出す */}
+      <div
+        role="status"
+        aria-live="polite"
+        className={`fixed bottom-5 left-1/2 z-50 w-max max-w-[calc(100vw-2rem)] -translate-x-1/2 ${notice ? "" : "pointer-events-none"}`}
+        onMouseEnter={() => (noticeHeld.current = true)}
+        onMouseLeave={() => (noticeHeld.current = false)}
+        onFocus={() => (noticeHeld.current = true)}
+        onBlur={() => (noticeHeld.current = false)}
+      >
+        {notice && (
+          <div className="flex items-center gap-2 rounded-3xl bg-foreground py-2 pr-2 pl-4 text-[13px] text-background shadow-overlay" data-lp-notice>
+            <span className="min-w-0 [overflow-wrap:anywhere]">{notice.text}</span>
+            {(notice.action || (notice.undoOf && notice.undoOf === hist.present)) && (
+              <button
+                type="button"
+                className="min-h-9 shrink-0 rounded-full px-3 text-[13px] font-medium text-background underline decoration-background/50 underline-offset-2 hover:bg-background/15 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-background"
+                onClick={() => {
+                  if (notice.action) notice.action.run();
+                  else update(undo);
+                  setNotice(null);
+                  restoreFocus();
+                }}
+              >
+                {notice.action?.label ?? "元に戻す"}
+              </button>
+            )}
+          </div>
+        )}
+      </div>
     </div>
   );
 }

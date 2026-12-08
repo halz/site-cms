@@ -1,5 +1,5 @@
 // メインビジュアル
-import { balance, Button, h2, Photo, type SectionProps, wrap } from "@/lp/ui/section-kit";
+import { balance, Button, h2, Photo, photoAttrs, type SectionProps, wrap } from "@/lp/ui/section-kit";
 
 export function Hero({ section: s, data, text, editing }: SectionProps<"hero">) {
   const p = s.props;
@@ -35,11 +35,13 @@ export function Hero({ section: s, data, text, editing }: SectionProps<"hero">) 
         {p.image && (
           <>
             <div className="absolute inset-0 -z-20" data-lpm-settle data-lp-bg-photo>
-              <Photo src={p.image} />
+              <Photo src={p.image} editing={editing} path="image" label="背景の写真" />
             </div>
             <div className="absolute inset-0 -z-10 bg-[linear-gradient(to_top,rgb(0_0_0/0.62),rgb(0_0_0/0.18)_60%,rgb(0_0_0/0.05))]" aria-hidden data-lp-bg-scrim />
           </>
         )}
+        {/* 編集画面だけ: 写真が未設定のとき、「写真を選ぶ」を出すための、見えない写真の場所(色の面のまま) */}
+        {editing && !p.image && <div className="absolute inset-0 -z-20" {...photoAttrs("image", "背景の写真", true)} />}
         <div className={`${wrap} flex min-h-[520px] items-end pt-32 pb-14 @3xl:min-h-[680px] @3xl:pb-20`}>{copy("items-start text-left", true)}</div>
       </section>
     );
@@ -53,7 +55,7 @@ export function Hero({ section: s, data, text, editing }: SectionProps<"hero">) 
           </div>
           <div className="aspect-[4/3] overflow-hidden @3xl:aspect-auto" data-lp-split-photo>
             <div className="size-full" data-lpm-settle>
-              <Photo src={p.image} editing={editing} />
+              <Photo src={p.image} editing={editing} path="image" label="メインの写真" />
             </div>
           </div>
         </div>
@@ -65,11 +67,12 @@ export function Hero({ section: s, data, text, editing }: SectionProps<"hero">) 
       {p.image && (
         <>
           <div className="absolute inset-0 -z-20" data-lpm-settle data-lp-bg-photo>
-            <Photo src={p.image} />
+            <Photo src={p.image} editing={editing} path="image" label="背景の写真" />
           </div>
           <div className="absolute inset-0 -z-10 bg-(--lp-bg)/75" aria-hidden data-lp-bg-scrim />
         </>
       )}
+      {editing && !p.image && <div className="absolute inset-0 -z-20" {...photoAttrs("image", "背景の写真", true)} />}
       <div className={`${wrap} flex min-h-[460px] items-center justify-center py-20 @3xl:min-h-[600px]`}>{copy("items-center text-center")}</div>
     </section>
   );

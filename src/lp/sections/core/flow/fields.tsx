@@ -1,9 +1,9 @@
 "use client";
 
-import { LP_LIST_MAX } from "@/lp/core/doc";
+import { sectionList } from "@/lp/core/doc";
 import { type FieldsProps } from "@/lp/editor/field-kit";
 import { ImageField, ListEditor, TextField } from "@/lp/editor/fields";
-import { FLOW_LIMITS, newFlowStep } from "./def";
+import { FLOW_LIMITS } from "./def";
 
 const L = FLOW_LIMITS;
 
@@ -18,7 +18,7 @@ export function FlowFields({ section, set, pageId }: FieldsProps<"flow">) {
       {!p.lead.trim() && <p className="text-[12px] leading-relaxed text-warning">要約が空のため、公開ページには出ません。</p>}
       <ListEditor
         items={p.steps}
-        max={LP_LIST_MAX.flowSteps}
+        list={sectionList("flow", "steps")}
         itemLabel={(i) => `ステップ ${i + 1}`}
         addLabel="ステップを追加"
         fields={[
@@ -26,7 +26,6 @@ export function FlowFields({ section, set, pageId }: FieldsProps<"flow">) {
           { key: "body", label: "説明", multiline: true, rows: 3, maxLength: L.body },
           { key: "duration", label: "所要時間（任意）", maxLength: L.duration, placeholder: "例: 約 10 分" },
         ]}
-        newItem={newFlowStep}
         onText={(i, k, v) => set(`steps.${i}.${k}`, v)}
         onItems={(steps) => set("steps", steps, false)}
         extra={(st, i) => section.variant === "photo" && <ImageField pageId={pageId} value={st.image} onChange={(url) => set(`steps.${i}.image`, url, false)} compact hint="写真は任意です。無いステップは大きな番号の面になります。" />}

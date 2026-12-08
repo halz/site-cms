@@ -1,9 +1,9 @@
 "use client";
 
-import { LP_LIST_MAX } from "@/lp/core/doc";
+import { sectionList } from "@/lp/core/doc";
 import { type FieldsProps } from "@/lp/editor/field-kit";
 import { ImageField, ListEditor, SelectField, TextField } from "@/lp/editor/fields";
-import { newNewsItem, NEWS_LIMITS, NEWS_SHOW, NEWS_STALE_CHOICES } from "./def";
+import { NEWS_LIMITS, NEWS_SHOW, NEWS_STALE_CHOICES } from "./def";
 
 const L = NEWS_LIMITS;
 
@@ -34,7 +34,7 @@ export function NewsFields({ section, set, pageId }: FieldsProps<"news">) {
       />
       <ListEditor
         items={p.items}
-        max={LP_LIST_MAX.news}
+        list={sectionList("news", "items")}
         itemLabel={(i) => `お知らせ ${i + 1}`}
         addLabel="お知らせを追加"
         fields={[
@@ -42,7 +42,6 @@ export function NewsFields({ section, set, pageId }: FieldsProps<"news">) {
           { key: "body", label: "本文（任意）", multiline: true, rows: 3, maxLength: L.body, hint: "80 字以内がおすすめです（入力は 100 字まで）。" },
           { key: "tag", label: "札（任意）", maxLength: L.tag, placeholder: "例: 営業・新着・休業" },
         ]}
-        newItem={newNewsItem}
         onText={(i, k, v) => set(`items.${i}.${k}`, v)}
         onItems={(items) => set("items", items, false)}
         extra={(it, i) => (

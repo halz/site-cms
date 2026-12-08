@@ -10,7 +10,7 @@ export function Concept({ section: s, text, editing }: SectionProps<"concept">) 
       <section className={sectionPad}>
         <div className={`${wrap} grid items-center gap-8 @3xl:grid-cols-2 @3xl:gap-14`}>
           <div className="aspect-[4/3] overflow-hidden rounded-2xl @3xl:aspect-[4/5]">
-            <Photo src={p.image} editing={editing} />
+            <Photo src={p.image} editing={editing} path="image" label="コンセプトの写真" />
           </div>
           <div className="flex flex-col gap-6">
             {heading}

@@ -45,7 +45,7 @@ export function Campaign({ section: s, data, text, editing }: SectionProps<"camp
       <section className={sectionPad}>
         <div className={`${wrap} grid items-center gap-8 @3xl:grid-cols-2 @3xl:gap-14`}>
           <div className="aspect-[4/3] overflow-hidden rounded-2xl @3xl:aspect-square">
-            <Photo src={p.image} editing={editing} />
+            <Photo src={p.image} editing={editing} path="image" label="キャンペーンの写真" />
           </div>
           {copy("items-start text-left")}
         </div>

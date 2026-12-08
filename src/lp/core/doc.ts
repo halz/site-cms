@@ -6,7 +6,7 @@ import { LP_SECTION_ORDER, LP_STARTER_SECTIONS, SECTION_DEFS } from "@/lp/sectio
 import { bool, image, type LpButton, type LpVariant, normalizeButton, obj, safeUrl, str } from "./kit";
 import { DEFAULT_LP_FIXED_CTA, type LpContactMethod, type LpFixedCta, normalizeContacts, normalizeFixedCta } from "./contacts";
 import { type LpSample, normalizeSample } from "./sample";
-import type { SectionDef } from "./section-def";
+import type { ListDef, SectionDef } from "./section-def";
 import type { LpData, LpLinkData, LpSourceName, LpSources } from "./sources";
 
 // ---- 配色・書体 ----
@@ -150,6 +150,15 @@ export type LpSection = { [T in LpSectionType]: LpSectionOf<T> }[LpSectionType];
 type AnySectionDef = SectionDef<LpSectionType, Record<string, unknown>, LpSourceName>;
 /** その種類の定義 */
 export const sectionDef = (type: LpSectionType): AnySectionDef => SECTION_DEFS[type] as unknown as AnySectionDef;
+
+/** その種類の「画面の上で足す・消す・並べ替えができる一覧」(定義の lists)。path が無ければ undefined */
+export const sectionListDef = (type: LpSectionType, path: string): ListDef | undefined => sectionDef(type).lists?.find((l) => l.path === path);
+/** 編集フォームの一覧用。定義に無い場所を指すのはプログラムの誤りなので、投げる */
+export function sectionList(type: LpSectionType, path: string): ListDef {
+  const l = sectionListDef(type, path);
+  if (!l) throw new Error(`一覧の定義がありません: ${type}.${path}`);
+  return l;
+}
 
 export const LP_SECTION_TYPES: LpSectionType[] = [...LP_SECTION_ORDER];
 

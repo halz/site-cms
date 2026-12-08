@@ -4,14 +4,15 @@ import type { ReactNode } from "react";
 import type { LpSources } from "@/lp/core/doc";
 import { safeUrl } from "@/lp/core/kit";
 import { minToHm } from "@/lp/host/format";
-import { EmptyHint, MapFrame, SectionHead, sectionPad, type SectionProps, wrap } from "@/lp/ui/section-kit";
+import { EmptyHint, itemAttrs, MapFrame, SectionHead, sectionPad, type SectionProps, wrap } from "@/lp/ui/section-kit";
 import type { InfoKind, InfoRow } from "./def";
 
 const WEEKDAYS = ["日", "月", "火", "水", "木", "金", "土"];
 const TEL = (v: string) => v.replace(/[^\d+]/g, "");
 const MAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-type Line = { key: string; label: ReactNode; value: ReactNode; empty: boolean; tel: boolean };
+/** attrs = 編集画面の項目の印(自分で足した行だけ。店舗情報から自動で入る行には付けない) */
+type Line = { key: string; label: ReactNode; value: ReactNode; empty: boolean; tel: boolean; attrs?: ReturnType<typeof itemAttrs> };
 const linkClass = "underline decoration-(--lp-line) underline-offset-4";
 
 /** 「設定 → 店舗情報」から自動で入る行(空の項目は出ない) */
@@ -50,18 +51,19 @@ export function Info({ section: s, data, text, editing = false }: SectionProps<"
       value: withLink(row.kind, row.value, text({ sectionId: s.id, path: `rows.${i}.value`, value: row.value, as: "span", className: row.kind === "tel" ? "tabular-nums" : "" }), editing),
       empty: !row.label.trim() && !editing,
       tel: row.kind === "tel",
+      attrs: itemAttrs(editing, "rows", i, "項目"),
     })),
   ];
   const n = lines.length;
   if (!n && !editing) return null;
   const head = <SectionHead sectionId={s.id} text={text} eyebrow={p.eyebrow} autoEyebrow="INFO" heading={p.heading} lead={p.lead} editing={editing} />;
   const noteNode = text({ sectionId: s.id, path: "note", value: p.note, as: "p", className: "text-[13px] leading-[1.8] text-(--lp-muted)" });
-  const empty = !n && <EmptyHint>項目はサイドバーの「内容」で追加できます</EmptyHint>;
+  const empty = !n && <EmptyHint list="rows">項目はまだありません</EmptyHint>;
 
   const table = (ls: Line[], extra = "") => (
     <dl className={`border-t-2 border-(--lp-fg) ${extra}`}>
       {ls.map((l) => (
-        <div key={l.key} className="grid grid-cols-[7.5em_1fr] gap-x-4 border-b border-(--lp-line) py-4 text-[15px] leading-[1.8] @3xl:grid-cols-[9em_1fr]">
+        <div key={l.key} className="grid grid-cols-[7.5em_1fr] gap-x-4 border-b border-(--lp-line) py-4 text-[15px] leading-[1.8] @3xl:grid-cols-[9em_1fr]" {...l.attrs}>
           {l.empty ? null : <dt className="text-(--lp-muted)">{l.label}</dt>}
           <dd className={`${l.empty ? "col-span-2" : ""} ${l.tel ? "text-[17px] font-semibold" : ""}`}>{l.value}</dd>
         </div>
@@ -70,7 +72,7 @@ export function Info({ section: s, data, text, editing = false }: SectionProps<"
   );
   // 1 行だけ: 項目名を小さく上に、値を大きく、面に入れる
   const single = (l: Line) => (
-    <div className="flex flex-col gap-1 rounded-2xl bg-(--lp-surface) px-6 py-8 text-center">
+    <div className="flex flex-col gap-1 rounded-2xl bg-(--lp-surface) px-6 py-8 text-center" {...l.attrs}>
       {!l.empty && <p className="text-[13px] text-(--lp-muted)">{l.label}</p>}
       <p className="text-[clamp(18px,3.4cqw,26px)] leading-snug font-semibold">{l.value}</p>
     </div>

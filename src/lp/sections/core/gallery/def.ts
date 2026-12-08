@@ -23,6 +23,9 @@ export const gallery = defineSection<"gallery", GalleryProps>({
     }),
   }),
   needs: [],
+  lists: [
+    { path: "images", label: "写真", max: LP_LIST_MAX.gallery, create: null, photo: "src" },
+  ],
   headerLinkLabel: "ギャラリー",
   headerLinkDefault: true,
   ai: {

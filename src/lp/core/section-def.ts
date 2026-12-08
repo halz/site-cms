@@ -9,6 +9,15 @@ import type { LpAdminLink, LpSourceName, LpSources } from "./sources";
 export type AiListPart = { key: string; name: string; fields: readonly { key: string; label: string }[] };
 
 /**
+ * 画面の上で足す・消す・並べ替えができる一覧(デザイン仕様 3.4)。編集フォームの一覧(fields.tsx)も、同じ値(上限・新しい項目)を使う。
+ * path = props の中の場所(入れ子の一覧は、項目の番号を * にする。例: "categories.*.rows")
+ * label = 画面に出す項目の呼び名 / max = 項目の上限(LP_LIST_MAX)
+ * create = 新しい項目(null = 項目だけを足せない一覧。ギャラリーは写真を選んで足す)
+ * photo = 項目の中の写真の場所(ギャラリーのように、項目 = 写真のとき。写真を選んで足す)
+ */
+export type ListDef = { path: string; label: string; max: number; create: (() => unknown) | null; photo?: string };
+
+/**
  * T = 種類の名前 / P = 内容(props)の型 / N = 使うお店のデータの名前
  */
 export type SectionDef<T extends string, P, N extends LpSourceName = never> = {
@@ -24,6 +33,8 @@ export type SectionDef<T extends string, P, N extends LpSourceName = never> = {
   normalize: (o: Record<string, unknown>, d: P) => P;
   /** 使うお店のデータ(メニュー・スタッフなど)の名前。店舗情報と予約(ボタンの行き先)はどのセクションにも渡るので書かなくてよい */
   needs: readonly N[];
+  /** 画面の上で足す・消す・並べ替えができる一覧(入れ子は外側が先) */
+  lists?: readonly ListDef[];
   /** ヘッダーのページ内リンクの短い名前(既定)。headerLinkDefault = 新しいページのヘッダーに、はじめからリンクを置く */
   headerLinkLabel: string;
   headerLinkDefault?: true;

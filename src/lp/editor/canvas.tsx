@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, type ReactNode, useMemo } from "react";
+import { Fragment, type PointerEvent, type ReactNode, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ChevronDown, ChevronUp, CopyIcon, EyeIcon, EyeOffIcon, PlusIcon, TrashIcon } from "@/lp/host/ui";
 import { EditableText } from "@/lp/editor/editable-text";
 import { LpFixedCta } from "@/lp/ui/lp-fixed-cta";
@@ -13,6 +13,9 @@ import { headerFor, isMultiPage, type LpSiteView, resolveFooter } from "@/lp/cor
 import { fixedCtaLinks, headerLinks, headerView, LP_MAX_SECTIONS, LP_SECTIONS, type LpData, type LpDoc, type LpSection, lpSectionAnchor, parallaxBackdrop } from "@/lp/core/doc";
 import { setSectionProp, textLimit } from "@/lp/core/edit";
 import type { SampleLeft } from "@/lp/core/sample";
+import { type SectionGrab, useDirectEdit } from "./direct-edit";
+import { GripIcon } from "./direct-overlay";
+import { ReorderMode } from "./reorder-mode";
 import { type EditorOps, FIXED_CTA_ID, HEADER_ID } from "./sidebar";
 import type { Device } from "./thumb";
 
@@ -108,6 +111,8 @@ export function Canvas({
   site,
   banner,
   bannerOn = false,
+  pageId,
+  reordering = false,
 }: {
   doc: LpDoc;
   data: LpData;
@@ -123,7 +128,38 @@ export function Canvas({
   banner?: ReactNode;
   /** 帯が出ているか(出ている間、ヘッダーの貼りつく位置を帯の分だけ下げる) */
   bannerOn?: boolean;
+  /** 写真を画面の上で差し替えるときの保存先の LP */
+  pageId: number;
+  /** セクションの並べ替えモード(ページ本体を、1 行ずつの一覧に畳む) */
+  reordering?: boolean;
 }) {
+  // 画面の上での直接編集(写真・項目・セクションのドラッグ)。イベントはここ(枠とキャンバス)で 1 か所に受け、重ね描きの層は枠の中に 1 枚
+  const [wrapper, setWrapper] = useState<HTMLDivElement | null>(null);
+  const [grab, setGrab] = useState<SectionGrab | null>(null);
+  // 並べ替えモードを出たあとのフォーカス: 選んでいたセクション(動かしたセクションがあれば、それ)の「移動」ボタンへ。無ければキャンバスへ(body に落とさない)
+  const selectedBefore = useRef<string | null>(null);
+  const afterReorder = useRef<{ id: string | null } | null>(null);
+  useLayoutEffect(() => {
+    if (!reordering && selectedId) selectedBefore.current = selectedId;
+    if (reordering || !afterReorder.current) return;
+    const { id } = afterReorder.current;
+    afterReorder.current = null;
+    const scroller = document.querySelector<HTMLElement>("[data-lp-canvas]");
+    const handle = id ? scroller?.querySelector<HTMLElement>(`[data-section-id="${id}"] [data-lp-section-handle]`) : null;
+    (handle ?? scroller)?.focus({ preventScroll: true });
+    handle?.scrollIntoView({ block: "nearest" });
+  }, [reordering, selectedId]);
+  const de = useDirectEdit({
+    doc,
+    selectedId,
+    ops,
+    pageId,
+    wrapper,
+    onGrab: (g) => {
+      setGrab(g);
+      ops.reorder(true);
+    },
+  });
   const marked = useMemo(() => new Set(sample.items.map((i) => `${i.sectionId}\0${i.path}`)), [sample]);
   const perSection = useMemo(() => {
     const m = new Map<string, number>();
@@ -139,7 +175,7 @@ export function Canvas({
       multiline={!isSingleLine(path, typeOf(doc, sectionId))}
       // 保存するときに切られる長さ。定義の上限をそのまま使い、入力の時点で止める
       maxLength={limitOf(doc, sectionId, path)}
-      onChange={(v) => ops.apply((d) => setSectionProp(d, sectionId, path, v), `${sectionId}:${path}`)}
+      onChange={(v) => ops.apply((d) => setSectionProp(d, sectionId, path, v), `${sectionId}:${path}`, [{ k: "leaf", sectionId }])}
       onFocus={() => onFocusPart({ sectionId, path })}
     />
   );
@@ -158,8 +194,10 @@ export function Canvas({
     <div
       // スクロールバーの出入りで LP の幅が変わり、揺れないように(右のパネルと同じ)。
       // 上の余白は内側の mt で取る(枠の padding だと、パララックスの背景が枠の上端より padding の分だけ下で止まるため)
-      className="min-h-0 flex-1 overflow-y-auto bg-muted px-3 pb-3 [scrollbar-gutter:stable] lg:px-6 lg:pb-6"
+      className="min-h-0 flex-1 overflow-y-auto bg-muted px-3 pb-3 outline-none [scrollbar-gutter:stable] lg:px-6 lg:pb-6"
       onClick={() => ops.select(null)}
+      // ファイルを落としても、ブラウザがそのファイルを開いて編集画面から離れないように(写真の上以外では、何も起きない)
+      {...de.canvas}
       // 文字以外(セクションの余白・周りの灰色の部分)をクリックしたときは、選ぶ・選択を外すだけにする。
       // ブラウザは近くの文字の欄にカーソルを入れてしまうため、それを止めて、入力中の欄からも抜ける
       onMouseDown={(e) => {
@@ -168,17 +206,41 @@ export function Canvas({
         (document.activeElement as HTMLElement | null)?.blur?.();
       }}
       data-lp-canvas
+      tabIndex={-1}
       style={bannerOn ? ({ "--lp-sticky-top": "48px" } as React.CSSProperties) : undefined}
     >
       {banner}
       <div className={`mx-auto mt-3 transition-[width] duration-300 ease-out-3 lg:mt-6 ${device === "sp" ? "w-[390px] max-w-full" : "w-full max-w-[1280px]"}`}>
+        {reordering ? (
+          <div className="overflow-clip rounded-xl bg-white shadow-card">
+            <ReorderMode
+              doc={doc}
+              ops={ops}
+              grab={grab}
+              onDone={(last) => {
+                setGrab(null);
+                ops.reorder(false);
+                const back = last ?? selectedBefore.current;
+                afterReorder.current = { id: back };
+                if (back) ops.select(back, { scroll: Boolean(last) });
+              }}
+            />
+          </div>
+        ) : (
         <div
-          // overflow-clip: 角を丸く切りつつ、パララックスの背景(sticky)がこの枠ではなく、外のスクロールに合わせて止まるように
-          className="overflow-clip rounded-xl bg-white shadow-card"
+          ref={setWrapper}
+          // overflow-clip: 角を丸く切りつつ、パララックスの背景(sticky)がこの枠ではなく、外のスクロールに合わせて止まるように。
+          // relative: 重ね描きの層(直接編集の道具)の基準
+          className="relative overflow-clip rounded-xl bg-white shadow-card"
           // 編集中はボタン・リンクを押しても移動しない(文字を直すためにクリックするので)
           onClickCapture={(e) => {
             if ((e.target as Element).closest("a")) e.preventDefault();
+            de.card.onClickCapture(e);
           }}
+          onPointerMove={de.card.onPointerMove}
+          onPointerLeave={de.card.onPointerLeave}
+          onFocus={de.card.onFocus}
+          onKeyDownCapture={de.card.onKeyDownCapture}
         >
           <LpRoot theme={doc.theme} layout={doc.theme.layout} backdrop={backdrop}>
             {/* ヘッダー: 押すとヘッダーの設定を開く(開いている間はいつも出す)。リンクを押すと、そのセクションまでスクロールする */}
@@ -220,10 +282,11 @@ export function Canvas({
                   full={full}
                   samples={perSection.get(s.id) ?? 0}
                   card={parallax ? (s.id === windowId ? "first" : "rest") : undefined}
+                  onDragHandle={de.startSectionDrag}
                 >
                   <LpSectionView section={s} data={data} text={text} editing />
                 </SectionFrame>
-                {!full && <InsertSlot index={i + 1} ops={ops} />}
+                {!full && <InsertSlot index={i + 1} ops={ops} persist={s.id === selectedId} />}
               </Fragment>
             ))}
             {multi ? (
@@ -253,7 +316,9 @@ export function Canvas({
               editing={{ selected: selectedId === FIXED_CTA_ID, onEdit: () => ops.select(FIXED_CTA_ID) }}
             />
           </LpRoot>
+          {de.overlay}
         </div>
+        )}
         <p className="mt-3 text-center text-[12px] text-subtle">文字はクリックすると、その場で書き換えられます。変更は自動で下書きに保存されます。</p>
       </div>
     </div>
@@ -269,6 +334,7 @@ function SectionFrame({
   full,
   samples,
   card,
+  onDragHandle,
   children,
 }: {
   section: LpSection;
@@ -281,6 +347,8 @@ function SectionFrame({
   samples: number;
   /** パララックスのとき: first = 背景を見せる窓 / rest = カード */
   card?: "first" | "rest";
+  /** 操作の帯の持ち手の pointerdown(ドラッグで並べ替える) */
+  onDragHandle: (e: PointerEvent<HTMLElement>, sectionId: string) => void;
   children: React.ReactNode;
 }) {
   const def = LP_SECTIONS[s.type];
@@ -317,22 +385,47 @@ function SectionFrame({
         )}
       </span>
       {selected && (
-        <div className="absolute top-2 right-2 z-30 flex items-center gap-0.5 rounded-full bg-card p-1 font-sans text-foreground shadow-overlay" onClick={(e) => e.stopPropagation()}>
-          <button type="button" className="btn-icon-ghost" title="上へ" aria-label="上へ" disabled={index === 0} onClick={stop(() => ops.move(s.id, -1))}>
-            <ChevronUp />
-          </button>
-          <button type="button" className="btn-icon-ghost" title="下へ" aria-label="下へ" disabled={index === count - 1} onClick={stop(() => ops.move(s.id, 1))}>
-            <ChevronDown />
-          </button>
-          <button type="button" className="btn-icon-ghost" title="複製" aria-label="複製" disabled={full} onClick={stop(() => ops.duplicate(s.id))}>
-            <CopyIcon />
-          </button>
-          <button type="button" className="btn-icon-ghost" title={s.hidden ? "表示する" : "非表示にする"} aria-label={s.hidden ? "表示する" : "非表示にする"} onClick={stop(() => ops.setHidden(s.id, !s.hidden))}>
-            {s.hidden ? <EyeIcon /> : <EyeOffIcon />}
-          </button>
-          <button type="button" className="btn-icon-ghost text-danger hover:text-danger" title="削除" aria-label="削除" onClick={stop(() => ops.remove(s.id))}>
-            <TrashIcon />
-          </button>
+        // 操作の帯: 背の高いセクションでも画面の上に見えているよう、枠の中で sticky にする(外の層は押せない・中の帯だけが押せる)。タッチ・狭い画面では 44px
+        <div className="pointer-events-none absolute inset-y-0 right-2 z-30">
+          <div
+            className="pointer-events-auto sticky top-[calc(var(--lp-sticky-top,0px)+8px)] mt-2 ml-auto flex w-max items-center gap-0.5 rounded-full bg-card p-1 font-sans text-foreground shadow-overlay"
+            onClick={(e) => e.stopPropagation()}
+            data-lp-opsbar
+          >
+            <button
+              type="button"
+              className="inline-flex h-8 shrink-0 cursor-grab touch-none items-center gap-1 rounded-full px-2.5 text-[12px] text-soft transition-colors hover:bg-hover-strong hover:text-icon active:cursor-grabbing touch:h-11! touch:min-w-11!"
+              title="ドラッグして動かす（キーボードは Enter で並べ替えモード）"
+              aria-label="移動（ドラッグ。キーボードでは Enter で並べ替えモード）"
+              data-lp-section-handle
+              onPointerDown={(e) => {
+                e.stopPropagation();
+                onDragHandle(e, s.id);
+              }}
+              onClick={(e) => {
+                e.stopPropagation();
+                if (e.detail === 0) ops.reorder(true); // キーボード(Enter・Space)
+              }}
+            >
+              <GripIcon />
+              <span>移動</span>
+            </button>
+            <button type="button" className="btn-icon-ghost touch:size-11!" title="上へ" aria-label="上へ" disabled={index === 0} onClick={stop(() => ops.move(s.id, -1))}>
+              <ChevronUp />
+            </button>
+            <button type="button" className="btn-icon-ghost touch:size-11!" title="下へ" aria-label="下へ" disabled={index === count - 1} onClick={stop(() => ops.move(s.id, 1))}>
+              <ChevronDown />
+            </button>
+            <button type="button" className="btn-icon-ghost touch:size-11!" title="複製" aria-label="複製" disabled={full} onClick={stop(() => ops.duplicate(s.id))}>
+              <CopyIcon />
+            </button>
+            <button type="button" className="btn-icon-ghost touch:size-11!" title={s.hidden ? "表示する" : "非表示にする"} aria-label={s.hidden ? "表示する" : "非表示にする"} onClick={stop(() => ops.setHidden(s.id, !s.hidden))}>
+              {s.hidden ? <EyeIcon /> : <EyeOffIcon />}
+            </button>
+            <button type="button" className="btn-icon-ghost text-danger hover:text-danger touch:size-11!" title="削除" aria-label="削除" onClick={stop(() => ops.remove(s.id))}>
+              <TrashIcon />
+            </button>
+          </div>
         </div>
       )}
     </div>
@@ -340,12 +433,13 @@ function SectionFrame({
 }
 
 /** セクションの境目に出る「ここに追加」 */
-function InsertSlot({ index, ops }: { index: number; ops: EditorOps }) {
+function InsertSlot({ index, ops, persist = false }: { index: number; ops: EditorOps; persist?: boolean }) {
   return (
     <div className="group/slot relative z-30 h-0" onClick={(e) => e.stopPropagation()}>
-      <div className="absolute inset-x-0 -top-3 flex h-6 items-center justify-center opacity-0 transition-opacity duration-150 group-hover/slot:opacity-100 focus-within:opacity-100">
+      {/* ホバーのない端末(タッチ)では、選んでいるセクションの直下だけ、いつも出す */}
+      <div className={`absolute inset-x-0 -top-3 flex h-6 items-center justify-center opacity-0 transition-opacity duration-150 group-hover/slot:opacity-100 focus-within:opacity-100 ${persist ? "[@media(hover:none)]:opacity-100" : ""}`}>
         <span className="absolute inset-x-0 top-1/2 h-0.5 -translate-y-1/2 bg-primary/70" aria-hidden />
-        <button type="button" className="relative flex items-center gap-1 rounded-full bg-primary px-3 py-1 font-sans text-[12px] leading-none text-primary-foreground shadow-primary" onClick={() => ops.openAdd(index)}>
+        <button type="button" className="relative flex items-center gap-1 rounded-full bg-primary px-3 py-1 font-sans text-[12px] leading-none text-primary-foreground shadow-primary touch:min-h-11" onClick={() => ops.openAdd(index)}>
           <PlusIcon className="size-3" />
           ここに追加
         </button>

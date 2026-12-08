@@ -104,18 +104,39 @@ export function SectionHead({
   );
 }
 
-/** 写真の枠。写真が無いときは配色に合わせた淡い面を出す(編集画面では「写真を選ぶ」案内も) */
-export function Photo({ src, className = "", editing = false }: { src: string | null; className?: string; editing?: boolean }) {
+/**
+ * 写真の枠。写真が無いときは配色に合わせた淡い面を出す。
+ * 編集画面(editing)で path(写真の場所。例: "steps.1.image")を渡すと、画面の上で写真を差し替えるための印を付ける
+ * (data-lp-photo・フォーカスできる・読み上げの名前)。道具そのもの(ボタン・枠)は編集画面が重ねて描く。公開ページの HTML は変わらない
+ */
+export function Photo({ src, className = "", editing = false, path, label }: { src: string | null; className?: string; editing?: boolean; path?: string; label?: string }) {
+  const mark = editing && path ? photoAttrs(path, label, src === null) : null;
   return src ? (
     // eslint-disable-next-line @next/next/no-img-element -- お客様がアップロードした画像。サイズが決まっていないので img で出す
-    <img src={src} alt="" className={`size-full object-cover ${className}`} />
+    <img src={src} alt="" className={`size-full object-cover ${className}`} {...mark} />
   ) : (
-    <div className={`flex size-full items-center justify-center bg-[linear-gradient(135deg,var(--lp-surface),var(--lp-line))] ${className}`} aria-hidden>
-      {editing && <span className="rounded-full bg-(--lp-bg)/80 px-4 py-2 text-[13px] text-(--lp-muted)">写真はサイドバーの「内容」で選べます</span>}
+    <div className={`flex size-full items-center justify-center bg-[linear-gradient(135deg,var(--lp-surface),var(--lp-line))] ${className}`} aria-hidden={mark ? undefined : true} {...mark}>
+      {editing && !path && <span className="rounded-full bg-(--lp-bg)/80 px-4 py-2 text-[13px] text-(--lp-muted)">写真はサイドバーの「内容」で選べます</span>}
     </div>
   );
 }
 
+/** 写真の印(編集画面だけ)。写真でない要素(番号の面・名前の 1 文字の丸・背景)にも、同じ印を付けて使う */
+export const photoAttrs = (path: string, label: string | undefined, empty: boolean) =>
+  ({
+    "data-lp-photo": path,
+    "data-lp-photo-empty": empty ? "" : undefined,
+    tabIndex: 0,
+    role: "button",
+    "aria-label": `写真を${empty ? "選ぶ" : "変える"}${label ? `(${label})` : ""}`,
+  }) as const;
+
+/**
+ * 一覧の項目の印(編集画面だけ)。項目の外側の、今ある要素(<li>・<tr>・<div>)にそのまま足す。list = 一覧の場所(入れ子は番号つき。例: "categories.0.rows")
+ * label = 呼び名(読み上げ用。例: "ステップ" → 「ステップ 2」)。公開ページ(editing でない)では何も足さない
+ */
+export const itemAttrs = (editing: boolean | undefined, list: string, i: number, label: string) =>
+  editing ? ({ "data-lp-item": `${list}.${i}`, tabIndex: -1, role: "group", "aria-label": `${label} ${i + 1}`, "aria-describedby": "lp-item-help" } as const) : {};
 
 /**
  * Google マップの地図。編集画面(live = false)では、地図を読み込まず目印だけを出す
@@ -138,8 +159,12 @@ export function MapFrame({ data, className }: { data: Pick<LpSources, "map" | "s
 }
 
 /** 編集画面で、空の一覧の場所を示す(公開ページでは出さない) */
-export function EmptyHint({ children }: { children: ReactNode }) {
-  return <p className="rounded-2xl border border-dashed border-(--lp-line) px-6 py-10 text-center text-[14px] text-(--lp-muted)">{children}</p>;
+export function EmptyHint({ children, list }: { children: ReactNode; /** 空の一覧の場所(例: "items")。編集画面が、ここへ「追加」を置くための印 */ list?: string }) {
+  return (
+    <p className="rounded-2xl border border-dashed border-(--lp-line) px-6 py-10 text-center text-[14px] text-(--lp-muted)" data-lp-empty={list}>
+      {children}
+    </p>
+  );
 }
 
 /** 写真が無い人の丸(名前の 1 文字目) */

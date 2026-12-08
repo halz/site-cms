@@ -1,6 +1,6 @@
 "use client";
 
-import { LP_LIST_MAX } from "@/lp/core/doc";
+import { sectionList } from "@/lp/core/doc";
 import { type FieldsProps } from "@/lp/editor/field-kit";
 import { ListEditor, TextField } from "@/lp/editor/fields";
 
@@ -13,14 +13,13 @@ export function ReasonsFields({ section, set }: FieldsProps<"reasons">) {
       <TextField label="説明文（任意）" value={p.lead} multiline rows={2} maxLength={400} onChange={(v) => set("lead", v)} />
       <ListEditor
         items={p.items}
-        max={LP_LIST_MAX.reasons}
+        list={sectionList("reasons", "items")}
         itemLabel={(i) => `理由 ${i + 1}`}
         addLabel="理由を追加"
         fields={[
           { key: "title", label: "見出し", maxLength: 60 },
           { key: "body", label: "説明", multiline: true, rows: 3, maxLength: 400 },
         ]}
-        newItem={() => ({ title: "", body: "" })}
         onText={(i, k, v) => set(`items.${i}.${k}`, v)}
         onItems={(items) => set("items", items, false)}
       />

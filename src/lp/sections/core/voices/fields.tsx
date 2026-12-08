@@ -1,6 +1,6 @@
 "use client";
 
-import { LP_LIST_MAX } from "@/lp/core/doc";
+import { sectionList } from "@/lp/core/doc";
 import { type FieldsProps } from "@/lp/editor/field-kit";
 import { ListEditor, TextField } from "@/lp/editor/fields";
 
@@ -13,7 +13,7 @@ export function VoicesFields({ section, set }: FieldsProps<"voices">) {
       <TextField label="見出し" value={p.heading} maxLength={80} onChange={(v) => set("heading", v)} />
       <ListEditor
         items={p.items}
-        max={LP_LIST_MAX.voices}
+        list={sectionList("voices", "items")}
         itemLabel={(i) => `お客様の声 ${i + 1}`}
         addLabel="お客様の声を追加"
         fields={[
@@ -21,7 +21,6 @@ export function VoicesFields({ section, set }: FieldsProps<"voices">) {
           { key: "name", label: "お名前（例: K 様）", maxLength: 40 },
           { key: "attribute", label: "年代・ご利用内容（任意。例: 30代・ご来店）", maxLength: 40 },
         ]}
-        newItem={() => ({ text: "", name: "", attribute: "" })}
         onText={(i, k, v) => set(`items.${i}.${k}`, v)}
         onItems={(items) => set("items", items, false)}
       />

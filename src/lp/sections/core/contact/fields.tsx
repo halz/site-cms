@@ -1,6 +1,6 @@
 "use client";
 
-import { contactChoices, LP_LIST_MAX } from "@/lp/core/doc";
+import { contactChoices, sectionList } from "@/lp/core/doc";
 import { AdminLink, type FieldsProps } from "@/lp/editor/field-kit";
 import { ImageField, ListEditor, SelectField, TextField, Toggle } from "@/lp/editor/fields";
 import { CONTACT_SECTION_LIMITS, newContactMethod } from "./def";
@@ -24,7 +24,7 @@ export function ContactFields({ section, set, data, pageId }: FieldsProps<"conta
       </p>
       <ListEditor
         items={p.methods}
-        max={LP_LIST_MAX.contactMethods}
+        list={sectionList("contact", "methods")}
         itemLabel={(i) => `手段 ${i + 1}`}
         addLabel="連絡手段を追加"
         fields={[

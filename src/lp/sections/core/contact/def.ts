@@ -49,6 +49,9 @@ export const contact = defineSection<"contact", ContactProps>({
     image: image(o.image),
   }),
   needs: [],
+  lists: [
+    { path: "methods", label: "連絡手段", max: LP_LIST_MAX.contactMethods, create: () => newContactMethod() },
+  ],
   headerLinkLabel: "ご予約",
   usesImage: (variant) => variant === "split",
   ai: {

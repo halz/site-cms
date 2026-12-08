@@ -21,6 +21,9 @@ export const voices = defineSection<"voices", VoicesProps>({
     items: list(o.items, LP_LIST_MAX.voices, (x) => ({ text: str(x.text, 600), name: str(x.name, 40), attribute: str(x.attribute, 40) })),
   }),
   needs: [],
+  lists: [
+    { path: "items", label: "お客様の声", max: LP_LIST_MAX.voices, create: () => ({ text: "", name: "", attribute: "" }) },
+  ],
   headerLinkLabel: "お客様の声",
   // お客様の声は、ご感想そのものを AI に書き換えさせない(見出しだけ)
   ai: { text: [{ path: "heading", label: "見出し" }], current: (p) => ({ heading: p.heading }), note: "お客様の声は、ご感想そのものは AI で書き換えません（見出しだけ）。" },

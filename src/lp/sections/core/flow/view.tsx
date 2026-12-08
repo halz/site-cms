@@ -4,7 +4,7 @@
 // 写真つきで、どのステップにも写真が無いときは、番号の面を低くする(縦に間延びしない)
 // 見出しも説明も空のステップは公開ページでは出さず、番号を詰める。所要時間が空なら札を出さない
 import type { CSSProperties } from "react";
-import { EmptyHint, Photo, SectionHead, sectionPad, type SectionProps, shownItems, wrap } from "@/lp/ui/section-kit";
+import { EmptyHint, itemAttrs, Photo, photoAttrs, SectionHead, sectionPad, type SectionProps, shownItems, wrap } from "@/lp/ui/section-kit";
 
 const pad2 = (n: number) => String(n).padStart(2, "0");
 
@@ -14,7 +14,7 @@ export function Flow({ section: s, text, editing = false }: SectionProps<"flow">
   if (!steps.length && !editing) return null;
   const n = steps.length;
   const head = <SectionHead sectionId={s.id} text={text} eyebrow={p.eyebrow} autoEyebrow="FLOW" heading={p.heading} lead={p.lead} editing={editing} />;
-  const empty = !p.steps.length && <EmptyHint>ステップはサイドバーの「内容」で追加できます</EmptyHint>;
+  const empty = !p.steps.length && <EmptyHint list="steps">ステップはまだありません</EmptyHint>;
   const title = (i: number, v: string) => text({ sectionId: s.id, path: `steps.${i}.title`, value: v, as: "p", className: "text-[17px] leading-snug font-semibold" });
   const body = (i: number, v: string) => text({ sectionId: s.id, path: `steps.${i}.body`, value: v, as: "p", className: "text-[14px] leading-[1.9] text-(--lp-muted)" });
   const duration = (i: number, v: string) =>
@@ -46,12 +46,12 @@ export function Flow({ section: s, text, editing = false }: SectionProps<"flow">
           {empty}
           <ol className={`grid grid-cols-1 gap-4 ${cols}`}>
             {steps.map(({ item: st, i }, k) => (
-              <li key={i} className={`flex flex-col overflow-hidden rounded-2xl bg-(--lp-surface) ${photo ? "" : "gap-3 p-6"}`}>
-                {photo && (st.image || numbered) && (
+              <li key={i} className={`flex flex-col overflow-hidden rounded-2xl bg-(--lp-surface) ${photo ? "" : "gap-3 p-6"}`} {...itemAttrs(editing, "steps", i, "ステップ")}>
+                {photo && (st.image || numbered || editing) && (
                   <div className={`relative w-full ${st.image || anyPhoto ? "aspect-[4/3]" : "h-20"} ${compact ? "hidden @3xl:block" : ""}`}>
                     {st.image ? (
                       <>
-                        <Photo src={st.image} />
+                        <Photo src={st.image} editing={editing} path={`steps.${i}.image`} label={`流れ ${k + 1} 番目`} />
                         {numbered && (
                           <span className="absolute top-3 left-3 flex size-10 items-center justify-center rounded-full bg-(--lp-accent) text-[15px] leading-none font-semibold text-(--lp-accent-fg) tabular-nums" aria-hidden>
                             {pad2(k + 1)}
@@ -61,7 +61,7 @@ export function Flow({ section: s, text, editing = false }: SectionProps<"flow">
                     ) : (
                       <div
                         className={`flex size-full items-center justify-center bg-[linear-gradient(135deg,var(--lp-surface),var(--lp-line))] leading-none font-semibold text-(--lp-accent) tabular-nums ${anyPhoto ? "text-[clamp(44px,7cqw,64px)]" : "text-[40px]"}`}
-                        aria-hidden
+                        {...(editing ? photoAttrs(`steps.${i}.image`, `流れ ${k + 1} 番目`, true) : { "aria-hidden": true })}
                       >
                         {pad2(k + 1)}
                       </div>
@@ -95,7 +95,7 @@ export function Flow({ section: s, text, editing = false }: SectionProps<"flow">
       <section className={sectionPad}>
         <div className={`${wrap} flex flex-col gap-10`}>
           {head}
-          <div className="mx-auto flex w-full max-w-[640px] flex-col gap-3 rounded-2xl bg-(--lp-surface) p-6">
+          <div className="mx-auto flex w-full max-w-[640px] flex-col gap-3 rounded-2xl bg-(--lp-surface) p-6" {...itemAttrs(editing, "steps", i, "ステップ")}>
             {title(i, st.title)}
             {body(i, st.body)}
             {duration(i, st.duration)}
@@ -117,7 +117,7 @@ export function Flow({ section: s, text, editing = false }: SectionProps<"flow">
             const last = k === n - 1;
             const colEnd = two && (k + 1) % perCol === 0; // PC で列の末尾(線を引かない)
             return (
-              <li key={i} className={`relative flex gap-4 ${last ? "pb-0" : colEnd ? "pb-8 @3xl:pb-0" : "pb-8"}`}>
+              <li key={i} className={`relative flex gap-4 ${last ? "pb-0" : colEnd ? "pb-8 @3xl:pb-0" : "pb-8"}`} {...itemAttrs(editing, "steps", i, "ステップ")}>
                 <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-(--lp-accent) text-[15px] leading-none font-semibold text-(--lp-accent-fg) tabular-nums" aria-hidden>
                   {k + 1}
                 </span>
