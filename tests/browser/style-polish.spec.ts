@@ -1,0 +1,462 @@
+// スタイルの見た目の小さな修正(P5c。design/style-review-p5.md 5.1・5.2・5.4・5.5)を、本物の Chromium で確かめる:
+//  ・左寄せのスタイル(力強い)だけ、中央に置いた細い枠を見出しの左端にそろえる(幅 1100)。中央寄せの 4 スタイルは変わらない。色帯の最後の予約は中央のまま
+//  ・薄い強調色(白・クリーム・薄いピンク・薄い水色)は、ボタンに内側の線が付き、色帯は反転の色になる。濃い色は変わらない
+//  ・お店の色を直した理由の知らせ(最大 2 つ。role=status)
+//  ・スタイルを選ぶ画面の「これまでの見た目」の絵が、ナチュラルと形で見分けられる(フォントは読み込まない)
+//  ・lp-style.css の主な要素の計算後の値を、5 スタイルで固定する(宣言の順番が変わって見た目が変わったら落ちる)
+import type { Page } from "@playwright/test";
+import { contrast } from "@/lp/core/color";
+import { colorReasons, LP_COLOR_REASON_TEXT } from "@/lp/core/correction";
+import { LP_WEB_FONT_BASE } from "@/lp/core/fonts";
+import { type LpSection, type LpSectionType, newSection } from "@/lp/core/doc";
+import { BTN_EDGE_W, LP_STYLE_IDS, LP_STYLES, type LpStyleId, styledColors } from "@/lp/core/style";
+import { expect, openDb, openEditor, resetPage, test } from "./fixtures";
+import { PAGE_ID } from "./docs";
+
+type Doc = { theme: Record<string, unknown>; sections: unknown[]; header: Record<string, unknown>; fixedCta: Record<string, unknown> };
+async function readDoc(kind: "style" | "styleAll"): Promise<Doc> {
+  const c = await openDb();
+  const r = await c.execute({ sql: "select draft from lp_pages where id = ?", args: [PAGE_ID[kind]] });
+  c.close();
+  return JSON.parse(String(r.rows[0].draft)) as Doc;
+}
+async function writeDoc(kind: "style" | "styleAll", doc: Doc) {
+  const c = await openDb();
+  // 共通のヘッダー・フッターの設定(lp-site)が、ほかのテストで残っていると、ページのヘッダーの設定が使われない。この確かめは、ページ自身のヘッダーを使う
+  await c.execute("delete from settings where key = 'lp-site'");
+  await c.execute({ sql: "update lp_pages set draft = ? where id = ?", args: [JSON.stringify(doc), PAGE_ID[kind]] });
+  c.close();
+}
+
+const LINK = { label: "予約する", kind: "url", url: "https://example.com/reserve" };
+const SECTIONS: [LpSectionType, string][] = [
+  ["hero", "center"],
+  ["concept", "center"],
+  ["flow", "vertical"],
+  ["price", "list"],
+  ["news", "list"],
+  ["faq", "list"],
+  ["stats", "row"],
+  ["cta", "band"],
+  ["cta", "card"],
+];
+/** 確かめる種類のセクションを入れる(ボタンは、予約の設定が無くても出るよう、行き先を決めておく)。ヘッダーは「いつも」出す */
+async function seed(theme: Record<string, unknown>, opts: { sections?: [LpSectionType, string][]; header?: boolean } = {}) {
+  const doc = await readDoc("styleAll");
+  doc.theme = { ...doc.theme, ...theme };
+  doc.sections = (opts.sections ?? SECTIONS).map(([type, variant], i) => {
+    const s = newSection(type, `x${i}-${type}-${variant}`) as LpSection;
+    s.variant = variant;
+    const props = s.props as Record<string, unknown>;
+    if ("button" in props) props.button = { ...LINK };
+    if (type === "news") {
+      props.staleDays = 0;
+      props.items = [{ date: "2026-12-01", title: "年末年始の営業について", body: "営業時間は 10:00〜19:00 です。", tag: "", url: "", image: null }];
+    }
+    return s;
+  });
+  doc.header = { ...doc.header, enabled: opts.header ?? false, show: "always", style: "bar", tone: "glass", showButton: true, button: { ...LINK }, links: [] };
+  await writeDoc("styleAll", doc);
+}
+async function openPreview(page: Page, width = 1100) {
+  await page.setViewportSize({ width, height: 900 });
+  await page.goto(`/admin/lp-preview/${PAGE_ID.styleAll}`, { waitUntil: "networkidle" });
+  await expect(page.locator("[data-lp-root]")).toHaveAttribute("data-lp-style", /./);
+  // 入場の動き(透明度・ずれ)は、位置・幅の測定の邪魔なので止める
+  await page.addStyleTag({ content: "[data-lp-root] *{opacity:1 !important;transform:none !important;transition:none !important;animation:none !important}" });
+}
+const root = (page: Page) => page.locator("[data-lp-root]");
+
+// ---- 1. 左寄せ(5.4) ----
+
+type Box = { left: number; width: number };
+async function geometry(page: Page) {
+  return await page.evaluate(() => {
+    const box = (el: Element | null): { left: number; width: number } | null => {
+      if (!el) return null;
+      const r = el.getBoundingClientRect();
+      return { left: Math.round(r.left * 10) / 10, width: Math.round(r.width * 10) / 10 };
+    };
+    const sections = [...document.querySelectorAll("[data-lp-root] section")];
+    const inSec = (n: number, sel: string) => sections[n]?.querySelector(sel) ?? null;
+    // コンテナ(見出しと同じ幅の枠): コンセプトの見出しの左端・幅(内容の箱)
+    const stack = sections[1]?.querySelector('[data-lp-k~="stack"], div') as HTMLElement | null;
+    const wrapCs = stack ? getComputedStyle(stack) : null;
+    const wr = stack?.getBoundingClientRect();
+    const wrap = wr && wrapCs ? { left: wr.left + parseFloat(wrapCs.paddingLeft), width: wr.width - parseFloat(wrapCs.paddingLeft) - parseFloat(wrapCs.paddingRight) } : null;
+    const h2 = sections[1]?.querySelector("h2");
+    const cs = (el: Element | null) => (el ? getComputedStyle(el) : null);
+    const body = sections[1]?.querySelector(".lp-body, p.lp-body") ?? null;
+    return {
+      wrap,
+      headLeft: h2 ? h2.getBoundingClientRect().left : null,
+      heroCopy: box(inSec(0, "[data-lpm-hero]")),
+      heroAlign: cs(inSec(0, "[data-lpm-hero]"))?.textAlign ?? null,
+      conceptBody: box(body?.parentElement?.matches('[data-lp-k~="measure"]') ? body.parentElement : body),
+      conceptAlign: cs(body)?.textAlign ?? null,
+      flow: box(inSec(2, 'ol[data-lp-k~="col"]')),
+      price: box(inSec(3, '[data-lp-k~="full"]')),
+      news: box(inSec(4, 'ul[data-lp-k~="full"]')),
+      faqList: box(inSec(5, "[data-lpm-stagger]")),
+      faqRow: box(inSec(5, '[data-lpm-stagger] > [data-lp-k~="read"]')),
+      ctaBandBtn: box(sections[7]?.querySelector("a") ?? null),
+      vw: document.documentElement.clientWidth,
+    } satisfies Record<string, unknown> as Record<string, unknown>;
+  });
+}
+type Geo = {
+  wrap: Box;
+  headLeft: number;
+  heroCopy: Box;
+  heroAlign: string;
+  conceptBody: Box;
+  conceptAlign: string;
+  flow: Box;
+  price: Box;
+  news: Box;
+  faqList: Box;
+  faqRow: Box;
+  ctaBandBtn: Box;
+  vw: number;
+};
+
+test.describe("左寄せのスタイル(力強い)は、細い枠を見出しの左端にそろえる(幅 1100)", () => {
+  test("力強い: 流れ・料金表・お知らせ・よくある質問・コンセプト・メインビジュアルが見出しの左端。色帯の最後の予約は中央", async ({ page }) => {
+    test.setTimeout(60_000);
+    await resetPage("styleAll");
+    await seed({ style: "bold", color: { kind: "style" }, font: "sans" });
+    await openPreview(page);
+    await expect(root(page)).toHaveAttribute("data-lp-align", "left");
+    const g = (await geometry(page)) as unknown as Geo;
+    const left = g.wrap.left;
+    const near = (a: number, b: number, what: string, tol = 1.5) => expect(Math.abs(a - b), `${what}: ${a} vs ${b}`).toBeLessThanOrEqual(tol);
+    near(g.headLeft, left, "見出しの左端 = 内容の左端");
+    // 流れ(縦並び): 左端から、幅は min(100%, 44rem)
+    near(g.flow.left, left, "流れの左端");
+    near(g.flow.width, Math.min(g.wrap.width, 704), "流れの幅");
+    // 料金表・お知らせ・よくある質問: 見出しと同じ幅
+    near(g.price.left, left, "料金表の左端");
+    near(g.price.width, g.wrap.width, "料金表の幅");
+    near(g.news.left, left, "お知らせの左端");
+    near(g.news.width, g.wrap.width, "お知らせの幅");
+    near(g.faqList.left, left, "よくある質問の左端");
+    near(g.faqList.width, g.wrap.width, "よくある質問の幅");
+    expect(g.faqRow.width, "問いの行は 52rem(832px)まで").toBeLessThanOrEqual(832 + 0.5);
+    near(g.faqRow.left, left, "問いの行の左端");
+    // コンセプト: 左寄せ・本文は 40em まで
+    expect(["left", "start"]).toContain(g.conceptAlign);
+    near(g.conceptBody.left, left, "コンセプトの本文の左端");
+    expect(g.conceptBody.width, "本文は --lp-measure(40em = 640px)まで").toBeLessThanOrEqual(640 + 0.5);
+    // メインビジュアル(テキストの案): 左寄せ・幅は 44rem まで
+    expect(["left", "start"]).toContain(g.heroAlign);
+    near(g.heroCopy.left, left, "メインビジュアルの文字の左端");
+    expect(g.heroCopy.width).toBeLessThanOrEqual(704 + 0.5);
+    // 色帯の最後の予約(CTA)は、中央のまま
+    near(g.ctaBandBtn.left + g.ctaBandBtn.width / 2, g.vw / 2, "色帯の予約ボタンは中央", 2);
+  });
+
+  for (const style of LP_STYLE_IDS.filter((s) => s !== "bold")) {
+    test(`${style}(中央寄せ): 細い枠は、これまでどおり中央(幅も同じ)`, async ({ page }) => {
+      test.setTimeout(60_000);
+      await resetPage("styleAll");
+      await seed({ style, color: { kind: "style" }, font: "sans" });
+      await openPreview(page);
+      await expect(root(page)).toHaveAttribute("data-lp-align", "center");
+      const g = (await geometry(page)) as unknown as Geo;
+      const centered = (b: Box, what: string) => expect(Math.abs(b.left + b.width / 2 - (g.wrap.left + g.wrap.width / 2)), `${what} は中央`).toBeLessThanOrEqual(1.5);
+      // これまでの幅のまま(max-w-[640px]・720px・760px・3xl = 768px)
+      expect(g.flow.width).toBe(640);
+      expect(g.price.width).toBe(720);
+      expect(g.news.width).toBe(760);
+      expect(g.faqList.width).toBe(768);
+      centered(g.flow, "流れ");
+      centered(g.price, "料金表");
+      centered(g.news, "お知らせ");
+      centered(g.faqList, "よくある質問");
+      centered(g.heroCopy, "メインビジュアル");
+      expect(g.heroAlign).toBe("center");
+      expect(g.conceptAlign).toBe("center");
+      centered(g.ctaBandBtn, "色帯の予約ボタン");
+    });
+  }
+});
+
+// ---- 2. 薄い強調色: ボタンの線・色帯の反転(5.1) ----
+
+const LIGHT = ["#ffffff", "#fff8e7", "#ffe4e1", "#e0f2fe"];
+const rgb = (hex: string) => {
+  const n = parseInt(hex.slice(1), 16);
+  return `rgb(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255})`;
+};
+type BtnRead = { shadow: string; bg: string; color: string; label: string };
+async function readButtons(page: Page): Promise<{ hero: BtnRead; cta: BtnRead; header: BtnRead | null; band: BtnRead; bandSection: { bg: string; color: string } }> {
+  return await page.evaluate(() => {
+    const read = (el: Element | null): BtnRead | null => {
+      if (!el) return null;
+      const cs = getComputedStyle(el);
+      return { shadow: cs.boxShadow, bg: cs.backgroundColor, color: cs.color, label: (el.textContent ?? "").trim() };
+    };
+    const sections = [...document.querySelectorAll("[data-lp-root] section")];
+    const btnIn = (n: number) => sections[n]?.querySelector('a[data-lp-btn]') ?? null;
+    const band = sections[sections.length - 2];
+    const bcs = getComputedStyle(band);
+    return {
+      hero: read(btnIn(0))!,
+      cta: read(btnIn(sections.length - 1))!,
+      header: read(document.querySelector("[data-lp-root] .lp-header:not([data-tone='accent']) .lp-header-cta")),
+      band: read(band.querySelector("a[data-lp-btn]"))!,
+      bandSection: { bg: bcs.backgroundColor, color: bcs.color },
+    };
+  });
+}
+const SECTIONS_BTN: [LpSectionType, string][] = [
+  ["hero", "center"],
+  ["concept", "center"],
+  ["stats", "row"],
+  ["cta", "band"],
+  ["cta", "card"],
+];
+
+test.describe("薄い強調色: ボタンに内側の線・色帯は反転(5 スタイル × 薄い 4 色 + 濃い 1 色)", () => {
+  for (const style of LP_STYLE_IDS) {
+    test(`${style}`, async ({ page }) => {
+      test.setTimeout(120_000);
+      for (const hex of [...LIGHT, "#1f3a68"]) {
+        await resetPage("styleAll");
+        await seed({ style, color: { kind: "brand", hex }, font: "sans" }, { sections: SECTIONS_BTN, header: true });
+        await openPreview(page);
+        const c = styledColors(style, { kind: "brand", hex });
+        const light = LIGHT.includes(hex);
+        const w = BTN_EDGE_W[style];
+        const b = await readButtons(page);
+        const ctx = `${style} ${hex}`;
+        const popShadow = style === "pop" ? `${rgb(c.fg)} 3px 3px 0px 0px` : null;
+        const edge = `${rgb(c.accentText)} 0px 0px 0px ${w}px inset`;
+        for (const [name, btn] of [["メインビジュアルの主ボタン", b.hero], ["CTA のボタン", b.cta], ...(b.header ? [["ヘッダーの予約ボタン", b.header] as const] : [])] as const) {
+          expect(btn.bg, `${ctx} ${name} の地は accent`).toBe(rgb(c.accent));
+          if (light) {
+            expect(btn.shadow, `${ctx} ${name}`).toContain(edge);
+            if (popShadow && name !== "ヘッダーの予約ボタン") expect(btn.shadow, `${ctx} ${name} ポップの影と両立`).toContain(popShadow);
+          } else {
+            expect(btn.shadow, `${ctx} ${name}`).not.toContain("inset");
+          }
+        }
+        // 線の色(accentText)は、地・面の両方で 4.5:1 以上
+        expect(contrast(c.accentText, c.bg)).toBeGreaterThanOrEqual(4.5);
+        expect(contrast(c.accentText, c.surface)).toBeGreaterThanOrEqual(4.5);
+        // 色帯(accent の地): 薄い色は反転(地 = fg・文字 = bg)・濃い色は accent のまま。帯の上の白いボタンには線を付けない
+        if (light) {
+          expect(b.bandSection.bg, `${ctx} 帯は反転`).toBe(rgb(c.fg));
+          expect(b.bandSection.color, `${ctx} 帯の文字`).toBe(rgb(c.bg));
+          expect(b.band.bg, `${ctx} 帯の上のボタンは明るい地`).toBe(rgb(c.bg));
+          expect(b.band.color, `${ctx} 帯の上のボタンの文字`).toBe(rgb(c.fg));
+        } else {
+          expect(b.bandSection.bg, `${ctx} 帯は accent のまま`).toBe(rgb(c.accent));
+          expect(b.bandSection.color).toBe(rgb(c.accentFg));
+        }
+        expect(b.band.shadow, `${ctx} 帯の上のボタンには線を付けない`).not.toContain("inset");
+        // ボタンの大きさは線で変わらない(内側の影)
+        const h = await page.locator("[data-lp-root] a[data-lp-k~='btn']").first().evaluate((el) => (el as HTMLElement).offsetHeight);
+        expect(h, `${ctx} ボタンの高さ`).toBeGreaterThanOrEqual(48);
+      }
+    });
+  }
+
+  test("ヘッダーの予約ボタン(薄い色)にも線が付く", async ({ page }) => {
+    await resetPage("styleAll");
+    await seed({ style: "natural", color: { kind: "brand", hex: "#ffffff" }, font: "sans" }, { sections: SECTIONS_BTN, header: true });
+    await openPreview(page);
+    const header = page.locator("[data-lp-root] .lp-header-cta").first();
+    await expect(header).toHaveCount(1);
+    const c = styledColors("natural", { kind: "brand", hex: "#ffffff" });
+    expect(await header.evaluate((el) => getComputedStyle(el).boxShadow)).toContain(`${rgb(c.accentText)} 0px 0px 0px 1.5px inset`);
+  });
+});
+
+// ---- 3. 色を直した理由の知らせ(5.2) ----
+
+test.describe("お店の色を直した理由の知らせ", () => {
+  test("理由は優先の順に最大 2 つ・role=status の中。色が読める濃さで変化が小さいときは何も出ない", async ({ page }) => {
+    test.setTimeout(60_000);
+    await resetPage("style");
+    await openEditor(page, "style");
+    await page.locator('[data-color-kind="brand"]').click();
+    const region = page.locator('[data-brand-color] [role="status"]');
+    await expect(region).toHaveCount(1);
+    const hex = page.getByRole("textbox", { name: "お店の色(6 桁の色コード)" });
+    const texts = async (c: string) => {
+      await hex.fill(c);
+      const want = colorReasons(c, "natural").map((r) => LP_COLOR_REASON_TEXT[r]);
+      if (want.length) await expect(region.locator("[data-brand-adjusted]")).toHaveText(want);
+      else await expect(region.locator("[data-brand-adjusted]")).toHaveCount(0);
+      return want;
+    };
+    expect(await texts("#ffffff")).toEqual([LP_COLOR_REASON_TEXT.edge, LP_COLOR_REASON_TEXT.text]);
+    expect(await texts("#ffe4e1")).toEqual([LP_COLOR_REASON_TEXT.edge, LP_COLOR_REASON_TEXT.text]);
+    expect(await texts("#ffff00")).toEqual([LP_COLOR_REASON_TEXT.edge, LP_COLOR_REASON_TEXT.chroma]);
+    expect(await texts("#aa66aa")).toEqual([LP_COLOR_REASON_TEXT.dark]);
+    expect(await texts("#444433")).toEqual([LP_COLOR_REASON_TEXT.gray]);
+    expect(await texts("#1f3a68")).toEqual([]);
+    // 入力した色と使う色は、並べて出る
+    await expect(page.locator("[data-brand-compare]")).toBeVisible();
+    // 画面の上でも、薄い色のページはボタンに線が付く(ルートに印)
+    await hex.fill("#ffffff");
+    await expect(page.locator("[data-lp-canvas] [data-lp-root]").first()).toHaveAttribute("data-lp-edge", "");
+    await hex.fill("#1f3a68");
+    await expect(page.locator("[data-lp-canvas] [data-lp-root]").first()).not.toHaveAttribute("data-lp-edge", "");
+  });
+});
+
+// ---- 4. 「これまでの見た目」の絵(5.5) ----
+
+test.describe("スタイルを選ぶ画面の「これまでの見た目」の絵", () => {
+  test("ナチュラルと形で見分けられる(見出し・カード・札・英字ラベル)。フォントは読み込まない", async ({ page }) => {
+    test.setTimeout(60_000);
+    await resetPage("style");
+    // 従来方式のページにする(スタイル・色・密度を持たない)
+    const d = await (async () => {
+      const c = await openDb();
+      const r = await c.execute({ sql: "select draft from lp_pages where id = ?", args: [PAGE_ID.style] });
+      c.close();
+      return JSON.parse(String(r.rows[0].draft)) as Doc;
+    })();
+    const legacyTheme = Object.fromEntries(Object.entries(d.theme).filter(([k]) => !["style", "color", "density"].includes(k)));
+    const c = await openDb();
+    await c.execute({ sql: "update lp_pages set draft = ? where id = ?", args: [JSON.stringify({ ...d, theme: { ...legacyTheme, palette: "linen", font: "sans" } }), PAGE_ID.style] });
+    c.close();
+    const fonts: string[] = [];
+    page.on("request", (r) => {
+      if (new URL(r.url()).pathname.startsWith(`${LP_WEB_FONT_BASE}/`)) fonts.push(r.url());
+    });
+    await openEditor(page, "style");
+    const legacy = page.locator("[data-style-option=\"legacy\"] [data-legacy-sample]");
+    await expect(legacy).toBeVisible();
+    const read = await legacy.evaluate((el) => {
+      const cs = (sel: string) => getComputedStyle(el.querySelector(sel)!);
+      const heading = cs("[data-legacy-heading]");
+      const eyebrow = cs("[data-legacy-eyebrow]");
+      const card = cs("[data-legacy-card]");
+      const badge = cs("[data-legacy-badge]");
+      return {
+        heading: { weight: heading.fontWeight, ls: heading.letterSpacing, size: heading.fontSize, family: heading.fontFamily },
+        eyebrow: { transform: eyebrow.textTransform, ls: eyebrow.letterSpacing, style: eyebrow.fontStyle, size: parseFloat(eyebrow.fontSize) },
+        card: { bg: card.backgroundColor, border: `${card.borderTopWidth} ${card.borderTopStyle}`, radius: card.borderTopLeftRadius },
+        badge: { text: (el.querySelector("[data-legacy-badge]")?.textContent ?? "").trim(), bg: badge.backgroundColor, color: badge.color },
+        buttonRadius: getComputedStyle(el.querySelector("[data-legacy-card]")!.nextElementSibling!).borderTopLeftRadius,
+      };
+    });
+    expect(read.heading.weight).toBe("600");
+    expect(parseFloat(read.heading.ls)).toBeCloseTo(parseFloat(read.heading.size) * 0.04, 1);
+    expect(read.heading.family).toMatch(/Hiragino Sans|Noto Sans JP/);
+    expect(read.eyebrow.transform).toBe("uppercase");
+    expect(parseFloat(read.eyebrow.ls)).toBeCloseTo(read.eyebrow.size * 0.1, 1);
+    expect(read.eyebrow.style).toBe("normal");
+    expect(read.card.bg, "カードは塗りなし").toBe("rgba(0, 0, 0, 0)");
+    expect(read.card.border).toBe("1px solid");
+    expect(read.card.radius).toBe("16px");
+    expect(read.buttonRadius).toBe("999px");
+    expect(read.badge.text).toBe("いまのまま");
+    // 札の地は --muted、文字は --soft(画面の変数)
+    const vars = await page.evaluate(() => {
+      const probe = document.createElement("span");
+      document.body.append(probe);
+      const get = (v: string) => {
+        probe.style.color = `var(${v})`;
+        return getComputedStyle(probe).color;
+      };
+      const out = { muted: get("--muted"), soft: get("--soft") };
+      probe.remove();
+      return out;
+    });
+    expect(read.badge.bg).toBe(vars.muted);
+    expect(read.badge.color).toBe(vars.soft);
+    // ナチュラルの絵は、そのまま(札なし・カードは塗り)
+    const natural = page.locator('[data-style-option="natural"]');
+    await expect(natural).toBeVisible();
+    expect(await natural.locator("[data-legacy-badge]").count()).toBe(0);
+    // この画面を開いても、Web フォントは読み込まない(絵は端末の書体)
+    expect(fonts, "フォントのリクエスト").toEqual([]);
+  });
+});
+
+// ---- 5. lp-style.css の計算後の値(宣言の順番で見た目が変わらないことの固定) ----
+
+type Pin = Record<string, unknown>;
+/**
+ * 書体を端末の書体(ゴシック)にして、色はスタイルの標準色・幅 1100 で測った値(PIN_DUMP=1 で作り直せる)。
+ * 値の意味: 見出し・項目の見出し・ボタン(太さ・角・高さ・色)・英字ラベル・番号・数字・ヘッダーの予約ボタン・色帯と帯の上のボタン・カード
+ */
+const PINS: Record<LpStyleId, Pin> = {
+  minimal: {"h1": {"font-weight": "500", "font-size": "48px", "letter-spacing": "3.84px", "line-height": "69.6px"}, "h2": {"font-weight": "500", "font-size": "28px", "letter-spacing": "3.36px", "line-height": "40.6px"}, "h3": {"font-weight": "500", "font-size": "16px"}, "button": {"border-top-left-radius": "0px", "min-height": "48px", "font-weight": "700", "background-color": "rgb(22, 22, 22)", "color": "rgb(255, 255, 255)", "box-shadow": "none", "border-top-width": "0px"}, "label": {"font-size": "11px", "letter-spacing": "3.08px", "text-transform": "uppercase", "font-style": "normal", "color": "rgb(22, 22, 22)"}, "num": {"font-variant-numeric": "tabular-nums", "font-weight": "500"}, "stat": {"font-size": "43.3333px"}, "header": {"border-top-left-radius": "0px", "font-weight": "700", "background-color": "rgb(22, 22, 22)", "color": "rgb(255, 255, 255)"}, "band": {"bg": "rgb(22, 22, 22)", "color": "rgb(255, 255, 255)", "btn": {"background-color": "rgb(255, 255, 255)", "color": "rgb(22, 22, 22)"}}, "card": {"border-top-left-radius": "2px", "border-top-width": "1px", "background-color": "rgba(0, 0, 0, 0)"}},
+  natural: {"h1": {"font-weight": "500", "font-size": "52px", "letter-spacing": "3.12px", "line-height": "75.4px"}, "h2": {"font-weight": "500", "font-size": "32px", "letter-spacing": "2.56px", "line-height": "46.4px"}, "h3": {"font-weight": "500", "font-size": "17px"}, "button": {"border-top-left-radius": "999px", "min-height": "48px", "font-weight": "700", "background-color": "rgb(107, 79, 58)", "color": "rgb(255, 255, 255)", "box-shadow": "none", "border-top-width": "0px"}, "label": {"font-size": "15px", "letter-spacing": "2.4px", "text-transform": "none", "font-style": "italic", "color": "rgb(107, 79, 58)"}, "num": {"font-variant-numeric": "tabular-nums", "font-weight": "500"}, "stat": {"font-size": "43.3333px"}, "header": {"border-top-left-radius": "999px", "font-weight": "700", "background-color": "rgb(107, 79, 58)", "color": "rgb(255, 255, 255)"}, "band": {"bg": "rgb(107, 79, 58)", "color": "rgb(255, 255, 255)", "btn": {"background-color": "rgb(255, 255, 255)", "color": "rgb(107, 79, 58)"}}, "card": {"border-top-left-radius": "14px", "border-top-width": "0px", "background-color": "rgb(241, 235, 225)"}},
+  pop: {"h1": {"font-weight": "700", "font-size": "64px", "letter-spacing": "1.28px", "line-height": "86.4px"}, "h2": {"font-weight": "700", "font-size": "40px", "letter-spacing": "0.8px", "line-height": "54px"}, "h3": {"font-weight": "700", "font-size": "18px"}, "button": {"border-top-left-radius": "999px", "min-height": "48px", "font-weight": "700", "background-color": "rgb(194, 65, 12)", "color": "rgb(255, 255, 255)", "box-shadow": "rgb(42, 33, 24) 3px 3px 0px 0px", "border-top-width": "2px"}, "label": {"font-size": "12px", "letter-spacing": "1.2px", "text-transform": "none", "font-style": "normal", "color": "rgb(194, 65, 12)"}, "num": {"font-variant-numeric": "tabular-nums", "font-weight": "600"}, "stat": {"font-size": "43.3333px"}, "header": {"border-top-left-radius": "999px", "font-weight": "700", "background-color": "rgb(194, 65, 12)", "color": "rgb(255, 255, 255)"}, "band": {"bg": "rgb(194, 65, 12)", "color": "rgb(255, 255, 255)", "btn": {"background-color": "rgb(255, 255, 255)", "color": "rgb(194, 65, 12)"}}, "card": {"border-top-left-radius": "24px", "border-top-width": "2px", "background-color": "rgb(255, 239, 201)"}},
+  classic: {"h1": {"font-weight": "700", "font-size": "40px", "letter-spacing": "4px", "line-height": "60px"}, "h2": {"font-weight": "700", "font-size": "30px", "letter-spacing": "4.2px", "line-height": "45px"}, "h3": {"font-weight": "700", "font-size": "17px"}, "button": {"border-top-left-radius": "2px", "min-height": "48px", "font-weight": "600", "background-color": "rgb(138, 42, 37)", "color": "rgb(255, 255, 255)", "box-shadow": "none", "border-top-width": "0px"}, "label": {"font-size": "13px", "letter-spacing": "2.6px", "text-transform": "none", "font-style": "italic", "color": "rgb(138, 42, 37)"}, "num": {"font-variant-numeric": "tabular-nums", "font-weight": "500"}, "stat": {"font-size": "43.3333px"}, "header": {"border-top-left-radius": "2px", "font-weight": "600", "background-color": "rgb(138, 42, 37)", "color": "rgb(255, 255, 255)"}, "band": {"bg": "rgb(138, 42, 37)", "color": "rgb(255, 255, 255)", "btn": {"background-color": "rgb(255, 255, 255)", "color": "rgb(138, 42, 37)"}}, "card": {"border-top-left-radius": "0px", "border-top-width": "1px", "background-color": "rgb(235, 226, 208)"}},
+  bold: {"h1": {"font-weight": "900", "font-size": "56px", "letter-spacing": "normal", "line-height": "72.8px"}, "h2": {"font-weight": "900", "font-size": "40px", "letter-spacing": "0.4px", "line-height": "52px"}, "h3": {"font-weight": "900", "font-size": "17px"}, "button": {"border-top-left-radius": "4px", "min-height": "48px", "font-weight": "900", "background-color": "rgb(179, 38, 30)", "color": "rgb(255, 255, 255)", "box-shadow": "none", "border-top-width": "0px"}, "label": {"font-size": "12px", "letter-spacing": "1.44px", "text-transform": "uppercase", "font-style": "normal", "color": "rgb(17, 20, 24)"}, "num": {"font-variant-numeric": "tabular-nums", "font-weight": "600"}, "stat": {"font-size": "43.3333px"}, "header": {"border-top-left-radius": "4px", "font-weight": "700", "background-color": "rgb(179, 38, 30)", "color": "rgb(255, 255, 255)"}, "band": {"bg": "rgb(179, 38, 30)", "color": "rgb(255, 255, 255)", "btn": {"background-color": "rgb(255, 255, 255)", "color": "rgb(179, 38, 30)"}}, "card": {"border-top-left-radius": "4px", "border-top-width": "4px", "background-color": "rgb(238, 240, 243)"}},
+};
+/** 5 スタイルの、主な要素の計算後の値。値の出どころは core/style.ts のトークン(期待値は、そこから求める) */
+test.describe("lp-style.css: 主な要素の計算後の値を固定する(5 スタイル・幅 1100)", () => {
+  const SEC_PIN: [LpSectionType, string][] = [
+    ["hero", "center"],
+    ["concept", "center"],
+    ["flow", "vertical"],
+    ["price", "list"],
+    ["stats", "row"],
+    ["reasons", "cards"],
+    ["cta", "band"],
+  ];
+  for (const style of LP_STYLE_IDS) {
+    test(`${style}`, async ({ page }) => {
+      test.setTimeout(90_000);
+      await resetPage("styleAll");
+      await seed({ style, color: { kind: "style" }, font: "sans" }, { sections: SEC_PIN, header: true });
+      await openPreview(page);
+      const s = LP_STYLES[style];
+      const c = styledColors(style, { kind: "style" });
+      const got = await page.evaluate(() => {
+        const first = (sel: string) => document.querySelector(sel);
+        const cs = (el: Element | null) => (el ? getComputedStyle(el) : null);
+        const pick = (el: Element | null, props: string[]) => Object.fromEntries(props.map((p) => [p, cs(el)?.getPropertyValue(p) ?? "(none)"]));
+        const sections = [...document.querySelectorAll("[data-lp-root] section")];
+        const band = sections[sections.length - 1];
+        return {
+          h1: pick(first("[data-lp-root] h1"), ["font-weight", "font-size", "letter-spacing", "line-height"]),
+          h2: pick(first("[data-lp-root] section:nth-of-type(2) h2, [data-lp-root] h2"), ["font-weight", "font-size", "letter-spacing", "line-height"]),
+          h3: pick(first("[data-lp-root] .lp-h3"), ["font-weight", "font-size"]),
+          button: pick(first("[data-lp-root] a[data-lp-btn][data-lp-k~='btn']"), ["border-top-left-radius", "min-height", "font-weight", "background-color", "color", "box-shadow", "border-top-width"]),
+          label: pick(first("[data-lp-root] .lp-eyebrow"), ["font-size", "letter-spacing", "text-transform", "font-style", "color"]),
+          num: pick(first("[data-lp-root] .lp-latin"), ["font-variant-numeric", "font-weight"]),
+          stat: pick(first("[data-lp-root] .lp-stat"), ["font-size"]),
+          header: pick(first("[data-lp-root] .lp-header-cta"), ["border-top-left-radius", "font-weight", "background-color", "color"]),
+          band: { bg: cs(band)!.backgroundColor, color: cs(band)!.color, btn: pick(band.querySelector("a[data-lp-btn]"), ["background-color", "color"]) },
+          card: pick(first("[data-lp-root] [data-lp-k~='card'], [data-lp-root] [data-lp-k~='flush']"), ["border-top-left-radius", "border-top-width", "background-color"]),
+        };
+      });
+      const px = (n: number) => `${n}px`;
+      expect(got.h2["font-weight"], "h2 太さ").toBe(String(s.weight.head));
+      expect(got.h2["font-size"], "h2 大きさ").toBe(s.size.h2.startsWith("clamp") ? got.h2["font-size"] : s.size.h2);
+      expect(got.h1["font-weight"], "h1 太さ").toBe(String(s.weight.head));
+      expect(got.h3["font-weight"], "項目の見出し 太さ").toBe(String(s.weight.head));
+      expect(got.button["border-top-left-radius"], "ボタンの角").toBe(s.radius.btn >= 999 ? "999px" : px(s.radius.btn));
+      expect(got.button["min-height"], "ボタンの高さ").toBe("48px");
+      expect(got.button["font-weight"], "ボタンの太さ").toBe(style === "bold" ? "900" : String(s.weight.strong));
+      expect(got.button["background-color"], "ボタンの地").toBe(rgb(c.accent));
+      expect(got.button.color, "ボタンの文字").toBe(rgb(c.accentFg));
+      expect(got.label["font-size"], "英字ラベルの大きさ").toBeTruthy();
+      expect(got.label["text-transform"], "英字ラベルの大文字").toBe(s.deco.labelCase === "upper" ? "uppercase" : "none");
+      expect(got.label.color === rgb(c.accentText) || got.label.color === rgb(c.fg), `英字ラベルの色 ${got.label.color}`).toBe(true);
+      expect(got.num["font-variant-numeric"], "番号の数字").toContain("tabular-nums");
+      expect(got.header["border-top-left-radius"], "ヘッダーの予約ボタンの角").toBe(s.radius.btn >= 999 ? "999px" : px(s.radius.btn));
+      expect(got.header["font-weight"], "ヘッダーの予約ボタンの太さ").toBe(String(s.weight.strong));
+      expect(got.header["background-color"], "ヘッダーの予約ボタンの地").toBe(rgb(c.accent));
+      expect(got.header.color, "ヘッダーの予約ボタンの文字").toBe(rgb(c.accentFg));
+      expect(got.band.bg, "色帯の地").toBe(rgb(c.accent));
+      expect(got.band.color, "色帯の文字(accentFg・不透明 100%)").toBe(rgb(c.accentFg));
+      expect(got.band.btn["background-color"], "色帯の上のボタンの地").toBe(rgb(c.accentFg));
+      expect(got.band.btn.color, "色帯の上のボタンの文字").toBe(rgb(c.accent));
+      expect(got.card["border-top-left-radius"], "カードの角").toBe(px(s.radius.card));
+      // 全体を、書き写した値(PINS)としても固定する(宣言の順番が変わって、どれかが変わったら落ちる)。値を作り直すとき: PIN_DUMP=1 で、この値を出す
+      if (process.env.PIN_DUMP) console.log(`PIN ${style} ${JSON.stringify(got)}`);
+      else expect(got).toEqual(PINS[style]);
+    });
+  }
+});

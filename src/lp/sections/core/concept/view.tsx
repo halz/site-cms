@@ -33,10 +33,10 @@ export function Concept({ section: s, text, editing, look: k = LEGACY_LOOK }: Se
   }
   return (
     <section className={sectionPad} {...k.at("sec")}>
-      <div className={`${wrap} flex flex-col items-center gap-7 text-center`}>
+      <div className={`${wrap} flex flex-col items-center gap-7 text-center`} {...k.at("start")}>
         {heading}
         <span className="h-px w-12 bg-(--lp-accent)" aria-hidden data-lpm-line="center" />
-        <div className="max-w-2xl">{body}</div>
+        <div className="max-w-2xl" {...k.at("measure")}>{body}</div>
       </div>
     </section>
   );

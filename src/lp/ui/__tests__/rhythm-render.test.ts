@@ -64,7 +64,7 @@ describe("余白・帯の印(data-lp-size・band・merge・compact)", () => {
 
 describe("メインビジュアルの高さの印(hero)・項目の間(gap)の幅", () => {
   it("新方式: 中央寄せ・写真を大きく・左右分割に hero の印が付く", () => {
-    expect(render(doc([sec("hero", "center", "h")], STYLED))).toMatch(/data-lp-k="hero"/);
+    expect(render(doc([sec("hero", "center", "h")], STYLED))).toMatch(/data-lp-k="hero startx"/); // startx = 左寄せのスタイルだけ、中央の文字を左へ(P5c)
     expect(render(doc([sec("hero", "photo", "h")], STYLED))).toMatch(/data-lp-k="hero heroPhoto"/);
     const split = render(doc([sec("hero", "split", "h")], STYLED));
     expect(split).toMatch(/data-lp-k="heroMin"/);

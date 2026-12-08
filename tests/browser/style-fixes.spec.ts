@@ -6,6 +6,7 @@
 import type { Page } from "@playwright/test";
 import { contrast } from "@/lp/core/color";
 import { ALL_COLORS } from "@/lp/core/__tests__/colors";
+import { LP_COLOR_REASON_TEXT } from "@/lp/core/correction";
 import { LP_STYLE_IDS, LP_STYLES } from "@/lp/core/style";
 import { expect, openDb, openEditor, publishDirect, resetPage, savedProps, setSavedProp, test, waitSaved } from "./fixtures";
 import { PAGE_ID, PAGE_SLUG, type PageKind, pageDoc } from "./docs";
@@ -372,21 +373,21 @@ test.describe("スタイルの設定の小さな修正", () => {
     }
   });
 
-  test("「文字が読める濃さに自動で調整しました」は、支援技術に伝わる(role=status。領域は最初から置いて、中の文だけ出し入れ)", async ({ page }) => {
+  test("色を直した理由の知らせは、支援技術に伝わる(role=status。領域は最初から置いて、中の文だけ出し入れ)", async ({ page }) => {
     await page.locator('[data-color-kind="brand"]').click();
     const region = page.locator('[data-brand-color] [role="status"]');
     await expect(region).toHaveCount(1);
     await expect(region).toBeEmpty();
     await region.evaluate((el) => ((el as HTMLElement & { __same?: boolean }).__same = true));
     const hex = page.getByRole("textbox", { name: "お店の色(6 桁の色コード)" });
-    await hex.fill("#ffff00"); // 読める濃さに直る色
-    await expect(region).toHaveText("文字が読める濃さに自動で調整しました");
+    await hex.fill("#ffff00"); // 色がうすい(線を付ける)・あざやかすぎる(やわらげる)
+    await expect(region.locator("[data-brand-adjusted]")).toHaveText(["edge", "chroma"].map((r) => LP_COLOR_REASON_TEXT[r as "edge" | "chroma"]));
     // 同じ領域の中に出る(領域ごと作り直さない = 出たときだけ読まれる)。同じ状態のまま別の色にしても、文は作り直されない
     expect(await region.evaluate((el) => (el as HTMLElement & { __same?: boolean }).__same)).toBe(true);
-    const p = region.locator("[data-brand-adjusted]");
+    const p = region.locator('[data-brand-adjusted="edge"]');
     await p.evaluate((el) => ((el as HTMLElement & { __same?: boolean }).__same = true));
     await hex.fill("#ffee00");
-    await expect(region).toHaveText("文字が読める濃さに自動で調整しました");
+    await expect(region.locator("[data-brand-adjusted]")).toHaveText(["edge", "chroma"].map((r) => LP_COLOR_REASON_TEXT[r as "edge" | "chroma"]));
     expect(await p.evaluate((el) => (el as HTMLElement & { __same?: boolean }).__same)).toBe(true);
     // 直らない色にすると、文は消える(領域は残る)
     await hex.fill("#161616");
@@ -398,7 +399,7 @@ test.describe("スタイルの設定の小さな修正", () => {
     const info = await page.evaluate(() => {
       const sample = (id: string) => {
         const el = document.querySelector(`[data-style-option="${id}"] > span`) as HTMLElement;
-        const head = el.firstElementChild as HTMLElement;
+        const head = (el.querySelector("[data-legacy-heading]") ?? el.firstElementChild) as HTMLElement; // 「これまでの見た目」の絵は、先頭が札・英字ラベル(P5c)
         const cs = getComputedStyle(el);
         const hs = getComputedStyle(head);
         return { text: head.textContent, border: cs.borderTopStyle, family: hs.fontFamily, bg: cs.backgroundColor, clipped: head.scrollWidth > head.clientWidth + 1 || el.scrollWidth > el.clientWidth + 1 };

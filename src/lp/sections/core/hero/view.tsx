@@ -6,13 +6,13 @@ export function Hero({ section: s, data, text, editing, look: k = LEGACY_LOOK }:
   // スタイルがあるページ(新方式)で写真が無い「写真を大きく」は、色の面(accent)の上に載る = 文字は accent-fg(写真の上だけが白)
   const onBand = k.styled && !p.image;
   // onPhoto = 写真の上に白い文字で載せる(「写真を大きく」)
-  const copy = (align: string, onPhoto = false) => {
+  const copy = (align: string, onPhoto = false, centered = false) => {
     const muted = onPhoto ? (onBand ? "text-current" : "text-white/85") : "text-(--lp-muted)";
     // 写真・色の面の上は、文字色が決まっている: 英字ラベルは lp-eyebrow(色・地の飾りがある)ではなく書体だけ(lp-latin)、要約は本文(lp-body。色なし)にする
     const eyebrow = onPhoto ? "lp-latin" : "lp-eyebrow";
     const lead = onPhoto ? "lp-body" : "lp-lead";
     return (
-      <div className={`flex flex-col gap-5 ${align}`} data-lpm-hero>
+      <div className={`flex flex-col gap-5 ${align}`} data-lpm-hero {...(centered ? k.at("start", "col") : null)}>
         {text({ sectionId: s.id, path: "eyebrow", value: p.eyebrow, as: "p", className: `text-[12px] leading-none font-medium tracking-[0.28em] ${muted}${k.cls(eyebrow, "lp-nonum")}` })}
         {text({ sectionId: s.id, path: "title", value: p.title, as: "h1", className: `text-[clamp(30px,7.4cqw,60px)] leading-[1.3] font-semibold tracking-[0.03em] ${balance}` })}
         {text({ sectionId: s.id, path: "lead", value: p.lead, as: "p", className: `max-w-xl text-[15px] leading-[2] text-pretty @3xl:text-[16px] ${muted}${k.cls(lead)}` })}
@@ -78,7 +78,7 @@ export function Hero({ section: s, data, text, editing, look: k = LEGACY_LOOK }:
         </>
       )}
       {editing && !p.image && <div className="absolute inset-0 -z-20" {...photoAttrs("image", "背景の写真", true)} />}
-      <div className={`${wrap} flex min-h-[460px] items-center justify-center py-20 @3xl:min-h-[600px]`} {...k.at("hero")}>{copy("items-center text-center")}</div>
+      <div className={`${wrap} flex min-h-[460px] items-center justify-center py-20 @3xl:min-h-[600px]`} {...k.at("hero", "startx")}>{copy("items-center text-center", false, true)}</div>
     </section>
   );
 }

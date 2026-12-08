@@ -70,7 +70,7 @@ export function News({ section: s, data, text, editing = false, look: k = LEGACY
     </li>
   );
   const rows = (xs: typeof shown, extra = "") => (
-    <ul className={`border-t-2 border-(--lp-fg) ${extra}`}>{xs.map((x, k) => row(x, k === xs.length - 1))}</ul>
+    <ul className={`border-t-2 border-(--lp-fg) ${extra}`} {...(extra.includes("mx-auto") ? k.at("full") : null)}>{xs.map((x, k) => row(x, k === xs.length - 1))}</ul>
   );
 
   let content: ReactNode;
@@ -102,7 +102,7 @@ export function News({ section: s, data, text, editing = false, look: k = LEGACY
     const f = first.item;
     content = (
       <div className="flex flex-col gap-8">
-        <div className={`mx-auto grid w-full max-w-4xl items-center gap-6 @3xl:grid-cols-2 @3xl:gap-10 ${off(first.i)}`} {...itemAttrs(editing, "items", first.i, "お知らせ")}>
+        <div className={`mx-auto grid w-full max-w-4xl items-center gap-6 @3xl:grid-cols-2 @3xl:gap-10 ${off(first.i)}`} {...k.at("full")} {...itemAttrs(editing, "items", first.i, "お知らせ")}>
           <div className="relative aspect-[4/3] w-full overflow-hidden rounded-2xl bg-(--lp-surface)" {...k.at("img")}>
             {f.image ? (
               <Photo src={f.image} editing={editing} path={`items.${first.i}.image`} label="お知らせの写真" />
@@ -129,7 +129,7 @@ export function News({ section: s, data, text, editing = false, look: k = LEGACY
     // 一覧。1 件だけのときは、面に入れ、Instagram があれば右に誘導のリンク
     content =
       n === 1 && ig ? (
-        <div className="mx-auto flex w-full max-w-[760px] flex-col gap-4 rounded-2xl bg-(--lp-surface) px-6 py-2 @3xl:flex-row @3xl:items-center @3xl:gap-6" {...k.at("flush")}>
+        <div className="mx-auto flex w-full max-w-[760px] flex-col gap-4 rounded-2xl bg-(--lp-surface) px-6 py-2 @3xl:flex-row @3xl:items-center @3xl:gap-6" {...k.at("flush", "full")}>
           <div className="min-w-0 flex-1">{rows(shown, "border-t-0")}</div>
           <a href={ig} target="_blank" rel="noopener noreferrer" className="shrink-0 pb-4 text-[14px] font-semibold text-(--lp-accent) underline decoration-(--lp-line) underline-offset-4 @3xl:pb-0">
             Instagram で最新情報 →
@@ -152,7 +152,7 @@ export function News({ section: s, data, text, editing = false, look: k = LEGACY
 /** お知らせが 0 件のときの、Instagram への誘導(1 行の帯 + ボタン) */
 function IgBand({ href, look: k }: { href: string; look: LpLook }) {
   return (
-    <div className="mx-auto flex w-full max-w-[760px] flex-col items-center gap-4 rounded-2xl bg-(--lp-surface) px-6 py-8 text-center @3xl:flex-row @3xl:justify-between @3xl:text-left" {...k.at("card")}>
+    <div className="mx-auto flex w-full max-w-[760px] flex-col items-center gap-4 rounded-2xl bg-(--lp-surface) px-6 py-8 text-center @3xl:flex-row @3xl:justify-between @3xl:text-left" {...k.at("card", "full")}>
       <p className="text-[15px] leading-[1.8]">最新の情報は Instagram でご案内しています。</p>
       <a href={href} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-12 shrink-0 items-center justify-center rounded-full bg-(--lp-accent) px-8 py-3 text-[15px] leading-tight font-semibold tracking-[0.06em] text-(--lp-accent-fg)" {...k.at("btn")} data-lp-btn>
         Instagram を見る

@@ -105,7 +105,7 @@ export function Flow({ section: s, text, editing = false, look: k = LEGACY_LOOK 
       <section className={sectionPad} {...k.at("sec")}>
         <div className={`${wrap} flex flex-col gap-10`} {...k.at("stack")}>
           {head}
-          <div className="mx-auto flex w-full max-w-[640px] flex-col gap-3 rounded-2xl bg-(--lp-surface) p-6" {...k.at("card")} {...itemAttrs(editing, "steps", i, "ステップ")}>
+          <div className="mx-auto flex w-full max-w-[640px] flex-col gap-3 rounded-2xl bg-(--lp-surface) p-6" {...k.at("card", "col")} {...itemAttrs(editing, "steps", i, "ステップ")}>
             {title(i, st.title)}
             {body(i, st.body)}
             {duration(i, st.duration)}
@@ -122,6 +122,7 @@ export function Flow({ section: s, text, editing = false, look: k = LEGACY_LOOK 
         <ol
           className={`mx-auto grid w-full ${two ? "max-w-5xl @3xl:grid-flow-col @3xl:grid-rows-(--flow-rows) @3xl:gap-x-14" : "max-w-[640px]"}`}
           style={two ? ({ "--flow-rows": `repeat(${perCol}, auto)` } as CSSProperties) : undefined}
+          {...(two ? k.at("full") : k.at("col"))}
         >
           {steps.map(({ item: st, i }, kk) => {
             const last = kk === n - 1;

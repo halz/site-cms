@@ -4,6 +4,7 @@
 //  ・キーボードで操作できる・押す場所が 44px 以上・暗い画面・幅 320 でも使える
 //  ・5 スタイル × 3 密度 × 幅 320/390/1100/1920 で、全セクションの全デザイン案が横にはみ出さない
 import type { Page } from "@playwright/test";
+import { colorReasons, LP_COLOR_REASON_TEXT } from "@/lp/core/correction";
 import { brandAdjusted, LP_DENSITY_IDS, LP_STYLE_IDS, LP_STYLES } from "@/lp/core/style";
 import { expect, openDb, openEditor, publishDirect, resetPage, test, waitSaved } from "./fixtures";
 import { PAGE_ID, PAGE_SLUG, type PageKind } from "./docs";
@@ -68,7 +69,8 @@ test.describe("スタイルを選ぶ", () => {
     const adj = brandAdjusted("#ffff00", "bold");
     expect(adj.changed).toBe(true);
     await expect(page.locator("[data-brand-used]")).toHaveText(adj.used);
-    await expect(page.locator("[data-brand-adjusted]")).toHaveText("文字が読める濃さに自動で調整しました");
+    // 色を直した理由・足した線の知らせ(最大 2 つ。P5c): 黄は、色がうすい(線)・あざやかすぎる(やわらげた)
+    await expect(page.locator("[data-brand-adjusted]")).toHaveText(colorReasons("#ffff00", "bold").map((r) => LP_COLOR_REASON_TEXT[r]));
     await expect.poll(() => cssVar(page, "--lp-accent")).not.toBe(afterStyle);
     await page.getByLabel("お店の色を選ぶ").fill("#2e7d32");
     await expect.poll(async () => (await savedTheme("style")).color).toEqual({ kind: "brand", hex: "#2e7d32" });

@@ -6,6 +6,7 @@
 // 選択肢は 1 つだけ選ぶ組なので、ラジオグループ(radio-group.tsx)。矢印キーで動かして選べる
 import { useState } from "react";
 import { type LpDoc, type LpFontId, LP_FONTS, LP_PALETTE_IDS, LP_PALETTES } from "@/lp/core/doc";
+import { colorReasons, LP_COLOR_REASON_TEXT } from "@/lp/core/correction";
 import { setColor, setDensity, setStyle, setTheme } from "@/lp/core/edit";
 import {
   brandAdjusted,
@@ -54,15 +55,28 @@ function StyleSample({ id }: { id: LpStyleId }) {
   );
 }
 
-/** 「これまでの見た目」の見本(いまの配色・ゴシック体・これまでの角)。スタイルの見本と見分けられるよう、点線の枠で囲む(スタイルを持たない = 「枠のない見た目」の目印) */
+/**
+ * 「これまでの見た目」の見本。色は、いまの配色のまま(従来方式のページは、そのページの配色で描くのが正しい)。
+ * 形を、従来の実物に合わせて、ナチュラル(塗りのカード・明朝の見出し)と見分けられるようにする(P5c。design/style-review-p5.md 5.5):
+ * 見出し = ゴシック・太さ 600・字間 0.04em / カード = 塗りなし・1px の線(--lp-line)・角丸 16 / ボタン = 丸(999)・塗り / 英字ラベル = 小さな大文字(字間 0.1em・斜体なし) / 左上に「いまのまま」の札(灰色の地・--soft の文字)。
+ * 見本は端末の書体のまま(この画面を開いても Web フォントを読み込まない)。点線の枠は、スタイルを持たない目印
+ */
 function LegacySample({ palette }: { palette: LpDoc["theme"]["palette"] }) {
   const p = LP_PALETTES[palette];
   return (
-    <span className="block overflow-hidden rounded-md border-2 border-dashed border-black/30 p-2" style={{ background: p.bg, color: p.fg }} aria-hidden>
-      <span className="block text-[15px] leading-tight font-semibold">{SAMPLE_HEAD}</span>
+    <span className="relative block overflow-hidden rounded-md border-2 border-dashed border-black/30 p-2 pt-5" style={{ background: p.bg, color: p.fg }} aria-hidden data-legacy-sample>
+      <span className="absolute top-0 left-0 rounded-br-md bg-muted px-1.5 py-px text-[9px] leading-tight text-soft" data-legacy-badge>
+        いまのまま
+      </span>
+      <span className="block text-[9px] leading-none font-medium uppercase not-italic" style={{ letterSpacing: "0.1em", fontFamily: LP_FONTS.sans.stack }} data-legacy-eyebrow>
+        News
+      </span>
+      <span className="mt-1 block text-[15px] leading-tight" style={{ fontFamily: LP_FONTS.sans.stack, fontWeight: 600, letterSpacing: "0.04em" }} data-legacy-heading>
+        {SAMPLE_HEAD}
+      </span>
       <span className="mt-1.5 flex items-center gap-1.5">
-        <span className="block h-5 flex-1 rounded-lg" style={{ background: p.surface }} />
-        <span className="block h-5 w-8 rounded-full" style={{ background: p.accent }} />
+        <span className="block h-5 flex-1" style={{ border: `1px solid ${p.line}`, borderRadius: 16 }} data-legacy-card />
+        <span className="block h-5 w-8" style={{ background: p.accent, borderRadius: 999 }} />
       </span>
     </span>
   );
@@ -185,7 +199,7 @@ function Swatches({ colors }: { colors: string[] }) {
   );
 }
 
-/** お店の色: 色の選び + 6 桁の色コード。入力した色と、使う色(文字が読める濃さに直したあと)を並べて見せる */
+/** お店の色: 色の選び + 6 桁の色コード。入力した色と、使う色(文字が読める濃さに直したあと)を並べて見せ、直した理由を 1〜2 行で知らせる */
 function BrandColor({ hex, style, ops }: { hex: string; style: LpStyleId; ops: EditorOps }) {
   // 打ちかけの文字(6 桁になるまで保存しない)。欄を離れたら、保存済みの色に戻す
   const [draft, setDraft] = useState<string | null>(null);
@@ -193,6 +207,8 @@ function BrandColor({ hex, style, ops }: { hex: string; style: LpStyleId; ops: E
   const invalid = draft !== null && !isBrandHex(withHash(draft));
   const apply = (v: string) => ops.apply((d) => setColor(d, { kind: "brand", hex: v.toLowerCase() }), "style:brand");
   const adj = brandAdjusted(hex, style);
+  // 色を直した理由・足した線の説明(最大 2 つ。変化が小さいときは出さない。core/correction.ts)
+  const reasons = colorReasons(hex, style);
   return (
     <div className="space-y-3 rounded-lg border border-border p-3" data-brand-color>
       <div className="flex items-center gap-2">
@@ -246,12 +262,12 @@ function BrandColor({ hex, style, ops }: { hex: string; style: LpStyleId; ops: E
         </div>
       </div>
       {/* 支援技術に伝える領域(role=status。画面に出しているあいだ変わらない文は、読み直されない)。領域は最初から置いて、中の文だけ出し入れする */}
-      <div role="status" className={adj.changed ? "" : "-mt-3"}>
-        {adj.changed && (
-          <p className="text-[12px] leading-relaxed text-soft" data-brand-adjusted>
-            文字が読める濃さに自動で調整しました
+      <div role="status" className={reasons.length ? "space-y-1" : "-mt-3"}>
+        {reasons.map((r) => (
+          <p key={r} className="text-[12px] leading-relaxed text-soft" data-brand-adjusted={r}>
+            {LP_COLOR_REASON_TEXT[r]}
           </p>
-        )}
+        ))}
       </div>
     </div>
   );

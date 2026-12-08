@@ -226,6 +226,34 @@
 :where([data-lp-style][data-lp-align="left"] .lp-aligned) {
   text-align: left;
 }
+/* 左寄せのスタイル(力強い。P5c。design/style-review-p5.md 5.4)だけ: 中央に置いた細い枠・中央寄せのまとまりを、見出しの左端にそろえる。
+   中央寄せの 4 スタイルは何も変わらない。印(data-lp-k)の意味は ui/section-kit.tsx の LpRole。色帯の最後の予約(CTA)は印を付けない = 中央のまま */
+:where([data-lp-style][data-lp-align="left"] :is([data-lp-k~="narrow"], [data-lp-k~="full"], [data-lp-k~="col"])) {
+  margin-inline: 0 auto;
+}
+/* full: 見出しと同じ幅(料金表・お知らせ・よくある質問・流れの 2 列) / col: 流れ(縦並び)・メインビジュアルの文字(幅は 44rem まで) */
+:where([data-lp-style][data-lp-align="left"] [data-lp-k~="full"]) {
+  max-width: none;
+}
+:where([data-lp-style][data-lp-align="left"] [data-lp-k~="col"]) {
+  width: min(100%, 44rem);
+  max-width: none;
+}
+/* measure: コンセプトの本文(40em) / read: よくある質問の問いの行(右に余白を残す) */
+:where([data-lp-style][data-lp-align="left"] [data-lp-k~="measure"]) {
+  max-width: var(--lp-measure);
+}
+:where([data-lp-style][data-lp-align="left"] [data-lp-k~="read"]) {
+  max-width: 52rem;
+}
+/* start: 縦に積んで中央に置いたまとまりを左寄せ / startx: 横に並べて中央に置いたものを左へ */
+:where([data-lp-style][data-lp-align="left"] [data-lp-k~="start"]) {
+  align-items: flex-start;
+  text-align: start;
+}
+:where([data-lp-style][data-lp-align="left"] [data-lp-k~="startx"]) {
+  justify-content: flex-start;
+}
 /* 文字の色が決まっている面(色帯・写真の上)では、飾りも周りの文字色にそろえる */
 :where([data-lp-style] :is([class~="bg-(--lp-accent)"], [class~="text-(--lp-accent-fg)"]) [data-lp-k~="head"] h2)::after {
   background: currentColor;
@@ -287,6 +315,13 @@
 }
 :where([data-lp-style] [data-lp-band] :is([data-lp-k~="card"], [data-lp-k~="flush"]) :is([class~="bg-(--lp-surface)"], [class~="bg-(--lp-bg)"]):not([data-lp-k~="card"], [data-lp-k~="flush"])) {
   background-color: var(--lp-band-bg);
+}
+/* 強調色が地(bg)とほぼ同じ薄い色のとき(contrast < 1.3。P5c。5.1): 色帯(強調色の地)は帯として見分けられないので、反転の帯(--lp-inv-*)にする。
+   帯の中の強調色・その上の文字の色の変数を置き換えるだけで、中のボタン(帯の上の白いボタン = 地は accent-fg・文字は accent)・線・飾りもそのまま反転する。
+   ルートの印(data-lp-accent-band="inv")は薄い色のときだけ付く。ヘッダーを強調色にする設定(data-tone="accent")も同じ */
+:where([data-lp-style][data-lp-accent-band="inv"] :is(section[class~="bg-(--lp-accent)"], .lp-header[data-tone="accent"])) {
+  --lp-accent: var(--lp-inv-bg);
+  --lp-accent-fg: var(--lp-inv-fg);
 }
 /* 見出しのまとまりと中身の間(stack) */
 :where([data-lp-style] [data-lp-k~="stack"]) {
@@ -407,6 +442,22 @@
 :where([data-lp-style][data-lp-btnform="solid-square-bold"] [data-lp-k~="btn"]) {
   font-weight: 900;
   letter-spacing: 0.04em;
+}
+
+/* 薄い強調色のボタンの内側の線(P5c。5.1): 強調色が地(bg)・面(surface)のどちらかに近い(コントラスト 3 未満)とき、ルートに data-lp-edge が付く。
+   線は内側の影(inset)なのでボタンの大きさが変わらない。色は --lp-btn-edge(= accentText。地・面の両方で 4.5:1 以上)。
+   対象は強調色の地のボタンすべて(ヘッダーの予約・メインビジュアルの主ボタン・CTA・固定の予約)。帯の上の白いボタンには付けない(地が accent-fg で、条件に当たらない)。
+   ポップの影・固定タブの影とは、box-shadow を重ねて両立する */
+:where([data-lp-style][data-lp-edge] :is(a, button, [data-lp-k~="btn"])[class~="bg-(--lp-accent)"]),
+:where([data-lp-style][data-lp-edge] .lp-header:not([data-tone="accent"]) .lp-header-cta),
+:where([data-lp-style][data-lp-edge] .lp-fixed-btn[data-primary]) {
+  box-shadow: inset 0 0 0 var(--lp-btn-edge-w) var(--lp-btn-edge);
+}
+:where([data-lp-style][data-lp-edge][data-lp-btnform="solid-pill-shadow"] [data-lp-k~="btn"][class~="bg-(--lp-accent)"]) {
+  box-shadow: inset 0 0 0 var(--lp-btn-edge-w) var(--lp-btn-edge), 3px 3px 0 var(--lp-fg);
+}
+:where([data-lp-style][data-lp-edge] .lp-fixed-side) {
+  box-shadow: inset 0 0 0 var(--lp-btn-edge-w) var(--lp-btn-edge), 0 4px 16px rgb(0 0 0 / 0.12);
 }
 
 /* ---- 番号(lp-num): 形は data-lp-num ---- */
