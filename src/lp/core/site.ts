@@ -265,6 +265,31 @@ export function autoAddToNav(site: LpSite, page: Pick<LpNavPage, "id" | "title" 
 }
 
 /**
+ * lp-site を自動の書き込み(初めての公開・ホームの付け替え)で初めて作るときの、ナビの行。
+ * main で作ったサイト(公開ページが 2 つ以上あるのに lp-site が無い)で、ナビが「ホーム + 1 ページ」だけになり、ほかの公開ページへ行けなくなるのを防ぐ。
+ * - 公開中のページをすべて入れる。ホームは先頭に自動で出るので、行には入れない(homeId を渡さなければ、pages の中の isHome のページ)。
+ * - 並びは pages の並び(管理画面のページ一覧の順)。LP_NAV_MAX を超えるぶんは入れず、left に数を返す(画面でお知らせする)
+ * - published = 公開中のページの数(ホームを含む)。pages = ナビに出るページの数(ホームが公開中ならそれも含む)
+ */
+export function initialNav(pages: readonly LpNavPage[], homeId?: number | null): { items: LpNavSetting[]; published: number; pages: number; left: number } {
+  const home = homeId === undefined ? (pages.find((p) => p.isHome)?.id ?? null) : homeId;
+  const live = pages.filter((p) => p.published);
+  const rest = live.filter((p) => p.id !== home);
+  const items = rest.slice(0, LP_NAV_MAX).map((p) => ({ to: pageRef(p.id), label: "" }));
+  return { items, published: live.length, pages: items.length + (live.some((p) => p.id === home) ? 1 : 0), left: rest.length - items.length };
+}
+
+/**
+ * lp-site を初めて作って、共通のヘッダー・ナビ・フッターに切り替わったときの、画面のお知らせの文(直す場所の「ナビ・フッター」へのリンクは、画面が後ろに付ける: 「変更は「ナビ・フッター」で」)。
+ * 何が変わったか(全ページのヘッダーとフッターが共通になった・ナビに公開中のページを入れた)と、入りきらなかったページがあればその数
+ */
+export function sharedNoticeText(by: "publish" | "home", s: { pages: number; left: number }): string {
+  const head = by === "home" ? "ホームを付け替えました。" : "公開しました。";
+  const left = s.left > 0 ? `入りきらない ${s.left} ページは、ナビに入れていません。` : "";
+  return `${head}全ページのヘッダーとフッターが共通になり、ナビに公開中の ${s.pages} ページを入れました。${left}`;
+}
+
+/**
  * ホームを付け替える(または外す)とき、ナビから消えるページが出ないようにする。
  * ナビの先頭は常に「いまのホーム」なので、そのままだと元のホームがナビから消える。元のホームを、新しいホームがいた位置(新しいホームが一覧に無ければ先頭)に入れる。
  * 一覧が 7 件でいっぱいで入らないときだけ、元のホームは外れる(dropped = true)

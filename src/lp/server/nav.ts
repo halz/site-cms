@@ -1,5 +1,5 @@
 import "server-only";
-import { autoAddToNav, LP_NAV_MAX, parsePageRef, rebaseNavForHome } from "@/lp/core/site";
+import { autoAddToNav, initialNav, LP_NAV_MAX, parsePageRef, rebaseNavForHome } from "@/lp/core/site";
 import { getLpPage, hasPublishedBefore, listLpNavPages } from "@/lp/server/store";
 import { getHomeHeader, getLpSite, readLpSite, updateLpSite } from "@/lp/server/site";
 
@@ -33,8 +33,27 @@ export async function pinSharedHeader(opts: { writesSite: boolean }): Promise<bo
   return pinned;
 }
 
-/** 公開したあとの、ナビの更新の結果。added = 足したときのページの名前 / full = 足したかったがナビがいっぱいで足せなかった */
-export type NavAfterPublish = { added: string | null; full: boolean };
+/** lp-site を自動の書き込みで初めて作って、共通のヘッダー・ナビ・フッターに切り替わったとき。pages = ナビに入れたページの数(ホームを含む)/ left = 入りきらずに入れなかった公開ページの数 */
+export type NavShared = { pages: number; left: number };
+
+/**
+ * lp-site が無いサイト(main で作った既存のサイト)で、公開ページが 2 つ以上あるとき、lp-site を初めて作る。
+ * 公開中のページをすべてナビに入れる(ホームが先頭、あとは管理画面の並び順、上限まで)。ホームの公開中ヘッダーも同じ書き込みで写す。
+ * 公開ページが 1 つ以下、または lp-site がすでにある(持ち主が「ナビ・フッター」で保存した・前に作られた)ときは何もしない(null)。
+ * homeId = 付け替えたあとのホーム(省略は、いまのホーム)
+ */
+async function createSharedSite(homeId?: number | null): Promise<NavShared | null> {
+  const { saved } = await readLpSite();
+  if (saved) return null;
+  const plan = initialNav(await listLpNavPages(), homeId);
+  if (plan.published < 2) return null;
+  const header = await getHomeHeader();
+  await updateLpSite((current) => ({ ...current, nav: { ...current.nav, items: plan.items }, header: current.header ?? header }));
+  return { pages: plan.pages, left: plan.left };
+}
+
+/** 公開したあとの、ナビの更新の結果。added = 足したときのページの名前 / full = 足したかったがナビがいっぱいで足せなかった / shared = 共通のヘッダー・ナビ・フッターに切り替わった(画面でお知らせする) */
+export type NavAfterPublish = { added: string | null; full: boolean; shared: NavShared | null };
 
 /**
  * 公開したあとに呼ぶ。
@@ -42,7 +61,15 @@ export type NavAfterPublish = { added: string | null; full: boolean };
  * - 共通のヘッダーが無いまま複数ページになったときは、ホームの公開中ヘッダーを写して保存する(pinSharedHeader)
  */
 export async function addToNavAfterFirstPublish(pageId: number, first: boolean): Promise<NavAfterPublish> {
-  const result: NavAfterPublish = { added: null, full: false };
+  const result: NavAfterPublish = { added: null, full: false, shared: null };
+  // lp-site が無いサイトで、初めての公開で公開ページが 2 つ以上になったとき: 公開中のページをすべてナビに入れて作る(「ホーム + このページ」だけにしない)
+  if (first) {
+    result.shared = await createSharedSite();
+    if (result.shared) {
+      result.full = result.shared.left > 0;
+      return result;
+    }
+  }
   const page = first ? await getLpPage(pageId) : null;
   if (page) {
     await updateLpSite((current) => {
@@ -56,11 +83,18 @@ export async function addToNavAfterFirstPublish(pageId: number, first: boolean):
   return result;
 }
 
-/** ホームを付け替える(または外す)前に呼ぶ: 元のホームがナビから消えないよう、設定を直す。戻り値: 一覧がいっぱいで、元のホームを入れられなかったか */
-export async function keepOldHomeInNav(change: { newHomeId: number | null }): Promise<boolean> {
+/** ホームを付け替える(または外す)前に呼ぶ。dropped = 一覧がいっぱいで、元のホームを(lp-site を新しく作ったときは、公開ページを)入れられなかったか / shared = lp-site を新しく作って、共通のヘッダー・ナビ・フッターに切り替わった */
+export type NavAfterHome = { dropped: boolean; shared: NavShared | null };
+
+/** ホームを付け替える(または外す)前に呼ぶ: 元のホームがナビから消えないよう、設定を直す */
+export async function keepOldHomeInNav(change: { newHomeId: number | null }): Promise<NavAfterHome> {
   const pages = await listLpNavPages();
   const oldHome = pages.find((p) => p.isHome) ?? null;
-  if (!oldHome || oldHome.id === change.newHomeId) return false;
+  if (!oldHome || oldHome.id === change.newHomeId) return { dropped: false, shared: null };
+  // lp-site が無いサイトで公開ページが 2 つ以上: 公開中のページをすべてナビに入れて作る(ホームの付け替えで、ナビが「新しいホーム + 前のホーム」だけにならないように)。
+  // 付け替えの前なので、写すヘッダーは前のホームの公開中のもの
+  const shared = await createSharedSite(change.newHomeId);
+  if (shared) return { dropped: shared.left > 0, shared };
   // ホームが変わると、共通のヘッダーが無いサイトは見た目が変わる(ホームのヘッダーを使うため)。付け替えの前に、いまのホームの公開中ヘッダーを写しておく
   await pinSharedHeader({ writesSite: true });
   let dropped = false;
@@ -69,7 +103,7 @@ export async function keepOldHomeInNav(change: { newHomeId: number | null }): Pr
     dropped = r.dropped;
     return r.site;
   });
-  return dropped;
+  return { dropped, shared: null };
 }
 
 /** ページを削除したあと、ナビの設定からその行を外す */

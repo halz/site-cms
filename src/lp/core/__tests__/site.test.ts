@@ -5,6 +5,7 @@ import {
   buildSiteView,
   DEFAULT_SITE_HEADER,
   headerFor,
+  initialNav,
   sharedHeaderOf,
   DEFAULT_LP_SITE,
   footerForm,
@@ -22,6 +23,7 @@ import {
   rebaseNavForHome,
   resolveFooter,
   resolveNav,
+  sharedNoticeText,
 } from "../site";
 
 const page = (id: number, over: Partial<LpNavPage> = {}): LpNavPage => ({ id, slug: `p${id}`, title: `ページ${id}`, isHome: false, published: true, ...over });
@@ -240,6 +242,49 @@ describe("autoAddToNav(初めて公開したページを末尾へ)", () => {
     expect(autoAddToNav(site(), { id: 3, title: "x", isHome: true }).added).toBe(false);
     expect(autoAddToNav(site([[3]]), { id: 3, title: "x", isHome: false }).added).toBe(false);
     expect(autoAddToNav(site([[2], [3], [4], [5], [6], [7], [8]]), { id: 9, title: "x", isHome: false }).added).toBe(false);
+  });
+});
+
+describe("initialNav(lp-site を自動の書き込みで初めて作るときの、ナビの行)", () => {
+  it("公開中のページをすべて入れる。ホームは行に入れず(先頭に自動で出る)、並びはページ一覧の順。下書きは入れない", () => {
+    const pages = [page(1, { isHome: true }), page(4), page(3, { published: false }), page(2), page(5)];
+    const r = initialNav(pages);
+    expect(r.items.map((i) => i.to)).toEqual(["page:4", "page:2", "page:5"]);
+    expect(r).toMatchObject({ published: 4, pages: 4, left: 0 });
+    // 実際のナビ: ホームが先頭
+    expect(resolveNav({ ...DEFAULT_LP_SITE, nav: { ...DEFAULT_LP_SITE.nav, items: r.items } }, pages, null).items.map((i) => i.id)).toEqual([1, 4, 2, 5]);
+  });
+  it("付け替えたあとのホーム(homeId)を、行から外す。前のホームは行に入る", () => {
+    const pages = [page(1, { isHome: true }), page(2), page(3), page(4)];
+    const r = initialNav(pages, 3);
+    expect(r.items.map((i) => i.to)).toEqual(["page:1", "page:2", "page:4"]);
+    expect(r.pages).toBe(4);
+    expect(initialNav(pages, null).items).toHaveLength(4); // ホームを外す
+  });
+  it(`上限(${LP_NAV_MAX} 件)を超えるぶんは入れず、left に数を返す`, () => {
+    const pages = [page(1, { isHome: true }), ...Array.from({ length: 9 }, (_, i) => page(10 + i))];
+    const r = initialNav(pages);
+    expect(r.items).toHaveLength(LP_NAV_MAX);
+    expect(r).toMatchObject({ published: 10, pages: LP_NAV_MAX + 1, left: 2 });
+    expect(r.items[0].to).toBe("page:10");
+  });
+  it("公開中のページの数(published)を返す(2 未満なら、呼ぶ側は共通設定を作らない)", () => {
+    expect(initialNav([page(1, { isHome: true }), page(2, { published: false })]).published).toBe(1);
+  });
+});
+
+describe("sharedNoticeText(共通に切り替わったお知らせの文)", () => {
+  it("何が変わったか(共通のヘッダー・フッター、ナビに入れたページの数)を書く", () => {
+    const t = sharedNoticeText("publish", { pages: 5, left: 0 });
+    expect(t).toContain("公開しました。");
+    expect(t).toContain("全ページのヘッダーとフッターが共通");
+    expect(t).toContain("ナビに公開中の 5 ページ");
+    expect(t).not.toContain("入りきらない");
+  });
+  it("ホームの付け替えと、入りきらなかったページ", () => {
+    const t = sharedNoticeText("home", { pages: 8, left: 2 });
+    expect(t).toContain("ホームを付け替えました。");
+    expect(t).toContain("入りきらない 2 ページは、ナビに入れていません。");
   });
 });
 
