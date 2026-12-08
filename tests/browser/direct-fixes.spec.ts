@@ -756,6 +756,112 @@ test.describe("16b. 必須 1(Code reviewer の再現): ギャラリーの「写�
   });
 });
 
+// ---- 写真を入れたあとの通知: 枚数は実際に入った数 / 上限で入らなかった分はその数と理由 / 1 枚も入らなければ「追加しました」と出さない / 元に戻すは実際に入った分だけ ----
+test.describe("16c. 写真の追加の通知は、実際に入った枚数(上限・待ち中に空きが減る)", () => {
+  const MAX = 24;
+  const gallery = async (n: number) => {
+    await setSavedProp("direct2", "g", "images", Array.from({ length: n }, (_, i) => ({ src: [A, B, C][i % 3], caption: "" })));
+  };
+  const notice = (page: Page) => page.locator("[data-lp-notice]");
+  const png = (n: string, r: number) => ({ name: n, mimeType: "image/png", buffer: colorPng(r, 40, 40) });
+  /** 写真の上に、複数の写真を落とす(index 番目の写真の上) */
+  async function dropOn(page: Page, index: number, n: number) {
+    const target = page.locator(`[data-section-id="g"] [data-lp-photo="images.${index}.src"]`);
+    await target.scrollIntoViewIfNeeded();
+    const box = (await target.boundingBox())!;
+    const files = Array.from({ length: n }, (_, i) => colorPng(30 + i * 40 + index * 7, 200, 60).toString("base64"));
+    const dt = await page.evaluateHandle((list) => {
+      const d = new DataTransfer();
+      list.forEach((b64, i) => d.items.add(new File([Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))], `d${i}.png`, { type: "image/png" })));
+      return d;
+    }, files);
+    const init = { dataTransfer: dt, clientX: box.x + box.width / 2, clientY: box.y + box.height / 2, bubbles: true, cancelable: true };
+    await target.dispatchEvent("dragover", init);
+    await target.dispatchEvent("drop", init);
+  }
+  async function addPhotos(page: Page, n: number) {
+    const chooser = page.waitForEvent("filechooser");
+    await page.locator('[data-lp-add="images"]').click();
+    await (await chooser).setFiles(Array.from({ length: n }, (_, i) => png(`a${i}.png`, 200 + i * 20)));
+  }
+  /** 最初の保存(multipart の送信)だけを止める。Server Action は 1 つずつ動くので、止めた間に始めた保存は、そのあとに順番に並ぶ */
+  async function holdFirstUpload(page: Page) {
+    let release: () => void = () => {};
+    const gate = new Promise<void>((r) => (release = r));
+    let count = 0;
+    await page.route(/\/admin\/lp-editor\/\d+/, async (route) => {
+      const req = route.request();
+      if (req.method() === "POST" && (req.headers()["content-type"] ?? "").startsWith("multipart/form-data") && count++ === 0) await gate;
+      await route.continue();
+    });
+    return { release: () => release() };
+  }
+  const count = async () => (await images()).length;
+
+  test("全部入る: 「2 枚の写真を追加しました」。元に戻す 1 回で、その 2 枚が戻る", async ({ page }) => {
+    await gallery(18);
+    await page.reload();
+    await selectSection(page, "g");
+    await addPhotos(page, 2);
+    await expect(notice(page)).toContainText("2 枚の写真を追加しました", { timeout: 20_000 });
+    await expect.poll(count).toBe(20);
+    await notice(page).getByRole("button", { name: "元に戻す" }).click();
+    await expect.poll(count).toBe(18);
+  });
+
+  test("再現(QA): 22 枚で 2 枚の追加を待つ間に、写真の上への複数ドロップが先に 1 枚足して空きが 1 に減る → 1 枚だけ入り、通知も 1 枚と、入れなかった 1 枚の案内。元に戻すは、その 1 枚だけ", async ({ page }) => {
+    await gallery(22);
+    await page.reload();
+    await selectSection(page, "g");
+    const gate = await holdFirstUpload(page);
+    await dropOn(page, 0, 2); // 差し替え 1 + 足す 1(先に完了する)
+    await expect(page.locator('[data-lp-photo-tool="images.0.src"] .lp-progress')).toBeVisible();
+    await addPhotos(page, 2); // 空き 2 で始まる
+    gate.release();
+    await expect(notice(page)).toContainText(`1 枚の写真を追加しました。上限（${MAX} 枚）のため、1 枚は入れていません`, { timeout: 30_000 });
+    await expect(notice(page)).not.toContainText("2 枚の写真を追加しました");
+    await expect.poll(count, { timeout: 20_000 }).toBe(MAX);
+    await notice(page).getByRole("button", { name: "元に戻す" }).click();
+    await expect.poll(count).toBe(MAX - 1); // 戻るのは、実際に入った 1 枚だけ(先に入れた分は残る)
+  });
+
+  test("待つ間に空きが 0 になる(複数ドロップが 2 つ先に完了): 1 枚も入らない。「追加しました」とは出さず、元に戻すも付けない", async ({ page }) => {
+    await gallery(22);
+    await page.reload();
+    await selectSection(page, "g");
+    const gate = await holdFirstUpload(page);
+    await dropOn(page, 0, 2);
+    await expect(page.locator('[data-lp-photo-tool="images.0.src"] .lp-progress')).toBeVisible();
+    await dropOn(page, 1, 2);
+    await addPhotos(page, 2);
+    gate.release();
+    await expect(notice(page)).toContainText(`上限（${MAX} 枚）のため、写真を追加できませんでした（2 枚）`, { timeout: 30_000 });
+    await expect(notice(page)).not.toContainText("枚の写真を追加しました");
+    await expect(notice(page).getByRole("button", { name: "元に戻す" })).toHaveCount(0);
+    await expect.poll(count, { timeout: 20_000 }).toBe(MAX);
+  });
+
+  test("写真の上への複数ドロップ: 空きが 1 枚(23 枚)に 3 枚を落とす → 「2 枚の写真を入れました」と、入れなかった 1 枚の案内。元に戻す 1 回で、落とす前に戻る", async ({ page }) => {
+    await gallery(MAX - 1);
+    await page.reload();
+    await selectSection(page, "g");
+    await dropOn(page, 0, 3);
+    await expect(notice(page)).toContainText("2 枚の写真を入れました。ギャラリーの上限のため、1 枚は入れていません", { timeout: 20_000 });
+    await expect.poll(count).toBe(MAX);
+    await notice(page).getByRole("button", { name: "元に戻す" }).click();
+    await expect.poll(images).toEqual(Array.from({ length: MAX - 1 }, (_, i) => [A, B, C][i % 3]));
+  });
+
+  test("写真の上への複数ドロップ: 24 枚(空き 0)に 2 枚を落とす → 差し替えた 1 枚だけ「入れました」、足せなかった 1 枚の案内", async ({ page }) => {
+    await gallery(MAX);
+    await page.reload();
+    await selectSection(page, "g");
+    await dropOn(page, 0, 2);
+    await expect(notice(page)).toContainText("1 枚の写真を入れました。ギャラリーの上限のため、1 枚は入れていません", { timeout: 20_000 });
+    await expect.poll(count).toBe(MAX);
+  });
+});
+
 /** 項目の道具の全ボタンが、前面にあって押せる(中心に、そのボタン自身がある。押せない = 別のもの(「＋ 追加」など)が上にある・画面の外)。使えない(無効の)ボタンは数えない。道具が出そろうまで少し待つ */
 async function toolsReachable(page: Page, itemSelector: string): Promise<string[]> {
   const item = page.locator(itemSelector).first();
