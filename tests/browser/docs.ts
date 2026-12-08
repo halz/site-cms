@@ -2,10 +2,12 @@
 import { PIXEL_URL as PIXEL } from "./pixel";
 import { type LpDoc, type LpSection, newSection, normalizeLpDoc, starterDoc } from "@/lp/core/doc";
 
-export type PageKind = "input" | "rich" | "direct" | "pubA" | "pubB";
+export type PageKind = "input" | "rich" | "direct" | "direct2" | "pubA" | "pubB";
 /** ページの ID(seed.mts が、この番号で入れる) */
-export const PAGE_ID: Record<PageKind, number> = { input: 1, rich: 2, direct: 3, pubA: 4, pubB: 5 };
-export const PAGE_SLUG: Record<PageKind, string> = { input: "t-input", rich: "t-rich", direct: "t-direct", pubA: "t-pub-a", pubB: "t-pub-b" };
+export const PAGE_ID: Record<PageKind, number> = { input: 1, rich: 2, direct: 3, pubA: 4, pubB: 5, direct2: 6 };
+export const PAGE_SLUG: Record<PageKind, string> = { input: "t-input", rich: "t-rich", direct: "t-direct", pubA: "t-pub-a", pubB: "t-pub-b", direct2: "t-direct2" };
+/** direct2 のギャラリーの写真 A・B・C(seed.mts が入れる。色が違うので、どれが入ったか見分けられる) */
+export const GALLERY_ASSETS = ["00000000000000000000000000000011", "00000000000000000000000000000012", "00000000000000000000000000000013"] as const;
 
 const sec = (type: Parameters<typeof newSection>[0], id: string, patch: (s: LpSection) => void = () => {}): LpSection => {
   const s = newSection(type, id) as LpSection;
@@ -40,6 +42,18 @@ export function pageDoc(kind: PageKind): LpDoc {
         props(s).heading = "公開の確認";
         props(s).body = "はじめの文章です。";
       }),
+    ];
+  } else if (kind === "direct2") {
+    // 直接編集の修正の確認(保存待ち中の項目の移動・フォーカス・複数ドロップ・幅 320): コンセプトの写真(空)・ギャラリー(写真 A・B・C)・流れ・料金表
+    sections = [
+      sec("concept", "c", (s) => {
+        s.variant = "photo";
+      }),
+      sec("gallery", "g", (s) => {
+        props(s).images = GALLERY_ASSETS.map((id) => ({ src: `/site-assets/${id}`, caption: "" }));
+      }),
+      sec("flow", "f"),
+      sec("price", "pr"),
     ];
   } else {
     // 直接編集(P4a): 流れ(4 ステップ)・FAQ(2 項目)・ギャラリー(写真 2 枚)・コンセプトの写真・セクションが 6 つ
