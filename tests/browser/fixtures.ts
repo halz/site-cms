@@ -23,6 +23,16 @@ export const test = base.extend<{ blocked: string[] }>({
     await context.addInitScript({ content: INIT });
     await use(context);
   },
+  page: async ({ page }, use) => {
+    // ファイル選択の受け取りは、ページを作った直後から有効にしておく。page.waitForEvent("filechooser") は、呼んだ時点から、ブラウザへ「選択画面を横取りする」設定を非同期に送る。
+    // その設定と、直後に押す Enter・クリックは別の経路でページへ届くので、ページが忙しい(CI など)と、押しが先に着いて選択画面が横取りされず、イベントが来ない。
+    // (アプリは input.click() を呼べている。CPU を 4 倍・10 倍に絞ると、設定を待たない形は 15 回中 8・12 回落ち、先に有効にしておく形は 30 回とも通った)
+    page.on("filechooser", () => {});
+    // 手元で、CI のような遅い状態を作る: BROWSER_TEST_CPU_THROTTLE=4(CPU を 4 倍遅くする)
+    const rate = Number(process.env.BROWSER_TEST_CPU_THROTTLE ?? 1);
+    if (rate > 1) await (await page.context().newCDPSession(page)).send("Emulation.setCPUThrottlingRate", { rate });
+    await use(page);
+  },
   blocked: [
     async ({ context }, use) => {
       const blocked: string[] = [];

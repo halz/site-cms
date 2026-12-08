@@ -171,20 +171,10 @@ test.describe("2. フォーカスは body に落ちない", () => {
     await expect(page.locator('[data-lp-photo-tool="image"] button[data-lp-tools]')).toBeVisible();
     await frame.focus();
     await expect(frame).toBeFocused();
-    // 開かなかったときに原因が分かるよう、キーの届き方を記録しておく(CI でだけ起きる揺れの調査用)
-    await page.evaluate(() => {
-      const w = window as unknown as { __keys: unknown[] };
-      w.__keys = [];
-      const d = (e: Event) => `${(e.target as HTMLElement).tagName}:${(e.target as HTMLElement).getAttribute("data-lp-photo") ?? ""}`;
-      addEventListener("keydown", (e) => w.__keys.push(["capture", e.key, d(e)]), true);
-      addEventListener("keydown", (e) => w.__keys.push(["bubble", e.key, e.defaultPrevented]));
-    });
+    // 受け取りの準備(filechooser の横取り)は、fixtures.ts が、ページを作った直後から有効にしてある
     const opened = page.waitForEvent("filechooser", { timeout: 5000 });
     await page.keyboard.press("Enter");
-    const chooser: FileChooser = await opened.catch(async (e: unknown) => {
-      const info = await page.evaluate(() => ({ keys: (window as unknown as { __keys: unknown[] }).__keys, active: `${document.activeElement?.tagName}:${document.activeElement?.getAttribute("data-lp-photo") ?? ""}`, fileInputs: document.querySelectorAll("[data-lp-file-input]").length }));
-      throw new Error(`${String(e)} / ${JSON.stringify(info)}`);
-    });
+    const chooser: FileChooser = await opened;
     await chooser.setFiles({ name: "n.png", mimeType: "image/png", buffer: colorPng(10, 10, 250) });
     await expect.poll(async () => (await savedProps("direct2", "c")).image, { timeout: 15_000 }).toEqual(NEW);
     await expect(page.locator('[data-section-id="c"] [data-lp-photo="image"]')).toBeFocused();
@@ -562,6 +552,36 @@ test.describe("15. 項目を足した直後の ⌘/Ctrl + Z", () => {
     await expect.poll(async () => (await stepTitles())[before]).toBe("");
     expect(await stepCount()).toBe(before + 1); // 足した項目は残っている
     await expect(field).toBeFocused();
+  });
+
+  test("足した欄から別の欄へ移して、また足した欄へ戻っても(何も入力していない)、⌘Z は足したことを取り消さない(Code reviewer の再現)", async ({ page }) => {
+    await selectSection(page, "f");
+    const before = await stepCount();
+    await page.locator('[data-lp-add="steps"]').click();
+    const added = page.locator(`[data-section-id="f"] [data-lp-item="steps.${before}"] [contenteditable]`).first();
+    await expect(added).toBeFocused();
+    const other = page.locator('[data-section-id="f"] [data-lp-item="steps.0"] [contenteditable]').first();
+    await other.click();
+    await expect(other).toBeFocused();
+    await added.click(); // 戻る(入力はしない)
+    await expect(added).toBeFocused();
+    await page.keyboard.press(`${MOD}+Z`);
+    await expect.poll(stepCount).toBe(before + 1); // 足した項目は残る
+    expect(await stepCount()).toBe(before + 1);
+  });
+
+  test("足した欄から、サイドバー・ページの空白へ移して戻っても、⌘Z は足したことを取り消さない", async ({ page }) => {
+    await selectSection(page, "f");
+    const before = await stepCount();
+    await page.locator('[data-lp-add="steps"]').click();
+    const added = page.locator(`[data-section-id="f"] [data-lp-item="steps.${before}"] [contenteditable]`).first();
+    await expect(added).toBeFocused();
+    await page.evaluate(() => (document.activeElement as HTMLElement).blur()); // ページの空白(body)へ
+    await added.focus();
+    await expect(added).toBeFocused();
+    await page.keyboard.press(`${MOD}+Z`);
+    await expect.poll(stepCount).toBe(before + 1);
+    expect(await stepCount()).toBe(before + 1);
   });
 
   test("足した項目から別の欄・別の項目へ移したあとの ⌘Z は、足したことを取り消さない", async ({ page }) => {

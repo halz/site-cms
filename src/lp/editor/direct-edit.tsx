@@ -383,7 +383,28 @@ export function useDirectEdit({
 
   // ---- 項目の操作 ----
   /** 項目を足した直後の内容(足してから何も変えていない間だけ、⌘Z で足したことを取り消す。下の onKeyDownCapture) */
-  const justAdded = useRef<{ doc: LpDoc; sectionId: string; list: string; index: number } | null>(null);
+  const justAdded = useRef<{ doc: LpDoc; sectionId: string; list: string; index: number; field: Element | null } | null>(null);
+  // 足した項目の欄(足した直後に自動でフォーカスが入る欄)から、フォーカスが離れたら、特例は終わり。一度離れて戻っても、復活させない(別の欄・サイドバー・ページの空白へ移った場合を含む)
+  useEffect(() => {
+    const fieldOf = (el: EventTarget | null) => (el instanceof Element ? (el.closest("[contenteditable]") ?? el) : null);
+    const onIn = (e: FocusEvent) => {
+      const j = justAdded.current;
+      if (!j) return;
+      const f = fieldOf(e.target);
+      if (!j.field && f?.closest(`[data-lp-item="${j.list}.${j.index}"]`) && f.closest("[contenteditable]")) j.field = f; // 足した項目の欄への、最初のフォーカス
+      else if (f !== j.field) justAdded.current = null;
+    };
+    const onOut = (e: FocusEvent) => {
+      const j = justAdded.current;
+      if (j && j.field && fieldOf(e.target) === j.field) justAdded.current = null;
+    };
+    document.addEventListener("focusin", onIn);
+    document.addEventListener("focusout", onOut);
+    return () => {
+      document.removeEventListener("focusin", onIn);
+      document.removeEventListener("focusout", onOut);
+    };
+  }, []);
   const addAt = (sectionId: string, list: string, index: number) => {
     const info = listInfo(sectionId, list);
     if (!info || info.count >= info.def.max || !info.def.create) return;
@@ -398,7 +419,7 @@ export function useDirectEdit({
         [{ k: "list-add", sectionId, list, index, n: 1 }],
       )
     ) {
-      justAdded.current = box.doc ? { doc: box.doc, sectionId, list, index } : null;
+      justAdded.current = box.doc ? { doc: box.doc, sectionId, list, index, field: null } : null;
       setFocusAfter({ k: "item", sectionId, list, index, editable: true });
       say(`${info.def.label} ${index + 1} を追加しました`);
     }
@@ -869,7 +890,7 @@ export function useDirectEdit({
     // 1 文字でも入力した・ほかを変えた後は、これまでどおり(欄の「元に戻す」/ 欄の外は文書の「元に戻す」)。やり直し(Shift)・変換中は扱わない
     const fresh = justAdded.current;
     if (typing && mod && !e.shiftKey && !e.altKey && e.key.toLowerCase() === "z") {
-      if (fresh && fresh.sectionId === sectionId && latest.current.doc === fresh.doc && t.closest(`[data-lp-item="${fresh.list}.${fresh.index}"]`)) {
+      if (fresh && fresh.sectionId === sectionId && latest.current.doc === fresh.doc && fresh.field !== null && fresh.field === t.closest("[contenteditable]")) {
         const info = listInfo(sectionId, fresh.list);
         stop();
         justAdded.current = null;
