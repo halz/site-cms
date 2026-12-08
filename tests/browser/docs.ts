@@ -44,7 +44,7 @@ export function pageDoc(kind: PageKind): LpDoc {
       }),
     ];
   } else if (kind === "direct2") {
-    // 直接編集の修正の確認(保存待ち中の項目の移動・フォーカス・複数ドロップ・幅 320): コンセプトの写真(空)・ギャラリー(写真 A・B・C)・流れ・料金表
+    // 直接編集の修正の確認(保存待ち中の項目の移動・フォーカス・複数ドロップ・幅 320): コンセプトの写真(空)・ギャラリー(写真 A・B・C)・流れ・料金表・人物(カード)
     sections = [
       sec("concept", "c", (s) => {
         s.variant = "photo";
@@ -54,6 +54,10 @@ export function pageDoc(kind: PageKind): LpDoc {
       }),
       sec("flow", "f"),
       sec("price", "pr"),
+      // 小さな丸い写真(人物の「カード」)
+      sec("people", "pe", (s) => {
+        s.variant = "cards";
+      }),
     ];
   } else {
     // 直接編集(P4a): 流れ(4 ステップ)・FAQ(2 項目)・ギャラリー(写真 2 枚)・コンセプトの写真・セクションが 6 つ

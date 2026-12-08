@@ -4,9 +4,10 @@
 //  3. ギャラリーへ複数枚を 1 回でドロップしても、元に戻すは 1 回
 //  4. 幅 320 でも、項目の道具は全部が画面の中で押せる
 //  5. 保存に失敗したら、元の写真に戻る / 6. 「写真を追加」が幅 390・320 で切れない
+//  9〜14(2 回目の修正): 親(カテゴリ)の移動を追う・フォーカスを取らない・小さい写真の失敗表示・「＋ 追加」の選択とフォーカス・通信失敗の文言・料金表の「＋ 追加」の重なり
 import type { FileChooser, Page } from "@playwright/test";
-import { expect, openEditor, resetPage, savedProps, setSavedProp, test } from "./fixtures";
-import { GALLERY_ASSETS } from "./docs";
+import { expect, openDb, openEditor, resetPage, savedProps, setSavedProp, test } from "./fixtures";
+import { GALLERY_ASSETS, PAGE_ID } from "./docs";
 import { colorPng } from "./pixel";
 
 const [A, B, C] = GALLERY_ASSETS.map((id) => `/site-assets/${id}`);
@@ -299,4 +300,221 @@ test.describe("8. 空の一覧の案内", () => {
     await expect(hint).toHaveText("ステップはまだありません");
     await expect(page.getByText("サイドバーの「内容」で追加")).toHaveCount(0);
   });
+});
+
+// ---- 2 回目の修正(PR #10 のレビュー・QA の指摘) ----
+
+/** セクションのデザイン案(variant)を、保存済みの下書きで変える */
+async function setSavedVariant(sectionId: string, variant: string) {
+  const c = await openDb();
+  const r = await c.execute({ sql: "select draft from lp_pages where id = ?", args: [PAGE_ID.direct2] });
+  const doc = JSON.parse(String(r.rows[0].draft)) as { sections: { id: string; variant: string }[] };
+  doc.sections.find((x) => x.id === sectionId)!.variant = variant;
+  await c.execute({ sql: "update lp_pages set draft = ? where id = ?", args: [JSON.stringify(doc), PAGE_ID.direct2] });
+  c.close();
+}
+const priceRow = (name: string, photo: string | null) => ({ name, price: "¥1,000", from: false, unit: "", duration: "", desc: "", tag: "", photo });
+const priceCat = (name: string, rows: ReturnType<typeof priceRow>[]) => ({ name, note: "", rows });
+type PriceCat = ReturnType<typeof priceCat>;
+const priceCats = async () => (await savedProps("direct2", "pr")).categories as PriceCat[];
+const png = (r: number, g: number, b: number) => ({ name: "n.png", mimeType: "image/png", buffer: colorPng(r, g, b) });
+/** 写真つきの料金表(行ごとの写真)にして、画面を開き直す */
+async function priceWithPhotos(page: Page, cats: PriceCat[]) {
+  await setSavedVariant("pr", "photo");
+  await setSavedProp("direct2", "pr", "categories", cats);
+  await page.reload();
+  await selectSection(page, "pr");
+}
+/** 料金表の、カテゴリ ci の 1 行目の写真を選び直して、保存待ちにする */
+async function startReplacingPriceRow(page: Page, ci: number) {
+  const photo = page.locator(`[data-section-id="pr"] [data-lp-photo="categories.${ci}.rows.0.photo"]`);
+  await photo.scrollIntoViewIfNeeded();
+  await photo.hover();
+  const chooser = page.waitForEvent("filechooser");
+  await page.locator(`[data-lp-photo-tool="categories.${ci}.rows.0.photo"] button[data-lp-tools]`).first().click();
+  await (await chooser).setFiles(png(250, 20, 20));
+  await expect(page.locator(`[data-lp-photo-tool="categories.${ci}.rows.0.photo"] .lp-progress`)).toBeVisible();
+}
+const priceFrame = (page: Page, ci: number) => page.locator(`[data-section-id="pr"] [data-lp-item="categories.${ci}"]`);
+
+test.describe("9. 必須 1: 親(料金表のカテゴリ)が動いても、別の項目へ入らない", () => {
+  test("カテゴリ A の行の写真を待つあいだに A を B の後ろへ動かす: 動いた先の A の行に入る(B の行の写真は変わらない)", async ({ page }) => {
+    await priceWithPhotos(page, [priceCat("A", [priceRow("a1", A)]), priceCat("B", [priceRow("b1", B)])]);
+    const gate = await holdUploads(page);
+    await startReplacingPriceRow(page, 0);
+    await priceFrame(page, 0).focus();
+    await page.keyboard.press("Alt+ArrowDown");
+    // 動いた先(2 番目)の A の上に、保存中の線が付いてくる
+    await expect(page.locator('[data-lp-photo-tool="categories.1.rows.0.photo"] .lp-progress')).toBeVisible();
+    gate.release();
+    await expect.poll(async () => (await priceCats()).map((c) => [c.name, c.rows[0].photo]), { timeout: 15_000 }).toEqual([["B", B], ["A", NEW]]);
+  });
+
+  test("A を消したら入れずに案内する(B の行の写真は変わらない)", async ({ page }) => {
+    await priceWithPhotos(page, [priceCat("A", [priceRow("a1", A)]), priceCat("B", [priceRow("b1", B)])]);
+    const gate = await holdUploads(page);
+    await startReplacingPriceRow(page, 0);
+    await priceFrame(page, 0).focus();
+    await page.keyboard.press("Delete");
+    // 保存待ちのあいだは下書きの保存も待つので、画面で確かめる
+    await expect(page.locator('[data-section-id="pr"] [data-lp-item^="categories."]:not([data-lp-item*=".rows"])')).toHaveCount(1);
+    gate.release();
+    await expect(page.locator("[data-lp-notice]")).toContainText("入れる場所が変わったため、入れていません", { timeout: 15_000 });
+    await expect.poll(async () => (await priceCats()).map((c) => [c.name, c.rows[0].photo]), { timeout: 15_000 }).toEqual([["B", B]]);
+  });
+
+  test("A と B の行がまったく同じ中身(同じ写真・同じ名前)のとき、A を動かしたら見分けられない: 入れずに案内する(どちらの行も変わらない)", async ({ page }) => {
+    await priceWithPhotos(page, [priceCat("A", [priceRow("同じ", A)]), priceCat("B", [priceRow("同じ", A)])]);
+    const gate = await holdUploads(page);
+    await startReplacingPriceRow(page, 0);
+    await priceFrame(page, 0).focus();
+    await page.keyboard.press("Alt+ArrowDown");
+    const order = () => page.locator('[data-section-id="pr"] [data-lp-item^="categories."]:not([data-lp-item*=".rows"])').evaluateAll((els) => els.map((e) => e.querySelector("[contenteditable]")?.textContent));
+    await expect.poll(order).toEqual(["B", "A"]); // 画面では動いた(保存待ちのあいだは下書きの保存も待つ)
+    gate.release();
+    await expect(page.locator("[data-lp-notice]")).toContainText("入れる場所が変わったため、入れていません", { timeout: 15_000 });
+    await expect.poll(async () => (await priceCats()).map((c) => [c.name, c.rows[0].photo]), { timeout: 15_000 }).toEqual([["B", A], ["A", A]]);
+  });
+});
+
+test.describe("10. 必須 2: 保存が終わっても、別の場所へ移っていたフォーカスは取らない", () => {
+  const frameOf = (page: Page, i: number) => page.locator(`[data-section-id="g"] [data-lp-photo="images.${i}.src"]`);
+  const activePhoto = (page: Page) => page.evaluate(() => document.activeElement?.getAttribute("data-lp-photo") ?? document.activeElement?.tagName ?? "");
+
+  test("待っているあいだに別の写真(2 枚目)へフォーカスを移したら、終わってもそのまま(1 枚目へ戻らない)", async ({ page }) => {
+    const gate = await holdUploads(page);
+    await startReplacingFirst(page);
+    await frameOf(page, 1).focus();
+    gate.release();
+    await expect.poll(images, { timeout: 15_000 }).toEqual([NEW, B, C]);
+    await expect.poll(() => activePhoto(page)).toBe("images.1.src");
+    await expect(page.locator('[data-lp-photo-tool="images.0.src"] .lp-progress')).toHaveCount(0);
+    expect(await activePhoto(page)).toBe("images.1.src");
+  });
+
+  test("待っているあいだに別のセクションの文字の欄へ移したら、終わってもその欄のまま", async ({ page }) => {
+    const gate = await holdUploads(page);
+    await startReplacingFirst(page);
+    const field = page.locator('[data-section-id="f"] [contenteditable]').first();
+    await field.click();
+    await expect(field).toBeFocused();
+    gate.release();
+    await expect.poll(images, { timeout: 15_000 }).toEqual([NEW, B, C]);
+    await expect(field).toBeFocused();
+  });
+
+  test("何も移していなければ、終わったあと、その写真の枠(または操作の帯)へ戻る(body に落ちない)", async ({ page }) => {
+    const gate = await holdUploads(page);
+    await startReplacingFirst(page);
+    gate.release();
+    await expect.poll(images, { timeout: 15_000 }).toEqual([NEW, B, C]);
+    await expect.poll(() => focused(page)).not.toBe("BODY");
+  });
+});
+
+test.describe("11. 小さい丸い写真(人物のカード)の保存失敗は、道具を隠さない", () => {
+  test("失敗の印だけが出て、「写真を変える」「写真を外す」は押せる。文言は下の知らせに出る", async ({ page }) => {
+    await setSavedProp("direct2", "pe", "items", [
+      { name: "A さん", role: "代表", bio: "", facts: ["", "", ""], photo: A, links: [] },
+      { name: "B さん", role: "", bio: "", facts: ["", "", ""], photo: null, links: [] },
+    ]);
+    await page.reload();
+    await selectSection(page, "pe");
+    const photo = page.locator('[data-section-id="pe"] [data-lp-photo="items.0.photo"]');
+    await photo.scrollIntoViewIfNeeded();
+    const box = (await photo.boundingBox())!;
+    expect(box.width).toBeLessThan(170); // 小さい写真
+    await photo.hover();
+    const chooser = page.waitForEvent("filechooser");
+    await page.locator('[data-lp-photo-tool="items.0.photo"] button[data-lp-tools]').first().click();
+    await (await chooser).setFiles({ name: "broken.png", mimeType: "image/png", buffer: Buffer.from("これは画像ではありません") });
+    await expect(page.locator("[data-lp-photo-failed]")).toBeVisible({ timeout: 15_000 });
+    await expect(page.locator("[data-lp-notice]")).toContainText("写真を保存できませんでした");
+    await expect(page.locator('[data-lp-photo-tool="items.0.photo"] [role="alert"]')).toHaveCount(0); // 赤い帯は出さない
+    // 道具が、赤いものに隠れていない(trial: 押せる状態かだけを確かめる)
+    const change = page.getByRole("button", { name: /^写真を変える/ }).first();
+    await change.click({ trial: true });
+    await photo.click({ position: { x: 36, y: 64 } }); // マウスで写真を選ぶ(項目ではなく写真が選ばれて、「写真を外す」が出る。真ん中は「写真を変える」の下)
+    await page.getByRole("button", { name: /^写真を外す/ }).click({ trial: true });
+    // 印は、操作を受けない(上に乗っても、下の道具を押せる)
+    expect(await page.locator("[data-lp-photo-failed]").evaluate((el) => getComputedStyle(el).pointerEvents)).toBe("none");
+  });
+});
+
+test.describe("12. 「＋ 追加」: 選択を保つ・フォーカスを body に落とさない", () => {
+  test("ギャラリーの「写真を追加」をマウスで押して 2 枚入れる: セクションの選択は残り、フォーカスは足した写真へ", async ({ page }) => {
+    await selectSection(page, "g");
+    const chip = page.locator('[data-lp-add="images"]');
+    await chip.scrollIntoViewIfNeeded();
+    const chooser = page.waitForEvent("filechooser");
+    await chip.click(); // マウス(フォーカスは移らない押し方)
+    await expect(page.locator('[data-section-id="g"][data-selected]')).toHaveCount(1); // 選択が外れない
+    await (await chooser).setFiles([png(250, 20, 20), png(20, 250, 20)]);
+    await expect.poll(images, { timeout: 20_000 }).toEqual([A, B, C, NEW, NEW]);
+    await expect(page.locator('[data-section-id="g"][data-selected]')).toHaveCount(1);
+    await expect(page.locator('[data-section-id="g"] [data-lp-photo="images.3.src"]')).toBeFocused();
+  });
+
+  test("ほかの「＋ 追加」(ステップ・料金表の行・カテゴリ): 押しても選択は外れず、新しい項目の入力欄に入る", async ({ page }) => {
+    await selectSection(page, "f");
+    await page.locator('[data-lp-add="steps"]').click();
+    await expect(page.locator('[data-section-id="f"][data-selected]')).toHaveCount(1);
+    await expect.poll(stepTitles).toHaveLength(5);
+    await expect(page.locator('[data-section-id="f"] [data-lp-item="steps.4"] [contenteditable]').first()).toBeFocused();
+    await selectSection(page, "pr");
+    const rows = async () => (await priceCats())[0].rows.length;
+    const before = await rows();
+    await page.locator('[data-lp-add="categories.0.rows"]').click();
+    await expect(page.locator('[data-section-id="pr"][data-selected]')).toHaveCount(1);
+    await expect.poll(rows).toBe(before + 1);
+    const cats = (await priceCats()).length;
+    await page.locator('[data-lp-add="categories"]').click();
+    await expect(page.locator('[data-section-id="pr"][data-selected]')).toHaveCount(1);
+    await expect.poll(async () => (await priceCats()).length).toBe(cats + 1);
+  });
+});
+
+test.describe("13. 通信の失敗は、写真が読めない失敗と分けて案内する", () => {
+  test("保存の通信が途中で切れたら「通信がうまくいかず、保存できませんでした」(「写真を読み込めませんでした」ではない)", async ({ page }) => {
+    await page.route(/\/admin\/lp-editor\/\d+/, (route) => {
+      const req = route.request();
+      if (req.method() === "POST" && (req.headers()["content-type"] ?? "").startsWith("multipart/form-data")) return route.abort("failed");
+      return route.continue();
+    });
+    await selectSection(page, "g");
+    await page.locator('[data-section-id="g"] [data-lp-photo="images.0.src"]').hover();
+    const chooser = page.waitForEvent("filechooser");
+    await page.getByRole("button", { name: "写真を変える（1 枚目）" }).click();
+    await (await chooser).setFiles(png(250, 20, 20));
+    await expect(page.getByRole("alert").filter({ hasText: "写真を保存できませんでした" })).toBeVisible({ timeout: 15_000 });
+    await expect(page.locator("[data-lp-notice]")).toContainText("通信がうまくいかず、保存できませんでした");
+    await expect(page.getByText("写真を読み込めませんでした")).toHaveCount(0);
+    await expect.poll(images).toEqual([A, B, C]);
+  });
+});
+
+test.describe("14. 料金表「2 段組」: 幅 1920・1100・390 で、「＋ 追加」が文字に重ならない", () => {
+  for (const [width, variant] of [[1920, "columns"], [1100, "columns"], [390, "columns"], [1920, "list"], [1920, "photo"]] as const) {
+    test(`${variant} 幅 ${width}`, async ({ page }) => {
+      await setSavedVariant("pr", variant);
+      await setSavedProp("direct2", "pr", "categories", ["A", "B", "C"].map((n) => priceCat(n, [priceRow(`${n}0`, null), priceRow(`${n}1`, null)])));
+      await setSavedProp("direct2", "pr", "footnote", "キャンセル料・追加料金などの条件があれば、ここに書きます。");
+      await page.setViewportSize({ width, height: 1000 });
+      await page.reload();
+      await selectSection(page, "pr");
+      await page.locator('[data-section-id="pr"]').scrollIntoViewIfNeeded();
+      await expect(page.locator('[data-lp-add="categories"]')).toBeVisible();
+      const overlaps = await page.evaluate(() => {
+        const rect = (e: Element) => e.getBoundingClientRect();
+        const hit = (a: DOMRect, b: DOMRect) => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
+        const chips = [...document.querySelectorAll("[data-lp-add]")];
+        const texts = [...document.querySelectorAll('[data-section-id="pr"] [contenteditable]')];
+        const out: string[] = [];
+        for (const c of chips) for (const t of texts) if (hit(rect(c), rect(t))) out.push(`${c.getAttribute("data-lp-add")} × ${t.textContent}`);
+        for (const [i, c] of chips.entries()) for (const d of chips.slice(i + 1)) if (hit(rect(c), rect(d))) out.push("追加どうし");
+        return out;
+      });
+      expect(overlaps).toEqual([]);
+    });
+  }
 });
