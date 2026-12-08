@@ -80,7 +80,8 @@ export function Price({ section: s, text, editing = false }: SectionProps<"price
         <div className={`${wrap} flex flex-col gap-10`}>
           {head}
           {empty}
-          <div className="flex flex-col gap-10">
+          {/* 編集画面だけ、カテゴリの間・下に「＋ 追加」(重ね描き)が入る余白を取る(公開ページ・プレビューの見た目は変えない) */}
+          <div className={editing ? "flex flex-col gap-16 pb-28" : "flex flex-col gap-10"}>
             {cats.map((c) => (
               <div key={c.ci} className={`flex flex-col gap-4 ${c.rows.length === 1 ? gridOf(1) : ""}`} {...itemAttrs(editing, "categories", c.ci, "カテゴリ")}>
                 {(editing || c.cat.name.trim() || c.cat.note.trim()) && <CategoryHead sectionId={s.id} text={text} c={c} editing={editing} />}
@@ -135,9 +136,10 @@ export function Price({ section: s, text, editing = false }: SectionProps<"price
         {head}
         {empty}
         <div className={`mx-auto flex w-full flex-col gap-6 ${twoCols ? "max-w-5xl" : "max-w-[720px]"}`}>
-          <div className={`${byCategory ? "@3xl:columns-2 @3xl:gap-x-16" : ""} ${single ? "rounded-2xl bg-(--lp-surface) px-6 py-4" : ""}`}>
+          {/* 編集画面だけ、カテゴリの下に「＋ 追加」(重ね描き)が入る余白を取る */}
+          <div className={`${byCategory ? "@3xl:columns-2 @3xl:gap-x-16" : ""} ${single ? "rounded-2xl bg-(--lp-surface) px-6 py-4" : ""}${editing ? " pb-28" : ""}`}>
             {cats.map((c) => (
-              <div key={c.ci} className={`break-inside-avoid ${byCategory ? "mb-8" : "mb-8 last:mb-0"}`} {...itemAttrs(editing, "categories", c.ci, "カテゴリ")}>
+              <div key={c.ci} className={`break-inside-avoid ${editing ? (byCategory ? "mb-14" : "mb-14 last:mb-0") : byCategory ? "mb-8" : "mb-8 last:mb-0"}`} {...itemAttrs(editing, "categories", c.ci, "カテゴリ")}>
                 <CategoryHead sectionId={s.id} text={text} c={c} editing={editing} />
                 <ul className={twoCols && !byCategory ? "@3xl:columns-2 @3xl:gap-x-16" : ""}>{c.rows.map((r) => li(c, r))}</ul>
               </div>
