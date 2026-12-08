@@ -22,6 +22,19 @@ async function writeLpSite(value: LpSite): Promise<void> {
   await db.insert(settings).values({ key: SITE_KEY, value }).onConflictDoUpdate({ target: settings.key, set: { value } });
 }
 
+/**
+ * 設定を直す。保存の直前に読み直して、その値(と、行がすでにあるか)を edit に渡す。edit が null を返したら、何も書かない(書いたときだけ、直した後の設定を返す)。
+ * 自動で lp-site を初めて作る処理が、読み直しの時点で行がすでにあれば(持ち主が先に保存していた)、作るのをやめるために使う
+ */
+export async function updateLpSiteWith(edit: (current: LpSite, saved: boolean) => LpSite | null): Promise<LpSite | null> {
+  const { site, saved } = await readLpSite();
+  const next = edit(site, saved);
+  if (!next) return null;
+  const normalized = normalizeLpSite(next);
+  await writeLpSite(normalized);
+  return normalized;
+}
+
 /** 設定を直す(保存の直前に読み直して、その値に変更を重ねる)。直した後の設定を返す */
 export async function updateLpSite(edit: (current: LpSite) => LpSite): Promise<LpSite> {
   const next = normalizeLpSite(edit(await getLpSite()));
