@@ -51,6 +51,30 @@ async function useSampleSections(opts: { boldBody?: string } = {}) {
   await c.execute({ sql: "update lp_pages set draft = ? where id = ?", args: [JSON.stringify(doc), PAGE_ID.styleAll] });
   c.close();
 }
+/** ヘッダーを「いつも」出し、電話の番号を出す(ヘッダーの電話の数字を実描画で確かめる)。共通のヘッダー設定(lp-site)が残っていると、ページのヘッダーが使われないので消す */
+let shopBefore: string | null | undefined;
+async function useHeaderPhone() {
+  const c = await openDb();
+  // 電話の番号はお店の設定(settings の shop)から来る。テスト用の DB なので、番号を入れる(終わったら元に戻す: restoreShop)
+  const shop = await c.execute("select value from settings where key = 'shop'");
+  if (shopBefore === undefined) shopBefore = shop.rows.length ? String(shop.rows[0].value) : null;
+  const value = JSON.stringify({ ...(shop.rows.length ? (JSON.parse(String(shop.rows[0].value)) as object) : {}), shopPhone: "03-1234-5678" });
+  await c.execute({ sql: "insert into settings (key, value) values ('shop', ?) on conflict(key) do update set value = excluded.value", args: [value] });
+  await c.execute("delete from settings where key = 'lp-site'");
+  const r = await c.execute({ sql: "select draft from lp_pages where id = ?", args: [PAGE_ID.styleAll] });
+  const doc = JSON.parse(String(r.rows[0].draft)) as { header: Record<string, unknown> };
+  doc.header = { ...doc.header, enabled: true, show: "always", phone: true };
+  await c.execute({ sql: "update lp_pages set draft = ? where id = ?", args: [JSON.stringify(doc), PAGE_ID.styleAll] });
+  c.close();
+}
+async function restoreShop() {
+  if (shopBefore === undefined) return;
+  const c = await openDb();
+  if (shopBefore === null) await c.execute("delete from settings where key = 'shop'");
+  else await c.execute({ sql: "update settings set value = ? where key = 'shop'", args: [shopBefore] });
+  c.close();
+  shopBefore = undefined;
+}
 /** 公開ページは 60 秒キャッシュされるので、URL 名を毎回変えて(キャッシュに当たらない)公開する */
 async function publishAs(slug: string) {
   await publishDirect("styleAll");
@@ -111,7 +135,10 @@ async function platformFonts(page: Page, selector: string): Promise<{ name: stri
 }
 
 const REPORT: string[] = [];
-test.afterAll(() => {
+/** font-family の文字列の引用符の違い(計算後の値は、名前に空白がなければ引用符を外す)をそろえる */
+const fam = (f: string) => f.replace(/["']/g, "");
+test.afterAll(async () => {
+  await restoreShop();
   if (process.env.FONT_REPORT) writeFileSync(process.env.FONT_REPORT, REPORT.join("\n") + "\n");
 });
 
@@ -404,6 +431,7 @@ test.describe("数字・番号の読みやすさ(Cormorant Garamond)", () => {
     await resetPage("styleAll");
     await setTheme({ style, color: { kind: "style" }, font });
     await useSampleSections();
+    await useHeaderPhone();
     await page.setViewportSize({ width: 1100, height: 900 });
     await page.goto(`/admin/lp-preview/${PAGE_ID.styleAll}`, { waitUntil: "networkidle" });
     await expect(root(page)).toHaveAttribute("data-lp-style", style);
@@ -437,10 +465,16 @@ test.describe("数字・番号の読みやすさ(Cormorant Garamond)", () => {
       expect(times.length, "時刻・電話・日付の数字がある").toBeGreaterThan(3);
       for (const t of times) {
         expect(t.family, `時刻・電話・日付 ${t.text}`).not.toContain("Cormorant");
-        expect(t.family).toBe(body);
+        expect(fam(t.family)).toBe(fam(body));
         expect(t.nums).toContain("tabular-nums");
       }
       expect((await platformFonts(page, "[data-lp-root] .lp-time")).some((f) => f.name.includes("Cormorant"))).toBe(false);
+      // ヘッダーの電話の数字も、本文の書体 + 桁をそろえる数字(実描画)
+      const tel = await props("[data-lp-root] .lp-header-tel-num")(page);
+      expect(tel.length, "ヘッダーの電話の数字がある").toBe(1);
+      expect(fam(tel[0].family), "ヘッダーの電話").toBe(fam(body));
+      expect(tel[0].nums).toContain("tabular-nums");
+      expect((await platformFonts(page, "[data-lp-root] .lp-header-tel-num")).some((f) => f.name.includes("Cormorant"))).toBe(false);
       for (const e of await props("[data-lp-root] .lp-eyebrow")(page)) expect(e.size, `英字ラベル ${e.text}`).toBe(15);
       for (const e of await props("[data-lp-root] .lp-step")(page)) expect(e.size, `STEP・POINT ${e.text}`).toBe(15);
       const latin = await props("[data-lp-root] .lp-latin")(page);
@@ -468,16 +502,46 @@ test.describe("数字・番号の読みやすさ(Cormorant Garamond)", () => {
     });
   }
 
-  for (const style of LP_STYLE_IDS) {
-    test(`${style}: 時刻・電話・日付の数字は、5 スタイルとも本文の書体 + 桁をそろえる数字`, async ({ page }) => {
+  // ミニマル(Jost 500)・ポップ(Jost 600)・力強い(Oswald 600)は、時刻・電話・日付・営業時間・ヘッダーの電話の数字を、前の版(90d56eb)と同じ英字の書体・太さのまま
+  const LATIN_WEIGHT = { minimal: 500, pop: 600, bold: 600 } as const;
+  const LATIN_FAMILY = { minimal: "Jost", pop: "Jost", bold: "Oswald" } as const;
+  for (const style of ["minimal", "pop", "bold"] as const) {
+    test(`${style}: 時刻・電話・日付・ヘッダーの電話の数字は、英字の書体(${LATIN_FAMILY[style]} ${LATIN_WEIGHT[style]})のまま。前の版と同じ書体・太さ・幅`, async ({ page }) => {
       await open(page, style, "style");
-      const body = await page.locator("[data-lp-root]").evaluate((el) => getComputedStyle(el).getPropertyValue("--lp-font-body"));
-      const times = await props("[data-lp-root] .lp-time")(page);
-      expect(times.length).toBeGreaterThan(3);
-      for (const t of times) {
-        expect(t.family, `${t.text}`).toBe(body);
-        expect(t.nums).toContain("tabular-nums");
+      const latin = await page.locator("[data-lp-root]").evaluate((el) => ({ family: getComputedStyle(el).getPropertyValue("--lp-font-latin"), weight: getComputedStyle(el).getPropertyValue("--lp-fw-latin").trim() }));
+      expect(latin.weight).toBe(String(LATIN_WEIGHT[style]));
+      for (const sel of ["[data-lp-root] .lp-time", "[data-lp-root] .lp-header-tel-num"]) {
+        const xs = await props(sel)(page);
+        expect(xs.length, `${sel} がある`).toBeGreaterThan(sel.includes("header") ? 0 : 3);
+        for (const x of xs) {
+          expect(fam(x.family), `${sel} ${x.text}`).toBe(fam(latin.family));
+          expect(x.weight, `${sel} ${x.text} の太さ`).toBe(LATIN_WEIGHT[style]);
+          expect(x.nums).toContain("tabular-nums");
+        }
+        // 実際に描いた書体は、読み込んだ英字の Web フォント
+        const used = await platformFonts(page, sel);
+        expect(used.some((f) => f.custom && f.name.startsWith(LATIN_FAMILY[style])), `${sel}: ${JSON.stringify(used)}`).toBe(true);
       }
+      // 前の版(90d56eb)は、この数字の要素に英字の書体の役割(lp-latin)を付けていた。同じ要素を、その形(英字の書体・太さ)で描き直して、幅が同じことを確かめる
+      const widths = await page.evaluate(() => {
+        const out: { text: string; now: number; before: number }[] = [];
+        for (const el of document.querySelectorAll<HTMLElement>("[data-lp-root] .lp-time, [data-lp-root] .lp-header-tel-num")) {
+          const clone = el.cloneNode(true) as HTMLElement;
+          clone.classList.remove("lp-time");
+          clone.style.fontFamily = "var(--lp-font-latin)";
+          clone.style.fontWeight = "var(--lp-fw-latin)";
+          clone.style.fontVariantNumeric = "tabular-nums";
+          clone.style.position = "absolute";
+          clone.style.whiteSpace = "nowrap";
+          el.after(clone);
+          out.push({ text: (el.textContent ?? "").trim().slice(0, 14), now: Math.round(el.getBoundingClientRect().width * 100) / 100, before: Math.round(clone.getBoundingClientRect().width * 100) / 100 });
+          clone.remove();
+        }
+        return out;
+      });
+      expect(widths.length).toBeGreaterThan(3);
+      for (const w of widths) expect(w.now, `幅 ${w.text}`).toBeCloseTo(w.before, 1);
+      if (process.env.FONT_REPORT) REPORT.push(`${style} 時刻・電話: ${widths.map((w) => `${w.text}=${w.now}`).join(" ")}`);
     });
   }
 });

@@ -22,7 +22,7 @@
 /* Web フォントを読み込むページ(P5b。core/fonts.ts): Web フォントで描く役割(見出し・項目の見出し・ボタン・ヘッダーと固定ボタン・英字ラベル・番号・価格)の太字は、
    読み込んだ 1 本の太さで出す(足りない太さをブラウザーが太らせて作らない)。端末の書体で描く本文(strong・lp-strong・行の名前)には付けない:
    端末の書体に太字が無いとき(Mac・iPhone の丸ゴシックなど)は、ブラウザーが太字を作って、本文中の太字が太字に見えるようにする(P5b の差し戻し) */
-:where([data-lp-webfont] :is(h1, h2, .lp-h3, .lp-num, .lp-latin, .lp-eyebrow, [data-lp-k~="btn"], .lp-header-brand, .lp-header-cta, .lp-fixed-btn, .lp-fixed-side, [data-lp-footer] :is(p, a):first-child)) {
+:where([data-lp-webfont] :is(h1, h2, .lp-h3, .lp-num, .lp-latin, .lp-time, .lp-eyebrow, [data-lp-k~="btn"], .lp-header-brand, .lp-header-cta, .lp-fixed-btn, .lp-fixed-side, [data-lp-footer] :is(p, a):first-child)) {
   font-synthesis-weight: none;
 }
 /* 根元の直下(ヘッダー・セクション・フッター)の文字の大きさは、PC では PC 用。根元そのものはコンテナなので、自分の幅では切り替えられない */
@@ -67,16 +67,17 @@
 :where([data-lp-style] .lp-stat) {
   font-size: min(var(--lp-fs-num), var(--lp-stat-fit, 9999px));
 }
-/* 数字・価格・項目の番号は英字の書体 */
-:where([data-lp-style] :is(.lp-num, .lp-latin)) {
+/* 数字・価格・項目の番号は英字の書体(時刻・電話・日付の lp-time も、下のナチュラル・和を除いて、英字の書体のまま) */
+:where([data-lp-style] :is(.lp-num, .lp-latin, .lp-time)) {
   font-family: var(--lp-font-latin);
   font-weight: var(--lp-fw-latin);
   font-variant-numeric: tabular-nums;
 }
 
-/* 時刻・電話・日付・営業時間の数字(lp-time): 英字の書体ではなく本文の書体 + 桁をそろえる数字。英字の書体(特に Cormorant Garamond)は数字が小さく、1 が I に見える。
-   価格(lp-latin)と「数字で見る」の大きな数字は、英字の書体のまま */
-:where([data-lp-style] .lp-time) {
+/* 時刻・電話・日付・営業時間の数字(lp-time): ナチュラル・和(英字の書体が Cormorant Garamond)だけ、英字の書体ではなく本文の書体 + 桁をそろえる数字。
+   Cormorant は数字が小さく、1 が I に見える。ミニマル(Jost)・ポップ(Jost)・力強い(Oswald)には当てはまらないので、これまでどおり英字の書体
+   (力強いの Oswald の数字を細い本文の書体にすると弱くなる)。価格(lp-latin)と「数字で見る」の大きな数字は、全スタイルで英字の書体のまま */
+:where([data-lp-style]:is([data-lp-style="natural"], [data-lp-style="classic"]) .lp-time) {
   font-family: var(--lp-font-body);
   font-weight: var(--lp-fw-body);
   font-variant-numeric: tabular-nums;
@@ -402,8 +403,8 @@
   font-family: var(--lp-font-latin);
   font-weight: var(--lp-fw-latin);
 }
-/* Web フォントを読むときは、ヘッダーの電話の数字も本文の書体(lp-time と同じ理由。端末の書体のページは変えない) */
-:where([data-lp-webfont] .lp-header-tel-num) {
+/* Web フォントを読むナチュラル・和は、ヘッダーの電話の数字も本文の書体(lp-time と同じ理由。端末の書体のページ・ほかの 3 スタイルは変えない) */
+:where([data-lp-webfont]:is([data-lp-style="natural"], [data-lp-style="classic"]) .lp-header-tel-num) {
   font-family: var(--lp-font-body);
   font-weight: var(--lp-fw-body);
   font-variant-numeric: tabular-nums;
