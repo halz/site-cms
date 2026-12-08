@@ -1,5 +1,5 @@
 // サロン「ポップ」: 太い枠とマーカーで、楽しく見せる遊び心(カラーが得意な美容室向け)
-// 文章の ◯ は、お店の数字・名前・時刻に書き換える場所。「例:」で始まる文章は、お店のルールや本物の声に書き換える例
+// 文章の ◯ は、お店の数字・名前・時刻の場所。「例:」で始まる文章は、お店のルールや声の例(お店の人への指示の文は、見本のデータに入れない。案内は画面の帯・印・公開の確認だけ)
 
 import { type LpTemplate, NO_LINKS, templateSection as sec } from "./types";
 
@@ -29,7 +29,7 @@ export const SALON_POP: LpTemplate = {
     sec("stats", "band", {
       eyebrow: "NUMBERS",
       heading: "ちょっと自慢の数字",
-      lead: "◯の部分は、お店の数字に書き換えてください。",
+      lead: "ちょっと自慢したい数字を、ならべてみました。",
       items: [
         { value: "◯◯◯", unit: "色", label: "カラーの種類", caption: "好みの色が見つかる" },
         { value: "◯◯", unit: "年", label: "営業年数", caption: "◯◯◯◯年に開業" },
@@ -69,7 +69,7 @@ export const SALON_POP: LpTemplate = {
           ],
         },
       ],
-      footnote: "例: 表示は税込です。ブリーチの追加料金・キャンセルの条件は、お店のルールに書き換えてください。",
+      footnote: "例: 表示は税込です。ブリーチは、回数により追加料金がかかる場合があります。",
     }),
     sec("gallery", "grid", { heading: "スタイルギャラリー", lead: "", images: [] }),
     sec("people", "cards", {
@@ -77,9 +77,9 @@ export const SALON_POP: LpTemplate = {
       heading: "スタッフ",
       lead: "あなたのお気に入りを探しにきてください。",
       items: [
-        { name: "スタイリスト ◯◯", role: "オーナー", bio: "派手な色から落ち着いた色まで、なんでも相談してください。お客様の「好き」を引き出します。", facts: ["経験 ◯ 年", "得意: ◯◯", ""], photo: null, links: [...NO_LINKS] },
-        { name: "スタイリスト ◯◯", role: "カラーリスト", bio: "ハイライトとブリーチが得意です。色の相談は、まず私にどうぞ。", facts: ["経験 ◯ 年", "", ""], photo: null, links: [...NO_LINKS] },
-        { name: "スタイリスト ◯◯", role: "スタイリスト", bio: "ショートとボブが得意です。毎日のセットが楽になる形を提案します。", facts: ["経験 ◯ 年", "", ""], photo: null, links: [...NO_LINKS] },
+        { name: "A さん(例)", role: "オーナー・スタイリスト", bio: "派手な色から落ち着いた色まで、なんでも相談してください。お客様の「好き」を引き出します。", facts: ["経験 ◯ 年", "得意: ◯◯", ""], photo: null, links: [...NO_LINKS] },
+        { name: "B さん(例)", role: "カラーリスト", bio: "ハイライトとブリーチが得意です。色の相談は、まず私にどうぞ。", facts: ["経験 ◯ 年", "", ""], photo: null, links: [...NO_LINKS] },
+        { name: "C さん(例)", role: "スタイリスト", bio: "ショートとボブが得意です。毎日のセットが楽になる形を提案します。", facts: ["経験 ◯ 年", "", ""], photo: null, links: [...NO_LINKS] },
       ],
     }),
     sec("flow", "horizontal", {
@@ -95,7 +95,7 @@ export const SALON_POP: LpTemplate = {
     }),
     sec("voices", "bubbles", {
       heading: "お客様の声",
-      note: "※ 例文です。実際のお客様のご感想に、ご本人の了承を得て書き換えてください。",
+      note: "",
       items: [
         { text: "例: 思っていた通りの色になりました。お手入れの方法も教えてもらえて、家でも楽しめています。", name: "◯◯ さん", attribute: "◯◯代・会社員" },
         { text: "例: はじめてのブリーチで不安でしたが、ていねいに説明してもらえて安心でした。", name: "◯◯ さん", attribute: "◯◯代・学生" },
@@ -107,8 +107,8 @@ export const SALON_POP: LpTemplate = {
       items: [
         { q: "ブリーチは何回かかりますか？", a: "髪の状態と希望の色によって変わります。カウンセリングで、回数と料金の目安をお伝えします。" },
         { q: "はじめてでも大丈夫ですか？", a: "もちろんです。ご不安なことは、ご予約のときにお知らせください。" },
-        { q: "学生の割引はありますか？", a: "例: 学生の方は、◯◯メニューが◯％オフになります。お店のルールに書き換えてください。" },
-        { q: "日時の変更やキャンセルはできますか？", a: "例: ◯日前までにご連絡いただければ、無料で変更できます。お店のルールに書き換えてください。" },
+        { q: "学生の割引はありますか？", a: "例: 学生の方は、◯◯メニューが◯％オフになります。" },
+        { q: "日時の変更やキャンセルはできますか？", a: "例: ◯日前までにご連絡いただければ、無料で変更できます。" },
       ],
     }),
     sec("news", "cards", {
@@ -118,8 +118,8 @@ export const SALON_POP: LpTemplate = {
       limit: 3,
       staleDays: 180,
       items: [
-        { date: "", title: "例: ◯月の営業日のお知らせ", body: "お休みや営業時間の変更を、ここでお知らせします。日付を入れると、古くなったお知らせは自動で隠れます。", tag: "営業", url: "", image: null },
-        { date: "", title: "例: 新しいカラーメニューのご案内", body: "新しいメニューや期間限定のキャンペーンを、ここでお知らせします。", tag: "新着", url: "", image: null },
+        { date: "", title: "例: ◯月の営業日のお知らせ", body: "お休みや営業時間の変更を、お知らせします。", tag: "営業", url: "", image: null },
+        { date: "", title: "例: 新しいカラーメニューのご案内", body: "新しいメニューや期間限定のキャンペーンを、お知らせします。", tag: "新着", url: "", image: null },
         { date: "", title: "例: ご予約が取りやすい時間帯", body: "平日の昼間は、比較的ご予約が取りやすくなっています。", tag: "お得", url: "", image: null },
       ],
     }),
@@ -128,8 +128,8 @@ export const SALON_POP: LpTemplate = {
       heading: "ご利用案内",
       lead: "お越しの前に、知っておきたいことをまとめました。",
       rows: [
-        { label: "お支払い", value: "例: 現金・クレジットカード・◯◯Pay(お店で使える方法に書き換えてください)", kind: "text" },
-        { label: "駐車場", value: "◯台あり(ない場合は「なし」と書きます)", kind: "text" },
+        { label: "お支払い", value: "例: 現金・クレジットカード・◯◯Pay", kind: "text" },
+        { label: "駐車場", value: "◯台あり", kind: "text" },
         { label: "ご予約", value: "◯日前までにご連絡いただくと、ご希望の日時をお取りしやすくなります", kind: "text" },
       ],
       shopRows: true,

@@ -1,5 +1,5 @@
 // 飲食「モノトーン」: 無彩色と写真が主役の、静かな一軒(バー・カフェ・小さな店向け。セクションは少なめ)
-// 文章の ◯ は、お店の数字・名前・時刻・値段に書き換える場所。「例:」で始まる文章は、お店のルールに書き換える例
+// 文章の ◯ は、お店の数字・名前・時刻・値段の場所。「例:」で始まる文章は、お店のルールの例(お店の人への指示の文は、見本のデータに入れない。案内は画面の帯・印・公開の確認だけ)
 
 import { type LpTemplate, NO_LINKS, templateSection as sec } from "./types";
 
@@ -51,10 +51,10 @@ export const RESTAURANT_MONO: LpTemplate = {
           ],
         },
       ],
-      footnote: "例: 表示は税込です。席料・サービス料の条件は、お店のルールに書き換えてください。",
+      footnote: "例: 表示は税込です。席料・サービス料は、◯◯円をいただきます。",
     }),
     sec("gallery", "scroll", { heading: "お店と料理の写真", lead: "", images: [] }),
-    sec("people", "feature", {
+    sec("people", "list", {
       eyebrow: "STAFF",
       heading: "お店の人",
       lead: "",
@@ -69,8 +69,8 @@ export const RESTAURANT_MONO: LpTemplate = {
       limit: 3,
       staleDays: 180,
       items: [
-        { date: "", title: "例: ◯月の営業日のお知らせ", body: "お休みや営業時間の変更を、ここでお知らせします。日付を入れると、古くなったお知らせは自動で隠れます。", tag: "営業", url: "", image: null },
-        { date: "", title: "例: 新しいお酒が入りました", body: "季節のお酒や新しい銘柄を、ここでお知らせします。", tag: "新着", url: "", image: null },
+        { date: "", title: "例: ◯月の営業日のお知らせ", body: "お休みや営業時間の変更を、お知らせします。", tag: "営業", url: "", image: null },
+        { date: "", title: "例: 新しいお酒が入りました", body: "季節のお酒や新しい銘柄を、お知らせします。", tag: "新着", url: "", image: null },
       ],
     }),
     sec("info", "table", {
@@ -79,7 +79,7 @@ export const RESTAURANT_MONO: LpTemplate = {
       lead: "",
       rows: [
         { label: "席数", value: "◯席(カウンター◯席・テーブル◯席)", kind: "text" },
-        { label: "お支払い", value: "例: 現金・クレジットカード・◯◯Pay(お店で使える方法に書き換えてください)", kind: "text" },
+        { label: "お支払い", value: "例: 現金・クレジットカード・◯◯Pay", kind: "text" },
         { label: "ご予約", value: "◯名様以上は、◯日前までにご連絡ください", kind: "text" },
       ],
       shopRows: true,

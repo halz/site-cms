@@ -61,9 +61,10 @@ export function TemplatePicker({
     const q = new URLSearchParams();
     // ページがすでにあるときは、見本の選択にいることを URL に残す(再読み込みで、ページの種類の画面へ戻らないように)
     if (pageKindsHref) q.set("mode", "template");
-    if (nextFilter !== "all") q.set("industry", nextFilter);
+    // 「すべて」も残す(無いと、再読み込みでサイトの業種の絞り込みへ戻る)
+    q.set("industry", nextFilter);
     if (nextTemplate) q.set("template", nextTemplate);
-    window.history.replaceState(null, "", q.size ? `?${q}` : window.location.pathname);
+    window.history.replaceState(null, "", `?${q}`);
   };
   const choose = (id: string | null) => {
     setSelected(id);

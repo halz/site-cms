@@ -149,6 +149,27 @@ describe.each(LP_TEMPLATES)("見本 $id", (t) => {
     }
   });
 
+  it("お店の人向けの指示文(「書き換えてください」「例文です」など)が入っていない。案内は編集画面の帯・印・公開時の確認だけ", () => {
+    const doc = buildTemplateDoc(t, counter());
+    for (const s of doc.sections) {
+      for (const { path, value } of stringLeaves(s.props)) {
+        // お客様へのお願い(「ご連絡ください」など)は文面の一部。お店の人への指示だけを探す
+        expect(value, `${s.type}.${path}`).not.toMatch(/書き換え|差し替え|入れ替え|置き換え|例文です|ご自身の|※/);
+      }
+    }
+  });
+
+  it("人・スタッフの丸(写真なしのとき名前の頭文字)が、人ごとに変わる。1 人を大きく出す形(灰色の大きな面)は、写真なしでは使わない", () => {
+    const doc = buildTemplateDoc(t, counter());
+    for (const s of doc.sections.filter((x) => x.type === "people")) {
+      const items = (s.props as { items: { name: string; photo: string | null }[] }).items;
+      const initials = items.map((i) => i.name.trim().slice(0, 1));
+      // 「一覧」は丸を出さない(頭文字は見えない)
+      if (s.variant !== "list") expect(new Set(initials).size, `${t.id}: ${initials.join("")}`).toBe(initials.length);
+      expect(s.variant).not.toBe("feature");
+    }
+  });
+
   it("文章がじゅうぶんにある(ほぼ空のページに見えない)", () => {
     const doc = buildTemplateDoc(t, counter());
     const chars = doc.sections.reduce((n, s) => n + stringLeaves(s.props).reduce((m, l) => m + l.value.length, 0), 0);

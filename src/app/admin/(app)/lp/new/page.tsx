@@ -8,6 +8,7 @@ import { getLpSettings } from "@/lp/server/settings";
 import { listLpPages } from "@/lp/server/store";
 import { availableSectionTypes } from "@/lp/core/doc";
 import { getTemplate, industryFromBusinessKind, LP_PAGE_KINDS, LP_TEMPLATE_INDUSTRIES, LP_TEMPLATES, pageKindChips } from "@/lp/templates";
+import { initialIndustry } from "./initial-industry";
 import { PageKindPicker } from "./page-kind-picker";
 import { TemplatePicker } from "./template-picker";
 
@@ -45,10 +46,8 @@ export default async function LpNewPage({ searchParams }: PageProps<"/admin/lp/n
   const wanted = one(sp.industry);
   const templateParam = one(sp.template);
   const template = getTemplate(templateParam);
-  // 初期の業種: URL の見本の業種 → URL の ?industry= → サイトの業種。合わなければ「すべて」
-  // (URL の見本が、選んでいる業種の外にあるときは、見本の業種を優先する。選んだ見本を見えなくしない)
-  const urlIndustry = LP_TEMPLATE_INDUSTRIES.find((i) => i.id === wanted)?.id;
-  const industry = template?.industry ?? urlIndustry ?? fromKind ?? "all";
+  // 初期の業種: ?industry=all → すべて / URL の見本の業種 / ?industry= / サイトの業種。合わなければ「すべて」(決め方は ./initial-industry.ts)
+  const industry = initialIndustry({ industryParam: wanted, templateIndustry: template?.industry ?? null, siteIndustry: fromKind, knownIndustries: LP_TEMPLATE_INDUSTRIES.map((i) => i.id) });
 
   return (
     <TemplatePicker

@@ -10,7 +10,7 @@ import { changedFields } from "@/lp/core/history";
 import { availableSectionTypes, normalizeSlug, slugError, starterDoc } from "@/lp/core/doc";
 import { invalidateLpInAction } from "@/lp/server/cache";
 import { addToNavAfterFirstPublish, isFirstPublish, keepOldHomeInNav, removeFromNav } from "@/lp/server/nav";
-import { requireLpEdit, requireLpPublish } from "@/lp/server/guards";
+import { editDeniedReason, lpAccess, requireLpEdit, requireLpPublish } from "@/lp/server/guards";
 import { rememberAdminOrigin } from "@/lp/server/origin";
 
 export type LpFormState = { error?: string; ok?: string } | null;
@@ -34,10 +34,13 @@ function titleError(title: string): string | null {
  * - home = "1" なら、ホーム(独自ドメインのトップ)にする。ホームが無いときだけ・公開できる人だけ(すでにホームがあれば何もしない)
  * - businessKind(見本の業種の名前)は、サイトの設定の「業種」が空のときだけ・公開できる人だけ入れる
  * - kind(ページの種類の ID)があれば、2 つ目以降のページとして、種類のセクションを置く。配色・書体・ヘッダーは、ホーム(無ければ最初のページ)から、この 1 回だけ写す
- * どれも無ければ、これまでと同じ動き
+ * どれも無ければ、これまでと同じ動き。権限が無いときは { error } を返す(作らない)
  */
 export async function createLp(_: LpFormState, fd: FormData): Promise<LpFormState> {
-  const access = await requireLpEdit();
+  // 権限が外れたときは、例外にせず理由を返す(本番では、例外の文はブラウザへ届かず「通信の状態を…」になるため)
+  const access = await lpAccess();
+  const denied = editDeniedReason(access);
+  if (denied) return { error: denied };
   const title = text(fd, "title");
   const slug = normalizeSlug(text(fd, "slug"));
   const error = titleError(title) ?? slugError(slug);

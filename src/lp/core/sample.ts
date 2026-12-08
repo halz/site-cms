@@ -4,8 +4,9 @@
 //
 // 「サンプルのまま」の数え方は 1 つだけ:
 //   ① 保存してある指紋と同じ文章(1 文字でも書き換えたら外れる。空にしても外れる)
-//   ② 文章の中に全角の「◯」が残っているもの(見本は、数字・店名・電話などを「◯」で伏せている)
-// 数えないもの: 見本に無い欄・項目で足した文章、非表示のセクション(公開されないため)
+//   ② 文章の中に全角の「◯」が残っているもの(見本は、数字・店名・電話などを「◯」で伏せている)。見本から作ったページかどうかは見ない
+//      例外: 前後の空白を除いて、ちょうど「◯」1 文字だけの文字は数えない(「あり」の印として使うため)
+// 数えないもの: 見本に無い欄・項目で足した文章(見本の文章を写したものは、①で数える)、非表示のセクション(公開されないため)
 
 import { obj, str } from "./kit";
 import type { LpDoc } from "./doc";
@@ -88,8 +89,9 @@ export function sampleLeft(doc: Pick<LpDoc, "sections" | "sample">): SampleLeft 
   for (const s of doc.sections) {
     if (s.hidden) continue;
     for (const { path, value } of stringLeaves(s.props)) {
-      if (!value.trim()) continue;
-      if (value.includes(SAMPLE_MARK) || known.get(`${s.id}.${shapeOf(path)}`)?.has(sampleHash(value))) items.push({ sectionId: s.id, path, excerpt: excerptOf(value) });
+      const text = value.trim();
+      if (!text || text === SAMPLE_MARK) continue; // 空・「◯」だけ(「あり」の印)は数えない
+      if (text.includes(SAMPLE_MARK) || known.get(`${s.id}.${shapeOf(path)}`)?.has(sampleHash(value))) items.push({ sectionId: s.id, path, excerpt: excerptOf(value) });
     }
   }
   return { total: items.length, items };
