@@ -1,7 +1,7 @@
 // メニュー・料金(「設定 → メニュー・料金」から自動で反映)
 import type { LpSources } from "@/lp/core/doc";
 import { MENU_CATEGORIES, MENU_CATEGORY_LABELS, yen } from "@/lp/host/format";
-import { h2, sectionPad, type SectionProps, wrap } from "@/lp/ui/section-kit";
+import { h2, LEGACY_LOOK, sectionPad, type SectionProps, wrap } from "@/lp/ui/section-kit";
 
 function groupMenus(menus: LpSources["menus"], hidden: number[]) {
   const shown = menus.filter((m) => !hidden.includes(m.id));
@@ -10,16 +10,16 @@ function groupMenus(menus: LpSources["menus"], hidden: number[]) {
   return order.map((c) => ({ category: c, label: MENU_CATEGORY_LABELS[c] ?? c, items: shown.filter((m) => m.category === c) })).filter((g) => g.items.length > 0);
 }
 
-export function Menu({ section: s, data, text }: SectionProps<"menu">) {
+export function Menu({ section: s, data, text, look: k = LEGACY_LOOK }: SectionProps<"menu">) {
   const p = s.props;
   const groups = groupMenus(data.menus, p.hiddenMenuIds);
   const duration = (min: number) => (p.showDuration ? <span className="text-[12px] text-(--lp-muted)">約 {min} 分</span> : null);
   return (
-    <section className={`${sectionPad} bg-(--lp-surface)`}>
-      <div className={`${wrap} flex flex-col gap-10`}>
-        <div className="flex flex-col items-center gap-4 text-center">
+    <section className={`${sectionPad} bg-(--lp-surface)`} {...k.at("sec")}>
+      <div className={`${wrap} flex flex-col gap-10`} {...k.at("stack")}>
+        <div className="flex flex-col items-center gap-4 text-center" {...k.at("head")}>
           {text({ sectionId: s.id, path: "heading", value: p.heading, as: "h2", className: h2 })}
-          {text({ sectionId: s.id, path: "lead", value: p.lead, as: "p", className: "max-w-2xl text-[15px] text-(--lp-muted)" })}
+          {text({ sectionId: s.id, path: "lead", value: p.lead, as: "p", className: `max-w-2xl text-[15px] text-(--lp-muted)${k.cls("lp-lead")}` })}
         </div>
         {groups.length === 0 && <p className="text-center text-[14px] text-(--lp-muted)">メニューは準備中です。</p>}
         {s.variant === "cards" ? (
@@ -27,14 +27,14 @@ export function Menu({ section: s, data, text }: SectionProps<"menu">) {
             {groups.map((g) => (
               <div key={g.category} className="flex flex-col gap-4">
                 <h3 className="text-[13px] leading-none font-semibold tracking-[0.18em] text-(--lp-accent)">{g.label}</h3>
-                <ul className="grid gap-3 @2xl:grid-cols-2 @5xl:grid-cols-3">
+                <ul className="grid gap-3 @2xl:grid-cols-2 @5xl:grid-cols-3" {...k.at("gap")}>
                   {g.items.map((m) => (
-                    <li key={m.id} className="flex flex-col gap-2 rounded-2xl bg-(--lp-bg) p-5">
+                    <li key={m.id} className="flex flex-col gap-2 rounded-2xl bg-(--lp-bg) p-5" {...k.at("shape")}>
                       <p className="text-[16px] leading-snug font-semibold">{m.name}</p>
                       {m.description && <p className="text-[13px] leading-relaxed whitespace-pre-line text-(--lp-muted)">{m.description}</p>}
                       <p className="mt-auto flex items-baseline justify-between gap-3 pt-2">
                         {duration(m.durationMin) ?? <span />}
-                        <span className="text-[18px] leading-none font-semibold tabular-nums">{yen(m.price)}</span>
+                        <span className={`text-[18px] leading-none font-semibold tabular-nums${k.cls("lp-latin")}`}>{yen(m.price)}</span>
                       </p>
                     </li>
                   ))}
@@ -49,12 +49,12 @@ export function Menu({ section: s, data, text }: SectionProps<"menu">) {
                 <h3 className="border-b border-(--lp-fg) pb-3 text-[13px] leading-none font-semibold tracking-[0.18em]">{g.label}</h3>
                 <ul>
                   {g.items.map((m) => (
-                    <li key={m.id} className="border-b border-(--lp-line) py-4">
+                    <li key={m.id} className="border-b border-(--lp-line) py-4" {...k.at("row")}>
                       <div className="flex items-baseline gap-3">
                         <p className="text-[15px] leading-snug font-medium @3xl:text-[16px]">{m.name}</p>
                         <span className="min-w-4 flex-1 border-b border-dotted border-(--lp-muted)/50" aria-hidden />
                         {duration(m.durationMin)}
-                        <p className="text-[16px] leading-none font-semibold tabular-nums">{yen(m.price)}</p>
+                        <p className={`text-[16px] leading-none font-semibold tabular-nums${k.cls("lp-latin")}`}>{yen(m.price)}</p>
                       </div>
                       {m.description && <p className="mt-1.5 text-[13px] leading-relaxed whitespace-pre-line text-(--lp-muted)">{m.description}</p>}
                     </li>

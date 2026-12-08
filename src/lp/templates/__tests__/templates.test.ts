@@ -17,6 +17,20 @@ const counter = () => {
 };
 const json = <T,>(v: T): T => JSON.parse(JSON.stringify(v));
 
+describe("見本の見た目(P5a: 4 つの見本の値は変えない)", () => {
+  const EXPECTED = {
+    "salon-airy": { palette: "sage", font: "sans", motion: "subtle" },
+    "salon-pop": { palette: "rose", font: "sans", motion: "lively" },
+    "restaurant-greige": { palette: "linen", font: "serif", motion: "subtle" },
+    "restaurant-mono": { palette: "mono", font: "sans", motion: "none" },
+  };
+  it.each(LP_TEMPLATES)("$id: 配色・書体・動きはこれまでのまま。スタイル・色・密度は付けない(従来の見た目)", (t) => {
+    const doc = buildTemplateDoc(t, counter());
+    expect(doc.theme).toMatchObject({ ...EXPECTED[t.id as keyof typeof EXPECTED], layout: "standard" });
+    for (const k of ["style", "color", "density"]) expect(doc.theme).not.toHaveProperty(k);
+  });
+});
+
 describe("見本の一覧", () => {
   it("ID は固定の 4 つ(templates-12.json と同じ)・重ならない", () => {
     expect(LP_TEMPLATES.map((t) => t.id)).toEqual(ID_LIST);

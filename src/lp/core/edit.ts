@@ -2,6 +2,7 @@
 // どれも元の doc を変えずに新しい doc を返す(React の state にそのまま入れられる)。
 import type { LpFixedCta } from "./contacts";
 import { LP_HEADER_LINK_MAX, LP_MAX_SECTIONS, LP_SECTIONS, type LpDoc, type LpHeader, type LpParallax, type LpSection, type LpSectionType, type LpTheme, newSection, normalizeProps, sectionDef, sectionListDef } from "./doc";
+import type { LpColor, LpDensity, LpStyleId } from "./style";
 import { image } from "./kit";
 import type { ListDef } from "./section-def";
 
@@ -88,7 +89,34 @@ export function setHidden(doc: LpDoc, id: string, hidden: boolean): LpDoc {
 }
 
 export function setTheme(doc: LpDoc, theme: Partial<LpTheme>): LpDoc {
-  return { ...doc, theme: { ...doc.theme, ...theme } };
+  const next: Record<string, unknown> = { ...doc.theme, ...theme };
+  // undefined を渡した項目は消す(style・color・density は「省略」が意味を持つ。キーごと無くす)
+  for (const k of Object.keys(next)) if (next[k] === undefined) delete next[k];
+  return { ...doc, theme: next as LpTheme };
+}
+
+/**
+ * スタイルを選ぶ(null = 従来方式に戻す)。内容(props)は変えない。
+ * - 従来方式 → スタイル: 色は「スタイルの色」、書体は「ゴシック体」だったときだけ「スタイルの書体」に替える(明朝体を選んでいたら、そのまま)
+ * - スタイル → スタイル: 色・密度・書体の選びはそのまま(お店の色を選んでいれば、替えても残る)
+ * - スタイル → 従来方式: 色・密度を外し、「スタイルの書体」はゴシック体に戻す(配色 palette はずっと残してあるので、元の配色に戻る)
+ */
+export function setStyle(doc: LpDoc, style: LpStyleId | null): LpDoc {
+  if (style === null) {
+    return setTheme(doc, { style: undefined, color: undefined, density: undefined, font: doc.theme.font === "style" ? "sans" : doc.theme.font });
+  }
+  if (doc.theme.style === undefined) return setTheme(doc, { style, color: { kind: "style" }, font: doc.theme.font === "sans" ? "style" : doc.theme.font });
+  return setTheme(doc, { style });
+}
+
+/** 色の決め方を選ぶ(スタイルがあるときだけ) */
+export function setColor(doc: LpDoc, color: LpColor): LpDoc {
+  return doc.theme.style === undefined ? doc : setTheme(doc, { color });
+}
+
+/** 余白の密度を選ぶ(undefined = スタイルの既定。スタイルがあるときだけ) */
+export function setDensity(doc: LpDoc, density: LpDensity | undefined): LpDoc {
+  return doc.theme.style === undefined ? doc : setTheme(doc, { density });
 }
 
 /** ヘッダーの設定の一部を変える */

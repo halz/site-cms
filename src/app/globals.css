@@ -11,6 +11,7 @@
 @import "../lp/ui/lp-header.css";
 @import "../lp/ui/lp-fixed-cta.css";
 @import "../lp/ui/lp-rich.css";
+@import "../lp/ui/lp-style.css";
 
 /*
  * LP のページ全体: 区切りの無い長い英数字(URL・メールアドレスなど)も、はみ出さずに途中で折り返す。

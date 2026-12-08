@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_LP_HEADER, defaultHeaderLinks, headerLinks, type LpDoc, type LpSection, LP_HEADER_LINK_MAX, LP_MAX_SECTIONS, newSection, starterDoc } from "../doc";
+import { DEFAULT_LP_HEADER, DEFAULT_LP_THEME, defaultHeaderLinks, headerLinks, type LpDoc, type LpSection, LP_HEADER_LINK_MAX, LP_MAX_SECTIONS, newSection, starterDoc } from "../doc";
 import { commit, COALESCE_MS, duplicateSection, getSectionProp, initHistory, insertSection, moveSection, redo, removeSection, setHeader, toggleHeaderLink, setHeaderLinkLabel, setHidden, setParallax, setSectionProp, setTheme, setVariant, undo } from "../edit";
 
 const ids = () => {
@@ -10,7 +10,8 @@ const doc = (): LpDoc => {
   // s1 = hero, s2 = concept, s3 = menu, s4 = access, s5 = cta(新しいページの最初の内容は変わることがあるため、starterDoc には頼らない)
   const next = ids();
   const sections = (["hero", "concept", "menu", "access", "cta"] as const).map((t) => newSection(t, next()) as LpSection);
-  return { ...starterDoc(ids()), sections, header: { ...DEFAULT_LP_HEADER, links: defaultHeaderLinks(sections) } };
+  // 設定(theme)は従来方式の既定(新しいページの既定はスタイルつき。スタイルの操作は style.test.ts)
+  return { ...starterDoc(ids()), theme: { ...DEFAULT_LP_THEME }, sections, header: { ...DEFAULT_LP_HEADER, links: defaultHeaderLinks(sections) } };
 };
 const order = (d: LpDoc) => d.sections.map((s) => s.id);
 

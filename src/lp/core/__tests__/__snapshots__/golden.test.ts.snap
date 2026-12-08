@@ -4543,7 +4543,10 @@ exports[`ページ全体 > 新しく作ったページ 1`] = `
     },
   ],
   "theme": {
-    "font": "sans",
+    "color": {
+      "kind": "style",
+    },
+    "font": "style",
     "layout": "standard",
     "motion": "subtle",
     "palette": "linen",
@@ -4554,6 +4557,7 @@ exports[`ページ全体 > 新しく作ったページ 1`] = `
       "focusY": 50,
       "zoom": 100,
     },
+    "style": "natural",
   },
   "v": 1,
 }

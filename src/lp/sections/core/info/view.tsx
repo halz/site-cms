@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import type { LpSources } from "@/lp/core/doc";
 import { safeUrl } from "@/lp/core/kit";
 import { minToHm } from "@/lp/host/format";
-import { EmptyHint, itemAttrs, MapFrame, SectionHead, sectionPad, type SectionProps, wrap } from "@/lp/ui/section-kit";
+import { EmptyHint, itemAttrs, LEGACY_LOOK, type LpLook, MapFrame, SectionHead, sectionPad, type SectionProps, wrap } from "@/lp/ui/section-kit";
 import type { InfoKind, InfoRow } from "./def";
 
 const WEEKDAYS = ["日", "月", "火", "水", "木", "金", "土"];
@@ -16,39 +16,39 @@ type Line = { key: string; label: ReactNode; value: ReactNode; empty: boolean; t
 const linkClass = "underline decoration-(--lp-line) underline-offset-4";
 
 /** 「設定 → 店舗情報」から自動で入る行(空の項目は出ない) */
-function shopLines(data: Pick<LpSources, "shop">): Line[] {
+function shopLines(data: Pick<LpSources, "shop">, k: LpLook): Line[] {
   const { shop } = data;
   const tel = TEL(shop.phone);
   const closed = [...shop.closedWeekdays].sort((a, b) => a - b).map((d) => WEEKDAYS[d]).filter(Boolean);
   const line = (key: string, label: string, value: ReactNode, isTel = false): Line => ({ key, label, value, empty: false, tel: isTel });
   return [
     ...(shop.address.trim() ? [line("address", "住所", <span key="a" className="whitespace-pre-line">{shop.address}</span>)] : []),
-    ...(tel ? [line("tel", "電話", <a key="t" href={`tel:${tel}`} className={`${linkClass} tabular-nums`}>{shop.phone}</a>, true)] : []),
-    line("hours", "営業時間", <span key="h" className="tabular-nums">{minToHm(shop.openMin)}〜{minToHm(shop.closeMin)}</span>),
+    ...(tel ? [line("tel", "電話", <a key="t" href={`tel:${tel}`} className={`${linkClass} tabular-nums${k.cls("lp-latin")}`}>{shop.phone}</a>, true)] : []),
+    line("hours", "営業時間", <span key="h" className={`tabular-nums${k.cls("lp-latin")}`}>{minToHm(shop.openMin)}〜{minToHm(shop.closeMin)}</span>),
     ...(closed.length ? [line("closed", "定休日", `${closed.join("・")}曜日`)] : []),
   ];
 }
 
 /** 値を、種類に合わせてリンクにする(編集画面では文字を直せるよう、リンクにしない) */
-function withLink(kind: InfoKind, value: string, node: ReactNode, editing: boolean): ReactNode {
+function withLink(kind: InfoKind, value: string, node: ReactNode, editing: boolean, k: LpLook): ReactNode {
   if (editing) return node;
   const v = value.trim();
-  if (kind === "tel" && TEL(v)) return <a href={`tel:${TEL(v)}`} className={`${linkClass} tabular-nums`}>{node}</a>;
+  if (kind === "tel" && TEL(v)) return <a href={`tel:${TEL(v)}`} className={`${linkClass} tabular-nums${k.cls("lp-latin")}`}>{node}</a>;
   if (kind === "mail" && MAIL.test(v)) return <a href={`mailto:${v}`} className={linkClass}>{node}</a>;
   if (kind === "url" && safeUrl(v)) return <a href={safeUrl(v)} target="_blank" rel="noopener noreferrer" className={linkClass}>{node}</a>;
   return node;
 }
 
-export function Info({ section: s, data, text, editing = false }: SectionProps<"info">) {
+export function Info({ section: s, data, text, editing = false, look: k = LEGACY_LOOK }: SectionProps<"info">) {
   const p = s.props;
   const custom = p.rows.map((row, i) => ({ row, i })).filter((x) => editing || x.row.value.trim());
   const lines: Line[] = [
-    ...(p.shopRows ? shopLines(data) : []),
+    ...(p.shopRows ? shopLines(data, k) : []),
     ...custom.map(({ row, i }: { row: InfoRow; i: number }): Line => ({
       key: `r${i}`,
       // 項目名が空で値がある行は、値だけを表の全幅に出す(公開ページ)
       label: text({ sectionId: s.id, path: `rows.${i}.label`, value: row.label, as: "span" }),
-      value: withLink(row.kind, row.value, text({ sectionId: s.id, path: `rows.${i}.value`, value: row.value, as: "span", className: row.kind === "tel" ? "tabular-nums" : "" }), editing),
+      value: withLink(row.kind, row.value, text({ sectionId: s.id, path: `rows.${i}.value`, value: row.value, as: "span", className: row.kind === "tel" ? `tabular-nums${k.cls("lp-latin")}` : "" }), editing, k),
       empty: !row.label.trim() && !editing,
       tel: row.kind === "tel",
       attrs: itemAttrs(editing, "rows", i, "項目"),
@@ -56,14 +56,14 @@ export function Info({ section: s, data, text, editing = false }: SectionProps<"
   ];
   const n = lines.length;
   if (!n && !editing) return null;
-  const head = <SectionHead sectionId={s.id} text={text} eyebrow={p.eyebrow} autoEyebrow="INFO" heading={p.heading} lead={p.lead} editing={editing} />;
+  const head = <SectionHead sectionId={s.id} text={text} eyebrow={p.eyebrow} autoEyebrow="INFO" heading={p.heading} lead={p.lead} editing={editing} look={k} />;
   const noteNode = text({ sectionId: s.id, path: "note", value: p.note, as: "p", className: "text-[13px] leading-[1.8] text-(--lp-muted)" });
   const empty = !n && <EmptyHint list="rows">項目はまだありません</EmptyHint>;
 
   const table = (ls: Line[], extra = "") => (
     <dl className={`border-t-2 border-(--lp-fg) ${extra}`}>
       {ls.map((l) => (
-        <div key={l.key} className="grid grid-cols-[7.5em_1fr] gap-x-4 border-b border-(--lp-line) py-4 text-[15px] leading-[1.8] @3xl:grid-cols-[9em_1fr]" {...l.attrs}>
+        <div key={l.key} className="grid grid-cols-[7.5em_1fr] gap-x-4 border-b border-(--lp-line) py-4 text-[15px] leading-[1.8] @3xl:grid-cols-[9em_1fr]" {...k.at("row")} {...l.attrs}>
           {l.empty ? null : <dt className="text-(--lp-muted)">{l.label}</dt>}
           <dd className={`${l.empty ? "col-span-2" : ""} ${l.tel ? "text-[17px] font-semibold" : ""}`}>{l.value}</dd>
         </div>
@@ -72,7 +72,7 @@ export function Info({ section: s, data, text, editing = false }: SectionProps<"
   );
   // 1 行だけ: 項目名を小さく上に、値を大きく、面に入れる
   const single = (l: Line) => (
-    <div className="flex flex-col gap-1 rounded-2xl bg-(--lp-surface) px-6 py-8 text-center" {...l.attrs}>
+    <div className="flex flex-col gap-1 rounded-2xl bg-(--lp-surface) px-6 py-8 text-center" {...k.at("card")} {...l.attrs}>
       {!l.empty && <p className="text-[13px] text-(--lp-muted)">{l.label}</p>}
       <p className="text-[clamp(18px,3.4cqw,26px)] leading-snug font-semibold">{l.value}</p>
     </div>
@@ -84,9 +84,9 @@ export function Info({ section: s, data, text, editing = false }: SectionProps<"
     const hasMap = Boolean(data.map.embedUrl);
     // 面: 地図があれば地図。無ければ、図形の地図と電話番号
     const panel = hasMap ? (
-      <MapFrame data={data} className="aspect-[4/3] w-full overflow-hidden rounded-2xl @3xl:aspect-auto @3xl:h-full @3xl:min-h-64" />
+      <MapFrame data={data} className="aspect-[4/3] w-full overflow-hidden rounded-2xl @3xl:aspect-auto @3xl:h-full @3xl:min-h-64" look={k} />
     ) : (
-      <div className="flex aspect-[4/3] w-full flex-col items-center justify-center gap-3 overflow-hidden rounded-2xl bg-(--lp-surface) px-6 text-(--lp-muted) @3xl:aspect-auto @3xl:h-full @3xl:min-h-64">
+      <div className="flex aspect-[4/3] w-full flex-col items-center justify-center gap-3 overflow-hidden rounded-2xl bg-(--lp-surface) px-6 text-(--lp-muted) @3xl:aspect-auto @3xl:h-full @3xl:min-h-64" {...k.at("flush")}>
         <svg viewBox="0 0 120 80" className="h-20 w-30" fill="none" stroke="currentColor" strokeWidth={1.4} strokeLinecap="round" aria-hidden>
           <path d="M6 62 C30 50 38 70 62 56 S100 40 114 46" />
           <path d="M20 10 L34 74 M70 6 L84 70" opacity=".5" />
@@ -94,15 +94,15 @@ export function Info({ section: s, data, text, editing = false }: SectionProps<"
           <circle cx="60" cy="21" r="3" />
         </svg>
         {tel && (
-          <a href={`tel:${tel}`} className="text-[clamp(20px,3.6cqw,28px)] font-semibold tracking-[0.04em] text-(--lp-fg) tabular-nums">
+          <a href={`tel:${tel}`} className={`text-[clamp(20px,3.6cqw,28px)] font-semibold tracking-[0.04em] text-(--lp-fg) tabular-nums${k.cls("lp-latin")}`}>
             {data.shop.phone}
           </a>
         )}
       </div>
     );
     return (
-      <section className={sectionPad}>
-        <div className={`${wrap} flex flex-col gap-10`}>
+      <section className={sectionPad} {...k.at("sec")}>
+        <div className={`${wrap} flex flex-col gap-10`} {...k.at("stack")}>
           {head}
           {empty}
           {n > 0 && (
@@ -130,8 +130,8 @@ export function Info({ section: s, data, text, editing = false }: SectionProps<"
   const split = s.variant === "columns" && n >= 4;
   const half = Math.ceil(n / 2);
   return (
-    <section className={sectionPad}>
-      <div className={`${wrap} flex flex-col gap-10`}>
+    <section className={sectionPad} {...k.at("sec")}>
+      <div className={`${wrap} flex flex-col gap-10`} {...k.at("stack")}>
         {head}
         {empty}
         {n > 0 && (

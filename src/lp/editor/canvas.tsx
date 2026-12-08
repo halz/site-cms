@@ -11,7 +11,7 @@ import { LpSectionView } from "@/lp/sections/views";
 import { LpFooter, lpFooterHasContent, type LpTextRender } from "@/lp/ui/section-kit";
 import { LpSiteFooter } from "@/lp/ui/lp-footer";
 import { headerFor, isMultiPage, type LpSiteView, resolveFooter } from "@/lp/core/site";
-import { fixedCtaLinks, headerLinks, headerView, LP_MAX_SECTIONS, LP_SECTIONS, type LpData, type LpDoc, type LpSection, lpSectionAnchor, parallaxBackdrop } from "@/lp/core/doc";
+import { docHasRichLink, fixedCtaLinks, headerLinks, headerView, LP_MAX_SECTIONS, LP_SECTIONS, type LpData, type LpDoc, type LpSection, lpSectionAnchor, parallaxBackdrop } from "@/lp/core/doc";
 import { setSectionProp, textLimit } from "@/lp/core/edit";
 import type { SampleLeft } from "@/lp/core/sample";
 import { type SectionGrab, useDirectEdit } from "./direct-edit";
@@ -251,7 +251,7 @@ export function Canvas({
           onFocus={de.card.onFocus}
           onKeyDownCapture={de.card.onKeyDownCapture}
         >
-          <LpRoot theme={doc.theme} layout={doc.theme.layout} backdrop={backdrop}>
+          <LpRoot theme={doc.theme} layout={doc.theme.layout} backdrop={backdrop} links={docHasRichLink(doc)}>
             {/* ヘッダー: 押すとヘッダーの設定を開く(開いている間はいつも出す)。リンクを押すと、そのセクションまでスクロールする */}
             {hd.enabled && (
               <LpHeader
@@ -293,7 +293,7 @@ export function Canvas({
                   card={parallax ? (s.id === windowId ? "first" : "rest") : undefined}
                   onDragHandle={de.startSectionDrag}
                 >
-                  <LpSectionView section={s} data={data} text={text} editing />
+                  <LpSectionView section={s} data={data} text={text} editing styled={doc.theme.style !== undefined} />
                 </SectionFrame>
                 {!full && <InsertSlot index={i + 1} ops={ops} persist={s.id === selectedId} />}
               </Fragment>

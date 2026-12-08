@@ -4,13 +4,13 @@
 // 0 件のとき: Instagram があれば「最新の情報は Instagram で」の帯とボタン、無ければセクションごと出さない。
 // 見出しが空のお知らせは出さない。日付が空なら日付の欄を出さない。編集画面では、全部を薄く含めて出し、公開ページに出ないものに印を付ける
 import type { ReactNode } from "react";
-import { EmptyHint, itemAttrs, Photo, photoAttrs, SectionHead, sectionPad, type SectionProps, wrap } from "@/lp/ui/section-kit";
+import { EmptyHint, itemAttrs, LEGACY_LOOK, type LpLook, Photo, photoAttrs, SectionHead, sectionPad, type SectionProps, wrap } from "@/lp/ui/section-kit";
 import { type NewsItem, visibleNews } from "./def";
 
 const dot = (d: string) => d.replace(/-/g, ".");
 const linkClass = "underline decoration-(--lp-line) underline-offset-4";
 
-export function News({ section: s, data, text, editing = false }: SectionProps<"news">) {
+export function News({ section: s, data, text, editing = false, look: k = LEGACY_LOOK }: SectionProps<"news">) {
   const p = s.props;
   const cap = s.variant === "cards" ? 4 : 5;
   const visible = visibleNews(p, data.today, cap);
@@ -19,17 +19,17 @@ export function News({ section: s, data, text, editing = false }: SectionProps<"
   // 編集画面: 全部を並べる(公開ページに出ないものは薄く)。公開ページ: 出すものだけ
   const shown = editing ? p.items.map((item, i) => ({ item, i })) : visible;
   const n = shown.length;
-  const head = <SectionHead sectionId={s.id} text={text} eyebrow={p.eyebrow} autoEyebrow="NEWS" heading={p.heading} lead={p.lead} editing={editing} />;
+  const head = <SectionHead sectionId={s.id} text={text} eyebrow={p.eyebrow} autoEyebrow="NEWS" heading={p.heading} lead={p.lead} editing={editing} look={k} />;
 
   if (!n) {
     // 0 件: Instagram があれば誘導の帯、無ければ出さない
     if (!ig && !editing) return null;
     return (
-      <section className={sectionPad}>
-        <div className={`${wrap} flex flex-col gap-10`}>
+      <section className={sectionPad} {...k.at("sec")}>
+        <div className={`${wrap} flex flex-col gap-10`} {...k.at("stack")}>
           {head}
           {editing && <EmptyHint list="items">お知らせはまだありません</EmptyHint>}
-          {!editing && ig && <IgBand href={ig} />}
+          {!editing && ig && <IgBand href={ig} look={k} />}
         </div>
       </section>
     );
@@ -48,16 +48,16 @@ export function News({ section: s, data, text, editing = false }: SectionProps<"
       t
     );
   };
-  const body = (i: number, it: NewsItem, cls = "") => text({ sectionId: s.id, path: `items.${i}.body`, value: it.body, as: "p", className: `[overflow-wrap:anywhere] text-[14px] leading-[1.8] text-(--lp-muted) ${cls}` });
+  const body = (i: number, it: NewsItem, cls = "") => text({ sectionId: s.id, path: `items.${i}.body`, value: it.body, as: "p", className: `[overflow-wrap:anywhere] text-[14px] leading-[1.8] text-(--lp-muted)${k.cls("lp-body")} ${cls}` });
   const tag = (i: number, it: NewsItem) =>
     it.tag.trim() || editing ? (
-      <span className="inline-flex rounded-full border border-(--lp-accent) px-2.5 py-0.5 text-[12px] leading-snug font-semibold text-(--lp-accent)">{text({ sectionId: s.id, path: `items.${i}.tag`, value: it.tag, as: "span" })}</span>
+      <span className="inline-flex rounded-full border border-(--lp-accent) px-2.5 py-0.5 text-[12px] leading-snug font-semibold text-(--lp-accent)" {...k.at("chip")}>{text({ sectionId: s.id, path: `items.${i}.tag`, value: it.tag, as: "span" })}</span>
     ) : null;
-  const date = (it: NewsItem) => (it.date ? <time dateTime={it.date} className="text-[13px] text-(--lp-muted) tabular-nums">{dot(it.date)}</time> : null);
+  const date = (it: NewsItem) => (it.date ? <time dateTime={it.date} className={`text-[13px] text-(--lp-muted) tabular-nums${k.cls("lp-latin")}`}>{dot(it.date)}</time> : null);
 
   // 一覧の 1 行(日付・札 → 見出し → 本文)
   const row = ({ item: it, i }: { item: NewsItem; i: number }, last: boolean) => (
-    <li key={i} className={`flex flex-col gap-1.5 py-4 @3xl:grid @3xl:grid-cols-[7.5em_1fr] @3xl:gap-x-4 ${last ? "" : "border-b border-(--lp-line)"} ${off(i)}`} {...itemAttrs(editing, "items", i, "お知らせ")}>
+    <li key={i} className={`flex flex-col gap-1.5 py-4 @3xl:grid @3xl:grid-cols-[7.5em_1fr] @3xl:gap-x-4 ${last ? "" : "border-b border-(--lp-line)"} ${off(i)}`} {...k.at("row")} {...itemAttrs(editing, "items", i, "お知らせ")}>
       <div className="flex flex-wrap items-center gap-2 @3xl:flex-col @3xl:items-start @3xl:gap-1.5">
         {date(it)}
         {tag(i, it)}
@@ -75,11 +75,14 @@ export function News({ section: s, data, text, editing = false }: SectionProps<"
 
   let content: ReactNode;
   if (s.variant === "cards") {
-    const w = n === 1 ? "w-full max-w-[560px]" : n === 2 || n === 4 ? "w-full @3xl:w-[calc(50%-8px)]" : "w-full @3xl:w-[calc(33.333%-11px)]";
+    // 新方式: 幅は項目の間(--lp-gap-pc。スタイルの密度で変わる)を引いて等分する(従来方式は固定の 16px で計算した幅のまま)
+    const w = k.styled
+      ? n === 1 ? "w-full max-w-[560px]" : n === 2 || n === 4 ? "w-full @3xl:w-[calc((100%_-_var(--lp-gap-pc))_/_2)]" : "w-full @3xl:w-[calc((100%_-_2_*_var(--lp-gap-pc))_/_3)]"
+      : n === 1 ? "w-full max-w-[560px]" : n === 2 || n === 4 ? "w-full @3xl:w-[calc(50%-8px)]" : "w-full @3xl:w-[calc(33.333%-11px)]";
     content = (
-      <ul className="flex flex-wrap justify-center gap-4">
+      <ul className="flex flex-wrap justify-center gap-4" {...k.at("gap")}>
         {shown.map(({ item: it, i }) => (
-          <li key={i} className={`flex min-w-0 flex-col gap-2 rounded-2xl bg-(--lp-surface) p-6 ${w} ${off(i)}`} {...itemAttrs(editing, "items", i, "お知らせ")}>
+          <li key={i} className={`flex min-w-0 flex-col gap-2 rounded-2xl bg-(--lp-surface) p-6 ${w} ${off(i)}`} {...k.at("card")} {...itemAttrs(editing, "items", i, "お知らせ")}>
             <div className="flex flex-wrap items-center gap-2">
               {date(it)}
               {tag(i, it)}
@@ -100,11 +103,11 @@ export function News({ section: s, data, text, editing = false }: SectionProps<"
     content = (
       <div className="flex flex-col gap-8">
         <div className={`mx-auto grid w-full max-w-4xl items-center gap-6 @3xl:grid-cols-2 @3xl:gap-10 ${off(first.i)}`} {...itemAttrs(editing, "items", first.i, "お知らせ")}>
-          <div className="relative aspect-[4/3] w-full overflow-hidden rounded-2xl bg-(--lp-surface)">
+          <div className="relative aspect-[4/3] w-full overflow-hidden rounded-2xl bg-(--lp-surface)" {...k.at("img")}>
             {f.image ? (
               <Photo src={f.image} editing={editing} path={`items.${first.i}.image`} label="お知らせの写真" />
             ) : (
-              <span className="flex size-full items-center justify-center bg-[linear-gradient(135deg,var(--lp-surface),var(--lp-line))] px-4 text-center text-[clamp(28px,7cqw,56px)] leading-none font-semibold text-(--lp-accent) tabular-nums" {...(editing ? photoAttrs(`items.${first.i}.image`, "お知らせの写真", true) : { "aria-hidden": true })}>
+              <span className={`flex size-full items-center justify-center bg-[linear-gradient(135deg,var(--lp-surface),var(--lp-line))] px-4 text-center text-[clamp(28px,7cqw,56px)] leading-none font-semibold text-(--lp-accent) tabular-nums${k.cls("lp-latin")}`} {...(editing ? photoAttrs(`items.${first.i}.image`, "お知らせの写真", true) : { "aria-hidden": true })}>
                 {f.date ? dot(f.date) : "NEWS"}
               </span>
             )}
@@ -126,7 +129,7 @@ export function News({ section: s, data, text, editing = false }: SectionProps<"
     // 一覧。1 件だけのときは、面に入れ、Instagram があれば右に誘導のリンク
     content =
       n === 1 && ig ? (
-        <div className="mx-auto flex w-full max-w-[760px] flex-col gap-4 rounded-2xl bg-(--lp-surface) px-6 py-2 @3xl:flex-row @3xl:items-center @3xl:gap-6">
+        <div className="mx-auto flex w-full max-w-[760px] flex-col gap-4 rounded-2xl bg-(--lp-surface) px-6 py-2 @3xl:flex-row @3xl:items-center @3xl:gap-6" {...k.at("flush")}>
           <div className="min-w-0 flex-1">{rows(shown, "border-t-0")}</div>
           <a href={ig} target="_blank" rel="noopener noreferrer" className="shrink-0 pb-4 text-[14px] font-semibold text-(--lp-accent) underline decoration-(--lp-line) underline-offset-4 @3xl:pb-0">
             Instagram で最新情報 →
@@ -137,8 +140,8 @@ export function News({ section: s, data, text, editing = false }: SectionProps<"
       );
   }
   return (
-    <section className={sectionPad}>
-      <div className={`${wrap} flex flex-col gap-10`}>
+    <section className={sectionPad} {...k.at("sec")}>
+      <div className={`${wrap} flex flex-col gap-10`} {...k.at("stack")}>
         {head}
         {content}
       </div>
@@ -147,11 +150,11 @@ export function News({ section: s, data, text, editing = false }: SectionProps<"
 }
 
 /** お知らせが 0 件のときの、Instagram への誘導(1 行の帯 + ボタン) */
-function IgBand({ href }: { href: string }) {
+function IgBand({ href, look: k }: { href: string; look: LpLook }) {
   return (
-    <div className="mx-auto flex w-full max-w-[760px] flex-col items-center gap-4 rounded-2xl bg-(--lp-surface) px-6 py-8 text-center @3xl:flex-row @3xl:justify-between @3xl:text-left">
+    <div className="mx-auto flex w-full max-w-[760px] flex-col items-center gap-4 rounded-2xl bg-(--lp-surface) px-6 py-8 text-center @3xl:flex-row @3xl:justify-between @3xl:text-left" {...k.at("card")}>
       <p className="text-[15px] leading-[1.8]">最新の情報は Instagram でご案内しています。</p>
-      <a href={href} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-12 shrink-0 items-center justify-center rounded-full bg-(--lp-accent) px-8 py-3 text-[15px] leading-tight font-semibold tracking-[0.06em] text-(--lp-accent-fg)" data-lp-btn>
+      <a href={href} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-12 shrink-0 items-center justify-center rounded-full bg-(--lp-accent) px-8 py-3 text-[15px] leading-tight font-semibold tracking-[0.06em] text-(--lp-accent-fg)" {...k.at("btn")} data-lp-btn>
         Instagram を見る
       </a>
     </div>

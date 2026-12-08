@@ -1,17 +1,22 @@
 // メインビジュアル
-import { balance, Button, h2, Photo, photoAttrs, type SectionProps, wrap } from "@/lp/ui/section-kit";
+import { balance, Button, h2, LEGACY_LOOK, Photo, photoAttrs, type SectionProps, wrap } from "@/lp/ui/section-kit";
 
-export function Hero({ section: s, data, text, editing }: SectionProps<"hero">) {
+export function Hero({ section: s, data, text, editing, look: k = LEGACY_LOOK }: SectionProps<"hero">) {
   const p = s.props;
+  // スタイルがあるページ(新方式)で写真が無い「写真を大きく」は、色の面(accent)の上に載る = 文字は accent-fg(写真の上だけが白)
+  const onBand = k.styled && !p.image;
   // onPhoto = 写真の上に白い文字で載せる(「写真を大きく」)
   const copy = (align: string, onPhoto = false) => {
-    const muted = onPhoto ? "text-white/85" : "text-(--lp-muted)";
+    const muted = onPhoto ? (onBand ? "text-current" : "text-white/85") : "text-(--lp-muted)";
+    // 写真・色の面の上は、文字色が決まっている: 英字ラベルは lp-eyebrow(色・地の飾りがある)ではなく書体だけ(lp-latin)、要約は本文(lp-body。色なし)にする
+    const eyebrow = onPhoto ? "lp-latin" : "lp-eyebrow";
+    const lead = onPhoto ? "lp-body" : "lp-lead";
     return (
       <div className={`flex flex-col gap-5 ${align}`} data-lpm-hero>
-        {text({ sectionId: s.id, path: "eyebrow", value: p.eyebrow, as: "p", className: `text-[12px] leading-none font-medium tracking-[0.28em] ${muted}` })}
+        {text({ sectionId: s.id, path: "eyebrow", value: p.eyebrow, as: "p", className: `text-[12px] leading-none font-medium tracking-[0.28em] ${muted}${k.cls(eyebrow)}` })}
         {text({ sectionId: s.id, path: "title", value: p.title, as: "h1", className: `text-[clamp(30px,7.4cqw,60px)] leading-[1.3] font-semibold tracking-[0.03em] ${balance}` })}
-        {text({ sectionId: s.id, path: "lead", value: p.lead, as: "p", className: `max-w-xl text-[15px] leading-[2] text-pretty @3xl:text-[16px] ${muted}` })}
-        <Button button={p.button} data={data} sectionId={s.id} text={text} editing={editing} />
+        {text({ sectionId: s.id, path: "lead", value: p.lead, as: "p", className: `max-w-xl text-[15px] leading-[2] text-pretty @3xl:text-[16px] ${muted}${k.cls(lead)}` })}
+        <Button button={p.button} data={data} tone={onBand && onPhoto ? "invert" : "accent"} sectionId={s.id} text={text} editing={editing} look={k} />
       </div>
     );
   };
@@ -21,9 +26,9 @@ export function Hero({ section: s, data, text, editing }: SectionProps<"hero">) 
       <section className="bg-(--lp-surface)">
         <div className={`${wrap} flex min-h-[168px] items-end pt-20 pb-10 @3xl:min-h-[220px] @3xl:pt-24 @3xl:pb-14`}>
           <div className="flex flex-col gap-3 text-left" data-lpm-hero>
-            {text({ sectionId: s.id, path: "eyebrow", value: p.eyebrow, as: "p", className: "text-[12px] leading-none font-medium tracking-[0.28em] text-(--lp-muted)" })}
+            {text({ sectionId: s.id, path: "eyebrow", value: p.eyebrow, as: "p", className: `text-[12px] leading-none font-medium tracking-[0.28em] text-(--lp-muted)${k.cls("lp-eyebrow")}` })}
             {text({ sectionId: s.id, path: "title", value: p.title, as: "h1", className: h2 })}
-            {text({ sectionId: s.id, path: "lead", value: p.lead, as: "p", className: "max-w-xl text-[15px] leading-[1.9] text-pretty text-(--lp-muted)" })}
+            {text({ sectionId: s.id, path: "lead", value: p.lead, as: "p", className: `max-w-xl text-[15px] leading-[1.9] text-pretty text-(--lp-muted)${k.cls("lp-lead")}` })}
           </div>
         </div>
       </section>
@@ -31,7 +36,7 @@ export function Hero({ section: s, data, text, editing }: SectionProps<"hero">) 
   }
   if (s.variant === "photo") {
     return (
-      <section className="relative isolate overflow-hidden bg-(--lp-accent) text-white">
+      <section className={`relative isolate overflow-hidden bg-(--lp-accent) ${onBand ? "text-(--lp-accent-fg)" : "text-white"}`}>
         {p.image && (
           <>
             <div className="absolute inset-0 -z-20" data-lpm-settle data-lp-bg-photo>
@@ -53,7 +58,7 @@ export function Hero({ section: s, data, text, editing }: SectionProps<"hero">) 
           <div className="flex items-center px-6 py-16 @3xl:px-12 @3xl:py-20" data-lp-split-text>
             {copy("items-start text-left")}
           </div>
-          <div className="aspect-[4/3] overflow-hidden @3xl:aspect-auto" data-lp-split-photo>
+          <div className="aspect-[4/3] overflow-hidden @3xl:aspect-auto" {...k.at("img")} data-lp-split-photo>
             <div className="size-full" data-lpm-settle>
               <Photo src={p.image} editing={editing} path="image" label="メインの写真" />
             </div>

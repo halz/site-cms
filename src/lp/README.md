@@ -128,3 +128,19 @@ npx vitest run
   作り方は見本と同じ(`buildTemplateDoc`): `doc.sample = { template: "kind-<ID>", hashes }` が付き、見本から作ったページと同じ帯・目印・公開時の確認が働く(「サンプルのまま」の数え方は 1 つだけ)。
   文章は見本と同じ決まり(数字・固有名詞・料金は「◯」か「例:」。お店の人向けの指示文は入れない)。セクションの既定の文章(`def.ts`)には指示文が混じるものがあるので、種類で使う欄は、その種類の例文で置き換える。
 - **管理画面**: `/admin/lp/site`(ナビ)・`/admin/lp/site/footer`(フッター)。保存は全ページに効くので、公開できる人だけ。画面を開いたときの値と比べて、変えた分だけを重ねる。
+
+## スタイルの仕組み(段階 2A 前半・P5a)
+
+ページごとの `LpTheme` に、省略できる `style`(minimal / natural / pop / classic / bold)・`color`(`{kind:"style"}` / `{kind:"preset",id}` / `{kind:"brand",hex}`)・`density`(tight / normal / airy)があり、書体 `font` に `"style"` が足されました。`v` は 1 のまま・DB の変更なし。
+
+- **従来方式(`style` が無い)は、公開ページの HTML も見た目も 1 バイトも変えない**。`core/style.ts` の `resolveTheme` は、従来方式なら、これまでと同じ 7 つの色の変数 + 書体 + `color-scheme` だけを返す。セクションの表示(view.tsx)に付ける「役割の印」(下)も、従来方式では何も出さない(`LEGACY_LOOK`)。`ui/__tests__/render.test.ts` の要約が、そのまま通ることで固定している(`-u` で更新しない)。
+- 正規化(`normalizeLpDoc`)は、知らない値を「省略」に落とし、お店の色は `#rrggbb`(7 文字)だけ受ける。`style` が無いのに `color`・`density` があれば捨てる(`font: "style"` はゴシック体に直す)。`color` を省略 = `{kind:"style"}`、`density` を省略 = スタイルの標準。
+- **計算は `core/` の純関数**: `color.ts`(色の計算: OKLab/OKLCH・WCAG のコントラスト・`paletteFromBrand`・`finalizePalette`・`checkPalette`。参照実装 `reference/color.mjs` と同じ出力を `__tests__/style-reference.test.ts` で固定)、`style.ts`(5 つのスタイルの値・8 つの配色・密度・書体の役割・`resolveTheme`)、`palette.ts`(これまでの 5 配色と書体)。
+- **出力**: `LpRoot` が、CSS 変数(`--lp-*`)と `data-lp-style`・`data-lp-density`・`data-lp-eyebrow`・`data-lp-num`・`data-lp-rule`・`data-lp-align`・`data-lp-card`・`data-lp-btnform`・`data-lp-label` を付ける。`ui/lp-style.css`(`globals.css` の最後に読む。`:where()` で詳細度 0)が、その値で見た目を決める。コンテナクエリ(48rem = `@3xl`)で PC の値に切り替える。
+- **セクションの表示は、色・余白・角を持たない**: `view.tsx` は、要素に役割の印を付けるだけ(`ui/section-kit.tsx` の `LpLook`: `k.at("sec" | "card" | "flush" | "shape" | "img" | "btn" | "chip" | "row" | "gap" | "stack" | "head")` = `data-lp-k`、`k.cls("lp-eyebrow" | "lp-lead" | "lp-body" | "lp-num" | "lp-latin")` = クラス)。従来方式の `className` は触らない。セクションの props・`def.ts` に色・余白の項目は無い。
+- **書体**: `font: "style"` は、端末にある書体(明朝体・ゴシック体・丸ゴシック・英字)の並び(`LP_FONT_ROLE_STACKS`)。Web フォントは読み込まない(段階 P5b)。`fontStack(role, web)` に Web フォント名を足せる形にしてある(`LP_STYLES[*].web` に名前だけ持つ)。
+- **従来方式のリンクの文字色**: 太字・リンク(`lp-rich.css`)は `--lp-accent-text` を使う(無ければ `--lp-accent`)。従来の配色のうち、強調色が地・面に 4.5:1 に足りないのはローズだけで、リンクがあるページ(`docHasRichLink`)に限り、`LpRoot` が `--lp-accent-text` を足す(リンクの無いページの HTML は変わらない)。
+- **新しい空のページの既定**(`NEW_PAGE_LP_THEME`): スタイル「ナチュラル」・色「スタイルの色」・書体「スタイルの書体」。見本(`templates/`)の 4 つは、従来の値のまま(`doc.theme.style` なし)。ページの種類(`page-kinds.ts`)は、ホームのスタイル・色・密度・書体を写す。
+- **編集画面**: ページ全体の「スタイル・色・余白の密度・書体」は `editor/style-panel.tsx`(従来方式の配色・書体も、スタイルを選んでいないときだけここ)。`core/edit.ts` の `setStyle`(`null` = これまでの見た目へ戻す)・`setColor`・`setDensity`。お店の色は `apply` の key で続けた操作を「元に戻す」1 回にまとめる。
+- AI の編集(`core/ai.ts`)は、セクションの内容だけを変える。`theme` は触らないので、新しい 3 項目は消えも書き換えもされない。
+- まだ作っていない(段階 P5b〜P8): Web フォント(P5b)、スカスカ防止の規則(短いセクションの余白・帯の色・メインビジュアルの高さ・自動の列数。P6)、業種のセクション(P7)、12 の見本(P8)、従来のページの自動移行。

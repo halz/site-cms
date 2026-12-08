@@ -37,7 +37,7 @@ function ThumbBody({ template, data, width }: { template: LpTemplate; data: LpDa
     <div inert aria-hidden className="pointer-events-none absolute top-0 left-0 origin-top-left select-none" style={{ width: BASE_W, height: BASE_H, transform: `scale(${scale})` }}>
       <LpRoot theme={theme} className="h-full overflow-hidden">
         {sections.map((s) => (
-          <LpSectionView key={s.id} section={s} data={data} text={plainText} />
+          <LpSectionView key={s.id} section={s} data={data} text={plainText} styled={theme.style !== undefined} />
         ))}
       </LpRoot>
     </div>

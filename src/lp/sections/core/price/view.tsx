@@ -1,9 +1,9 @@
 // 料金・メニュー表(カテゴリごとの品名・価格)。
 // 一覧 / 2 段組: 列の数は行の総数で決める(1 行は面に入れる / 2〜3 行は 1 列 / 4 行以上は 2 段組)。写真つき: カテゴリごとの行の数で決める
 // (1 行は幅 560 の 1 枚 / 2 行は 2 列 / 3 行は 3 列 / 4 行以上は 2 列。1 行だけのカテゴリが、細いカードと大きな空きにならないように)。空の行・カテゴリは公開ページでは出さない。
-// 色は --lp-*、余白は他のセクションと同じ(sectionPad)。スタイルの切り替え(段階 2A)では、ここの固定の値をトークンに替える
+// 色は --lp-*、余白は他のセクションと同じ(sectionPad)。スタイルがあるページ(新方式)では、役割の印(look)から lp-style.css が値をトークンで決める
 import type { ReactNode } from "react";
-import { EmptyHint, itemAttrs, Photo, SectionHead, sectionPad, type SectionProps, shownItems, wrap } from "@/lp/ui/section-kit";
+import { EmptyHint, itemAttrs, LEGACY_LOOK, type LpLook, Photo, SectionHead, sectionPad, type SectionProps, shownItems, wrap } from "@/lp/ui/section-kit";
 import type { PriceCategory, PriceRow } from "./def";
 
 type Text = SectionProps<"price">["text"];
@@ -18,8 +18,12 @@ function shownCategories(cats: PriceCategory[], editing: boolean): Shown[] {
     .filter((c) => editing || c.rows.length > 0);
 }
 
-function Tag({ children }: { children: ReactNode }) {
-  return <span className="shrink-0 rounded-full border border-(--lp-accent) px-2 py-0.5 text-[11px] leading-none font-semibold text-(--lp-accent)">{children}</span>;
+function Tag({ children, look: k }: { children: ReactNode; look: LpLook }) {
+  return (
+    <span className="shrink-0 rounded-full border border-(--lp-accent) px-2 py-0.5 text-[11px] leading-none font-semibold text-(--lp-accent)" {...k.at("chip")}>
+      {children}
+    </span>
+  );
 }
 
 /** 価格の表示(価格・「〜」・単位)。価格が空の行(公開ページ)は何も出さない */
@@ -55,7 +59,7 @@ function CategoryHead({ sectionId, text, c, editing }: { sectionId: string; text
   );
 }
 
-export function Price({ section: s, text, editing = false }: SectionProps<"price">) {
+export function Price({ section: s, text, editing = false, look: k = LEGACY_LOOK }: SectionProps<"price">) {
   const p = s.props;
   const cats = shownCategories(p.categories, editing);
   const total = cats.reduce((n, c) => n + c.rows.length, 0);
@@ -63,7 +67,7 @@ export function Price({ section: s, text, editing = false }: SectionProps<"price
   const tax = p.taxLabel === "none" ? null : TAX_TEXT[p.taxLabel];
   const head = (
     <div className="flex flex-col items-center gap-4">
-      <SectionHead sectionId={s.id} text={text} eyebrow={p.eyebrow} autoEyebrow="PRICE" heading={p.heading} lead={p.lead} editing={editing} />
+      <SectionHead sectionId={s.id} text={text} eyebrow={p.eyebrow} autoEyebrow="PRICE" heading={p.heading} lead={p.lead} editing={editing} look={k} />
       {tax && <p className="text-[13px] font-semibold text-(--lp-accent)">{tax}</p>}
     </div>
   );
@@ -76,8 +80,8 @@ export function Price({ section: s, text, editing = false }: SectionProps<"price
     const gridOf = (n: number) => (n === 1 ? "mx-auto w-full max-w-[560px]" : n === 3 ? "@3xl:grid-cols-3" : "@3xl:grid-cols-2");
     const narrow = total <= 1 ? "mx-auto w-full max-w-[560px]" : "";
     return (
-      <section className={sectionPad}>
-        <div className={`${wrap} flex flex-col gap-10`}>
+      <section className={sectionPad} {...k.at("sec")}>
+        <div className={`${wrap} flex flex-col gap-10`} {...k.at("stack")}>
           {head}
           {empty}
           {/* 編集画面だけ、カテゴリの間・下に「＋ 追加」(重ね描き)が入る余白を取る(公開ページ・プレビューの見た目は変えない) */}
@@ -87,15 +91,15 @@ export function Price({ section: s, text, editing = false }: SectionProps<"price
                 {(editing || c.cat.name.trim() || c.cat.note.trim()) && <CategoryHead sectionId={s.id} text={text} c={c} editing={editing} />}
                 <div className={`grid grid-cols-1 gap-4 ${c.rows.length === 1 ? "" : gridOf(c.rows.length)}`}>
                   {c.rows.map((r) => (
-                    <div key={r.ri} className="flex items-start gap-4 rounded-2xl bg-(--lp-surface) p-4" {...itemAttrs(editing, `categories.${c.ci}.rows`, r.ri, "品目")}>
-                      <div className="size-[72px] shrink-0 overflow-hidden rounded-xl @3xl:size-[88px]">
+                    <div key={r.ri} className="flex items-start gap-4 rounded-2xl bg-(--lp-surface) p-4" {...k.at("card")} {...itemAttrs(editing, `categories.${c.ci}.rows`, r.ri, "品目")}>
+                      <div className="size-[72px] shrink-0 overflow-hidden rounded-xl @3xl:size-[88px]" {...k.at("img")}>
                         <Photo src={r.row.photo} editing={editing} path={`${rowPath(c, r)}.photo`} label={`${r.ri + 1} 行目`} />
                       </div>
                       <div className="min-w-0 flex-1">
                         <div className="flex items-baseline justify-between gap-3">
                           <div className="flex min-w-0 flex-wrap items-baseline gap-x-2">
                             {text({ sectionId: s.id, path: `${rowPath(c, r)}.name`, value: r.row.name, as: "p", className: "text-[16px] leading-snug font-semibold" })}
-                            {r.row.tag.trim() && <Tag>{r.row.tag}</Tag>}
+                            {r.row.tag.trim() && <Tag look={k}>{r.row.tag}</Tag>}
                           </div>
                           <PriceText sectionId={s.id} text={text} row={r.row} path={rowPath(c, r)} editing={editing} />
                         </div>
@@ -118,11 +122,11 @@ export function Price({ section: s, text, editing = false }: SectionProps<"price
   const byCategory = twoCols && cats.length >= 2;
   const single = total === 1;
   const li = (c: Shown, r: { row: PriceRow; ri: number }) => (
-    <li key={r.ri} className="break-inside-avoid border-b border-(--lp-line) py-3.5" {...itemAttrs(editing, `categories.${c.ci}.rows`, r.ri, "品目")}>
+    <li key={r.ri} className="break-inside-avoid border-b border-(--lp-line) py-3.5" {...k.at("row")} {...itemAttrs(editing, `categories.${c.ci}.rows`, r.ri, "品目")}>
       <div className="flex items-baseline gap-3">
         <div className="flex min-w-0 flex-wrap items-baseline gap-x-2">
           {text({ sectionId: s.id, path: `${rowPath(c, r)}.name`, value: r.row.name, as: "p", className: "text-[16px] leading-snug font-semibold" })}
-          {r.row.tag.trim() && <Tag>{r.row.tag}</Tag>}
+          {r.row.tag.trim() && <Tag look={k}>{r.row.tag}</Tag>}
         </div>
         {(editing || r.row.price.trim()) && <span className="mb-1 min-w-4 flex-1 self-end border-b border-dotted border-(--lp-muted)/50" aria-hidden />}
         <PriceText sectionId={s.id} text={text} row={r.row} path={rowPath(c, r)} editing={editing} />
@@ -131,13 +135,13 @@ export function Price({ section: s, text, editing = false }: SectionProps<"price
     </li>
   );
   return (
-    <section className={sectionPad}>
-      <div className={`${wrap} flex flex-col gap-10`}>
+    <section className={sectionPad} {...k.at("sec")}>
+      <div className={`${wrap} flex flex-col gap-10`} {...k.at("stack")}>
         {head}
         {empty}
         <div className={`mx-auto flex w-full flex-col gap-6 ${twoCols ? "max-w-5xl" : "max-w-[720px]"}`}>
           {/* 編集画面だけ、カテゴリの下に「＋ 追加」(重ね描き)が入る余白を取る */}
-          <div className={`${byCategory ? "@3xl:columns-2 @3xl:gap-x-16" : ""} ${single ? "rounded-2xl bg-(--lp-surface) px-6 py-4" : ""}${editing ? " pb-28" : ""}`}>
+          <div className={`${byCategory ? "@3xl:columns-2 @3xl:gap-x-16" : ""} ${single ? "rounded-2xl bg-(--lp-surface) px-6 py-4" : ""}${editing ? " pb-28" : ""}`} {...(single ? k.at("card") : null)}>
             {cats.map((c) => (
               <div key={c.ci} className={`break-inside-avoid ${editing ? (byCategory ? "mb-14" : "mb-14 last:mb-0") : byCategory ? "mb-8" : "mb-8 last:mb-0"}`} {...itemAttrs(editing, "categories", c.ci, "カテゴリ")}>
                 <CategoryHead sectionId={s.id} text={text} c={c} editing={editing} />

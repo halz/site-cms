@@ -1,0 +1,121 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`スタイルあり > bold > 密度 airy 1`] = `
+{
+  "editing": "173480 0415a3a3fbaadfe1",
+  "empty": "91106 1057ecaf154f46bf",
+  "public": "147510 406a2a72e9b5bde9",
+}
+`;
+
+exports[`スタイルあり > bold > 密度 normal 1`] = `
+{
+  "editing": "173480 0415a3a3fbaadfe1",
+  "empty": "91108 55da02be12b05b9d",
+  "public": "147512 baf8c16d3f530b77",
+}
+`;
+
+exports[`スタイルあり > bold > 密度 tight 1`] = `
+{
+  "editing": "173480 0415a3a3fbaadfe1",
+  "empty": "91107 5297c46e2f1ec8eb",
+  "public": "147511 789124a5d96fe6db",
+}
+`;
+
+exports[`スタイルあり > classic > 密度 airy 1`] = `
+{
+  "editing": "173480 0415a3a3fbaadfe1",
+  "empty": "90942 f9533b36a34c2832",
+  "public": "147346 63bb65e693293081",
+}
+`;
+
+exports[`スタイルあり > classic > 密度 normal 1`] = `
+{
+  "editing": "173480 0415a3a3fbaadfe1",
+  "empty": "90944 5adbe4230bb816f4",
+  "public": "147348 6d6487fd017c8fc3",
+}
+`;
+
+exports[`スタイルあり > classic > 密度 tight 1`] = `
+{
+  "editing": "173480 0415a3a3fbaadfe1",
+  "empty": "90943 bef157f78f955606",
+  "public": "147347 8ab76c36fa32dcdc",
+}
+`;
+
+exports[`スタイルあり > minimal > 密度 airy 1`] = `
+{
+  "editing": "173480 0415a3a3fbaadfe1",
+  "empty": "91109 eb0a515dce67e4eb",
+  "public": "147513 2792f595f2363ec5",
+}
+`;
+
+exports[`スタイルあり > minimal > 密度 normal 1`] = `
+{
+  "editing": "173480 0415a3a3fbaadfe1",
+  "empty": "91111 dab38c0bc86dcfe1",
+  "public": "147515 ef80ee3160f49a08",
+}
+`;
+
+exports[`スタイルあり > minimal > 密度 tight 1`] = `
+{
+  "editing": "173480 0415a3a3fbaadfe1",
+  "empty": "91110 5786423baa10fc41",
+  "public": "147514 155614be2bee5a54",
+}
+`;
+
+exports[`スタイルあり > natural > 密度 airy 1`] = `
+{
+  "editing": "173480 0415a3a3fbaadfe1",
+  "empty": "91019 07c8617c5335f9aa",
+  "public": "147423 508d44fb9109f099",
+}
+`;
+
+exports[`スタイルあり > natural > 密度 normal 1`] = `
+{
+  "editing": "173480 0415a3a3fbaadfe1",
+  "empty": "91021 b872bed904ae6218",
+  "public": "147425 72a9a7f187aa3483",
+}
+`;
+
+exports[`スタイルあり > natural > 密度 tight 1`] = `
+{
+  "editing": "173480 0415a3a3fbaadfe1",
+  "empty": "91020 1140e62a5301510b",
+  "public": "147424 821c5e14ce724b0f",
+}
+`;
+
+exports[`スタイルあり > pop > 密度 airy 1`] = `
+{
+  "editing": "173480 0415a3a3fbaadfe1",
+  "empty": "91251 d275a0833bdfaf12",
+  "public": "147655 eb4624764412a790",
+}
+`;
+
+exports[`スタイルあり > pop > 密度 normal 1`] = `
+{
+  "editing": "173480 0415a3a3fbaadfe1",
+  "empty": "91253 e2b62720c5778d0a",
+  "public": "147657 dd259361444ed06e",
+}
+`;
+
+exports[`スタイルあり > pop > 密度 tight 1`] = `
+{
+  "editing": "173480 0415a3a3fbaadfe1",
+  "empty": "91252 2476e3f0b4519aef",
+  "public": "147656 8b26848c274ef164",
+}
+`;

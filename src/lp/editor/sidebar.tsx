@@ -3,7 +3,6 @@
 import Link from "next/link";
 import { ChevronDown, ChevronLeft, ChevronUp, CopyIcon, EyeIcon, EyeOffIcon, PlusIcon, TrashIcon } from "@/lp/host/ui";
 import {
-  LP_FONTS,
   LP_FIXED_CTA_MODES,
   LP_HEADER_SHOWS,
   LP_MAX_SECTIONS,
@@ -11,13 +10,10 @@ import {
   LP_LAYOUTS,
   LP_MOTION_IDS,
   LP_MOTIONS,
-  LP_PALETTE_IDS,
-  LP_PALETTES,
   LP_SECTION_TYPES,
   LP_SECTIONS,
   type LpData,
   type LpDoc,
-  type LpFontId,
   type LpSection,
   type LpSectionType,
   newSection,
@@ -34,6 +30,7 @@ import { HeaderPanel } from "./header-panel";
 import { headerFor, type LpSiteView } from "@/lp/core/site";
 import { HistoryPanel } from "./history-panel";
 import { ParallaxSettings } from "./parallax-settings";
+import { StylePanel } from "./style-panel";
 import { type Device, SectionThumb } from "./thumb";
 
 /** 通知(画面の下)。undo = 直前の操作を元に戻すボタンを出す(その操作が直前の 1 手のときだけ有効) / action = 別の操作のボタン(「もう一度」など) / ms = 出す長さ */
@@ -142,54 +139,7 @@ function PagePanel({ doc, device, ops, pageId, publicUrl, isPublished, site }: C
       <div className="space-y-6 p-4">
         <p className="text-[12px] leading-relaxed text-soft">左のページの部分（セクション）をクリックすると、その部分のデザインと内容を変えられます。文字はクリックすると、その場で書き換えられます。</p>
 
-        <section className="space-y-2">
-          <h3 className="section-title">配色</h3>
-          <div className="grid grid-cols-1 gap-1.5">
-            {LP_PALETTE_IDS.map((id) => {
-              const p = LP_PALETTES[id];
-              const active = doc.theme.palette === id;
-              return (
-                <button
-                  key={id}
-                  type="button"
-                  aria-pressed={active}
-                  onClick={() => ops.apply((d) => setTheme(d, { palette: id }))}
-                  className={`flex items-center gap-3 rounded-lg border px-3 py-2 text-left text-[13px] transition-colors ${active ? "border-primary bg-accent-soft ring-1 ring-primary" : "border-border hover:bg-hover"}`}
-                >
-                  <span className="flex -space-x-1.5">
-                    {[p.bg, p.surface, p.accent].map((c, i) => (
-                      <span key={i} className="size-5 rounded-full border border-black/10" style={{ background: c }} />
-                    ))}
-                  </span>
-                  <span className="flex-1">{p.label}</span>
-                </button>
-              );
-            })}
-          </div>
-        </section>
-
-        <section className="space-y-2">
-          <h3 className="section-title">書体</h3>
-          <div className="grid grid-cols-2 gap-1.5">
-            {(Object.keys(LP_FONTS) as LpFontId[]).map((id) => {
-              const active = doc.theme.font === id;
-              return (
-                <button
-                  key={id}
-                  type="button"
-                  aria-pressed={active}
-                  onClick={() => ops.apply((d) => setTheme(d, { font: id }))}
-                  className={`rounded-lg border px-3 py-2.5 text-left transition-colors ${active ? "border-primary bg-accent-soft ring-1 ring-primary" : "border-border hover:bg-hover"}`}
-                >
-                  <span className="block text-[18px] leading-tight" style={{ fontFamily: LP_FONTS[id].stack }}>
-                    毎日を、ていねいに
-                  </span>
-                  <span className="mt-1 block text-[12px] text-soft">{LP_FONTS[id].label}</span>
-                </button>
-              );
-            })}
-          </div>
-        </section>
+        <StylePanel doc={doc} ops={ops} />
 
         <section className="space-y-2">
           <h3 className="section-title">レイアウト</h3>

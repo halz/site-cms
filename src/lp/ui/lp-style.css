@@ -1,0 +1,342 @@
+/*
+ * スタイル(段階 2A。core/style.ts)がある LP の見た目。LpRoot に data-lp-style が付いたページ(新方式)だけに効く。
+ * スタイルが無いページ(従来方式)には、この中の規則は 1 つも当たらない(今のクラスのまま描く = 公開 HTML も見た目も変えない)。
+ *
+ * 値は LpRoot の style に出るトークン(--lp-*。core/style.ts)と、data-lp-* の属性(見出しの飾り・カード・ボタンの形)で決まる。
+ * セクションの表示(view.tsx)は、見た目を決める要素に役割の印(data-lp-k="sec card ..." / クラス lp-eyebrow など。ui/section-kit.tsx の LpLook)を付けるだけで、
+ * 色・余白・角丸の値は持たない。幅の切り替えは、LpRoot が基準のコンテナクエリ(768px 以上 = PC。いまの @3xl と同じ)。スクリプトは使わない
+ *
+ * 書き方の約束: Tailwind のクラス(layer の中)より強く、ヘッダー・固定ボタンなどの個別の CSS には負けるように、
+ * 詳しさ(specificity)が 0 の :where() で包む。同じ要素に複数の役割が当たるときは、あとに書いたほうが勝つ
+ */
+
+/* ---- 根元: 本文の文字(書体・太さ・大きさ・行間・字間) ---- */
+:where([data-lp-style]) {
+  font-family: var(--lp-font-body);
+  font-weight: var(--lp-fw-body);
+  font-size: var(--lp-fs-body-sp);
+  line-height: var(--lp-lh-body);
+  letter-spacing: var(--lp-ls-body);
+}
+/* 根元の直下(ヘッダー・セクション・フッター)の文字の大きさは、PC では PC 用。根元そのものはコンテナなので、自分の幅では切り替えられない */
+@container (min-width: 48rem) {
+  :where([data-lp-style]) > *,
+  :where([data-lp-style]) > main > * {
+    font-size: var(--lp-fs-body-pc);
+  }
+}
+
+/* ---- 見出し(h1・h2): 書体・太さ・大きさ・行間・字間 ---- */
+:where([data-lp-style]) :is(h1, h2) {
+  font-family: var(--lp-font-head);
+  font-weight: var(--lp-fw-head);
+  line-height: var(--lp-lh-head);
+}
+:where([data-lp-style]) h1 {
+  font-size: var(--lp-fs-h1);
+  letter-spacing: var(--lp-ls-h1);
+}
+:where([data-lp-style]) h2 {
+  font-size: var(--lp-fs-h2);
+  letter-spacing: var(--lp-ls-h2);
+}
+/* 数字・価格・項目の番号は英字の書体 */
+:where([data-lp-style]) :is(.lp-num, .lp-latin) {
+  font-family: var(--lp-font-latin);
+  font-weight: var(--lp-fw-latin);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---- 英字ラベル(lp-eyebrow): 形は data-lp-eyebrow で決まる ---- */
+:where([data-lp-style]) .lp-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  font-family: var(--lp-font-latin);
+  font-weight: var(--lp-fw-latin);
+  font-size: var(--lp-fs-label);
+  letter-spacing: var(--lp-ls-label);
+  line-height: 1.2;
+  color: var(--lp-accent-text);
+  text-transform: none;
+}
+:where([data-lp-style][data-lp-label="upper"]) .lp-eyebrow {
+  text-transform: uppercase;
+}
+:where([data-lp-style][data-lp-eyebrow="line"]) .lp-eyebrow::before {
+  content: "";
+  width: 28px;
+  height: 1px;
+  background: currentColor;
+}
+:where([data-lp-style][data-lp-eyebrow="italic"]) .lp-eyebrow {
+  font-style: italic;
+  font-size: calc(var(--lp-fs-label) + 2px);
+}
+:where([data-lp-style][data-lp-eyebrow="italic"]) .lp-eyebrow::before,
+:where([data-lp-style][data-lp-eyebrow="italic"]) .lp-eyebrow::after {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--lp-accent);
+}
+:where([data-lp-style][data-lp-eyebrow="pill"]) .lp-eyebrow {
+  background: var(--lp-accent-soft);
+  padding: 5px 14px;
+  border-radius: var(--lp-r-chip);
+}
+/* 和: 「其の一」+ 英字を 2 段(番号はページの上から数える) */
+@counter-style lp-kanji {
+  system: fixed;
+  symbols: 一 二 三 四 五 六 七 八 九 十 十一 十二 十三 十四 十五 十六 十七 十八 十九 二十;
+  fallback: decimal;
+}
+:where([data-lp-style]) {
+  counter-reset: lp-sec;
+}
+:where([data-lp-style][data-lp-eyebrow="kanji"]) .lp-eyebrow {
+  flex-direction: column;
+  gap: 4px;
+  font-style: italic;
+  counter-increment: lp-sec;
+}
+:where([data-lp-style][data-lp-eyebrow="kanji"]) .lp-eyebrow::before {
+  content: "其の" counter(lp-sec, lp-kanji);
+  font-family: var(--lp-font-head);
+  font-style: normal;
+  font-size: calc(var(--lp-fs-label) + 2px);
+  letter-spacing: 0.2em;
+}
+:where([data-lp-style][data-lp-eyebrow="bar"]) .lp-eyebrow {
+  border-left: 6px solid var(--lp-accent);
+  padding-left: 10px;
+  color: var(--lp-fg);
+}
+/* 色の帯・写真の上(SectionHead の invert = text-current): 帯の文字色のまま、札の地・線は付けない */
+:where([data-lp-style]) :is(.lp-eyebrow, .lp-lead, .lp-body).text-current {
+  color: inherit;
+}
+:where([data-lp-style]) .lp-eyebrow.text-current {
+  background: transparent;
+  border-left-color: currentColor;
+}
+
+/* ---- 要約・本文 ---- */
+:where([data-lp-style]) .lp-lead,
+:where([data-lp-style]) .lp-body {
+  font-size: var(--lp-fs-body-sp);
+  line-height: var(--lp-lh-body);
+  letter-spacing: var(--lp-ls-body);
+}
+:where([data-lp-style]) .lp-lead {
+  color: var(--lp-muted);
+}
+@container (min-width: 48rem) {
+  :where([data-lp-style]) :is(.lp-lead, .lp-body) {
+    font-size: var(--lp-fs-body-pc);
+  }
+}
+
+/* ---- 見出しのまとまり(head): 寄せは data-lp-align、下の飾りは data-lp-rule ---- */
+:where([data-lp-style][data-lp-align="left"]) [data-lp-k~="head"] {
+  align-items: flex-start;
+  text-align: left;
+}
+:where([data-lp-style][data-lp-align="center"]) [data-lp-k~="head"] {
+  align-items: center;
+  text-align: center;
+}
+:where([data-lp-style][data-lp-rule="double"]) [data-lp-k~="head"] h2::after {
+  content: "";
+  display: block;
+  width: 56px;
+  height: 5px;
+  margin: 14px auto 0;
+  border-block: 1px solid var(--lp-accent);
+}
+:where([data-lp-style][data-lp-rule="bar"]) [data-lp-k~="head"] h2::after {
+  content: "";
+  display: block;
+  width: 64px;
+  height: 5px;
+  margin-top: 12px;
+  background: var(--lp-accent);
+}
+:where([data-lp-style][data-lp-rule="marker"]) [data-lp-k~="head"] h2 {
+  background: linear-gradient(transparent 62%, var(--lp-hl) 62%);
+  padding-inline: 0.2em;
+}
+/* 文字の色が決まっている面(色帯・写真の上)では、飾りも周りの文字色にそろえる */
+:where([data-lp-style]) :is([class~="bg-(--lp-accent)"], [class~="text-(--lp-accent-fg)"]) [data-lp-k~="head"] h2::after {
+  background: currentColor;
+  border-color: currentColor;
+}
+:where([data-lp-style][data-lp-rule="double"]) :is([class~="bg-(--lp-accent)"], [class~="text-(--lp-accent-fg)"]) [data-lp-k~="head"] h2::after {
+  background: transparent;
+}
+:where([data-lp-style][data-lp-rule="marker"]) :is([class~="bg-(--lp-accent)"], [class~="text-(--lp-accent-fg)"]) [data-lp-k~="head"] h2 {
+  background: none;
+}
+
+/* ---- 強調色を「文字」に使う所(英字ラベル・番号・数字・リンク・札の文字): 地・面の両方で 4.5:1 以上の色(--lp-accent-text) ----
+   従来のクラス text-(--lp-accent) の意味(強調色の文字)を、スタイルがあるときだけ読み替える。色帯・ボタンの上(accent・accent-fg が地)は、読み替えない */
+:where([data-lp-style]) [class~="text-(--lp-accent)"]:not([class~="bg-(--lp-accent-fg)"], [class~="bg-(--lp-accent)"]) {
+  color: var(--lp-accent-text);
+}
+
+/* ---- セクションの上下の余白(sec): 密度のトークン ---- */
+:where([data-lp-style]) [data-lp-k~="sec"] {
+  padding-block: var(--lp-sec-y-sp);
+}
+@container (min-width: 48rem) {
+  :where([data-lp-style]) [data-lp-k~="sec"] {
+    padding-block: var(--lp-sec-y-pc);
+  }
+}
+/* 見出しのまとまりと中身の間(stack) */
+:where([data-lp-style]) [data-lp-k~="stack"] {
+  gap: var(--lp-head-gap-sp);
+}
+/* 項目の間(gap)・行の上下の余白(row) */
+:where([data-lp-style]) [data-lp-k~="gap"] {
+  gap: var(--lp-gap-sp);
+}
+:where([data-lp-style]) [data-lp-k~="row"] {
+  padding-block: var(--lp-row-pad-sp);
+}
+@container (min-width: 48rem) {
+  :where([data-lp-style]) [data-lp-k~="stack"] {
+    gap: var(--lp-head-gap-pc);
+  }
+  :where([data-lp-style]) [data-lp-k~="gap"] {
+    gap: var(--lp-gap-pc);
+  }
+  :where([data-lp-style]) [data-lp-k~="row"] {
+    padding-block: var(--lp-row-pad-pc);
+  }
+}
+
+/* ---- カード(card・flush): 形は data-lp-card、角丸・枠・影はトークン。card は内側の余白もトークン ---- */
+:where([data-lp-style]) :is([data-lp-k~="card"], [data-lp-k~="flush"], [data-lp-k~="shape"]) {
+  border-radius: var(--lp-r-card);
+}
+:where([data-lp-style]) [data-lp-k~="card"] {
+  padding: var(--lp-card-pad-sp);
+}
+@container (min-width: 48rem) {
+  :where([data-lp-style]) [data-lp-k~="card"] {
+    padding: var(--lp-card-pad-pc);
+  }
+}
+:where([data-lp-style][data-lp-card="fill"]) :is([data-lp-k~="card"], [data-lp-k~="flush"]) {
+  background: var(--lp-surface);
+  border: 0;
+}
+:where([data-lp-style][data-lp-card="outline"]) :is([data-lp-k~="card"], [data-lp-k~="flush"]) {
+  background: transparent;
+  border: var(--lp-bw) solid var(--lp-line);
+}
+:where([data-lp-style][data-lp-card="pop"]) :is([data-lp-k~="card"], [data-lp-k~="flush"]) {
+  background: var(--lp-surface);
+  border: var(--lp-bw) solid var(--lp-fg);
+  box-shadow: var(--lp-shadow);
+}
+:where([data-lp-style][data-lp-card="frame"]) :is([data-lp-k~="card"], [data-lp-k~="flush"]) {
+  background: var(--lp-surface);
+  border: var(--lp-bw) solid var(--lp-line);
+  outline: 1px solid var(--lp-line);
+  outline-offset: -6px;
+}
+:where([data-lp-style][data-lp-card="ruled"]) :is([data-lp-k~="card"], [data-lp-k~="flush"]) {
+  background: var(--lp-surface);
+  border: var(--lp-bw) solid var(--lp-line);
+  border-top: 4px solid var(--lp-accent);
+}
+
+/* ---- 写真の枠(img)・札(chip)・ボタン(btn) ---- */
+:where([data-lp-style]) [data-lp-k~="img"] {
+  border-radius: var(--lp-r-img);
+}
+:where([data-lp-style]) [data-lp-k~="chip"] {
+  border-radius: var(--lp-r-chip);
+}
+:where([data-lp-style]) [data-lp-k~="btn"] {
+  border-radius: var(--lp-r-btn);
+  min-height: var(--lp-btn-h);
+  font-family: var(--lp-font-head);
+  font-weight: var(--lp-fw-strong);
+}
+:where([data-lp-style][data-lp-btnform="solid-pill-shadow"]) [data-lp-k~="btn"] {
+  box-shadow: 3px 3px 0 var(--lp-fg);
+  border: var(--lp-bw) solid var(--lp-fg);
+}
+:where([data-lp-style][data-lp-btnform="solid-square-bold"]) [data-lp-k~="btn"] {
+  font-weight: 900;
+  letter-spacing: 0.04em;
+}
+
+/* ---- 番号(lp-num): 形は data-lp-num ---- */
+:where([data-lp-style][data-lp-num="badge"]) .lp-num {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: var(--lp-hl);
+  color: var(--lp-fg);
+  font-size: 14px;
+  line-height: 1;
+}
+:where([data-lp-style][data-lp-num="big"]) .lp-num {
+  font-size: clamp(32px, 7cqw, 44px);
+  line-height: 1;
+  letter-spacing: 0;
+}
+:where([data-lp-style][data-lp-num="kanji"]) .lp-num {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 34px;
+  height: 34px;
+  padding-inline: 4px;
+  border: 1px solid var(--lp-accent);
+  font-family: var(--lp-font-head);
+  font-size: 20px;
+  line-height: 1;
+  letter-spacing: 0;
+}
+
+/* ---- ヘッダー・フッター・固定ボタン(それぞれの CSS のクラスに、トークンを当てる) ---- */
+:where([data-lp-style]) .lp-header {
+  font-family: var(--lp-font-body);
+}
+:where([data-lp-style]) .lp-header-brand {
+  font-family: var(--lp-font-head);
+  font-weight: var(--lp-fw-head);
+}
+:where([data-lp-style]) .lp-header-tel-num {
+  font-family: var(--lp-font-latin);
+  font-weight: var(--lp-fw-latin);
+}
+:where([data-lp-style]) .lp-header-cta {
+  border-radius: var(--lp-r-btn);
+  font-family: var(--lp-font-head);
+  font-weight: var(--lp-fw-strong);
+}
+:where([data-lp-style]) .lp-fixed-btn,
+:where([data-lp-style]) .lp-fixed-side {
+  font-family: var(--lp-font-head);
+  font-weight: var(--lp-fw-strong);
+}
+:where([data-lp-style]) .lp-fixed-side {
+  border-radius: var(--lp-r-btn) 0 0 var(--lp-r-btn);
+}
+:where([data-lp-style]) [data-lp-footer] {
+  font-size: var(--lp-fs-small);
+  line-height: var(--lp-lh-body);
+}
+:where([data-lp-style]) [data-lp-footer] :is(p, a):first-child {
+  font-family: var(--lp-font-head);
+}

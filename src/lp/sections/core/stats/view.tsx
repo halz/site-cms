@@ -1,13 +1,13 @@
 // 数字で見る(大きな数字 + 単位 + ラベル + 補足)。
 // 並びは個数で決める(PC: 1・2・3・4・5 個はその列数、6 個は 3×2、7・8 個は 4 列で折り返し(最後の段は中央)。スマホは 2 列で、余る最後の 1 つは全幅)。
 // 数字が空の項目は公開ページでは出さない。色の帯・写真の上は、自分で色を持つセクション(文字は不透明のまま)
-import { EmptyHint, itemAttrs, Photo, photoAttrs, SectionHead, sectionPad, type SectionProps, shownItems, wrap } from "@/lp/ui/section-kit";
+import { EmptyHint, itemAttrs, LEGACY_LOOK, Photo, photoAttrs, SectionHead, sectionPad, type SectionProps, shownItems, wrap } from "@/lp/ui/section-kit";
 
 /** PC での 1 段の列数(個数 → 列数) */
 const PC_COLS = [0, 1, 2, 3, 4, 5, 3, 4, 4] as const;
 const PC_WIDTH = ["", "@3xl:w-full", "@3xl:w-1/2", "@3xl:w-1/3", "@3xl:w-1/4", "@3xl:w-1/5"] as const;
 
-export function Stats({ section: s, text, editing = false }: SectionProps<"stats">) {
+export function Stats({ section: s, text, editing = false, look: k = LEGACY_LOOK }: SectionProps<"stats">) {
   const p = s.props;
   const items = shownItems(p.items, editing, (x) => Boolean(x.value.trim()));
   if (!items.length && !editing) return null;
@@ -34,19 +34,19 @@ export function Stats({ section: s, text, editing = false }: SectionProps<"stats
   const rule = coloured ? "border-current/35" : "border-(--lp-line)";
 
   const body = (
-    <div className={`${wrap} flex flex-col gap-10`}>
-      <SectionHead sectionId={s.id} text={text} eyebrow={p.eyebrow} autoEyebrow="NUMBERS" heading={p.heading} lead={p.lead} invert={coloured} editing={editing} />
+    <div className={`${wrap} flex flex-col gap-10`} {...k.at("stack")}>
+      <SectionHead sectionId={s.id} text={text} eyebrow={p.eyebrow} autoEyebrow="NUMBERS" heading={p.heading} lead={p.lead} invert={coloured} editing={editing} look={k} />
       {!p.items.length && <EmptyHint list="items">数字はまだありません</EmptyHint>}
       <ul className="flex flex-wrap justify-center">
-        {items.map(({ item: it, i }, k) => {
+        {items.map(({ item: it, i }, ix) => {
           // 縦の細線: 段の先頭には付けない(スマホは 2 列、PC は cols 列)
-          const spFirst = k % 2 === 0 || n === 1;
-          const pcFirst = k % cols === 0;
-          const sp = single || (k === n - 1 && n % 2 === 1) ? "w-full" : "w-1/2";
+          const spFirst = ix % 2 === 0 || n === 1;
+          const pcFirst = ix % cols === 0;
+          const sp = single || (ix === n - 1 && n % 2 === 1) ? "w-full" : "w-1/2";
           return (
             <li key={i} className={`flex flex-col items-center gap-1.5 px-3 py-4 text-center ${rule} ${sp} ${PC_WIDTH[cols]} ${spFirst ? "border-l-0" : "border-l"} ${pcFirst ? "@3xl:border-l-0" : "@3xl:border-l"}`} {...itemAttrs(editing, "items", i, "数字")}>
               <p className={`flex flex-wrap items-baseline justify-center gap-x-1 leading-none @3xl:flex-nowrap ${valueSize} ${ink}`}>
-                {text({ sectionId: s.id, path: `items.${i}.value`, value: it.value, as: "span", className: "text-[1em] font-semibold tracking-tight whitespace-nowrap tabular-nums" })}
+                {text({ sectionId: s.id, path: `items.${i}.value`, value: it.value, as: "span", className: `text-[1em] font-semibold tracking-tight whitespace-nowrap tabular-nums${k.cls("lp-latin")}` })}
                 {text({ sectionId: s.id, path: `items.${i}.unit`, value: it.unit, as: "span", className: `${unitSize} font-semibold whitespace-nowrap` })}
               </p>
               {text({ sectionId: s.id, path: `items.${i}.label`, value: it.label, as: "p", className: "text-[14px] leading-snug font-semibold" })}
@@ -57,17 +57,17 @@ export function Stats({ section: s, text, editing = false }: SectionProps<"stats
       </ul>
     </div>
   );
-  if (!coloured) return <section className={sectionPad}>{body}</section>;
+  if (!coloured) return <section className={sectionPad} {...k.at("sec")}>{body}</section>;
   if (!onPhoto)
     return (
-      <section className={`${sectionPad} bg-(--lp-accent) text-(--lp-accent-fg)${editing && s.variant === "photo" ? " relative isolate" : ""}`}>
+      <section className={`${sectionPad} bg-(--lp-accent) text-(--lp-accent-fg)${editing && s.variant === "photo" ? " relative isolate" : ""}`} {...k.at("sec")}>
         {/* 編集画面だけ: 写真のデザイン案で写真が未設定のとき、「写真を選ぶ」を出すための、見えない写真の場所(色の帯のまま) */}
         {editing && s.variant === "photo" && <div className="absolute inset-0 -z-20" {...photoAttrs("image", "背景の写真", true)} />}
         {body}
       </section>
     );
   return (
-    <section className={`${sectionPad} relative isolate overflow-hidden bg-(--lp-accent) text-white`}>
+    <section className={`${sectionPad} relative isolate overflow-hidden bg-(--lp-accent) text-white`} {...k.at("sec")}>
       <div className="absolute inset-0 -z-20" data-lpm-settle data-lp-bg-photo>
         <Photo src={p.image} editing={editing} path="image" label="背景の写真" />
       </div>

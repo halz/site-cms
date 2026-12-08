@@ -7,6 +7,7 @@
 // セクションの既定の文章(def.ts)には指示文が混じるものがあるので、使う欄は、ここで業種を決めつけない例文に置き換える
 
 import { DEFAULT_LP_FIXED_CTA, DEFAULT_LP_HEADER, DEFAULT_LP_THEME, defaultHeaderLinks, type LpDoc, type LpSectionType, LP_SECTION_TYPES, LP_SECTIONS, newSectionId } from "@/lp/core/doc";
+import { setTheme } from "@/lp/core/edit";
 import { buildTemplateDoc } from "./build";
 import { type LpTemplate, type LpTemplateSection, NO_LINKS, templateSection } from "./types";
 
@@ -148,7 +149,7 @@ export const pageKindChips = (kind: LpPageKind, allowed: readonly LpSectionType[
 
 /**
  * ページの種類から、新しいページの内容を作る。
- * home = ホームのページの内容(配色・書体・動き・ヘッダー・固定ボタンを写す。無ければ既定)。使えない種類のセクション(allowed の外)は飛ばす。
+ * home = ホームのページの内容(配色・書体・スタイル・色の決め方・余白の密度・動き・ヘッダー・固定ボタンを写す。無ければ既定)。使えない種類のセクション(allowed の外)は飛ばす。
  * 組み方は、パララックス以外を写す(写真のメインビジュアルが無いので、パララックスの背景が成り立たないため)
  */
 export function buildPageKindDoc(kind: LpPageKind, home: LpDoc | null, ids: () => string = newSectionId, allowed: readonly LpSectionType[] = LP_SECTION_TYPES): LpDoc {
@@ -170,5 +171,8 @@ export function buildPageKindDoc(kind: LpPageKind, home: LpDoc | null, ids: () =
   const doc = buildTemplateDoc(shell, ids, allowed);
   const header = { ...(home?.header ?? DEFAULT_LP_HEADER), links: [] as LpDoc["header"]["links"] };
   header.links = defaultHeaderLinks(doc.sections);
-  return { ...doc, header, fixedCta: { ...(home?.fixedCta ?? DEFAULT_LP_FIXED_CTA) } };
+  // スタイル・色の決め方・密度も、ホームと同じにする(従来方式のホームなら、どれも付けない)
+  // (書体の「スタイルの書体」は、スタイルがないと成り立たないので、ここでスタイルと一緒に戻す)
+  const styled = theme.style !== undefined ? { style: theme.style, color: theme.color, density: theme.density, font: theme.font } : {};
+  return { ...doc, theme: setTheme(doc, styled).theme, header, fixedCta: { ...(home?.fixedCta ?? DEFAULT_LP_FIXED_CTA) } };
 }
