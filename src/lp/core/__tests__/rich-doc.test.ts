@@ -53,11 +53,33 @@ describe("「サンプルのまま」の数え方", () => {
     expect(sampleLeft({ sections: [only], sample: undefined }).total).toBe(0);
     expect(sampleLeft({ sections: [{ ...marks, id: "c2" }], sample: undefined }).total).toBe(1);
   });
-  it("見本の文章に太字を足して書き換えたら、サンプルのままではなくなる(指紋は保存値で照合)", () => {
+  describe("見本の文章に、太字・リンクを付けただけでは、サンプルのままでなくならない(見える文字で比べる)", () => {
     const text = "この文章は見本のままです。お店の言葉に書き換えてください。";
     const sample = { template: "t", hashes: { "c1.body": sampleHash(text) } };
-    expect(sampleLeft({ sections: [concept(text)], sample }).total).toBe(1);
-    expect(sampleLeft({ sections: [concept(`**この**${text.slice(2)}`)], sample }).total).toBe(0);
+    const left = (body: string) => sampleLeft({ sections: [concept(body)], sample });
+    it("そのままは数える。太字だけ・リンクだけ・両方を付けても、数は減らず、目印(items)も残る", () => {
+      expect(left(text).total).toBe(1);
+      expect(left(text.replace("この文章", "**この文章**")).total).toBe(1); // 太字だけ
+      expect(left(text.replace("見本のまま", "[見本のまま](/menu)")).total).toBe(1); // リンクだけ
+      expect(left(text.replace("この", "**この**").replace("見本のまま", "[見本のまま](https://example.com)")).total).toBe(1); // 両方
+      expect(left(`**${text}**`).total).toBe(1); // 全体を太字
+      expect(left(`[${text}](page:3)`).total).toBe(1); // 全体をページへのリンク
+      expect(left(text.replace("この", "**この**")).items).toEqual([{ sectionId: "c1", path: "body", excerpt: `${text.slice(0, 20)}…` }]);
+    });
+    it("文字を書き換えたら外れる(装飾の有無にかかわらず)。装飾を外して元の文字に戻したら、また数える", () => {
+      expect(left(`**この**文章は見本のままではありません。お店の言葉に書き換えてください。`).total).toBe(0);
+      expect(left(`${text}！`).total).toBe(0);
+      expect(left("").total).toBe(0);
+      expect(left(text.replace("。お店の言葉", "お店の言葉").replace("お店の言葉", "**お店の言葉**")).total).toBe(0); // 「。」を消した
+      expect(left(text.replace("この", "**この**")).total).toBe(1);
+      expect(left(text).total).toBe(1);
+    });
+    it("太字・リンクを使えない欄(見出し)は、これまでどおり保存値で比べる(記号を足したら外れる)", () => {
+      const head = "見本の見出しのままです。書き換えてください";
+      const s2 = { template: "t", hashes: { "c1.heading": sampleHash(head) } };
+      expect(sampleLeft({ sections: [concept("本文", head)], sample: s2 }).total).toBe(1);
+      expect(sampleLeft({ sections: [concept("本文", `**${head}**`)], sample: s2 }).total).toBe(0);
+    });
   });
 });
 

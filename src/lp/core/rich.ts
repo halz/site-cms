@@ -31,11 +31,19 @@ const EDGE_SPACE = /^\s|\s$/;
 
 // ---------------------------------------------------------------- 行き先
 
-export type SafeHref = { href: string; external: boolean; kind: "web" | "site" | "anchor" | "tel" | "mailto" };
+export type SafeHref = { href: string; external: boolean; kind: "web" | "site" | "anchor" | "tel" | "mailto" | "page" };
+
+/** このサイトのページへのリンク "page:<ページの ID>"(site.ts の parsePageRef と同じ形)。保存値はこの形で持ち、表示のときに URL へ直す(resolvePageLinks) */
+const PAGE_HREF_RE = /^page:([1-9]\d{0,9})$/;
+/** "page:12" → 12。形が違えば null */
+export function pageHrefId(href: string): number | null {
+  const m = PAGE_HREF_RE.exec(href);
+  return m ? Number(m[1]) : null;
+}
 
 /**
  * リンクの行き先として使える形か。使えるのは次だけ(長さ ≤ 500。空白・制御文字・「(」「)」「\」「<」「>」「"」を含まない):
- *   https:// / http://(外部。新しいタブで開く)/ 「/」で始まるこのサイトの中の道(/menu・/。「//」は外部なので不可)/
+ *   https:// / http://(外部。新しいタブで開く)/ 「/」で始まるこのサイトの中の道(/menu・/。「//」は外部なので不可)/ このサイトのページ(page:<ID>)/
  *   ページ内の「#」/ tel:(数字・+・- だけ)/ mailto:(メールアドレス)
  * それ以外(javascript: data: vbscript: file: ほか)は null
  */
@@ -53,6 +61,7 @@ export function safeHref(raw: string): SafeHref | null {
     return { href: h, external: true, kind: "web" };
   }
   if (/^https?:/i.test(h) || h.startsWith("//")) return null;
+  if (pageHrefId(h) !== null) return { href: h, external: false, kind: "page" };
   if (h.startsWith("/")) return { href: h, external: false, kind: "site" };
   if (h.startsWith("#")) return /^#[A-Za-z0-9_\-.:]+$/.test(h) ? { href: h, external: false, kind: "anchor" } : null;
   if (/^tel:/i.test(h)) return /^tel:\+?[0-9][0-9-]*$/i.test(h) ? { href: h, external: false, kind: "tel" } : null;
@@ -247,6 +256,25 @@ export function normalizeRich(value: string): string {
 export function richPlain(value: string): string {
   const { chars, markup } = richChars(value);
   return markup ? chars.map((c) => c.ch).join("") : value;
+}
+
+/**
+ * 表示のために、ページへのリンク(page:<ID>)を URL に直す。links = ページの ID → 行き先の URL(公開ページは公開中のページだけ・プレビューと編集画面は下書きも)。
+ * 行き先が無い(消えた・未公開のページ)リンクは、リンクを外して文字だけにする。page: を使っていない文章は、そのまま(同じ文字列を返す)。
+ * 保存値は変えない(表示する側だけが使う)
+ */
+export function resolvePageLinks(value: string, links: Readonly<Record<number, string>> = {}): string {
+  if (!value.includes("page:")) return value;
+  const { chars, markup } = richChars(value);
+  if (!markup || !chars.some((c) => c.href !== null && pageHrefId(c.href) !== null)) return value;
+  return serializeRich(
+    groupChars(
+      chars.map((c) => {
+        const id = c.href === null ? null : pageHrefId(c.href);
+        return id === null ? c : { ...c, href: Object.hasOwn(links, id) ? links[id] : null };
+      }),
+    ),
+  );
 }
 
 // ---------------------------------------------------------------- 文字の選択範囲への装飾(画面上の道具)

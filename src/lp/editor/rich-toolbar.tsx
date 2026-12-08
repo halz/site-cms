@@ -3,16 +3,18 @@
 // 太字・リンクの道具(デザイン仕様 3.6.3)。選んだ文字の上(タッチは下)に「B」「リンク」を出し、リンクはポップオーバーで行き先を決める。
 // 文字そのものの書き換えは editable-text.tsx の richFields(欄の手)を借りる: 保存値に記号(** と [文字](行き先))を足す・外すだけ。
 // 位置は Canvas の枠(relative)の中の absolute。position: fixed は使わない。道具を押しても、欄のフォーカスと選択範囲は動かさない(mousedown を止める)
+// 置き場は、実測した大きさで、キャンバスの見えている範囲(スクロールする枠のうち、下の編集パネルに隠れていない部分)の内側に決める(Floating・placeFloating)
 //   - 範囲を 1 文字以上選んだとき: B(太字)・リンク。⌘/Ctrl + B・K でも
 //   - 範囲なしでリンクの中にカーソルがあるとき: 「行き先・開く・編集・外す」の札
 //   - ポップオーバー(role="dialog"): 種類(このサイトのページ・URL・電話・メール)・入力・できあがるリンク・反映・外す・やめる
 
-import { useCallback, useEffect, useRef, useState } from "react";
-import { formatOf, linkAt, removeLink, safeHref, setLink, toggleBold } from "@/lp/core/rich";
-import { RICH_LINK_EVENT, RICH_UI_ATTR, type RichHandle, richFields } from "./editable-text";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { formatOf, linkAt, pageHrefId, removeLink, safeHref, setLink, toggleBold } from "@/lp/core/rich";
+import { placeFloating, type Rect as GRect } from "./direct-geometry";
+import { LIMIT_MESSAGE, RICH_LINK_EVENT, RICH_UI_ATTR, type RichHandle, richFields } from "./editable-text";
 
-/** リンク先に選べるページ(公開中・下書きの両方) */
-export type LinkPage = { title: string; slug: string; isHome: boolean; published: boolean };
+/** リンク先に選べるページ(公開中・下書きの両方)。リンクには ID で入れる(page:<ID>。URL 名を変えてもリンクが切れない) */
+export type LinkPage = { id: number; title: string; slug: string; isHome: boolean; published: boolean };
 
 type Rect = { x: number; y: number; w: number; h: number };
 type Kind = "page" | "url" | "tel" | "mail";
@@ -27,21 +29,32 @@ type Tool = { handle: RichHandle; start: number; end: number; rect: Rect; bold: 
 type Chip = { handle: RichHandle; link: { href: string; start: number; end: number; text: string }; rect: Rect };
 type Pop = { handle: RichHandle; start: number; end: number; rect: Rect; existing: string | null; kind: Kind; input: string; error: string | null };
 
-const pageHref = (p: Pick<LinkPage, "slug" | "isHome">) => (p.isHome ? "/" : `/${p.slug}`);
+/** ページの公開 URL(/ か /<URL 名>)。確認用の表示に使う */
+const pagePath = (p: Pick<LinkPage, "slug" | "isHome">) => (p.isHome ? "/" : `/${p.slug}`);
+/** ページへのリンクの保存値(ページを選ぶ欄の値) */
+const pageValue = (p: Pick<LinkPage, "id">) => `page:${p.id}`;
 
-/** 行き先から、種類と入力欄の初期値を決める */
-function kindOf(href: string, pages: readonly LinkPage[]): { kind: Kind; input: string } {
+/** 行き先から、種類と入力欄の初期値を決める。ページへのリンク(page:<ID>)は「このサイトのページ」。手で打った「/」から始まる行き先は URL */
+function kindOf(href: string): { kind: Kind; input: string } {
   if (/^tel:/i.test(href)) return { kind: "tel", input: href.slice(4) };
   if (/^mailto:/i.test(href)) return { kind: "mail", input: href.slice(7) };
-  if (pages.some((p) => pageHref(p) === href)) return { kind: "page", input: href };
+  if (pageHrefId(href) !== null) return { kind: "page", input: href };
   return { kind: "url", input: href };
+}
+
+/** 確認用の 1 行・札に出す行き先: ページへのリンクは / や /<URL 名>(ページが見つからないときはその旨) */
+function shownHref(href: string, pages: readonly LinkPage[]): string {
+  const id = pageHrefId(href);
+  if (id === null) return href;
+  const p = pages.find((x) => x.id === id);
+  return p ? `${pagePath(p)}${p.published ? "" : "（未公開）"}` : "（見つからないページ）";
 }
 
 /** 種類と入力から、行き先を作る。作れないとき(使えない形)は、理由 */
 export function buildHref(kind: Kind, raw: string): { href: string } | { error: string } {
   const v = raw.trim();
   if (!v) return { error: kind === "page" ? "ページを選んでください" : "行き先を入れてください" };
-  if (kind === "page") return safeHref(v) ? { href: v } : { error: "この形のリンクは使えません" };
+  if (kind === "page") return pageHrefId(v) !== null ? { href: v } : { error: "ページを選んでください" };
   if (kind === "tel") {
     const digits = v.replace(/[\s()（）]/g, "").replace(/[０-９]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xfee0)).replace(/[ー－―]/g, "-");
     const href = `tel:${digits}`;
@@ -58,6 +71,87 @@ export function buildHref(kind: Kind, raw: string): { href: string } | { error: 
 }
 
 const toRect = (r: DOMRect, w: DOMRect): Rect => ({ x: r.left - w.left, y: r.top - w.top, w: r.width, h: r.height });
+
+/**
+ * いま見えている範囲(wrapper の座標)。左右 = ページの枠とスクロールする枠(キャンバス)の重なり、上下 = スクロールする枠の中身の見えている部分。
+ * 下の編集パネル(狭い画面ではキャンバスの下に並ぶ)はスクロールする枠の外なので、含まれない
+ */
+function visibleIn(wrapper: HTMLElement): GRect {
+  const wr = wrapper.getBoundingClientRect();
+  const sc = wrapper.closest<HTMLElement>("[data-lp-canvas]");
+  let left = Math.max(wr.left, 0);
+  let right = Math.min(wr.right, window.innerWidth);
+  let top = 0;
+  let bottom = window.innerHeight;
+  if (sc) {
+    const sr = sc.getBoundingClientRect();
+    left = Math.max(left, sr.left + sc.clientLeft);
+    right = Math.min(right, sr.left + sc.clientLeft + sc.clientWidth);
+    top = Math.max(top, sr.top + sc.clientTop);
+    bottom = Math.min(bottom, sr.top + sc.clientTop + sc.clientHeight);
+  }
+  return { left: left - wr.left, right: right - wr.left, top: top - wr.top, bottom: bottom - wr.top };
+}
+
+/**
+ * 実測した大きさで置く浮かぶ部品(道具・札・ポップオーバー)。描いたあと(画面に出る前)に大きさを測り、見えている範囲の内側に置く。
+ * target = 選んだ文字の四角(wrapper の座標)。below = 下を先に試す(タッチ)。widthFor = 見えている範囲の幅から、部品の幅を決める(ポップオーバー)
+ */
+function Floating({
+  wrapper,
+  target,
+  below,
+  widthFor,
+  children,
+  ...rest
+}: { wrapper: HTMLElement; target: Rect; below: boolean; widthFor?: (frameWidth: number) => number } & Omit<React.HTMLAttributes<HTMLDivElement>, "style">) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [at, setAt] = useState<{ left: number; top: number; width?: number } | null>(null);
+  const placed = useRef("");
+  // 置くまでは見えない(opacity: 0。visibility だと、開いた直後の入力へのフォーカスが効かない)。描くたびに測る(中身・幅が変わったときも置き直すため)。同じ大きさ・対象なら何もしない(下の key)ので、更新は繰り返さない
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const f = visibleIn(wrapper);
+    const width = widthFor?.(f.right - f.left);
+    const w = el.offsetWidth;
+    const h = el.offsetHeight;
+    // 大きさ・対象・左右の範囲が変わったときだけ置き直す(上下は、置いたあとにスクロールしても動かさない)
+    const key = [target.x, target.y, target.w, target.h, w, h, Math.round(f.left), Math.round(f.right), width ?? ""].join(",");
+    if (placed.current === key && at) return;
+    placed.current = key;
+    const p = placeFloating({ left: target.x, right: target.x + target.w, top: target.y, bottom: target.y + target.h }, { w, h }, f, below);
+    setAt({ left: p.left, top: p.top, width });
+    // 見えている範囲より大きくて収まらないときだけ、見える位置までスクロール
+    if (!p.fits) requestAnimationFrame(() => ref.current?.scrollIntoView({ block: "nearest", inline: "nearest" }));
+  });
+  return (
+    <div ref={ref} {...rest} style={{ left: at?.left ?? 0, top: at?.top ?? 0, width: at?.width ?? widthFor?.(Math.max(0, wrapper.clientWidth)), opacity: at ? 1 : 0 }}>
+      {children}
+    </div>
+  );
+}
+
+/** ポップオーバーの中で Tab を回す(先頭で Shift + Tab なら最後へ、最後で Tab なら先頭へ。外へは出さない) */
+function trapTab(e: React.KeyboardEvent<HTMLElement>) {
+  const items = Array.from(e.currentTarget.querySelectorAll<HTMLElement>('button:not(:disabled), select, input:not([type="radio"]), input[type="radio"]:checked')).filter((x) => x.offsetParent !== null || x === document.activeElement);
+  if (!items.length) return;
+  const first = items[0];
+  const last = items[items.length - 1];
+  const now = document.activeElement;
+  if (e.shiftKey && now === first) {
+    e.preventDefault();
+    last.focus();
+  } else if (!e.shiftKey && now === last) {
+    e.preventDefault();
+    first.focus();
+  } else if (!items.includes(now as HTMLElement)) {
+    // フォーカスが中の目印(選んでいない種類の入力など)にあるときは、先頭・最後へ
+    e.preventDefault();
+    (e.shiftKey ? last : first).focus();
+  }
+}
 
 export function RichToolbar({ wrapper, pages, notice }: { wrapper: HTMLElement | null; pages: readonly LinkPage[]; notice: (msg: string) => void }) {
   const [tool, setTool] = useState<Tool | null>(null);
@@ -155,10 +249,10 @@ export function RichToolbar({ wrapper, pages, notice }: { wrapper: HTMLElement |
       const wr = wrapper.getBoundingClientRect();
       let r = sel && sel.rangeCount ? sel.getRangeAt(0).getBoundingClientRect() : handle.el.getBoundingClientRect();
       if (!r.width && !r.height) r = handle.el.getBoundingClientRect();
-      const init = l ? kindOf(l.href, pages) : { kind: "page" as Kind, input: pages[0] ? pageHref(pages[0]) : "" };
+      const init = l ? kindOf(l.href) : { kind: "page" as Kind, input: pages[0] ? pageValue(pages[0]) : "" };
       const start = l && s.start === s.end ? l.start : s.start;
       const end = l && s.start === s.end ? l.end : s.end;
-      const next: Pop = { handle, start, end, rect: toRect(r, wr), existing: l?.href ?? null, kind: l ? init.kind : pages.length ? "page" : "url", input: l ? init.input : pages.length ? pageHref(pages[0]) : "", error: null };
+      const next: Pop = { handle, start, end, rect: toRect(r, wr), existing: l?.href ?? null, kind: l ? init.kind : pages.length ? "page" : "url", input: l ? init.input : pages.length ? pageValue(pages[0]) : "", error: null };
       popRef.current = next;
       setPop(next);
       setTool(null);
@@ -192,31 +286,20 @@ export function RichToolbar({ wrapper, pages, notice }: { wrapper: HTMLElement |
   useEffect(() => {
     if (!open) return;
     root.current?.querySelector<HTMLElement>('[role="dialog"] input:not([type="radio"]), [role="dialog"] select')?.focus({ preventScroll: true });
-    // 狭い画面では、下の編集パネルが画面の下半分を占めて、キャンバスの見える範囲が狭い。ポップオーバー全体(反映・やめるのボタンまで)が見えるよう、キャンバスの中で動かす
-    root.current?.querySelector<HTMLElement>('[role="dialog"]')?.scrollIntoView({ block: "nearest" });
+    // 狭い画面では、下の編集パネルがキャンバスの下に並んで、見える範囲が狭い。ポップオーバー全体(反映・やめるのボタンまで)は、Floating が見える範囲の内側に置く
   }, [open]);
 
   if (!wrapper) return null;
-  const ww = wrapper.clientWidth;
   const keep = { onMouseDown: (e: React.MouseEvent) => e.preventDefault() };
-  const btn = touch ? 44 : 36;
-
-  /** 道具を、選んだ範囲の上(タッチは下)に置く。端ではみ出さないように寄せる */
-  const place = (rect: Rect, w: number, h: number, below: boolean) => {
-    const gap = 8;
-    const x = Math.min(Math.max(4, rect.x + rect.w / 2 - w / 2), Math.max(4, ww - w - 4));
-    const wantAbove = !below && rect.y - h - gap >= 4;
-    return { left: x, top: wantAbove ? rect.y - h - gap : rect.y + rect.h + gap };
-  };
 
   const doBold = (t: Tool) => {
     const r = t.handle.apply(toggleBold, { start: t.start, end: t.end });
-    if (r === "limit") notice("文字数の上限のため、太字の記号を足せません");
+    if (r === "limit") notice(t.bold ? LIMIT_MESSAGE.removeBold : LIMIT_MESSAGE.addBold);
   };
-  const apply = (p: Pop, fn: Parameters<RichHandle["apply"]>[0]) => {
+  const apply = (p: Pop, fn: Parameters<RichHandle["apply"]>[0], removing = false) => {
     const r = p.handle.apply(fn, { start: p.start, end: p.end });
     if (r === "limit") {
-      setPop({ ...p, error: "文字数の上限のため、リンクの記号を足せません。文章を少し短くしてください" });
+      setPop({ ...p, error: removing ? LIMIT_MESSAGE.removeLink : LIMIT_MESSAGE.addLink });
       return;
     }
     // 反映したあと、欄にフォーカスを戻す(選択範囲は apply が戻している)
@@ -224,15 +307,16 @@ export function RichToolbar({ wrapper, pages, notice }: { wrapper: HTMLElement |
     popRef.current = null;
   };
 
-  const toolW = btn * 2 + 12;
   return (
     <div ref={root} className="pointer-events-none absolute inset-0 z-50 font-sans" {...{ [RICH_UI_ATTR]: "" }}>
       {tool && !pop && (
-        <div
+        <Floating
+          wrapper={wrapper}
+          target={tool.rect}
+          below={touch}
           role="toolbar"
           aria-label="文字の装飾"
-          className="pointer-events-auto absolute flex flex-col items-center rounded-[10px] bg-white p-1 text-[#16181d] shadow-[0_4px_16px_rgba(0,0,0,0.18)]"
-          style={place(tool.rect, toolW, btn + 8 + (tool.room !== null ? 18 : 0), touch)}
+          className="pointer-events-auto absolute flex w-max flex-col items-center rounded-[10px] bg-white p-1 text-[#16181d] shadow-[0_4px_16px_rgba(0,0,0,0.18)]"
           {...keep}
         >
           <div className="flex gap-1">
@@ -258,20 +342,35 @@ export function RichToolbar({ wrapper, pages, notice }: { wrapper: HTMLElement |
             </button>
           </div>
           {tool.room !== null && <p className="px-1 pt-0.5 text-[11px] whitespace-nowrap text-[#5b6068]">残り {tool.room} 字（記号を含みます）</p>}
-        </div>
+        </Floating>
       )}
-      {chip && !pop && !tool && <LinkChip chip={chip} touch={touch} at={place(chip.rect, 300, touch ? 44 : 36, true)} keep={keep} onEdit={() => openPop(chip.handle, { start: chip.link.start, end: chip.link.start })} onRemove={() => chip.handle.apply(removeLink)} />}
+      {chip && !pop && !tool && (
+        <LinkChip
+          wrapper={wrapper}
+          chip={chip}
+          pages={pages}
+          touch={touch}
+          keep={keep}
+          onEdit={() => openPop(chip.handle, { start: chip.link.start, end: chip.link.start })}
+          onRemove={() => {
+            if (chip.handle.apply(removeLink) === "limit") notice(LIMIT_MESSAGE.removeLink);
+          }}
+        />
+      )}
       {pop && (
-        <div
+        <Floating
+          wrapper={wrapper}
+          target={pop.rect}
+          below
+          widthFor={(fw) => (touch ? Math.max(200, fw - 16) : Math.min(340, Math.max(200, fw - 16)))}
           role="dialog"
           aria-label="リンクを付ける"
           className="pointer-events-auto absolute flex flex-col gap-3 rounded-xl bg-white p-3 text-[#16181d] shadow-[0_8px_28px_rgba(0,0,0,0.22)]"
-          style={{ ...place(pop.rect, touch ? Math.max(200, ww - 16) : 340, 260, true), width: touch ? Math.max(200, ww - 16) : 340 }}
           onKeyDown={(e) => {
             if (e.key === "Escape") {
               e.stopPropagation();
               close(true);
-            }
+            } else if (e.key === "Tab") trapTab(e);
           }}
         >
           <PopBody
@@ -284,34 +383,67 @@ export function RichToolbar({ wrapper, pages, notice }: { wrapper: HTMLElement |
               if ("error" in r) setPop({ ...pop, error: r.error });
               else apply(pop, (v, s, e) => setLink(v, s, e, r.href));
             }}
-            onRemove={() => apply(pop, removeLink)}
+            onRemove={() => apply(pop, removeLink, true)}
             onCancel={() => close(true)}
           />
-        </div>
+        </Floating>
       )}
     </div>
   );
 }
 
-function LinkChip({ chip, touch, at, keep, onEdit, onRemove }: { chip: Chip; touch: boolean; at: { left: number; top: number }; keep: { onMouseDown: (e: React.MouseEvent) => void }; onEdit: () => void; onRemove: () => void }) {
+/** 「開く」の行き先。ページへのリンクは、編集画面と同じ(下書きでも開ける)プレビュー。ページが無ければ開けない */
+function openTarget(href: string, pages: readonly LinkPage[]): string | null {
+  const id = pageHrefId(href);
+  if (id === null) return href;
+  return pages.some((p) => p.id === id) ? `/admin/lp-preview/${id}` : null;
+}
+
+function LinkChip({
+  wrapper,
+  chip,
+  pages,
+  touch,
+  keep,
+  onEdit,
+  onRemove,
+}: {
+  wrapper: HTMLElement;
+  chip: Chip;
+  pages: readonly LinkPage[];
+  touch: boolean;
+  keep: { onMouseDown: (e: React.MouseEvent) => void };
+  onEdit: () => void;
+  onRemove: () => void;
+}) {
   const href = chip.link.href;
-  const short = href.length > 28 ? `${href.slice(0, 27)}…` : href;
+  const shown = shownHref(href, pages);
+  const short = shown.length > 28 ? `${shown.slice(0, 27)}…` : shown;
   const h = touch ? "h-11" : "h-9";
+  const opens = openTarget(href, pages);
   return (
-    <div role="group" aria-label="リンク" className={`pointer-events-auto absolute flex items-center gap-1 rounded-[10px] bg-white px-2 text-[12px] text-[#16181d] shadow-[0_4px_16px_rgba(0,0,0,0.18)] ${h}`} style={at} {...keep}>
-      <span className="max-w-[180px] truncate text-[#5b6068]" title={href}>
+    <Floating
+      wrapper={wrapper}
+      target={chip.rect}
+      below
+      role="group"
+      aria-label="リンク"
+      className={`pointer-events-auto absolute flex w-max max-w-[calc(100%-8px)] items-center gap-1 rounded-[10px] bg-white px-2 text-[12px] text-[#16181d] shadow-[0_4px_16px_rgba(0,0,0,0.18)] ${h}`}
+      {...keep}
+    >
+      <span className="max-w-[180px] min-w-0 shrink truncate text-[#5b6068]" title={shown}>
         {short}
       </span>
-      <button type="button" className={`rounded-md px-2 hover:bg-[#eceef1] ${h}`} onClick={() => window.open(href, "_blank", "noopener,noreferrer")}>
+      <button type="button" disabled={opens === null} className={`shrink-0 rounded-md px-2 hover:bg-[#eceef1] disabled:opacity-40 ${h}`} onClick={() => opens && window.open(opens, "_blank", "noopener,noreferrer")}>
         開く ↗
       </button>
-      <button type="button" className={`rounded-md px-2 hover:bg-[#eceef1] ${h}`} onClick={onEdit}>
+      <button type="button" className={`shrink-0 rounded-md px-2 hover:bg-[#eceef1] ${h}`} onClick={onEdit}>
         編集
       </button>
-      <button type="button" className={`rounded-md px-2 hover:bg-[#eceef1] ${h}`} onClick={onRemove}>
+      <button type="button" className={`shrink-0 rounded-md px-2 hover:bg-[#eceef1] ${h}`} onClick={onRemove}>
         外す
       </button>
-    </div>
+    </Floating>
   );
 }
 
@@ -333,19 +465,23 @@ function PopBody({
   onCancel: () => void;
 }) {
   const built = buildHref(pop.kind, pop.input);
-  const h = touch ? "min-h-11" : "min-h-9";
-  const fieldCls = `field ${h} w-full`;
+  // 入力欄はマウスで 36px・タッチで 44px。種類のタブとボタンの押す面は、マウスでも 44px(仕様 3.6.3「各 44px」)
+  const fieldH = touch ? "min-h-11" : "min-h-9";
+  const fieldCls = `field ${fieldH} w-full`;
+  const h = "min-h-11";
+  // 保存してある行き先のページが無い(消えた)ときも、選ぶ欄に出す(選び直すまで、そのまま残る)
+  const missing = pop.kind === "page" && pop.input !== "" && !pages.some((p) => pageValue(p) === pop.input);
   return (
     <>
       <div role="radiogroup" aria-label="リンクの種類" className="grid grid-cols-4 gap-1 text-[12px]">
         {KINDS.map((k) => (
-          <label key={k.id} className={`flex cursor-pointer items-center justify-center rounded-md border border-[#d7dae0] px-1 text-center leading-tight has-checked:border-[#2f4bd8] has-checked:bg-[#eef0ff] has-focus-visible:outline-2 has-focus-visible:outline-[#2f4bd8] ${touch ? "min-h-11" : "min-h-9"}`}>
+          <label key={k.id} className={`flex cursor-pointer items-center justify-center rounded-md border border-[#d7dae0] px-1 text-center leading-tight has-checked:border-[#2f4bd8] has-checked:bg-[#eef0ff] has-focus-visible:outline-2 has-focus-visible:outline-[#2f4bd8] ${h}`}>
             <input
               type="radio"
               name="lp-rich-kind"
               className="sr-only"
               checked={pop.kind === k.id}
-              onChange={() => onChange({ kind: k.id, input: k.id === "page" ? (pages[0] ? pageHref(pages[0]) : "") : "" })}
+              onChange={() => onChange({ kind: k.id, input: k.id === "page" ? (pages[0] ? pageValue(pages[0]) : "") : "" })}
             />
             {k.label}
           </label>
@@ -353,10 +489,23 @@ function PopBody({
       </div>
       {pop.kind === "page" ? (
         pages.length ? (
-          <select aria-label="ページ" className={fieldCls} value={pop.input} onChange={(e) => onChange({ input: e.target.value })}>
+          <select
+            aria-label="ページ"
+            className={fieldCls}
+            value={pop.input}
+            onChange={(e) => onChange({ input: e.target.value })}
+            onKeyDown={(e) => {
+              // Enter で反映(URL・電話・メールの入力欄と同じ)。開いたリストの中の Enter は、選ぶだけ(ブラウザに任せる)
+              if (e.key === "Enter" && !e.nativeEvent.isComposing) {
+                e.preventDefault();
+                onSubmit();
+              }
+            }}
+          >
+            {missing && <option value={pop.input}>（見つからないページ）</option>}
             {pages.map((p) => (
-              <option key={p.slug + String(p.isHome)} value={pageHref(p)}>
-                {p.title || "(名前なし)"}（{pageHref(p)}）{p.published ? "" : " 未公開"}
+              <option key={p.id} value={pageValue(p)}>
+                {p.title || "(名前なし)"}（{pagePath(p)}）{p.published ? "" : " 未公開"}
               </option>
             ))}
           </select>
@@ -382,7 +531,7 @@ function PopBody({
         />
       )}
       <p className="min-h-4 text-[12px] break-all text-[#5b6068]" aria-live="polite">
-        {pop.error ? <span className="text-[#dc2626]">{pop.error}</span> : "href" in built ? `できあがるリンク: ${built.href}` : ""}
+        {pop.error ? <span className="text-[#dc2626]">{pop.error}</span> : "href" in built ? `できあがるリンク: ${shownHref(built.href, pages)}` : ""}
       </p>
       <div className="flex flex-wrap items-center justify-end gap-2">
         {pop.existing && (

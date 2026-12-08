@@ -3,7 +3,7 @@
 // (比べる相手は見本のコードではなく、作成時の指紋なので、作成済みのページの数え方は変わらない)。
 //
 // 「サンプルのまま」の数え方は 1 つだけ:
-//   ① 保存してある指紋と同じ文章(1 文字でも書き換えたら外れる。空にしても外れる)
+//   ① 保存してある指紋と同じ文章(1 文字でも書き換えたら外れる。空にしても外れる)。太字・リンクを使える欄は、太字・リンクの記号を除いた見える文字で比べる(付けただけでは外れない)
 //   ② 文章の中に全角の「◯」が残っているもの(見本は、数字・店名・電話などを「◯」で伏せている)。見本から作ったページかどうかは見ない
 //      例外: 前後の空白を除いて、ちょうど「◯」1 文字だけの文字は数えない(「あり」の印として使うため)
 // 数えないもの: 見本に無い欄・項目で足した文章(見本の文章を写したものは、①で数える)、非表示のセクション(公開されないため)
@@ -92,10 +92,14 @@ export function sampleLeft(doc: Pick<LpDoc, "sections" | "sample">): SampleLeft 
     if (s.hidden) continue;
     const rich = SECTION_DEFS[s.type]?.rich;
     for (const { path, value } of stringLeaves(s.props)) {
-      // 太字・リンクを使える欄は、記号を外した見える文字で見る(「**◯**」も「◯」だけ。指紋は保存値そのもので照合するので、記号を足して書き換えたものは「サンプルのまま」でなくなる)
-      const text = (rich && isRichPath(rich, path) ? richPlain(value) : value).trim();
+      // 太字・リンクを使える欄は、記号を外した見える文字で見る: 「**◯**」も「◯」だけ。見本の文章との照合も、見える文字で(太字・リンクを付けただけでは、サンプルのままでなくならない。
+      // 文字を書き換えたら外れる)。指紋は、保存値そのもの(見本に記号がある場合)でも照合する。太字・リンクを使えない欄は、これまでどおり保存値で見る
+      const isRich = Boolean(rich && isRichPath(rich, path));
+      const shown = isRich ? richPlain(value) : value;
+      const text = shown.trim();
       if (!text || text === SAMPLE_MARK) continue; // 空・「◯」だけ(「あり」の印)は数えない
-      if (text.includes(SAMPLE_MARK) || known.get(`${s.id}.${shapeOf(path)}`)?.has(sampleHash(value))) items.push({ sectionId: s.id, path, excerpt: excerptOf(value) });
+      const hashes = known.get(`${s.id}.${shapeOf(path)}`);
+      if (text.includes(SAMPLE_MARK) || hashes?.has(sampleHash(value)) || (isRich && hashes?.has(sampleHash(shown)))) items.push({ sectionId: s.id, path, excerpt: excerptOf(shown) });
     }
   }
   return { total: items.length, items };

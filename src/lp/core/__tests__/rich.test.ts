@@ -8,6 +8,7 @@ import {
   normalizeRich,
   parseRich,
   removeLink,
+  resolvePageLinks,
   RICH_HREF_MAX,
   richPlain,
   safeHref,
@@ -264,5 +265,47 @@ describe("太字・リンクを許す欄の指定(def.ts の rich)", () => {
     expect(keepKnownLinks("a", "[c](/new)")).toBe("c");
     expect(keepKnownLinks("a", "**c**")).toBe("**c**");
     expect(keepKnownLinks("a", "c")).toBe("c");
+  });
+});
+
+describe("このサイトのページへのリンク(page:<ID>)", () => {
+  it("safeHref: page:<ID>(1 以上の整数)だけ。同じタブ。形が違えば使えない", () => {
+    expect(safeHref("page:12")).toEqual({ href: "page:12", external: false, kind: "page" });
+    for (const bad of ["page:", "page:0", "page:012", "page:-1", "page:1.5", "page:12x", "page:12345678901", "PAGE:1", "page: 1", "pages:1"]) expect(safeHref(bad), bad).toBeNull();
+  });
+  it("保存値は page:<ID> のまま読み書きでき、parse → serialize で変わらない(太字を付け外ししても、行き先は残る)", () => {
+    for (const v of ["[ご予約](page:3)はこちら", "[**ご予約**](page:12)", "a **b** [c](page:1) d [e](/menu)"]) {
+      expect(serializeRich(parseRich(v))).toBe(v);
+      expect(normalizeRich(v)).toBe(v);
+    }
+    expect(parseRich("[ご予約](page:3)")).toEqual([link("page:3", t("ご予約"))]);
+    const v = "[ご予約](page:3)";
+    expect(toggleBold(v, 0, v.length)?.value).toBe("[**ご予約**](page:3)");
+    expect(linkAt(v, 1, 1)?.href).toBe("page:3");
+    expect(formatOf(v, 0, v.length).link).toBe("page:3");
+    expect(setLink("ご予約はこちら", 0, 3, "page:7")?.value).toBe("[ご予約](page:7)はこちら");
+    expect(removeLink("[ご予約](page:3)", 1, 1)?.value).toBe("ご予約");
+  });
+  it("resolvePageLinks: 公開中のページは URL に直す。URL 名を変えても、新しい URL になる(保存値は変えない)", () => {
+    const v = "[ご予約](page:3)と[ホーム](page:1)";
+    expect(resolvePageLinks(v, { 1: "/", 3: "/reserve" })).toBe("[ご予約](/reserve)と[ホーム](/)");
+    expect(resolvePageLinks(v, { 1: "/", 3: "/yoyaku" })).toBe("[ご予約](/yoyaku)と[ホーム](/)"); // URL 名を変えた
+    expect(resolvePageLinks("[**太字**](page:3)", { 3: "/menu" })).toBe("[**太字**](/menu)");
+    expect(resolvePageLinks("[ご予約](page:3)", { 3: "/admin/lp-preview/3" })).toBe("[ご予約](/admin/lp-preview/3)"); // プレビュー
+  });
+  it("resolvePageLinks: 行き先が無い(消えた・未公開)ページは、リンクを外して文字だけにする。ほかのリンクは残る", () => {
+    expect(resolvePageLinks("[ご予約](page:3)です", { 1: "/" })).toBe("ご予約です");
+    expect(resolvePageLinks("[ご予約](page:3)です", undefined)).toBe("ご予約です");
+    expect(resolvePageLinks("[**予**](page:3) [外](https://example.com) [内](/menu)", {})).toBe("**予** [外](https://example.com) [内](/menu)");
+    expect(parseRich(resolvePageLinks("[ご予約](page:3)です", {}))).toEqual([t("ご予約です")]);
+  });
+  it("resolvePageLinks: page: を使っていない文章は、同じ文字列のまま", () => {
+    for (const v of ["ふつうの文章", "**太字**と[リンク](/menu)", "page:3 と書いた文章", "[a](page:)"]) expect(resolvePageLinks(v, { 3: "/x" })).toBe(v);
+  });
+  it("keepKnownLinks: AI が新しく作った page:<ID> は外れる。もとの文書にあったページへのリンクは残る", () => {
+    const original = "[予約](page:3)は **こちら**";
+    expect(keepKnownLinks(original, "[ご予約](page:3)は **こちら**")).toBe("[ご予約](page:3)は **こちら**");
+    expect(keepKnownLinks(original, "[ご予約](page:9)は **こちら**")).toBe("ご予約は **こちら**");
+    expect(keepKnownLinks("本文", "[ご予約](page:3)")).toBe("ご予約");
   });
 });

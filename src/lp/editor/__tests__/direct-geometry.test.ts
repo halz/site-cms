@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { autoScrollSpeed, nearestBoundary, containsPoint, distanceToRect, dragStarted, finalIndex, innermostAt, insertionFor, isGrid, outsideBy, type Rect, toolbarPlace, visibleFrame, overlaps, chipRect } from "../direct-geometry";
+import { autoScrollSpeed, nearestBoundary, containsPoint, distanceToRect, dragStarted, finalIndex, innermostAt, insertionFor, isGrid, outsideBy, type Rect, toolbarPlace, placeFloating, visibleFrame, overlaps, chipRect } from "../direct-geometry";
 
 const R = (left: number, top: number, w: number, h: number): Rect => ({ left, top, right: left + w, bottom: top + h });
 const column = [R(0, 0, 100, 40), R(0, 50, 100, 40), R(0, 100, 100, 40)];
@@ -150,5 +150,35 @@ describe("セクションの境目", () => {
   });
   it("空なら null", () => {
     expect(nearestBoundary([], 0, [])).toBeNull();
+  });
+});
+
+describe("placeFloating(太字・リンクの道具の置き場)", () => {
+  const frame = R(0, 0, 320, 400); // 見えている範囲(左 0・右 320・上 0・下 400)
+  const tool = { w: 120, h: 62 };
+  it("左右は frame の内側に収まる(右端・左端の文字でも)", () => {
+    expect(placeFloating(R(300, 100, 20, 20), tool, frame, false).left).toBe(196);
+    expect(placeFloating(R(0, 100, 20, 20), tool, frame, false).left).toBe(4);
+    expect(placeFloating(R(150, 100, 20, 20), tool, frame, false).left).toBe(100);
+  });
+  it("タッチは下を先に、そうでなければ上を先に", () => {
+    expect(placeFloating(R(100, 200, 20, 20), tool, frame, true)).toMatchObject({ side: "below", top: 228 });
+    expect(placeFloating(R(100, 200, 20, 20), tool, frame, false)).toMatchObject({ side: "above", top: 130 });
+  });
+  it("下が frame の下端(下の編集パネル)に掛かるときは上に出す", () => {
+    expect(placeFloating(R(100, 340, 20, 20), tool, frame, true)).toMatchObject({ side: "above", top: 270, fits: true });
+  });
+  it("上に収まらないときは下に出す(PC)", () => {
+    expect(placeFloating(R(100, 20, 20, 20), tool, frame, false)).toMatchObject({ side: "below", top: 48 });
+  });
+  it("上にも下にも収まらないときは、frame の内側に押し込む", () => {
+    const small = R(0, 100, 320, 120);
+    const p = placeFloating(R(100, 130, 20, 60), tool, small, true);
+    expect(p.side).toBe("inside");
+    expect(p.top).toBeGreaterThanOrEqual(104);
+    expect(p.top + tool.h).toBeLessThanOrEqual(216);
+  });
+  it("frame より大きいときは fits が false(スクロールで見せる)", () => {
+    expect(placeFloating(R(100, 40, 20, 20), { w: 100, h: 500 }, frame, true).fits).toBe(false);
   });
 });

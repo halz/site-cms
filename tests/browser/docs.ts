@@ -2,10 +2,10 @@
 import { PIXEL_URL as PIXEL } from "./pixel";
 import { type LpDoc, type LpSection, newSection, normalizeLpDoc, starterDoc } from "@/lp/core/doc";
 
-export type PageKind = "input" | "rich" | "direct" | "direct2" | "pubA" | "pubB";
+export type PageKind = "input" | "rich" | "direct" | "direct2" | "pubA" | "pubB" | "pubC";
 /** ページの ID(seed.mts が、この番号で入れる) */
-export const PAGE_ID: Record<PageKind, number> = { input: 1, rich: 2, direct: 3, pubA: 4, pubB: 5, direct2: 6 };
-export const PAGE_SLUG: Record<PageKind, string> = { input: "t-input", rich: "t-rich", direct: "t-direct", pubA: "t-pub-a", pubB: "t-pub-b", direct2: "t-direct2" };
+export const PAGE_ID: Record<PageKind, number> = { input: 1, rich: 2, direct: 3, pubA: 4, pubB: 5, direct2: 6, pubC: 7 };
+export const PAGE_SLUG: Record<PageKind, string> = { input: "t-input", rich: "t-rich", direct: "t-direct", pubA: "t-pub-a", pubB: "t-pub-b", direct2: "t-direct2", pubC: "t-pub-c" };
 /** direct2 のギャラリーの写真 A・B・C(seed.mts が入れる。色が違うので、どれが入ったか見分けられる) */
 export const GALLERY_ASSETS = ["00000000000000000000000000000011", "00000000000000000000000000000012", "00000000000000000000000000000013"] as const;
 
@@ -35,7 +35,7 @@ export function pageDoc(kind: PageKind): LpDoc {
       }),
       sec("faq", "r2"),
     ];
-  } else if (kind === "pubA" || kind === "pubB") {
+  } else if (kind === "pubA" || kind === "pubB" || kind === "pubC") {
     // 公開ページの表示の確認用(テストが本文を書き換えて公開する。公開ページは 60 秒キャッシュされるので、ページを分けて 1 回ずつ使う)
     sections = [
       sec("concept", "p1", (s) => {

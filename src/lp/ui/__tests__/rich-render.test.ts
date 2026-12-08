@@ -101,3 +101,38 @@ describe("def.ts の rich の書き方", () => {
     expect(richPlain("**a**[b](/c)")).toBe("ab");
   });
 });
+
+describe("このサイトのページへのリンク(page:<ID>)の表示", () => {
+  const withBody = (body: string) => ({ ...richSection("concept", "center", "x1"), props: { heading: "見出し", body, image: null } }) as LpSection;
+  const doc = (body: string): LpDoc => ({ ...allTypesDoc("standard"), sections: [withBody(body)] });
+  const view = (body: string, pageLinks: Record<number, string> | undefined) =>
+    renderToStaticMarkup(createElement(LpView, { doc: doc(body), data: FULL_DATA, site: { nav: { mode: "anchors", items: [], fit: "md" }, footer: { pages: true, hours: true, sns: true, note: "" }, shared: false, pageLinks } }));
+  it("公開中のページは、同じタブのリンク(/ か /<URL 名>)。URL 名を変えたら、リンクも新しい URL", () => {
+    expect(view("[予約](page:3)と[ホーム](page:1)", { 1: "/", 3: "/reserve" })).toContain('<a href="/reserve" class="lp-rich-link">予約</a>と<a href="/" class="lp-rich-link">ホーム</a>');
+    const html = view("[予約](page:3)", { 3: "/yoyaku" });
+    expect(html).toContain('<a href="/yoyaku" class="lp-rich-link">予約</a>');
+    expect(html).not.toMatch(/<a href="\/yoyaku"[^>]*target=/); // 同じタブ
+  });
+  it("未公開・消えたページ・行き先の一覧が無いとき: 文字だけ(page: も出ない)", () => {
+    for (const links of [{ 1: "/" }, {}, undefined] as (Record<number, string> | undefined)[]) {
+      const html = view("[予約](page:3)です", links);
+      expect(html).toContain("予約です");
+      expect(html).not.toContain("page:3");
+      expect(html).not.toContain('href="page:');
+      expect(html).not.toContain(">予約</a>");
+    }
+  });
+  it("プレビューの行き先(/admin/lp-preview/<ID>)", () => {
+    expect(view("[予約](page:3)", { 3: "/admin/lp-preview/3" })).toContain('<a href="/admin/lp-preview/3" class="lp-rich-link">予約</a>');
+  });
+  it("page: を使っていない文章の HTML は、行き先の一覧があってもなくても同じ", () => {
+    const body = "お電話か**ネット**で [予約](/menu)";
+    expect(view(body, { 3: "/x" })).toBe(view(body, undefined));
+    expect(view("ふつうの文章", { 3: "/x" })).toBe(view("ふつうの文章", undefined));
+  });
+  it("文章を描く部品を直接使っても(行き先を渡さない)、page: のままのリンクは出ない", () => {
+    const html = sec(withBody("[予約](page:3)"), plainText);
+    expect(html).not.toContain('href="page:3"');
+    expect(html).toContain("予約");
+  });
+});

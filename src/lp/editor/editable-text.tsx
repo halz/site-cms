@@ -2,7 +2,7 @@
 
 import { useEffect, useLayoutEffect, useRef } from "react";
 import { clampText } from "@/lp/core/edit";
-import { normalizeRich, rawIndexOfVisible, richChars, type RichEdit, toggleBold } from "@/lp/core/rich";
+import { formatOf, normalizeRich, rawIndexOfVisible, richChars, type RichEdit, toggleBold } from "@/lp/core/rich";
 import { domOffset, domPosition, domText } from "./dom-text";
 import { type Adapter, createEditable, fromDom, toDom } from "./editable-core";
 import { caretAt, renderRichDom } from "./rich-dom";
@@ -86,6 +86,14 @@ export type RichHandle = {
   finalize(): void;
 };
 export const richFields = new WeakMap<HTMLElement, RichHandle>();
+/** 文字数の上限で、太字・リンクの記号の出し入れができなかったときの案内(足すとき・外すときで、起きたことが違う)。外すときは、範囲の真ん中を外すと記号が増えて上限を超える */
+export const LIMIT_MESSAGE = {
+  addBold: "文字数の上限のため、太字の記号を足せません",
+  removeBold: "文字数の上限のため、太字を外せません（外すと記号が増えます）。文章を少し短くしてください",
+  addLink: "文字数の上限のため、リンクの記号を足せません。文章を少し短くしてください",
+  removeLink: "文字数の上限のため、リンクを外せません（外すと記号が増えます）。文章を少し短くしてください",
+} as const;
+
 /** ⌘/Ctrl + K(リンク)を押した欄から、道具へ知らせる */
 export const RICH_LINK_EVENT = "lp-rich-link";
 /** 道具・ポップオーバー(フォーカスが欄から移っても、記号の形のまま残す対象)の目印 */
@@ -102,6 +110,7 @@ export function EditableText({
   onChange,
   onFocus,
   onNotice,
+  pageLinks,
 }: {
   value: string;
   as: "h1" | "h2" | "p" | "span";
@@ -117,8 +126,11 @@ export function EditableText({
   onFocus?: () => void;
   /** 道具で操作できなかったときの知らせ */
   onNotice?: (msg: string) => void;
+  /** このサイトのページへのリンク(page:<ID>)の行き先。見た目どおりに描くときだけ使う(保存値は変えない) */
+  pageLinks?: Readonly<Record<number, string>>;
 }) {
   const ref = useRef<HTMLElement>(null);
+  const linksRef = useRef(pageLinks);
   const valueRef = useRef(value);
   const focusedRef = useRef(false);
   /** いま欄に出ているのが、記号の形(raw)か、見た目どおりの描き直し(rendered)か */
@@ -133,6 +145,7 @@ export function EditableText({
   useLayoutEffect(() => {
     onChangeRef.current = onChange;
     onNoticeRef.current = onNotice;
+    linksRef.current = pageLinks;
   });
 
   /**
@@ -143,7 +156,7 @@ export function EditableText({
   const showFor = (el: HTMLElement, v: string) => {
     shownRef.current = v;
     if (rich && richChars(v).markup) {
-      renderRichDom(el, v);
+      renderRichDom(el, v, linksRef.current);
       modeRef.current = "rendered";
     } else {
       if (typedOf(el) !== v || modeRef.current === "rendered") setValue(el, v);
@@ -341,8 +354,10 @@ export function EditableText({
           if (!rich) return;
           const el = e.currentTarget;
           if (e.key.toLowerCase() === "b") {
-            const r = richFields.get(el)?.apply(toggleBold);
-            if (r === "limit") onNoticeRef.current?.("文字数の上限のため、太字の記号を足せません");
+            const h = richFields.get(el);
+            const sel = h?.selection();
+            const removing = h && sel && sel.start !== sel.end ? formatOf(h.text(), sel.start, sel.end).bold : false;
+            if (h?.apply(toggleBold) === "limit") onNoticeRef.current?.(removing ? LIMIT_MESSAGE.removeBold : LIMIT_MESSAGE.addBold);
           } else el.dispatchEvent(new CustomEvent(RICH_LINK_EVENT, { bubbles: true }));
         }
       }}

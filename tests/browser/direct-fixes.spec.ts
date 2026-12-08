@@ -858,7 +858,22 @@ test.describe("18. 道具は、上のバーの下に隠れない / 通知は幅 
       // 項目の上端が、見える範囲の上端から 10px 下になるようにスクロールする
       sc!.scrollTop += item.getBoundingClientRect().top - sc!.getBoundingClientRect().top - 10;
       item.focus({ preventScroll: true });
-      await new Promise((r) => setTimeout(r, 400));
+      // 道具が出て、位置が定まる(続けて 3 フレーム同じ位置)まで待つ。固定の時間は待たない
+      await new Promise<void>((resolve, reject) => {
+        const t0 = performance.now();
+        let last = Number.NaN;
+        let same = 0;
+        const tick = () => {
+          const el = document.querySelector('[role="toolbar"][data-lp-item-tools="steps.1"]');
+          const top = el ? el.getBoundingClientRect().top : Number.NaN;
+          same = !Number.isNaN(top) && top === last ? same + 1 : 0;
+          last = top;
+          if (same >= 3) resolve();
+          else if (performance.now() - t0 > 8000) reject(new Error("項目の道具の位置が定まらない"));
+          else requestAnimationFrame(tick);
+        };
+        tick();
+      });
       const bar = document.querySelector('[role="toolbar"][data-lp-item-tools="steps.1"]')!.getBoundingClientRect();
       return { barTop: bar.top, barBottom: bar.bottom, scTop: sc!.getBoundingClientRect().top, scBottom: sc!.getBoundingClientRect().bottom, itemTop: item.getBoundingClientRect().top };
     });

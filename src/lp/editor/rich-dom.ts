@@ -1,13 +1,14 @@
 // 太字・リンクを、画面上の欄(フォーカスが無いとき)の中に描く。core/rich.ts のノードから DOM を作る(HTML 文字列は使わない)。
 // 見た目は公開ページと同じクラス(lp-rich-strong / lp-rich-link。lp-rich.css)。編集画面ではリンクを押しても移動しない(canvas.tsx の onClickCapture)
-import { parseRich } from "@/lp/core/rich";
+import { pageHrefId, parseRich, resolvePageLinks } from "@/lp/core/rich";
 
-/** 欄の中身を、保存値の見た目どおり(太字・リンクつき)に描き直す */
-export function renderRichDom(el: HTMLElement, value: string): void {
+/** 欄の中身を、保存値の見た目どおり(太字・リンクつき)に描き直す。pageLinks = このサイトのページへのリンク(page:<ID>)の行き先(無いページは文字だけ) */
+export function renderRichDom(el: HTMLElement, value: string, pageLinks?: Readonly<Record<number, string>>): void {
   el.textContent = "";
-  for (const n of parseRich(value)) {
+  for (const n of parseRich(resolvePageLinks(value, pageLinks))) {
     if (n.t === "text") el.append(document.createTextNode(n.s));
     else if (n.t === "bold") el.append(strong(n.s));
+    else if (pageHrefId(n.href) !== null) for (const c of n.c) el.append(c.t === "bold" ? strong(c.s) : document.createTextNode(c.s));
     else {
       const a = document.createElement("a");
       a.className = "lp-rich-link";

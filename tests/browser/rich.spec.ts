@@ -1,8 +1,8 @@
 // 太字とリンク(段階 1)を、本物の Chromium で確かめる: 付ける・外す・保存して再読み込み・公開ページの見え方・リンクの行き先・キーボードだけの操作・スマホ幅の道具の位置。
 // 画面上の欄は、フォーカスの間だけ記号(**太字** と [文字](行き先))を見せ、外すと見た目どおりに戻る
 import type { Page } from "@playwright/test";
-import { expect, field, openEditor, publishDirect, resetPage, savedProps, select, selection, setSavedProp, test, typed, waitSaved } from "./fixtures";
-import { PAGE_SLUG } from "./docs";
+import { expect, field, openDb, openEditor, publishDirect, resetPage, savedProps, select, selection, setSavedProp, test, typed, waitSaved } from "./fixtures";
+import { PAGE_ID, PAGE_SLUG } from "./docs";
 
 const MOD = "ControlOrMeta";
 const body = (page: Page) => field(page, "本文を入力", 0);
@@ -98,6 +98,18 @@ test.describe("太字", () => {
     expect(await typed(body(page))).toBe(long);
     await expect(page.getByText("文字数の上限のため、太字の記号を足せません")).toBeVisible();
   });
+
+  test("文字数の上限: 太字の真ん中を外すと記号が増えて超えるときは、「足せません」ではなく「外せません」と知らせる", async ({ page }) => {
+    const value = `**${"あ".repeat(1996)}**`; // ちょうど 2000 字。真ん中の 1 字の太字を外すと、記号が 4 字増える
+    await setSavedProp("rich", "r1", "body", value);
+    await page.reload();
+    await select(body(page), 1000, 1001);
+    await expect(toolbar(page).getByRole("button", { name: "太字" })).toHaveAttribute("aria-pressed", "true");
+    await toolbar(page).getByRole("button", { name: "太字" }).click();
+    expect(await typed(body(page))).toBe(value);
+    await expect(page.getByText("文字数の上限のため、太字を外せません")).toBeVisible();
+    await expect(page.getByText("太字の記号を足せません")).toHaveCount(0);
+  });
 });
 
 test.describe("装飾を外したあと、文字として書いた記号が装飾にならない(書き戻しの往復)", () => {
@@ -178,8 +190,129 @@ test.describe("リンク", () => {
     const pages = dialog(page).getByRole("combobox", { name: "ページ" });
     const opts = await pages.locator("option").allTextContents();
     await pages.selectOption({ index: opts.findIndex((o) => o.includes("テスト input")) });
+    await expect(dialog(page)).toContainText("できあがるリンク: /"); // 確認用の 1 行は、行き先の URL(ホームは「/」)
+    await expect(dialog(page)).not.toContainText("page:");
     await dialog(page).getByRole("button", { name: "反映" }).click();
-    expect(await typed(body(page))).toMatch(/^お電話か\[予約ページ\]\(\/(t-input|t-rich|)\)からご連絡ください。$/);
+    // 保存するのは URL ではなくページの番号(URL 名を変えても、リンクが切れない)
+    expect(await typed(body(page))).toBe(`お電話か[予約ページ](page:${PAGE_ID.input})からご連絡ください。`);
+    // もう一度開くと、そのページが選ばれている。札には URL が出る
+    await select(body(page), 10);
+    const chip = page.getByRole("group", { name: "リンク" });
+    await expect(chip).toContainText("/");
+    await expect(chip).not.toContainText("page:");
+    await chip.getByRole("button", { name: "編集" }).click();
+    await expect(dialog(page).getByRole("radio", { name: "このサイトのページ" })).toBeChecked();
+    await expect(dialog(page).getByRole("combobox", { name: "ページ" })).toHaveValue(`page:${PAGE_ID.input}`);
+  });
+
+  test("ページへのリンクは、編集画面では /admin/lp-preview/<ID> のリンク(押しても移動しない)。無いページは文字だけ", async ({ page }) => {
+    await setSavedProp("rich", "r1", "body", `[予約](page:${PAGE_ID.input})と[消えた](page:999)`);
+    await page.reload();
+    const a = body(page).locator("a");
+    await expect(a).toHaveCount(1);
+    await expect(a).toHaveText("予約");
+    await expect(a).toHaveAttribute("href", `/admin/lp-preview/${PAGE_ID.input}`);
+    await expect(a).not.toHaveAttribute("target", "_blank"); // 同じタブ
+    expect(await body(page).evaluate((el) => el.textContent)).toBe("予約と消えた"); // 記号も page: も見えない
+    const url = page.url();
+    await a.click();
+    expect(page.url()).toBe(url);
+    // 記号の形に戻ったあと、書き戻しても保存値は変わらない
+    await page.keyboard.press("Escape");
+    await heading(page).click();
+    await expect(a).toHaveCount(1);
+    expect(String((await savedProps("rich", "r1")).body)).toBe(`[予約](page:${PAGE_ID.input})と[消えた](page:999)`);
+  });
+
+  test("行き先のページが無いリンクの札: 「見つからないページ」と出て、開けない。編集するとほかのページを選び直せる", async ({ page }) => {
+    await setSavedProp("rich", "r1", "body", "[消えた](page:999)です");
+    await page.reload();
+    await select(body(page), 1);
+    const chip = page.getByRole("group", { name: "リンク" });
+    await expect(chip).toContainText("見つからないページ");
+    await expect(chip.getByRole("button", { name: /開く/ })).toBeDisabled();
+    await chip.getByRole("button", { name: "編集" }).click();
+    const sel = dialog(page).getByRole("combobox", { name: "ページ" });
+    await expect(sel).toHaveValue("page:999");
+    await sel.selectOption(`page:${PAGE_ID.rich}`);
+    await dialog(page).getByRole("button", { name: "反映" }).click();
+    expect(await typed(body(page))).toBe(`[消えた](page:${PAGE_ID.rich})です`);
+  });
+
+  test("「/」から始まる行き先を URL 欄に手で打ったものは、これまでどおり使える(URL の種類で出る)", async ({ page }) => {
+    await setSavedProp("rich", "r1", "body", "お電話か[予約ページ](/t-input)からご連絡ください。");
+    await page.reload();
+    await select(body(page), 10);
+    await page.getByRole("group", { name: "リンク" }).getByRole("button", { name: "編集" }).click();
+    await expect(dialog(page).getByRole("radio", { name: "URL" })).toBeChecked();
+    await expect(dialog(page).getByRole("textbox", { name: "URL" })).toHaveValue("/t-input");
+    await dialog(page).getByRole("textbox", { name: "URL" }).fill("/menu");
+    await dialog(page).getByRole("button", { name: "反映" }).click();
+    expect(await typed(body(page))).toBe("お電話か[予約ページ](/menu)からご連絡ください。");
+  });
+
+  test("種類が「このサイトのページ」のとき、ページのリストで Enter を押すと反映される", async ({ page }) => {
+    await pick(page, "予約ページ");
+    await toolbar(page).getByRole("button", { name: "リンク" }).click();
+    const list = dialog(page).getByRole("combobox", { name: "ページ" });
+    await expect(list).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(dialog(page)).toHaveCount(0);
+    expect(await typed(body(page))).toMatch(/^お電話か\[予約ページ\]\(page:\d+\)からご連絡ください。$/);
+    // フォーカスは欄に戻っている
+    await page.keyboard.type("!");
+    expect(await typed(body(page))).toContain("!");
+  });
+
+  test("ポップオーバーの中で Tab を回す(外へは出ない)。Esc で閉じる・外を押して閉じるはそのまま", async ({ page }) => {
+    await pick(page, "予約ページ");
+    await toolbar(page).getByRole("button", { name: "リンク" }).click();
+    const inside = () => dialog(page).evaluate((d) => d.contains(document.activeElement));
+    await expect(dialog(page).getByRole("combobox", { name: "ページ" })).toBeFocused();
+    // 先へ(ボタンが数個・選ぶ欄・種類)より多く回しても、ずっと中にいる。一周して、選ぶ欄に戻る
+    const seen = new Set<string>();
+    for (let i = 0; i < 12; i++) {
+      await page.keyboard.press("Tab");
+      expect(await inside(), `Tab ${i + 1} 回目で外へ出た`).toBe(true);
+      seen.add(await dialog(page).evaluate(() => `${document.activeElement?.tagName}:${document.activeElement?.getAttribute("aria-label") ?? document.activeElement?.textContent ?? ""}`));
+    }
+    expect(seen.size).toBeGreaterThanOrEqual(4); // 種類・ページ・やめる・反映 を順に通っている
+    // 逆向き(Shift + Tab)も、先頭から最後へ回る
+    await dialog(page).getByRole("radio", { name: "このサイトのページ" }).focus();
+    await page.keyboard.press("Shift+Tab");
+    expect(await inside()).toBe(true);
+    for (let i = 0; i < 8; i++) {
+      await page.keyboard.press("Shift+Tab");
+      expect(await inside(), `Shift+Tab ${i + 1} 回目で外へ出た`).toBe(true);
+    }
+    // Esc で閉じて、欄の選択範囲へ戻る
+    await page.keyboard.press("Escape");
+    await expect(dialog(page)).toHaveCount(0);
+    expect(await selection(body(page))).toEqual({ start: 4, end: 9 });
+    // 外側を押しても閉じる
+    await toolbar(page).getByRole("button", { name: "リンク" }).click();
+    await expect(dialog(page)).toBeVisible();
+    await page.locator("[data-lp-canvas]").click({ position: { x: 4, y: 4 } });
+    await expect(dialog(page)).toHaveCount(0);
+  });
+
+  test("マウスの幅でも、ポップオーバーの種類のタブとボタンの押す面は 44px。道具の B・リンクは 36px のまま", async ({ page }) => {
+    await pick(page, "予約ページ");
+    const bar = toolbar(page);
+    for (const name of ["太字", "リンク"]) {
+      const b = (await bar.getByRole("button", { name }).boundingBox())!;
+      expect(b.height, `${name} の高さ`).toBeGreaterThanOrEqual(36);
+      expect(b.height, `${name} の高さ(マウスは 36px のまま)`).toBeLessThan(44);
+    }
+    await bar.getByRole("button", { name: "リンク" }).click();
+    for (const k of ["このサイトのページ", "URL", "電話", "メール"]) {
+      const box = (await dialog(page).locator("label", { hasText: new RegExp(`^${k}$`) }).boundingBox())!;
+      expect(box.height, `種類「${k}」の高さ`).toBeGreaterThanOrEqual(44);
+    }
+    for (const name of ["やめる", "反映"]) {
+      const box = (await dialog(page).getByRole("button", { name, exact: true }).boundingBox())!;
+      expect(box.height, `「${name}」の高さ`).toBeGreaterThanOrEqual(44);
+    }
   });
 
   test("使えない行き先(javascript: など)は反映できない", async ({ page }) => {
@@ -260,6 +393,38 @@ test.describe("公開ページでの見え方(同じ parseRich を通る)", () =
     await expect(page.getByRole("link", { name: "ページ" })).toHaveAttribute("href", "/t-input");
   });
 
+  test("ページへのリンク(page:<ID>)は、公開ページで /<URL 名> の同じタブのリンクになる。URL 名を変えると新しい URL。未公開・消えたページは文字だけ", async ({ page, request }) => {
+    // 見るページ = pubC(公開。公開ページは 60 秒キャッシュされるので、このテストだけで使う)。行き先 = pubA(公開・URL 名を変える)、pubB(未公開)、999(無い)、input(ホーム・公開)
+    for (const k of ["pubA", "pubB", "pubC", "input"] as const) await resetPage(k);
+    await setSavedProp("pubC", "p1", "body", `[予約](page:${PAGE_ID.pubA})・[下書き](page:${PAGE_ID.pubB})・[消えた](page:999)・[ホーム](page:${PAGE_ID.input})・[手書き](/t-input)`);
+    await publishDirect("pubC");
+    await publishDirect("pubA");
+    await publishDirect("input");
+    const db = await openDb();
+    await db.execute({ sql: "update lp_pages set slug = ? where id = ?", args: ["t-pub-a-renamed", PAGE_ID.pubA] });
+    db.close();
+    try {
+      const html = await (await request.get(`/${PAGE_SLUG.pubC}`)).text();
+      // 保存値は page:<ID>。URL 名を変えたあとの URL がそのまま入る(同じタブ = target なし)
+      expect(html).toMatch(/<a href="\/t-pub-a-renamed" class="lp-rich-link">予約<\/a>/);
+      expect(html).toMatch(/<a href="\/" class="lp-rich-link">ホーム<\/a>/);
+      expect(html).toContain('<a href="/t-input" class="lp-rich-link">手書き</a>'); // 手で打った「/」から始まる行き先は、そのまま
+      // 未公開・消えたページは、リンクにならず、文字だけ。page: も出ない
+      expect(html).toContain("下書き");
+      expect(html).toContain("消えた");
+      expect(html).not.toContain(">下書き</a>");
+      expect(html).not.toContain(">消えた</a>");
+      expect(html).not.toContain("page:");
+      await page.goto(`/${PAGE_SLUG.pubC}`);
+      await expect(page.getByRole("link", { name: "予約" })).toHaveAttribute("href", "/t-pub-a-renamed");
+    } finally {
+      const db2 = await openDb();
+      await db2.execute({ sql: "update lp_pages set slug = ? where id = ?", args: [PAGE_SLUG.pubA, PAGE_ID.pubA] });
+      db2.close();
+      for (const k of ["pubA", "pubC", "input"] as const) await resetPage(k);
+    }
+  });
+
   test("保存値に使えない行き先が混ざっていても、公開ページには出ない(HTML・属性の注入も)", async ({ request }) => {
     await resetPage("pubB");
     await setSavedProp("pubB", "p1", "body", '[押す](javascript:alert1) [x](data:text/html,aa) <img src=x onerror=alert(1)> [y](https://example.com/"onmouseover="z)');
@@ -320,6 +485,148 @@ test.describe("画面の幅ごとの道具の位置(PC)", () => {
       expect(box.y + box.height).toBeLessThanOrEqual(sel + 1);
       const b = (await toolbar(page).getByRole("button", { name: "太字" }).boundingBox())!;
       expect(b.height).toBeGreaterThanOrEqual(36);
+    });
+  }
+});
+
+// 道具・ポップオーバーの置き場: 実測した大きさで、キャンバスの見えている範囲(下の編集パネルに隠れていない部分)の内側に置く
+const LONG = "吉祥寺の小さなサロンです。ご予約はお電話かウェブからどうぞ。駅から歩いて三分、白い扉が目印です。毎週月曜日はお休みをいただいております。".repeat(2);
+
+/** 欄の中の文字を、行ごとに(最初・最後の文字の位置と、行の上下)。欄にフォーカスが無い(記号が見えない)とき用 */
+async function rowsOf(page: Page) {
+  return body(page).evaluate((el) => {
+    const chars: { i: number; left: number; right: number; top: number; bottom: number }[] = [];
+    let i = 0;
+    const w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    for (let n = w.nextNode(); n; n = w.nextNode()) {
+      const t = n.textContent ?? "";
+      for (let k = 0; k < t.length; k++, i++) {
+        const r = document.createRange();
+        r.setStart(n, k);
+        r.setEnd(n, k + 1);
+        const b = r.getBoundingClientRect();
+        if (b.width) chars.push({ i, left: b.left, right: b.right, top: b.top, bottom: b.bottom });
+      }
+    }
+    const rows: { first: number; last: number; mid: number }[] = [];
+    let cur: typeof chars = [];
+    const flush = () => {
+      if (!cur.length) return;
+      const byX = [...cur].sort((a, b) => a.left - b.left);
+      rows.push({ first: byX[0].i, last: byX[byX.length - 1].i, mid: byX[Math.floor(byX.length / 2)].i });
+      cur = [];
+    };
+    for (const c of chars) {
+      if (cur.length && Math.abs(c.top - cur[0].top) > 4) flush();
+      cur.push(c);
+    }
+    flush();
+    return rows;
+  });
+}
+
+/** 部品(道具のボタン・ポップオーバー)が、キャンバスの見えている範囲の内側にあり、中心が別の部品に覆われていない */
+async function expectInView(page: Page, target: ReturnType<Page["locator"]>, label: string) {
+  const r = await target.evaluate((el) => {
+    const sc = document.querySelector<HTMLElement>("[data-lp-canvas]")!;
+    const s = sc.getBoundingClientRect();
+    const b = el.getBoundingClientRect();
+    const frame = { left: Math.max(0, s.left + sc.clientLeft), right: Math.min(window.innerWidth, s.left + sc.clientLeft + sc.clientWidth), top: Math.max(0, s.top + sc.clientTop), bottom: Math.min(window.innerHeight, s.top + sc.clientTop + sc.clientHeight) };
+    const hit = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2);
+    return { b: { left: b.left, right: b.right, top: b.top, bottom: b.bottom }, frame, covered: !(hit && (el === hit || el.contains(hit))) };
+  });
+  expect(r.b.left, `${label}: 左端`).toBeGreaterThanOrEqual(r.frame.left - 0.5);
+  expect(r.b.right, `${label}: 右端`).toBeLessThanOrEqual(r.frame.right + 0.5);
+  expect(r.b.top, `${label}: 上端`).toBeGreaterThanOrEqual(r.frame.top - 0.5);
+  expect(r.b.bottom, `${label}: 下端`).toBeLessThanOrEqual(r.frame.bottom + 0.5);
+  expect(r.covered, `${label}: 中心が別の部品に覆われている`).toBe(false);
+}
+
+test.describe("道具の置き場(見えている範囲の内側)", () => {
+  /** 道具の B・リンクが見えている範囲の内側にあり、覆われておらず、実際に押せる(押して確かめる) */
+  async function expectUsable(page: Page, label: string) {
+    const bar = toolbar(page);
+    await expect(bar).toBeVisible();
+    const bold = bar.getByRole("button", { name: "太字" });
+    const link = bar.getByRole("button", { name: "リンク" });
+    await expect(bar).toContainText("残り"); // 「残り N 字」の行を含む幅で測る
+    await expectInView(page, bold, `${label} B`);
+    await expectInView(page, link, `${label} リンク`);
+    await expectInView(page, bar, `${label} 道具全体`);
+    const before = await typed(body(page));
+    await bold.click(); // 本物のマウスで押す(別の部品に覆われていれば、ここで止まる)
+    expect(await typed(body(page)), `${label}: B を押せた`).not.toBe(before);
+    await link.click();
+    await expect(dialog(page)).toBeVisible();
+    await expectInView(page, dialog(page), `${label} ポップオーバー`);
+    await expectInView(page, dialog(page).getByRole("button", { name: "反映" }), `${label} 反映`);
+    await page.keyboard.press("Escape");
+    await expect(dialog(page)).toHaveCount(0);
+  }
+
+  for (const width of [320, 390, 1100]) {
+    test(`幅 ${width}: 行の右端の 1 文字を選ぶ → B もリンクも見えている範囲の内側で押せる`, async ({ page }) => {
+      await setSavedProp("rich", "r1", "body", LONG);
+      await page.setViewportSize({ width, height: 800 });
+      await page.reload();
+      await expect(body(page)).toBeVisible();
+      const rows = await rowsOf(page);
+      expect(rows.length).toBeGreaterThan(1);
+      await select(body(page), rows[0].last, rows[0].last + 1);
+      await expectUsable(page, `幅 ${width} 右端`);
+    });
+
+    test(`幅 ${width}: 行の左端の 1 文字を選ぶ → 同じ`, async ({ page }) => {
+      await setSavedProp("rich", "r1", "body", LONG);
+      await page.setViewportSize({ width, height: 800 });
+      await page.reload();
+      await expect(body(page)).toBeVisible();
+      const rows = await rowsOf(page);
+      await select(body(page), rows[0].first, rows[0].first + 1);
+      await expectUsable(page, `幅 ${width} 左端`);
+    });
+  }
+
+  for (const width of [320, 390]) {
+    test(`幅 ${width}: 編集パネルが下に出ている状態で、パネルのすぐ上の行の文字を選ぶ → 道具は上に出て、見えていて押せる`, async ({ page }) => {
+      await setSavedProp("rich", "r1", "body", LONG);
+      await page.setViewportSize({ width, height: 640 });
+      await page.reload();
+      await expect(body(page)).toBeVisible();
+      await select(body(page), 0); // 先にフォーカスを入れる(選び直すとき、フォーカスの移動でスクロールが動かないように)
+      const rows = await rowsOf(page);
+      expect(rows.length).toBeGreaterThan(3);
+      const row = rows[rows.length - 2];
+      // 行の下端が、キャンバスの下端(= 編集パネルの上端)から 6px 上になるまでスクロールする
+      await body(page).evaluate((el, mid) => {
+        const sc = document.querySelector<HTMLElement>("[data-lp-canvas]")!;
+        const w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+        let i = 0;
+        for (let n = w.nextNode(); n; n = w.nextNode()) {
+          const t = n.textContent ?? "";
+          if (mid < i + t.length) {
+            const r = document.createRange();
+            r.setStart(n, mid - i);
+            r.setEnd(n, mid - i + 1);
+            sc.scrollTop += r.getBoundingClientRect().bottom - (sc.getBoundingClientRect().bottom - 6);
+            return;
+          }
+          i += t.length;
+        }
+      }, row.mid);
+      await select(body(page), row.mid, row.mid + 1);
+      const canvasBottom = await page.evaluate(() => document.querySelector("[data-lp-canvas]")!.getBoundingClientRect().bottom);
+      const sel = await body(page).evaluate(() => {
+        const r = window.getSelection()!.getRangeAt(0).getBoundingClientRect();
+        return { top: r.top, bottom: r.bottom };
+      });
+      expect(canvasBottom - sel.bottom, "選んだ文字は、パネルのすぐ上にある").toBeGreaterThanOrEqual(0);
+      expect(canvasBottom - sel.bottom, "選んだ文字は、パネルのすぐ上にある").toBeLessThan(20);
+      // 下に置くとパネルに隠れるので、上に出る
+      await expect(toolbar(page)).toBeVisible();
+      const bar = (await toolbar(page).boundingBox())!;
+      expect(bar.y + bar.height).toBeLessThanOrEqual(sel.top + 1);
+      await expectUsable(page, `幅 ${width} パネルの上の行`);
     });
   }
 });

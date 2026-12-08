@@ -19,6 +19,12 @@ export type LpTextRender = (t: { sectionId: string; path: string; value: string;
 export const plainText: LpTextRender = ({ value, as: As, className = "", rich }) =>
   value.trim() ? <As className={`whitespace-pre-line ${className}`}>{rich ? richContent(value) : value}</As> : null;
 
+/** plainText の、このサイトのページへのリンク(page:<ID>)を URL に直して描くもの(pageLinks = LpSiteView.pageLinks)。page: を使っていない文章は、plainText と同じ出力 */
+export function plainTextWith(pageLinks: Readonly<Record<number, string>>): LpTextRender {
+  const render: LpTextRender = ({ value, as: As, className = "", rich }) => (value.trim() ? <As className={`whitespace-pre-line ${className}`}>{rich ? richContent(value, pageLinks) : value}</As> : null);
+  return render;
+}
+
 /** editing = 編集画面で描く(空のボタン・表示されないボタン・未設定の写真も、場所が分かるように出す) */
 export type SectionProps<T extends LpSectionType> = { section: LpSectionOf<T>; data: LpSectionData<T>; text: LpTextRender; editing?: boolean };
 
