@@ -103,6 +103,17 @@ describe("道具の置き場を決める枠(見えている範囲)", () => {
     // 十分に下にある項目は、上のまま
     expect(toolbarPlace(R(100, 300, 300, 80), { w: 200, h: 44 }, frame).flipped).toBe(false);
   });
+  it("背の高い項目(上端は見える範囲の上・下端は下に出る)は、項目の内側の、見える範囲の上端のすぐ下に置く(上にも下にも、画面の外にならない)", () => {
+    const frame = R(0, 60, 320, 430); // 見える範囲 60〜490
+    const p = toolbarPlace(R(10, -200, 300, 1200), { w: 200, h: 44 }, frame);
+    expect(p.top).toBe(64);
+    expect(p.top).toBeGreaterThanOrEqual(frame.top);
+    expect(p.top + 44).toBeLessThanOrEqual(frame.bottom);
+    // 上端が見える範囲のすぐ下なら、項目の内側(項目の上端 + 4)
+    expect(toolbarPlace(R(10, 70, 300, 1200), { w: 200, h: 44 }, frame).top).toBe(74);
+    // 下に収まるなら、下の外側のまま
+    expect(toolbarPlace(R(10, 70, 300, 100), { w: 200, h: 44 }, frame).top).toBe(174);
+  });
   it("測れなければ、セクションのまま。セクションが見える範囲より小さければ、セクションの枠", () => {
     const section = R(0, 100, 800, 300);
     expect(visibleFrame(section, null)).toBe(section);
