@@ -771,3 +771,39 @@ test.describe("17b. 全部の種類のセクション: 一覧の項目の道具�
     });
   }
 });
+
+test.describe("18. 道具は、上のバーの下に隠れない / 通知は幅 320 でも 1 行で広がる", () => {
+  test("画面の上端のすぐ下にある項目: 道具は、スクロール枠の見える範囲の中(上のバーの下に隠れず、下に出る)", async ({ page }) => {
+    await page.setViewportSize({ width: 1100, height: 700 });
+    await selectSection(page, "f");
+    await page.mouse.move(900, 20); // ポインタを項目の上から外す(乗せている項目の道具が優先されるため)
+    const r = await page.evaluate(async () => {
+      const item = document.querySelector<HTMLElement>('[data-section-id="f"] [data-lp-item="steps.1"]')!;
+      let sc: HTMLElement | null = item.parentElement;
+      while (sc && !(["auto", "scroll"].includes(getComputedStyle(sc).overflowY) && sc.scrollHeight > sc.clientHeight)) sc = sc.parentElement;
+      // 項目の上端が、見える範囲の上端から 10px 下になるようにスクロールする
+      sc!.scrollTop += item.getBoundingClientRect().top - sc!.getBoundingClientRect().top - 10;
+      item.focus({ preventScroll: true });
+      await new Promise((r) => setTimeout(r, 400));
+      const bar = document.querySelector('[role="toolbar"][data-lp-item-tools="steps.1"]')!.getBoundingClientRect();
+      return { barTop: bar.top, barBottom: bar.bottom, scTop: sc!.getBoundingClientRect().top, scBottom: sc!.getBoundingClientRect().bottom, itemTop: item.getBoundingClientRect().top };
+    });
+    expect(r.barTop).toBeGreaterThanOrEqual(r.scTop);
+    expect(r.barBottom).toBeLessThanOrEqual(r.scBottom);
+    expect(r.barTop).toBeGreaterThan(r.itemTop - 1); // 項目の上(バーの下に隠れる側)ではなく、項目の下・内側
+  });
+
+  test("幅 320: セクションを消した通知が、細い縦長にならず、1〜2 行で画面の幅に収まる", async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 800 });
+    await page.reload();
+    await selectSection(page, "f");
+    await page.locator('[data-section-id="f"] [data-lp-opsbar]').getByRole("button", { name: "削除", exact: true }).click();
+    const n = page.locator("[data-lp-notice]");
+    await expect(n).toBeVisible();
+    const b = (await n.boundingBox())!;
+    expect(b.width).toBeGreaterThan(240);
+    expect(b.x).toBeGreaterThanOrEqual(0);
+    expect(b.x + b.width).toBeLessThanOrEqual(320);
+    expect(b.height).toBeLessThan(110);
+  });
+});
