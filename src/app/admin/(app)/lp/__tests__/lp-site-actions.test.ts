@@ -6,8 +6,8 @@ import { migrate } from "drizzle-orm/libsql/migrator";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { lpFeatures } from "@/lp/host/features";
 import type { LpAccess } from "@/lp/core/ports";
-import { DEFAULT_LP_HEADER, starterDoc } from "@/lp/core/doc";
-import { DEFAULT_LP_SITE, type LpSite, normalizeLpSite, pageRef } from "@/lp/core/site";
+import { DEFAULT_LP_HEADER, siteHeaderOf, starterDoc } from "@/lp/core/doc";
+import { DEFAULT_LP_SITE, LP_NAV_MAX, type LpSite, normalizeLpSite, pageRef } from "@/lp/core/site";
 
 const access: { value: LpAccess } = vi.hoisted(() => ({ value: { enabled: true, edit: true, publish: true, view: true } }));
 const audit = vi.hoisted(() => vi.fn(async () => {}));
@@ -89,7 +89,7 @@ describe("saveLpSiteAction(サイト共通の設定の保存)", () => {
     expect(await db.query.settings.findFirst()).toBeUndefined();
   });
 
-  it("共通設定を外す(null に戻す)と、ページごとの doc.header に戻る", async () => {
+  it("共通設定を外すと、保存値が null に戻る(複数ページでの見た目は、ホームの公開中のヘッダー → 既定の順)", async () => {
     const withHeader = normalizeLpSite({ ...DEFAULT_LP_SITE, header: DEFAULT_LP_HEADER });
     await siteActions.saveLpSiteAction(null, form(DEFAULT_LP_SITE, withHeader));
     expect((await siteStore.getLpSite()).header).not.toBeNull();
@@ -165,5 +165,96 @@ describe("初めて公開したページのナビへの自動追加", () => {
     const saved = await siteStore.getLpSite();
     expect(saved.header).not.toBeNull();
     expect(saved.footer.note).toBe("残る");
+  });
+});
+
+// ---- 共通ヘッダーの写し(ホームの公開中のヘッダーを lp-site に保存する) ----
+
+/** 公開のときの redirect(足したお知らせ)は例外で終わる。行き先を返す */
+async function publishPage(id: number): Promise<string | null> {
+  try {
+    await lpActions.publishLp(id);
+    return null;
+  } catch (e) {
+    const digest = (e as { digest?: string }).digest;
+    if (digest?.startsWith("NEXT_REDIRECT")) return digest.split(";")[2];
+    throw e;
+  }
+}
+const pageWithHeader = (slug: string, header: Partial<typeof DEFAULT_LP_HEADER>, home = false) =>
+  store.createLpPage({ title: `ページ ${slug}`, slug, draft: { ...starterDoc(), header: { ...starterDoc().header, ...header } } }).then(async (id) => {
+    if (home) await store.setLpHome(id, true);
+    return id;
+  });
+
+describe("共通のヘッダーが無いまま複数ページになるとき、ホームの公開中のヘッダーを lp-site に写す", () => {
+  it("2 ページ目の初公開で、ホームの「公開中」のヘッダーを写す(ホームの下書きの変更は写さない)", async () => {
+    const home = await pageWithHeader("top", { enabled: true, style: "float", tone: "base" }, true);
+    const menu = await pageWithHeader("menu", { enabled: false });
+    await publishPage(home);
+    expect((await siteStore.getLpSite()).header).toBeNull(); // 公開 1 ページ: まだ共通設定を使わない
+    // ホームの下書きだけ変える(公開はしない)
+    const p = (await store.getLpPage(home))!;
+    await store.updateLpPage(home, { draft: { ...p.draft, header: { ...p.draft.header, tone: "accent", style: "bar" } } });
+    await publishPage(menu);
+    const saved = await siteStore.getLpSite();
+    expect(saved.header).toEqual(siteHeaderOf({ ...starterDoc().header, enabled: true, style: "float", tone: "base" }));
+  });
+
+  it("すでに共通設定があれば、上書きしない", async () => {
+    const mine = normalizeLpSite({ ...DEFAULT_LP_SITE, header: { ...DEFAULT_LP_HEADER, style: "bar", tone: "accent" } });
+    await siteStore.updateLpSite(() => mine);
+    const home = await pageWithHeader("top", { enabled: true, style: "float" }, true);
+    const menu = await pageWithHeader("menu", { enabled: false });
+    await publishPage(home);
+    await publishPage(menu);
+    expect((await siteStore.getLpSite()).header).toEqual(mine.header);
+  });
+
+  it("ホームを付け替えると、付け替え前のホームのヘッダーが共通設定として残る(ヘッダーを出さないページをホームにしても、全ページのヘッダーが消えない)", async () => {
+    const a = await pageWithHeader("top", { enabled: true, style: "float" }, true);
+    const b = await pageWithHeader("menu", { enabled: false });
+    await publishPage(a);
+    await publishPage(b);
+    // 共通ヘッダーが保存されていない状態(P3 より前から 2 ページ公開しているサイト)にする
+    await db.delete(schema.settings);
+    await lpActions.setLpHomePage(b, true);
+    const saved = await siteStore.getLpSite();
+    expect(saved.header?.enabled).toBe(true);
+    expect(saved.header?.style).toBe("float");
+  });
+
+  it("公開 1 ページのうちは、ホームを付け替えても写さない(共通設定は使わないので、ページ自身のヘッダーのまま)", async () => {
+    const a = await pageWithHeader("top", { enabled: true, style: "float" }, true);
+    const b = await pageWithHeader("menu", { enabled: false });
+    await publishPage(a);
+    await lpActions.setLpHomePage(b, true);
+    expect((await siteStore.getLpSite()).header).toBeNull();
+  });
+
+  it("lp-site が無いサイト(P3 より前から公開)は、すでに初公開済みのページを公開し直しても、lp-site を作らない(公開 HTML を変えない)", async () => {
+    const a = await pageWithHeader("top", { enabled: true }, true);
+    const b = await pageWithHeader("menu", { enabled: false });
+    await publishPage(a);
+    await publishPage(b);
+    await db.delete(schema.settings);
+    expect(await publishPage(a)).toBeNull();
+    expect(await db.query.settings.findFirst()).toBeUndefined();
+  });
+});
+
+describe("ナビがいっぱいで足せなかったときの知らせ", () => {
+  it("初めての公開で、ナビが上限(7 ページ)のとき、足さずに「いっぱい」の知らせへ移る", async () => {
+    await pageWithHeader("top", { enabled: true }, true);
+    const ids = Array.from({ length: LP_NAV_MAX }, (_, i) => 1000 + i);
+    await siteStore.updateLpSite((s) => ({ ...s, nav: { ...s.nav, items: ids.map((n) => ({ to: pageRef(n), label: "" })) } }));
+    const id = await pageWithHeader("menu", { enabled: true });
+    expect(await publishPage(id)).toBe(`/admin/lp/${id}?navNoRoom=1`);
+    expect((await siteStore.getLpSite()).nav.items.map((i) => i.to)).toEqual(ids.map(pageRef));
+  });
+  it("自動で足す設定がオフのときは、知らせない(足すつもりが無い)", async () => {
+    await siteStore.updateLpSite((s) => ({ ...s, nav: { ...s.nav, autoAdd: false, items: Array.from({ length: LP_NAV_MAX }, (_, i) => ({ to: pageRef(1000 + i), label: "" })) } }));
+    const id = await pageWithHeader("menu", { enabled: true });
+    expect(await publishPage(id)).toBeNull();
   });
 });

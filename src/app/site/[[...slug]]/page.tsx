@@ -47,7 +47,7 @@ export default async function LpPublicPage({ params }: Props) {
   // 知らせるのは、表示しているセクションが使っていて、中身のあるデータ(未設定の連携は知らせない)
   lpHost.data.afterPublicView(neededSources(lp.doc).filter((n) => lp.data[n] != null));
   // サイト共通のナビ・フッター(公開しているページが 2 つ以上のときだけ、ページどうしのリンクになる。1 つだけなら、これまでと同じ)
-  const site = buildSiteView(lp.site, lp.pages, lp.id, { homeHeader: lp.homeHeader });
+  const site = buildSiteView(lp.site, lp.pages, lp.id, { saved: lp.siteSaved, homeHeader: lp.homeHeader });
   return (
     <>
       {/* 管理画面の配色(端末がダークモードだと暗い地色)が LP の外側に出ないよう、ページの地色を LP の配色に合わせる */}

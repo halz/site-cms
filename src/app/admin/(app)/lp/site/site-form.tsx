@@ -1,12 +1,12 @@
 "use client";
 
-import { useActionState, useId, useState } from "react";
+import { useActionState, useEffect, useId, useRef, useState } from "react";
 import { FormError, SubmitButton, Tag } from "@/lp/host/ui";
 import { headerView, LP_PALETTES, type LpData, type LpDoc } from "@/lp/core/doc";
 import {
   hasShopHours,
   hoursText,
-  isMultiPage,
+  isSharedSite,
   LP_FOOTER_NOTE_MAX,
   LP_NAV_LABEL_MAX,
   LP_NAV_MAX,
@@ -120,10 +120,27 @@ function NavTab({ draft, pages, onChange }: { draft: LpSite; pages: LpNavPage[];
   const rest = pages.filter((p) => !p.isHome && !inNav.has(pageRef(p.id)));
   const full = items.length >= LP_NAV_MAX;
   const setItems = (next: typeof items) => onChange({ items: next });
+  // 押したボタンの行が消える・動くと、フォーカスが本文の先頭(body)に落ちる。一覧が変わったあとに、次のフォーカス先(先に見つかったもの)へ移す
+  const nextFocus = useRef<string[] | null>(null);
+  useEffect(() => {
+    const targets = nextFocus.current;
+    if (!targets) return;
+    nextFocus.current = null;
+    for (const sel of targets) {
+      const el = document.querySelector<HTMLElement>(sel);
+      if (el && !(el instanceof HTMLButtonElement && el.disabled)) {
+        el.focus();
+        return;
+      }
+    }
+  }, [items]);
   const move = (i: number, d: number) => {
     const next = [...items];
     const j = i + d;
     if (j < 0 || j >= next.length) return;
+    // 動かしたあとも、同じ行の同じ向きのボタンに(端に着いて押せなくなったら、反対向きのボタンへ)
+    const row = `[data-nav-item="${next[i].to}"]`;
+    nextFocus.current = [`${row} [data-move="${d < 0 ? "up" : "down"}"]`, `${row} [data-move="${d < 0 ? "down" : "up"}"]`];
     [next[i], next[j]] = [next[j], next[i]];
     setItems(next);
   };
@@ -185,13 +202,19 @@ function NavTab({ draft, pages, onChange }: { draft: LpSite; pages: LpNavPage[];
                   <NameInput label={`${p?.title ?? "削除されたページ"}の名前`} value={it.label} placeholder={p ? shortTitle(p.title) : ""} onChange={(v) => setItems(items.map((x, j) => (j === i ? { ...x, label: v } : x)))} />
                   {p && !p.published && <p className="mt-1 text-[12px] text-soft">公開するまで、メニューには出ません（並びは保たれます）。</p>}
                   <div className="mt-2 flex flex-wrap items-center gap-2">
-                    <button type="button" className={BTN} aria-label={`${p?.title ?? "削除されたページ"}を上へ`} disabled={i === 0} onClick={() => move(i, -1)}>
+                    <button type="button" className={BTN} data-move="up" aria-label={`${p?.title ?? "削除されたページ"}を上へ`} disabled={i === 0} onClick={() => move(i, -1)}>
                       ↑ 上へ
                     </button>
-                    <button type="button" className={BTN} aria-label={`${p?.title ?? "削除されたページ"}を下へ`} disabled={i === items.length - 1} onClick={() => move(i, 1)}>
+                    <button type="button" className={BTN} data-move="down" aria-label={`${p?.title ?? "削除されたページ"}を下へ`} disabled={i === items.length - 1} onClick={() => move(i, 1)}>
                       ↓ 下へ
                     </button>
-                    <button type="button" className={`${BTN} ml-auto`} aria-label={`${p?.title ?? "削除されたページ"}をメニューから外す`} onClick={() => setItems(items.filter((_, j) => j !== i))}>
+                    <button type="button" className={`${BTN} ml-auto`} aria-label={`${p?.title ?? "削除されたページ"}をメニューから外す`}
+                      onClick={() => {
+                        // 外したページは「メニューに出していないページ」へ移るので、その行の「追加」へ。無ければ(削除されたページ)、次の行の名前の欄・前の行の名前の欄へ
+                        const nextRow = items[i + 1] ?? items[i - 1];
+                        nextFocus.current = [p ? `[data-nav-rest] button[data-add="${it.to}"]` : "", nextRow ? `[data-nav-item="${nextRow.to}"] input` : "", "[data-nav-items] input"].filter(Boolean);
+                        setItems(items.filter((_, j) => j !== i));
+                      }}>
                       外す
                     </button>
                   </div>
@@ -210,7 +233,18 @@ function NavTab({ draft, pages, onChange }: { draft: LpSite; pages: LpNavPage[];
                   <li key={p.id} className="flex items-center gap-2">
                     <span className="min-w-0 flex-1 truncate text-[13px]">{p.title}</span>
                     {!p.published && <Tag tone="amber">未公開</Tag>}
-                    <button type="button" className={BTN} disabled={full} aria-label={`${p.title}をメニューに追加`} onClick={() => setItems([...items, { to: pageRef(p.id), label: "" }])}>
+                    <button
+                      type="button"
+                      className={BTN}
+                      data-add={pageRef(p.id)}
+                      disabled={full}
+                      aria-label={`${p.title}をメニューに追加`}
+                      onClick={() => {
+                        // 押した行は一覧から消えるので、足した行の名前の欄へ
+                        nextFocus.current = [`[data-nav-item="${pageRef(p.id)}"] input`];
+                        setItems([...items, { to: pageRef(p.id), label: "" }]);
+                      }}
+                    >
                       追加
                     </button>
                   </li>
@@ -252,7 +286,7 @@ function NameInput({ label, value, placeholder, onChange }: { label: string; val
 // ---- ヘッダー(全ページ共通の見た目) ----
 
 function HeaderTab({ draft, head, setHead, pages, preview }: { draft: LpSite; head: LpSiteHeader; setHead: (p: Partial<LpSiteHeader>) => void; pages: LpNavPage[]; preview: SitePreview | null }) {
-  const multi = isMultiPage(resolveNav(draft, pages, null, { preview: true }));
+  const multi = isSharedSite(true, pages);
   const published = pages.filter((p) => p.published).length;
   if (!preview) return <p className="card text-[13px] text-soft">ページを作ると、ここでヘッダーの見た目を決められます。</p>;
   const palette = LP_PALETTES[preview.theme.palette];
@@ -268,7 +302,7 @@ function HeaderTab({ draft, head, setHead, pages, preview }: { draft: LpSite; he
             まだ共通の設定を保存していません。いまは、ホームのページのヘッダーの設定を使っています。変えて保存すると、全ページ共通の設定になります。
           </p>
         )}
-        {!multi && <p className="text-[12px] leading-relaxed text-soft">いまは、メニューに出るページが 1 つなので、各ページ自身のヘッダーの設定を使っています。ページが増えると、この設定が全ページに効きます（公開 {published} ページ）。</p>}
+        {!multi && <p className="text-[12px] leading-relaxed text-soft">いまは、公開しているページが {published} ページなので、各ページ自身のヘッダーの設定を使っています。公開が 2 ページ以上になると、この設定が全ページに効きます。</p>}
       </div>
       <div className="space-y-6" data-header-controls>
         <HeaderControls h={head} set={(p) => setHead(p)} palette={palette} motion={preview.theme.motion} pagesMode={draft.nav.kind === "pages"} data={preview.data} pageId={preview.homeId} />
@@ -326,7 +360,9 @@ function Preview({ tab, draft, pages, preview, head }: { tab: "nav" | "header" |
   if (!preview) return <p className="text-[12px] text-subtle">ページを作ると、ここに見た目が出ます。</p>;
   // 実際の条件のとおりに見せる(下書きのページも並べる。「未公開」の札つき)
   const real = resolveNav(draft, pages, preview.homeId, { preview: true });
-  const multi = isMultiPage(real);
+  // 共通設定を使うか(公開ページが 2 つ以上)と、ページどうしのナビを出すか(ナビに 2 項目以上)は別
+  const shared = isSharedSite(true, pages);
+  const navPages = real.items.length >= 2;
   // ヘッダーの見た目は共通の設定(ページが 2 つ以上のときだけ効く。1 つのうちは、ホームの設定の見え方の目安)
   const header = { show: "always" as const, style: head.style, tone: head.tone, progress: false };
   const view = headerView(head, preview.data);
@@ -346,7 +382,7 @@ function Preview({ tab, draft, pages, preview, head }: { tab: "nav" | "header" |
             )
           ) : tab === "nav" && anchors ? (
             <p className="px-4 py-8 text-center text-[13px] text-(--lp-muted)">ほかのページへのリンクは出しません。各ページのヘッダーに、そのページの中のリンクが出ます。</p>
-          ) : tab === "nav" && !multi ? (
+          ) : tab === "nav" && !navPages ? (
             <p className="px-4 py-8 text-center text-[13px] text-(--lp-muted)">ホームのほかに、ページがもう 1 つあると、メニューが出ます。</p>
           ) : head.enabled ? (
             <div className="relative h-24 overflow-hidden">
@@ -355,7 +391,7 @@ function Preview({ tab, draft, pages, preview, head }: { tab: "nav" | "header" |
                 view={view}
                 links={[]}
                 motion="none"
-                pages={!anchors && multi ? { items: real.items.map((i) => ({ ...i, href: "#" })), fit } : undefined}
+                pages={!anchors && navPages ? { items: real.items.map((i) => ({ ...i, href: "#" })), fit } : undefined}
                 editing={{ selected: true, onEdit: () => {}, onJump: () => {}, onNavClick: () => {} }}
               />
             </div>
@@ -366,7 +402,7 @@ function Preview({ tab, draft, pages, preview, head }: { tab: "nav" | "header" |
       </div>
       <p className="text-[12px] text-soft">
         {tab === "footer"
-          ? multi
+          ? shared
             ? "ホームの配色で表示しています。ナビが「ページの中のリンク」のときも、ひとこと・営業時間・SNS は出ます（ページの一覧だけは、ページどうしのリンクのときに出ます）。"
             : "ホームの配色で、ページが 2 つ以上になったときの見た目を表示しています。いまのお客様のページには、これまでのフッター（店名・住所・電話）が出ます。"
           : tab === "header"

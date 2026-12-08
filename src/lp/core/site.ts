@@ -2,9 +2,10 @@
 // 保存先は settings テーブルの key = "lp-site"(新しいテーブル・マイグレーションは足さない。読み書きは server/site.ts)。
 //
 // - ナビに出すページは、ページの ID(page:<id>)で持つ。URL 名(slug)を変えてもリンクが切れない。表示のときに resolveNav が URL に直す
-// - ヘッダーの見た目(出す・出さない・出し方・形・色・ボタン)は、ナビに 2 ページ以上あるとき(複数ページ)は、ここ(header)に持つ共通の設定を全ページで使う。
-//   ここに無いとき(header = null)は、ホームの(公開中の)ヘッダーの設定を使い、それも無ければ既定。ページ内のリンク(doc.header.links)だけはページごと。
-//   ナビに出るページが 1 つ以下のサイトは、これまでどおりそのページの doc.header を使う(公開 HTML を変えない)
+// - ヘッダーの見た目(出す・出さない・出し方・形・色・ボタン)とフッターは、「lp-site があり、公開しているページが 2 つ以上」のとき(共通設定を使うサイト = shared)は、
+//   ここ(header)に持つ共通の設定を全ページで使う。ここに無いとき(header = null)は、ホームの(公開中の)ヘッダーの設定を使い、それも無ければ既定。ページ内のリンク(doc.header.links)だけはページごと。
+//   lp-site が無い・公開ページが 1 つ以下のサイトは、これまでどおりそのページの doc.header を使う(公開 HTML を変えない)
+//   「共通設定を使うか」(shared)と「ページどうしのナビを出すか」(nav.mode = ナビに 2 項目以上)は別の判定。ナビの項目数では共通設定の使用を決めない
 // - 公開ページが 1 つ(ナビに出るページがホームだけ)のときは、これまでと同じ「ページ内のリンク」(mode = "anchors")
 
 import { DEFAULT_LP_HEADER, type LpHeader, type LpSiteHeader, normalizeSiteHeader, siteHeaderOf } from "./doc";
@@ -117,12 +118,17 @@ export type LpNavResolved = { mode: "pages" | "anchors"; items: LpNavItem[]; fit
 export type LpSiteView = {
   nav: LpNavResolved;
   footer: LpSite["footer"];
-  /** 複数ページのときの、全ページで同じヘッダーの設定(buildSiteView が決める)。無い・null = ページの doc.header を使う(1 ページのサイト) */
+  /** 共通のヘッダー・フッターを使うか(lp-site があり、公開しているページが 2 つ以上)。ナビの項目数・プレビューの未公開ページでは決まらない */
+  shared: boolean;
+  /** shared のときの、全ページで同じヘッダーの設定(buildSiteView が決める)。無い・null = ページの doc.header を使う */
   header?: LpSiteHeader | null;
 };
 
-/** 複数ページ(ナビに 2 ページ以上)か。ナビが「ページの中のリンク」でも、2 ページ以上なら複数ページ */
-export const isMultiPage = (nav: Pick<LpNavResolved, "items">): boolean => nav.items.length >= 2;
+/** 共通設定を使うサイトか。lp-site が保存されていて(saved)、公開しているページが 2 つ以上。公開・プレビュー・編集画面・設定画面で同じ判定を使う */
+export const isSharedSite = (saved: boolean, pages: readonly Pick<LpNavPage, "published">[]): boolean => saved && pages.filter((p) => p.published).length >= 2;
+
+/** 共通のヘッダー・フッターを使うか(buildSiteView の結果から) */
+export const isMultiPage = (site: Pick<LpSiteView, "shared">): boolean => site.shared;
 
 /** 共通のヘッダーの設定の、最後の既定(共通の設定もホームのヘッダーも無いとき) */
 export const DEFAULT_SITE_HEADER: LpSiteHeader = siteHeaderOf(DEFAULT_LP_HEADER);
@@ -135,11 +141,13 @@ export const sharedHeaderOf = (site: Pick<LpSite, "header">, homeHeader: LpSiteH
 
 /**
  * LpView・編集画面に渡す、サイト共通のナビ・フッター・ヘッダーを決める。
- * homeHeader = ホームの公開中の doc.header(共通の設定がまだ無いときだけ使う。無ければ null)
+ * saved = lp-site(settings の 1 行)が保存されているか。homeHeader = ホームの公開中の doc.header(共通の設定がまだ無いときだけ使う。無ければ null)。
+ * pages のうち公開しているものの数で shared を決める(プレビューの未公開ページはナビに並べても数えない)
  */
-export function buildSiteView(site: LpSite, pages: readonly LpNavPage[], currentPageId: number | null, opts: { preview?: boolean; homeHeader?: LpSiteHeader | null } = {}): LpSiteView {
+export function buildSiteView(site: LpSite, pages: readonly LpNavPage[], currentPageId: number | null, opts: { saved: boolean; preview?: boolean; homeHeader?: LpSiteHeader | null }): LpSiteView {
   const nav = resolveNav(site, pages, currentPageId, { preview: opts.preview });
-  return { nav, footer: site.footer, header: isMultiPage(nav) ? sharedHeaderOf(site, opts.homeHeader ?? null) : null };
+  const shared = isSharedSite(opts.saved, pages);
+  return { nav, footer: site.footer, shared, header: shared ? sharedHeaderOf(site, opts.homeHeader ?? null) : null };
 }
 
 /** そのページを描くときのヘッダーの設定: 複数ページなら共通の設定(ページ内のリンクだけページの値)、そうでなければページの doc.header そのまま */

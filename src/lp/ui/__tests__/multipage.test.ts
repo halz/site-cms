@@ -6,7 +6,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { DEFAULT_LP_FIXED_CTA, LP_PALETTES, LP_PALETTE_IDS, type LpDoc, siteHeaderOf } from "@/lp/core/doc";
 import { allTypesDoc, EMPTY_DATA, FULL_DATA } from "@/lp/core/__tests__/fixtures";
-import { buildSiteView, DEFAULT_LP_SITE, type LpNavPage, type LpSiteHeader, type LpSiteView, resolveNav } from "@/lp/core/site";
+import { buildSiteView, DEFAULT_LP_SITE, isSharedSite, type LpNavPage, type LpSiteHeader, type LpSiteView, resolveNav } from "@/lp/core/site";
 import { LpView } from "../lp-view";
 
 const pages: LpNavPage[] = [
@@ -16,7 +16,7 @@ const pages: LpNavPage[] = [
   { id: 4, slug: "draft", title: "準備中", isHome: false, published: false },
 ];
 const site = { ...DEFAULT_LP_SITE, nav: { ...DEFAULT_LP_SITE.nav, items: [{ to: "page:2", label: "" }, { to: "page:3", label: "" }, { to: "page:4", label: "" }] } };
-const view = (currentId: number, opts: { preview?: boolean } = {}): LpSiteView => ({ nav: resolveNav(site, pages, currentId, opts), footer: site.footer });
+const view = (currentId: number, opts: { preview?: boolean } = {}): LpSiteView => ({ nav: resolveNav(site, pages, currentId, opts), footer: site.footer, shared: true });
 const render = (doc: LpDoc, data = FULL_DATA, s?: LpSiteView, motion = true) => renderToStaticMarkup(createElement(LpView, { doc, data, motion, ...(s ? { site: s } : {}) }));
 
 const docs = {
@@ -35,17 +35,17 @@ describe("ページ 1 つのサイトは、これまでと同じ出力", () => {
   it("公開ページが 1 つなら、ナビはページ内のリンク(anchors)", () => expect(onePage.mode).toBe("anchors"));
   it.each(Object.keys(docs) as (keyof typeof docs)[])("%s: site を渡さない出力と 1 バイトも違わない", (name) => {
     const before = render(docs[name]);
-    expect(render(docs[name], FULL_DATA, { nav: onePage, footer: site.footer })).toBe(before);
+    expect(render(docs[name], FULL_DATA, { nav: onePage, footer: site.footer, shared: false })).toBe(before);
     // ナビの設定が「ページの中のリンク」でも同じ(公開ページが 1 つのまま)
     const one = [pages[0], { ...pages[1], published: false }];
-    expect(render(docs[name], FULL_DATA, buildSiteView({ ...site, nav: { ...site.nav, kind: "anchors" } }, one, 1, { homeHeader: null }))).toBe(before);
+    expect(render(docs[name], FULL_DATA, buildSiteView({ ...site, nav: { ...site.nav, kind: "anchors" } }, one, 1, { saved: true, homeHeader: null }))).toBe(before);
     // buildSiteView を通しても同じ(共通のヘッダーを設定していても、1 ページなら効かない)
     const shared = { ...site, header: sharedHeader };
-    expect(render(docs[name], FULL_DATA, buildSiteView(shared, one, 1, { homeHeader: null }))).toBe(before);
+    expect(render(docs[name], FULL_DATA, buildSiteView(shared, one, 1, { saved: true, homeHeader: null }))).toBe(before);
   });
   it("お店の情報が空でも同じ(フッターが出ない・これまでの条件のまま)", () => {
     const before = render(docs.standard, EMPTY_DATA);
-    expect(render(docs.standard, EMPTY_DATA, { nav: onePage, footer: site.footer })).toBe(before);
+    expect(render(docs.standard, EMPTY_DATA, { nav: onePage, footer: site.footer, shared: false })).toBe(before);
     expect(before).not.toContain("<footer");
   });
   it("ページ内のリンクの出力には、複数ページ用の印が出ない", () => {
@@ -67,6 +67,14 @@ describe("ページ間のナビ", () => {
     expect(html).toContain('href="#lp-main"');
     expect(html).toContain("本文へ移動");
     expect(html).toContain('id="lp-main"');
+  });
+  it("「本文へ移動」の行き先は、支援技術から隠さない(aria-hidden を付けない)", () => {
+    for (const h of [html, render(docs.parallax, FULL_DATA, nav)]) {
+      const target = h.match(/<span [^>]*id="lp-main"[^>]*>/)?.[0] ?? "";
+      expect(target).not.toBe("");
+      expect(target).not.toContain("aria-hidden");
+      expect(target).toContain('tabindex="-1"');
+    }
   });
   it("現在のページだけに aria-current が付く(PC の並び・メニューの面・フッターの一覧の 3 か所)", () => {
     const current = [...html.matchAll(/<a [^>]*aria-current="page"[^>]*>/g)].map((m) => m[0]);
@@ -116,8 +124,8 @@ describe("ヘッダーの見た目は、複数ページならサイト共通", (
   const withShared = { ...site, header: sharedHeader };
   const headerOf = (html: string) => html.match(/<header[\s\S]*?<\/header>/)?.[0] ?? "";
   it("lp-site の共通設定があれば、doc.header が違う 2 ページでも同じヘッダー(ページ別の「出さない」も効かない)", () => {
-    const ha = headerOf(render(a, FULL_DATA, buildSiteView(withShared, pages, 2, { homeHeader: null })));
-    const hb = headerOf(render(b, FULL_DATA, buildSiteView(withShared, pages, 2, { homeHeader: null })));
+    const ha = headerOf(render(a, FULL_DATA, buildSiteView(withShared, pages, 2, { saved: true, homeHeader: null })));
+    const hb = headerOf(render(b, FULL_DATA, buildSiteView(withShared, pages, 2, { saved: true, homeHeader: null })));
     expect(ha).not.toBe("");
     expect(hb).toBe(ha);
     expect(ha).toContain("tel:");
@@ -125,24 +133,87 @@ describe("ヘッダーの見た目は、複数ページならサイト共通", (
   });
   it("共通設定が無ければ、ホームの公開中のヘッダー → 無ければ既定", () => {
     const home = siteHeaderOf({ ...a.header, phone: true });
-    const fromHome = render(b, FULL_DATA, buildSiteView(site, pages, 2, { homeHeader: home }));
+    const fromHome = render(b, FULL_DATA, buildSiteView(site, pages, 2, { saved: true, homeHeader: home }));
     expect(headerOf(fromHome)).toContain("tel:");
-    const dflt = render(b, FULL_DATA, buildSiteView(site, pages, 2, { homeHeader: null }));
+    const dflt = render(b, FULL_DATA, buildSiteView(site, pages, 2, { saved: true, homeHeader: null }));
     expect(dflt).toContain("<header");
   });
   it("ページ内のリンク(links)はページごとのまま(ナビが anchors のとき)", () => {
     const anchors = { ...withShared, nav: { ...withShared.nav, kind: "anchors" as const } };
-    const html = render(a, FULL_DATA, buildSiteView(anchors, pages, 2, { homeHeader: null }));
+    const html = render(a, FULL_DATA, buildSiteView(anchors, pages, 2, { saved: true, homeHeader: null }));
     expect(html).toContain("<header");
     expect(html).not.toContain("lp-header-pnav");
   });
   it("複数ページで、ナビが anchors でも、共通のフッターの設定(ひとこと・営業時間・SNS)は出る。ページ一覧だけは pages のとき", () => {
     const anchors = { ...site, nav: { ...site.nav, kind: "anchors" as const }, footer: { ...site.footer, note: "共通のひとこと" } };
-    const html = render(a, FULL_DATA, buildSiteView(anchors, pages, 2, { homeHeader: null }));
+    const html = render(a, FULL_DATA, buildSiteView(anchors, pages, 2, { saved: true, homeHeader: null }));
     expect(html).toContain("共通のひとこと");
     expect(html).not.toContain('aria-label="ページ一覧"');
-    const pg = render(a, FULL_DATA, buildSiteView({ ...anchors, nav: { ...anchors.nav, kind: "pages" } }, pages, 2, { homeHeader: null }));
+    const pg = render(a, FULL_DATA, buildSiteView({ ...anchors, nav: { ...anchors.nav, kind: "pages" } }, pages, 2, { saved: true, homeHeader: null }));
     expect(pg).toContain('aria-label="ページ一覧"');
+  });
+});
+
+// 共通設定を使うか(shared)は、ナビの項目数ではなく「lp-site があり、公開ページが 2 つ以上」で決まる。公開・プレビュー・編集画面で同じ
+describe("共通のヘッダー・フッターを使う条件(公開ページ数 + lp-site)", () => {
+  const headerOf = (html: string) => html.match(/<header[\s\S]*?<\/header>/)?.[0] ?? "";
+  const a = { ...allTypesDoc("standard"), header: { ...allTypesDoc("standard").header, enabled: false, phone: false } };
+  const withShared = { ...DEFAULT_LP_SITE, header: sharedHeader, footer: { ...DEFAULT_LP_SITE.footer, note: "共通のひとこと" } };
+  const two = [pages[0], pages[1]];
+  /** 公開・プレビュー・編集画面(preview + 下書きも並べる)で同じ条件になる */
+  const views = (s: typeof withShared, ps: LpNavPage[], saved = true) => ({
+    公開: buildSiteView(s, ps.filter((p) => p.published), 1, { saved, homeHeader: null }),
+    プレビュー: buildSiteView(s, ps, 1, { saved, preview: true, homeHeader: null }),
+    編集: buildSiteView(s, ps, 1, { saved, preview: true, homeHeader: null }),
+  });
+
+  it("公開 2 ページ・ナビが 1 項目(ホームだけ)でも、共通のヘッダー・フッターが効く(公開・プレビュー・編集で同じ)", () => {
+    const s = { ...withShared, nav: { ...withShared.nav, items: [] } };
+    for (const [name, v] of Object.entries(views(s, two))) {
+      expect(v.nav.items.length, name).toBe(1);
+      expect(v.shared, name).toBe(true);
+      expect(v.nav.mode, name).toBe("anchors");
+      const html = render(a, FULL_DATA, v);
+      expect(headerOf(html), name).toContain("tel:"); // ページの「出さない」は効かず、共通のヘッダー
+      expect(html, name).toContain("共通のひとこと");
+      expect(html, name).not.toContain('aria-label="ページ一覧"');
+    }
+  });
+  it("公開 1 ページ + 未公開 1 ページ: ナビに 2 項目あっても共通設定は使わない(公開・プレビュー・編集で同じ)。プレビューでは未公開ページへのリンクだけ出る", () => {
+    const ps = [pages[0], { ...pages[1], published: false }];
+    const s = { ...withShared, nav: { ...withShared.nav, items: [{ to: "page:2", label: "" }] } };
+    const v = views(s, ps);
+    expect(v.公開.nav.items.length).toBe(1);
+    expect(v.プレビュー.nav.items.length).toBe(2);
+    for (const [name, x] of Object.entries(v)) {
+      expect(x.shared, name).toBe(false);
+      expect(x.header, name).toBeNull();
+      const html = render(a, FULL_DATA, x);
+      expect(headerOf(html), name).toBe(""); // ページ自身の「ヘッダーを出さない」のまま
+      expect(html, name).not.toContain("共通のひとこと");
+    }
+    // 公開は、site を渡さない出力と 1 バイトも違わない
+    expect(render(a, FULL_DATA, v.公開)).toBe(render(a, FULL_DATA));
+    expect(render(docs.standard, FULL_DATA, v.公開)).toBe(render(docs.standard, FULL_DATA));
+  });
+  it("lp-site が無い(saved = false)サイトは、公開ページが 2 つ以上でも、これまでと同じ出力", () => {
+    for (const [name, v] of Object.entries(views(withShared, pages, false))) {
+      expect(v.shared, name).toBe(false);
+      expect(v.header, name).toBeNull();
+    }
+    const v = views(DEFAULT_LP_SITE as typeof withShared, pages, false).公開;
+    for (const name of Object.keys(docs) as (keyof typeof docs)[]) expect(render(docs[name], FULL_DATA, v)).toBe(render(docs[name], FULL_DATA));
+  });
+  it("公開 2 ページ・ナビ 2 項目以上: ページどうしのナビ(pages)と共通設定の両方", () => {
+    const v = views({ ...withShared, nav: { ...withShared.nav, items: [{ to: "page:2", label: "" }] } }, two).公開;
+    expect(v.shared).toBe(true);
+    expect(v.nav.mode).toBe("pages");
+  });
+  it("isSharedSite: 公開が 2 以上かつ saved のときだけ", () => {
+    expect(isSharedSite(true, pages)).toBe(true);
+    expect(isSharedSite(false, pages)).toBe(false);
+    expect(isSharedSite(true, [pages[0], pages[3]])).toBe(false);
+    expect(isSharedSite(true, [])).toBe(false);
   });
 });
 
@@ -159,11 +230,11 @@ describe("フッター", () => {
     expect(html.match(/aria-current="page"/g)?.length).toBeGreaterThanOrEqual(3);
   });
   it("ページの一覧をオフにすると、一覧は出ない", () => {
-    const off = { nav: view(1).nav, footer: { ...site.footer, pages: false } };
+    const off = { nav: view(1).nav, footer: { ...site.footer, pages: false }, shared: true };
     expect(render(docs.standard, FULL_DATA, off)).not.toContain('aria-label="ページ一覧"');
   });
   it("何も出すものが無ければ、フッターごと出ない", () => {
-    const none = { nav: view(1).nav, footer: { pages: false, hours: false, sns: false, note: "" } };
+    const none = { nav: view(1).nav, footer: { pages: false, hours: false, sns: false, note: "" }, shared: true };
     expect(render(docs.standard, EMPTY_DATA, none)).not.toContain("<footer");
   });
 });

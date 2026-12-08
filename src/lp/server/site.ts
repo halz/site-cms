@@ -8,9 +8,14 @@ import { type LpSite, type LpSiteHeader, mergeSite, normalizeLpSite } from "@/lp
 // 下書き・公開の 2 段にはしない(全ページに効く小さな設定。保存するとすぐお客様のページへ反映される。反映は呼び出し側が invalidateLpInAction で行う)
 const SITE_KEY = "lp-site";
 
-export async function getLpSite(): Promise<LpSite> {
+/** 設定と、保存されているか(行があるか)。行が無いサイト(P3 より前から公開している・まだ保存していない)は、共通のヘッダー・フッターを使わない(公開 HTML を変えない) */
+export async function readLpSite(): Promise<{ site: LpSite; saved: boolean }> {
   const row = await db.query.settings.findFirst({ where: eq(settings.key, SITE_KEY) });
-  return normalizeLpSite(row?.value);
+  return { site: normalizeLpSite(row?.value), saved: row !== undefined };
+}
+
+export async function getLpSite(): Promise<LpSite> {
+  return (await readLpSite()).site;
 }
 
 async function writeLpSite(value: LpSite): Promise<void> {

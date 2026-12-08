@@ -128,9 +128,19 @@ export function LpHeader({
     if (!menu) return;
     const close = (e: Event) => {
       if (e instanceof KeyboardEvent ? e.key === "Escape" : !wrap.current?.contains(e.target as Node)) {
+        // フォーカスがメニューの中にあったか(閉じると、メニューの面は inert になり、フォーカスが本文の先頭へ落ちる)
+        const inside = wrap.current?.contains(document.activeElement) === true;
         setMenu(false);
         // Esc で閉じたら、開いたボタンへフォーカスを戻す(ページ間のメニュー)
         if (e instanceof KeyboardEvent && pages) menuBtn.current?.focus();
+        // 外を押して閉じたとき: 押した先が操作できる部品ならそこへ移る(そのまま)。メニューの面が閉じたあとも本文の先頭に落ちたままなら、開いたボタンへ戻す
+        // (面が inert になるのは再描画のあと。すぐ見ると、まだ面の中にフォーカスがあるので、少し待つ)
+        else if (!(e instanceof KeyboardEvent) && inside) {
+          setTimeout(() => {
+            const a = document.activeElement;
+            if (!a || a === document.body || wrap.current?.querySelector(".lp-header-sheet")?.contains(a)) menuBtn.current?.focus({ preventScroll: true });
+          }, 60);
+        }
       }
     };
     document.addEventListener("pointerdown", close);
@@ -148,7 +158,26 @@ export function LpHeader({
     if (!menu) return;
     const root = wrap.current?.closest<HTMLElement>("[data-lp-root]");
     if (!root) return;
-    return watchMenuButton(root, () => menuBtn.current, () => setMenu(false));
+    // 幅が広がってメニューの面が隠れると、その時点でフォーカスは本文の先頭へ落ちている。落ちる前にメニューの中にあったかを、フォーカスの動きで覚えておく(開いた直後は中にある)
+    let inside = true;
+    const track = (e: FocusEvent) => {
+      inside = wrap.current?.contains(e.target as Node) === true;
+    };
+    document.addEventListener("focusin", track);
+    const stop = watchMenuButton(
+      root,
+      () => menuBtn.current,
+      () => {
+        // メニューの中にあったなら、横に並んだナビの先頭のリンクへ(ボタンもメニューの面も使えなくなる)
+        const target = inside ? wrap.current?.querySelector<HTMLElement>(".lp-header-pnav a, .lp-header-nav a") : null;
+        setMenu(false);
+        target?.focus({ preventScroll: true });
+      },
+    );
+    return () => {
+      document.removeEventListener("focusin", track);
+      stop();
+    };
   }, [menu]);
 
   // ページ間のメニューを開いている間: フォーカスをメニューの中に閉じ込める(ほかの部分は inert にして、Tab を端で折り返す)。開いたら最初のリンクへ

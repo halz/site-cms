@@ -234,8 +234,8 @@ function sharedSummary(h: LpSiteHeader): string {
 
 export function HeaderPanel({ doc, data, ops, pageId, site }: { doc: LpDoc; data: LpData; ops: EditorOps; pageId: number; site: LpSiteView }) {
   const pagesMode = site.nav.mode === "pages";
-  // 複数ページ(ナビに 2 ページ以上)のときは、ヘッダーの見た目は全ページ共通(lp-site)。ここでは直さず、設定の画面へ案内する
-  const multi = isMultiPage(site.nav);
+  // 共通設定を使うサイト(公開ページが 2 つ以上)のときは、ヘッダーの見た目は全ページ共通(lp-site)。ここでは直さず、設定の画面へ案内する
+  const multi = isMultiPage(site);
   const h = headerFor(doc, site);
   const set = (patch: Partial<LpSiteHeader>, key: string | null = null) => ops.apply((d) => setHeader(d, patch as Partial<LpHeader>), key);
 
