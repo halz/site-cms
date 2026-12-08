@@ -95,18 +95,20 @@ function visibleIn(wrapper: HTMLElement): GRect {
 
 /**
  * 実測した大きさで置く浮かぶ部品(道具・札・ポップオーバー)。描いたあと(画面に出る前)に大きさを測り、見えている範囲の内側に置く。
- * target = 選んだ文字の四角(wrapper の座標)。below = 下を先に試す(タッチ)。widthFor = 見えている範囲の幅から、部品の幅を決める(ポップオーバー)
+ * target = 選んだ文字の四角(wrapper の座標)。below = 下を先に試す(タッチ)。widthFor = 見えている範囲の幅から、部品の幅を決める(ポップオーバー)。
+ * capHeight = 高さを見えている範囲の内側に抑える(ポップオーバー。中身が長いときは、中で動かす。下のボタンの行は、いつも見える)
  */
 function Floating({
   wrapper,
   target,
   below,
   widthFor,
+  capHeight = false,
   children,
   ...rest
-}: { wrapper: HTMLElement; target: Rect; below: boolean; widthFor?: (frameWidth: number) => number } & Omit<React.HTMLAttributes<HTMLDivElement>, "style">) {
+}: { wrapper: HTMLElement; target: Rect; below: boolean; widthFor?: (frameWidth: number) => number; capHeight?: boolean } & Omit<React.HTMLAttributes<HTMLDivElement>, "style">) {
   const ref = useRef<HTMLDivElement>(null);
-  const [at, setAt] = useState<{ left: number; top: number; width?: number } | null>(null);
+  const [at, setAt] = useState<{ left: number; top: number; width?: number; maxHeight?: number } | null>(null);
   const placed = useRef("");
   // 置くまでは見えない(opacity: 0。visibility だと、開いた直後の入力へのフォーカスが効かない)。描くたびに測る(中身・幅が変わったときも置き直すため)。同じ大きさ・対象なら何もしない(下の key)ので、更新は繰り返さない
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -115,19 +117,20 @@ function Floating({
     if (!el) return;
     const f = visibleIn(wrapper);
     const width = widthFor?.(f.right - f.left);
+    const maxHeight = capHeight ? Math.max(120, Math.floor(f.bottom - f.top - 8)) : undefined;
     const w = el.offsetWidth;
     const h = el.offsetHeight;
     // 大きさ・対象・左右の範囲が変わったときだけ置き直す(上下は、置いたあとにスクロールしても動かさない)
-    const key = [target.x, target.y, target.w, target.h, w, h, Math.round(f.left), Math.round(f.right), width ?? ""].join(",");
+    const key = [target.x, target.y, target.w, target.h, w, h, Math.round(f.left), Math.round(f.right), width ?? "", maxHeight ?? ""].join(",");
     if (placed.current === key && at) return;
     placed.current = key;
     const p = placeFloating({ left: target.x, right: target.x + target.w, top: target.y, bottom: target.y + target.h }, { w, h }, f, below);
-    setAt({ left: p.left, top: p.top, width });
+    setAt({ left: p.left, top: p.top, width, maxHeight });
     // 見えている範囲より大きくて収まらないときだけ、見える位置までスクロール
     if (!p.fits) requestAnimationFrame(() => ref.current?.scrollIntoView({ block: "nearest", inline: "nearest" }));
   });
   return (
-    <div ref={ref} {...rest} style={{ left: at?.left ?? 0, top: at?.top ?? 0, width: at?.width ?? widthFor?.(Math.max(0, wrapper.clientWidth)), opacity: at ? 1 : 0 }}>
+    <div ref={ref} {...rest} style={{ left: at?.left ?? 0, top: at?.top ?? 0, width: at?.width ?? widthFor?.(Math.max(0, wrapper.clientWidth)), maxHeight: at?.maxHeight, opacity: at ? 1 : 0 }}>
       {children}
     </div>
   );
@@ -363,6 +366,7 @@ export function RichToolbar({ wrapper, pages, notice }: { wrapper: HTMLElement |
           target={pop.rect}
           below
           widthFor={(fw) => (touch ? Math.max(200, fw - 16) : Math.min(340, Math.max(200, fw - 16)))}
+          capHeight
           role="dialog"
           aria-label="リンクを付ける"
           className="pointer-events-auto absolute flex flex-col gap-3 rounded-xl bg-white p-3 text-[#16181d] shadow-[0_8px_28px_rgba(0,0,0,0.22)]"
@@ -473,67 +477,70 @@ function PopBody({
   const missing = pop.kind === "page" && pop.input !== "" && !pages.some((p) => pageValue(p) === pop.input);
   return (
     <>
-      <div role="radiogroup" aria-label="リンクの種類" className="grid grid-cols-4 gap-1 text-[12px]">
-        {KINDS.map((k) => (
-          <label key={k.id} className={`flex cursor-pointer items-center justify-center rounded-md border border-[#d7dae0] px-1 text-center leading-tight has-checked:border-[#2f4bd8] has-checked:bg-[#eef0ff] has-focus-visible:outline-2 has-focus-visible:outline-[#2f4bd8] ${h}`}>
-            <input
-              type="radio"
-              name="lp-rich-kind"
-              className="sr-only"
-              checked={pop.kind === k.id}
-              onChange={() => onChange({ kind: k.id, input: k.id === "page" ? (pages[0] ? pageValue(pages[0]) : "") : "" })}
-            />
-            {k.label}
-          </label>
-        ))}
-      </div>
-      {pop.kind === "page" ? (
-        pages.length ? (
-          <select
-            aria-label="ページ"
+      {/* 中身が見える範囲より長いときは、ここだけが動く(下のボタンの行は、いつも見える) */}
+      <div className="flex min-h-0 flex-col gap-3 overflow-y-auto overscroll-contain">
+        <div role="radiogroup" aria-label="リンクの種類" className="grid grid-cols-4 gap-1 text-[12px]">
+          {KINDS.map((k) => (
+            <label key={k.id} className={`flex cursor-pointer items-center justify-center rounded-md border border-[#d7dae0] px-1 text-center leading-tight has-checked:border-[#2f4bd8] has-checked:bg-[#eef0ff] has-focus-visible:outline-2 has-focus-visible:outline-[#2f4bd8] ${h}`}>
+              <input
+                type="radio"
+                name="lp-rich-kind"
+                className="sr-only"
+                checked={pop.kind === k.id}
+                onChange={() => onChange({ kind: k.id, input: k.id === "page" ? (pages[0] ? pageValue(pages[0]) : "") : "" })}
+              />
+              {k.label}
+            </label>
+          ))}
+        </div>
+        {pop.kind === "page" ? (
+          pages.length ? (
+            <select
+              aria-label="ページ"
+              className={fieldCls}
+              value={pop.input}
+              onChange={(e) => onChange({ input: e.target.value })}
+              onKeyDown={(e) => {
+                // Enter で反映(URL・電話・メールの入力欄と同じ)。開いたリストの中の Enter は、選ぶだけ(ブラウザに任せる)
+                if (e.key === "Enter" && !e.nativeEvent.isComposing) {
+                  e.preventDefault();
+                  onSubmit();
+                }
+              }}
+            >
+              {missing && <option value={pop.input}>（見つからないページ）</option>}
+              {pages.map((p) => (
+                <option key={p.id} value={pageValue(p)}>
+                  {p.title || "(名前なし)"}（{pagePath(p)}）{p.published ? "" : " 未公開"}
+                </option>
+              ))}
+            </select>
+          ) : (
+            <p className="text-[12px] text-[#5b6068]">リンクできるページがありません</p>
+          )
+        ) : (
+          <input
             className={fieldCls}
+            aria-label={pop.kind === "url" ? "URL" : pop.kind === "tel" ? "電話番号" : "メールアドレス"}
+            type={pop.kind === "url" ? "url" : pop.kind === "tel" ? "tel" : "email"}
+            inputMode={pop.kind === "tel" ? "tel" : undefined}
+            autoComplete="off"
+            placeholder={pop.kind === "url" ? "https://example.com" : pop.kind === "tel" ? "03-1234-5678" : "info@example.com"}
             value={pop.input}
             onChange={(e) => onChange({ input: e.target.value })}
             onKeyDown={(e) => {
-              // Enter で反映(URL・電話・メールの入力欄と同じ)。開いたリストの中の Enter は、選ぶだけ(ブラウザに任せる)
               if (e.key === "Enter" && !e.nativeEvent.isComposing) {
                 e.preventDefault();
                 onSubmit();
               }
             }}
-          >
-            {missing && <option value={pop.input}>（見つからないページ）</option>}
-            {pages.map((p) => (
-              <option key={p.id} value={pageValue(p)}>
-                {p.title || "(名前なし)"}（{pagePath(p)}）{p.published ? "" : " 未公開"}
-              </option>
-            ))}
-          </select>
-        ) : (
-          <p className="text-[12px] text-[#5b6068]">リンクできるページがありません</p>
-        )
-      ) : (
-        <input
-          className={fieldCls}
-          aria-label={pop.kind === "url" ? "URL" : pop.kind === "tel" ? "電話番号" : "メールアドレス"}
-          type={pop.kind === "url" ? "url" : pop.kind === "tel" ? "tel" : "email"}
-          inputMode={pop.kind === "tel" ? "tel" : undefined}
-          autoComplete="off"
-          placeholder={pop.kind === "url" ? "https://example.com" : pop.kind === "tel" ? "03-1234-5678" : "info@example.com"}
-          value={pop.input}
-          onChange={(e) => onChange({ input: e.target.value })}
-          onKeyDown={(e) => {
-            if (e.key === "Enter" && !e.nativeEvent.isComposing) {
-              e.preventDefault();
-              onSubmit();
-            }
-          }}
-        />
-      )}
-      <p className="min-h-4 text-[12px] break-all text-[#5b6068]" aria-live="polite">
-        {pop.error ? <span className="text-[#dc2626]">{pop.error}</span> : "href" in built ? `できあがるリンク: ${shownHref(built.href, pages)}` : ""}
-      </p>
-      <div className="flex flex-wrap items-center justify-end gap-2">
+          />
+        )}
+        <p className="min-h-4 text-[12px] break-all text-[#5b6068]" aria-live="polite">
+          {pop.error ? <span className="text-[#dc2626]">{pop.error}</span> : "href" in built ? `できあがるリンク: ${shownHref(built.href, pages)}` : ""}
+        </p>
+      </div>
+      <div className="flex shrink-0 flex-wrap items-center justify-end gap-2">
         {pop.existing && (
           <button type="button" className={`btn-secondary mr-auto ${h}`} onClick={onRemove}>
             リンクを外す

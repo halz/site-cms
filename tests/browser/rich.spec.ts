@@ -587,6 +587,35 @@ test.describe("道具の置き場(見えている範囲の内側)", () => {
     });
   }
 
+  test("見える範囲が低く、ポップオーバーの自然な高さより小さくても、収まる(中が動き、「やめる」「反映」はいつも見える)", async ({ page }) => {
+    await setSavedProp("rich", "r1", "body", LONG);
+    await page.setViewportSize({ width: 320, height: 440 }); // キャンバスの見える範囲が 150px 前後
+    await page.reload();
+    await expect(body(page)).toBeVisible();
+    const rows = await rowsOf(page);
+    await select(body(page), rows[0].mid, rows[0].mid + 1);
+    await expect(toolbar(page)).toBeVisible();
+    await toolbar(page).getByRole("button", { name: "リンク" }).click();
+    await expect(dialog(page)).toBeVisible();
+    const frame = await page.evaluate(() => {
+      const r = document.querySelector("[data-lp-canvas]")!.getBoundingClientRect();
+      return { top: r.top, bottom: r.bottom };
+    });
+    const box = (await dialog(page).boundingBox())!;
+    // テストの前提: 自然な高さが見える範囲より大きい(中の上の部分が、はみ出して動く)
+    expect(await dialog(page).evaluate((d) => (d.querySelector(".overflow-y-auto") as HTMLElement).scrollHeight > (d.querySelector(".overflow-y-auto") as HTMLElement).clientHeight)).toBe(true);
+    await expectInView(page, dialog(page), "ポップオーバー");
+    await expectInView(page, dialog(page).getByRole("button", { name: "反映" }), "反映");
+    await expectInView(page, dialog(page).getByRole("button", { name: "やめる" }), "やめる");
+    expect(box.height).toBeLessThanOrEqual(frame.bottom - frame.top);
+    // 中でスクロールしても、操作できる(URL の種類に替えて入れて反映)
+    await dialog(page).getByRole("radio", { name: "URL" }).check({ force: true });
+    await dialog(page).getByRole("textbox", { name: "URL" }).fill("https://example.com/x");
+    await dialog(page).getByRole("button", { name: "反映" }).click();
+    await expect(dialog(page)).toHaveCount(0);
+    expect(await typed(body(page))).toContain("](https://example.com/x)");
+  });
+
   for (const width of [320, 390]) {
     test(`幅 ${width}: 編集パネルが下に出ている状態で、パネルのすぐ上の行の文字を選ぶ → 道具は上に出て、見えていて押せる`, async ({ page }) => {
       await setSavedProp("rich", "r1", "body", LONG);
