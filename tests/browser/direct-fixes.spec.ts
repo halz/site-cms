@@ -713,6 +713,49 @@ test.describe("16. 必須 1: 保存待ちの入れ先は、中身ではなく「
   });
 });
 
+test.describe("16b. 必須 1(Code reviewer の再現): ギャラリーの「写真を追加」も、待ち中に追えない変更が入ったら入れない", () => {
+  async function startAdding(page: Page) {
+    await selectSection(page, "g");
+    const chooser = page.waitForEvent("filechooser");
+    await page.locator('[data-lp-add="images"]').click();
+    await (await chooser).setFiles([{ name: "a.png", mimeType: "image/png", buffer: colorPng(250, 20, 20) }, { name: "b.png", mimeType: "image/png", buffer: colorPng(20, 250, 20) }]);
+    await expect(page.locator('[data-lp-add="images"]')).toContainText("保存中"); // 保存待ち(押せない間)
+  }
+  const notice = (page: Page) => expect(page.locator("[data-lp-notice]")).toContainText("入れる場所が変わったため、入れていません", { timeout: 15_000 });
+
+  test("待つあいだに文字を編集して「元に戻す」: 写真を追加せず、案内を出す(B・C は変わらない)", async ({ page }) => {
+    const gate = await holdUploads(page);
+    await startAdding(page);
+    await page.locator('[data-section-id="g"] [contenteditable]').first().click();
+    await page.keyboard.type("あ");
+    await undoButton(page).click();
+    gate.release();
+    await notice(page);
+    await expect.poll(images).toEqual([A, B, C]);
+    await expect(page.locator("[data-lp-notice]")).not.toContainText("枚の写真を追加しました");
+  });
+
+  test("待つあいだに項目を動かす・消すだけなら、末尾に足す(追えない変更ではない)", async ({ page }) => {
+    const gate = await holdUploads(page);
+    await startAdding(page);
+    await itemFrame(page, 0).focus();
+    await page.keyboard.press("Alt+ArrowDown"); // [B, A, C]
+    await expect.poll(() => canvasImages(page)).toEqual([B, A, C]);
+    gate.release();
+    await expect.poll(images, { timeout: 20_000 }).toEqual([B, A, C, NEW, NEW]);
+  });
+
+  test("待つあいだにセクションを消したら、足さずに案内する", async ({ page }) => {
+    const gate = await holdUploads(page);
+    await startAdding(page);
+    await page.locator('[data-section-id="g"] [data-lp-opsbar]').getByRole("button", { name: "削除", exact: true }).click();
+    gate.release();
+    await notice(page);
+    await expect(page.locator('[data-section-id="g"]')).toHaveCount(0);
+    await expect(page.locator('[data-section-id="f"]')).toHaveCount(1);
+  });
+});
+
 /** 項目の道具の全ボタンが、前面にあって押せる(中心に、そのボタン自身がある。押せない = 別のもの(「＋ 追加」など)が上にある・画面の外)。使えない(無効の)ボタンは数えない。道具が出そろうまで少し待つ */
 async function toolsReachable(page: Page, itemSelector: string): Promise<string[]> {
   const item = page.locator(itemSelector).first();
