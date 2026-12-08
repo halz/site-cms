@@ -389,8 +389,8 @@ exports[`セクションの表示(種類 × デザイン案) > people / list 1`]
 
 exports[`セクションの表示(種類 × デザイン案) > price / columns 1`] = `
 {
-  "editing": "5342 d27f730a7ee074e1",
-  "emptyEditing": "3834 e4d3d820b58de9e4",
+  "editing": "5350 37859b7231863504",
+  "emptyEditing": "3841 0582eefbdc293d18",
   "emptyPublic": "3391 483819663c6e9986",
   "public": "4056 a5157a544997782b",
 }
@@ -398,8 +398,8 @@ exports[`セクションの表示(種類 × デザイン案) > price / columns 1
 
 exports[`セクションの表示(種類 × デザイン案) > price / list 1`] = `
 {
-  "editing": "5338 3617c66db732ed1e",
-  "emptyEditing": "3834 e4d3d820b58de9e4",
+  "editing": "5346 1992a6f46db684fc",
+  "emptyEditing": "3841 0582eefbdc293d18",
   "emptyPublic": "3391 483819663c6e9986",
   "public": "4056 a5157a544997782b",
 }
@@ -407,8 +407,8 @@ exports[`セクションの表示(種類 × デザイン案) > price / list 1`] 
 
 exports[`セクションの表示(種類 × デザイン案) > price / photo 1`] = `
 {
-  "editing": "6476 b57bfae53ed25211",
-  "emptyEditing": "4643 69400e3e73911651",
+  "editing": "6482 f63011bd4a21e9fd",
+  "emptyEditing": "4649 1b8478ea3c5ede44",
   "emptyPublic": "3906 30be3009b82f7223",
   "public": "4649 2c5c25e8969f263a",
 }
