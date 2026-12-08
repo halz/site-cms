@@ -56,6 +56,7 @@ describe("管理画面のセッション(通常 / Godmode)", () => {
     const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(process.env.SESSION_SECRET), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
     const sig = Buffer.from(await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(exp))).toString("base64url");
     expect(await getSessionRole(`${exp}.${sig}`)).toBe("staff");
-    expect(await getSessionRole(`${exp}.x${sig.slice(1)}`)).toBeNull();
+    // 署名の先頭の 1 文字を別の文字に変える(元が "x" のときも必ず変わるように。固定の "x" だと 1/64 の確率で同じ署名になり、たまに落ちていた)
+    expect(await getSessionRole(`${exp}.${sig[0] === "x" ? "y" : "x"}${sig.slice(1)}`)).toBeNull();
   });
 });
