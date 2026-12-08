@@ -142,14 +142,20 @@ export function ButtonField({ value, onChange, data }: { value: LpButton; onChan
  * (形式・大きさ・枚数の上限の確かめは、サーバーの uploadImage)。保存できた URL か、理由を返す
  */
 export async function uploadLpPhoto(pageId: number, file: File): Promise<{ url: string } | { error: string }> {
+  // 写真を読めない(縮小できない)のと、通信・サーバーで保存できないのは、直し方が違うので、理由を分ける
+  let blob: Blob;
   try {
-    const blob = await resizeImage(file, 1920, 0.85);
+    blob = await resizeImage(file, 1920, 0.85);
+  } catch {
+    return { error: "写真を読み込めませんでした。別の写真でお試しください" };
+  }
+  try {
     const fd = new FormData();
     fd.append("file", blob, "photo.jpg");
     const r = await uploadImage(pageId, fd);
     return "error" in r ? { error: r.error } : { url: r.url };
   } catch {
-    return { error: "写真を読み込めませんでした。別の写真でお試しください" };
+    return { error: "通信がうまくいかず、保存できませんでした。もう一度お試しください" };
   }
 }
 

@@ -103,12 +103,45 @@ describe("写真の場所を追いかける(保存待ちのあいだの変更)",
     expect(locatePhoto(typedAndMoved, slot)).toBe("images.0.src");
   });
 
-  it("まったく同じ中身の項目どうしは区別できないが、別の項目を壊さない(同じ中身のどれかに入る)。中身が違えば追いかける", () => {
+  it("まったく同じ中身の項目どうしは区別できない: 並べ替えたら入れない(null)。出現順では対応させない。中身が違えば追いかける", () => {
     const same = gallery(["a", "a", "b"]); // A, A, B: 写真も説明も同じ 2 つ
     const slot = slotOf(same, "images.0.src");
-    expect(locatePhoto(moveListItem(same, "g", "images", 0, 2), slot)).toMatch(/^images\.[01]\.src$/);
+    // 何も変えていなければ、そのまま
+    expect(locatePhoto(same, slot)).toBe("images.0.src");
+    // 動かすと、同じ中身のどちらか分からない → 入れない
+    expect(locatePhoto(moveListItem(same, "g", "images", 0, 2), slot)).toBeNull();
+    expect(locatePhoto(removeListItem(same, "g", "images", 1), slot)).toBeNull();
+    expect(placePhotos(moveListItem(same, "g", "images", 0, 2), slot, [url("x")])).toBeNull();
+    // 同じ中身どうしのまま、説明を打っても入れない(同じ項目の説明か、入れ替わったあとの項目か分からない)
+    expect(locatePhoto(setSectionProp(same, "g", "images.0.caption", "打った"), slot)).toBeNull();
+    // 中身が違えば追いかける
     const distinct = setSectionProp(same, "g", "images.1.caption", "2 つ目");
     expect(locatePhoto(moveListItem(distinct, "g", "images", 0, 2), slotOf(distinct, "images.0.src"))).toBe("images.2.src");
+  });
+
+  it("再現 ②: 同じ写真の 2 項目(説明 A・B)。A で選んだあと A の説明を B に書き換えて A を後ろへ動かしても、旧番号には入れない(null)", () => {
+    const d = addListItem(addListItem(docOf(sec("gallery", "g")), "g", "images", 0, { src: url("p"), caption: "A" }), "g", "images", 1, { src: url("p"), caption: "B" });
+    const slot = slotOf(d, "images.0.src");
+    let h = initHistory(d);
+    h = commit(h, setSectionProp(h.present, "g", "images.0.caption", "B"), "caption", 1);
+    expect(locatePhoto(h.present, slot)).toBeNull(); // 書き換えただけの時点でも、別の項目と同じ中身になった → 入れない
+    h = commit(h, moveListItem(h.present, "g", "images", 0, 1), null, 2);
+    expect(locatePhoto(h.present, slot)).toBeNull();
+    expect(placePhotos(h.present, slot, [url("x")])).toBeNull();
+    expect(srcs(h.present)).toEqual(["p", "p"]);
+    // 元に戻していけば、また入る
+    expect(locatePhoto(undo(undo(h)).present, slot)).toBe("images.0.src");
+  });
+
+  it("同じ写真・別の説明の 2 項目: 説明を打ちながら動かしても、写真が同じ 2 つなので、説明を打っただけ(動かさない)のときだけ入る", () => {
+    const d = addListItem(addListItem(docOf(sec("gallery", "g")), "g", "images", 0, { src: url("p"), caption: "A" }), "g", "images", 1, { src: url("p"), caption: "B" });
+    const slot = slotOf(d, "images.0.src");
+    const typed = setSectionProp(d, "g", "images.0.caption", "A です");
+    expect(locatePhoto(typed, slot)).toBe("images.0.src"); // その場で打っただけ → 同じ項目
+    const typedMoved = moveListItem(typed, "g", "images", 0, 1);
+    expect(locatePhoto(typedMoved, slot)).toBeNull(); // 打って動かした: 写真が同じで、中身も変わった → 入れない
+    const moved = moveListItem(d, "g", "images", 0, 1);
+    expect(locatePhoto(moved, slot)).toBe("images.1.src"); // 動かしただけ: 中身が唯一 → 追いかける
   });
 
   it("写真の無い項目(空の写真)も、項目の中身で追いかける。項目を消したら null", () => {
@@ -136,10 +169,80 @@ describe("写真の場所を追いかける(保存待ちのあいだの変更)",
     expect(get(placePhotos(moved, slot, [url("x")])!.doc, "p", "categories.0.rows.1.photo")).toBe(url("x"));
   });
 
+  describe("価格表: 親のカテゴリの移動・削除(行の写真)", () => {
+    const cat = (name: string, rows: { name: string; photo: string | null }[]) => ({ name, note: "", rows: rows.map((r) => ({ name: r.name, price: "¥1,000", from: false, unit: "", duration: "", desc: "", tag: "", photo: r.photo })) });
+    const priceDoc = (cats: ReturnType<typeof cat>[]) => setSectionProp(docOf(sec("price", "p")), "p", "categories", cats);
+    const moveCat = (d: LpDoc, from: number, to: number) => moveListItem(d, "p", "categories", from, to);
+    const photoOf = (d: LpDoc, path: string) => get(d, "p", path);
+
+    it("再現 ①: カテゴリ A・B に写真の行が 1 つずつ。A の行の写真を待つあいだに A を B の後ろへ動かすと、動いた先の A の行に入る(B の行は変わらない)", () => {
+      const d = priceDoc([cat("A", [{ name: "a1", photo: url("pa") }]), cat("B", [{ name: "b1", photo: url("pb") }])]);
+      const slot = photoSlot(d, "p", "categories.0.rows.0.photo")!;
+      const moved = moveCat(d, 0, 1); // B, A
+      expect(locatePhoto(moved, slot)).toBe("categories.1.rows.0.photo");
+      const out = placePhotos(moved, slot, [url("x")])!;
+      expect(photoOf(out.doc, "categories.1.rows.0.photo")).toBe(url("x"));
+      expect(photoOf(out.doc, "categories.0.rows.0.photo")).toBe(url("pb")); // B の行の写真は、そのまま
+    });
+
+    it("同じ行(名前・価格・写真が同じ)が A と B にあるときは、親を動かしたら見分けられない → 入れない。動かさなければ入る", () => {
+      const row = { name: "同じ", photo: url("same") };
+      const d = priceDoc([cat("A", [row]), cat("B", [row])]);
+      const slot = photoSlot(d, "p", "categories.0.rows.0.photo")!;
+      expect(locatePhoto(d, slot)).toBe("categories.0.rows.0.photo");
+      expect(locatePhoto(moveCat(d, 0, 1), slot)).toBeNull(); // 見かけ上は同じ doc だが、カテゴリの名前が入れ替わった → 区別できない
+      expect(locatePhoto(setSectionProp(d, "p", "categories.0.name", "A2"), slot)).toBeNull();
+    });
+
+    it("カテゴリ A を削除したら入れない。B を削除しても、A の行に入る。削除を元に戻せば入る", () => {
+      const d = priceDoc([cat("A", [{ name: "a1", photo: url("pa") }]), cat("B", [{ name: "b1", photo: url("pb") }])]);
+      const slot = photoSlot(d, "p", "categories.0.rows.0.photo")!;
+      let h = initHistory(d);
+      h = commit(h, removeListItem(h.present, "p", "categories", 0), null, 1);
+      expect(locatePhoto(h.present, slot)).toBeNull();
+      expect(placePhotos(h.present, slot, [url("x")])).toBeNull();
+      expect(photoOf(h.present, "categories.0.rows.0.photo")).toBe(url("pb")); // B の行には入っていない
+      expect(locatePhoto(undo(h).present, slot)).toBe("categories.0.rows.0.photo");
+      const bGone = removeListItem(d, "p", "categories", 1);
+      expect(locatePhoto(bGone, slot)).toBe("categories.0.rows.0.photo");
+    });
+
+    it("写真が空の行でも、同じ中身の行が別のカテゴリにあれば、親を動かしたとき入れない。中身が違えば追いかける", () => {
+      const d = priceDoc([cat("A", [{ name: "", photo: null }]), cat("B", [{ name: "", photo: null }])]);
+      const slot = photoSlot(d, "p", "categories.0.rows.0.photo")!;
+      expect(locatePhoto(moveCat(d, 0, 1), slot)).toBeNull();
+      const distinct = priceDoc([cat("A", [{ name: "a1", photo: null }]), cat("B", [{ name: "b1", photo: null }])]);
+      expect(locatePhoto(moveCat(distinct, 0, 1), photoSlot(distinct, "p", "categories.0.rows.0.photo")!)).toBe("categories.1.rows.0.photo");
+    });
+
+    it("行の名前を打ちながら親を動かした: 写真が唯一なら追いかける。同じ写真が 2 つあれば入れない", () => {
+      const d = priceDoc([cat("A", [{ name: "a1", photo: url("pa") }]), cat("B", [{ name: "b1", photo: url("pb") }])]);
+      const slot = photoSlot(d, "p", "categories.0.rows.0.photo")!;
+      const typedMoved = moveCat(setSectionProp(d, "p", "categories.0.rows.0.name", "打った"), 0, 1);
+      expect(locatePhoto(typedMoved, slot)).toBe("categories.1.rows.0.photo");
+      const dup = priceDoc([cat("A", [{ name: "a1", photo: url("p") }]), cat("B", [{ name: "b1", photo: url("p") }])]);
+      const dupSlot = photoSlot(dup, "p", "categories.0.rows.0.photo")!;
+      const dupTypedMoved = moveCat(setSectionProp(dup, "p", "categories.0.rows.0.name", "打った"), 0, 1);
+      expect(locatePhoto(dupTypedMoved, dupSlot)).toBeNull();
+      // その場で打っただけなら、元の行に入る
+      expect(locatePhoto(setSectionProp(dup, "p", "categories.0.rows.0.name", "打った"), dupSlot)).toBe("categories.0.rows.0.photo");
+    });
+
+    it("元に戻す・やり直す: 親を動かしたあと元に戻すと元の行、やり直すと動いた先の行", () => {
+      const d = priceDoc([cat("A", [{ name: "a1", photo: url("pa") }]), cat("B", [{ name: "b1", photo: url("pb") }])]);
+      const slot = photoSlot(d, "p", "categories.0.rows.0.photo")!;
+      let h = initHistory(d);
+      h = commit(h, moveCat(h.present, 0, 1), null, 1);
+      expect(locatePhoto(h.present, slot)).toBe("categories.1.rows.0.photo");
+      h = undo(h);
+      expect(locatePhoto(h.present, slot)).toBe("categories.0.rows.0.photo");
+    });
+  });
+
   it("一覧の中の写真でない場所(メインビジュアル)は、番号の追いかけが要らない。セクションがあればそのまま", () => {
     const d = docOf(sec("hero", "h"));
     const slot = photoSlot(d, "h", "image")!;
-    expect(slot.list).toBeNull();
+    expect(slot.item).toBeNull();
     expect(get(placePhotos(d, slot, [url("x")])!.doc, "h", "image")).toBe(url("x"));
     expect(photoSlot(d, "zz", "image")).toBeNull();
   });

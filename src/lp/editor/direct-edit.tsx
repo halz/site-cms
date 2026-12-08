@@ -59,7 +59,8 @@ function focusEnd(el: HTMLElement) {
 }
 
 /** 写真の保存待ち(1 つの写真の差し替え。ギャラリーに複数を落としたときは files が複数)。場所は番号でなく控え(slot)で持つ: 待っているあいだに項目が動いても追いかける */
-type Upload = { slot: PhotoSlot; preview: string | null; error: string | null; files: File[] };
+/** origin = 写真を選んだ(操作を始めた)ときにフォーカスがあった要素。落として入れたとき・分からないときは null */
+type Upload = { slot: PhotoSlot; preview: string | null; error: string | null; files: File[]; origin: Element | null };
 /** 操作のあとにフォーカスを入れる先(先頭から順に、入れられたものまで試す) */
 type FocusTarget =
   | { k: "item"; sectionId: string; list: string; index: number; editable: boolean }
@@ -397,6 +398,7 @@ export function useDirectEdit({
   // ---- 写真の操作 ----
   const input = useRef<HTMLInputElement>(null);
   const picking = useRef<{ kind: "photo"; ref: PhotoRef } | { kind: "gallery"; sectionId: string; list: string } | null>(null);
+  const pickOrigin = useRef<Element | null>(null);
   const uploadSeq = useRef(0);
 
   /** その写真の場所で、いま保存待ち(または失敗中)の写真 */
@@ -422,6 +424,18 @@ export function useDirectEdit({
   };
 
   /**
+   * 操作を始めた要素(origin)に、いまもフォーカスがあるか。あるいは、その要素が描き直し・無効化で無くなって(押せなくなって)フォーカスが落ちただけか。
+   * そのときだけ、終わったあとにフォーカスを写真へ戻してよい。待っているあいだに別の写真・道具・入力欄へ移っていたら、取らない。origin = null(落とした・分からない)は、触らない
+   */
+  const focusHeld = (origin: Element | null): boolean => {
+    if (!origin) return false;
+    const active = document.activeElement;
+    if (active === origin) return true;
+    const lost = !active || active === document.body;
+    return lost && (!origin.isConnected || (origin instanceof HTMLButtonElement && origin.disabled));
+  };
+
+  /**
    * 保存して、できたら 1 回の差し替えで入れる(ギャラリーに複数を落としたときも、差し替えと追加で 1 手)。
    * 入れる場所は、保存が終わったときの内容から控え(slot)で探す。並べ替え・削除で見分けられなくなったときは、入れずに選び直しを案内する
    */
@@ -437,8 +451,9 @@ export function useDirectEdit({
         failed ??= r.error;
       } else urls.push(r.url);
     }
-    const active = document.activeElement;
-    const keepFocus = !active || active === document.body || active.hasAttribute("data-lp-photo") || Boolean(active.closest("[data-lp-overlay]"));
+    // フォーカスを戻すのは、操作を始めた要素に残っているとき、またはその要素が描き直しで無くなってフォーカスが落ちたときだけ。
+    // 待っているあいだに別の写真・道具・入力欄へ移っていたら、そのまま(取らない)
+    const keepFocus = focusHeld(up.origin);
     const box: { v: ReturnType<typeof placePhotos> } = { v: null };
     latest.current.ops.apply((d) => {
       box.v = placePhotos(d, up.slot, urls);
@@ -458,13 +473,13 @@ export function useDirectEdit({
     else if (files.length > 1) notify(`${urls.length} 枚の写真を入れました`, { undo: true });
   };
 
-  const startUpload = (ref: PhotoRef, files: File[]) => {
+  const startUpload = (ref: PhotoRef, files: File[], origin: Element | null) => {
     const hit = uploadAt(ref);
     if (hit && hit.up.error === null) return; // 保存中は、別の写真を受けない
     const slot = photoSlot(latest.current.doc, ref.sectionId, ref.path);
     if (!slot || !files.length) return;
     const id = `u${++uploadSeq.current}`;
-    const up: Upload = { slot, preview: canPreview(files[0]) ? URL.createObjectURL(files[0]) : null, error: null, files };
+    const up: Upload = { slot, preview: canPreview(files[0]) ? URL.createObjectURL(files[0]) : null, error: null, files, origin };
     if (hit) dropUpload(hit.id); // 失敗していた写真は、選び直したものに置き換える
     setUploads((u) => ({ ...u, [id]: up }));
     void runUpload(id, up);
@@ -474,13 +489,13 @@ export function useDirectEdit({
     if (!old || old.error === null) return;
     const at = locatePhoto(latest.current.doc, old.slot);
     const slot = (at && photoSlot(latest.current.doc, old.slot.sectionId, at)) || old.slot;
-    const up: Upload = { slot, preview: canPreview(old.files[0]) ? URL.createObjectURL(old.files[0]) : null, error: null, files: old.files };
+    const up: Upload = { slot, preview: canPreview(old.files[0]) ? URL.createObjectURL(old.files[0]) : null, error: null, files: old.files, origin: document.activeElement };
     setUploads((u) => ({ ...u, [id]: up }));
     void runUpload(id, up);
   }
 
   /** ギャラリーに、複数の写真をまとめて足す(1 手) */
-  const addGallery = async (sectionId: string, list: string, files: File[]) => {
+  const addGallery = async (sectionId: string, list: string, files: File[], origin: Element | null) => {
     const info = listInfo(sectionId, list);
     if (!info) return;
     const room = info.def.max - info.count;
@@ -497,30 +512,36 @@ export function useDirectEdit({
     }
     setBulk(null);
     if (urls.length) {
+      // 追加のあとのフォーカス: 操作を始めた要素にあったとき(押せない間に落ちたときも)だけ、足した最初の写真へ。なければ「写真を追加」→ 操作の帯。別の場所へ移っていたら、そのまま
+      const keepFocus = focusHeld(origin);
+      const at: { len: number } = { len: 0 };
       latest.current.ops.apply((d) => {
         const s = d.sections.find((x) => x.id === sectionId);
-        const len = s ? (listInstances(s).find((l) => l.path === list)?.count ?? 0) : 0;
-        return addListItems(d, sectionId, list, len, urls.map((src) => ({ src, caption: "" })));
+        at.len = s ? (listInstances(s).find((l) => l.path === list)?.count ?? 0) : 0;
+        return addListItems(d, sectionId, list, at.len, urls.map((src) => ({ src, caption: "" })));
       });
+      const leaf = sectionListDef(sectionOf(sectionId)?.type ?? "hero", generic(list))?.photo ?? "src";
+      if (keepFocus) setFocusAfter({ k: "photo", sectionId, path: `${list}.${at.len}.${leaf}` }, { k: "add", sectionId, list }, { k: "handle", sectionId });
     }
     if (failed) notify(`写真を保存できませんでした（${failed}）`);
     else if (take.length < files.length) notify(`${info.def.max} 枚までです。${take.length} 枚を追加しました`);
     else notify(`${urls.length} 枚の写真を追加しました`, { undo: true });
   };
 
-  const handleFiles = (target: { kind: "photo"; ref: PhotoRef } | { kind: "gallery"; sectionId: string; list: string }, all: File[]) => {
+  const handleFiles = (target: { kind: "photo"; ref: PhotoRef } | { kind: "gallery"; sectionId: string; list: string }, all: File[], origin: Element | null = null) => {
     const files = all.filter(isImageFile);
     if (!files.length) return notify("画像ではありません");
-    if (target.kind === "gallery") return void addGallery(target.sectionId, target.list, files);
+    if (target.kind === "gallery") return void addGallery(target.sectionId, target.list, files, origin);
     // ギャラリーの写真の上に複数を落としたとき: 最初の 1 枚は差し替え、残りはその後ろに足す(1 手)
     const sec = sectionOf(target.ref.sectionId);
     const gallery = sec ? galleryItemOf(sec, target.ref.path) : null;
-    startUpload(target.ref, gallery ? files : files.slice(0, 1));
+    startUpload(target.ref, gallery ? files : files.slice(0, 1), origin);
   };
 
   const pickFile = (t: NonNullable<typeof picking.current>) => {
     if (t.kind === "photo" && uploadAt(t.ref)?.up.error === null) return;
     picking.current = t;
+    pickOrigin.current = document.activeElement;
     const el = input.current;
     if (!el) return;
     el.multiple = t.kind === "gallery";
@@ -929,7 +950,9 @@ export function useDirectEdit({
           e.target.value = "";
           const t = picking.current;
           picking.current = null;
-          if (t && files.length) handleFiles(t, files);
+          const origin = pickOrigin.current;
+          pickOrigin.current = null;
+          if (t && files.length) handleFiles(t, files, origin);
         }}
       />
     </DirectOverlay>

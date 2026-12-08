@@ -194,7 +194,17 @@ function PhotoToolView({ t, actions, touch }: { t: PhotoTool; actions: DirectAct
           <TrashIcon className="size-4" />
         </button>
       )}
-      {failed && (
+      {failed && small && (
+        // 小さい写真(丸い小さな写真など)は、赤い帯を出すと「写真を変える」「写真を外す」を隠すので、印だけ出す。文言と「もう一度」は下の知らせに出る
+        <span
+          className="pointer-events-none absolute top-0 left-0 inline-flex size-5 -translate-x-1/4 -translate-y-1/4 items-center justify-center rounded-full bg-[#dc2626] text-[12px] leading-none font-bold text-white shadow-overlay"
+          data-lp-photo-failed
+          title={`写真を保存できませんでした: ${t.upload?.error}`}
+        >
+          !
+        </span>
+      )}
+      {failed && !small && (
         <div className="pointer-events-auto absolute inset-x-0 bottom-0 flex flex-wrap items-center gap-2 bg-white px-3 py-2 text-[12px] text-[#dc2626] shadow-overlay" data-lp-tools role="alert" {...keep}>
           <span className="min-w-0 flex-1">写真を保存できませんでした: {t.upload?.error}</span>
           <button type="button" className="inline-flex h-8 items-center rounded-full border border-[#dc2626] px-3 text-[#dc2626] hover:bg-[#fef2f2] touch:h-11" onClick={() => actions.retryPhoto(t)}>
@@ -282,7 +292,10 @@ function AddChipView({ c, actions, touch }: { c: AddChip; actions: DirectActions
       data-lp-add={c.path}
       {...keep}
       disabled={full || c.busy}
-      onClick={() => actions.addItem(c)}
+      onClick={(e) => {
+        e.stopPropagation(); // keep の stopPropagation を上書きしているので、ここでも止める(キャンバスの「選択を外す」へ伝えない)
+        actions.addItem(c);
+      }}
       className={`pointer-events-auto absolute inline-flex -translate-x-1/2 items-center gap-1.5 rounded-full border-[1.5px] border-dashed border-[#4124fb] bg-white/95 px-4 text-[13px] font-medium whitespace-nowrap text-[#16181d] max-w-[calc(100%-16px)] shadow-raised hover:bg-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-60 ${touch ? "h-11" : "h-8"}`}
       style={{ left: c.cx, top: c.y }}
     >
