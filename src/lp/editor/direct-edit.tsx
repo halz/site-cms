@@ -13,7 +13,7 @@
 
 import { type DragEvent, type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactNode, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { LP_SECTIONS, type LpDoc, sectionListDef } from "@/lp/core/doc";
-import { addListItem, addListItems, galleryItemOf, listInstances, moveListItem, placePhotos, removeListItem, setSectionPhoto } from "@/lp/core/edit";
+import { addListItem, addListItems, galleryItemOf, listInstances, moveListItem, photoAddNotice, placePhotos, removeListItem, setSectionPhoto } from "@/lp/core/edit";
 import { type PhotoSlot, placeHints, resolveSlot } from "@/lp/core/track";
 import { type AddChip, type Box, DirectOverlay, type DragVisual, type ItemRef, type ItemTool, type PhotoRef, type PhotoTool } from "./direct-overlay";
 import { chipRect, finalIndex, innermostAt, insertionFor, nearestBoundary, overlaps, type Rect, rectOf, toolbarPlace, visibleFrame } from "./direct-geometry";
@@ -537,9 +537,11 @@ export function useDirectEdit({
       return;
     }
     if (keepFocus && target) setFocusAfter({ k: "photo", sectionId: target.sectionId, path: placed.path }, { k: "handle", sectionId: target.sectionId });
-    if (failed) notify(`写真を保存できませんでした（${failed}）`);
-    else if (placed.skipped > 0) notify(`ギャラリーの上限です。${urls.length - placed.skipped} 枚を入れました`);
-    else if (files.length > 1) notify(`${urls.length} 枚の写真を入れました`, { undo: true });
+    // 通知の枚数は、実際に入った数(差し替えた 1 枚 + 足せた枚数)。上限で足せなかった分は、その数と理由を同じ通知で知らせる
+    if (failed || placed.skipped > 0 || files.length > 1) {
+      const n = photoAddNotice({ done: urls.length - placed.skipped, leftOut: placed.skipped, failed, verb: "入れ" });
+      notify(n.text, n.undo ? { undo: true } : undefined);
+    }
   };
 
   const startUpload = (ref: PhotoRef, files: File[], origin: Element | null) => {
@@ -593,29 +595,32 @@ export function useDirectEdit({
       if (urls.length || failed) notify("入れる場所が変わったため、入れていません。もう一度、写真を選んでください", { ms: 8000 });
       return;
     }
+    // 実際に入った枚数(待っているあいだに空きが減って、選んだ枚数より少ないことがある)
+    const box = { len: 0, added: 0 };
     if (urls.length) {
       // 追加のあとのフォーカス: 操作を始めた要素にあったとき(押せない間に落ちたときも)だけ、足した最初の写真へ。なければ「写真を追加」→ 操作の帯。別の場所へ移っていたら、そのまま
       const keepFocus = focusHeld(origin);
-      const at: { len: number } = { len: 0 };
       const countIn = (d: LpDoc) => {
         const s = d.sections.find((x) => x.id === sectionId);
         return s ? (listInstances(s).find((l) => l.path === list)?.count ?? 0) : 0;
       };
       latest.current.ops.apply(
         (d) => {
-          at.len = countIn(d);
-          return addListItems(d, sectionId, list, at.len, urls.map((src) => ({ src, caption: "" })));
+          box.len = countIn(d);
+          const out = addListItems(d, sectionId, list, box.len, urls.map((src) => ({ src, caption: "" })));
+          box.added = countIn(out) - box.len;
+          return out;
         },
         null,
         // 末尾への追加(上限で、足せた数は変わる)。ほかの保存待ちの入れ先は、末尾より前なので動かない
-        (_before, after) => [{ k: "list-add", sectionId, list, index: at.len, n: countIn(after) - at.len }],
+        (_before, after) => [{ k: "list-add", sectionId, list, index: box.len, n: countIn(after) - box.len }],
       );
       const leaf = sectionListDef(sectionOf(sectionId)?.type ?? "hero", generic(list))?.photo ?? "src";
-      if (keepFocus) setFocusAfter({ k: "photo", sectionId, path: `${list}.${at.len}.${leaf}` }, { k: "add", sectionId, list }, { k: "handle", sectionId });
+      if (box.added > 0 && keepFocus) setFocusAfter({ k: "photo", sectionId, path: `${list}.${box.len}.${leaf}` }, { k: "add", sectionId, list }, { k: "handle", sectionId });
     }
-    if (failed) notify(`写真を保存できませんでした（${failed}）`);
-    else if (take.length < files.length) notify(`${info.def.max} 枚までです。${take.length} 枚を追加しました`);
-    else notify(`${urls.length} 枚の写真を追加しました`, { undo: true });
+    // 通知: 実際に入った数。上限のため入らなかった分(最初から上限を超えていた分 + 待っているあいだに空きが減った分)は、その数と理由を同じ通知で知らせる。1 枚も入らなければ「追加しました」とは出さない
+    const n = photoAddNotice({ done: box.added, leftOut: files.length - take.length + (urls.length - box.added), failed, max: info.def.max, verb: "追加" });
+    notify(n.text, n.undo ? { undo: true } : undefined);
   };
 
   const handleFiles = (target: { kind: "photo"; ref: PhotoRef } | { kind: "gallery"; sectionId: string; list: string }, all: File[], origin: Element | null = null) => {
