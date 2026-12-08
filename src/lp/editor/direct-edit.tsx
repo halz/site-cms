@@ -774,9 +774,10 @@ export function useDirectEdit({
       setSelPhoto({ sectionId, path: ph.getAttribute("data-lp-photo")! });
     } else setSelPhoto(null);
     // 項目: 余白のクリック・タップは、文字の欄に入らず、項目だけを選ぶ
+    // (項目の中の写真に触れたときは、写真にフォーカスを置いたまま: 項目へ移すと、人物のカード・料金表の行の写真は選べず、「写真を外す」が出ない)
     const it = t.closest<HTMLElement>("[data-lp-item]");
-    if (it) it.focus({ preventScroll: true });
-    else setSelItem(null);
+    if (it && !(ph && it.contains(ph))) it.focus({ preventScroll: true });
+    else if (!it) setSelItem(null);
   };
 
   const focusItemFrame = (r: { sectionId: string; list: string; index: number }) => {
