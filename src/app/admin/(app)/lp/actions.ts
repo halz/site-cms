@@ -117,6 +117,8 @@ export async function publishLp(id: number): Promise<void> {
   // 初めて公開したページは、ナビの末尾に足す(設定でオンのとき)。足したら、画面でお知らせする
   const nav = await addToNavAfterFirstPublish(id, first);
   refresh();
+  // 共通のヘッダー・ナビ・フッターに切り替わったときは、そのことをお知らせする(ナビに入れたページの数と、入りきらなかった数も)
+  if (nav.shared) redirect(`/admin/lp/${id}?navShared=${nav.shared.pages}&navLeft=${nav.shared.left}`);
   if (nav.added) redirect(`/admin/lp/${id}?navAdded=1`);
   // ナビがいっぱいで足せなかったときも、画面でお知らせする
   if (nav.full) redirect(`/admin/lp/${id}?navNoRoom=1`);
@@ -137,11 +139,13 @@ export async function setLpHomePage(id: number, on: boolean): Promise<void> {
   const page = await getLpPage(id);
   if (!page || page.isHome === on) return;
   // ホームを付け替える・外すと、ナビの先頭が変わる。元のホームがナビから消えないように、先に設定を直す
-  const dropped = await keepOldHomeInNav({ newHomeId: on ? id : null });
+  const nav = await keepOldHomeInNav({ newHomeId: on ? id : null });
   await setLpHome(id, on);
   await lpHost.audit.record("lp.home", { pageId: id, details: { title: page.title, slug: page.slug, home: on } });
   refresh();
-  if (dropped) redirect(`/admin/lp/${id}?navFull=1`);
+  // lp-site を新しく作って、共通のヘッダー・ナビ・フッターに切り替わったときは、そのことをお知らせする
+  if (nav.shared) redirect(`/admin/lp/${id}?navShared=${nav.shared.pages}&navLeft=${nav.shared.left}&navBy=home`);
+  if (nav.dropped) redirect(`/admin/lp/${id}?navFull=1`);
 }
 
 export async function deleteLp(id: number): Promise<void> {
