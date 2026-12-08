@@ -174,7 +174,7 @@ export function useDirectEdit({
         const parentDef = hasParent ? sectionListDef(section.type, generic(parentPath)) : undefined;
         // 狭い幅(幅 320 など)では、文字つきのボタンをアイコンだけにして、帯が画面の幅に収まるようにする
         const fullW = (hasParent ? size + 40 : 0) + size * 4 + 96 + 16;
-        const compact = fullW - 20 > wr.width - 8;
+        const compact = fullW > wr.width - 8;
         const toolW = compact ? (hasParent ? size : 0) + size * 5 + 17 : fullW; // 17 = 左右の余白 8 + 区切り線 9
         const toolH = size + 4;
         const at = toolbarPlace(rectOf(ir), { w: toolW, h: toolH }, rectOf(sr));
