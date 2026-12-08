@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, type PointerEvent, type ReactNode, useMemo, useState } from "react";
+import { Fragment, type PointerEvent, type ReactNode, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ChevronDown, ChevronUp, CopyIcon, EyeIcon, EyeOffIcon, PlusIcon, TrashIcon } from "@/lp/host/ui";
 import { EditableText } from "@/lp/editor/editable-text";
 import { type LinkPage, RichToolbar } from "./rich-toolbar";
@@ -140,6 +140,19 @@ export function Canvas({
   // 画面の上での直接編集(写真・項目・セクションのドラッグ)。イベントはここ(枠とキャンバス)で 1 か所に受け、重ね描きの層は枠の中に 1 枚
   const [wrapper, setWrapper] = useState<HTMLDivElement | null>(null);
   const [grab, setGrab] = useState<SectionGrab | null>(null);
+  // 並べ替えモードを出たあとのフォーカス: 選んでいたセクション(動かしたセクションがあれば、それ)の「移動」ボタンへ。無ければキャンバスへ(body に落とさない)
+  const selectedBefore = useRef<string | null>(null);
+  const afterReorder = useRef<{ id: string | null } | null>(null);
+  useLayoutEffect(() => {
+    if (!reordering && selectedId) selectedBefore.current = selectedId;
+    if (reordering || !afterReorder.current) return;
+    const { id } = afterReorder.current;
+    afterReorder.current = null;
+    const scroller = document.querySelector<HTMLElement>("[data-lp-canvas]");
+    const handle = id ? scroller?.querySelector<HTMLElement>(`[data-section-id="${id}"] [data-lp-section-handle]`) : null;
+    (handle ?? scroller)?.focus({ preventScroll: true });
+    handle?.scrollIntoView({ block: "nearest" });
+  }, [reordering, selectedId]);
   const de = useDirectEdit({
     doc,
     selectedId,
@@ -188,7 +201,7 @@ export function Canvas({
     <div
       // スクロールバーの出入りで LP の幅が変わり、揺れないように(右のパネルと同じ)。
       // 上の余白は内側の mt で取る(枠の padding だと、パララックスの背景が枠の上端より padding の分だけ下で止まるため)
-      className="min-h-0 flex-1 overflow-y-auto bg-muted px-3 pb-3 [scrollbar-gutter:stable] lg:px-6 lg:pb-6"
+      className="min-h-0 flex-1 overflow-y-auto bg-muted px-3 pb-3 outline-none [scrollbar-gutter:stable] lg:px-6 lg:pb-6"
       onClick={() => ops.select(null)}
       // ファイルを落としても、ブラウザがそのファイルを開いて編集画面から離れないように(写真の上以外では、何も起きない)
       {...de.canvas}
@@ -201,6 +214,7 @@ export function Canvas({
         (document.activeElement as HTMLElement | null)?.blur?.();
       }}
       data-lp-canvas
+      tabIndex={-1}
       style={bannerOn ? ({ "--lp-sticky-top": "48px" } as React.CSSProperties) : undefined}
     >
       {banner}
@@ -214,7 +228,9 @@ export function Canvas({
               onDone={(last) => {
                 setGrab(null);
                 ops.reorder(false);
-                if (last) ops.select(last, { scroll: true });
+                const back = last ?? selectedBefore.current;
+                afterReorder.current = { id: back };
+                if (back) ops.select(back, { scroll: Boolean(last) });
               }}
             />
           </div>

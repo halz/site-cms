@@ -15,7 +15,7 @@ export function Gallery({ section: s, text, editing }: SectionProps<"gallery">) 
         </div>
         {!p.images.length && (
           <div className={scroll ? wrap : ""}>
-            <EmptyHint list="images">写真はサイドバーの「内容」で追加できます</EmptyHint>
+            <EmptyHint list="images">写真はまだありません</EmptyHint>
           </div>
         )}
         {scroll ? (

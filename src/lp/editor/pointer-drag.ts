@@ -1,6 +1,6 @@
 // ポインタ(マウス・指・ペン)でのドラッグの進行。HTML5 の drag & drop は使わない(タッチで動かないため)。
 // 持ち手で pointerdown → しきい値(マウス 4px / タッチ 6px)を超えるまでは何も起きない → 動かす → 離したら落とす。
-// Esc / pointercancel / キャンバスの外へ 24px 以上出る で、何も保存せずにやめる。上下の端(edge)に入ったら、スクロールする欄を自動で動かす。
+// Esc / pointercancel / ウィンドウのフォーカスが外れる / キャンバスの外へ 24px 以上出る(外で離したときも)で、何も保存せずにやめる。上下の端(edge)に入ったら、スクロールする欄を自動で動かす。
 // 途中の位置は呼び出し側の表示だけで、内容(履歴)には入れない。落としたとき 1 回だけ onDrop を呼ぶ
 
 import { autoScrollSpeed, dragStarted, outsideBy, rectOf } from "./direct-geometry";
@@ -64,6 +64,7 @@ export function runPointerDrag(o: PointerDragOptions): () => void {
     window.removeEventListener("pointerup", up, true);
     window.removeEventListener("pointercancel", cancel, true);
     window.removeEventListener("keydown", key, true);
+    window.removeEventListener("blur", blur);
     document.body.style.cursor = savedCursor;
     try {
       if (o.handle && o.handle.hasPointerCapture?.(o.start.pointerId)) o.handle.releasePointerCapture(o.start.pointerId);
@@ -88,8 +89,13 @@ export function runPointerDrag(o: PointerDragOptions): () => void {
     o.onMove(x, y);
   };
   const up = (e: PointerEvent) => {
-    if (e.pointerId === o.start.pointerId) finish("drop");
+    if (e.pointerId !== o.start.pointerId || done) return;
+    // 動かさずにキャンバスの外で離したとき(速く動かした・外から戻らず離した)も、外で落としたことにはしない
+    if (started && Number.isFinite(e.clientX) && outsideBy(rectOf(o.scroller.getBoundingClientRect()), e.clientX, e.clientY, 24)) return finish("cancel");
+    finish("drop");
   };
+  // ウィンドウから離れた(別のアプリへ切り替えた・ダイアログが出た)ら、離したことが届かないので、やめる
+  const blur = () => finish("cancel");
   const cancel = (e: PointerEvent) => {
     if (e.pointerId === o.start.pointerId) finish("cancel");
   };
@@ -109,6 +115,7 @@ export function runPointerDrag(o: PointerDragOptions): () => void {
   window.addEventListener("pointerup", up, true);
   window.addEventListener("pointercancel", cancel, true);
   window.addEventListener("keydown", key, true);
+  window.addEventListener("blur", blur);
   if (o.started) {
     begin();
     o.onMove(x, y);

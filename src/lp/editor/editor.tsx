@@ -118,6 +118,18 @@ export function LpEditor({
     return () => window.clearTimeout(t);
   }, [notice]);
 
+  /** 押したボタンが消えてフォーカスが body に落ちたとき、近くの部品へ移す(選んでいるセクションの「移動」ボタン → キャンバス) */
+  const restoreFocus = useCallback(() => {
+    requestAnimationFrame(() => {
+      const a = document.activeElement;
+      if (a && a !== document.body) return;
+      const canvas = document.querySelector<HTMLElement>("[data-lp-canvas]");
+      const id = selectedRef.current;
+      const handle = id ? canvas?.querySelector<HTMLElement>(`[data-section-id="${id}"] [data-lp-section-handle]`) : null;
+      (handle ?? canvas)?.focus({ preventScroll: true });
+    });
+  }, []);
+
   /** いまの内容を下書きに保存する(保存中なら、それが終わってから) */
   const saveNow = useCallback(async () => {
     while (inflight.current) await inflight.current;
@@ -215,6 +227,7 @@ export function LpEditor({
       apply((d) => removeSection(d, id));
       setSelectedId(null);
       notify(`「${s ? LP_SECTIONS[s.type].label : "セクション"}」を削除しました`, { undo: true });
+      restoreFocus();
     },
     setHidden: (id, hidden) => {
       apply((d) => setHidden(d, id, hidden));
@@ -507,6 +520,7 @@ export function LpEditor({
                   if (notice.action) notice.action.run();
                   else update(undo);
                   setNotice(null);
+                  restoreFocus();
                 }}
               >
                 {notice.action?.label ?? "元に戻す"}

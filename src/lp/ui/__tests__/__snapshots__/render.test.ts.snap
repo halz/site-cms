@@ -183,7 +183,7 @@ exports[`セクションの表示(種類 × デザイン案) > flow / vertical 1
 exports[`セクションの表示(種類 × デザイン案) > gallery / grid 1`] = `
 {
   "editing": "2131 78e5b09db977da46",
-  "emptyEditing": "594 06f031d8583c39d7",
+  "emptyEditing": "584 b3e1e3903e6b787b",
   "emptyPublic": "0 e3b0c44298fc1c14",
   "public": "1582 026a67da5ec78fe8",
 }
@@ -192,7 +192,7 @@ exports[`セクションの表示(種類 × デザイン案) > gallery / grid 1`
 exports[`セクションの表示(種類 × デザイン案) > gallery / scroll 1`] = `
 {
   "editing": "2174 76ded692fb4eca19",
-  "emptyEditing": "683 a8bc0001a1a14be6",
+  "emptyEditing": "673 d31b61d93a12f069",
   "emptyPublic": "0 e3b0c44298fc1c14",
   "public": "1625 40fbb1150b9d287f",
 }
@@ -507,7 +507,7 @@ exports[`セクションの表示(種類 × デザイン案) > stats / row 1`] =
 exports[`セクションの表示(種類 × デザイン案) > voices / bubbles 1`] = `
 {
   "editing": "1927 880fd069b70b95b9",
-  "emptyEditing": "664 525413fc44543bea",
+  "emptyEditing": "653 11ca732d598f6981",
   "emptyPublic": "0 e3b0c44298fc1c14",
   "public": "1721 62f91b6525579061",
 }
@@ -516,7 +516,7 @@ exports[`セクションの表示(種類 × デザイン案) > voices / bubbles 
 exports[`セクションの表示(種類 × デザイン案) > voices / cards 1`] = `
 {
   "editing": "1631 782443d4331ed273",
-  "emptyEditing": "655 362a8daac0fa86c4",
+  "emptyEditing": "644 97a70ffe96ed54a4",
   "emptyPublic": "0 e3b0c44298fc1c14",
   "public": "1425 efbb178976ff7e3a",
 }

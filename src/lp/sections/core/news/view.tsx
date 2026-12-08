@@ -28,7 +28,7 @@ export function News({ section: s, data, text, editing = false }: SectionProps<"
       <section className={sectionPad}>
         <div className={`${wrap} flex flex-col gap-10`}>
           {head}
-          {editing && <EmptyHint list="items">お知らせはサイドバーの「内容」で追加できます</EmptyHint>}
+          {editing && <EmptyHint list="items">お知らせはまだありません</EmptyHint>}
           {!editing && ig && <IgBand href={ig} />}
         </div>
       </section>

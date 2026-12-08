@@ -16,7 +16,7 @@ export function Voices({ section: s, text, editing }: SectionProps<"voices">) {
     <section className={`${sectionPad} bg-(--lp-surface)`}>
       <div className={`${wrap} flex flex-col gap-10`}>
         {text({ sectionId: s.id, path: "heading", value: p.heading, as: "h2", className: `${h2} text-center` })}
-        {!p.items.length && <EmptyHint list="items">実際にいただいたご感想を、ご本人の了承を得て、サイドバーの「内容」で追加してください</EmptyHint>}
+        {!p.items.length && <EmptyHint list="items">実際にいただいたご感想を、ご本人の了承を得て、追加してください</EmptyHint>}
         {s.variant === "bubbles" ? (
           <ul className="mx-auto flex w-full max-w-3xl flex-col gap-8">
             {items.map(({ item: v, i }) => (

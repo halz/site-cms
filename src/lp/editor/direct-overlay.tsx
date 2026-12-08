@@ -43,6 +43,8 @@ export type ItemTool = {
   size: number;
   /** 名前の表示(「ステップ 2 / 4」)を出す余裕があるか */
   showName: boolean;
+  /** 狭い幅: 文字つきのボタン(「カテゴリ ▸」「下に追加」)を、アイコンだけにして、帯が画面の幅に収まるようにする */
+  compact: boolean;
 };
 
 export type AddChip = { key: string; sectionId: string; path: string; label: string; count: number; max: number; cx: number; y: number; photo: boolean; busy: boolean };
@@ -146,7 +148,7 @@ function PhotoToolView({ t, actions, touch }: { t: PhotoTool; actions: DirectAct
     <div className="absolute" style={css(t.box)} data-lp-photo-tool={t.path}>
       {t.upload?.preview && !t.large && (
         // eslint-disable-next-line @next/next/no-img-element -- 選んだ写真の控え(blob:)。保存できたら本物の写真に替わる
-        <img src={t.upload.preview} alt="" className="absolute inset-0 size-full rounded-[inherit] object-cover" />
+        <img src={t.upload.preview} alt="" className="absolute inset-0 size-full rounded-[inherit] object-cover" onError={(e) => (e.currentTarget.hidden = true)} />
       )}
       {showCurtain && <div className="absolute inset-0 bg-[rgb(22_24_29/0.45)]" />}
       {t.empty && !busy && <div className="absolute inset-1 rounded-lg border-2 border-dashed border-[rgb(65_36_251/0.6)]" />}
@@ -223,8 +225,8 @@ function ItemToolView({ t, actions }: { t: ItemTool; actions: DirectActions }) {
         style={{ right: t.place.right, top: t.place.top, height: t.size + 4 }}
       >
         {t.parentLabel && (
-          <button type="button" className={`${toolBtn} !w-auto gap-0.5 px-2 text-[12px]`} onClick={() => actions.selectParent(ref)} aria-label={`${t.parentLabel}を選ぶ`}>
-            {t.parentLabel} ▸
+          <button type="button" className={`${toolBtn} ${t.compact ? "" : "!w-auto gap-0.5 px-2"} text-[12px]`} onClick={() => actions.selectParent(ref)} aria-label={`${t.parentLabel}を選ぶ`} title={`${t.parentLabel}を選ぶ`}>
+            {t.compact ? "▸" : `${t.parentLabel} ▸`}
           </button>
         )}
         <span
@@ -246,14 +248,14 @@ function ItemToolView({ t, actions }: { t: ItemTool; actions: DirectActions }) {
         <span className="mx-1 h-5 w-px bg-[#d7dae0]" aria-hidden />
         <button
           type="button"
-          className={`${toolBtn} !w-auto gap-1 px-2.5 text-[12px] font-medium`}
+          className={`${toolBtn} ${t.compact ? "" : "!w-auto gap-1 px-2.5"} text-[12px] font-medium`}
           disabled={full}
-          title={full ? `${t.max} 件までです` : undefined}
+          title={full ? `${t.max} 件までです` : "下に追加"}
           aria-label={full ? `${t.max} 件までです` : `${t.label} ${ref.index + 1} の下に追加`}
           onClick={() => actions.addBelow(ref)}
         >
           <PlusIcon className="size-3" />
-          下に追加
+          {!t.compact && "下に追加"}
         </button>
         <button type="button" className="lp-tool-btn text-[#dc2626] hover:bg-[#eceef1]" aria-label={`${t.label} ${ref.index + 1} を削除`} title="削除" onClick={() => actions.removeItem(ref)}>
           <TrashIcon className="size-4" />
@@ -272,7 +274,7 @@ function ItemToolView({ t, actions }: { t: ItemTool; actions: DirectActions }) {
 
 function AddChipView({ c, actions, touch }: { c: AddChip; actions: DirectActions; touch: boolean }) {
   const full = !c.photo && c.count >= c.max;
-  const text = full ? `${c.max} 件までです` : c.photo ? `${c.label}を追加（複数選べます）` : `${c.label}を追加`;
+  const text = full ? `${c.max} 件までです` : c.photo ? `${c.label}を追加（複数可）` : `${c.label}を追加`;
   return (
     <button
       type="button"
@@ -281,12 +283,12 @@ function AddChipView({ c, actions, touch }: { c: AddChip; actions: DirectActions
       {...keep}
       disabled={full || c.busy}
       onClick={() => actions.addItem(c)}
-      className={`pointer-events-auto absolute inline-flex -translate-x-1/2 items-center gap-1.5 rounded-full border-[1.5px] border-dashed border-[#4124fb] bg-white/95 px-4 text-[13px] font-medium whitespace-nowrap text-[#16181d] shadow-raised hover:bg-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-60 ${touch ? "h-11" : "h-8"}`}
+      className={`pointer-events-auto absolute inline-flex -translate-x-1/2 items-center gap-1.5 rounded-full border-[1.5px] border-dashed border-[#4124fb] bg-white/95 px-4 text-[13px] font-medium whitespace-nowrap text-[#16181d] max-w-[calc(100%-16px)] shadow-raised hover:bg-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-60 ${touch ? "h-11" : "h-8"}`}
       style={{ left: c.cx, top: c.y }}
     >
-      <PlusIcon className="size-3" />
-      {c.busy ? "保存中…" : text}
-      {!full && !c.busy && <span className="text-[12px] text-[#5b6068] tabular-nums">（{c.count} / {c.max}）</span>}
+      <PlusIcon className="size-3 shrink-0" />
+      <span className="min-w-0 truncate">{c.busy ? "保存中…" : text}</span>
+      {!full && !c.busy && <span className="shrink-0 text-[12px] text-[#5b6068] tabular-nums">（{c.count} / {c.max}）</span>}
     </button>
   );
 }
