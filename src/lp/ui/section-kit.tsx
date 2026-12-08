@@ -32,9 +32,12 @@ export function plainTextWith(pageLinks: Readonly<Record<number, string>>): LpTe
 //       shape = 角丸だけ(色の帯・写真の上など、地の色が決まっている面のカード) / img = 写真の枠の角丸 / btn = ボタンの形 / chip = 札・チップの角丸 /
 //       row = 一覧の行の上下の余白 / gap = 項目の間 / stack = 見出しと中身の間 / head = 見出しのまとまりの寄せ・下の飾り
 // 文章の役割はクラス(text() の className に足す。編集画面の文字欄にもそのまま付く): lp-eyebrow = 英字ラベル / lp-lead = 要約 / lp-body = 本文 /
-//       lp-num = 項目の番号(01・STEP 01。形は data-lp-num) / lp-latin = 数字・価格(英字の書体)
+//       lp-num = 項目の番号(01・STEP 01。形は data-lp-num) / lp-latin = 数字・価格(英字の書体) /
+//       lp-h3 = 項目の見出し(カード・ステップ・人の名前・カテゴリ名。--lp-fs-h3) / lp-strong = 行の名前・問い・お知らせの題(太さだけ --lp-fw-strong) /
+//       lp-stat = 「数字で見る」の大きな数字の枠(--lp-fs-num) / lp-nonum = lp-eyebrow に添えて、和の章の番号(其の一)を付けない・数えない(メインビジュアル) /
+//       lp-aligned = セクションの注・空の案内(従来は中央寄せ)。見出しを左寄せにするスタイル(data-lp-align=left)では、見出しに合わせて左寄せにする
 export type LpRole = "sec" | "card" | "flush" | "shape" | "img" | "btn" | "chip" | "row" | "gap" | "stack" | "head";
-export type LpTextRole = "lp-eyebrow" | "lp-lead" | "lp-body" | "lp-num" | "lp-latin";
+export type LpTextRole = "lp-eyebrow" | "lp-lead" | "lp-body" | "lp-num" | "lp-latin" | "lp-h3" | "lp-strong" | "lp-stat" | "lp-nonum" | "lp-aligned";
 export type LpLook = {
   /** スタイルがあるか(新方式) */
   styled: boolean;

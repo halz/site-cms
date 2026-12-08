@@ -29,7 +29,7 @@ export function Staff({ section: s, data, text, editing, look: k = LEGACY_LOOK }
                 <div className="size-28 overflow-hidden rounded-full @3xl:size-36">{m.photo ? <Photo src={m.photo} /> : <Initial name={m.name} className="size-full" />}</div>
               )}
               <div className={cards ? "flex flex-col gap-1.5 p-5" : "flex flex-col gap-1"}>
-                <p className="text-[17px] leading-snug font-semibold">{m.name}</p>
+                <p className={`text-[17px] leading-snug font-semibold${k.cls("lp-h3")}`}>{m.name}</p>
                 {m.role && <p className="text-[12px] tracking-[0.12em] text-(--lp-muted)">{m.role}</p>}
                 {m.instagram && (
                   <a

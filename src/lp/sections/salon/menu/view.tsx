@@ -21,7 +21,7 @@ export function Menu({ section: s, data, text, look: k = LEGACY_LOOK }: SectionP
           {text({ sectionId: s.id, path: "heading", value: p.heading, as: "h2", className: h2 })}
           {text({ sectionId: s.id, path: "lead", value: p.lead, as: "p", className: `max-w-2xl text-[15px] text-(--lp-muted)${k.cls("lp-lead")}` })}
         </div>
-        {groups.length === 0 && <p className="text-center text-[14px] text-(--lp-muted)">メニューは準備中です。</p>}
+        {groups.length === 0 && <p className={`text-center text-[14px] text-(--lp-muted)${k.cls("lp-aligned")}`}>メニューは準備中です。</p>}
         {s.variant === "cards" ? (
           <div className="flex flex-col gap-10">
             {groups.map((g) => (
@@ -30,7 +30,7 @@ export function Menu({ section: s, data, text, look: k = LEGACY_LOOK }: SectionP
                 <ul className="grid gap-3 @2xl:grid-cols-2 @5xl:grid-cols-3" {...k.at("gap")}>
                   {g.items.map((m) => (
                     <li key={m.id} className="flex flex-col gap-2 rounded-2xl bg-(--lp-bg) p-5" {...k.at("shape")}>
-                      <p className="text-[16px] leading-snug font-semibold">{m.name}</p>
+                      <p className={`text-[16px] leading-snug font-semibold${k.cls("lp-strong")}`}>{m.name}</p>
                       {m.description && <p className="text-[13px] leading-relaxed whitespace-pre-line text-(--lp-muted)">{m.description}</p>}
                       <p className="mt-auto flex items-baseline justify-between gap-3 pt-2">
                         {duration(m.durationMin) ?? <span />}
@@ -51,7 +51,7 @@ export function Menu({ section: s, data, text, look: k = LEGACY_LOOK }: SectionP
                   {g.items.map((m) => (
                     <li key={m.id} className="border-b border-(--lp-line) py-4" {...k.at("row")}>
                       <div className="flex items-baseline gap-3">
-                        <p className="text-[15px] leading-snug font-medium @3xl:text-[16px]">{m.name}</p>
+                        <p className={`text-[15px] leading-snug font-medium @3xl:text-[16px]${k.cls("lp-strong")}`}>{m.name}</p>
                         <span className="min-w-4 flex-1 border-b border-dotted border-(--lp-muted)/50" aria-hidden />
                         {duration(m.durationMin)}
                         <p className={`text-[16px] leading-none font-semibold tabular-nums${k.cls("lp-latin")}`}>{yen(m.price)}</p>
@@ -64,7 +64,7 @@ export function Menu({ section: s, data, text, look: k = LEGACY_LOOK }: SectionP
             ))}
           </div>
         )}
-        {text({ sectionId: s.id, path: "note", value: p.note, as: "p", className: "text-center text-[12px] leading-relaxed text-(--lp-muted)" })}
+        {text({ sectionId: s.id, path: "note", value: p.note, as: "p", className: `text-center text-[12px] leading-relaxed text-(--lp-muted)${k.cls("lp-aligned")}` })}
       </div>
     </section>
   );

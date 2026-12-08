@@ -63,7 +63,7 @@ export function News({ section: s, data, text, editing = false, look: k = LEGACY
         {tag(i, it)}
       </div>
       <div className="flex min-w-0 flex-col gap-1">
-        {title(i, it, "text-[16px] leading-snug font-semibold")}
+        {title(i, it, `text-[16px] leading-snug font-semibold${k.cls("lp-strong")}`)}
         {(it.body.trim() || editing) && body(i, it)}
         {offNote(i)}
       </div>
@@ -87,7 +87,7 @@ export function News({ section: s, data, text, editing = false, look: k = LEGACY
               {date(it)}
               {tag(i, it)}
             </div>
-            {title(i, it, "text-[16px] leading-snug font-semibold")}
+            {title(i, it, `text-[16px] leading-snug font-semibold${k.cls("lp-strong")}`)}
             {(it.body.trim() || editing) && body(i, it)}
             {offNote(i)}
           </li>

@@ -5,7 +5,7 @@ export function Faq({ section: s, text, editing, look: k = LEGACY_LOOK }: Sectio
   const p = s.props;
   const items = shownItems(p.items, editing, (x) => Boolean(x.q.trim()));
   if (!items.length && !editing) return null;
-  const q = (i: number, value: string) => text({ sectionId: s.id, path: `items.${i}.q`, value, as: "span", className: "text-[15px] leading-relaxed font-semibold" });
+  const q = (i: number, value: string) => text({ sectionId: s.id, path: `items.${i}.q`, value, as: "span", className: `text-[15px] leading-relaxed font-semibold${k.cls("lp-strong")}` });
   const a = (i: number, value: string) => text({ sectionId: s.id, path: `items.${i}.a`, value, as: "p", className: `text-[14px] leading-[1.9] text-(--lp-muted)${k.cls("lp-body")}` });
   const mark = (c: string, accent: boolean) => (
     <span className={`mt-0.5 shrink-0 text-[15px] leading-relaxed font-semibold ${accent ? "text-(--lp-accent)" : "text-(--lp-muted)"}${k.cls("lp-latin")}`} aria-hidden>

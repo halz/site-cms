@@ -19,7 +19,7 @@ export function Campaign({ section: s, data, text, editing, look: k = LEGACY_LOO
               {...k.at("shape")}
             >
               <div className="min-w-0 flex-1">
-                <p className="text-[15px] font-semibold">{x.name}</p>
+                <p className={`text-[15px] font-semibold${k.cls("lp-strong")}`}>{x.name}</p>
                 <p className="text-[12px] text-(--lp-muted)">{x.menuText}</p>
               </div>
               <p className="flex items-baseline gap-2 tabular-nums">

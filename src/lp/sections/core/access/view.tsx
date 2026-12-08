@@ -55,7 +55,7 @@ export function Access({ section: s, data, text, look: k = LEGACY_LOOK }: Sectio
         <div className={wrap}>
           <div className="mx-auto flex max-w-2xl flex-col items-center gap-7 rounded-3xl bg-(--lp-surface) px-6 py-10 text-center @3xl:px-12 @3xl:py-14" {...k.at("card")}>
             {heading}
-            {data.shop.name.trim() && <p className="text-[17px] leading-none font-semibold tracking-[0.08em]">{data.shop.name}</p>}
+            {data.shop.name.trim() && <p className={`text-[17px] leading-none font-semibold tracking-[0.08em]${k.cls("lp-h3")}`}>{data.shop.name}</p>}
             <div className="w-full text-left">{list}</div>
             {showMap && <MapFrame data={data} className="aspect-[4/3] w-full overflow-hidden rounded-2xl @3xl:aspect-[16/9]" look={k} />}
             {showMap && <Directions data={data} />}

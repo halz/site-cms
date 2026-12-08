@@ -15,7 +15,7 @@ export function Flow({ section: s, text, editing = false, look: k = LEGACY_LOOK 
   const n = steps.length;
   const head = <SectionHead sectionId={s.id} text={text} eyebrow={p.eyebrow} autoEyebrow="FLOW" heading={p.heading} lead={p.lead} editing={editing} look={k} />;
   const empty = !p.steps.length && <EmptyHint list="steps">ステップはまだありません</EmptyHint>;
-  const title = (i: number, v: string) => text({ sectionId: s.id, path: `steps.${i}.title`, value: v, as: "p", className: "text-[17px] leading-snug font-semibold" });
+  const title = (i: number, v: string) => text({ sectionId: s.id, path: `steps.${i}.title`, value: v, as: "p", className: `text-[17px] leading-snug font-semibold${k.cls("lp-h3")}` });
   const body = (i: number, v: string) => text({ sectionId: s.id, path: `steps.${i}.body`, value: v, as: "p", className: `text-[14px] leading-[1.9] text-(--lp-muted)${k.cls("lp-body")}` });
   const duration = (i: number, v: string) =>
     editing || v.trim() ? (

@@ -28,6 +28,16 @@ export function Stats({ section: s, text, editing = false, look: k = LEGACY_LOOK
       : cols === 4
         ? `${sp} @3xl:text-[clamp(28px,calc((min(100cqw,_1024px)_-_192px)_/_19.2),56px)]`
         : `${sp} @3xl:text-[clamp(32px,8cqw,64px)]`;
+  // 新方式(スタイルがある): 数字の大きさの上限はスタイルのトークン(--lp-fs-num)。上の「列に収まる大きさ」は、はみ出さないための上限として --lp-stat-fit に持つ
+  // (lp-style.css の lp-stat が、min(--lp-fs-num, --lp-stat-fit) にする)。従来方式は、上の text-[…] のまま
+  const sp2 = "[--lp-stat-fit:clamp(20px,calc(10.5cqw_-_12px),48px)]";
+  const valueFit = single
+    ? "[--lp-stat-fit:clamp(50px,11cqw,88px)]"
+    : cols >= 5
+      ? `${sp2} @3xl:[--lp-stat-fit:clamp(22px,calc((min(100cqw,_1024px)_-_220px)_/_24),44px)]`
+      : cols === 4
+        ? `${sp2} @3xl:[--lp-stat-fit:clamp(28px,calc((min(100cqw,_1024px)_-_192px)_/_19.2),56px)]`
+        : `${sp2} @3xl:[--lp-stat-fit:clamp(32px,8cqw,64px)]`;
   const unitSize = single ? "text-[clamp(20px,0.36em,32px)]" : "text-[max(12px,0.4em)]";
   const ink = coloured ? "" : "text-(--lp-accent)";
   const sub = coloured ? "" : "text-(--lp-muted)";
@@ -45,11 +55,11 @@ export function Stats({ section: s, text, editing = false, look: k = LEGACY_LOOK
           const sp = single || (ix === n - 1 && n % 2 === 1) ? "w-full" : "w-1/2";
           return (
             <li key={i} className={`flex flex-col items-center gap-1.5 px-3 py-4 text-center ${rule} ${sp} ${PC_WIDTH[cols]} ${spFirst ? "border-l-0" : "border-l"} ${pcFirst ? "@3xl:border-l-0" : "@3xl:border-l"}`} {...itemAttrs(editing, "items", i, "数字")}>
-              <p className={`flex flex-wrap items-baseline justify-center gap-x-1 leading-none @3xl:flex-nowrap ${valueSize} ${ink}`}>
+              <p className={`flex flex-wrap items-baseline justify-center gap-x-1 leading-none @3xl:flex-nowrap ${valueSize} ${ink}${k.styled ? ` ${valueFit}` : ""}${k.cls("lp-stat")}`}>
                 {text({ sectionId: s.id, path: `items.${i}.value`, value: it.value, as: "span", className: `text-[1em] font-semibold tracking-tight whitespace-nowrap tabular-nums${k.cls("lp-latin")}` })}
                 {text({ sectionId: s.id, path: `items.${i}.unit`, value: it.unit, as: "span", className: `${unitSize} font-semibold whitespace-nowrap` })}
               </p>
-              {text({ sectionId: s.id, path: `items.${i}.label`, value: it.label, as: "p", className: "text-[14px] leading-snug font-semibold" })}
+              {text({ sectionId: s.id, path: `items.${i}.label`, value: it.label, as: "p", className: `text-[14px] leading-snug font-semibold${k.cls("lp-strong")}` })}
               {text({ sectionId: s.id, path: `items.${i}.caption`, value: it.caption, as: "p", className: `text-[12px] leading-snug ${sub}` })}
             </li>
           );

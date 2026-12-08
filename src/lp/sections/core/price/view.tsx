@@ -27,10 +27,10 @@ function Tag({ children, look: k }: { children: ReactNode; look: LpLook }) {
 }
 
 /** 価格の表示(価格・「〜」・単位)。価格が空の行(公開ページ)は何も出さない */
-function PriceText({ sectionId, text, row, path, editing }: { sectionId: string; text: Text; row: PriceRow; path: string; editing: boolean }) {
+function PriceText({ sectionId, text, row, path, editing, look: k }: { sectionId: string; text: Text; row: PriceRow; path: string; editing: boolean; look: LpLook }) {
   if (!row.price.trim() && !editing) return null;
   return (
-    <span className="flex shrink-0 items-baseline gap-1 text-[17px] leading-snug font-semibold tabular-nums">
+    <span className={`flex shrink-0 items-baseline gap-1 text-[17px] leading-snug font-semibold tabular-nums${k.cls("lp-latin")}`}>
       {text({ sectionId, path: `${path}.price`, value: row.price, as: "span" })}
       {row.from && <span className="text-[13px]">〜</span>}
       {row.unit.trim() && <span className="text-[12px] font-normal text-(--lp-muted)">/ {row.unit}</span>}
@@ -49,11 +49,11 @@ function Meta({ sectionId, text, row, path, editing }: { sectionId: string; text
   );
 }
 
-function CategoryHead({ sectionId, text, c, editing }: { sectionId: string; text: Text; c: Shown; editing: boolean }) {
+function CategoryHead({ sectionId, text, c, editing, look: k }: { sectionId: string; text: Text; c: Shown; editing: boolean; look: LpLook }) {
   if (!editing && !c.cat.name.trim() && !c.cat.note.trim()) return null;
   return (
     <div className="mb-1 flex flex-wrap items-baseline gap-x-3 border-b-2 border-(--lp-fg) pb-2">
-      {text({ sectionId, path: `categories.${c.ci}.name`, value: c.cat.name, as: "p", className: "text-[16px] leading-snug font-semibold tracking-[0.06em]" })}
+      {text({ sectionId, path: `categories.${c.ci}.name`, value: c.cat.name, as: "p", className: `text-[16px] leading-snug font-semibold tracking-[0.06em]${k.cls("lp-h3")}` })}
       {text({ sectionId, path: `categories.${c.ci}.note`, value: c.cat.note, as: "p", className: "text-[13px] text-(--lp-muted)" })}
     </div>
   );
@@ -88,7 +88,7 @@ export function Price({ section: s, text, editing = false, look: k = LEGACY_LOOK
           <div className={editing ? "flex flex-col gap-16 pb-28" : "flex flex-col gap-10"}>
             {cats.map((c) => (
               <div key={c.ci} className={`flex flex-col gap-4 ${c.rows.length === 1 ? gridOf(1) : ""}`} {...itemAttrs(editing, "categories", c.ci, "カテゴリ")}>
-                {(editing || c.cat.name.trim() || c.cat.note.trim()) && <CategoryHead sectionId={s.id} text={text} c={c} editing={editing} />}
+                {(editing || c.cat.name.trim() || c.cat.note.trim()) && <CategoryHead sectionId={s.id} text={text} c={c} editing={editing} look={k} />}
                 <div className={`grid grid-cols-1 gap-4 ${c.rows.length === 1 ? "" : gridOf(c.rows.length)}`}>
                   {c.rows.map((r) => (
                     <div key={r.ri} className="flex items-start gap-4 rounded-2xl bg-(--lp-surface) p-4" {...k.at("card")} {...itemAttrs(editing, `categories.${c.ci}.rows`, r.ri, "品目")}>
@@ -98,10 +98,10 @@ export function Price({ section: s, text, editing = false, look: k = LEGACY_LOOK
                       <div className="min-w-0 flex-1">
                         <div className="flex items-baseline justify-between gap-3">
                           <div className="flex min-w-0 flex-wrap items-baseline gap-x-2">
-                            {text({ sectionId: s.id, path: `${rowPath(c, r)}.name`, value: r.row.name, as: "p", className: "text-[16px] leading-snug font-semibold" })}
+                            {text({ sectionId: s.id, path: `${rowPath(c, r)}.name`, value: r.row.name, as: "p", className: `text-[16px] leading-snug font-semibold${k.cls("lp-strong")}` })}
                             {r.row.tag.trim() && <Tag look={k}>{r.row.tag}</Tag>}
                           </div>
-                          <PriceText sectionId={s.id} text={text} row={r.row} path={rowPath(c, r)} editing={editing} />
+                          <PriceText sectionId={s.id} text={text} row={r.row} path={rowPath(c, r)} editing={editing} look={k} />
                         </div>
                         <Meta sectionId={s.id} text={text} row={r.row} path={rowPath(c, r)} editing={editing} />
                       </div>
@@ -111,7 +111,7 @@ export function Price({ section: s, text, editing = false, look: k = LEGACY_LOOK
               </div>
             ))}
           </div>
-          {footnote && <div className={`${narrow} text-center`}>{footnote}</div>}
+          {footnote && <div className={`${narrow} text-center${k.cls("lp-aligned")}`}>{footnote}</div>}
         </div>
       </section>
     );
@@ -125,11 +125,11 @@ export function Price({ section: s, text, editing = false, look: k = LEGACY_LOOK
     <li key={r.ri} className="break-inside-avoid border-b border-(--lp-line) py-3.5" {...k.at("row")} {...itemAttrs(editing, `categories.${c.ci}.rows`, r.ri, "品目")}>
       <div className="flex items-baseline gap-3">
         <div className="flex min-w-0 flex-wrap items-baseline gap-x-2">
-          {text({ sectionId: s.id, path: `${rowPath(c, r)}.name`, value: r.row.name, as: "p", className: "text-[16px] leading-snug font-semibold" })}
+          {text({ sectionId: s.id, path: `${rowPath(c, r)}.name`, value: r.row.name, as: "p", className: `text-[16px] leading-snug font-semibold${k.cls("lp-strong")}` })}
           {r.row.tag.trim() && <Tag look={k}>{r.row.tag}</Tag>}
         </div>
         {(editing || r.row.price.trim()) && <span className="mb-1 min-w-4 flex-1 self-end border-b border-dotted border-(--lp-muted)/50" aria-hidden />}
-        <PriceText sectionId={s.id} text={text} row={r.row} path={rowPath(c, r)} editing={editing} />
+        <PriceText sectionId={s.id} text={text} row={r.row} path={rowPath(c, r)} editing={editing} look={k} />
       </div>
       <Meta sectionId={s.id} text={text} row={r.row} path={rowPath(c, r)} editing={editing} />
     </li>
@@ -144,7 +144,7 @@ export function Price({ section: s, text, editing = false, look: k = LEGACY_LOOK
           <div className={`${byCategory ? "@3xl:columns-2 @3xl:gap-x-16" : ""} ${single ? "rounded-2xl bg-(--lp-surface) px-6 py-4" : ""}${editing ? " pb-28" : ""}`} {...(single ? k.at("card") : null)}>
             {cats.map((c) => (
               <div key={c.ci} className={`break-inside-avoid ${editing ? (byCategory ? "mb-14" : "mb-14 last:mb-0") : byCategory ? "mb-8" : "mb-8 last:mb-0"}`} {...itemAttrs(editing, "categories", c.ci, "カテゴリ")}>
-                <CategoryHead sectionId={s.id} text={text} c={c} editing={editing} />
+                <CategoryHead sectionId={s.id} text={text} c={c} editing={editing} look={k} />
                 <ul className={twoCols && !byCategory ? "@3xl:columns-2 @3xl:gap-x-16" : ""}>{c.rows.map((r) => li(c, r))}</ul>
               </div>
             ))}

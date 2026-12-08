@@ -373,6 +373,7 @@ function SectionFrame({
       data-section-id={s.id}
       data-selected={selected || undefined}
       data-lp-card={card}
+      data-lp-hidden={s.hidden ? "" : undefined}
       className="group/sec relative scroll-mt-4"
       onClick={(e) => {
         e.stopPropagation();

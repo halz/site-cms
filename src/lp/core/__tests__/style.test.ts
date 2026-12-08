@@ -1,6 +1,6 @@
 // スタイル(段階 2A): 配色の条件・お店の色・保存値の正規化・トークン・操作
 import { describe, expect, it } from "vitest";
-import { AA, checkPalette, contrast, finalizePalette, linkTextColor, paletteFromBrand } from "../color";
+import { AA, checkPalette, contrast, finalizePalette, HL, linkTextColor, paletteFromBrand } from "../color";
 import { docHasRichLink, DEFAULT_LP_THEME, LP_PALETTES, NEW_PAGE_LP_THEME, normalizeLpDoc, starterDoc } from "../doc";
 import { applyProposal } from "../ai";
 import { setColor, setDensity, setStyle, setTheme } from "../edit";
@@ -17,6 +17,7 @@ describe("配色の条件(checkPalette): 条件の表どおりに割るものを
   it.each([
     ["fg/bg(本文 7)", { fg: "#777777" }, "fg/bg"],
     ["fg/surface(本文 7)", { fg: "#555555", bg: "#ffffff", surface: "#999999" }, "fg/surface"],
+    ["fg/hl(マーカー・番号の丸の上の文字 4.5)", { fg: "#c9a800", bg: "#000000", surface: "#000000" }, "fg/hl"],
     ["muted/bg(補助文字 4.5)", { muted: "#999999" }, "muted/bg"],
     ["muted/surface(補助文字 4.5)", { muted: "#757575", surface: "#cccccc" }, "muted/surface"],
     ["accentFg/accent(ボタン 4.5)", { accent: "#999999", accentFg: "#ffffff", accentText: "#161616" }, "accentFg/accent"],
@@ -56,6 +57,22 @@ describe("配色 8 種(補正後)は条件を割らない", () => {
     expect(finalizePalette(presetBase("sage")).muted).toBe("#5f6c61");
     expect(finalizePalette(presetBase("rose")).muted).toBe("#786362");
     expect(finalizePalette(presetBase("rose")).accentText).toBe("#9b5654");
+  });
+});
+
+describe("マーカー(--lp-hl)の上の文字(fg)は、どの配色・どのスタイルでも 4.5:1 以上", () => {
+  it("5 スタイル × (スタイルの色・プリセット 8 種・お店の色: 仕様の 10 色と極端な色)", () => {
+    let n = 0;
+    for (const style of LP_STYLE_IDS) {
+      const colors = [{ kind: "style" as const }, ...LP_PRESET_IDS.map((id) => ({ kind: "preset" as const, id })), ...[...SPEC_10, ...EXTREMES].map((hex) => ({ kind: "brand" as const, hex }))];
+      for (const color of colors) {
+        const p = styledColors(style, color);
+        expect(contrast(p.fg, HL), `${style} ${JSON.stringify(color)}`).toBeGreaterThanOrEqual(AA);
+        n++;
+      }
+    }
+    expect(n).toBe(5 * (1 + 8 + SPEC_10.length + EXTREMES.length));
+    expect(resolveTheme({ palette: "linen", font: "style", style: "pop" }).vars["--lp-hl"]).toBe(HL);
   });
 });
 

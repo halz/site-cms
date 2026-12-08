@@ -31,7 +31,7 @@ export function Contact({ section: s, data, text, editing = false, look: k = LEG
   /** 使えない手段(編集画面だけ)。サイトの設定で登録するよう案内する */
   const unset = (r: Row, cls: string) => (
     <div key={r.i} className={`flex min-w-0 flex-col gap-1 rounded-2xl border border-dashed border-(--lp-line) p-5 opacity-60 ${cls}`} {...k.at("shape")}>
-      <p className="text-[14px] font-semibold">{r.item.label.trim() || "連絡手段"}</p>
+      <p className={`text-[14px] font-semibold${k.cls("lp-strong")}`}>{r.item.label.trim() || "連絡手段"}</p>
       <p className="text-[12px] text-(--lp-muted)">{r.item.ref ? "この手段は、いま使えません（サイトの設定で登録・確認してください）" : "手段を選んでください（サイドバーの「内容」）"}</p>
       {note(r)}
     </div>
@@ -65,7 +65,7 @@ export function Contact({ section: s, data, text, editing = false, look: k = LEG
               {rows.map((r) =>
                 r.link ? (
                   <li key={r.i} className={`flex min-w-0 flex-col gap-3 rounded-2xl bg-(--lp-surface) p-6 ${w}`} {...k.at("card")} {...itemAttrs(editing, "methods", r.i, "連絡手段")}>
-                    <p className="flex items-center gap-2 text-[14px] font-semibold text-(--lp-muted)">
+                    <p className={`flex items-center gap-2 text-[14px] font-semibold text-(--lp-muted)${k.cls("lp-strong")}`}>
                       <ContactIcon kind={r.link.kind} className="size-5 shrink-0 text-(--lp-accent)" />
                       <span className="[overflow-wrap:anywhere]">{labelOf(r)}</span>
                     </p>
@@ -123,7 +123,7 @@ export function Contact({ section: s, data, text, editing = false, look: k = LEG
                             <ContactIcon kind={r.link.kind} className="size-5" />
                           </span>
                           <span className="flex min-w-0 flex-1 flex-col">
-                            <span className="text-[15px] leading-snug font-semibold [overflow-wrap:anywhere]">{labelOf(r)}</span>
+                            <span className={`text-[15px] leading-snug font-semibold [overflow-wrap:anywhere]${k.cls("lp-strong")}`}>{labelOf(r)}</span>
                             {value(r, `text-[15px] leading-snug tabular-nums${k.cls("lp-latin")}`)}
                           </span>
                           <span className="shrink-0 text-[13px] font-semibold text-(--lp-accent)" aria-hidden>

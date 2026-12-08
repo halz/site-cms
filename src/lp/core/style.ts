@@ -5,7 +5,7 @@
 // 書体は、いまは端末標準の書体の並び(Web フォントの読み込みは P5b)。スタイルが決める役割(明朝・ゴシック・丸ゴシック・英字)に合う並びを使う
 
 import type { LpFontId } from "./doc";
-import { accentCard, type LpBaseColors, type LpColors, finalizePalette, linkTextColor, mix, paletteFromBrand } from "./color";
+import { accentCard, type LpBaseColors, type LpColors, finalizePalette, HL, linkTextColor, mix, paletteFromBrand } from "./color";
 import { LP_FONTS, LP_PALETTES, type LpPaletteId } from "./palette";
 
 // ---- 型 ----
@@ -276,7 +276,7 @@ export function styleVars(style: LpStyleId, colors: LpColors, density: LpDensity
     "--lp-accent-fg": colors.accentFg,
     "--lp-accent-text": colors.accentText,
     "--lp-accent-soft": colors.accentSoft,
-    "--lp-hl": "#ffd43b",
+    "--lp-hl": HL,
     "--lp-inv-bg": colors.fg,
     "--lp-inv-fg": colors.bg,
     "--lp-accent-card": accentCard(colors),

@@ -19,7 +19,7 @@ export function Reasons({ section: s, text, editing, look: k = LEGACY_LOOK }: Se
       {text({ sectionId: s.id, path: "lead", value: p.lead, as: "p", className: `max-w-2xl text-[15px] text-(--lp-muted)${k.cls("lp-lead")}` })}
     </div>
   );
-  const title = (i: number, value: string) => text({ sectionId: s.id, path: `items.${i}.title`, value, as: "p", className: itemTitle });
+  const title = (i: number, value: string) => text({ sectionId: s.id, path: `items.${i}.title`, value, as: "p", className: `${itemTitle}${k.cls("lp-h3")}` });
   const body = (i: number, value: string) => text({ sectionId: s.id, path: `items.${i}.body`, value, as: "p", className: `${itemBody}${k.cls("lp-body")}` });
   const empty = !p.items.length && <EmptyHint list="items">理由はまだありません</EmptyHint>;
 

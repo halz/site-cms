@@ -77,7 +77,7 @@ export function People({ section: s, text, editing = false, look: k = LEGACY_LOO
     const row = ({ item: it, i }: Shown) => (
       <li key={i} className="flex flex-col gap-1.5 border-b border-(--lp-line) py-5" {...k.at("row")} {...itemAttrs(editing, "items", i, "人")}>
         <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-          {name(i, it.name, "text-[17px] leading-snug font-semibold")}
+          {name(i, it.name, `text-[17px] leading-snug font-semibold${k.cls("lp-h3")}`)}
           {(it.role.trim() || editing) && <div className="rounded-full bg-(--lp-surface) px-2.5 py-0.5" {...k.at("chip")}>{role(i, it.role)}</div>}
         </div>
         {(it.bio.trim() || editing) && bio(i, it.bio, `text-[14px]${k.cls("lp-body")} ${clamp("line-clamp-4")}`)}
@@ -149,7 +149,7 @@ export function People({ section: s, text, editing = false, look: k = LEGACY_LOO
                     <li key={i} className={`flex min-w-0 gap-4 rounded-2xl bg-(--lp-surface) p-5 ${restW}`} {...k.at("card")} {...itemAttrs(editing, "items", i, "人")}>
                       {avatar(it, i, "size-14")}
                       <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-                        {name(i, it.name, "text-[16px] leading-snug font-semibold")}
+                        {name(i, it.name, `text-[16px] leading-snug font-semibold${k.cls("lp-h3")}`)}
                         {role(i, it.role)}
                         {(it.bio.trim() || editing) && bio(i, it.bio, `text-[13px] ${clamp("line-clamp-3")}`)}
                         {facts(i, it)}
@@ -200,7 +200,7 @@ export function People({ section: s, text, editing = false, look: k = LEGACY_LOO
                 {avatar(it, i, mini ? "size-16" : "size-[72px]")}
                 <div className={`flex min-w-0 flex-col gap-1.5 ${horizontal && !mini ? "flex-1" : "items-center"}`}>
                   {role(i, it.role)}
-                  {name(i, it.name, "text-[16px] leading-snug font-semibold")}
+                  {name(i, it.name, `text-[16px] leading-snug font-semibold${k.cls("lp-h3")}`)}
                   {(it.bio.trim() || editing) && bio(i, it.bio, `text-[13px] ${editing ? "" : mini ? "hidden @3xl:block @3xl:line-clamp-2" : "line-clamp-4"}`)}
                   <div className={mini && !editing ? "hidden @3xl:block" : ""}>{facts(i, it, !horizontal)}</div>
                   <div className={mini && !editing ? "hidden @3xl:block" : ""}>{links(it, !horizontal)}</div>

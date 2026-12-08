@@ -13,7 +13,7 @@ export function Hero({ section: s, data, text, editing, look: k = LEGACY_LOOK }:
     const lead = onPhoto ? "lp-body" : "lp-lead";
     return (
       <div className={`flex flex-col gap-5 ${align}`} data-lpm-hero>
-        {text({ sectionId: s.id, path: "eyebrow", value: p.eyebrow, as: "p", className: `text-[12px] leading-none font-medium tracking-[0.28em] ${muted}${k.cls(eyebrow)}` })}
+        {text({ sectionId: s.id, path: "eyebrow", value: p.eyebrow, as: "p", className: `text-[12px] leading-none font-medium tracking-[0.28em] ${muted}${k.cls(eyebrow, "lp-nonum")}` })}
         {text({ sectionId: s.id, path: "title", value: p.title, as: "h1", className: `text-[clamp(30px,7.4cqw,60px)] leading-[1.3] font-semibold tracking-[0.03em] ${balance}` })}
         {text({ sectionId: s.id, path: "lead", value: p.lead, as: "p", className: `max-w-xl text-[15px] leading-[2] text-pretty @3xl:text-[16px] ${muted}${k.cls(lead)}` })}
         <Button button={p.button} data={data} tone={onBand && onPhoto ? "invert" : "accent"} sectionId={s.id} text={text} editing={editing} look={k} />
@@ -26,7 +26,7 @@ export function Hero({ section: s, data, text, editing, look: k = LEGACY_LOOK }:
       <section className="bg-(--lp-surface)">
         <div className={`${wrap} flex min-h-[168px] items-end pt-20 pb-10 @3xl:min-h-[220px] @3xl:pt-24 @3xl:pb-14`}>
           <div className="flex flex-col gap-3 text-left" data-lpm-hero>
-            {text({ sectionId: s.id, path: "eyebrow", value: p.eyebrow, as: "p", className: `text-[12px] leading-none font-medium tracking-[0.28em] text-(--lp-muted)${k.cls("lp-eyebrow")}` })}
+            {text({ sectionId: s.id, path: "eyebrow", value: p.eyebrow, as: "p", className: `text-[12px] leading-none font-medium tracking-[0.28em] text-(--lp-muted)${k.cls("lp-eyebrow", "lp-nonum")}` })}
             {text({ sectionId: s.id, path: "title", value: p.title, as: "h1", className: h2 })}
             {text({ sectionId: s.id, path: "lead", value: p.lead, as: "p", className: `max-w-xl text-[15px] leading-[1.9] text-pretty text-(--lp-muted)${k.cls("lp-lead")}` })}
           </div>

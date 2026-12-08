@@ -40,6 +40,20 @@
   font-size: var(--lp-fs-h2);
   letter-spacing: var(--lp-ls-h2);
 }
+/* 項目の見出し(lp-h3: カード・ステップ・人の名前・カテゴリ名): 見出しの書体・太さ + --lp-fs-h3 */
+:where([data-lp-style]) .lp-h3 {
+  font-family: var(--lp-font-head);
+  font-weight: var(--lp-fw-head);
+  font-size: var(--lp-fs-h3);
+}
+/* 行の名前・問い・お知らせの題・ラベル(lp-strong): 本文の大きさのまま、太さだけ --lp-fw-strong */
+:where([data-lp-style]) .lp-strong {
+  font-weight: var(--lp-fw-strong);
+}
+/* 大きな数字(lp-stat。「数字で見る」の 1 項目の数字 + 単位の枠): 大きさは --lp-fs-num まで。列に収まる大きさ(--lp-stat-fit。個数と幅から決まる)のほうが小さいときは、それに合わせる */
+:where([data-lp-style]) .lp-stat {
+  font-size: min(var(--lp-fs-num), var(--lp-stat-fit, 9999px));
+}
 /* 数字・価格・項目の番号は英字の書体 */
 :where([data-lp-style]) :is(.lp-num, .lp-latin) {
   font-family: var(--lp-font-latin);
@@ -50,6 +64,8 @@
 /* ---- 英字ラベル(lp-eyebrow): 形は data-lp-eyebrow で決まる ---- */
 :where([data-lp-style]) .lp-eyebrow {
   display: inline-flex;
+  width: fit-content;
+  max-width: 100%;
   align-items: center;
   gap: 12px;
   font-family: var(--lp-font-latin);
@@ -86,13 +102,14 @@
   padding: 5px 14px;
   border-radius: var(--lp-r-chip);
 }
-/* 和: 「其の一」+ 英字を 2 段(番号はページの上から数える) */
-@counter-style lp-kanji {
-  system: fixed;
-  symbols: 一 二 三 四 五 六 七 八 九 十 十一 十二 十三 十四 十五 十六 十七 十八 十九 二十;
-  fallback: decimal;
-}
-:where([data-lp-style]) {
+/* 和: 「其の一」+ 英字を 2 段。番号は、ページの上から、英字ラベルのあるセクションごとに 1 つずつ増やす(CSS のカウンター)。
+   ルート(LpRoot)は @container = style containment なので、ルート自身の counter-reset は効かない(ルートの中が毎回 0 から数え直しになり、全部「其の一」になる)。
+   カウンターは、ルートの ::before(中身のない、幅 0 の箱)で 0 にする。数えない: メインビジュアルの英字ラベル(lp-nonum)・編集画面の非表示のセクション(data-lp-hidden。公開ページには出ない) */
+:where([data-lp-style][data-lp-eyebrow="kanji"])::before {
+  content: "";
+  position: absolute;
+  width: 0;
+  height: 0;
   counter-reset: lp-sec;
 }
 :where([data-lp-style][data-lp-eyebrow="kanji"]) .lp-eyebrow {
@@ -102,11 +119,17 @@
   counter-increment: lp-sec;
 }
 :where([data-lp-style][data-lp-eyebrow="kanji"]) .lp-eyebrow::before {
-  content: "其の" counter(lp-sec, lp-kanji);
+  content: "其の" counter(lp-sec, japanese-informal);
   font-family: var(--lp-font-head);
   font-style: normal;
   font-size: calc(var(--lp-fs-label) + 2px);
   letter-spacing: 0.2em;
+}
+:where([data-lp-style][data-lp-eyebrow="kanji"]) :is(.lp-nonum, [data-lp-hidden] .lp-eyebrow) {
+  counter-increment: none;
+}
+:where([data-lp-style][data-lp-eyebrow="kanji"]) :is(.lp-nonum, [data-lp-hidden] .lp-eyebrow)::before {
+  content: none;
 }
 :where([data-lp-style][data-lp-eyebrow="bar"]) .lp-eyebrow {
   border-left: 6px solid var(--lp-accent);
@@ -164,8 +187,18 @@
   background: var(--lp-accent);
 }
 :where([data-lp-style][data-lp-rule="marker"]) [data-lp-k~="head"] h2 {
-  background: linear-gradient(transparent 62%, var(--lp-hl) 62%);
-  padding-inline: 0.2em;
+  /* 蛍光ペンは、折り返した行ごとに(行の中の文字の幅だけ)引く。block の背景は最後の行にしか付かないので、下線の太い線で描く(文字の下に描かれる) */
+  text-decoration: underline var(--lp-hl) 0.42em;
+  text-underline-offset: -0.34em;
+  text-decoration-skip-ink: none;
+}
+/* 左寄せのスタイルでは、見出しのまとまりを内容の左端にそろえ(中央に置かれた箱の中で左寄せにならない)、注・空の案内(lp-aligned)も左寄せにする */
+:where([data-lp-style][data-lp-align="left"]) [data-lp-k~="head"] {
+  align-self: stretch;
+  width: 100%;
+}
+:where([data-lp-style][data-lp-align="left"]) .lp-aligned {
+  text-align: left;
 }
 /* 文字の色が決まっている面(色帯・写真の上)では、飾りも周りの文字色にそろえる */
 :where([data-lp-style]) :is([class~="bg-(--lp-accent)"], [class~="text-(--lp-accent-fg)"]) [data-lp-k~="head"] h2::after {
@@ -176,12 +209,12 @@
   background: transparent;
 }
 :where([data-lp-style][data-lp-rule="marker"]) :is([class~="bg-(--lp-accent)"], [class~="text-(--lp-accent-fg)"]) [data-lp-k~="head"] h2 {
-  background: none;
+  text-decoration: none;
 }
 
 /* ---- 強調色を「文字」に使う所(英字ラベル・番号・数字・リンク・札の文字): 地・面の両方で 4.5:1 以上の色(--lp-accent-text) ----
    従来のクラス text-(--lp-accent) の意味(強調色の文字)を、スタイルがあるときだけ読み替える。色帯・ボタンの上(accent・accent-fg が地)は、読み替えない */
-:where([data-lp-style]) [class~="text-(--lp-accent)"]:not([class~="bg-(--lp-accent-fg)"], [class~="bg-(--lp-accent)"]) {
+:where([data-lp-style] [class~="text-(--lp-accent)"]:not([class~="bg-(--lp-accent-fg)"], [class~="bg-(--lp-accent)"])) {
   color: var(--lp-accent-text);
 }
 

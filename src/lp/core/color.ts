@@ -5,6 +5,8 @@
 export const INK = "#161616"; // 濃い側の文字色(ボタン上)
 export const WHITE = "#ffffff";
 export const AA = 4.5;
+/** 蛍光マーカー(--lp-hl)の色。ポップの番号の丸・見出しのマーカーの地に使う。上の文字は本文の色(fg)で、4.5:1 以上を保つ(checkPalette) */
+export const HL = "#ffd43b";
 
 type Rgb = [number, number, number];
 type Triple = [number, number, number];
@@ -133,6 +135,7 @@ export function checkPalette(p: Omit<LpColors, "accentText" | "accentSoft"> & Pa
   };
   need("fg/bg", p.fg, p.bg, 7);
   need("fg/surface", p.fg, p.surface, 7);
+  need("fg/hl(マーカーの上の文字)", p.fg, HL, AA);
   need("muted/bg", p.muted, p.bg, AA);
   need("muted/surface", p.muted, p.surface, AA);
   need("accentFg/accent", p.accentFg, p.accent, AA);

@@ -3,6 +3,8 @@
 //  ・スタイルあり: 5 スタイル × 3 密度 × 全セクションの全デザイン案を、公開と編集中で描き、HTML の要約を固定する(差が出たら render.test.ts と同じ手順で書き出して diff)
 //  ・ルートの印(data-lp-*)・CSS 変数・外のフォントを読み込まないこと
 import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
@@ -31,7 +33,8 @@ describe("従来方式(スタイル無し)は、何も足さない", () => {
     for (const editing of [false, true]) {
       const html = view(s, false, editing);
       expect(html).not.toContain("data-lp-k");
-      expect(html).not.toMatch(/lp-(eyebrow|lead|body|num|latin)\b/);
+      expect(html).not.toMatch(/lp-(eyebrow|lead|body|num|latin|h3|strong|stat|nonum|aligned)\b/);
+      expect(html).not.toContain("--lp-stat-fit");
     }
   });
 
@@ -119,5 +122,41 @@ describe("新しいページの既定", () => {
       expect(contrast(c.fg, c.bg)).toBeGreaterThanOrEqual(4.5);
       expect(contrast(c.fg, c.surface)).toBeGreaterThanOrEqual(4.5);
     }
+  });
+});
+
+describe("lp-style.css: 蛍光マーカー(--lp-hl)を地に使う所は、上の文字を本文の色(fg)にする", () => {
+  // --lp-hl を使う規則を全部洗い出す(新しく足したら、このテストが止まって、上の文字の色を決めさせる)
+  const raw = readFileSync(join(__dirname, "../lp-style.css"), "utf8");
+  const css = raw.replace(/\/\*[\s\S]*?\*\//g, "");
+  const rules = [...css.matchAll(/([^{}]+)\{([^{}]*var\(--lp-hl\)[^{}]*)\}/g)].map((m) => ({ selector: m[1].trim().replace(/\s+/g, " "), body: m[2] }));
+
+  it("使っているのは、番号の丸(背景)と、見出しのマーカー(太い下線)の 2 か所だけ", () => {
+    expect(rules.map((r) => r.selector.replace(/^:where\(([^)]*)\)/, "$1 ·").replace(/\s+/g, " "))).toEqual([
+      '[data-lp-style][data-lp-rule="marker"] · [data-lp-k~="head"] h2',
+      '[data-lp-style][data-lp-num="badge"] · .lp-num',
+    ]);
+  });
+  it("番号の丸は、地(--lp-hl)と文字(--lp-fg)を同じ規則で決める。マーカーは地の背景を使わない(最後の行にしか付かない)", () => {
+    const badge = rules.find((r) => r.selector.includes("badge"))!;
+    expect(badge.body).toMatch(/background:\s*var\(--lp-hl\)/);
+    expect(badge.body).toMatch(/color:\s*var\(--lp-fg\)/);
+    const marker = rules.find((r) => r.selector.includes("marker"))!;
+    expect(marker.body).toMatch(/text-decoration:\s*underline var\(--lp-hl\)/);
+    expect(marker.body).not.toMatch(/background/);
+  });
+  it("強調色の文字色を読み替える規則(text-(--lp-accent))は、詳しさ 0(:where で全体を包む)。番号の丸の文字色(fg)を上書きしない", () => {
+    expect(css).toContain(':where([data-lp-style] [class~="text-(--lp-accent)"]:not(');
+    expect(css).not.toContain(':where([data-lp-style]) [class~="text-(--lp-accent)"]');
+  });
+});
+
+describe("役割の印(項目の見出し・数字・太字): 新方式の全デザイン案に出る", () => {
+  it("lp-h3 / lp-strong / lp-stat が、新方式にだけ付く(従来方式には 1 つも付かない)", () => {
+    const styled = ALL_CASES.map(({ type, variant }) => view(richSection(type, variant, "x1"), true)).join("");
+    for (const role of ["lp-h3", "lp-strong", "lp-stat", "lp-nonum", "lp-aligned"]) expect(styled, role).toContain(role);
+    expect(styled).toContain("--lp-stat-fit");
+    const legacy = ALL_CASES.map(({ type, variant }) => view(richSection(type, variant, "x1"), false)).join("");
+    expect(legacy).not.toMatch(/lp-(h3|strong|stat|nonum|aligned)\b|--lp-stat-fit/);
   });
 });

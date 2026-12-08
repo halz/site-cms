@@ -8,7 +8,7 @@ export function Voices({ section: s, text, editing, look: k = LEGACY_LOOK }: Sec
   const quote = (i: number, value: string) => text({ sectionId: s.id, path: `items.${i}.text`, value, as: "p", className: `text-[15px] leading-[1.9]${k.cls("lp-body")}` });
   const who = (i: number, name: string, attribute: string) => (
     <p className="flex flex-wrap items-baseline gap-x-2 text-[13px]">
-      {text({ sectionId: s.id, path: `items.${i}.name`, value: name, as: "span", className: "font-semibold" })}
+      {text({ sectionId: s.id, path: `items.${i}.name`, value: name, as: "span", className: `font-semibold${k.cls("lp-strong")}` })}
       {text({ sectionId: s.id, path: `items.${i}.attribute`, value: attribute, as: "span", className: "text-(--lp-muted)" })}
     </p>
   );
@@ -54,7 +54,7 @@ export function Voices({ section: s, text, editing, look: k = LEGACY_LOOK }: Sec
             ))}
           </ul>
         )}
-        {text({ sectionId: s.id, path: "note", value: p.note, as: "p", className: "text-center text-[12px] text-(--lp-muted)" })}
+        {text({ sectionId: s.id, path: "note", value: p.note, as: "p", className: `text-center text-[12px] text-(--lp-muted)${k.cls("lp-aligned")}` })}
       </div>
     </section>
   );

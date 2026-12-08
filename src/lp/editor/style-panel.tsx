@@ -30,6 +30,9 @@ const on = (active: boolean) => (active ? "border-primary bg-accent-soft ring-1 
 
 const FONT_SAMPLE = "毎日を、ていねいに";
 
+/** スタイルの見本の見出し(途中で切れない、1 つの語) */
+const SAMPLE_HEAD = "見出し";
+
 /** スタイルの見本(そのスタイルの色・角・書体・太さで、見出し・カード・ボタンの形を小さく描く) */
 function StyleSample({ id }: { id: LpStyleId }) {
   const s = LP_STYLES[id];
@@ -38,7 +41,7 @@ function StyleSample({ id }: { id: LpStyleId }) {
   return (
     <span className="block overflow-hidden rounded-md border border-black/10 p-2" style={{ background: c.bg, color: c.fg }} aria-hidden>
       <span className="block text-[15px] leading-tight" style={{ fontFamily: fontStack(s.fonts.head), fontWeight: s.weight.head }}>
-        {FONT_SAMPLE.slice(0, 5)}
+        {SAMPLE_HEAD}
       </span>
       <span className="mt-1.5 flex items-center gap-1.5">
         <span className="block h-5 flex-1" style={{ background: c.surface, border: s.border ? `${s.border}px solid ${c.line}` : undefined, borderRadius: cap(s.radius.card, 8) }} />
@@ -48,12 +51,12 @@ function StyleSample({ id }: { id: LpStyleId }) {
   );
 }
 
-/** 「これまでの見た目」の見本(いまの配色・ゴシック体・これまでの角) */
+/** 「これまでの見た目」の見本(いまの配色・ゴシック体・これまでの角)。スタイルの見本と見分けられるよう、点線の枠で囲む(スタイルを持たない = 「枠のない見た目」の目印) */
 function LegacySample({ palette }: { palette: LpDoc["theme"]["palette"] }) {
   const p = LP_PALETTES[palette];
   return (
-    <span className="block overflow-hidden rounded-md border border-black/10 p-2" style={{ background: p.bg, color: p.fg }} aria-hidden>
-      <span className="block text-[15px] leading-tight font-semibold">{FONT_SAMPLE.slice(0, 5)}</span>
+    <span className="block overflow-hidden rounded-md border-2 border-dashed border-black/30 p-2" style={{ background: p.bg, color: p.fg }} aria-hidden>
+      <span className="block text-[15px] leading-tight font-semibold">{SAMPLE_HEAD}</span>
       <span className="mt-1.5 flex items-center gap-1.5">
         <span className="block h-5 flex-1 rounded-lg" style={{ background: p.surface }} />
         <span className="block h-5 w-8 rounded-full" style={{ background: p.accent }} />
@@ -185,11 +188,12 @@ function BrandColor({ hex, style, ops }: { hex: string; style: LpStyleId; ops: E
           autoCapitalize="off"
           autoCorrect="off"
           spellCheck={false}
-          maxLength={7}
+          maxLength={32}
           value={shown}
           placeholder="#2e7d32"
           onChange={(e) => {
-            const v = e.target.value.trim();
+            // 貼り付けた値の前後・途中の空白(例「 #FB8C00 」)は取り除く
+            const v = e.target.value.replace(/\s+/g, "");
             setDraft(v);
             if (isBrandHex(withHash(v))) apply(withHash(v));
           }}
@@ -215,11 +219,14 @@ function BrandColor({ hex, style, ops }: { hex: string; style: LpStyleId; ops: E
           </span>
         </div>
       </div>
-      {adj.changed && (
-        <p className="text-[12px] leading-relaxed text-soft" data-brand-adjusted>
-          文字が読める濃さに自動で調整しました
-        </p>
-      )}
+      {/* 支援技術に伝える領域(role=status。画面に出しているあいだ変わらない文は、読み直されない)。領域は最初から置いて、中の文だけ出し入れする */}
+      <div role="status" className={adj.changed ? "" : "-mt-3"}>
+        {adj.changed && (
+          <p className="text-[12px] leading-relaxed text-soft" data-brand-adjusted>
+            文字が読める濃さに自動で調整しました
+          </p>
+        )}
+      </div>
     </div>
   );
 }
