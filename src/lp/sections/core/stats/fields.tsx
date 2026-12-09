@@ -2,7 +2,7 @@
 
 import { sectionList } from "@/lp/core/doc";
 import { type FieldsProps } from "@/lp/editor/field-kit";
-import { ImageField, ListEditor, TextField } from "@/lp/editor/fields";
+import { EyebrowField, ImageField, ListEditor, TextField } from "@/lp/editor/fields";
 import { STATS_LIMITS } from "./def";
 
 const L = STATS_LIMITS;
@@ -13,7 +13,7 @@ export function StatsFields({ section, set, pageId }: FieldsProps<"stats">) {
   const noLabel = p.items.some((x) => x.value.trim() && !x.label.trim());
   return (
     <div className="space-y-4">
-      <TextField label="英字の小見出し" value={p.eyebrow} maxLength={L.eyebrow} onChange={(v) => set("eyebrow", v)} hint="空にすると、「NUMBERS」を出します。" />
+      <EyebrowField type={section.type} value={p.eyebrow} onChange={(v) => set("eyebrow", v)} />
       <TextField label="見出し（任意）" value={p.heading} maxLength={L.heading} onChange={(v) => set("heading", v)} hint="空にすると、数字だけの帯になります。" />
       <TextField label="1 行の要約（任意）" value={p.lead} maxLength={L.lead} onChange={(v) => set("lead", v)} hint="40 字以内がおすすめです（入力は 60 字まで）。" />
       <ListEditor

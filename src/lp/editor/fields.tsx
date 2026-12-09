@@ -2,11 +2,22 @@
 
 import { type ReactNode, useId, useRef, useState } from "react";
 import { ChevronDown, ChevronUp, ImageIcon, PlusIcon, resizeImage, TrashIcon } from "@/lp/host/ui";
-import type { LpButton, LpLinkData } from "@/lp/core/doc";
+import { autoEyebrow } from "@/lp/core/chapters";
+import type { LpButton, LpLinkData, LpSectionType } from "@/lp/core/doc";
+import { EYEBROW_MAX } from "@/lp/core/kit";
 import type { ListDef } from "@/lp/core/section-def";
 import { uploadImage } from "./actions";
 
 // サイドバーの入力欄(セクションの「内容」タブで使う)
+
+/**
+ * 英字の小見出し(eyebrow)の欄。空のままなら、種類から自動で補う(新方式のページ。core/chapters.ts)ので、自動で入る文字を薄い文字(placeholder)で見せる。
+ * 新しい種類(料金・基本情報など)と、従来の種類で、同じ欄・同じ上限(24 字)を使う
+ */
+export function EyebrowField({ type, value, onChange }: { type: LpSectionType; value: string; onChange: (v: string) => void }) {
+  const auto = autoEyebrow(type);
+  return <TextField label="英字の小見出し" value={value} maxLength={EYEBROW_MAX} placeholder={auto ?? undefined} onChange={onChange} hint="空のままなら自動で入ります。日本語など好きな文字にも変えられます。" />;
+}
 
 export function TextField({
   label,

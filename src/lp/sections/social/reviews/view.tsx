@@ -1,6 +1,7 @@
 // Google の口コミ(ビジネスプロフィールから取り込んだ口コミをカードで。Instagram・Google 連携)
+import { cardCols } from "@/lp/core/columns";
 import { type LpReview, pickReviews } from "@/lp/core/doc";
-import { cardWidthOf, centeredCards, EmptyHint, h2, LEGACY_LOOK, sectionPad, type SectionProps, wrap } from "@/lp/ui/section-kit";
+import { LeadHint, Headline, centeredCards, EmptyHint, h2, LEGACY_LOOK, sectionPad, type SectionProps, wrap, cardWidthN, colsAttr } from "@/lp/ui/section-kit";
 
 function Stars({ n, className = "" }: { n: number; className?: string }) {
   return (
@@ -36,7 +37,7 @@ export function GoogleReviews({ section: s, data, text, editing, look: k = LEGAC
     <section className={sectionPad} {...k.at("sec")}>
       <div className={`${scroll ? "" : wrap} flex flex-col gap-8`} {...k.at("stack")}>
         <div className={`flex flex-col items-center gap-3 text-center ${scroll ? wrap : ""}`} {...k.at("head")}>
-          {text({ sectionId: s.id, path: "heading", value: p.heading, as: "h2", className: h2 })}
+          <Headline section={s} look={k} text={text} editing={editing}>{text({ sectionId: s.id, path: "heading", value: p.heading, as: "h2", className: h2 })}</Headline>
           {p.showSummary && g?.average != null && (
             <p className="flex items-center gap-2 text-[15px]">
               <Stars n={Math.round(g.average)} />
@@ -45,6 +46,7 @@ export function GoogleReviews({ section: s, data, text, editing, look: k = LEGAC
             </p>
           )}
           {text({ sectionId: s.id, path: "lead", value: p.lead, as: "p", className: `max-w-2xl text-[15px] text-(--lp-muted)${k.cls("lp-lead")}` })}
+          <LeadHint look={k} editing={editing} heading={p.heading} lead={p.lead} />
         </div>
         {!items.length && (
           <EmptyHint>
@@ -61,9 +63,9 @@ export function GoogleReviews({ section: s, data, text, editing, look: k = LEGAC
               ))}
             </ul>
           ) : (
-            <ul className={centeredCards} {...k.at("gap")}>
+            <ul className={centeredCards} {...k.at("gap")} {...colsAttr(k, cardCols(items.length))}>
               {items.map((r) => (
-                <li key={r.id} className={cardWidthOf(k)}>
+                <li key={r.id} className={cardWidthN(k, items.length)}>
                   {card(r)}
                 </li>
               ))}

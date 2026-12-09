@@ -1,5 +1,5 @@
 // よくある質問
-import { EmptyHint, h2, itemAttrs, LEGACY_LOOK, sectionPad, type SectionProps, shownItems, wrap } from "@/lp/ui/section-kit";
+import { Headline, EmptyHint, h2, itemAttrs, LEGACY_LOOK, sectionPad, type SectionProps, shownItems, wrap } from "@/lp/ui/section-kit";
 
 export function Faq({ section: s, text, editing, look: k = LEGACY_LOOK }: SectionProps<"faq">) {
   const p = s.props;
@@ -18,10 +18,10 @@ export function Faq({ section: s, text, editing, look: k = LEGACY_LOOK }: Sectio
         {k.styled ? (
           // 見出しだけのまとまり(寄せ・下の飾りはスタイルが決める)
           <div className="flex flex-col items-center" {...k.at("head")}>
-            {text({ sectionId: s.id, path: "heading", value: p.heading, as: "h2", className: h2 })}
+            <Headline section={s} look={k} text={text} editing={editing}>{text({ sectionId: s.id, path: "heading", value: p.heading, as: "h2", className: h2 })}</Headline>
           </div>
         ) : (
-          text({ sectionId: s.id, path: "heading", value: p.heading, as: "h2", className: `${h2} text-center` })
+          <Headline section={s} look={k} text={text} editing={editing}>{text({ sectionId: s.id, path: "heading", value: p.heading, as: "h2", className: `${h2} text-center` })}</Headline>
         )}
         {!p.items.length && <EmptyHint list="items">質問はまだありません</EmptyHint>}
         <div className="mx-auto flex w-full max-w-3xl flex-col" data-lpm-stagger {...k.at("full")}>

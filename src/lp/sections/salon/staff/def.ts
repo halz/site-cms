@@ -1,10 +1,10 @@
-import { bool, image, list, LP_LIST_MAX, str } from "@/lp/core/kit";
+import { bool, EYEBROW_MAX, image, list, LP_LIST_MAX, str } from "@/lp/core/kit";
 import { defineSection } from "@/lp/core/section-def";
 import type { LpSources } from "@/lp/core/sources";
 
 /** スタッフの名前・役職は「設定 → スタッフ」から。LP では写真・紹介文・表示するかだけを持つ */
 export type StaffMember = { staffId: number; hidden: boolean; photo: string | null; bio: string };
-export type StaffProps = { heading: string; lead: string; members: StaffMember[] };
+export type StaffProps = { eyebrow: string; heading: string; lead: string; members: StaffMember[] };
 
 /** スタッフ紹介: お店のスタッフの名前・役職に、写真と紹介文を添えて表示 */
 export const staff = defineSection<"staff", StaffProps, "staff">({
@@ -15,10 +15,11 @@ export const staff = defineSection<"staff", StaffProps, "staff">({
     { id: "circle", label: "丸い写真" },
     { id: "cards", label: "大きなカード" },
   ],
-  defaults: () => ({ heading: "スタッフ紹介", lead: "", members: [] }),
+  defaults: () => ({ eyebrow: "", heading: "スタッフ紹介", lead: "", members: [] }),
   normalize: (o, d) => {
     const seen = new Set<number>();
     return {
+      eyebrow: str(o.eyebrow, EYEBROW_MAX, d.eyebrow),
       heading: str(o.heading, 80, d.heading),
       lead: str(o.lead, 400, d.lead),
       members: list(o.members, LP_LIST_MAX.members, (x) => {

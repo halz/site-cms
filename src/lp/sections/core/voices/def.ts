@@ -1,8 +1,8 @@
-import { list, LP_LIST_MAX, str } from "@/lp/core/kit";
+import { EYEBROW_MAX, list, LP_LIST_MAX, str } from "@/lp/core/kit";
 import { defineSection } from "@/lp/core/section-def";
 
 export type VoiceItem = { text: string; name: string; attribute: string };
-export type VoicesProps = { heading: string; note: string; items: VoiceItem[] };
+export type VoicesProps = { eyebrow: string; heading: string; note: string; items: VoiceItem[] };
 
 /** お客様の声: いただいたご感想を、ご本人の了承を得て載せる */
 export const voices = defineSection<"voices", VoicesProps>({
@@ -14,8 +14,9 @@ export const voices = defineSection<"voices", VoicesProps>({
     { id: "bubbles", label: "吹き出し" },
   ],
   // お客様の声は、実際のご感想だけを載せる(見本の声は入れない)
-  defaults: () => ({ heading: "お客様の声", note: "※ いただいたご感想を、ご本人の了承を得て掲載しています。", items: [] }),
+  defaults: () => ({ eyebrow: "", heading: "お客様の声", note: "※ いただいたご感想を、ご本人の了承を得て掲載しています。", items: [] }),
   normalize: (o, d) => ({
+    eyebrow: str(o.eyebrow, EYEBROW_MAX, d.eyebrow),
     heading: str(o.heading, 80, d.heading),
     note: str(o.note, 200, d.note),
     items: list(o.items, LP_LIST_MAX.voices, (x) => ({ text: str(x.text, 600), name: str(x.name, 40), attribute: str(x.attribute, 40) })),

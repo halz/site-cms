@@ -82,7 +82,7 @@ test.describe("打っていた項目そのものを、道具で削除する(欄�
     await focusItem(page, 3);
     await toolbar(page, 4).getByRole("button", { name: "質問 4 を削除" }).click();
     await expect.poll(async () => (await spacing(page, "f")).size).toBe("s");
-    const body = frame(page, "c1").locator("[contenteditable]").nth(1);
+    const body = frame(page, "c1").locator("[contenteditable].lp-body");
     await body.click();
     await select(body, 158);
     await page.keyboard.type("いいう"); // 161 字: 打っている間は短いのまま
@@ -151,7 +151,7 @@ test.describe("打った変更以外で内容が変わる(元に戻す・セク�
   ] as const) {
     test(`161 字まで打ったまま、そのセクションを「${name}」: 固定をやめ、いまの数え方(通常)になる。プレビューと同じ`, async ({ page }) => {
       await openWith(page, 4);
-      const body = frame(page, "c1").locator("[contenteditable]").nth(1);
+      const body = frame(page, "c1").locator("[contenteditable].lp-body");
       await body.click();
       await select(body, 158);
       await page.keyboard.type("いいう");
@@ -166,7 +166,7 @@ test.describe("打った変更以外で内容が変わる(元に戻す・セク�
 
   test("打っていたセクションごと削除(欄が消える): ほかのセクションは、いまの数え方になる。プレビューと同じ", async ({ page }) => {
     await openWith(page, 4);
-    const body = frame(page, "c1").locator("[contenteditable]").nth(1);
+    const body = frame(page, "c1").locator("[contenteditable].lp-body");
     await body.click();
     await select(body, 158);
     await page.keyboard.type("いいう");

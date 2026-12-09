@@ -1,5 +1,6 @@
 // 選ばれる理由
-import { cardWidthOf, centeredCards, EmptyHint, h2, itemAttrs, LEGACY_LOOK, sectionPad, type SectionProps, shownItems, wrap } from "@/lp/ui/section-kit";
+import { cardCols } from "@/lp/core/columns";
+import { LeadHint, Headline, centeredCards, EmptyHint, h2, itemAttrs, LEGACY_LOOK, sectionPad, type SectionProps, shownItems, wrap, cardWidthN, colsAttr, shownCount } from "@/lp/ui/section-kit";
 
 const pad2 = (n: number) => String(n).padStart(2, "0");
 
@@ -12,11 +13,14 @@ export function Reasons({ section: s, text, editing, look: k = LEGACY_LOOK }: Se
   const p = s.props;
   const items = shownItems(p.items, editing, (x) => Boolean(x.title.trim() || x.body.trim()));
   if (!items.length && !editing) return null;
+  // 列数を決める個数(nc): 新方式は「公開ページに出る個数」(core/rhythm.ts の counts。編集画面で打っている間は固定)
+  const nc = shownCount(k, p.items.filter((x) => x.title.trim() || x.body.trim()).length, items.length);
   // 見出しのまとまりの寄せ・飾りはスタイルが決める(head)。左寄せの 2 段組(split)は、いまの左寄せのまま(印なし)
   const head = (align: string, centered = true) => (
     <div className={`flex flex-col gap-4 ${align}`} {...(centered ? k.at("head") : null)}>
-      {text({ sectionId: s.id, path: "heading", value: p.heading, as: "h2", className: h2 })}
+      <Headline section={s} look={k} text={text} editing={editing}>{text({ sectionId: s.id, path: "heading", value: p.heading, as: "h2", className: h2 })}</Headline>
       {text({ sectionId: s.id, path: "lead", value: p.lead, as: "p", className: `max-w-2xl text-[15px] text-(--lp-muted)${k.cls("lp-lead")}` })}
+      <LeadHint look={k} editing={editing} heading={p.heading} lead={p.lead} />
     </div>
   );
   const title = (i: number, value: string) => text({ sectionId: s.id, path: `items.${i}.title`, value, as: "p", className: `${itemTitle}${k.cls("lp-h3")}` });
@@ -82,9 +86,9 @@ export function Reasons({ section: s, text, editing, look: k = LEGACY_LOOK }: Se
       <div className={`${wrap} flex flex-col gap-10`} {...k.at("stack")}>
         {head("items-center text-center")}
         {empty}
-        <ul className={centeredCards} {...k.at("gap")}>
+        <ul className={centeredCards} {...k.at("gap")} {...colsAttr(k, cardCols(nc))}>
           {items.map(({ item: it, i }, n) => (
-            <li key={i} className={`flex flex-col gap-3 rounded-2xl bg-(--lp-surface) p-6 @3xl:p-8 ${cardWidthOf(k)}`} {...k.at("card")} {...itemAttrs(editing, "items", i, "理由")}>
+            <li key={i} className={`flex flex-col gap-3 rounded-2xl bg-(--lp-surface) p-6 @3xl:p-8 ${cardWidthN(k, nc)}`} {...k.at("card")} {...itemAttrs(editing, "items", i, "理由")}>
               <span className={`text-[13px] leading-none font-semibold tracking-[0.2em] text-(--lp-accent) tabular-nums${k.cls("lp-num")}`}>{pad2(n + 1)}</span>
               {title(i, it.title)}
               {body(i, it.body)}

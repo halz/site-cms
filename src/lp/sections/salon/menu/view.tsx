@@ -1,7 +1,7 @@
 // メニュー・料金(「設定 → メニュー・料金」から自動で反映)
 import type { LpSources } from "@/lp/core/doc";
 import { MENU_CATEGORIES, MENU_CATEGORY_LABELS, yen } from "@/lp/host/format";
-import { h2, LEGACY_LOOK, sectionPad, type SectionProps, wrap } from "@/lp/ui/section-kit";
+import { LeadHint, Headline, h2, LEGACY_LOOK, sectionPad, type SectionProps, wrap } from "@/lp/ui/section-kit";
 
 function groupMenus(menus: LpSources["menus"], hidden: number[]) {
   const shown = menus.filter((m) => !hidden.includes(m.id));
@@ -10,7 +10,7 @@ function groupMenus(menus: LpSources["menus"], hidden: number[]) {
   return order.map((c) => ({ category: c, label: MENU_CATEGORY_LABELS[c] ?? c, items: shown.filter((m) => m.category === c) })).filter((g) => g.items.length > 0);
 }
 
-export function Menu({ section: s, data, text, look: k = LEGACY_LOOK }: SectionProps<"menu">) {
+export function Menu({ section: s, data, text, editing, look: k = LEGACY_LOOK }: SectionProps<"menu">) {
   const p = s.props;
   const groups = groupMenus(data.menus, p.hiddenMenuIds);
   const duration = (min: number) => (p.showDuration ? <span className="text-[12px] text-(--lp-muted)">約 {min} 分</span> : null);
@@ -18,8 +18,9 @@ export function Menu({ section: s, data, text, look: k = LEGACY_LOOK }: SectionP
     <section className={`${sectionPad} bg-(--lp-surface)`} {...k.at("sec")}>
       <div className={`${wrap} flex flex-col gap-10`} {...k.at("stack")}>
         <div className="flex flex-col items-center gap-4 text-center" {...k.at("head")}>
-          {text({ sectionId: s.id, path: "heading", value: p.heading, as: "h2", className: h2 })}
+          <Headline section={s} look={k} text={text} editing={editing}>{text({ sectionId: s.id, path: "heading", value: p.heading, as: "h2", className: h2 })}</Headline>
           {text({ sectionId: s.id, path: "lead", value: p.lead, as: "p", className: `max-w-2xl text-[15px] text-(--lp-muted)${k.cls("lp-lead")}` })}
+          <LeadHint look={k} editing={editing} heading={p.heading} lead={p.lead} />
         </div>
         {groups.length === 0 && <p className={`text-center text-[14px] text-(--lp-muted)${k.cls("lp-aligned")}`}>メニューは準備中です。</p>}
         {s.variant === "cards" ? (

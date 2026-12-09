@@ -4,7 +4,8 @@
 // 色は --lp-*、余白は他のセクションと同じ(sectionPad)。スタイルがあるページ(新方式)では、役割の印(look)から lp-style.css が値をトークンで決める
 import type { ReactNode } from "react";
 import { EmptyHint, itemAttrs, LEGACY_LOOK, type LpLook, Photo, SectionHead, sectionPad, type SectionProps, wrap } from "@/lp/ui/section-kit";
-import { type PriceRow, type ShownPriceCategory, shownPriceCategories } from "./def";
+import { isPriceRowShown, type PriceRow, type ShownPriceCategory, shownPriceCategories } from "./def";
+import { priceListCols, pricePhotoCols } from "@/lp/core/columns";
 
 type Text = SectionProps<"price">["text"];
 type Shown = ShownPriceCategory;
@@ -57,6 +58,10 @@ export function Price({ section: s, text, editing = false, look: k = LEGACY_LOOK
   const cats = shownPriceCategories(p.categories, editing); // 表示する行を選ぶ関数は def.ts(余白・帯の判定 core/rhythm.ts と同じ)
   const total = cats.reduce((n, c) => n + c.rows.length, 0);
   if (!total && !editing) return null;
+  // 列数を決める行の数: 新方式は「公開ページに出る行の数」(core/rhythm.ts の counts = カテゴリごと。編集画面で打っている間は固定)。従来方式は、画面に並ぶ行の数のまま
+  const pubOf = (c: Shown) => (k.styled ? (k.counts?.[c.ci] ?? c.rows.filter((r) => isPriceRowShown(r.row)).length) : c.rows.length);
+  const pubTotal = k.styled ? (k.counts ? k.counts.reduce((a, b) => a + b, 0) : cats.reduce((a, c) => a + pubOf(c), 0)) : total;
+  const pubCats = k.styled ? (k.counts ? k.counts.filter((x) => x > 0).length : cats.filter((c) => pubOf(c) > 0).length) : cats.length;
   const tax = p.taxLabel === "none" ? null : TAX_TEXT[p.taxLabel];
   const head = (
     <div className="flex flex-col items-center gap-4" {...k.at("start")}>
@@ -70,8 +75,10 @@ export function Price({ section: s, text, editing = false, look: k = LEGACY_LOOK
 
   if (s.variant === "photo") {
     // 写真つき 1 行: 行ごとのカードを格子に並べる(写真が無い行は無地の面)。列の数はカテゴリごとの行の数で決める
-    const gridOf = (n: number) => (n === 1 ? "mx-auto w-full max-w-[560px]" : n === 3 ? "@3xl:grid-cols-3" : "@3xl:grid-cols-2");
-    const narrow = total <= 1 ? "mx-auto w-full max-w-[560px]" : "";
+    // 新方式: 2 列まで(3 列だと品名が 1 字ずつ折り返す。core/columns.ts の pricePhotoCols)。行が奇数(3・5…)のときの最後の 1 枚は、全幅にせず、ほかと同じ幅(1 列分)で中央に置く(P6b F2)。従来方式は、3 行のとき 3 列のまま
+    const one = (n: number) => n === 1 || (k.styled && n < 1); // 新方式は、行の無いカテゴリ(編集画面)も 1 枚の幅
+    const gridOf = (n: number) => (one(n) ? "mx-auto w-full max-w-[560px]" : n === 3 && !k.styled ? "@3xl:grid-cols-3" : "@3xl:grid-cols-2");
+    const narrow = pubTotal <= 1 ? "mx-auto w-full max-w-[560px]" : "";
     return (
       <section className={sectionPad} {...k.at("sec")}>
         <div className={`${wrap} flex flex-col gap-10`} {...k.at("stack")}>
@@ -80,11 +87,11 @@ export function Price({ section: s, text, editing = false, look: k = LEGACY_LOOK
           {/* 編集画面だけ、カテゴリの間・下に「＋ 追加」(重ね描き)が入る余白を取る(公開ページ・プレビューの見た目は変えない) */}
           <div className={editing ? "flex flex-col gap-16 pb-28" : "flex flex-col gap-10"}>
             {cats.map((c) => (
-              <div key={c.ci} className={`flex flex-col gap-4 ${c.rows.length === 1 ? gridOf(1) : ""}`} {...itemAttrs(editing, "categories", c.ci, "カテゴリ")}>
+              <div key={c.ci} className={`flex flex-col gap-4 ${one(pubOf(c)) ? gridOf(1) : ""}`} {...itemAttrs(editing, "categories", c.ci, "カテゴリ")}>
                 {(editing || c.cat.name.trim() || c.cat.note.trim()) && <CategoryHead sectionId={s.id} text={text} c={c} editing={editing} look={k} />}
-                <div className={`grid grid-cols-1 gap-4 ${c.rows.length === 1 ? "" : gridOf(c.rows.length)}`}>
-                  {c.rows.map((r) => (
-                    <div key={r.ri} className="flex items-start gap-4 rounded-2xl bg-(--lp-surface) p-4" {...k.at("card")} {...itemAttrs(editing, `categories.${c.ci}.rows`, r.ri, "品目")}>
+                <div className={`grid grid-cols-1 gap-4 ${one(pubOf(c)) ? "" : gridOf(pubOf(c))}`} {...(k.styled ? { "data-lp-cols": pricePhotoCols(pubOf(c)) } : null)}>
+                  {c.rows.map((r, ri) => (
+                    <div key={r.ri} className={`flex items-start gap-4 rounded-2xl bg-(--lp-surface) p-4${k.styled && pubOf(c) >= 3 && c.rows.length % 2 === 1 && ri === c.rows.length - 1 ? " @3xl:col-span-2 @3xl:w-[calc((100%-1rem)/2)] @3xl:justify-self-center" : ""}`} {...k.at("card")} {...itemAttrs(editing, `categories.${c.ci}.rows`, r.ri, "品目")}>
                       <div className="size-[72px] shrink-0 overflow-hidden rounded-xl @3xl:size-[88px]" {...k.at("img")}>
                         <Photo src={r.row.photo} editing={editing} path={`${rowPath(c, r)}.photo`} label={`${r.ri + 1} 行目`} />
                       </div>
@@ -111,9 +118,9 @@ export function Price({ section: s, text, editing = false, look: k = LEGACY_LOOK
   }
 
   // 一覧 / 2 段組: 品名 ……… 価格。行が 1 つだけなら面に入れる(1 行だけの線は薄いため)
-  const twoCols = s.variant === "columns" && total >= 4 && (cats.length >= 2 || total >= 6);
-  const byCategory = twoCols && cats.length >= 2;
-  const single = total === 1;
+  const twoCols = k.styled ? priceListCols(s.variant, pubTotal, pubCats) === 2 : s.variant === "columns" && total >= 4 && (cats.length >= 2 || total >= 6);
+  const byCategory = twoCols && (k.styled ? pubCats : cats.length) >= 2;
+  const single = k.styled ? pubTotal === 1 && total === 1 : total === 1;
   const li = (c: Shown, r: { row: PriceRow; ri: number }) => (
     <li key={r.ri} className="break-inside-avoid border-b border-(--lp-line) py-3.5" {...k.at("row")} {...itemAttrs(editing, `categories.${c.ci}.rows`, r.ri, "品目")}>
       <div className="flex items-baseline gap-3">

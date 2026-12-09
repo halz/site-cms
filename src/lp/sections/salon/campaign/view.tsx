@@ -1,4 +1,5 @@
 // キャンペーン(自由に書く告知 + 「プロモーション」のセット価格)
+import { autoEyebrow, showsEyebrow } from "@/lp/core/chapters";
 import { yen } from "@/lp/host/format";
 import { balance, Button, LEGACY_LOOK, Photo, sectionPad, type SectionProps, wrap } from "@/lp/ui/section-kit";
 
@@ -35,9 +36,17 @@ export function Campaign({ section: s, data, text, editing, look: k = LEGACY_LOO
       )}
     </>
   );
+  // 英字ラベル: 空のとき、新方式の公開ページは種類から「CAMPAIGN」を補う(保存はしない。編集画面は、空の欄のまま打てる)
+  const eyebrowCls = `text-[12px] leading-none font-semibold tracking-[0.28em] ${banner ? (k.styled ? "text-current" : "opacity-80") : "text-(--lp-accent)"}${k.cls("lp-eyebrow")}`;
+  const eyebrow =
+    k.styled && !editing && !p.eyebrow.trim() && showsEyebrow(s) ? (
+      <p className={eyebrowCls}>{autoEyebrow("campaign")}</p>
+    ) : (
+      text({ sectionId: s.id, path: "eyebrow", value: p.eyebrow, as: "p", className: eyebrowCls })
+    );
   const copy = (align: string) => (
     <div className={`flex w-full flex-col gap-4 ${align}`}>
-      {text({ sectionId: s.id, path: "eyebrow", value: p.eyebrow, as: "p", className: `text-[12px] leading-none font-semibold tracking-[0.28em] ${banner ? (k.styled ? "text-current" : "opacity-80") : "text-(--lp-accent)"}${k.cls("lp-eyebrow")}` })}
+      {eyebrow}
       {text({ sectionId: s.id, path: "title", value: p.title, as: "h2", className: `text-[clamp(24px,5cqw,40px)] leading-[1.35] font-semibold tracking-[0.03em] ${balance}` })}
       {text({ sectionId: s.id, path: "period", value: p.period, as: "p", className: `inline-block self-auto rounded-full border px-4 py-1 text-[13px] ${banner ? "border-(--lp-accent-fg)/50" : "border-(--lp-line)"}` })}
       {text({ sectionId: s.id, path: "body", value: p.body, as: "p", className: `max-w-xl text-[15px] leading-[1.9] ${muted}${k.cls("lp-body")}` })}

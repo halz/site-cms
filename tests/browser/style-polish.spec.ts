@@ -351,6 +351,76 @@ test.describe("右端の固定ボタン: 薄い強調色の縁線(内側の線)�
   }
 });
 
+test.describe("右端の固定ボタン: 画面の端に当たる右の辺には線を引かない(見える 3 辺だけ。画素で見る)", () => {
+  /** タブの左端・右端・上端の 1 画素の色(中ほどの高さ)を、実際の画面の画素から読む */
+  const pixels = async (page: Page) => {
+    // 動きの途中で撮らないよう、動きを終えた状態で画面全体を撮る。大きさ・位置は、撮ったあとに読む
+    const png = await page.screenshot({ animations: "disabled" });
+    return await page.evaluate(
+      async (b64) => {
+        const img = new Image();
+        img.src = `data:image/png;base64,${b64}`;
+        await img.decode();
+        const cv = document.createElement("canvas");
+        cv.width = img.width;
+        cv.height = img.height;
+        const cx = cv.getContext("2d")!;
+        cx.drawImage(img, 0, 0);
+        const px = (x: number, y: number) => [...cx.getImageData(x, y, 1, 1).data].slice(0, 3);
+        const r = document.querySelector("[data-lp-root] .lp-fixed-side")!.getBoundingClientRect();
+        const left = Math.round(r.left);
+        const top = Math.round(r.top);
+        const right = Math.round(r.right);
+        const bottom = Math.round(r.bottom);
+        // 上・下の線は、角丸の無い右寄りの位置で見る(ナチュラル・ポップは左の角が大きく丸く、中ほどでは辺が下がる)。縦書きの文字の列(中ほど)も避ける
+        const mx = right - 10;
+        const my = Math.round((r.top + r.bottom) / 2);
+        const bg = px(mx, top + 8); // タブの中(上の余白)の地の色
+        // 辺の線は、辺のまわり(小数の位置・丸みで 1〜2 画素動く)から、いちばん地の色から遠い画素として探す。影は薄いので、線(40 以上の差)とは区別できる
+        const far = (list: number[][]) => list.reduce((a, c) => (Math.max(...c.map((v, i) => Math.abs(v - bg[i]))) > Math.max(...a.map((v, i) => Math.abs(v - bg[i]))) ? c : a), list[0]);
+        return {
+          scale: img.width / window.innerWidth,
+          left: far([-2, -1, 0, 1, 2, 3].map((d) => px(left + d, my))),
+          right: px(right - 1, my),
+          top: far(Array.from({ length: 9 }, (_, d) => px(mx, top - 4 + d))),
+          bottom: far(Array.from({ length: 9 }, (_, d) => px(mx, bottom - 5 + d))),
+          inner: bg,
+        };
+      },
+      png.toString("base64"),
+    );
+  };
+  const hex = (c: number[]) => `#${c.map((v) => v.toString(16).padStart(2, "0")).join("")}`;
+  const dist = (a: number[], b: number[]) => Math.max(...a.map((v, i) => Math.abs(v - b[i])));
+  for (const style of LP_STYLE_IDS) {
+    test(`${style}: 右の端は地の色(線なし)。左・上・下には線がある。大きさ・位置・影は同じ`, async ({ page }) => {
+      test.setTimeout(120_000);
+      await resetPage("styleAll");
+      for (const hexIn of ["#ffffff", "#fff8e7", "#e0f2fe", "#ffff00"]) {
+        const color = { kind: "brand", hex: hexIn };
+        const c = styledColors(style, color as Parameters<typeof styledColors>[1]);
+        await seedFixedSide({ style, color, font: "sans" });
+        await openPreview(page);
+        const side = (await readSide(page))!;
+        const ctx = `${style} ${hexIn}`;
+        expect(needsButtonEdge(c), `${ctx}: 線が付く色`).toBe(true);
+        const p = await pixels(page);
+        expect(p.scale, `${ctx}: 画面の倍率 1`).toBe(1);
+        const bg = [...side.bg.matchAll(/\d+/g)].slice(0, 3).map((m) => Number(m[0]));
+        expect(hex(p.right), `${ctx}: 右の端の画素は地の色(線なし)`).toBe(hex(bg));
+        // 左の辺・上の辺・下の辺には、線(地と違う色)がある。中の地の色は地のまま
+        expect(dist(p.left, bg), `${ctx}: 左の辺に線`).toBeGreaterThan(40);
+        expect(dist(p.top, bg), `${ctx}: 上の辺に線`).toBeGreaterThan(40);
+        expect(dist(p.bottom, bg), `${ctx}: 下の辺に線`).toBeGreaterThan(40);
+        expect(dist(p.inner, bg), `${ctx}: 中は地の色`).toBeLessThanOrEqual(2);
+        expect(side.shadow, `${ctx}: 線(輪)ともとの影は、これまでどおり`).toContain(`${rgb(c.accentText)} 0px 0px 0px ${BTN_EDGE_W[style]}px inset`);
+        expect(side.shadow).toContain(SIDE_SHADOW);
+        expect(side.rect.width, `${ctx}: 幅 48px のまま`).toBe(48);
+      }
+    });
+  }
+});
+
 test("右端の固定ボタン: 従来方式(スタイルなし)は、これまでどおり影だけ(線なし)・大きさ 48px", async ({ page }) => {
   await resetPage("styleAll");
   await seedFixedSide({ style: "natural", color: { kind: "brand", hex: "#ffffff" }, font: "sans" });
@@ -435,6 +505,11 @@ test.describe("お店の色を直した理由の知らせ", () => {
     await expect(region).not.toContainText("ボタンはお選びの色のまま");
     // ボタンの色が変わらないとき(線を付けただけ)は、今までの文
     expect(await texts("#ffffff")).toEqual([LP_COLOR_REASON_TEXT.edge, LP_COLOR_REASON_TEXT.text]);
+    await expect(region).toContainText("ボタンはお選びの色のままです");
+    // 見えない微調整(使う色との距離 0.02 未満。P6b T2): 黄・オレンジ・#0087f0 は、ボタンはお選びの色のままなので、全文
+    expect(await texts("#ffd400")).toEqual([LP_COLOR_REASON_TEXT.edge, LP_COLOR_REASON_TEXT.text]);
+    expect(await texts("#fb8c00")).toEqual([LP_COLOR_REASON_TEXT.text]);
+    expect(await texts("#0087f0")).toEqual([LP_COLOR_REASON_TEXT.text]);
     await expect(region).toContainText("ボタンはお選びの色のままです");
     // 入力した色と使う色は、並べて出る
     await expect(page.locator("[data-brand-compare]")).toBeVisible();

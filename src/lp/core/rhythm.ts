@@ -8,6 +8,7 @@ import type { LpData, LpSection } from "./doc";
 import { staffForLp } from "./doc";
 import { resolveContacts } from "./contacts";
 import { richPlain } from "./rich";
+import { planChapters } from "./chapters";
 import { visibleNews } from "@/lp/sections/core/news/def";
 import { shownPriceCategories } from "@/lp/sections/core/price/def";
 import { pickReviews } from "@/lp/sections/social/reviews/def";
@@ -38,7 +39,11 @@ export const BAND_MIN_PLAIN = 4;
 
 /** 文字数: 太字・リンクの記号を外した、見える文字の数(前後の空白は数えない) */
 export const plainLength = (v: string): number => richPlain(v).trim().length;
+/** 装飾できない文章(質問・札・Google の口コミ・数字の補足・スタッフの紹介文)の文字数: そのまま数える(* や [ ] は、書いたとおり画面に出る) */
+export const literalLength = (v: string): number => v.trim().length;
+/** 太字・リンクを使える文章(def.ts の rich)の合計 / 装飾できない文章の合計。表示と同じ扱いにするため、欄ごとに使い分ける */
 const sum = (xs: readonly string[]): number => xs.reduce((n, v) => n + plainLength(v), 0);
+const sumLiteral = (xs: readonly string[]): number => xs.reduce((n, v) => n + literalLength(v), 0);
 
 const NONE: LpMetrics = { rendered: false, items: 0, chars: 0, media: false, table: false };
 const m = (items: number, chars: number, extra: Partial<Pick<LpMetrics, "media" | "table">> = {}): LpMetrics => ({ rendered: true, items, chars, media: false, table: false, ...extra });
@@ -68,7 +73,7 @@ export function sectionMetrics(s: LpSection, data: LpData): LpMetrics {
     }
     case "staff": {
       const xs = staffForLp(s.props, data.staff);
-      return xs.length ? m(xs.length, sum(xs.map((x) => x.bio)), { media: xs.some((x) => x.photo) }) : NONE;
+      return xs.length ? m(xs.length, sumLiteral(xs.map((x) => x.bio)), { media: xs.some((x) => x.photo) }) : NONE;
     }
     case "gallery":
       return s.props.images.length ? m(s.props.images.length, 0, { media: true }) : NONE;
@@ -80,7 +85,7 @@ export function sectionMetrics(s: LpSection, data: LpData): LpMetrics {
     case "reviews": {
       const g = data.googleReviews;
       const xs = g ? pickReviews(g.items, s.props.sort, s.props.count) : [];
-      return xs.length ? m(xs.length, sum(xs.map((x) => x.text))) : NONE;
+      return xs.length ? m(xs.length, sumLiteral(xs.map((x) => x.text))) : NONE;
     }
     case "map":
       return data.map.embedUrl || data.map.directionsUrl ? m(1, 0, { media: Boolean(data.map.embedUrl) }) : NONE;
@@ -91,7 +96,8 @@ export function sectionMetrics(s: LpSection, data: LpData): LpMetrics {
     case "faq": {
       const xs = s.props.items.filter((x) => x.q.trim());
       // 開いて読む(accordion)は、閉じた状態で見える質問だけ。すべて表示は答えも
-      return xs.length ? m(xs.length, sum(xs.map((x) => (s.variant === "accordion" ? x.q : `${x.q}${x.a}`)))) : NONE;
+      // 質問は装飾できない(そのままの文字数)・答えは太字・リンクの記号を除いた文字数
+      return xs.length ? m(xs.length, xs.reduce((n, x) => n + literalLength(x.q) + (s.variant === "accordion" ? 0 : plainLength(x.a)), 0)) : NONE;
     }
     case "access": {
       const { shop } = data;
@@ -114,7 +120,7 @@ export function sectionMetrics(s: LpSection, data: LpData): LpMetrics {
     }
     case "stats": {
       const xs = s.props.items.filter((x) => x.value.trim());
-      return xs.length ? m(xs.length, sum(xs.map((x) => x.caption)), { media: s.variant === "photo" && Boolean(s.props.image) }) : NONE;
+      return xs.length ? m(xs.length, sumLiteral(xs.map((x) => x.caption)), { media: s.variant === "photo" && Boolean(s.props.image) }) : NONE;
     }
     case "flow": {
       const xs = s.props.steps.filter((x) => x.title.trim() || x.body.trim());
@@ -122,7 +128,7 @@ export function sectionMetrics(s: LpSection, data: LpData): LpMetrics {
     }
     case "people": {
       const xs = s.props.items.filter((x) => x.name.trim());
-      return xs.length ? m(xs.length, sum(xs.flatMap((x) => [x.bio, ...x.facts])), { media: xs.some((x) => x.photo) }) : NONE;
+      return xs.length ? m(xs.length, sum(xs.map((x) => x.bio)) + sumLiteral(xs.flatMap((x) => x.facts)), { media: xs.some((x) => x.photo) }) : NONE;
     }
     case "news": {
       const xs = visibleNews(s.props, data.today, s.variant === "cards" ? 4 : 5);
@@ -205,6 +211,10 @@ export function assignBands<T extends BandInput>(secs: T[]): (T & { band: string
 
 export type LpRhythm = {
   size: LpSize;
+  /** 列数を決める項目の数(公開ページに出る数。空の項目を除く)。多くの種類は [項目の数]。料金・メニュー表は、カテゴリごとの行の数(カテゴリの並びのまま。出ないカテゴリは 0)。表示(view.tsx)と同じ数 */
+  counts: readonly number[];
+  /** 章の番号(1 から)。番号を振らないセクションは付かない(core/chapters.ts)。見せ方はスタイルが決める */
+  chapter?: number;
   /** 普通のセクションの帯(a = 地の色 / b = 面の色)。自分の色のセクション・割り当てをしないページは、自分の色のセクションだけ undefined */
   band?: LpBandId;
   /** 短いセクションが続く 2 つ目(上の余白を詰める) */
@@ -214,17 +224,36 @@ export type LpRhythm = {
 };
 
 /**
+ * 列数を決める項目の数(公開ページに出る数)。表示(view.tsx)が、新方式のとき同じ値を使う。
+ * 料金・メニュー表だけ、カテゴリごとの行の数(写真つきの案は、カテゴリごとに列数が決まる)。それ以外は sectionMetrics の項目の数
+ */
+export function sectionCounts(s: LpSection, mt: Pick<LpMetrics, "items">): number[] {
+  if (s.type === "price") {
+    const out = s.props.categories.map(() => 0);
+    for (const c of shownPriceCategories(s.props.categories)) out[c.ci] = c.rows.length;
+    return out;
+  }
+  return [mt.items];
+}
+
+/**
  * ページの上から、セクションごとの余白・帯を決める。結果は セクションの ID → 値。出ないセクション(非表示・何も出ない)は入らず、隣の判定にも入れない。
  * parallax = パララックス(帯を割り当てない。カードの面は別の CSS が決める)。普通のセクションが 3 つ以下のページも、割り当てない(全部 a)。
  * sizes = 短い・通常・長いの判定を、この値に固定するセクション(ID → 区分)。編集画面で文字を打っている間、字数が境目(160 字)をまたいでも、
- * 余白・帯が動かないようにする(打ち終わって欄を離れたとき、固定をやめて数え直す)。公開ページ・プレビューでは使わない
+ * 余白・帯が動かないようにする(打ち終わって欄を離れたとき、固定をやめて数え直す)。公開ページ・プレビューでは使わない。
+ * counts = 列数を決める項目の数を、この値に固定するセクション(ID → counts)。項目の欄に最初の 1 字を打って、公開ページに出る項目の数が変わっても、列の数・位置が動かないようにする(sizes と同じ扱い)
  */
-export function planRhythm(sections: readonly LpSection[], data: LpData, opts: { parallax?: boolean; sizes?: ReadonlyMap<string, LpSize> } = {}): Map<string, LpRhythm> {
+export function planRhythm(
+  sections: readonly LpSection[],
+  data: LpData,
+  opts: { parallax?: boolean; sizes?: ReadonlyMap<string, LpSize>; counts?: ReadonlyMap<string, readonly number[]> } = {},
+): Map<string, LpRhythm> {
   const rows = sections
     .filter((s) => !s.hidden)
     .map((s) => ({ s, mt: sectionMetrics(s, data) }))
     .filter((x) => x.mt.rendered)
-    .map(({ s, mt }) => ({ id: s.id, own: ownColor(s), type: s.type, size: opts.sizes?.get(s.id) ?? sizeOf(mt) }));
+    .map(({ s, mt }) => ({ id: s.id, s, own: ownColor(s), type: s.type, size: opts.sizes?.get(s.id) ?? sizeOf(mt), counts: opts.counts?.get(s.id) ?? sectionCounts(s, mt) }));
+  const chapters = planChapters(rows.map((r) => r.s));
   const plain = rows.filter((r) => !r.own).length;
   const banded = !opts.parallax && plain >= BAND_MIN_PLAIN;
   const bands = banded ? assignBands(rows.map((r) => ({ own: r.own, size: r.size }))) : null;
@@ -232,8 +261,11 @@ export function planRhythm(sections: readonly LpSection[], data: LpData, opts: {
   rows.forEach((r, i) => {
     const b = bands?.[i];
     const band: LpBandId | undefined = r.own ? undefined : opts.parallax ? undefined : b ? (b.band as LpBandId) : "a";
+    const chapter = chapters.get(r.id);
     out.set(r.id, {
       size: r.size,
+      counts: r.counts,
+      ...(chapter ? { chapter } : null),
       ...(band ? { band } : null),
       merge: b?.merge === true,
       // 数字のセクションが、メインビジュアルのすぐ次(出ているセクションの中で)にあるとき

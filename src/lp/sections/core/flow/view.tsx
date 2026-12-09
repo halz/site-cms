@@ -4,6 +4,7 @@
 // 写真つきで、どのステップにも写真が無いときは、番号の面を低くする(縦に間延びしない)
 // 見出しも説明も空のステップは公開ページでは出さず、番号を詰める。所要時間が空なら札を出さない
 import type { CSSProperties } from "react";
+import { flowCols } from "@/lp/core/columns";
 import { EmptyHint, itemAttrs, LEGACY_LOOK, Photo, photoAttrs, SectionHead, sectionPad, type SectionProps, shownItems, wrap } from "@/lp/ui/section-kit";
 
 const pad2 = (n: number) => String(n).padStart(2, "0");
@@ -12,7 +13,10 @@ export function Flow({ section: s, text, editing = false, look: k = LEGACY_LOOK 
   const p = s.props;
   const steps = shownItems(p.steps, editing, (x) => Boolean(x.title.trim() || x.body.trim()));
   if (!steps.length && !editing) return null;
-  const n = steps.length;
+  // 列数・番号の有無を決める個数(n): 新方式は「公開ページに出る個数」(core/rhythm.ts の counts。編集画面で打っている間は固定)。従来方式は、画面に並ぶ個数のまま。
+  // 並ぶ位置(縦線・列の末尾)は、画面に並ぶ項目(total)の位置で決める
+  const total = steps.length;
+  const n = k.styled ? (k.counts?.[0] ?? p.steps.filter((x) => x.title.trim() || x.body.trim()).length) : total;
   const head = <SectionHead sectionId={s.id} text={text} eyebrow={p.eyebrow} autoEyebrow="FLOW" heading={p.heading} lead={p.lead} editing={editing} look={k} />;
   const empty = !p.steps.length && <EmptyHint list="steps">ステップはまだありません</EmptyHint>;
   const title = (i: number, v: string) => text({ sectionId: s.id, path: `steps.${i}.title`, value: v, as: "p", className: `text-[17px] leading-snug font-semibold${k.cls("lp-h3")}` });
@@ -35,7 +39,9 @@ export function Flow({ section: s, text, editing = false, look: k = LEGACY_LOOK 
             ? "@3xl:grid-cols-3"
             : photo && n === 4
               ? "@3xl:grid-cols-2"
-              : "@3xl:grid-cols-2 @4xl:grid-cols-4"; // 4 個(横)・5 個以上: 枠が 896px 以上で 4 列
+              : k.styled && (n === 5 || n === 6)
+                ? "@3xl:grid-cols-3" // 新方式: 5・6 個は 3 列(5 = 3+2・6 = 3+3。従来方式は下の 4 列のまま)
+                : "@3xl:grid-cols-2 @4xl:grid-cols-4"; // 4 個(横)・5 個以上: 枠が 896px 以上で 4 列(列数の規則は core/columns.ts の flowCols)
     const compact = photo && n >= 5; // スマホでは画像枠を、小さな番号の面に縮める
     const numbered = n >= 2;
     const anyPhoto = steps.some(({ item }) => Boolean(item.image));
@@ -44,7 +50,7 @@ export function Flow({ section: s, text, editing = false, look: k = LEGACY_LOOK 
         <div className={`${wrap} flex flex-col gap-10`} {...k.at("stack")}>
           {head}
           {empty}
-          <ol className={`grid grid-cols-1 gap-4 ${cols}`} {...k.at("gap")}>
+          <ol className={`grid grid-cols-1 gap-4 ${cols}`} {...k.at("gap")} {...(k.styled ? { "data-lp-cols": flowCols(n, photo, true) } : null)}>
             {steps.map(({ item: st, i }, kk) => (
               <li key={i} className={`flex flex-col overflow-hidden rounded-2xl bg-(--lp-surface) ${photo ? "" : "gap-3 p-6"}`} {...k.at(photo ? "flush" : "card")} {...itemAttrs(editing, "steps", i, "ステップ")}>
                 {photo && (st.image || numbered || editing) && (
@@ -98,8 +104,8 @@ export function Flow({ section: s, text, editing = false, look: k = LEGACY_LOOK 
 
   // 縦: 5 個以上は PC で左右 2 列(前半を多く)。1 個だけは、番号の無い 1 枚
   const two = n >= 5;
-  const perCol = two ? Math.ceil(n / 2) : n;
-  if (n === 1) {
+  const perCol = two ? Math.ceil(total / 2) : total;
+  if (n === 1 && total === 1) {
     const { item: st, i } = steps[0];
     return (
       <section className={sectionPad} {...k.at("sec")}>
@@ -125,7 +131,7 @@ export function Flow({ section: s, text, editing = false, look: k = LEGACY_LOOK 
           {...(two ? k.at("full") : k.at("col"))}
         >
           {steps.map(({ item: st, i }, kk) => {
-            const last = kk === n - 1;
+            const last = kk === total - 1;
             const colEnd = two && (kk + 1) % perCol === 0; // PC で列の末尾(線を引かない)
             return (
               <li key={i} className={`relative flex gap-4 ${last ? "pb-0" : colEnd ? "pb-8 @3xl:pb-0" : "pb-8"}`} {...itemAttrs(editing, "steps", i, "ステップ")}>

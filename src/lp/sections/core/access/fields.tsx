@@ -1,11 +1,11 @@
 "use client";
 
 import { AdminLink, type FieldsProps } from "@/lp/editor/field-kit";
-import { TextField, Toggle } from "@/lp/editor/fields";
+import { EyebrowField, TextField, Toggle } from "@/lp/editor/fields";
 import { minToHm } from "@/lp/host/format";
 
 /** 編集画面の「内容」の欄 */
-export function AccessFields({ section, data, set }: FieldsProps<"access">) {
+export function AccessFields({ section, doc, data, set }: FieldsProps<"access">) {
   const p = section.props;
   const { shop } = data;
   const rows = [
@@ -15,6 +15,7 @@ export function AccessFields({ section, data, set }: FieldsProps<"access">) {
   ];
   return (
     <div className="space-y-4">
+      {doc.theme.style !== undefined && <EyebrowField type={section.type} value={p.eyebrow} onChange={(v) => set("eyebrow", v)} />}
       <TextField label="見出し" value={p.heading} maxLength={80} onChange={(v) => set("heading", v)} />
       <TextField label="補足（任意）" value={p.note} multiline rows={3} maxLength={400} onChange={(v) => set("note", v)} placeholder="例: 駅から徒歩 3 分。駐車場はありません。" />
       <Toggle label="営業時間・定休日を表示する" checked={p.showHours} onChange={(v) => set("showHours", v, false)} />

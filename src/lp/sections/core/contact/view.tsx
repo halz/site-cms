@@ -4,6 +4,7 @@
 // いま使えない手段(電話番号が未設定・予約サイトが未設定など)は、公開ページでは出さない。ひとつも出せなければセクションごと出さない(固定のボタンも出ない)
 // 行き先は resolveContacts が作る tel: / mailto: / http(s) だけ。外のサイトは新しいタブ(noopener noreferrer)
 import type { ReactNode } from "react";
+import { cardCols } from "@/lp/core/columns";
 import { type LpContactLink, resolveContacts } from "@/lp/core/doc";
 import { ContactIcon, CONTACT_ACTIONS } from "@/lp/ui/contact-icons";
 import { EmptyHint, itemAttrs, LEGACY_LOOK, Photo, SectionHead, sectionPad, type SectionProps, wrap } from "@/lp/ui/section-kit";
@@ -21,8 +22,11 @@ export function Contact({ section: s, data, text, editing = false, look: k = LEG
   // 主なボタン: primary の先頭 1 つ。どれも primary でなければ、先頭
   const primaryI = (usable.find((x) => x.item.primary) ?? usable[0])?.i;
   const rows: Row[] = (editing ? all : usable).map((x) => ({ ...x, primary: x.i === primaryI }));
-  const n = rows.length;
-  if (!n && !editing) return null;
+  // 列数を決める手段の数(n): 新方式は「公開ページに出る数」(core/rhythm.ts の counts。編集画面で打っている間は固定)。従来方式は、画面に並ぶ数のまま。
+  // 何か並ぶか(total)は、画面に並ぶ数で決める
+  const total = rows.length;
+  const n = k.styled ? (k.counts?.[0] ?? usable.length) : total;
+  if (!total && !editing) return null;
   const head = (align: "center" | "left" = "center") => <SectionHead sectionId={s.id} text={text} eyebrow={p.eyebrow} autoEyebrow="CONTACT" heading={p.heading} lead={p.lead} align={align} editing={editing} look={k} />;
   const empty = !p.methods.length && <EmptyHint list="methods">連絡手段はまだありません</EmptyHint>;
 
@@ -53,15 +57,15 @@ export function Contact({ section: s, data, text, editing = false, look: k = LEG
   if (s.variant === "cards") {
     // 新方式: 幅は項目の間(--lp-gap-pc。スタイルの密度で変わる)を引いて等分する(従来方式は固定の 16px で計算した幅のまま)
     const w = k.styled
-      ? n === 1 ? "w-full max-w-[560px]" : n === 2 || n === 4 ? "w-full @3xl:w-[calc((100%_-_var(--lp-gap-pc))_/_2)]" : "w-full @3xl:w-[calc((100%_-_2_*_var(--lp-gap-pc))_/_3)]"
+      ? n <= 1 ? "w-full max-w-[560px]" : n === 2 || n === 4 ? "w-full @3xl:w-[calc((100%_-_var(--lp-gap-pc))_/_2)]" : "w-full @3xl:w-[calc((100%_-_2_*_var(--lp-gap-pc))_/_3)]"
       : n === 1 ? "w-full max-w-[560px]" : n === 2 || n === 4 ? "w-full @3xl:w-[calc(50%-8px)]" : "w-full @3xl:w-[calc(33.333%-11px)]";
     return (
       <section className={sectionPad} {...k.at("sec")}>
         <div className={`${wrap} flex flex-col gap-10`} {...k.at("stack")}>
           {head()}
           {empty}
-          {n > 0 && (
-            <ul className="flex flex-wrap justify-center gap-4" {...k.at("gap")}>
+          {total > 0 && (
+            <ul className="flex flex-wrap justify-center gap-4" {...k.at("gap")} {...(k.styled ? { "data-lp-cols": cardCols(n) } : null)}>
               {rows.map((r) =>
                 r.link ? (
                   <li key={r.i} className={`flex min-w-0 flex-col gap-3 rounded-2xl bg-(--lp-surface) p-6 ${w}`} {...k.at("card")} {...itemAttrs(editing, "methods", r.i, "連絡手段")}>
@@ -113,7 +117,7 @@ export function Contact({ section: s, data, text, editing = false, look: k = LEG
             {panel}
             <div className="flex min-w-0 flex-col">
               {empty}
-              {n > 0 && (
+              {total > 0 && (
                 <ul className="border-t-2 border-(--lp-fg)">
                   {rows.map((r) =>
                     r.link ? (
@@ -151,14 +155,14 @@ export function Contact({ section: s, data, text, editing = false, look: k = LEG
   // 新方式: 4 つ以上の幅は項目の間(--lp-gap-pc。スタイルの密度で変わる)を引いて等分する(従来方式は固定の 16px で計算した幅のまま)
   const pc2 = k.styled ? "w-full @3xl:w-[calc((100%_-_var(--lp-gap-pc))_/_2)]" : "w-full @3xl:w-[calc(50%-8px)]";
   const pc3 = k.styled ? "w-full @3xl:w-[calc((100%_-_2_*_var(--lp-gap-pc))_/_3)]" : "w-full @3xl:w-[calc(33.333%-11px)]";
-  const grid = n === 1 ? "w-full max-w-[320px]" : n === 2 ? "w-full @3xl:w-[calc(50%-8px)] @3xl:max-w-[320px]" : n === 3 ? "w-full @3xl:w-[calc(33.333%-11px)] @3xl:max-w-[280px]" : n === 4 ? pc2 : pc3;
+  const grid = n <= 1 ? "w-full max-w-[320px]" : n === 2 ? "w-full @3xl:w-[calc(50%-8px)] @3xl:max-w-[320px]" : n === 3 ? "w-full @3xl:w-[calc(33.333%-11px)] @3xl:max-w-[280px]" : n === 4 ? pc2 : pc3;
   return (
     <section className={sectionPad} {...k.at("sec")}>
       <div className={`${wrap} flex flex-col gap-10`} {...k.at("stack")}>
         {head()}
         {empty}
-        {n > 0 && (
-          <ul className={`mx-auto flex w-full flex-wrap justify-center gap-x-4 gap-y-6 ${n === 4 ? "max-w-[640px]" : "max-w-4xl"}`} {...k.at("gap")}>
+        {total > 0 && (
+          <ul className={`mx-auto flex w-full flex-wrap justify-center gap-x-4 gap-y-6 ${n === 4 ? "max-w-[640px]" : "max-w-4xl"}`} {...k.at("gap")} {...(k.styled ? { "data-lp-cols": cardCols(n) } : null)}>
             {rows.map((r) =>
               r.link ? (
                 <li key={r.i} className={`flex min-w-0 flex-col items-center gap-2 text-center ${grid}`} {...itemAttrs(editing, "methods", r.i, "連絡手段")}>

@@ -1,8 +1,8 @@
-import { bool, str } from "@/lp/core/kit";
+import { bool, EYEBROW_MAX, str } from "@/lp/core/kit";
 import { defineSection } from "@/lp/core/section-def";
 
 /** showMap = Google マップの地図と「経路を見る」を出す(Instagram・Google 連携。住所が設定されているとき) */
-export type AccessProps = { heading: string; note: string; showHours: boolean; showMap: boolean };
+export type AccessProps = { eyebrow: string; heading: string; note: string; showHours: boolean; showMap: boolean };
 
 /** アクセス・営業時間: 店舗情報(住所・電話・営業時間)を自動で表示 */
 export const access = defineSection<"access", AccessProps, "map">({
@@ -14,8 +14,8 @@ export const access = defineSection<"access", AccessProps, "map">({
     { id: "card", label: "カード" },
     { id: "map", label: "地図を大きく" },
   ],
-  defaults: () => ({ heading: "アクセス・営業時間", note: "", showHours: true, showMap: true }),
-  normalize: (o, d) => ({ heading: str(o.heading, 80, d.heading), note: str(o.note, 400, d.note), showHours: bool(o.showHours, d.showHours), showMap: bool(o.showMap, d.showMap) }),
+  defaults: () => ({ eyebrow: "", heading: "アクセス・営業時間", note: "", showHours: true, showMap: true }),
+  normalize: (o, d) => ({ eyebrow: str(o.eyebrow, EYEBROW_MAX, d.eyebrow), heading: str(o.heading, 80, d.heading), note: str(o.note, 400, d.note), showHours: bool(o.showHours, d.showHours), showMap: bool(o.showMap, d.showMap) }),
   needs: ["map"],
   rich: ["note"],
   headerLinkLabel: "アクセス",

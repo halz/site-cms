@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 import { starterDoc, type LpDoc } from "@/lp/core/doc";
 import { setHidden, setSectionProp } from "@/lp/core/edit";
-import { checkTyping, noteTyped, startTracking, type TypingTrack } from "../typing-freeze";
+import { blurAction, checkTyping, noteTyped, startTracking, type TypingTrack } from "../typing-freeze";
 
 const D0: LpDoc = starterDoc(() => "a");
 const step = (d: LpDoc, text: string): LpDoc => ({ ...d, meta: { ...d.meta, title: text } }); // 内容の違う別の文書(中身は何でもよい)
@@ -105,5 +105,21 @@ describe("本物の編集の関数との組み合わせ", () => {
     expect(t.render(typed)).toBe(false);
     const hidden = setHidden(typed, first.id, true);
     expect(t.render(hidden)).toBe(true);
+  });
+});
+
+describe("blurAction: フォーカスが外れたとき、固定を続けるか", () => {
+  it("欄 → 道具(太字・リンクの道具・リンクの窓)・道具 → 欄・道具の中の移動は、続ける(欄を離れた扱いにしない)", () => {
+    expect(blurAction("field", "tool")).toBe("keep");
+    expect(blurAction("tool", "field")).toBe("keep");
+    expect(blurAction("tool", "tool")).toBe("keep");
+  });
+  it("欄 → ほかの場所・別の欄・何も無い、道具 → ほかの場所・何も無い は、やめて数え直す", () => {
+    expect(blurAction("field", "other")).toBe("release");
+    expect(blurAction("field", "field")).toBe("release"); // 次の欄で、あらためて固定する
+    expect(blurAction("tool", "other")).toBe("release");
+  });
+  it("欄でも道具でもない場所のフォーカスは、関係しない", () => {
+    for (const to of ["field", "tool", "other"] as const) expect(blurAction("other", to)).toBe("ignore");
   });
 });

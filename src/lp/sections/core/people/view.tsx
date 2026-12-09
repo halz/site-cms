@@ -3,6 +3,7 @@
 // 1 人を大きく: 先頭の 1 人を左に大きな写真・右に文章。2 人目以降は下の小さなカード / 一覧: 写真なしの行(8 人以上は PC 2 列)
 // 写真が無い人は、名前の 1 文字目の面。名前が空の人は公開ページでは出さない(肩書だけの人も出さない)
 // 札(経験年数・資格)・SNS のリンクは、空なら出さない。SNS は http(s) のリンクだけ(新しいタブで開く)
+import { peopleCols } from "@/lp/core/columns";
 import { EmptyHint, itemAttrs, LEGACY_LOOK, Photo, photoAttrs, SectionHead, sectionPad, type SectionProps, shownItems, wrap } from "@/lp/ui/section-kit";
 import { PEOPLE_LINK_LABELS, type PeopleItem } from "./def";
 
@@ -21,7 +22,8 @@ export function People({ section: s, text, editing = false, look: k = LEGACY_LOO
   const p = s.props;
   const people = shownItems(p.items, editing, (x) => Boolean(x.name.trim()));
   if (!people.length && !editing) return null;
-  const n = people.length;
+  // 列数を決める人数(n): 新方式は「公開ページに出る人数」(core/rhythm.ts の counts。編集画面で打っている間は固定)。従来方式は、画面に並ぶ人数のまま
+  const n = k.styled ? (k.counts?.[0] ?? p.items.filter((x) => x.name.trim()).length) : people.length;
   const head = <SectionHead sectionId={s.id} text={text} eyebrow={p.eyebrow} autoEyebrow="STAFF" heading={p.heading} lead={p.lead} editing={editing} look={k} />;
   const empty = !p.items.length && <EmptyHint list="items">人はまだありません</EmptyHint>;
 
@@ -90,7 +92,7 @@ export function People({ section: s, text, editing = false, look: k = LEGACY_LOO
         <div className={`${wrap} flex flex-col gap-10`} {...k.at("stack")}>
           {head}
           {empty}
-          {n > 0 && (
+          {people.length > 0 && (
             <ul className={`mx-auto grid w-full border-t-2 border-(--lp-fg) ${two ? "max-w-5xl @3xl:grid-cols-2 @3xl:gap-x-14" : "max-w-[760px]"}`}>
               {people.map(row)}
             </ul>
@@ -115,15 +117,16 @@ export function People({ section: s, text, editing = false, look: k = LEGACY_LOO
     }
     const [first, ...rest] = people;
     const f = first.item;
+    const restN = k.styled ? Math.max(n - 1, 0) : rest.length;
     const restW = k.styled
-      ? rest.length === 1 ? "w-full max-w-[560px]" : rest.length === 2 ? `w-full ${W.pc2}` : rest.length === 3 ? `w-full ${W.tab2} ${W.pc3}` : `${W.sp2} ${W.pc3} ${W.pc4}`
+      ? restN <= 1 ? "w-full max-w-[560px]" : restN === 2 ? `w-full ${W.pc2}` : restN === 3 ? `w-full ${W.tab2} ${W.pc3}` : `${W.sp2} ${W.pc3} ${W.pc4}`
       : rest.length === 1 ? "w-full max-w-[560px]" : rest.length === 2 ? "w-full @3xl:w-[calc(50%-8px)]" : rest.length === 3 ? "w-full @2xl:w-[calc(50%-8px)] @3xl:w-[calc(33.333%-11px)]" : "w-[calc(50%-8px)] @3xl:w-[calc(33.333%-11px)] @4xl:w-[calc(25%-12px)]";
     return (
       <section className={sectionPad} {...k.at("sec")}>
         <div className={`${wrap} flex flex-col gap-10`} {...k.at("stack")}>
           {head}
           {empty}
-          {n > 0 && (
+          {people.length > 0 && (
             <div className="flex flex-col gap-8">
               <div className="mx-auto grid w-full max-w-4xl items-center gap-6 @3xl:grid-cols-2 @3xl:gap-10" {...itemAttrs(editing, "items", first.i, "人")}>
                 <div className="relative aspect-[4/3] w-full overflow-hidden rounded-2xl bg-(--lp-surface)" {...k.at("img")}>
@@ -193,8 +196,8 @@ export function People({ section: s, text, editing = false, look: k = LEGACY_LOO
       <div className={`${wrap} flex flex-col gap-10`} {...k.at("stack")}>
         {head}
         {empty}
-        {n > 0 && (
-          <ul className="flex flex-wrap justify-center gap-4" {...k.at("gap")}>
+        {people.length > 0 && (
+          <ul className="flex flex-wrap justify-center gap-4" {...k.at("gap")} {...(k.styled ? { "data-lp-cols": peopleCols(n) } : null)}>
             {people.map(({ item: it, i }) => (
               <li key={i} className={`flex min-w-0 rounded-2xl bg-(--lp-surface) p-5 ${width} ${mini ? "flex-col items-center gap-2 text-center @3xl:p-6" : horizontal ? "gap-4" : "flex-col items-center gap-3 text-center @3xl:p-6"}`} {...k.at("card")} {...itemAttrs(editing, "items", i, "人")}>
                 {avatar(it, i, mini ? "size-16" : "size-[72px]")}

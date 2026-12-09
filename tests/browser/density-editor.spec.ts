@@ -98,7 +98,7 @@ test.describe("編集画面の余白・帯は、操作のたびに公開と同�
 
 test.describe("文字を打っている途中: 160 字の境目をまたいでも、カーソル・フォーカス・スクロール・本文の位置は飛ばない(判定は、欄を離れたときに反映)", () => {
   test("コンセプトの本文を 158 → 163 字へ 1 字ずつ打つ。打っている間は余白が動かず、欄を離れると通常の余白になり、プレビューと同じ印になる", async ({ page }) => {
-    const body: Locator = sec_(page, "c1").locator("[contenteditable]").nth(1);
+    const body: Locator = sec_(page, "c1").locator("[contenteditable].lp-body");
     await sec_(page, "c1").scrollIntoViewIfNeeded();
     // 画面の枠の中で、少しスクロールした状態にする(本文が枠の中ほどに見える)
     await page.locator("[data-lp-canvas]").evaluate((el) => el.scrollBy(0, 120));
@@ -141,7 +141,7 @@ test.describe("文字を打っている途中: 160 字の境目をまたいで�
   });
 
   test("削って 160 字以内に戻るときも同じ(欄を離れたとき短いに戻る)", async ({ page }) => {
-    const body = sec_(page, "c1").locator("[contenteditable]").nth(1);
+    const body = sec_(page, "c1").locator("[contenteditable].lp-body");
     await body.click();
     await select(body, 158);
     await page.keyboard.type("いいう"); // 161 字
@@ -155,7 +155,7 @@ test.describe("文字を打っている途中: 160 字の境目をまたいで�
   });
 
   test("別の欄へ移ると、前の欄で打った分が反映される(Tab)", async ({ page }) => {
-    const body = sec_(page, "c1").locator("[contenteditable]").nth(1);
+    const body = sec_(page, "c1").locator("[contenteditable].lp-body");
     await body.click();
     await select(body, 158);
     await page.keyboard.type("いいう");

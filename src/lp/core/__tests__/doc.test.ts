@@ -144,7 +144,7 @@ describe("LP の内容", () => {
       { id: 2, name: "鈴木", role: null, instagram: null },
       { id: 3, name: "田中", role: "スタイリスト", instagram: "tanaka.hair" },
     ];
-    const props = { heading: "", lead: "", members: [{ staffId: 3, hidden: false, photo: "/site-assets/a", bio: "よろしく" }, { staffId: 2, hidden: true, photo: null, bio: "" }] };
+    const props = { eyebrow: "", heading: "", lead: "", members: [{ staffId: 3, hidden: false, photo: "/site-assets/a", bio: "よろしく" }, { staffId: 2, hidden: true, photo: null, bio: "" }] };
     expect(staffForLp(props, staff)).toEqual([
       { id: 1, name: "佐藤", role: "店長", instagram: null, photo: null, bio: "" },
       { id: 3, name: "田中", role: "スタイリスト", instagram: "tanaka.hair", photo: "/site-assets/a", bio: "よろしく" },
@@ -403,7 +403,7 @@ describe("Instagram・Google 連携のセクション", () => {
   it("Google マップ: 既定値と正規化", () => {
     // 以前の「口コミを書く」ボタンの設定(showReview・reviewLabel)は捨てる
     const d = normalizeLpDoc({ sections: [{ id: "m", type: "map", variant: "split", props: { heading: "地図", showReview: true, reviewLabel: "口コミを書く" } }, { id: "n", type: "map", variant: "nope" }] });
-    expect(d.sections[0]).toEqual({ id: "m", type: "map", variant: "split", hidden: false, props: { heading: "地図", note: "", showAddress: true, directionsLabel: "Google マップで経路を見る" } });
+    expect(d.sections[0]).toEqual({ id: "m", type: "map", variant: "split", hidden: false, props: { eyebrow: "", heading: "地図", note: "", showAddress: true, directionsLabel: "Google マップで経路を見る" } });
     expect(d.sections[1].variant).toBe("wide");
   });
 

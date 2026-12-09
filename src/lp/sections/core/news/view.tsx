@@ -4,6 +4,7 @@
 // 0 件のとき: Instagram があれば「最新の情報は Instagram で」の帯とボタン、無ければセクションごと出さない。
 // 見出しが空のお知らせは出さない。日付が空なら日付の欄を出さない。編集画面では、全部を薄く含めて出し、公開ページに出ないものに印を付ける
 import type { ReactNode } from "react";
+import { cardCols } from "@/lp/core/columns";
 import { EmptyHint, itemAttrs, LEGACY_LOOK, type LpLook, Photo, photoAttrs, SectionHead, sectionPad, type SectionProps, wrap } from "@/lp/ui/section-kit";
 import { type NewsItem, visibleNews } from "./def";
 
@@ -18,10 +19,13 @@ export function News({ section: s, data, text, editing = false, look: k = LEGACY
   const ig = data.instagram?.profileUrl ?? null;
   // 編集画面: 全部を並べる(公開ページに出ないものは薄く)。公開ページ: 出すものだけ
   const shown = editing ? p.items.map((item, i) => ({ item, i })) : visible;
-  const n = shown.length;
+  // 列数を決める件数(n): 新方式は「公開ページに出る件数」(core/rhythm.ts の counts。編集画面で打っている間は固定)。従来方式は、画面に並ぶ件数のまま。
+  // 画面に何も並ばないか(total)は、画面に並ぶ件数で決める
+  const total = shown.length;
+  const n = k.styled ? (k.counts?.[0] ?? visible.length) : total;
   const head = <SectionHead sectionId={s.id} text={text} eyebrow={p.eyebrow} autoEyebrow="NEWS" heading={p.heading} lead={p.lead} editing={editing} look={k} />;
 
-  if (!n) {
+  if (!total) {
     // 0 件: Instagram があれば誘導の帯、無ければ出さない
     if (!ig && !editing) return null;
     return (
@@ -77,10 +81,10 @@ export function News({ section: s, data, text, editing = false, look: k = LEGACY
   if (s.variant === "cards") {
     // 新方式: 幅は項目の間(--lp-gap-pc。スタイルの密度で変わる)を引いて等分する(従来方式は固定の 16px で計算した幅のまま)
     const w = k.styled
-      ? n === 1 ? "w-full max-w-[560px]" : n === 2 || n === 4 ? "w-full @3xl:w-[calc((100%_-_var(--lp-gap-pc))_/_2)]" : "w-full @3xl:w-[calc((100%_-_2_*_var(--lp-gap-pc))_/_3)]"
+      ? n <= 1 ? "w-full max-w-[560px]" : n === 2 || n === 4 ? "w-full @3xl:w-[calc((100%_-_var(--lp-gap-pc))_/_2)]" : "w-full @3xl:w-[calc((100%_-_2_*_var(--lp-gap-pc))_/_3)]"
       : n === 1 ? "w-full max-w-[560px]" : n === 2 || n === 4 ? "w-full @3xl:w-[calc(50%-8px)]" : "w-full @3xl:w-[calc(33.333%-11px)]";
     content = (
-      <ul className="flex flex-wrap justify-center gap-4" {...k.at("gap")}>
+      <ul className="flex flex-wrap justify-center gap-4" {...k.at("gap")} {...(k.styled ? { "data-lp-cols": cardCols(n) } : null)}>
         {shown.map(({ item: it, i }) => (
           <li key={i} className={`flex min-w-0 flex-col gap-2 rounded-2xl bg-(--lp-surface) p-6 ${w} ${off(i)}`} {...k.at("card")} {...itemAttrs(editing, "items", i, "お知らせ")}>
             <div className="flex flex-wrap items-center gap-2">

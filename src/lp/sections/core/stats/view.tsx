@@ -2,18 +2,20 @@
 // 並びは個数で決める(PC: 1・2・3・4・5 個はその列数、6 個は 3×2、7・8 個は 4 列で折り返し(最後の段は中央)。スマホは 2 列で、余る最後の 1 つは全幅)。
 // 数字が空の項目は公開ページでは出さない。色の帯・写真の上は、自分で色を持つセクション(文字は不透明のまま)。
 // 見出しを左寄せにするスタイル(力強い)では、数字の列も左寄せにして、見出しの左端と先頭の列の左端をそろえる(印 statlist・stat・statsp・statpc。lp-style.css)
+import { statsCols } from "@/lp/core/columns";
 import { EmptyHint, itemAttrs, LEGACY_LOOK, Photo, photoAttrs, SectionHead, sectionPad, type SectionProps, shownItems, wrap } from "@/lp/ui/section-kit";
 
-/** PC での 1 段の列数(個数 → 列数) */
-const PC_COLS = [0, 1, 2, 3, 4, 5, 3, 4, 4] as const;
 const PC_WIDTH = ["", "@3xl:w-full", "@3xl:w-1/2", "@3xl:w-1/3", "@3xl:w-1/4", "@3xl:w-1/5"] as const;
 
 export function Stats({ section: s, text, editing = false, look: k = LEGACY_LOOK }: SectionProps<"stats">) {
   const p = s.props;
   const items = shownItems(p.items, editing, (x) => Boolean(x.value.trim()));
   if (!items.length && !editing) return null;
-  const n = items.length;
-  const cols = PC_COLS[Math.min(n, 8)] || 1;
+  // 列数を決める個数(n): 新方式は「公開ページに出る個数」(core/rhythm.ts の counts。編集画面で打っている間は固定)。従来方式は、画面に並ぶ個数のまま。
+  // 段の末尾・縦線の判定(total・ix)は、画面に並ぶ項目の位置で決める
+  const total = items.length;
+  const n = k.styled ? (k.counts?.[0] ?? p.items.filter((x) => x.value.trim()).length) : total;
+  const cols = statsCols(n);
   const onPhoto = s.variant === "photo" && Boolean(p.image);
   const coloured = s.variant !== "row"; // 色の帯・写真の上(写真が無ければ色の帯)
   const single = n === 1;
@@ -48,12 +50,12 @@ export function Stats({ section: s, text, editing = false, look: k = LEGACY_LOOK
     <div className={`${wrap} flex flex-col gap-10`} {...k.at("stack")}>
       <SectionHead sectionId={s.id} text={text} eyebrow={p.eyebrow} autoEyebrow="NUMBERS" heading={p.heading} lead={p.lead} invert={coloured} editing={editing} look={k} />
       {!p.items.length && <EmptyHint list="items">数字はまだありません</EmptyHint>}
-      <ul className="flex flex-wrap justify-center" {...k.at("statlist")}>
+      <ul className="flex flex-wrap justify-center" {...k.at("statlist")} {...(k.styled ? { "data-lp-cols": cols } : null)}>
         {items.map(({ item: it, i }, ix) => {
           // 縦の細線: 段の先頭には付けない(スマホは 2 列、PC は cols 列)
-          const spFirst = ix % 2 === 0 || n === 1;
+          const spFirst = ix % 2 === 0 || total === 1;
           const pcFirst = ix % cols === 0;
-          const sp = single || (ix === n - 1 && n % 2 === 1) ? "w-full" : "w-1/2";
+          const sp = single || (ix === total - 1 && total % 2 === 1) ? "w-full" : "w-1/2";
           return (
             <li key={i} className={`flex flex-col items-center gap-1.5 px-3 py-4 text-center ${rule} ${sp} ${PC_WIDTH[cols]} ${spFirst ? "border-l-0" : "border-l"} ${pcFirst ? "@3xl:border-l-0" : "@3xl:border-l"}`} {...itemAttrs(editing, "items", i, "数字")} {...k.at("stat", ...(spFirst ? (["statsp"] as const) : []), ...(pcFirst ? (["statpc"] as const) : []))}>
               <p className={`flex flex-wrap items-baseline justify-center gap-x-1 leading-none @3xl:flex-nowrap ${valueSize} ${ink}${k.styled ? ` ${valueFit}` : ""}${k.cls("lp-stat")}`}>

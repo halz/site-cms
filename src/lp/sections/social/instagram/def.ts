@@ -1,8 +1,8 @@
-import { bool, str } from "@/lp/core/kit";
+import { bool, EYEBROW_MAX, str } from "@/lp/core/kit";
 import { defineSection } from "@/lp/core/section-def";
 
 /** 接続した Instagram の新しい投稿を並べる(Instagram・Google 連携)。count = 並べる数 */
-export type InstagramProps = { heading: string; lead: string; count: number; showButton: boolean; buttonLabel: string };
+export type InstagramProps = { eyebrow: string; heading: string; lead: string; count: number; showButton: boolean; buttonLabel: string };
 export const INSTAGRAM_COUNTS = [3, 6, 9, 12] as const;
 
 export const instagram = defineSection<"instagram", InstagramProps, "instagram">({
@@ -14,8 +14,9 @@ export const instagram = defineSection<"instagram", InstagramProps, "instagram">
     { id: "scroll", label: "横に流す" },
   ],
   // Instagram は新しい投稿 3 件を並べるのが基本(並べる数はあとから変えられる)
-  defaults: () => ({ heading: "Instagram", lead: "", count: 3, showButton: true, buttonLabel: "Instagram をフォロー" }),
+  defaults: () => ({ eyebrow: "", heading: "Instagram", lead: "", count: 3, showButton: true, buttonLabel: "Instagram をフォロー" }),
   normalize: (o, d) => ({
+    eyebrow: str(o.eyebrow, EYEBROW_MAX, d.eyebrow),
     heading: str(o.heading, 80, d.heading),
     lead: str(o.lead, 400, d.lead),
     count: (INSTAGRAM_COUNTS as readonly number[]).includes(o.count as number) ? (o.count as number) : d.count,

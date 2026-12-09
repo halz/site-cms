@@ -21,8 +21,9 @@ export const LP_COLOR_REASON_TEXT: Record<LpColorReason, string> = {
 };
 
 /**
- * text の短い文。ボタンの色を直した(使う色が入力した色と違う)ときは、「ボタンはお選びの色のままです」と言えないので、後半を外す。
- * 「やわらげた」「白黒にした」と並ぶとき(ボタンの色が変わる)が当たる。単独・「線を付けた」とだけ並ぶとき(ボタンの色は変わらない)は、長い文(LP_COLOR_REASON_TEXT.text)のまま
+ * text の短い文。ボタンの色が、見て分かるほど変わった(使う色と入力した色の OKLab の距離が LP_COLOR_REASON_MIN_DELTA = 0.02 以上。ほかの理由を出す基準と同じ)ときは、
+ * 「ボタンはお選びの色のままです」と言えないので、後半を外す。「やわらげた」「白黒にした」「濃くした」と並ぶとき、またはそれらが出ない微調整でも 0.02 以上動いたときが当たる。
+ * 単独・「線を付けた」とだけ並ぶとき、および目に見えない微調整(0.02 未満。例: 黄 #ffd400 → #fdd530 は 0.011)は、ボタンはお選びの色のままなので、長い文(LP_COLOR_REASON_TEXT.text)のまま
  */
 export const LP_COLOR_TEXT_SHORT = "見出しや英字の文字は、読みやすいように少し濃い色で表示します。";
 
@@ -74,12 +75,12 @@ export const colorReasons = (hex: string, style: LpStyleId): LpColorReason[] => 
 export const colorNotice = (hex: string, style: LpStyleId): string[] => colorNoticeItems(hex, style).map((n) => n.text);
 
 /**
- * 画面に出す知らせ(記号と文)。text だけは、ボタンの色が変わっているか(使う色 ≠ 入力した色)で、長い文と短い文を使い分ける。
+ * 画面に出す知らせ(記号と文)。text だけは、ボタンの色が見て分かるほど変わっているか(使う色と入力した色の OKLab の距離 ≥ 0.02)で、長い文と短い文を使い分ける。
  * 画面(editor/style-panel.tsx)も、この関数の文を使う(計算と画面の文が食い違わない)
  */
 export function colorNoticeItems(hex: string, style: LpStyleId): { reason: LpColorReason; text: string }[] {
   const input = hex.toLowerCase();
   const p = styledColors(style, { kind: "brand", hex: input });
-  const changed = p.accent.toLowerCase() !== input;
+  const changed = oklabDistance(input, p.accent) >= LP_COLOR_REASON_MIN_DELTA;
   return reasonsOf(input, p).map((reason) => ({ reason, text: reason === "text" && changed ? LP_COLOR_TEXT_SHORT : LP_COLOR_REASON_TEXT[reason] }));
 }

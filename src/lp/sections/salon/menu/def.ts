@@ -1,7 +1,7 @@
-import { bool, ids, str } from "@/lp/core/kit";
+import { bool, EYEBROW_MAX, ids, str } from "@/lp/core/kit";
 import { defineSection } from "@/lp/core/section-def";
 
-export type MenuProps = { heading: string; lead: string; hiddenMenuIds: number[]; showDuration: boolean; note: string };
+export type MenuProps = { eyebrow: string; heading: string; lead: string; hiddenMenuIds: number[]; showDuration: boolean; note: string };
 
 /** メニュー・料金: お店のメニューを自動で表示(載せないメニューだけを LP で選ぶ) */
 export const menu = defineSection<"menu", MenuProps, "menus">({
@@ -13,8 +13,9 @@ export const menu = defineSection<"menu", MenuProps, "menus">({
     { id: "columns", label: "2 列の一覧" },
     { id: "cards", label: "カード" },
   ],
-  defaults: () => ({ heading: "メニュー・料金", lead: "", hiddenMenuIds: [], showDuration: false, note: "表示は税込価格です。髪の長さや状態によって変わる場合があります。" }),
+  defaults: () => ({ eyebrow: "", heading: "メニュー・料金", lead: "", hiddenMenuIds: [], showDuration: false, note: "表示は税込価格です。髪の長さや状態によって変わる場合があります。" }),
   normalize: (o, d) => ({
+    eyebrow: str(o.eyebrow, EYEBROW_MAX, d.eyebrow),
     heading: str(o.heading, 80, d.heading),
     lead: str(o.lead, 400, d.lead),
     hiddenMenuIds: ids(o.hiddenMenuIds),

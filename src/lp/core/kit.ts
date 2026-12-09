@@ -37,6 +37,9 @@ export const LP_LIST_MAX = {
   contactSettings: 8,
 } as const;
 
+/** 英字の小見出し(eyebrow)の文字数の上限。新しい種類(料金・基本情報など)と、従来の種類のどちらも同じ。空 = 種類から自動で補う(core/chapters.ts) */
+export const EYEBROW_MAX = 24;
+
 // ---- 保存値の正規化の部品 ----
 
 export const str = (v: unknown, max: number, fallback = ""): string => (typeof v === "string" ? v.slice(0, max) : fallback);

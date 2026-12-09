@@ -225,3 +225,17 @@ npx vitest run
 - **写真の上のメインビジュアルの導入文(G2)**: 写真が文字の後ろにある案(中央寄せ + 写真・写真を大きく + 写真)の導入文は、新方式では補助の薄い色にせず、見出しと同じ文字色にする(`hero/view.tsx`)。写真なし・左右分割・小さな案は変えない。
 - **和の番号**: 理由カードの「01」(流れの「STEP 01」の番号も同じ `lp-num`)は 17px。番号の枠 34×34px・流れの四角の数字 16px は変えない。
 - **テスト**: 純関数 `core/__tests__/polish.test.ts`、HTML の印 `ui/__tests__/polish-render.test.ts`、本物の Chromium `tests/browser/style-polish.spec.ts`(左端・幅、線・帯、知らせ、絵、**`lp-style.css` の主な要素の計算後の値を 5 スタイルで固定**)。`style-reference.test.ts` は、参考実装にない 2 つのトークン(`--lp-btn-edge-w`・`--lp-btn-edge`)だけを例外にしている(参考実装は書き換えない)。
+
+## 見出しの型・列数(段階 2C 後半・P6b の前半。`design/design-spec.md` 3.5・2.0・3.6、`design/style-review-p5.md` 5.7)
+
+**スタイルがあるページだけ**に効く(従来方式の公開 HTML・編集画面の HTML は 1 バイトも変わらない。`LEGACY_LOOK` は印も補いも付けず、`render.test.ts`・`golden.test.ts` のスナップショットは変わらない)。保存形式は変えない(保存しない値だけ)。
+
+- **英字ラベルの自動補い**(`core/chapters.ts` の `CHAPTERS`・21 種類の表): 英字ラベルが空のとき、種類から補って描く(CONCEPT・REASON・FLOW・PRICE・MENU・STAFF・NUMBERS・NEWS・FAQ・INFO・ACCESS・GALLERY・VOICE・REVIEW・CONTACT・CAMPAIGN・INSTAGRAM。メインビジュアル・予約の帯(cta)は補わない。地図は見出しがあるときだけ MAP)。
+  英字ラベルの欄(eyebrow)は、すべての「見出しを持つ種類」が持つ(省略できる。24 字まで = `core/kit.ts` の `EYEBROW_MAX`)。空(空白だけを含む)= 種類から自動で補う(`core/chapters.ts` の表)、入力があればその文字。従来の 11 種類(コンセプト・選ばれる理由・よくある質問・アクセス・ギャラリー・地図・お客様の声・メニュー・スタッフ・口コミ・Instagram)は `ui/section-kit.tsx` の `Headline` が、eyebrow を持つ 7 種類(料金・基本情報・数字・流れ・人・お知らせ・予約)は `SectionHead` が出す。欄(`editor/fields.tsx` の `EyebrowField`)は、自動で入る文字を placeholder で見せ「空のままなら自動で入ります」と案内する。従来の 11 種類の欄は新方式のページだけに出す(従来方式は eyebrow を使わない = 公開・編集の HTML は変わらない)。保存形式は項目の追加だけ(`eyebrow: ""` が足される。DB の変更なし)。AI の項目・「サンプルのまま」の数え方は、新しい 7 種類と同じ(AI は触らない・文字は一般の文字として数える)。ラベルを消す方法は作らない(見出しの型をそろえるため)。
+- **章の番号**(`planChapters`・`planRhythm` の結果 `chapter`): 番号を振るのは **英字ラベルが実際に出る「章」の種類**(concept・reasons・flow・price・menu・people・staff・stats・news・faq・info・access・gallery・voices・reviews + 見出しのある map)。メインビジュアル・予約・CTA・キャンペーン・Instagram・非表示・何も出ないセクション(項目 0 件など。`sectionMetrics` の `rendered` = 余白・帯と同じ判定)は数えない。
+  サーバーが section 要素に `data-lp-ch` と `--lp-chn`(1 から)を付け、見せ方は `lp-style.css` が決める: **和 = 「其の一」(英字ラベルの上に漢数字。「其の二十」まで。21 以降は `data-lp-ch="long"` で「21」)/ 力強い = 「01」+ ラベル(縦棒の中)**。ミニマル・ナチュラル・ポップは番号なし(ポップは仕様 3.5 から変更)。
+- **要約の注意**(`LeadHint`): 見出しはあるのに要約(lead)が空のとき、編集画面だけ控えめな 1 行(`data-lp-hint="lead"`)を出す。公開ページ・プレビューには出ない。保存・公開は止めない。
+- **列数**(`core/columns.ts` の純関数): 1 件は横長 1 枚(最大 560)・2 件は 2 列・3 件は 3 列・4 件は 2×2・5 件以上は 3 列(`cardCols`)。人は 7 人以上で 4 列(`peopleCols`)、数字は `statsCols`、流れは `flowCols`(横・写真つきの 5・6 個は 3 列 = 3+2・3+3。7 個以上は 4 列)、写真の格子は `galleryCols`、料金表は `priceListCols`・`pricePhotoCols`(**写真つきは 2 列まで**。行が奇数なら、最後の 1 つは全幅にせず、ほかと同じ幅で 2 列の中央)。
+  数える数は **公開ページに出る項目の数**(`planRhythm` の `counts`。空の項目を除く。料金表だけカテゴリごと)。表示は新方式のとき `LpLook.counts` を使い、並べる箱に `data-lp-cols` を付ける。
+  **編集画面で打っている間は固定**(`canvas.tsx` の `frozen` が `sizes` と `counts` を持つ)。空の項目に最初の 1 字を打っても列数・位置は動かず、欄を離れたときに数え直す。
+- **テスト**: 純関数 `core/__tests__/chapters.test.ts`、表示と判定の照合 `ui/__tests__/rhythm-display-match.test.ts`(英字ラベル・番号・列数を同じ入力で比べる)、本物の Chromium `tests/browser/density-b.spec.ts`(番号・「其の十二」の幅・列数・固定・要約の注意)。

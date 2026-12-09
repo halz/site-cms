@@ -2,13 +2,14 @@
 
 import { sectionList } from "@/lp/core/doc";
 import { type FieldsProps } from "@/lp/editor/field-kit";
-import { ListEditor, TextField } from "@/lp/editor/fields";
+import { EyebrowField, ListEditor, TextField } from "@/lp/editor/fields";
 
 /** 編集画面の「内容」の欄 */
-export function FaqFields({ section, set }: FieldsProps<"faq">) {
+export function FaqFields({ section, doc, set }: FieldsProps<"faq">) {
   const p = section.props;
   return (
     <div className="space-y-4">
+      {doc.theme.style !== undefined && <EyebrowField type={section.type} value={p.eyebrow} onChange={(v) => set("eyebrow", v)} />}
       <TextField label="見出し" value={p.heading} maxLength={80} onChange={(v) => set("heading", v)} />
       <ListEditor
         items={p.items}

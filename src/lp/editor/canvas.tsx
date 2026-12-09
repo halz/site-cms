@@ -1,19 +1,20 @@
 "use client";
 
-import { Fragment, type PointerEvent, type ReactNode, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Fragment, type PointerEvent, type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ChevronDown, ChevronUp, CopyIcon, EyeIcon, EyeOffIcon, PlusIcon, TrashIcon } from "@/lp/host/ui";
-import { EditableText } from "@/lp/editor/editable-text";
+import { EditableText, RICH_UI_ATTR } from "@/lp/editor/editable-text";
 import { type LinkPage, RichToolbar } from "./rich-toolbar";
 import { LpFixedCta } from "@/lp/ui/lp-fixed-cta";
 import { LpHeader } from "@/lp/ui/lp-header";
 import { LpRoot } from "@/lp/ui/lp-view";
-import { type LpSize, planRhythm } from "@/lp/core/rhythm";
-import { checkTyping, noteTyped, startTracking, type TypingTrack } from "./typing-freeze";
+import { type LpRhythm, type LpSize, planRhythm } from "@/lp/core/rhythm";
+import { blurAction, checkTyping, type FocusPlace, noteTyped, startTracking, type TypingTrack } from "./typing-freeze";
 import { LpSectionView } from "@/lp/sections/views";
 import { LpFooter, lpFooterHasContent, type LpTextRender } from "@/lp/ui/section-kit";
 import { LpSiteFooter } from "@/lp/ui/lp-footer";
 import { headerFor, isMultiPage, type LpSiteView, resolveFooter } from "@/lp/core/site";
-import { docHasRichLink, fixedCtaLinks, headerLinks, headerView, LP_MAX_SECTIONS, LP_SECTIONS, type LpData, type LpDoc, type LpSection, lpSectionAnchor, parallaxBackdrop } from "@/lp/core/doc";
+import { docHasRichLink, fixedCtaLinks, headerLinks, headerView, LP_MAX_SECTIONS, LP_SECTIONS, type LpData, type LpDoc, type LpSection, lpSectionAnchor, type LpSectionType, parallaxBackdrop } from "@/lp/core/doc";
+import { autoEyebrow } from "@/lp/core/chapters";
 import { setSectionProp, textLimit } from "@/lp/core/edit";
 import { lpUsesWebFont } from "@/lp/core/fonts";
 import type { SampleLeft } from "@/lp/core/sample";
@@ -101,6 +102,12 @@ const limitOf = (doc: LpDoc, sectionId: string, path: string) => {
  */
 const SAMPLE_MARK_CLASS = "lp-sample-mark underline decoration-dotted decoration-[#b45309] decoration-[1.5px] underline-offset-4 bg-[rgb(255_214_102/0.22)]";
 /** 文章 1 か所の目印のクラス(公開の確認の一覧から、その場所へ移るために使う) */
+/** 固定する値(打ち始めの判定): 短い・通常・長い / 列数を決める項目の数 */
+const freezeOf = (plan: ReadonlyMap<string, LpRhythm>) => ({
+  sizes: new Map([...plan].map(([id, r]) => [id, r.size] as const)),
+  counts: new Map([...plan].map(([id, r]) => [id, r.counts] as const)),
+});
+
 export const sampleClass = (sectionId: string, path: string) => `lps-${sectionId}-${path.replace(/\./g, "_")}`;
 
 /** 実物と同じ部品で LP を描き、セクションの選択・文字の直接入力・追加の入口を重ねる */
@@ -178,7 +185,8 @@ export function Canvas({
       value={value}
       as={as}
       className={marked.has(`${sectionId}\0${path}`) ? `${className ?? ""} ${SAMPLE_MARK_CLASS} ${sampleClass(sectionId, path)}` : className}
-      placeholder={placeholderFor(path, typeOf(doc, sectionId))}
+      // 英字ラベル(新方式のページだけ): 空のあいだは、自動で入るラベルを薄い文字で見せる(公開ページに出るラベルと同じ)
+      placeholder={(path === "eyebrow" && doc.theme.style !== undefined ? autoEyebrow(typeOf(doc, sectionId) as LpSectionType) : null) ?? placeholderFor(path, typeOf(doc, sectionId))}
       multiline={!isSingleLine(path, typeOf(doc, sectionId))}
       // 保存するときに切られる長さ。定義の上限をそのまま使い、入力の時点で止める
       maxLength={limitOf(doc, sectionId, path)}
@@ -214,19 +222,32 @@ export function Canvas({
   // 文字を打っている間は、短い・通常・長いの判定を、打ち始めたときの値に固定する(字数が 160 字の境目をまたいでも、本文が動かない)。
   // 固定をやめる(数え直す)とき: ① 欄を離れたとき ② 打っていた欄が画面から消えたとき(欄の項目を削除した・セクションを消した・並べ替えモードに入った など。消えた欄は blur を出さない)
   // ③ 打った変更以外で内容が変わったとき(項目・セクションの削除・非表示・並べ替え・元に戻す・やり直す・AI の反映・履歴の復元など。欄にフォーカスが残っていても)
-  const [frozen, setFrozen] = useState<{ sizes: ReadonlyMap<string, LpSize>; el: HTMLElement } | null>(null);
+  // 固定するのは、短い・通常・長いの判定(sizes)と、列数を決める項目の数(counts。空の項目に最初の 1 字を打って列数が変わり、位置が飛ばないように)
+  const [frozen, setFrozen] = useState<{ sizes: ReadonlyMap<string, LpSize>; counts: ReadonlyMap<string, readonly number[]>; el: HTMLElement } | null>(null);
   const live = useMemo(() => (doc.theme.style !== undefined ? planRhythm(doc.sections, data, { parallax }) : null), [doc.sections, doc.theme.style, data, parallax]);
-  const rhythm = useMemo(() => (frozen && live ? planRhythm(doc.sections, data, { parallax, sizes: frozen.sizes }) : live), [frozen, live, doc.sections, data, parallax]);
+  const rhythm = useMemo(() => (frozen && live ? planRhythm(doc.sections, data, { parallax, sizes: frozen.sizes, counts: frozen.counts }) : live), [frozen, live, doc.sections, data, parallax]);
   // 打った変更とそれ以外の見分け(いつやめるかの規則は typing-freeze.ts)
   const track = useRef<TypingTrack>(startTracking(doc));
   const typingStart = (e: React.FocusEvent) => {
     const el = e.target as HTMLElement;
     if (!live || !el.isContentEditable) return;
-    setFrozen((cur) => (cur ? { sizes: cur.sizes, el } : { sizes: new Map([...live].map(([id, r]) => [id, r.size] as const)), el }));
+    setFrozen((cur) => (cur ? { ...cur, el } : { ...freezeOf(live), el }));
   };
+  const placeOf = (el: Element | null): FocusPlace => (el === null ? "other" : el.closest(`[${RICH_UI_ATTR}]`) ? "tool" : el instanceof HTMLElement && el.isContentEditable ? "field" : "other");
   const typingEnd = (e: React.FocusEvent) => {
-    if ((e.target as HTMLElement).isContentEditable) setFrozen(null);
+    // 欄から太字・リンクの道具(リンクの窓の入力欄を含む)へ移る間は、欄を離れた扱いにしない(余白の判定が切り替わって、本文が動くため)
+    if (blurAction(placeOf(e.target as Element), placeOf(e.relatedTarget as Element | null)) === "release") setFrozen(null);
   };
+  // 欄・道具の外を押したとき(リンクの窓を開いたまま外を押すと、窓は消えて、フォーカスが外れる通知が出ない): 固定をやめて数え直す
+  const keeping = frozen !== null;
+  useEffect(() => {
+    if (!keeping) return;
+    const h = (e: globalThis.PointerEvent) => {
+      if (e.target instanceof Element && placeOf(e.target) === "other") setFrozen(null);
+    };
+    document.addEventListener("pointerdown", h, true);
+    return () => document.removeEventListener("pointerdown", h, true);
+  }, [keeping]);
   // 描いたあと、画面に出る前に確かめる(固定が古いまま 1 枚も描かれないように)
   useLayoutEffect(() => {
     if (!frozen) {
@@ -239,7 +260,7 @@ export function Canvas({
     // 欄にフォーカスが残っているときは、いまの判定で固定し直す(固定が古いまま残らない。続けて打っても動かない)
     const a = document.activeElement;
     const stay = a instanceof HTMLElement && a.isContentEditable && a.isConnected && wrapper?.contains(a) && live ? a : null;
-    setFrozen(stay && live ? { sizes: new Map([...live].map(([id, r]) => [id, r.size] as const)), el: stay } : null);
+    setFrozen(stay && live ? { ...freezeOf(live), el: stay } : null);
   }, [doc, frozen, live, wrapper]);
   const windowId = backdrop ? doc.sections.find((s) => !s.hidden)?.id : undefined;
 
