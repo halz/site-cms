@@ -51,8 +51,8 @@ export type SectionDef<T extends string, P, N extends LpSourceName = never> = {
   metaDescription?: (p: P) => string;
   /** 写真を使うデザイン案か(写真が未設定なら、編集画面で写真を選ぶよう案内する) */
   usesImage?: (variant: string) => boolean;
-  /** セクションを追加する画面での分類。integration = 「Instagram・Google の情報」 */
-  addGroup?: "integration";
+  /** セクションを追加する画面での分類。integration = 「Instagram・Google の情報」 / industry = 「業種向け」(サービス一覧・注意事項・対応エリア・取引先など) */
+  addGroup?: "integration" | "industry";
   /** 使うデータの状態(連携が済んでいて使えるか)。セクションの追加・内容の欄に出す。fix = 使えないときに案内する、直す場所 */
   status?: (d: Pick<LpSources, N>) => { ok: boolean; text: string; fix?: LpAdminLink };
   /**

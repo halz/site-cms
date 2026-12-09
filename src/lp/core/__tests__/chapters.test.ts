@@ -1,4 +1,4 @@
-// 見出しの型(P6b。core/chapters.ts): 英字ラベルの自動補い(21 種類)と、章の番号の振り方。表: design/style-review-p5.md 5.7
+// 見出しの型(P6b。core/chapters.ts): 英字ラベルの自動補い(25 種類)と、章の番号の振り方。表: design/style-review-p5.md 5.7
 import { describe, expect, it } from "vitest";
 import { autoEyebrow, CHAPTERS, headTexts, isChapter, planChapters, showsEyebrow } from "../chapters";
 import { LP_SECTION_TYPES, type LpSection, type LpSectionType, newSection } from "../doc";
@@ -10,12 +10,12 @@ const sec = (type: LpSectionType, id: string, props: Record<string, unknown> = {
   return { ...s, ...extra, props: { ...s.props, ...props } } as LpSection;
 };
 
-describe("21 種類の表(5.7)", () => {
-  it("21 種類すべてに行がある。番号を振るのは 15 種類(地図を除く)+ 地図(見出しがあるときだけ)", () => {
+describe("25 種類の表(5.7)", () => {
+  it("25 種類すべてに行がある。番号を振るのは 19 種類(地図を除く)+ 地図(見出しがあるときだけ)", () => {
     expect(Object.keys(CHAPTERS).sort()).toEqual([...LP_SECTION_TYPES].sort());
     const numbered = LP_SECTION_TYPES.filter((t) => CHAPTERS[t].numbered);
-    expect(numbered.filter((t) => t !== "map").sort()).toEqual(["access", "concept", "faq", "flow", "gallery", "info", "menu", "news", "people", "price", "reasons", "reviews", "staff", "stats", "voices"]);
-    expect(numbered.filter((t) => t !== "map")).toHaveLength(15);
+    expect(numbered.filter((t) => t !== "map").sort()).toEqual(["access", "area", "clients", "concept", "faq", "flow", "gallery", "info", "menu", "news", "notes", "people", "price", "reasons", "reviews", "service", "staff", "stats", "voices"]);
+    expect(numbered.filter((t) => t !== "map")).toHaveLength(19);
     // 振らない: メインビジュアル・予約・CTA・キャンペーン・Instagram(+ 見出しが空の地図)
     expect(LP_SECTION_TYPES.filter((t) => !CHAPTERS[t].numbered).sort()).toEqual(["campaign", "contact", "cta", "hero", "instagram"]);
   });

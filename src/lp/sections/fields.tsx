@@ -21,6 +21,10 @@ import { PriceFields } from "./core/price/fields";
 import { ReasonsFields } from "./core/reasons/fields";
 import { StatsFields } from "./core/stats/fields";
 import { VoicesFields } from "./core/voices/fields";
+import { AreaFields } from "./industry/area/fields";
+import { ClientsFields } from "./industry/clients/fields";
+import { NotesFields } from "./industry/notes/fields";
+import { ServiceFields } from "./industry/service/fields";
 import { CampaignFields } from "./salon/campaign/fields";
 import { MenuFields } from "./salon/menu/fields";
 import { StaffFields } from "./salon/staff/fields";
@@ -50,6 +54,10 @@ export const SECTION_FIELDS: { [T in LpSectionType]: ComponentType<FieldsProps<T
   people: PeopleFields,
   news: NewsFields,
   contact: ContactFields,
+  service: ServiceFields,
+  notes: NotesFields,
+  area: AreaFields,
+  clients: ClientsFields,
 };
 
 /** セクションの「内容」の欄を、その種類の編集フォームで出す */

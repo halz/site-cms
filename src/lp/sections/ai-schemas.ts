@@ -19,6 +19,10 @@ import { reasonsAi } from "./core/reasons/ai-schema";
 import { statsAi } from "./core/stats/ai-schema";
 import { voicesAi } from "./core/voices/ai-schema";
 import { SECTION_DEFS } from "./defs";
+import { areaAi } from "./industry/area/ai-schema";
+import { clientsAi } from "./industry/clients/ai-schema";
+import { notesAi } from "./industry/notes/ai-schema";
+import { serviceAi } from "./industry/service/ai-schema";
 import { campaignAi } from "./salon/campaign/ai-schema";
 import { menuAi } from "./salon/menu/ai-schema";
 import { staffAi } from "./salon/staff/ai-schema";
@@ -48,6 +52,10 @@ export const SECTION_AI_FIELDS: { [T in LpSectionType]: z.ZodRawShape } = {
   people: peopleAi,
   news: newsAi,
   contact: contactAi,
+  service: serviceAi,
+  notes: notesAi,
+  area: areaAi,
+  clients: clientsAi,
 };
 
 /** AI の答えの形: 3 つの案。それぞれに短い説明(summary)を付ける。fields = デザイン案(その種類で選べるもの)と、その種類の項目 */

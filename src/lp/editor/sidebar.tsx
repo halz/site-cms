@@ -439,14 +439,16 @@ function ContentFields({ doc, section, data, ops, pageId }: { doc: LpDoc; sectio
 
 // ---- セクションを追加 ----
 
-/** 追加パネルの並び: Instagram・Google の情報(定義の addGroup が integration のもの)を先にまとめて出す。allowed = このアプリで使える種類 */
+/** 追加パネルの並び: Instagram・Google の情報(定義の addGroup が integration のもの)・業種向け(industry)を先にまとめて出す。allowed = このアプリで使える種類 */
 function addGroups(allowed: LpSectionType[]): { title: string; note?: string; types: LpSectionType[] }[] {
   const types = LP_SECTION_TYPES.filter((t) => allowed.includes(t));
   const integration = types.filter((t) => sectionDef(t).addGroup === "integration");
+  const industry = types.filter((t) => sectionDef(t).addGroup === "industry");
   return [
     { title: "Instagram・Google の情報", note: "Instagram の新しい投稿、Google の口コミ、Google マップの地図が自動で入ります。ボタンの行き先にも選べます。", types: integration },
-    { title: "そのほかのセクション", types: types.filter((t) => !integration.includes(t)) },
-  ];
+    { title: "業種向け", note: "サービスの一覧・注意事項・対応エリア・取引先。見本の文章は「◯」の所を自分の内容に直します。", types: industry },
+    { title: "そのほかのセクション", types: types.filter((t) => !integration.includes(t) && !industry.includes(t)) },
+  ].filter((g) => g.types.length > 0);
 }
 
 function AddPanel({ doc, data, device, ops, index, allowedTypes }: Common & { index: number; allowedTypes: LpSectionType[] }) {

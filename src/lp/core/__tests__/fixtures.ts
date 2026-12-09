@@ -145,6 +145,41 @@ const RICH: { [T in LpSectionType]: Partial<LpSectionProps[T]> } = {
     image: IMG(13),
   },
   flow: { steps: [{ title: "お問い合わせ", body: "お電話から。", duration: "約 5 分", image: IMG(10) }, { title: "ご来店", body: "ご予約の時間にお越しください。", duration: "", image: null }, { title: "", body: "", duration: "約 1 日", image: null }] },
+  service: {
+    lead: "ご要望に合わせて選べます",
+    footnote: "料金は税込です。",
+    items: [
+      { name: "出張カット", desc: "ご自宅までお伺いします。", tags: ["出張可", "要予約", "", ""], image: IMG(14) },
+      { name: "カラー", desc: "", tags: ["", "", "", ""], image: null },
+      { name: "", desc: "", tags: ["名前も説明も空の項目は出ない", "", "", ""], image: null },
+    ],
+  },
+  notes: {
+    lead: "ご予約の前にお読みください",
+    items: [
+      { title: "キャンセルについて", body: "前日までのご連絡をお願いします。", important: true },
+      { title: "お支払い", body: "現金・カードが使えます。", important: false },
+      { title: "", body: "", important: true },
+    ],
+  },
+  area: {
+    lead: "出張でうかがいます",
+    footnote: "上記以外もご相談ください。",
+    groups: [
+      { label: "主な対応エリア", note: "出張費なし", places: "渋谷区、新宿区、世田谷区" },
+      { label: "ご相談ください", note: "", places: "川崎市、横浜市" },
+      { label: "地名が空のまとまりは出ない", note: "", places: "" },
+    ],
+  },
+  clients: {
+    lead: "お取引先の一部です",
+    footnote: "掲載の許可をいただいています。",
+    items: [
+      { name: "株式会社サンプル", kind: "法人", logo: IMG(15) },
+      { name: "サンプル市役所", kind: "自治体", logo: null },
+      { name: "", kind: "", logo: null },
+    ],
+  },
 };
 
 /** 内容を入れたセクション */
@@ -162,6 +197,9 @@ export const LEGACY_TYPES: LpSectionType[] = ["hero", "concept", "reasons", "men
 export const NEW_TYPES: LpSectionType[] = ["price", "info", "stats", "flow"];
 /** 段階 1B(後半)で足した 3 種類 */
 export const NEW_TYPES_B: LpSectionType[] = ["people", "news", "contact"];
+
+/** 段階 2D(前半)で足した 4 種類 */
+export const NEW_TYPES_C: LpSectionType[] = ["service", "notes", "area", "clients"];
 
 /** 14 種類を 1 つずつ(先頭のデザイン案で)並べたページ */
 export function allTypesDoc(layout: LpDoc["theme"]["layout"] = "standard"): LpDoc {

@@ -8,7 +8,7 @@ import { join } from "node:path";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { ALL_CASES, allTypesDoc, EMPTY_DATA, FULL_DATA, richSection } from "@/lp/core/__tests__/fixtures";
+import { ALL_CASES, allTypesDoc, EMPTY_DATA, FULL_DATA, NEW_TYPES_C, richSection } from "@/lp/core/__tests__/fixtures";
 import { contrast } from "@/lp/core/color";
 import { DEFAULT_LP_THEME, type LpDoc, type LpSection, LP_PALETTE_IDS } from "@/lp/core/doc";
 import { LP_DENSITY_IDS, LP_STYLE_IDS, LP_STYLES, type LpStyleId, resolveTheme } from "@/lp/core/style";
@@ -21,9 +21,12 @@ const render = (doc: LpDoc, data = FULL_DATA) => renderToStaticMarkup(createElem
 const view = (s: LpSection, styled: boolean, editing = false, data = FULL_DATA) => renderToStaticMarkup(createElement(LpSectionView, { section: s, data, text: plainText, editing, styled, webfont: styled }));
 
 /** 全部の種類の全部のデザイン案を 1 ページに並べた内容 */
-function everyCaseDoc(theme: Partial<LpDoc["theme"]>): LpDoc {
+/** 要約の保存済みの値(スナップショット)は、業種向けの 4 種類(P7a)を足す前の 21 種類の分。業種向けは、下の別の要約で固定する(既存の種類の出力が変わっていないことを、そのまま確かめられる) */
+const CASES_BEFORE_INDUSTRY = ALL_CASES.filter((c) => !NEW_TYPES_C.includes(c.type));
+const CASES_INDUSTRY = ALL_CASES.filter((c) => NEW_TYPES_C.includes(c.type));
+function everyCaseDoc(theme: Partial<LpDoc["theme"]>, cases = CASES_BEFORE_INDUSTRY): LpDoc {
   const base = allTypesDoc();
-  return { ...base, theme: { ...base.theme, ...theme }, sections: ALL_CASES.map(({ type, variant }, i) => richSection(type, variant, `c${i}`)), header: { ...base.header, links: [] } };
+  return { ...base, theme: { ...base.theme, ...theme }, sections: cases.map(({ type, variant }, i) => richSection(type, variant, `c${i}`)), header: { ...base.header, links: [] } };
 }
 const styledTheme = (style: LpStyleId, density?: (typeof LP_DENSITY_IDS)[number]) => ({ style, color: { kind: "style" as const }, font: "style" as const, ...(density ? { density } : {}) });
 
@@ -114,7 +117,15 @@ describe("スタイルあり", () => {
       expect({
         public: digest(render(doc)),
         empty: digest(render(doc, EMPTY_DATA)),
-        editing: digest(ALL_CASES.map(({ type, variant }) => view(richSection(type, variant, "x1"), true, true)).join("")),
+        editing: digest(CASES_BEFORE_INDUSTRY.map(({ type, variant }) => view(richSection(type, variant, "x1"), true, true)).join("")),
+      }).toMatchSnapshot();
+    });
+    it.each(LP_DENSITY_IDS)("業種向け 4 種類: 密度 %s", (density) => {
+      const doc = everyCaseDoc(styledTheme(style, density), CASES_INDUSTRY);
+      expect({
+        public: digest(render(doc)),
+        empty: digest(render(doc, EMPTY_DATA)),
+        editing: digest(CASES_INDUSTRY.map(({ type, variant }) => view(richSection(type, variant, "x1"), true, true)).join("")),
       }).toMatchSnapshot();
     });
   });

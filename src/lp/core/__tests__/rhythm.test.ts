@@ -44,9 +44,9 @@ describe("plainLength: 太字・リンクの記号は数えない", () => {
   });
 });
 
-describe("sectionMetrics: 21 種類の数え方", () => {
-  it("21 種類すべてに数え方がある(表に漏れが無い)", () => {
-    expect(LP_SECTION_TYPES).toHaveLength(21);
+describe("sectionMetrics: 25 種類の数え方", () => {
+  it("25 種類すべてに数え方がある(表に漏れが無い)", () => {
+    expect(LP_SECTION_TYPES).toHaveLength(25);
     for (const type of LP_SECTION_TYPES) expect(() => sectionMetrics(richSection(type, LP_SECTIONS[type].variants[0].id, "x"), FULL_DATA), type).not.toThrow();
   });
 

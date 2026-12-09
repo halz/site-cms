@@ -1,0 +1,515 @@
+/*
+ * 業種向けセクション(P7a: サービス一覧 service・注意事項 notes・対応エリア area・取引先 clients。P7b の実績・沿革も同じ部品を使う)の見た目。クラスは lp-ind-*。
+ * 表示(sections/industry/<種類>/view.tsx・ui/industry-kit.tsx)は、クラスと data-lp-cols(PC の列数。core/columns.ts の関数の答え)を付けるだけで、値はここに置く。静的な 1 ファイル(動的な CSS は無い)。
+ *
+ * 書き方の約束(lp-style.css と同じ): セレクタ全体を 1 つの :where() で包み、詳しさを 0 にする(Tailwind のクラスにも、ヘッダーなどの個別の CSS にも勝たない・負けない並びにする。疑似要素の ::before・::after だけ外に付ける)。
+ * 同じ要素に当たる規則は、あとに書いたほうが勝つ。このファイルは lp-style.css の後に読む(globals.css)。
+ * 幅の切り替えは 768px(@container (min-width: 48rem) = LpRoot が基準。いまの @3xl と同じ)だけ。position: fixed は使わない。
+ *
+ * 色・角丸・余白は、スタイルのトークン(--lp-accent-text・--lp-accent-soft・--lp-card-bg・--lp-r-*・--lp-gap-*)から決める。
+ * 従来方式(スタイル無し = data-lp-style の無い LpRoot)のトークンは --lp-bg・--lp-surface・--lp-fg・--lp-muted・--lp-line・--lp-accent・--lp-accent-fg だけなので、
+ * 足りないトークンは var(--lp-x, 代わりの値) で補う。従来方式の見た目: カードは Tailwind の rounded-2xl bg-(--lp-surface) p-6(ほかの種類と同じ)・札は強調色の細い枠・マークの面は地の色・強調色は「文字」に使わない(黄色などで読めなくなるため)
+ */
+
+/* ---- 根元: このファイルの中で使う値(--i-*)。トークンが無いとき(従来方式)の値を持つ ---- */
+:where(.lp-ind) {
+  --i-acc-text: var(--lp-accent-text, var(--lp-fg));
+  --i-soft: var(--lp-accent-soft, var(--lp-bg));
+  --i-card: var(--lp-card-bg, var(--lp-surface));
+  --i-line: var(--lp-line, rgb(0 0 0 / 0.12));
+  --i-r-card: var(--lp-r-card, 1rem);
+  --i-r-chip: var(--lp-r-chip, 9999px);
+  --i-r-img: var(--lp-r-img, 0.75rem);
+  --i-g: var(--lp-gap-sp, 1.25rem);
+  --i-measure: var(--lp-measure, 40em);
+  /* 列数: --c = PC の列数(data-lp-cols)・--s = スマホの列数・--n = いま使う列数 */
+  --c: 1;
+  --s: 1;
+  --n: var(--s);
+  /* 日本語の折り返し(40 字前後の行が、語の途中で切れないように) */
+  line-break: strict;
+  word-break: auto-phrase;
+  text-wrap: pretty;
+}
+:where(.lp-ind [data-lp-cols="2"]) {
+  --c: 2;
+}
+:where(.lp-ind [data-lp-cols="3"]) {
+  --c: 3;
+}
+:where(.lp-ind [data-lp-cols="4"]) {
+  --c: 4;
+}
+/* スマホは 2 列にする箱(取引先・地名の一覧)。1 つだけのときは 1 列 */
+:where(.lp-ind :is(.lp-ind-cl, .lp-ind-plain, .lp-ind-plist, .lp-ind-kn):not([data-lp-cols="1"])) {
+  --s: 2;
+  --n: var(--s); /* var() はその要素で解決されるので、ここで取り直す */
+}
+@container (min-width: 48rem) {
+  :where(.lp-ind) {
+    --i-g: var(--lp-gap-pc, 1.5rem);
+    --n: var(--c);
+  }
+  :where(.lp-ind [data-lp-cols]) {
+    --n: var(--c);
+  }
+}
+/* 従来方式のページの項目の間(スタイルがあるときは、役割 gap のトークンと同じ値になる) */
+:where(.lp-ind-flex) {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--i-g);
+}
+/* 並べ方: 余った段は中央に寄せる(列数の関数が決めた列数で、箱の幅を決める) */
+:where(.lp-ind-flex > li) {
+  flex: 0 0 auto;
+  width: calc((100% - (var(--n) - 1) * var(--i-g)) / var(--n));
+  min-width: 0;
+}
+:where(.lp-ind-flex[data-lp-cols="1"] > li) {
+  max-width: 640px;
+}
+
+/* ---- 札(Tag)・マーク(Mark)・写真の枠(Face)・注(Footnote) ---- */
+:where(.lp-ind-tag) {
+  display: inline-block;
+  padding: 1px 9px;
+  border-radius: var(--i-r-chip);
+  font-size: 12px;
+  line-height: 1.6;
+  background: var(--i-soft);
+  color: var(--i-acc-text);
+  border: 1px solid transparent;
+}
+:where(.lp-ind-tag-imp) {
+  background: var(--lp-accent);
+  color: var(--lp-accent-fg);
+  font-weight: 700;
+}
+/* 従来方式: 強調色の細い枠・文字は本文の色(強調色の文字は、地によって読めない) */
+:where([data-lp-root]:not([data-lp-style]) .lp-ind-tag) {
+  background: transparent;
+  color: var(--lp-fg);
+  border-color: var(--lp-accent);
+}
+:where([data-lp-root]:not([data-lp-style]) .lp-ind-tag-imp) {
+  background: var(--lp-accent);
+  color: var(--lp-accent-fg);
+}
+:where(.lp-ind-mark) {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  flex: none;
+  border-radius: min(var(--i-r-img), 50%);
+  background: var(--i-soft);
+  color: var(--i-acc-text);
+  font-family: var(--lp-font-head, inherit);
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 1;
+}
+:where([data-lp-root]:not([data-lp-style]) .lp-ind-mark) {
+  border: 1px solid var(--lp-accent);
+  color: var(--lp-fg);
+}
+:where(.lp-ind-face) {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 4 / 3;
+  overflow: hidden;
+  background: var(--i-soft);
+  border-radius: var(--i-r-img);
+}
+:where(.lp-ind-pcard > .lp-ind-face) {
+  border-radius: 0;
+}
+:where(.lp-ind-face-strip) {
+  aspect-ratio: auto;
+  height: 88px;
+}
+:where(.lp-ind-face-initial) {
+  font-family: var(--lp-font-head, inherit);
+  font-size: clamp(40px, 5vw, 64px);
+  font-weight: 700;
+  line-height: 1;
+  color: var(--i-acc-text);
+}
+:where(.lp-ind-face-strip .lp-ind-face-initial) {
+  font-size: 40px;
+}
+:where([data-lp-root]:not([data-lp-style]) .lp-ind-face-initial) {
+  color: var(--lp-muted);
+}
+:where(.lp-ind-footwrap) {
+  text-align: center;
+}
+:where([data-lp-style][data-lp-align="left"] .lp-ind-footwrap) {
+  text-align: left;
+}
+:where(.lp-ind-foot) {
+  max-width: var(--i-measure);
+  margin-inline: auto;
+}
+:where([data-lp-style][data-lp-align="left"] .lp-ind-foot) {
+  margin-inline: 0;
+}
+
+/* ---- サービス一覧 service ---- */
+:where(.lp-ind-scard) {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+:where(.lp-ind-pcard) {
+  gap: 0;
+}
+:where(.lp-ind-sbody) {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+:where(.lp-ind-sbody > p) {
+  max-width: var(--i-measure);
+}
+:where(.lp-ind-tags) {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 4px;
+}
+:where(.lp-ind-slist) {
+  display: grid;
+  grid-template-columns: repeat(var(--n), minmax(0, 1fr));
+  column-gap: 48px;
+}
+:where(.lp-ind-srow) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  border-bottom: 1px solid var(--i-line);
+}
+@container (min-width: 48rem) {
+  :where(.lp-ind-srow) {
+    grid-template-columns: minmax(0, 11em) minmax(0, 1fr);
+    column-gap: 24px;
+  }
+}
+
+/* ---- 注意事項 notes ---- */
+:where(.lp-ind-nbox) {
+  max-width: 640px;
+  margin-inline: auto;
+  width: 100%;
+}
+:where(.lp-ind-nbox-wide) {
+  max-width: 760px;
+}
+:where(.lp-ind-nlist) {
+  display: grid;
+  grid-template-columns: repeat(var(--n), minmax(0, 1fr));
+  gap: 12px 40px;
+}
+:where(.lp-ind-nitem) {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 6px;
+}
+:where(.lp-ind-nstar) {
+  color: var(--i-acc-text);
+  font-size: 14px;
+  line-height: 1.9;
+}
+:where([data-lp-root]:not([data-lp-style]) .lp-ind-nstar) {
+  color: var(--lp-muted);
+}
+:where(.lp-ind-nitem-body) {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  max-width: var(--i-measure);
+  font-size: 14px;
+  line-height: 1.9;
+}
+:where(.lp-ind-ntitle) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+}
+:where(.lp-ind-ncard) {
+  border-left: 4px solid var(--i-line);
+}
+:where(.lp-ind-ncard[data-important]) {
+  border-left-color: var(--lp-accent);
+}
+:where(.lp-ind-acc) {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-width: 760px;
+  margin-inline: auto;
+  width: 100%;
+}
+:where(.lp-ind-nd) {
+  border: 1px solid var(--i-line);
+  border-radius: var(--i-r-card);
+  background: var(--i-card);
+  min-width: 0;
+}
+:where(.lp-ind-nsum) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 48px;
+  padding: 10px 16px;
+  cursor: pointer;
+  list-style: none;
+}
+:where(.lp-ind-nsum)::-webkit-details-marker {
+  display: none;
+}
+:where(.lp-ind-nsum-text) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  min-width: 0;
+}
+:where(.lp-ind-nsum-mark) {
+  flex: none;
+  width: 1.25em;
+  text-align: center;
+  font-size: 18px;
+  line-height: 1;
+  color: var(--i-acc-text);
+}
+:where([data-lp-root]:not([data-lp-style]) .lp-ind-nsum-mark) {
+  color: var(--lp-fg);
+}
+:where(.lp-ind-nsum-mark)::before {
+  content: "＋";
+}
+:where(.lp-ind-nd[open] .lp-ind-nsum-mark)::before {
+  content: "－";
+}
+:where(.lp-ind-nsum:focus-visible) {
+  outline: 3px solid var(--i-acc-text);
+  outline-offset: 2px;
+  border-radius: var(--i-r-card);
+}
+:where(.lp-ind-nbody) {
+  padding: 0 16px 16px;
+  font-size: 14px;
+  line-height: 1.9;
+  max-width: var(--i-measure);
+}
+:where(.lp-ind-nplain) {
+  padding: 12px 16px;
+}
+/* 編集画面の見本は閉じない(開閉の印は出さない) */
+:where(.lp-ind-nd[data-open] .lp-ind-nsum) {
+  cursor: text;
+}
+:where(.lp-ind-nd[data-open] .lp-ind-nsum-mark) {
+  display: none;
+}
+
+/* ---- 対応エリア area ---- */
+:where(.lp-ind-arows) {
+  display: flex;
+  flex-direction: column;
+  max-width: 960px;
+  margin-inline: auto;
+  width: 100%;
+}
+:where(.lp-ind-arow) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  border-bottom: 1px solid var(--i-line);
+}
+@container (min-width: 48rem) {
+  :where(.lp-ind-arow) {
+    grid-template-columns: minmax(0, 11em) minmax(0, 1fr);
+    column-gap: 24px;
+  }
+}
+:where(.lp-ind-alabel) {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+:where(.lp-ind-anote) {
+  color: var(--lp-muted);
+}
+:where(.lp-ind-chips) {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-width: 0;
+}
+:where(.lp-ind-pchip) {
+  padding: 6px 14px;
+  border: 1px solid var(--i-line);
+  border-radius: var(--i-r-chip);
+  background: var(--i-card);
+  font-size: 14px;
+  line-height: 1.6;
+}
+:where(.lp-ind-pchip-lg) {
+  padding: 10px 24px;
+  font-size: 17px;
+  font-weight: 700;
+}
+:where(.lp-ind-plain),
+:where(.lp-ind-plist) {
+  display: grid;
+  grid-template-columns: repeat(var(--n), minmax(0, 1fr));
+  gap: 6px 20px;
+  font-size: 14px;
+  line-height: 1.7;
+  min-width: 0;
+}
+:where(.lp-ind-plist) {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 7.5em), 1fr));
+}
+:where(.lp-ind-plain > li),
+:where(.lp-ind-plist > li) {
+  position: relative;
+  padding-left: 14px;
+  min-width: 0;
+}
+:where(.lp-ind-plain > li)::before,
+:where(.lp-ind-plist > li)::before {
+  content: "";
+  position: absolute;
+  left: 2px;
+  top: 0.85em;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--lp-accent);
+}
+:where(.lp-ind-tier > .lp-ind-alabel) {
+  margin-bottom: 14px;
+}
+/* 先頭のまとまり: 強調の面と枠。見出しの文字は強調色(色だけで伝えない: 枠もつく) */
+:where(.lp-ind-tier[data-first]) {
+  background: var(--i-soft);
+  border: 2px solid var(--lp-accent);
+}
+:where([data-lp-style][data-lp-card="pop"] .lp-ind-tier[data-first]) {
+  border-color: var(--lp-fg);
+}
+:where(.lp-ind-tier[data-first] .lp-ind-alabel-h) {
+  color: var(--i-acc-text);
+}
+:where([data-lp-root]:not([data-lp-style]) .lp-ind-tier[data-first] .lp-ind-alabel-h) {
+  color: inherit;
+}
+:where(.lp-ind-tier[data-first] .lp-ind-anote) {
+  color: var(--lp-fg);
+}
+/* 編集画面: 地名の入力(文字の見本の代わり) */
+:where(.lp-ind-places-edit) {
+  min-width: 0;
+  min-height: 2em;
+}
+
+/* ---- 取引先 clients ---- */
+:where(.lp-ind-cl) {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--i-g);
+}
+:where(.lp-ind-cl > li) {
+  flex: 0 0 auto;
+  width: calc((100% - (var(--n) - 1) * var(--i-g)) / var(--n));
+  min-width: 0;
+}
+:where(.lp-ind-cl[data-lp-cols="1"] > li) {
+  max-width: 320px;
+}
+:where(.lp-ind-cname) {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 14px 8px;
+  border-top: 1px solid var(--i-line);
+  text-align: center;
+}
+:where(.lp-ind-cname-text) {
+  min-width: 0;
+}
+:where(.lp-ind-ltile) {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  aspect-ratio: 3 / 2;
+  padding: 12px;
+  border: 1px solid var(--i-line);
+  border-radius: var(--i-r-card);
+  background: var(--i-card);
+  overflow: hidden;
+}
+:where(.lp-ind-logo) {
+  height: 40px;
+  width: auto;
+  max-width: 100%;
+  object-fit: contain;
+}
+:where(.lp-ind-logo-slot) {
+  font-size: 12px;
+  color: var(--lp-muted);
+}
+:where(.lp-ind-kinds) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 32px;
+  max-width: 960px;
+  margin-inline: auto;
+  width: 100%;
+}
+@container (min-width: 48rem) {
+  :where(.lp-ind-kinds[data-lp-cols="2"]) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 56px;
+  }
+}
+:where(.lp-ind-kgrp-h) {
+  margin-bottom: 8px;
+}
+:where(.lp-ind-kn) {
+  display: flex;
+  flex-direction: column;
+}
+:where(.lp-ind-kn > li) {
+  padding: 10px 0;
+  border-top: 1px solid var(--i-line);
+}
+/* 種別が 1 つだけのときは、名前を横に並べる */
+:where(.lp-ind-kinds[data-lp-cols="1"] .lp-ind-kn) {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 12em), 1fr));
+  column-gap: var(--i-g);
+}
+
+/* ---- 編集画面: 触る場所の大きさ(タッチの端末・狭い画面は 44px 以上。summary は 48px 以上のまま) ---- */
+@media (pointer: coarse) {
+  :where(.lp-ind-logo-slot) {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+}

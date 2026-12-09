@@ -24,6 +24,30 @@ exports[`スタイルあり > bold > 密度 tight 1`] = `
 }
 `;
 
+exports[`スタイルあり > bold > 業種向け 4 種類: 密度 airy 1`] = `
+{
+  "editing": "28897 2764f8ddb92f06c7",
+  "empty": "23627 e1e1e24e5d1bb27b",
+  "public": "24980 37fb99e22a055fa0",
+}
+`;
+
+exports[`スタイルあり > bold > 業種向け 4 種類: 密度 normal 1`] = `
+{
+  "editing": "28897 2764f8ddb92f06c7",
+  "empty": "23629 e7a1be3a3827eb6e",
+  "public": "24982 0e5985234cde8b0a",
+}
+`;
+
+exports[`スタイルあり > bold > 業種向け 4 種類: 密度 tight 1`] = `
+{
+  "editing": "28897 2764f8ddb92f06c7",
+  "empty": "23628 aa9fabafe726d588",
+  "public": "24981 cadeb512fae8089a",
+}
+`;
+
 exports[`スタイルあり > classic > 密度 airy 1`] = `
 {
   "editing": "178447 f7ec0bb473457add",
@@ -45,6 +69,30 @@ exports[`スタイルあり > classic > 密度 tight 1`] = `
   "editing": "178447 f7ec0bb473457add",
   "empty": "99721 830b9986b10dfbfa",
   "public": "158915 b7a763e9ec6bfea6",
+}
+`;
+
+exports[`スタイルあり > classic > 業種向け 4 種類: 密度 airy 1`] = `
+{
+  "editing": "28897 2764f8ddb92f06c7",
+  "empty": "23440 235de9026e30ee58",
+  "public": "24793 cb31c3ddf5e3705d",
+}
+`;
+
+exports[`スタイルあり > classic > 業種向け 4 種類: 密度 normal 1`] = `
+{
+  "editing": "28897 2764f8ddb92f06c7",
+  "empty": "23442 0e1cbee2d7265f9d",
+  "public": "24795 4220d8f4672491e4",
+}
+`;
+
+exports[`スタイルあり > classic > 業種向け 4 種類: 密度 tight 1`] = `
+{
+  "editing": "28897 2764f8ddb92f06c7",
+  "empty": "23441 df81f2f6337a9146",
+  "public": "24794 d2d23b034876fda1",
 }
 `;
 
@@ -72,6 +120,30 @@ exports[`スタイルあり > minimal > 密度 tight 1`] = `
 }
 `;
 
+exports[`スタイルあり > minimal > 業種向け 4 種類: 密度 airy 1`] = `
+{
+  "editing": "28897 2764f8ddb92f06c7",
+  "empty": "23585 a2708d612fc68592",
+  "public": "24938 2cc09a47a540355c",
+}
+`;
+
+exports[`スタイルあり > minimal > 業種向け 4 種類: 密度 normal 1`] = `
+{
+  "editing": "28897 2764f8ddb92f06c7",
+  "empty": "23587 021dd340bfba4433",
+  "public": "24940 d628a2164c290566",
+}
+`;
+
+exports[`スタイルあり > minimal > 業種向け 4 種類: 密度 tight 1`] = `
+{
+  "editing": "28897 2764f8ddb92f06c7",
+  "empty": "23586 91b22dff96cac46c",
+  "public": "24939 af1a49d9ab708ead",
+}
+`;
+
 exports[`スタイルあり > natural > 密度 airy 1`] = `
 {
   "editing": "178447 f7ec0bb473457add",
@@ -96,6 +168,30 @@ exports[`スタイルあり > natural > 密度 tight 1`] = `
 }
 `;
 
+exports[`スタイルあり > natural > 業種向け 4 種類: 密度 airy 1`] = `
+{
+  "editing": "28897 2764f8ddb92f06c7",
+  "empty": "23518 8d0cb3358435f6f7",
+  "public": "24871 622ee22ebb28a7b8",
+}
+`;
+
+exports[`スタイルあり > natural > 業種向け 4 種類: 密度 normal 1`] = `
+{
+  "editing": "28897 2764f8ddb92f06c7",
+  "empty": "23520 011e5fc83fcfd090",
+  "public": "24873 55b1fd52baafc312",
+}
+`;
+
+exports[`スタイルあり > natural > 業種向け 4 種類: 密度 tight 1`] = `
+{
+  "editing": "28897 2764f8ddb92f06c7",
+  "empty": "23519 27ce99d6aab1409d",
+  "public": "24872 4013215ad3169cdf",
+}
+`;
+
 exports[`スタイルあり > pop > 密度 airy 1`] = `
 {
   "editing": "178447 f7ec0bb473457add",
@@ -117,5 +213,29 @@ exports[`スタイルあり > pop > 密度 tight 1`] = `
   "editing": "178447 f7ec0bb473457add",
   "empty": "100059 c738d0a17ae00457",
   "public": "159253 0c3b441c3edc5834",
+}
+`;
+
+exports[`スタイルあり > pop > 業種向け 4 種類: 密度 airy 1`] = `
+{
+  "editing": "28897 2764f8ddb92f06c7",
+  "empty": "23778 bf1b8f8f6ec86472",
+  "public": "25131 549df315654a4e3d",
+}
+`;
+
+exports[`スタイルあり > pop > 業種向け 4 種類: 密度 normal 1`] = `
+{
+  "editing": "28897 2764f8ddb92f06c7",
+  "empty": "23780 b60337bd845f9097",
+  "public": "25133 22ce06f554f6c64d",
+}
+`;
+
+exports[`スタイルあり > pop > 業種向け 4 種類: 密度 tight 1`] = `
+{
+  "editing": "28897 2764f8ddb92f06c7",
+  "empty": "23779 e340a93dd339e077",
+  "public": "25132 60a4486a23ca236b",
 }
 `;

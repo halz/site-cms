@@ -80,8 +80,18 @@ const TYPE_PLACEHOLDERS: Record<string, string> = {
   "news:items.*.body": "本文（空なら表示しません）",
   "news:items.*.tag": "札（例: 営業）",
   "contact:methods.*.note": "一言（例: 受付 10:00〜19:00）",
+  "service:items.*.name": "サービス名（空なら表示しません）",
+  "service:items.*.desc": "どんなサービスか、1〜2 文で（空なら表示しません）",
+  "service:items.*.tags.*": "札（例: 出張可）",
+  "notes:items.*.title": "見出し（例: キャンセルについて）",
+  "notes:items.*.body": "本文（空なら表示しません）",
+  "area:groups.*.label": "まとまりの名前（例: 主な対応エリア）",
+  "area:groups.*.note": "ひとこと（例: 出張費なし）",
+  "area:groups.*.places": "地名を「、」で区切って入力",
+  "clients:items.*.name": "取引先の名前（空なら表示しません）",
+  "clients:items.*.kind": "種別（例: 法人）",
 };
-const TYPE_SINGLE_LINE = new Set(["people:items.*.name", "people:items.*.role", "people:items.*.facts.*", "news:items.*.title", "news:items.*.tag", "contact:methods.*.note"]);
+const TYPE_SINGLE_LINE = new Set(["people:items.*.name", "people:items.*.role", "people:items.*.facts.*", "news:items.*.title", "news:items.*.tag", "contact:methods.*.note", "service:items.*.name", "service:items.*.tags.*", "notes:items.*.title", "area:groups.*.label", "area:groups.*.note", "area:groups.*.places", "clients:items.*.name", "clients:items.*.kind"]);
 const PATH_SINGLE_LINE = new Set(["categories.*.name", "categories.*.note", "categories.*.rows.*.name", "categories.*.rows.*.price", "categories.*.rows.*.duration", "categories.*.rows.*.desc", "footnote", "rows.*.label", "items.*.value", "items.*.unit", "items.*.label", "items.*.caption", "steps.*.title", "steps.*.duration"]);
 const isItemPath = (path: string) => /\.\d+\./.test(path);
 const lastKey = (path: string) => path.split(".").at(-1) ?? path;

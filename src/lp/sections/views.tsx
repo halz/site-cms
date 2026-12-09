@@ -21,6 +21,10 @@ import { Price } from "./core/price/view";
 import { Reasons } from "./core/reasons/view";
 import { Stats } from "./core/stats/view";
 import { Voices } from "./core/voices/view";
+import { Area } from "./industry/area/view";
+import { Clients } from "./industry/clients/view";
+import { Notes } from "./industry/notes/view";
+import { Service } from "./industry/service/view";
 import { Campaign } from "./salon/campaign/view";
 import { Menu } from "./salon/menu/view";
 import { Staff } from "./salon/staff/view";
@@ -50,6 +54,10 @@ export const SECTION_VIEWS: { [T in LpSectionType]: ComponentType<SectionProps<T
   people: People,
   news: News,
   contact: Contact,
+  service: Service,
+  notes: Notes,
+  area: Area,
+  clients: Clients,
 };
 
 /** セクション 1 つを、その種類の表示で描く。editing = 編集画面で描く。styled = スタイルがあるページ(新方式。見た目の役割の印を付ける。従来方式は何も足さない)。rhythm = このセクションの余白・帯(core/rhythm.ts の planRhythm。新方式だけ)。webfont = Web フォントを読み込むページ(core/fonts.ts の lpUsesWebFont) */

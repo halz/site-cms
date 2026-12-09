@@ -9,6 +9,10 @@ import { staffForLp } from "./doc";
 import { resolveContacts } from "./contacts";
 import { richPlain } from "./rich";
 import { planChapters } from "./chapters";
+import { areaShown } from "@/lp/sections/industry/area/def";
+import { clientsFilled } from "@/lp/sections/industry/clients/def";
+import { notesFilled } from "@/lp/sections/industry/notes/def";
+import { serviceFilled } from "@/lp/sections/industry/service/def";
 import { visibleNews } from "@/lp/sections/core/news/def";
 import { shownPriceCategories } from "@/lp/sections/core/price/def";
 import { pickReviews } from "@/lp/sections/social/reviews/def";
@@ -49,7 +53,7 @@ const NONE: LpMetrics = { rendered: false, items: 0, chars: 0, media: false, tab
 const m = (items: number, chars: number, extra: Partial<Pick<LpMetrics, "media" | "table">> = {}): LpMetrics => ({ rendered: true, items, chars, media: false, table: false, ...extra });
 
 /**
- * 内容の量を数える(21 種類)。数え方の表は src/lp/README.md「余白と帯」。
+ * 内容の量を数える(25 種類)。数え方の表は src/lp/README.md「余白と帯」。
  * 編集画面も同じ数え方(編集画面だけ見える空の案内・空の項目は数えない)
  */
 export function sectionMetrics(s: LpSection, data: LpData): LpMetrics {
@@ -140,6 +144,24 @@ export function sectionMetrics(s: LpSection, data: LpData): LpMetrics {
       const links = new Set(resolveContacts(data).map((l) => l.id));
       const n = s.props.methods.filter((x) => links.has(x.ref)).length;
       return n ? m(n, 0, { media: s.variant === "split" && Boolean(s.props.image) }) : NONE;
+    }
+    // 業種向け(P7a): 表示と同じ判定(各 def.ts の *Filled・areaShown)で数える。どれも自分の色(強調色の帯)は持たない
+    case "service": {
+      const xs = s.props.items.filter(serviceFilled);
+      return xs.length ? m(xs.length, sum(xs.map((x) => x.desc)), { media: s.variant === "photo" && xs.some((x) => x.image) }) : NONE;
+    }
+    case "notes": {
+      const xs = s.props.items.filter(notesFilled);
+      return xs.length ? m(xs.length, sum(xs.map((x) => x.body))) : NONE;
+    }
+    case "area": {
+      // 項目 = 地名のある(出る)グループの数 / 字数 = 地名の字数(同じ名前を 1 つにまとめたあと)
+      const gs = areaShown(s.props.groups);
+      return gs.length ? m(gs.length, gs.reduce((n, g) => n + g.places.join("").length, 0)) : NONE;
+    }
+    case "clients": {
+      const xs = s.props.items.filter(clientsFilled);
+      return xs.length ? m(xs.length, 0) : NONE;
     }
   }
 }
@@ -259,6 +281,14 @@ export function sectionCounts(s: LpSection, mt: Pick<LpMetrics, "items">): numbe
     for (const c of shownPriceCategories(s.props.categories)) out[c.ci] = c.rows.length;
     return out;
   }
+  // 対応エリア: [出るグループの数, グループごとの地名の数(グループの並びのまま。出ないグループは 0)]。一覧の列数は、グループごとの地名の数で決まる
+  if (s.type === "area") {
+    const out = s.props.groups.map(() => 0);
+    for (const g of areaShown(s.props.groups)) out[g.i] = g.places.length;
+    return [mt.items, ...out];
+  }
+  // 取引先: [出る項目の数, 種別の数(空でない種別。種別ごとの列数を決める)]
+  if (s.type === "clients") return [mt.items, new Set(s.props.items.filter(clientsFilled).map((x) => x.kind.trim()).filter(Boolean)).size];
   return [mt.items];
 }
 
