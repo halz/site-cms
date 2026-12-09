@@ -26,8 +26,11 @@ export const NUM_K = {
   device: { latinSans: 0.62, latinSerif: 0.62, latinCondensed: 0.5, page: 0.69 },
 } as const;
 
-/** 全角の字(◯・全角数字・漢字など)の幅(em)。◯ の実測は 0.975em */
-const WIDE_EM = 1;
+/**
+ * 全角の字(◯・全角数字・漢字など)の幅(em)。漢字・全角数字は 1em ちょうど。◯ は書体で違う(macOS の Hiragino 0.975em。CI の Linux の書体は 1em を超え、全角 6 字を 1em で計算すると 4px ほどはみ出した)ので、約 10% の余裕を持つ。
+ * 実際の ◯ の幅がこの値以下であることは、tests/browser/stat-unit.spec.ts が、その環境の書体で測って確かめる。
+ */
+export const WIDE_EM = 1.1;
 /** 列の内側の余白(px。両側 16px)・数字と単位の間隔(px。gap-x-1)・単位の大きさの下限(px。1 つだけのときは 20px)・単位の大きさの倍率(数字の大きさに対して) */
 export const STAT_PAD = 32;
 export const STAT_GAP = 4;
@@ -60,12 +63,13 @@ export type StatWidth = {
 /** 1 つの数字(と単位)の幅の内訳 */
 export function statWidthOf(value: string, unit: string): StatWidth {
   let latin = 0;
-  let wide = 0;
+  let wideChars = 0;
   for (const ch of value.trim()) {
     if (ch.charCodeAt(0) < 0x80 || ch === "¥" || ch === "€") latin += latinWeight(ch);
-    else wide += WIDE_EM;
+    else wideChars += 1;
   }
-  return { latin, wide, unit: [...unit.trim()].length };
+  // (小数の足し算の誤差を残さない)
+  return { latin, wide: Math.round(wideChars * WIDE_EM * 100) / 100, unit: [...unit.trim()].length };
 }
 
 /** 数字の幅(em)= 英数字 × k + 全角(単位は含まない) */

@@ -50,15 +50,32 @@ test.describe("main で作った保存値(eyebrow なし)", () => {
       for (const s of published.sections) if ((TYPES_WITH_EYEBROW_ADDED as readonly string[]).includes(s.type)) expect(s.props.eyebrow ?? "", `${s.type}: 公開された値の eyebrow は空`).toBe("");
       // 最初の公開は共通のヘッダー・ナビを作り、公開ページに反映されるのは次の取り直しから(ページの外側の違い)。1 回目は捨て、2 回目を比べる
       await html("compat-after-1");
-      const after = await html("compat-after-2");
-      // main の保存値(eyebrow なし)をそのまま公開版にした場合の HTML(同じ共通設定のもとで取る)
-      await c.execute({ sql: "update lp_pages set published = ?, published_at = ? where id = ?", args: [savedBefore, new Date().toISOString(), PAGE_ID.style] });
-      await html("compat-before-1");
-      const before = await html("compat-before-2");
-      expect(before).toContain('data-lp-style="natural"');
-      // (違う場合は、最初に違う場所の前後を出す)
-      const at = [...after].findIndex((ch, i) => ch !== before[i]);
-      expect(at === -1 && after.length === before.length ? "同じ" : `違う: ${at} 文字目 前=${before.slice(Math.max(0, at - 100), at + 260)} 後=${after.slice(Math.max(0, at - 100), at + 260)}`, "公開ページの HTML は、main の保存値のまま公開されていたものと、1 バイトも同じ").toBe("同じ");
+      const publishedAfter = String(await publishedJson());
+      let n = 0;
+      let diff = "";
+      // Next は、メタデータ(アイコンの指定など)が間に合うかどうかで、HTML の流し方(<head> の受け渡しの行 = IconMark の参照)を変えることがある(遅い環境で出る。ページの内容とは関係ない)。
+      // だから 1 回の取得で決めず、取り直して(URL 名を変えるので、毎回作り直す)、同じになるまで待つ。本当に内容が違うときは、何回取っても違うので、失敗する
+      await expect
+        .poll(
+          async () => {
+            n += 1;
+            const set = async (json: string) => c.execute({ sql: "update lp_pages set published = ?, published_at = ? where id = ?", args: [json, new Date().toISOString(), PAGE_ID.style] });
+            // 公開した版(画面から公開したあとの HTML)
+            await set(publishedAfter);
+            const after = await html(`compat-after-${n}-b`);
+            // main の保存値(eyebrow なし)をそのまま公開版にした場合の HTML(同じ共通設定のもとで取る)
+            await set(savedBefore);
+            await html(`compat-before-${n}-a`);
+            const before = await html(`compat-before-${n}-b`);
+            expect(before).toContain('data-lp-style="natural"');
+            // (違う場合は、最初に違う場所の前後を出す)
+            const at = [...after].findIndex((ch, i) => ch !== before[i]);
+            diff = at === -1 && after.length === before.length ? "同じ" : `違う: ${at} 文字目 前=${before.slice(Math.max(0, at - 100), at + 260)} 後=${after.slice(Math.max(0, at - 100), at + 260)}`;
+            return diff;
+          },
+          { message: "公開ページの HTML は、main の保存値のまま公開されていたものと、1 バイトも同じ(取り直しても違う = 内容の違い)", timeout: 60_000, intervals: [0] },
+        )
+        .toBe("同じ");
     } finally {
       const c2 = await openDb();
       if (siteBefore === null) await c2.execute("delete from settings where key = 'lp-site'");

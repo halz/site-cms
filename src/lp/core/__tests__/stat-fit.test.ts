@@ -1,17 +1,17 @@
 // 「数字で見る」の数字の大きさ(core/stat-fit.ts): いちばん長い数字の字数から、列に収まる大きさを決める
 import { describe, expect, it } from "vitest";
 import { LP_STYLE_IDS, resolveTheme } from "../style";
-import { NUM_K, STAT_BORDER, STAT_FLOOR, STAT_GAP, STAT_PAD, STAT_UNIT_MIN, STAT_UNIT_MIN_SINGLE, STAT_UNIT_RATIO, STAT_SLOTS, statBase, statCandidates, statFitOf, statSizePx, statVars, statWidthOf } from "../stat-fit";
+import { NUM_K, STAT_BORDER, STAT_FLOOR, STAT_GAP, STAT_PAD, STAT_UNIT_MIN, STAT_UNIT_MIN_SINGLE, STAT_UNIT_RATIO, STAT_SLOTS, WIDE_EM, statBase, statCandidates, statFitOf, statSizePx, statVars, statWidthOf } from "../stat-fit";
 
 describe("数字の幅の内訳", () => {
-  it("数字は 1・「,」「.」は 0.5・「+」は 1.1・「%」は 1.9(英数字は k の倍数)。全角(◯)は 1em。単位は字数", () => {
+  it("数字は 1・「,」「.」は 0.5・「+」は 1.1・「%」は 1.9(英数字は k の倍数)。全角(◯)は WIDE_EM(1.1em)。単位は字数", () => {
     expect(statWidthOf("92", "")).toEqual({ latin: 2, wide: 0, unit: 0 });
     expect(statWidthOf("1,200", "件")).toEqual({ latin: 4.5, wide: 0, unit: 1 });
     expect(statWidthOf("98.5", "%")).toEqual({ latin: 3.5, wide: 0, unit: 1 });
     expect(statWidthOf("100+", "")).toEqual({ latin: 4.1, wide: 0, unit: 0 });
     expect(statWidthOf("12%", "")).toEqual({ latin: 3.9, wide: 0, unit: 0 });
-    expect(statWidthOf("◯", "")).toEqual({ latin: 0, wide: 1, unit: 0 });
-    expect(statWidthOf("◯,◯◯◯", "円")).toEqual({ latin: 0.5, wide: 4, unit: 1 });
+    expect(statWidthOf("◯", "")).toEqual({ latin: 0, wide: WIDE_EM, unit: 0 });
+    expect(statWidthOf("◯,◯◯◯", "円")).toEqual({ latin: 0.5, wide: 4.4, unit: 1 });
   });
   it("前後の空白は数えない。空の数字は 0", () => {
     expect(statWidthOf("  8  ", "  ")).toEqual({ latin: 1, wide: 0, unit: 0 });
@@ -67,7 +67,7 @@ describe("数字の幅の内訳", () => {
     }
   });
   it("CSS に渡す値: 1 つ目は無印、2 つ目以降は -2・-3・-4(空のときは 1 字ぶんの既定)", () => {
-    expect(statVars([{ value: "◯,◯◯◯", unit: "円" }])).toEqual({ "--lp-stat-latin": 0.5, "--lp-stat-wide": 4, "--lp-stat-unit": 1 });
+    expect(statVars([{ value: "◯,◯◯◯", unit: "円" }])).toEqual({ "--lp-stat-latin": 0.5, "--lp-stat-wide": 4.4, "--lp-stat-unit": 1 });
     expect(statVars([{ value: "123456", unit: "万円" }])).toEqual({ "--lp-stat-latin": 6, "--lp-stat-wide": 0, "--lp-stat-unit": 2 });
     expect(statVars([])).toEqual({ "--lp-stat-latin": 1, "--lp-stat-wide": 0, "--lp-stat-unit": 0 });
     const two = statVars([{ value: "◯◯◯◯◯◯", unit: "" }, { value: "◯◯◯◯◯", unit: "年間" }]);
