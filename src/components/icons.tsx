@@ -252,6 +252,13 @@ export const ChevronUp = (p: P) => (
     <path d="M3.4 8.6 7 5l3.6 3.6" />
   </Svg>
 );
+/** 丸の中に i(お知らせ・補足。⚠ のような警告ではない) */
+export const InfoIcon = (p: P) => (
+  <Svg {...p}>
+    <circle cx="7" cy="7" r="5.6" />
+    <path d="M7 6.4v3.2M7 4.2v.1" />
+  </Svg>
+);
 export const AlertIcon = (p: P) => (
   <Svg {...p}>
     <path d="M7 1.8 12.6 11.8H1.4z" />

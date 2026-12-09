@@ -69,15 +69,23 @@
   font-weight: var(--lp-fw-strong);
 }
 /* 大きな数字(lp-stat。「数字で見る」の 1 項目の数字 + 単位の枠): 大きさ = min(max(--lp-fs-num, 下限), 列に収まる大きさ)。収まることを、下限より優先する。
-   列に収まる大きさ = (列の幅 − 内側の余白 24px) ÷ 数字の幅(em)。数字の幅 = 英数字の幅 × k(--lp-num-k)+ 全角・単位の幅(core/stat-fit.ts)。
-   --lp-stat-latin・--lp-stat-extra・--lp-stat-cols・--lp-stat-sp は、並べる箱(ul)に view が付ける。スマホ(〜767px)は --lp-stat-sp 列(2 列。1 つだけは 1 列)・左右の余白 計 48px */
+   列に収まる大きさ(core/stat-fit.ts の fit と同じ式)= min((A − 単位の下限 × 単位の字数) ÷ base, A ÷ (base + 0.4 × 単位の字数))。
+   A = 列の幅 − 内側の余白 32px − 数字と単位の間隔 4px。base = 英数字の幅 × k(--lp-num-k)+ 全角の幅。単位の大きさは max(単位の下限, 数字の 0.4 倍)なので、
+   数字が小さくなっても単位は下限(12px。1 つだけは 20px)より小さくならず、その幅まで見込む。数字と単位は 1 行(flex-wrap: nowrap)。
+   --lp-stat-latin・-wide・-unit・-umin・-cols・-sp は、並べる箱(ul)に view が付ける。スマホ(〜767px)は --lp-stat-sp 列(2 列。1 つだけは 1 列)・左右の余白 計 48px */
 :where([data-lp-style] .lp-stat) {
-  --lp-stat-fit: calc(((100cqw - 48px) / var(--lp-stat-sp, 2) - 24px) / (var(--lp-stat-latin, 1) * var(--lp-num-k, 0.6) + var(--lp-stat-extra, 0)));
+  --lp-stat-a: calc((100cqw - 48px) / var(--lp-stat-sp, 2) - 36px);
+  --lp-stat-base: calc(var(--lp-stat-latin, 1) * var(--lp-num-k, 0.6) + var(--lp-stat-wide, 0));
+  --lp-stat-fit: min(
+    (var(--lp-stat-a) - var(--lp-stat-umin, 12) * 1px * var(--lp-stat-unit, 0)) / var(--lp-stat-base),
+    var(--lp-stat-a) / (var(--lp-stat-base) + 0.4 * var(--lp-stat-unit, 0))
+  );
+  flex-wrap: nowrap;
   font-size: min(max(var(--lp-fs-num), var(--lp-stat-floor-sp, 30px)), var(--lp-stat-fit));
 }
 @container (min-width: 48rem) {
   :where([data-lp-style] .lp-stat) {
-    --lp-stat-fit: calc(((min(100cqw, 1024px) - 96px) / var(--lp-stat-cols, 1) - 24px) / (var(--lp-stat-latin, 1) * var(--lp-num-k, 0.6) + var(--lp-stat-extra, 0)));
+    --lp-stat-a: calc((min(100cqw, 1024px) - 96px) / var(--lp-stat-cols, 1) - 36px);
     font-size: min(max(var(--lp-fs-num), var(--lp-stat-floor-pc, 36px)), var(--lp-stat-fit));
   }
 }
@@ -214,6 +222,12 @@
 :where([data-lp-style] :is(.lp-lead, .lp-body)) {
   max-width: var(--lp-measure);
 }
+/* よくある質問の問い(lp-faq-q。Q の横の 1 文)は、見出しと同じ text-wrap: balance + 文節の折り返し。pretty だけでは「か？」の 2 字だけが最後の行に残ることがある(P6b QA)。
+   問い 1 文(最大 3〜4 行)だけに付ける(本文・答えは pretty のまま)。text-wrap は行を作る枠(問いの外側の span。flex の子)に付ける */
+:where([data-lp-style] .lp-faq-q) {
+  text-wrap: balance;
+  word-break: auto-phrase;
+}
 
 /* 編集画面の空の英字ラベル(欄: data-placeholder がある)の案内文(自動で入るラベル)。案内文は、欄の ::before に出る(EditableText)が、スタイルの飾り(線・点・章の番号)が
    ::before を使うスタイルでは飾りが勝って見えない(ラベルが空だと、編集画面だけ英字が消えて見える)。その場合は ::after に出す(公開ページには data-placeholder が無い = 影響しない) */
@@ -310,8 +324,8 @@
   justify-content: flex-start;
 }
 /* 数字で見る(statlist = 列の並び / stat = 1 列 / statsp・statpc = スマホ・PC で、その段の先頭の列。デザイナーの G5)。
-   左寄せのスタイルだけ: 数字・ラベル・補足を左寄せにし、先頭の列の左の余白(px-3)を 0 にして、見出しの左端と先頭の数字の左端をそろえる。
-   段の最後が余る並びも左から詰める。縦の細線(border-l)は、先頭以外の列の左に残る(線のあとの余白 12px はそのまま) */
+   左寄せのスタイルだけ: 数字・ラベル・補足を左寄せにし、先頭の列の左の余白(px-4)を 0 にして、見出しの左端と先頭の数字の左端をそろえる。
+   段の最後が余る並びも左から詰める。縦の細線(border-l)は、先頭以外の列の左に残る(線のあとの余白 16px はそのまま) */
 :where([data-lp-style][data-lp-align="left"] [data-lp-k~="statlist"]) {
   justify-content: flex-start;
 }
@@ -327,7 +341,7 @@
 }
 @container (min-width: 48rem) {
   :where([data-lp-style][data-lp-align="left"] [data-lp-k~="stat"]) {
-    padding-left: 0.75rem;
+    padding-left: 1rem;
   }
   :where([data-lp-style][data-lp-align="left"] [data-lp-k~="statpc"]) {
     padding-left: 0;

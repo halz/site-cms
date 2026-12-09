@@ -159,9 +159,15 @@ describe("lp-style.css: 蛍光マーカー(--lp-hl)を地に使う所は、上�
 describe("役割の印(項目の見出し・数字・太字): 新方式の全デザイン案に出る", () => {
   it("lp-h3 / lp-strong / lp-stat が、新方式にだけ付く(従来方式には 1 つも付かない)", () => {
     const styled = ALL_CASES.map(({ type, variant }) => view(richSection(type, variant, "x1"), true)).join("");
-    for (const role of ["lp-h3", "lp-strong", "lp-stat", "lp-nonum", "lp-aligned"]) expect(styled, role).toContain(role);
+    for (const role of ["lp-h3", "lp-strong", "lp-stat", "lp-nonum", "lp-aligned", "lp-faq-q"]) expect(styled, role).toContain(role);
     expect(styled).toContain("--lp-stat-latin");
+    expect(styled).toContain("--lp-stat-unit");
     const legacy = ALL_CASES.map(({ type, variant }) => view(richSection(type, variant, "x1"), false)).join("");
-    expect(legacy).not.toMatch(/lp-(h3|strong|stat|nonum|aligned)\b|--lp-stat-latin/);
+    expect(legacy).not.toMatch(/lp-(h3|strong|stat|nonum|aligned|faq-q)\b|--lp-stat-(latin|unit|wide)/);
+    // 数字の列の内側の余白: 新方式は px-4(32px)、従来方式は px-3(24px)のまま
+    const stats = (look: boolean) => view(richSection("stats", "row", "x1"), look);
+    expect(stats(true)).toMatch(/<li class="[^"]*\bpx-4\b/);
+    expect(stats(false)).toMatch(/<li class="[^"]*\bpx-3\b/);
+    expect(stats(false)).not.toMatch(/<li class="[^"]*\bpx-4\b/);
   });
 });

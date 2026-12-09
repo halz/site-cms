@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { ChevronLeft, ClockIcon, MonitorIcon, RedoIcon, SmartphoneIcon, Tag, UndoIcon } from "@/lp/host/ui";
 import { type LpData, type LpDoc, LP_SECTIONS, type LpSection, type LpSectionType, LP_STATUS_LABELS, lpStatus, newSectionId } from "@/lp/core/doc";
-import { newAccentBand } from "@/lp/core/rhythm";
+import { ACCENT_BAND_NOTICE_MIN, accentBandIds, newAccentBand } from "@/lp/core/rhythm";
 import { sampleLeft } from "@/lp/core/sample";
 import { type DocOp, opsFor } from "@/lp/core/track";
 import { commit, duplicateSection, type History, initHistory, insertSection, moveSection, moveSectionTo, redo, removeSection, setHidden, undo } from "@/lp/core/edit";
@@ -89,6 +89,12 @@ export function LpEditor({
   // 強調色の帯が 3 つ以上になったことの知らせ(出す先のセクションの ID)。同じページでは 1 回だけ(閉じたあとも出し直さない)
   const [bandNoticeId, setBandNoticeId] = useState<string | null>(null);
   const bandNoticeDone = useRef(false);
+  // 知らせは「いま 3 つ以上の帯があり、その先がまだ帯のまま」の間だけ出す。帯が 2 つ以下に減った(元に戻す・色やデザインを替える・削除・非表示)か、
+  // 先のセクションが帯でなくなった・なくなったら、その場で消す。1 回だけ出す記録(bandNoticeDone)は残すので、やり直す・選び直しても出し直さない
+  if (bandNoticeId) {
+    const bands = accentBandIds(doc.sections, data);
+    if (bands.length < ACCENT_BAND_NOTICE_MIN || !bands.includes(bandNoticeId)) setBandNoticeId(null);
+  }
   // サンプルのまま残っている文章(いまの内容から数える。書き換えると減る)
   const left = useMemo(() => sampleLeft(doc), [doc]);
   const goNext = useGoToNextSample();
@@ -469,6 +475,7 @@ export function LpEditor({
         <aside
           className="h-[46dvh] shrink-0 overflow-y-auto overscroll-contain border-t border-border bg-card [scrollbar-gutter:stable] lg:h-auto lg:w-[380px] lg:border-t-0 lg:border-l"
           aria-label="編集パネル"
+          data-lp-panel
         >
           <Sidebar
             doc={doc}

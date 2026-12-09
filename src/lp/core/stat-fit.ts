@@ -1,12 +1,15 @@
 // 「数字で見る」の数字の大きさ(段階 2C 後半 = P6b。design/style-review-p5.md 5.6)。
-// 「列に収まる大きさ」を、項目の数と幅だけでなく、いちばん長い数字の文字数から決める。短い数字(2・92)は、スタイルの大きさ(--lp-fs-num)のまま、長い数字(1,200・◯,◯◯◯)だけ小さくなる。
+// 「列に収まる大きさ」を、項目の数と幅だけでなく、いちばん長い数字の文字数・単位の字数から決める。短い数字(2・92)は、スタイルの大きさ(--lp-fs-num)のまま、長い数字(1,200・◯,◯◯◯)だけ小さくなる。
+// 数字と単位は 1 行に収める(単位が 2 行目に落ちない)。単位の大きさは max(12px, 数字の 0.4 倍)なので、数字が小さくなっても単位は 12px より小さくならない(1 つだけのときは max(20px, 0.36 倍)。下の「単位の下限」)。
 //
-//   列の幅 W = (枠の幅 − 左右の余白 − 列ごとの内側の余白 24px × 列数) / 列数
-//   数字の幅(em) = 数字の字数 × k + 全角の字数 + 単位の字数 × 0.5          (k = 英字の書体の数字 1 つの幅(em))
-//   fit = W / 数字の幅(em)          → 数字の大きさ = min(max(--lp-fs-num, 下限), fit)(収まることを、下限より優先する)
+//   使える幅 A = (枠の幅 − 左右の余白) / 列数 − 列の内側の余白 32px(両側 16px)− 数字と単位の間隔 4px
+//   数字の幅 = 数字の大きさ S × base                  base = 英数字 × k + 全角(em)
+//   単位の幅 = 単位の字数 u × max(下限 12px, 0.4 × S)  (単位は 1 字 1em として数える。全角・「%」でも超えない)
+//   収まる条件: S × base + u × 12px ≤ A(単位が下限のとき)かつ S × (base + 0.4 × u) ≤ A(単位が 0.4 倍のとき)
+//   fit = min( (A − 12px × u) / base , A / (base + 0.4 × u) )        → 数字の大きさ = min(max(--lp-fs-num, 下限), fit)(収まることを、下限より優先する)
 //
-// ここ(純関数)が決めるのは「数字の幅(em)」の字数の部分と、k(書体ごとの実測)。W と min/max は CSS(lp-style.css の lp-stat)が、コンテナの幅(cqw)から計算する。
-// 従来方式(スタイルなし)の表示は、これまでの大きさのまま(この計算を使わない)。
+// ここ(純関数)が決めるのは、base の字数の部分(英数字・全角)と単位の字数、k(書体ごとの実測)。A と min/max は CSS(lp-style.css の lp-stat)が、コンテナの幅(cqw)から計算する。
+// 1 つの「数字で見る」の中の数字は、すべて同じ大きさ(いちばん広い数字で決める)。従来方式(スタイルなし)の表示は、これまでの大きさのまま(この計算を使わない)。
 
 /**
  * 数字 1 つの幅 k(em。tabular-nums)。実測(tests/browser の測定。Chromium・macOS・web フォントを読み込んだ状態)に、約 4% の余裕を足した値。
@@ -22,8 +25,14 @@ export const NUM_K = {
 
 /** 全角の字(◯・全角数字・漢字など)の幅(em)。◯ の実測は 0.975em */
 const WIDE_EM = 1;
-/** 単位 1 字の幅(em。数字の大きさに対して。単位は数字の 0.4 倍の大きさで、全角でも 0.4em なので、0.5 は余裕を見た値) */
+/** いちばん広い数字を選ぶときだけ使う、単位 1 字の幅(em。選ぶ順位の目安。実際の fit は単位の字数 u から別に計算する) */
 const UNIT_EM = 0.5;
+/** 列の内側の余白(px。両側 16px)・数字と単位の間隔(px。gap-x-1)・単位の大きさの下限(px。1 つだけのときは 20px)・単位の大きさの倍率(数字の大きさに対して) */
+export const STAT_PAD = 32;
+export const STAT_GAP = 4;
+export const STAT_UNIT_MIN = 12;
+export const STAT_UNIT_MIN_SINGLE = 20;
+export const STAT_UNIT_RATIO = 0.4;
 
 /** 英数字・記号 1 字の幅(「数字 1 つの幅 k」の何倍か)。書体を問わず、いちばん広い値(実測。Oswald の「%」は数字の 1.85 倍) */
 function latinWeight(ch: string): number {
@@ -41,7 +50,7 @@ export type StatWidth = {
   latin: number;
   /** 全角の字の幅(em) */
   wide: number;
-  /** 単位の幅(em) */
+  /** 単位の字数(1 字 = 1em として数える) */
   unit: number;
 };
 
@@ -53,11 +62,13 @@ export function statWidthOf(value: string, unit: string): StatWidth {
     if (ch.charCodeAt(0) < 0x80 || ch === "¥" || ch === "€") latin += latinWeight(ch);
     else wide += WIDE_EM;
   }
-  return { latin, wide, unit: [...unit.trim()].length * UNIT_EM };
+  return { latin, wide, unit: [...unit.trim()].length };
 }
 
-/** 幅(em)= 英数字 × k + 全角 + 単位 */
-export const statEm = (w: StatWidth, k: number): number => w.latin * k + w.wide + w.unit;
+/** 数字の幅(em)= 英数字 × k + 全角(単位は含まない) */
+export const statBase = (w: StatWidth, k: number): number => w.latin * k + w.wide;
+/** いちばん広い数字を選ぶ順位の目安(単位 1 字 = 0.5em で足す) */
+export const statEm = (w: StatWidth, k: number): number => statBase(w, k) + w.unit * UNIT_EM;
 
 /**
  * 並ぶ数字のうち、いちばん幅が広いもの(基準の k = 0.55 で比べる。書体で k が変わっても、全角の混じる数字でない限り順位は同じ)。
@@ -73,22 +84,25 @@ export function widestStat(items: readonly { value: string; unit: string }[]): S
   return best;
 }
 
-/** CSS に渡す値: --lp-stat-latin(英数字の幅 = k の倍数)・--lp-stat-extra(全角 + 単位の幅 em)。幅(em)= latin × k + extra。k は --lp-num-k(スタイル・書体ごと) */
-export function statVars(items: readonly { value: string; unit: string }[]): { "--lp-stat-latin": number; "--lp-stat-extra": number } {
+/** CSS に渡す値: --lp-stat-latin(英数字の幅 = k の倍数)・--lp-stat-wide(全角の幅 em)・--lp-stat-unit(単位の字数)。base(em)= latin × k + wide。k は --lp-num-k(スタイル・書体ごと) */
+export function statVars(items: readonly { value: string; unit: string }[]): { "--lp-stat-latin": number; "--lp-stat-wide": number; "--lp-stat-unit": number } {
   const w = widestStat(items) ?? { latin: 1, wide: 0, unit: 0 };
-  return { "--lp-stat-latin": round(w.latin), "--lp-stat-extra": round(w.wide + w.unit) };
+  return { "--lp-stat-latin": round(w.latin), "--lp-stat-wide": round(w.wide), "--lp-stat-unit": w.unit };
 }
 const round = (n: number) => Math.round(n * 100) / 100;
 
 /**
  * 数字の大きさ(px)を、幅(コンテナ幅 container・列の数 cols・k)から決める(CSS の計算と同じ式。テスト・報告の表に使う)。
  * mode = "pc"(枠 768px 以上。枠は最大 1024px・左右の余白 計 96px)/ "sp"(2 列・左右の余白 計 48px。1 つだけのときは全幅)
- * 下限(floor)より、収まること(fit)を優先する
+ * single = 1 つだけのとき(単位の大きさの下限が 20px)。下限(floor)より、収まること(fit)を優先する
  */
-export function statSizePx(opts: { container: number; cols: number; mode: "pc" | "sp"; w: StatWidth; k: number; num: number; floor: number }): number {
-  const { container, cols, mode, w, k, num, floor } = opts;
+export function statSizePx(opts: { container: number; cols: number; mode: "pc" | "sp"; w: StatWidth; k: number; num: number; floor: number; single?: boolean }): number {
+  const { container, cols, mode, w, k, num, floor, single = false } = opts;
   const frame = mode === "pc" ? Math.min(container, 1024) - 96 : container - 48;
-  const fit = (frame / cols - 24) / statEm(w, k);
+  const avail = frame / cols - STAT_PAD - STAT_GAP;
+  const base = statBase(w, k);
+  const unitMin = single ? STAT_UNIT_MIN_SINGLE : STAT_UNIT_MIN;
+  const fit = Math.min((avail - unitMin * w.unit) / base, avail / (base + STAT_UNIT_RATIO * w.unit));
   return Math.min(Math.max(num, floor), fit);
 }
 

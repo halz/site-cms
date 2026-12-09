@@ -44,7 +44,7 @@ export function plainTextWith(pageLinks: Readonly<Record<number, string>>): LpTe
 //       lp-stat = 「数字で見る」の大きな数字の枠(--lp-fs-num) / lp-nonum = lp-eyebrow に添えて、和の章の番号(其の一)を付けない・数えない(メインビジュアル) /
 //       lp-aligned = セクションの注・空の案内(従来は中央寄せ)。見出しを左寄せにするスタイル(data-lp-align=left)では、見出しに合わせて左寄せにする
 export type LpRole = "sec" | "card" | "flush" | "shape" | "img" | "btn" | "chip" | "row" | "gap" | "gapy" | "stack" | "head" | "hero" | "heroMin" | "heroPad" | "heroPhoto" | "heroImg" | "narrow" | "full" | "col" | "measure" | "read" | "start" | "startx" | "statlist" | "stat" | "statsp" | "statpc" | "hline";
-export type LpTextRole = "lp-eyebrow" | "lp-lead" | "lp-body" | "lp-num" | "lp-step" | "lp-latin" | "lp-time" | "lp-h3" | "lp-strong" | "lp-stat" | "lp-nonum" | "lp-aligned";
+export type LpTextRole = "lp-eyebrow" | "lp-lead" | "lp-body" | "lp-num" | "lp-step" | "lp-latin" | "lp-time" | "lp-h3" | "lp-strong" | "lp-stat" | "lp-nonum" | "lp-aligned" | "lp-faq-q";
 export type LpLook = {
   /** スタイルがあるか(新方式) */
   styled: boolean;

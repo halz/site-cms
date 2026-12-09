@@ -5,6 +5,7 @@ export function Faq({ section: s, text, editing, look: k = LEGACY_LOOK }: Sectio
   const p = s.props;
   const items = shownItems(p.items, editing, (x) => Boolean(x.q.trim()));
   if (!items.length && !editing) return null;
+  // 質問の折り返し(新方式): 問いは 1 文なので、行の長さをそろえて(balance)文節で折り、最後の行に「か？」だけ残さない(lp-faq-q。lp-style.css)。折り返しは、行を作る外側の枠(flex-1)に付ける
   const q = (i: number, value: string) => text({ sectionId: s.id, path: `items.${i}.q`, value, as: "span", className: `text-[15px] leading-relaxed font-semibold${k.cls("lp-strong")}` });
   const a = (i: number, value: string) => text({ sectionId: s.id, path: `items.${i}.a`, value, as: "p", className: `text-[14px] leading-[1.9] text-(--lp-muted)${k.cls("lp-body")}` });
   const mark = (c: string, accent: boolean) => (
@@ -31,7 +32,7 @@ export function Faq({ section: s, text, editing, look: k = LEGACY_LOOK }: Sectio
               <details key={i} className="group border-b border-(--lp-line) first:border-t" {...k.at("read")} {...itemAttrs(editing, "items", i, "質問")}>
                 <summary className="flex cursor-pointer list-none items-start gap-3 py-5 [&::-webkit-details-marker]:hidden" {...k.at("row")}>
                   {mark("Q", true)}
-                  <span className="flex-1">{q(i, it.q)}</span>
+                  <span className={`flex-1${k.cls("lp-faq-q")}`}>{q(i, it.q)}</span>
                   <span className="mt-1 text-(--lp-muted) transition-transform group-open:rotate-45" aria-hidden>
                     ＋
                   </span>
@@ -45,7 +46,7 @@ export function Faq({ section: s, text, editing, look: k = LEGACY_LOOK }: Sectio
               <div key={i} className="flex flex-col gap-3 border-b border-(--lp-line) py-5 first:border-t" {...k.at("row", "read")} {...itemAttrs(editing, "items", i, "質問")}>
                 <div className="flex gap-3">
                   {mark("Q", true)}
-                  <span className="flex-1">{q(i, it.q)}</span>
+                  <span className={`flex-1${k.cls("lp-faq-q")}`}>{q(i, it.q)}</span>
                 </div>
                 <div className="flex gap-3">
                   {mark("A", false)}

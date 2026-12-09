@@ -195,23 +195,26 @@ const VALUES: { v: string; unit: string }[] = [
   { v: "100", unit: "件" },
   { v: "1,200", unit: "件" },
   { v: "98.5", unit: "%" },
+  { v: "12,345", unit: "件" },
   { v: "◯", unit: "件" },
   { v: "◯◯◯", unit: "件" },
 ];
 const WIDTHS = [320, 390, 1100, 1920] as const;
 const statItems = (n: number, v: string, unit: string) => Array.from({ length: n }, (_, i) => ({ value: v, unit, label: `ラベル ${i + 1}`, caption: "" }));
 const sizes: Record<string, number> = {};
+/** 短い数字がスタイルの大きさに収まるか(収まるなら、その大きさ。収まらないなら -1) */
+const exact: Record<string, number> = {};
 test.afterAll(() => {
   if (process.env.STAT_SIZE_OUT && Object.keys(sizes).length) writeFileSync(process.env.STAT_SIZE_OUT, JSON.stringify(sizes, null, 1));
 });
 
 test.describe("「数字で見る」の数字の大きさ", () => {
-  test("幅 320・390・1100・1920 × 数字 7 通り × 5 スタイル × 2・4・5 個: 数字は枠からはみ出さない。短い数字はスタイルの大きさのまま", async ({ page }) => {
+  test("幅 320・390・1100・1920 × 数字 8 通り × 5 スタイル × 3・4・5 個: 数字は枠からはみ出さない。短い数字はスタイルの大きさのまま", async ({ page }) => {
     test.setTimeout(420_000);
     await resetPage("styleAll");
     for (const style of LP_STYLE_IDS) {
       for (const { v, unit } of VALUES) {
-        await install("styleAll", [sec("hero", "h", "center"), ...[2, 4, 5].map((n) => sec("stats", `s${n}`, "row", { heading: `${n} 個`, items: statItems(n, v, unit) }))], THEME(style));
+        await install("styleAll", [sec("hero", "h", "center"), ...[3, 4, 5].map((n) => sec("stats", `s${n}`, "row", { heading: `${n} 個`, items: statItems(n, v, unit) }))], THEME(style));
         for (const width of WIDTHS) {
           await preview(page, "styleAll", width);
           const r = await page.evaluate(() => {
@@ -230,7 +233,24 @@ test.describe("「数字で見る」の数字の大きさ", () => {
                     const left = Math.min(...kids.map((k) => k.left));
                     return { over: Math.max(right - lr.right, lr.left - left, ps[i].scrollWidth - ps[i].clientWidth), lines: new Set(kids.map((k) => Math.round(k.top))).size };
                   });
-                  return { n: lis.length, px: parseFloat(getComputedStyle(ps[0]).fontSize), num: getComputedStyle(ps[0]).getPropertyValue("--lp-fs-num"), over: Math.max(...rows.map((x) => x.over)), lines: Math.max(...rows.map((x) => x.lines)) };
+                  // スタイルの大きさ(--lp-fs-num)・下限・列に収まる大きさ(--lp-stat-fit)を、数字の枠の中の見えない要素の font-size で読む(CSS の計算結果そのもの)
+                  const probe = (css: string) => {
+                    const e = document.createElement("i");
+                    e.style.fontSize = css;
+                    ps[0].appendChild(e);
+                    const v = parseFloat(getComputedStyle(e).fontSize);
+                    e.remove();
+                    return v;
+                  };
+                  return {
+                    n: lis.length,
+                    px: parseFloat(getComputedStyle(ps[0]).fontSize),
+                    numPx: probe("var(--lp-fs-num)"),
+                    floorPx: probe(window.innerWidth >= 768 ? "var(--lp-stat-floor-pc)" : "var(--lp-stat-floor-sp)"),
+                    fitPx: probe("var(--lp-stat-fit)"),
+                    over: Math.max(...rows.map((x) => x.over)),
+                    lines: Math.max(...rows.map((x) => x.lines)),
+                  };
                 }),
             };
           });
@@ -238,6 +258,11 @@ test.describe("「数字で見る」の数字の大きさ", () => {
           for (const s of r.secs) {
             expect(s.over, `${style} ${width} ${v}${unit} ${s.n} 個: 数字が枠からはみ出さない`).toBeLessThanOrEqual(0.5);
             sizes[`${style} | ${width} | ${v}${unit} | ${s.n} 個`] = Math.round(s.px * 10) / 10;
+            // 大きさ = min(max(スタイルの大きさ, 下限), 列に収まる大きさ)。短い数字(2・92 など、収まるもの)は、スタイルの大きさ(下限より小さいスタイルは下限)にちょうどなる
+            const style0 = Math.max(s.numPx, s.floorPx);
+            expect(s.px, `${style} ${width} ${v}${unit} ${s.n} 個: min(max(スタイルの大きさ, 下限), 収まる大きさ)`).toBeCloseTo(Math.min(style0, s.fitPx), 1);
+            if ((v === "2" || v === "92") && s.fitPx >= style0) expect(s.px, `${style} ${width} ${v}${unit} ${s.n} 個: 短い数字はスタイルの大きさ(${style0}px)ちょうど`).toBeCloseTo(style0, 2);
+            exact[`${style} | ${width} | ${v} | ${s.n}`] = s.fitPx >= style0 ? style0 : -1;
           }
         }
       }
@@ -245,8 +270,12 @@ test.describe("「数字で見る」の数字の大きさ", () => {
     // 短い数字(2・92)は、長い数字(◯◯◯・1,200)より小さくならない。PC の 4 個で、「2」は幅 1100・1920 とも同じ大きさ(スタイルの大きさ)
     for (const style of LP_STYLE_IDS) {
       const at = (w: number, v: string, n: number) => sizes[`${style} | ${w} | ${v} | ${n} 個`];
-      for (const w of WIDTHS) for (const n of [2, 4, 5]) expect(at(w, "2件", n), `${style} ${w} ${n}`).toBeGreaterThanOrEqual(at(w, "1,200件", n));
-      expect(at(1100, "2件", 4), `${style}: 幅 1100 の「2」は、幅 1920 と同じ(上限の大きさ)`).toBeGreaterThanOrEqual(at(1920, "2件", 4) - 8);
+      for (const w of WIDTHS) for (const n of [3, 4, 5]) expect(at(w, "2件", n), `${style} ${w} ${n}`).toBeGreaterThanOrEqual(at(w, "1,200件", n));
+      // PC の 4 個(幅 1100・1920)の短い数字(2・92)は、収まる(どちらも収まる)ので、スタイルの大きさのまま = 幅 1100 と 1920 で同じ(">0.85 倍" ではなく、ちょうど)
+      for (const v of ["2", "92"]) {
+        for (const w of [1100, 1920]) expect(exact[`${style} | ${w} | ${v} | 4`], `${style} ${w}「${v}」(4 個)は列に収まる`).toBeGreaterThan(0);
+        expect(at(1100, `${v}${v === "2" ? "件" : "%"}`, 4), `${style}: 幅 1100 の「${v}」は、幅 1920 と同じ(スタイルの大きさ)`).toBeCloseTo(at(1920, `${v}${v === "2" ? "件" : "%"}`, 4), 1);
+      }
       expect(at(1920, "2件", 4), `${style}: 4 個の「2」は 36px 以上(下限)`).toBeGreaterThanOrEqual(36);
       // 長い数字(全角 3 字 ◯◯◯件)は、5 個の並びで、短い数字より小さくなる(列に収めるため)。短い数字は、スタイルの大きさのまま
       if (style !== "bold") expect(at(1920, "◯◯◯件", 5), `${style}: 長い数字は、短い数字より小さい`).toBeLessThan(at(1920, "2件", 5));
@@ -326,5 +355,120 @@ test.describe("強調色の帯が 3 つ以上のときの知らせ(編集画面)
     await openEditor(page, "style");
     await chooseVariant(page, "p", "色の帯");
     await expect(notice(page)).toHaveCount(0);
+  });
+
+  // ---- 帯が 2 つ以下に減ったあとは出し続けない(P6b 2 回目 B-2)。1 回だけ出す記録は残す = やり直す・選び直しても出し直さない ----
+  const undoBtn = (page: Page) => page.getByRole("button", { name: "元に戻す", exact: true }).first();
+  const redoBtn = (page: Page) => page.getByRole("button", { name: "やり直す", exact: true }).first();
+  /** 2 つの帯 + キャンペーン(カード)で開き、キャンペーンを色の帯にして 3 つ目 = 知らせが出た状態にする */
+  async function withNotice(page: Page, width = 1280, height = 800) {
+    await resetPage("style");
+    await install("style", [...base(), sec("campaign", "ca", "card", { title: "冬のキャンペーン" }), sec("stats", "d", "row", stat)], THEME("natural"));
+    await page.setViewportSize({ width, height });
+    await openEditor(page, "style");
+    await chooseVariant(page, "ca", "色の帯");
+    await expect(notice(page)).toBeVisible();
+  }
+  const reselect = async (page: Page, id: string) => {
+    await page.locator(`[data-section-id="${id}"]`).scrollIntoViewIfNeeded();
+    await page.locator(`[data-section-id="${id}"] [contenteditable]`).first().click();
+  };
+
+  test("元に戻す: 帯が 2 つに戻ると、その場で消える。やり直して 3 つになっても、選び直しても、出し直さない", async ({ page }) => {
+    await withNotice(page);
+    await undoBtn(page).click();
+    await expect(redoBtn(page)).toBeEnabled(); // 元に戻した(画面の更新が終わった)
+    await expect(notice(page)).toHaveCount(0);
+    await redoBtn(page).click();
+    await expect(redoBtn(page)).toBeDisabled(); // やり直した(帯は再び 3 つ)
+    await expect(notice(page)).toHaveCount(0);
+    await reselect(page, "a");
+    await reselect(page, "ca");
+    await expect(page.getByRole("button", { name: "色の帯" }).first()).toBeVisible();
+    await expect(notice(page)).toHaveCount(0);
+  });
+
+  test("ふつうのデザインの変更(帯は 3 つのまま)では消えない。ほかの帯を外して 2 つになると消える。もう一度 3 つにしても出し直さない", async ({ page }) => {
+    await withNotice(page);
+    // 内容タブ・デザインタブの行き来や、帯を増やす変更(4 つ目)では消えない
+    await page.getByRole("tab", { name: "内容" }).click();
+    await page.getByRole("tab", { name: "デザイン" }).click();
+    await expect(notice(page)).toBeVisible();
+    await chooseVariant(page, "d", "色の帯"); // 4 つ目(別のセクションを選んだので、このパネルの知らせは別のセクションの前を離れる)
+    await reselect(page, "ca");
+    await expect(notice(page)).toBeVisible();
+    // ほかの帯(予約ボタン)をカードにして、帯が 3 つに戻っても(4 → 3)まだ出る。さらに 1 つ外して 2 つになったら消える
+    await chooseVariant(page, "b", "カード");
+    await reselect(page, "ca");
+    await expect(notice(page)).toBeVisible();
+    await chooseVariant(page, "d", "横並び");
+    await reselect(page, "ca");
+    await expect(notice(page)).toHaveCount(0);
+    // もう一度 3 つにしても、出し直さない
+    await chooseVariant(page, "b", "色の帯");
+    await reselect(page, "ca");
+    await expect(page.getByRole("button", { name: "色の帯" }).first()).toBeVisible();
+    await expect(notice(page)).toHaveCount(0);
+  });
+
+  test("先のセクション自身が帯でなくなる(デザインを替える)と消える。もう一度帯にしても出し直さない", async ({ page }) => {
+    await withNotice(page);
+    await chooseVariant(page, "ca", "カード");
+    await expect(notice(page)).toHaveCount(0);
+    await chooseVariant(page, "ca", "色の帯");
+    await expect(notice(page)).toHaveCount(0);
+  });
+
+  test("削除: 先のセクションを消して 2 つになったあと、元に戻す(セクションが戻る)でも出し直さない", async ({ page }) => {
+    await withNotice(page);
+    await page.locator("[data-lp-panel]").getByRole("button", { name: "削除", exact: true }).click();
+    await expect(page.locator('[data-section-id="ca"]')).toHaveCount(0);
+    await expect(notice(page)).toHaveCount(0);
+    await undoBtn(page).click();
+    await expect(page.locator('[data-section-id="ca"]')).toHaveCount(1);
+    await reselect(page, "ca");
+    await expect(page.getByRole("button", { name: "色の帯" }).first()).toBeVisible();
+    await expect(notice(page)).toHaveCount(0);
+  });
+
+  test("非表示: 先のセクションを非表示にする(帯が 2 つになる)と消える。表示に戻しても出し直さない", async ({ page }) => {
+    await withNotice(page);
+    await page.locator("[data-lp-panel]").getByRole("button", { name: "非表示", exact: true }).click();
+    await expect(page.locator("[data-lp-panel]").getByRole("button", { name: "表示する", exact: true })).toBeVisible();
+    await expect(notice(page)).toHaveCount(0);
+    await page.locator("[data-lp-panel]").getByRole("button", { name: "表示する", exact: true }).click();
+    await expect(page.locator("[data-lp-panel]").getByRole("button", { name: "非表示", exact: true })).toBeVisible();
+    await expect(notice(page)).toHaveCount(0);
+  });
+
+  test("スマホ(幅 390): 編集パネル(下のシート)が下へスクロールされていても、知らせが出た瞬間に先頭へ戻る。フォーカスは動かさない・role=status のまま。印は ⓘ(丸の i)", async ({ page }) => {
+    await resetPage("style");
+    await install("style", [...base(), sec("campaign", "ca", "card", { title: "冬のキャンペーン" })], THEME("natural"));
+    await page.setViewportSize({ width: 390, height: 560 });
+    await openEditor(page, "style");
+    await reselect(page, "ca");
+    const panel = page.locator("[data-lp-panel]");
+    // パネルを下へスクロールした状態にして(押す前の位置)、色の帯の選択肢を直接押す(画面の外でも押せる = 実際は、スクロールしてから押すのと同じ変更)
+    const scrolled = await panel.evaluate((el) => {
+      el.scrollTop = 120;
+      return { top: el.scrollTop, max: el.scrollHeight - el.clientHeight };
+    });
+    expect(scrolled.max, "パネルは、スクロールできる高さがある").toBeGreaterThan(40);
+    expect(scrolled.top, "下へスクロールした").toBeGreaterThan(0);
+    await page.getByRole("button", { name: /^色の帯/ }).first().evaluate((el: HTMLElement) => el.click());
+    await expect(notice(page)).toBeVisible();
+    const r = await page.evaluate(() => {
+      const panel = document.querySelector<HTMLElement>("[data-lp-panel]")!;
+      const n = document.querySelector("[data-lp-band-notice]")!.getBoundingClientRect();
+      const p = panel.getBoundingClientRect();
+      const region = document.querySelector("[data-lp-band-notice-region]")!;
+      return { top: panel.scrollTop, inView: n.top >= p.top - 0.5 && n.bottom <= p.bottom + 0.5, role: region.getAttribute("role"), focusInNotice: document.querySelector("[data-lp-band-notice]")!.contains(document.activeElement), svg: document.querySelector("[data-lp-band-notice] svg")?.innerHTML ?? "" };
+    });
+    expect(r.top, "パネルが先頭へ戻る").toBe(0);
+    expect(r.inView, "知らせがパネルの中に見える").toBe(true);
+    expect(r.role).toBe("status");
+    expect(r.focusInNotice, "知らせにフォーカスを移さない").toBe(false);
+    expect(r.svg, "印は丸の中に i(⚠ の三角ではない)").toContain("<circle");
+    expect(r.svg).not.toContain("<path d=\"M7 1.8");
   });
 });
