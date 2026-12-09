@@ -108,11 +108,12 @@
   background: var(--lp-accent);
   color: var(--lp-accent-fg);
   text-decoration: none;
-  box-shadow: 0 4px 16px rgb(0 0 0 / 0.12);
   pointer-events: auto;
 }
+/* 影は詳しさ 0 の規則へ置く(詳しさ (0,1,0) の .lp-fixed-side に書くと、lp-style.css の縁線(詳しさ 0)が負けて付かなかった) */
 :where(.lp-fixed-side) {
   border-radius: 12px 0 0 12px;
+  box-shadow: 0 4px 16px rgb(0 0 0 / 0.12);
 }
 .lp-fixed-side-text {
   display: block;
