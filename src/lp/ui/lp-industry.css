@@ -67,8 +67,9 @@
   width: calc((100% - (var(--n) - 1) * var(--i-g)) / var(--n));
   min-width: 0;
 }
+/* 1 件のときは最大 560px を中央(サービスのカード・写真つき、注意事項のカード、対応エリアの段つき。注意事項の枠だけ 640px = .lp-ind-nbox) */
 :where(.lp-ind-flex[data-lp-cols="1"] > li) {
-  max-width: 640px;
+  max-width: 560px;
 }
 
 /* ---- 札(Tag)・マーク(Mark)・写真の枠(Face)・注(Footnote) ---- */
@@ -160,10 +161,16 @@
 /* ---- サービス一覧 service ---- */
 :where(.lp-ind-scard) {
   display: flex;
-  flex-direction: column;
-  gap: 12px;
+  flex-direction: row; /* スマホ: カードは、マーク(48px)が左・文章が右(件数に関係なく) */
+  align-items: flex-start;
+  gap: 16px;
+}
+:where(.lp-ind-scard > .lp-ind-sbody) {
+  flex: 1 1 auto;
 }
 :where(.lp-ind-pcard) {
+  flex-direction: column; /* 写真つき: スマホは写真が上 */
+  align-items: stretch;
   gap: 0;
 }
 :where(.lp-ind-sbody) {
@@ -197,6 +204,35 @@
     grid-template-columns: minmax(0, 11em) minmax(0, 1fr);
     column-gap: 24px;
   }
+}
+
+@container (min-width: 48rem) {
+  /* PC: カードは 2 件以上のとき、マークが上(1 件のときだけ、スマホと同じ横並び) */
+  :where(.lp-ind-flex:not([data-lp-cols="1"]) > .lp-ind-scard:not(.lp-ind-pcard)) {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 12px;
+  }
+  /* PC・写真つき 1 件: 写真(4:3)を左 50%・文章を右に割る */
+  :where(.lp-ind-flex[data-lp-cols="1"] > .lp-ind-pcard) {
+    flex-direction: row;
+  }
+  :where(.lp-ind-flex[data-lp-cols="1"] > .lp-ind-pcard > .lp-ind-face) {
+    flex: 0 0 50%;
+    align-self: flex-start;
+  }
+  :where(.lp-ind-flex[data-lp-cols="1"] > .lp-ind-pcard > .lp-ind-face-strip) {
+    align-self: stretch;
+    height: auto;
+  }
+  :where(.lp-ind-flex[data-lp-cols="1"] > .lp-ind-pcard > :not(.lp-ind-face)) {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+}
+/* 従来方式(スタイルなし)の行: スタイルの行の余白(lp-style.css の役割 row)が付かないので、上下 16px */
+:where([data-lp-root]:not([data-lp-style]) :is(.lp-ind-srow, .lp-ind-arow)) {
+  padding-block: 16px;
 }
 
 /* ---- 注意事項 notes ---- */
@@ -328,6 +364,9 @@
   margin-inline: auto;
   width: 100%;
 }
+:where(.lp-ind-arows-one) {
+  max-width: 760px; /* タグ・段が 1 つ(仕様 5.3) */
+}
 :where(.lp-ind-arow) {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -356,6 +395,9 @@
   min-width: 0;
 }
 :where(.lp-ind-pchip) {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere; /* 長い地名は折り返して全文を出す */
   padding: 6px 14px;
   border: 1px solid var(--i-line);
   border-radius: var(--i-r-chip);
@@ -385,6 +427,7 @@
   position: relative;
   padding-left: 14px;
   min-width: 0;
+  overflow-wrap: anywhere;
 }
 :where(.lp-ind-plain > li)::before,
 :where(.lp-ind-plist > li)::before {
@@ -427,8 +470,18 @@
 :where(.lp-ind-cl) {
   display: flex;
   flex-wrap: wrap;
+  align-items: stretch; /* 同じ段の枠は同じ高さ */
   justify-content: center;
   gap: var(--i-g);
+}
+/* スマホ(2 列): 余った最後の項目は左。PC(と 1 件)は中央 */
+:where(.lp-ind-cl:not([data-lp-cols="1"])) {
+  justify-content: flex-start;
+}
+@container (min-width: 48rem) {
+  :where(.lp-ind-cl) {
+    justify-content: center;
+  }
 }
 :where(.lp-ind-cl > li) {
   flex: 0 0 auto;
@@ -456,12 +509,14 @@
   align-items: center;
   justify-content: center;
   gap: 6px;
-  aspect-ratio: 3 / 2;
+  aspect-ratio: 3 / 2; /* 目安の形。中身が高ければ、枠が伸びる(overflow は切らない。min-height: auto) */
+  min-width: 0;
   padding: 12px;
   border: 1px solid var(--i-line);
   border-radius: var(--i-r-card);
   background: var(--i-card);
-  overflow: hidden;
+  text-align: center;
+  overflow-wrap: anywhere;
 }
 :where(.lp-ind-logo) {
   height: 40px;
@@ -476,7 +531,7 @@
 :where(.lp-ind-kinds) {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 32px;
+  gap: 40px; /* グループの間(仕様: 40px 以上) */
   max-width: 960px;
   margin-inline: auto;
   width: 100%;

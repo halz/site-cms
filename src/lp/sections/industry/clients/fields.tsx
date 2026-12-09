@@ -29,7 +29,12 @@ export function ClientsFields({ section, set, pageId }: FieldsProps<"clients">) 
         ]}
         onText={(i, k, v) => set(`items.${i}.${k}`, v)}
         onItems={(items) => set("items", items, false)}
-        extra={(it, i) => <ImageField pageId={pageId} value={it.logo} onChange={(url) => set(`items.${i}.logo`, url, false)} compact hint="ロゴは任意です（「ロゴ」のデザインで使います）。" />}
+        extra={(it, i) => (
+          <>
+            <ImageField pageId={pageId} value={it.logo} onChange={(url) => set(`items.${i}.logo`, url, false)} compact hint="ロゴは任意です（「ロゴ」のデザインで使います）。" />
+            {it.logo && !it.name.trim() && <p className="text-[12px] leading-relaxed text-warning">ロゴだけの項目です。取引先の名前を入れてください（画像が出ないときや読み上げで、どの取引先か分かるようにするためです）。</p>}
+          </>
+        )}
       />
       {p.items.length === 0 && <p className="text-[12px] leading-relaxed text-soft">取引先を追加してください。</p>}
       <TextField label="注記（任意）" value={p.footnote} maxLength={L.footnote} onChange={(v) => set("footnote", v)} hint="一覧の下に小さく出ます。空なら表示しません。" />

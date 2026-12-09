@@ -6,8 +6,8 @@
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import type { Page } from "@playwright/test";
-import { expect, field, openEditor, resetPage, savedProps, select, test, waitSaved } from "./fixtures";
-import { clientItem, FREEZE, group, matrix, noteItem, svcItem, THEME } from "./industry-docs";
+import { expect, field, openEditor, resetPage, savedProps, select, test, typed, waitSaved } from "./fixtures";
+import { clientItem, FREEZE, group, matrix, noteItem, PIXEL, svcItem, THEME } from "./industry-docs";
 import { colorPng } from "./pixel";
 import { install, preview, sec } from "./rhythm-docs";
 
@@ -109,6 +109,63 @@ test.describe("画面の上で直接編集する", () => {
     await openEditor(page, "direct");
     await expect(page.locator('[data-lp-hint="lead"]')).toHaveCount(1);
     await expect(sectionOf(page, "n1").locator('[data-lp-hint="lead"]')).toBeVisible();
+  });
+});
+
+/** セクションを選んで、サイドバーの「内容」を開く */
+async function openContent(page: Page, id: string) {
+  await sectionOf(page, id).locator("h2").click();
+  await page.getByRole("tab", { name: "内容" }).click();
+}
+
+test.describe("PR #20 の修正: 編集画面", () => {
+  test("対応エリア: 画面上の地名の欄に、改行つきの文章を貼ると、改行は「、」になる(サイドバーと同じ結果)。空白にはならない", async ({ page, context }) => {
+    await context.grantPermissions(["clipboard-read", "clipboard-write"], { origin: process.env.BROWSER_TEST_BASE });
+    const places = field(page, /地名を/);
+    await places.click();
+    await page.keyboard.press("ControlOrMeta+A");
+    await page.evaluate((t) => navigator.clipboard.writeText(t), "渋谷区\n新宿区\r\n\n世田谷区,中野区\n");
+    await page.keyboard.press("ControlOrMeta+V");
+    await expect(places).toContainText("渋谷区、新宿区、世田谷区");
+    const shown = await typed(places);
+    expect(shown, "改行は空白にならない").not.toMatch(/\s/);
+    expect(shown.startsWith("渋谷区、新宿区、世田谷区")).toBe(true);
+    await waitSaved(page);
+    expect(((await savedProps("direct", "a1")).groups as { places: string }[])[0].places).toBe("渋谷区、新宿区、世田谷区、中野区");
+    // サイドバーの欄も同じ値
+    await openContent(page, "a1");
+    // (サイドバーの欄は、半角カンマを「、」にそろえる前の画面上の値をそのまま見せる = 画面上の欄と同じ文字)
+    await expect(page.getByLabel("地名", { exact: true }).first()).toHaveValue(shown);
+  });
+
+  test("対応エリア: サイドバーの注意書きは、重複した地名・41 か所以上のときだけ。12 字を超える地名には出ない", async ({ page }) => {
+    await openContent(page, "a1");
+    const ta = page.getByLabel("地名", { exact: true }).first();
+    const warn = page.getByText("重複した地名、または 40 か所を超える地名は");
+    await ta.fill("神奈川県横浜市青葉区あざみ野、東京都");
+    await expect(page.getByText("神奈川県横浜市青葉区あざみ野").first()).toBeVisible();
+    await expect(warn).toHaveCount(0);
+    await ta.fill("渋谷区、渋谷区、新宿区");
+    await expect(warn).toHaveCount(1);
+    await expect(warn).not.toContainText("12");
+  });
+
+  test("注意事項: 重要で題が空・本文だけの項目にも、画面の上に「重要」の札が出る(公開・プレビューと同じ)", async ({ page }) => {
+    await install("direct", [sec("notes", "n1", "box", { heading: "ご注意", lead: "要約です", items: [{ title: "", body: "前日までにご連絡ください。", important: true }, { title: "通常", body: "通常のご案内", important: false }] })], THEME("natural"));
+    await openEditor(page, "direct");
+    await expect(itemOf(page, "n1", "items.0").locator(".lp-ind-tag-imp")).toHaveCount(1);
+    await expect(itemOf(page, "n1", "items.1").locator(".lp-ind-tag-imp")).toHaveCount(0);
+  });
+
+  test("取引先: ロゴだけで名前が空の項目には、サイドバーに「名前を入れてください」の案内が出る。名前を入れると消える", async ({ page }) => {
+    await install("direct", [sec("clients", "k1", "logos", { heading: "取引先", lead: "要約です", items: [{ name: "", kind: "", logo: PIXEL }, { name: "B 社", kind: "", logo: PIXEL }, { name: "", kind: "", logo: null }] })], THEME("natural"));
+    await openEditor(page, "direct");
+    await openContent(page, "k1");
+    const prompt = page.getByText(/取引先の名前を入れてください/);
+    await expect(prompt).toHaveCount(1);
+    await expect(prompt).toBeVisible();
+    await page.getByLabel("名前", { exact: true }).first().fill("A 社");
+    await expect(prompt).toHaveCount(0);
   });
 });
 

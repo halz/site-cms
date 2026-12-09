@@ -1,4 +1,5 @@
 // 対応エリア(P7a)。地名を、まとまり(グループ)ごとに並べる。地名の欄は 1 つの文章(読点・カンマ・改行で区切る)で、保存するとき「、」に統一する。
+// 地名は切らずに全文を出し、長いものは折り返す(1 か所の文字数の上限は無い。欄全体の 400 字まで)。段が 1 つのタグは、最大 760px を中央
 // タグ: 左にまとまりの名前・右に地名のタグ(1 か所だけのときは大きなタグ)/ 階層のカード: まとまりごとのカード(先頭は強調 = 薄い色の地 + 強調色の枠 + 見出しの文字の色。色だけに頼らず、見出しの文字でも示す)/ 一覧: 地名を文字だけで 3〜4 列(スマホは 2 列)
 // 地名が 1 か所も無いまとまりは出さない(名前だけのまとまりも出さない)。同じ名前はまとまりの中で 1 つにまとめ、残ったまとまりの数で列数を決める(core/columns.ts の areaTierCols・areaListCols)。全部が空ならセクションごと出さない
 // 編集画面は、地名の欄を 1 つの文章としてその場で打てるよう、タグ・一覧の代わりに文章の欄を出す(打つたびに作り直さない)
@@ -66,7 +67,7 @@ export function Area({ section: s, text, editing = false, look: k = LEGACY_LOOK 
       {head}
       {empty}
       {shown.length > 0 && (
-        <div className="lp-ind-arows" data-lp-cols={1}>
+        <div className={`lp-ind-arows${!list && n <= 1 ? " lp-ind-arows-one" : ""}`} data-lp-cols={1}>
           {shown.map(({ group: g, i, places }) => (
             <div key={i} className="lp-ind-arow" {...k.at("row")} {...itemAttrs(editing, "groups", i, "エリア")}>
               <div className="lp-ind-alabel">

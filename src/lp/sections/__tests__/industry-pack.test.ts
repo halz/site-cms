@@ -10,7 +10,7 @@ import { areaListCols, areaTierCols, clientsCols, notesBoxCols, notesCardCols, s
 import { autoEyebrow, isChapter, planChapters } from "@/lp/core/chapters";
 import { defaultProps, type LpData, type LpSection, type LpSectionOf, LP_HEADER_LINK_LABELS, LP_SECTION_TYPES, LP_SECTIONS, newSection, normalizeLpDoc, starterDoc } from "@/lp/core/doc";
 import { EMPTY_DATA, NEW_TYPES_C } from "@/lp/core/__tests__/fixtures";
-import { AREA_PLACE_MAX, AREA_PLACES_MAX, splitPlaces, unifyPlaces } from "@/lp/core/industry";
+import { AREA_PLACES_MAX, AREA_PLACES_TEXT_MAX, splitPlaces, unifyPlaces } from "@/lp/core/industry";
 import { LP_LIST_MAX } from "@/lp/core/kit";
 import { sampleLeft } from "@/lp/core/sample";
 import { plainText } from "@/lp/ui/section-kit";
@@ -18,6 +18,7 @@ import { LpSectionView } from "../views";
 import { proposalSchema, SECTION_AI_FIELDS } from "../ai-schemas";
 import { LP_SECTION_ORDER, SECTION_DEFS } from "../defs";
 import { AREA_LIMITS, areaShown } from "../industry/area/def";
+import { CLIENTS_LIMITS } from "../industry/clients/def";
 import { NOTES_LIMITS } from "../industry/notes/def";
 import { SERVICE_LIMITS } from "../industry/service/def";
 
@@ -96,8 +97,9 @@ describe("正規化と文字数の上限(画面の入力・保存で同じ)", ()
     const p = norm("clients", { items: Array.from({ length: 40 }, () => ({ name: x(80), kind: x(40), logo: IMG })) }).props;
     expect(p.items).toHaveLength(LP_LIST_MAX.clients);
     expect(p.items[0].logo).toBe(IMG);
-    expect(p.items[0].name.length).toBeLessThanOrEqual(30);
-    expect(p.items[0].kind.length).toBeLessThanOrEqual(12);
+    expect(p.items[0].name).toHaveLength(CLIENTS_LIMITS.name);
+    expect(p.items[0].kind).toHaveLength(CLIENTS_LIMITS.kind);
+    expect([CLIENTS_LIMITS.name, CLIENTS_LIMITS.kind]).toEqual([24, 10]); // 仕様 1.2・6.1 の値
   });
   it("知らないデザイン案は、その種類の最初の案になる。壊れた値は既定に戻る", () => {
     for (const t of NEW_TYPES_C) expect(norm(t as T, {}, "nope").variant).toBe(LP_SECTIONS[t].variants[0].id);
@@ -116,10 +118,18 @@ describe("対応エリアの地名: 区切りの統一", () => {
     expect(unifyPlaces("")).toBe("");
     expect(norm("area", { groups: [{ label: "a", note: "", places: "A,B，C\nD" }] }).props.groups[0].places).toBe("A、B、C、D");
   });
-  it("表示のとき: 同じ名前は 1 つ・1 か所 12 文字まで・40 か所まで", () => {
+  it("表示のとき: 同じ名前は 1 つ・40 か所まで。1 か所の文字は切らない(全文のまま)", () => {
     expect(splitPlaces("A、B、A、C")).toEqual(["A", "B", "C"]);
-    expect(splitPlaces(x(30))[0]).toHaveLength(AREA_PLACE_MAX);
     expect(splitPlaces(Array.from({ length: 80 }, (_, i) => `地${i}`).join("、"))).toHaveLength(AREA_PLACES_MAX);
+    const long = "神奈川県横浜市青葉区あざみ野"; // 13 字
+    expect(splitPlaces(long)).toEqual([long]);
+    expect(splitPlaces(x(30))).toEqual([x(30)]);
+    expect(splitPlaces(`${x(30)}、${x(30)}`), "全文が同じなら 1 つ").toEqual([x(30)]);
+    expect(splitPlaces(`${x(13)}い、${x(13)}う`), "先頭の 12 字が同じでも、全文が違えば別の地名").toHaveLength(2);
+  });
+  it("1 つの欄は 400 字まで・区切りの統一・40 か所までは変わらない", () => {
+    expect(unifyPlaces(x(500))).toHaveLength(AREA_PLACES_TEXT_MAX);
+    expect(unifyPlaces("A,B\nC")).toBe("A、B、C");
   });
   it("地名が 1 か所もないまとまりは出さない(見出しだけのまとまり)", () => {
     expect(areaShown([{ label: "見出しだけ", note: "", places: "" }, { label: "あり", note: "", places: "A、B" }]).map((g) => g.i)).toEqual([1]);
@@ -159,9 +169,9 @@ describe("項目の数で変わる列数(core/columns.ts)", () => {
   it("注意事項(カード): 1 個は 1 列・3 個は 3 列・そのほかは 2 列", () => {
     expect([1, 2, 3, 4, 5, 8].map(notesCardCols)).toEqual([1, 2, 3, 2, 2, 2]);
   });
-  it("対応エリア(階層): 1・2・3 個はその数・4 個は 2×2。地名の一覧: 2 か所まではその数・3〜11 か所は 3 列・12 か所から 4 列", () => {
+  it("対応エリア(階層): 1・2・3 個はその数・4 個は 2×2。地名の一覧: 4 か所まではその数・5〜6 か所は 3 列(4 + 1 の余りを避ける)・7 か所から 4 列(8 か所 = 4 列 × 2 行・40 か所 = 4 列 × 10 行)", () => {
     expect([1, 2, 3, 4].map(areaTierCols)).toEqual([1, 2, 3, 2]);
-    expect([1, 2, 3, 11, 12, 40].map(areaListCols)).toEqual([1, 2, 3, 3, 4, 4]);
+    expect([1, 2, 3, 4, 5, 6, 7, 8, 11, 12, 40].map(areaListCols)).toEqual([1, 2, 3, 4, 3, 3, 4, 4, 4, 4, 4]);
   });
   it("取引先: 1〜4 個はその数・5 個は 4 列・6 個は 3 列・7 個から 4 列", () => {
     expect([1, 2, 3, 4, 5, 6, 7, 24].map(clientsCols)).toEqual([1, 2, 3, 4, 4, 3, 4, 4]);
@@ -257,5 +267,40 @@ describe("lp-industry.css: 規則の詳しさ(specificity)は全部 0", () => {
     expect(new Set(widths)).toEqual(new Set(["48rem"]));
     expect(css).not.toMatch(/position:\s*fixed/);
     expect(css).not.toMatch(/@import|url\(\s*["']?https?:/);
+  });
+});
+
+describe("PR #20 の修正: 公開ページの出し方(表示の文字列で確かめる)", () => {
+  const body = "前日までにご連絡ください。";
+  const noteVariants = ["box", "cards", "accordion"] as const;
+  for (const v of noteVariants) {
+    it(`注意事項(${v}): 重要で、題が空・本文だけの項目にも「重要」の札が出て、本文の前(上)にある`, () => {
+      const out = html(make("notes", v, { items: [{ title: "", body, important: true }, { title: "通常", body: "通常のご案内", important: false }] }));
+      expect(out.match(/lp-ind-tag-imp/g)).toHaveLength(1);
+      expect(out.indexOf("重要</span>")).toBeGreaterThan(-1);
+      expect(out.indexOf("重要</span>")).toBeLessThan(out.indexOf(body));
+    });
+    it(`注意事項(${v}): 重要で題も本文もある項目は札が 1 つ・重要でない項目と、空の項目(重要つき)には出ない`, () => {
+      const one = html(make("notes", v, { items: [{ title: "題", body, important: true }, { title: "", body: "", important: true }, { title: "", body, important: false }] }));
+      expect(one.match(/lp-ind-tag-imp/g)).toHaveLength(1);
+      expect(html(make("notes", v, { items: [{ title: "", body: "", important: true }] })), "全部が空なら、何も出ない").toBe("");
+    });
+  }
+  it("注意事項: 編集画面でも、題が空・本文だけの重要の項目に札が出る(公開と同じ)", () => {
+    for (const v of noteVariants) expect(html(make("notes", v, { items: [{ title: "", body, important: true }] }), { editing: true }).match(/lp-ind-tag-imp/g), v).toHaveLength(1);
+  });
+  it("対応エリア: 長い地名も、全文がそのまま出る(切らない)", () => {
+    const place = "神奈川県横浜市青葉区あざみ野";
+    for (const v of ["tags", "tiers", "list"]) expect(html(make("area", v, { groups: [{ label: "主な対応エリア", note: "", places: `${place}、${"あ".repeat(30)}` }] })), v).toContain(`>${place}<`);
+  });
+  it("取引先(種別ごと): 種別のある項目がほかにあるとき、種別なしのグループは最後で、見出し「その他」が付く。種別がひとつも無いときは見出しなし", () => {
+    const items = [{ name: "甲", kind: "", logo: null }, { name: "乙", kind: "法人", logo: null }, { name: "丙", kind: "自治体", logo: null }];
+    const out = html(make("clients", "kinds", { items }));
+    expect(out.indexOf("法人")).toBeLessThan(out.indexOf("自治体"));
+    expect(out.indexOf("自治体")).toBeLessThan(out.indexOf(">その他<"));
+    expect(out.indexOf(">その他<")).toBeLessThan(out.indexOf("甲"));
+    const none = html(make("clients", "kinds", { items: [{ name: "甲", kind: "", logo: null }, { name: "乙", kind: "", logo: null }] }));
+    expect(none).not.toContain("その他");
+    expect(html(make("clients", "kinds", { items: [{ name: "乙", kind: "法人", logo: null }] }))).not.toContain("その他");
   });
 });
