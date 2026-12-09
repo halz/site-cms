@@ -472,10 +472,11 @@
   letter-spacing: 0.04em;
 }
 
-/* 薄い強調色のボタンの内側の線(P5c。5.1): 強調色が地(bg)・面(surface)のどちらかに近い(コントラスト 3 未満)とき、ルートに data-lp-edge が付く。
+/* 薄い強調色のボタンの内側の線(P5c。5.1): 強調色が地(bg)・面(surface)のどちらかに近い(コントラスト 1.5 未満。BTN_SHAPE_MIN。色空間の約 22%)とき、ルートに data-lp-edge が付く。
    線は内側の影(inset)なのでボタンの大きさが変わらない。色は --lp-btn-edge(= accentText。地・面の両方で 4.5:1 以上)。
    対象は強調色の地のボタンすべて(ヘッダーの予約・メインビジュアルの主ボタン・CTA・固定の予約)。帯の上の白いボタンには付けない(地が accent-fg で、条件に当たらない)。
-   ポップの影・固定タブの影とは、box-shadow を重ねて両立する */
+   ポップの影・固定タブの影とは、box-shadow を重ねて両立する。
+   固定タブ(.lp-fixed-side)のもとの影は、詳しさ 0 の規則(lp-fixed-cta.css の :where(.lp-fixed-side))に置く = 詳しさ (0,1,0) だとこの線が負ける */
 :where([data-lp-style][data-lp-edge] :is(a, button, [data-lp-k~="btn"])[class~="bg-(--lp-accent)"]),
 :where([data-lp-style][data-lp-edge] .lp-header:not([data-tone="accent"]) .lp-header-cta),
 :where([data-lp-style][data-lp-edge] .lp-fixed-btn[data-primary]) {

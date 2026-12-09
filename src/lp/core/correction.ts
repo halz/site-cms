@@ -20,6 +20,12 @@ export const LP_COLOR_REASON_TEXT: Record<LpColorReason, string> = {
   text: "見出しや英字の文字は、読みやすいように少し濃い色で表示します。ボタンはお選びの色のままです。",
 };
 
+/**
+ * text の短い文。ボタンの色を直した(使う色が入力した色と違う)ときは、「ボタンはお選びの色のままです」と言えないので、後半を外す。
+ * 「やわらげた」「白黒にした」と並ぶとき(ボタンの色が変わる)が当たる。単独・「線を付けた」とだけ並ぶとき(ボタンの色は変わらない)は、長い文(LP_COLOR_REASON_TEXT.text)のまま
+ */
+export const LP_COLOR_TEXT_SHORT = "見出しや英字の文字は、読みやすいように少し濃い色で表示します。";
+
 /** 出す優先の順(先のものから) */
 const ORDER: readonly LpColorReason[] = ["edge", "dark", "light", "chroma", "gray", "white", "text"];
 /** 一度に出す理由の数(3 つ以上は先頭の 2 つ) */
@@ -65,4 +71,15 @@ export function reasonsOf(hex: string, p: Pick<LpColors, "accent" | "accentText"
 export const colorReasons = (hex: string, style: LpStyleId): LpColorReason[] => reasonsOf(hex, styledColors(style, { kind: "brand", hex: hex.toLowerCase() }));
 
 /** 画面に出す文(理由ごと 1 つ。理由が無ければ空) */
-export const colorNotice = (hex: string, style: LpStyleId): string[] => colorReasons(hex, style).map((r) => LP_COLOR_REASON_TEXT[r]);
+export const colorNotice = (hex: string, style: LpStyleId): string[] => colorNoticeItems(hex, style).map((n) => n.text);
+
+/**
+ * 画面に出す知らせ(記号と文)。text だけは、ボタンの色が変わっているか(使う色 ≠ 入力した色)で、長い文と短い文を使い分ける。
+ * 画面(editor/style-panel.tsx)も、この関数の文を使う(計算と画面の文が食い違わない)
+ */
+export function colorNoticeItems(hex: string, style: LpStyleId): { reason: LpColorReason; text: string }[] {
+  const input = hex.toLowerCase();
+  const p = styledColors(style, { kind: "brand", hex: input });
+  const changed = p.accent.toLowerCase() !== input;
+  return reasonsOf(input, p).map((reason) => ({ reason, text: reason === "text" && changed ? LP_COLOR_TEXT_SHORT : LP_COLOR_REASON_TEXT[reason] }));
+}
