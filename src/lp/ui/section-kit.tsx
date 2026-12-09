@@ -33,13 +33,16 @@ export function plainTextWith(pageLinks: Readonly<Record<number, string>>): LpTe
 //       shape = 角丸だけ(色の帯・写真の上など、地の色が決まっている面のカード) / img = 写真の枠の角丸 / btn = ボタンの形 / chip = 札・チップの角丸 /
 //       row = 一覧の行の上下の余白 / gap = 項目の間 / gapy = gap + 段の間(縦)を広く(名前の下の段が詰まらないように。丸い写真の並び) / stack = 見出しと中身の間 / head = 見出しのまとまりの寄せ・下の飾り /
 //       hero = メインビジュアルの高さ(最小の高さ・上下の余白。lp-style.css)/ heroMin・heroPad = 左右分割の、枠の最小の高さ・文字の側の上下の余白 / heroPhoto = hero の、写真を大きく(高さの目安だけ大きい)/ heroImg = 左右分割の写真(スマホでは文字の下に積むので、低くする)
+//       左寄せのスタイル(data-lp-align=left)だけで、中央に置いた細い枠・中央寄せのまとまりを、見出しの左端にそろえる(P5c。design/style-review-p5.md 5.4。ほかの 4 スタイルは変わらない):
+//       narrow = 左に寄せる(幅はそのまま)/ full = 左に寄せ、見出しと同じ幅に広げる / col = 左に寄せ、幅は min(100%, 44rem) / measure = 本文の行の長さ(--lp-measure = 40em)/ read = 問いの行の最大幅(52rem)/
+//       start = 縦のまとまりの中身を左寄せ(align-items・text-align)/ startx = 横に並べて中央に置いたものを左へ(justify-content)
 //       sec には、ページの上から決めた余白・帯(core/rhythm.ts)が data-lp-size / data-lp-band / data-lp-merge / data-lp-compact として付く(lookOf の第 2 引数)
 // 文章の役割はクラス(text() の className に足す。編集画面の文字欄にもそのまま付く): lp-eyebrow = 英字ラベル / lp-lead = 要約 / lp-body = 本文 /
 //       lp-num = 項目の番号(01・STEP 01。形は data-lp-num) / lp-step = 番号の前の「STEP」「POINT」の文字 / lp-latin = 数字・価格(英字の書体) / lp-time = 時刻・電話・日付・営業時間の数字(本文の書体 + 桁をそろえる) /
 //       lp-h3 = 項目の見出し(カード・ステップ・人の名前・カテゴリ名。--lp-fs-h3) / lp-strong = 行の名前・問い・お知らせの題(太さだけ --lp-fw-strong) /
 //       lp-stat = 「数字で見る」の大きな数字の枠(--lp-fs-num) / lp-nonum = lp-eyebrow に添えて、和の章の番号(其の一)を付けない・数えない(メインビジュアル) /
 //       lp-aligned = セクションの注・空の案内(従来は中央寄せ)。見出しを左寄せにするスタイル(data-lp-align=left)では、見出しに合わせて左寄せにする
-export type LpRole = "sec" | "card" | "flush" | "shape" | "img" | "btn" | "chip" | "row" | "gap" | "gapy" | "stack" | "head" | "hero" | "heroMin" | "heroPad" | "heroPhoto" | "heroImg";
+export type LpRole = "sec" | "card" | "flush" | "shape" | "img" | "btn" | "chip" | "row" | "gap" | "gapy" | "stack" | "head" | "hero" | "heroMin" | "heroPad" | "heroPhoto" | "heroImg" | "narrow" | "full" | "col" | "measure" | "read" | "start" | "startx" | "statlist" | "stat" | "statsp" | "statpc";
 export type LpTextRole = "lp-eyebrow" | "lp-lead" | "lp-body" | "lp-num" | "lp-step" | "lp-latin" | "lp-time" | "lp-h3" | "lp-strong" | "lp-stat" | "lp-nonum" | "lp-aligned";
 export type LpLook = {
   /** スタイルがあるか(新方式) */

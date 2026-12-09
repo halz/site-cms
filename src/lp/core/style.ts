@@ -6,7 +6,7 @@
 // その並びの先頭に Web フォントの名前を足す(読み込むフォントと、読み込まない役割は fonts.ts)
 
 import type { LpFontId } from "./doc";
-import { accentCard, type LpBaseColors, type LpColors, finalizePalette, HL, linkTextColor, mix, paletteFromBrand } from "./color";
+import { accentBandIsInverted, accentCard, type LpBaseColors, type LpColors, finalizePalette, HL, linkTextColor, mix, needsButtonEdge, paletteFromBrand } from "./color";
 import { LP_FONTS, LP_PALETTES, type LpPaletteId } from "./palette";
 import { lpWebFontCssHref, lpWebPlan } from "./fonts";
 
@@ -262,6 +262,9 @@ export type LpThemeLook = {
 
 const px = (n: number) => `${n}px`;
 
+/** 薄い強調色のとき、ボタンに足す内側の線の太さ(px。design/style-review-p5.md 5.1)。ポップ・力強いは 2px、ほかは 1.5px */
+export const BTN_EDGE_W: Record<LpStyleId, number> = { minimal: 1.5, natural: 1.5, pop: 2, classic: 1.5, bold: 2 };
+
 /** 5 系統 × 色 × 密度 × 書体 → CSS 変数(design/reference/css.mjs の tokenVars と同じキー・同じ順) */
 export function styleVars(style: LpStyleId, colors: LpColors, density: LpDensity, font: LpFontId): Record<string, string> {
   const s = LP_STYLES[style];
@@ -291,6 +294,9 @@ export function styleVars(style: LpStyleId, colors: LpColors, density: LpDensity
     "--lp-inv-bg": colors.fg,
     "--lp-inv-fg": colors.bg,
     "--lp-accent-card": accentCard(colors),
+    // 薄い強調色のとき、ボタンに足す内側の線(P5c。5.1)。足りるとき(濃い色)は 0px = 何も描かない
+    "--lp-btn-edge-w": needsButtonEdge(colors) ? `${BTN_EDGE_W[style]}px` : "0px",
+    "--lp-btn-edge": colors.accentText,
     "--lp-inv-card": mix(colors.fg, colors.bg, 0.1),
     "--lp-font-head": stacks.head,
     "--lp-font-body": stacks.body,
@@ -356,6 +362,17 @@ export function styleAttrs(style: LpStyleId, density: LpDensity, webFont = false
   };
 }
 
+/**
+ * 配色で決まる data-lp-* 属性(ルート)。薄い強調色のときだけ付く(濃い色・スタイルの標準色は何も足さない)。
+ * data-lp-edge = ボタンに内側の線を描く(--lp-btn-edge-w が 0 より大きい)/ data-lp-accent-band="inv" = 色帯は強調色でなく反転の色(--lp-inv-*)で描く
+ */
+export function colorAttrs(colors: LpColors): Record<string, string> {
+  return {
+    ...(needsButtonEdge(colors) ? { "data-lp-edge": "" } : null),
+    ...(accentBandIsInverted(colors) ? { "data-lp-accent-band": "inv" } : null),
+  };
+}
+
 const LEGACY_KEYS = ["bg", "surface", "fg", "muted", "line", "accent", "accentFg"] as const;
 const cache = new Map<string, LpThemeLook>();
 
@@ -378,7 +395,7 @@ export function resolveTheme(theme: LpThemeInput): LpThemeLook {
     const colors = styledColors(theme.style, theme.color);
     const vars = styleVars(theme.style, colors, density, theme.font);
     const webCss = lpWebPlan(theme.style, theme.font) ? lpWebFontCssHref(theme.style) : null;
-    look = { style: theme.style, colors, vars, attrs: styleAttrs(theme.style, density, webCss !== null), webCss, fontFamily: vars["--lp-font-body"] };
+    look = { style: theme.style, colors, vars, attrs: { ...styleAttrs(theme.style, density, webCss !== null), ...colorAttrs(colors) }, webCss, fontFamily: vars["--lp-font-body"] };
   }
   if (cache.size > 200) cache.clear();
   cache.set(key, look);

@@ -24,11 +24,11 @@ export function Faq({ section: s, text, editing, look: k = LEGACY_LOOK }: Sectio
           text({ sectionId: s.id, path: "heading", value: p.heading, as: "h2", className: `${h2} text-center` })
         )}
         {!p.items.length && <EmptyHint list="items">質問はまだありません</EmptyHint>}
-        <div className="mx-auto flex w-full max-w-3xl flex-col" data-lpm-stagger>
+        <div className="mx-auto flex w-full max-w-3xl flex-col" data-lpm-stagger {...k.at("full")}>
           {items.map(({ item: it, i }) =>
             // 開いて読むデザインは、公開ページでは押すと開く。編集画面では、文字を直せるよう開いたまま出す
             s.variant === "accordion" && !editing ? (
-              <details key={i} className="group border-b border-(--lp-line) first:border-t" {...itemAttrs(editing, "items", i, "質問")}>
+              <details key={i} className="group border-b border-(--lp-line) first:border-t" {...k.at("read")} {...itemAttrs(editing, "items", i, "質問")}>
                 <summary className="flex cursor-pointer list-none items-start gap-3 py-5 [&::-webkit-details-marker]:hidden" {...k.at("row")}>
                   {mark("Q", true)}
                   <span className="flex-1">{q(i, it.q)}</span>
@@ -42,7 +42,7 @@ export function Faq({ section: s, text, editing, look: k = LEGACY_LOOK }: Sectio
                 </div>
               </details>
             ) : (
-              <div key={i} className="flex flex-col gap-3 border-b border-(--lp-line) py-5 first:border-t" {...k.at("row")} {...itemAttrs(editing, "items", i, "質問")}>
+              <div key={i} className="flex flex-col gap-3 border-b border-(--lp-line) py-5 first:border-t" {...k.at("row", "read")} {...itemAttrs(editing, "items", i, "質問")}>
                 <div className="flex gap-3">
                   {mark("Q", true)}
                   <span className="flex-1">{q(i, it.q)}</span>

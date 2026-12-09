@@ -59,7 +59,7 @@ export function Price({ section: s, text, editing = false, look: k = LEGACY_LOOK
   if (!total && !editing) return null;
   const tax = p.taxLabel === "none" ? null : TAX_TEXT[p.taxLabel];
   const head = (
-    <div className="flex flex-col items-center gap-4">
+    <div className="flex flex-col items-center gap-4" {...k.at("start")}>
       <SectionHead sectionId={s.id} text={text} eyebrow={p.eyebrow} autoEyebrow="PRICE" heading={p.heading} lead={p.lead} editing={editing} look={k} />
       {tax && <p className="text-[13px] font-semibold text-(--lp-accent)">{tax}</p>}
     </div>
@@ -132,7 +132,7 @@ export function Price({ section: s, text, editing = false, look: k = LEGACY_LOOK
       <div className={`${wrap} flex flex-col gap-10`} {...k.at("stack")}>
         {head}
         {empty}
-        <div className={`mx-auto flex w-full flex-col gap-6 ${twoCols ? "max-w-5xl" : "max-w-[720px]"}`}>
+        <div className={`mx-auto flex w-full flex-col gap-6 ${twoCols ? "max-w-5xl" : "max-w-[720px]"}`} {...k.at("full")}>
           {/* 編集画面だけ、カテゴリの下に「＋ 追加」(重ね描き)が入る余白を取る */}
           <div className={`${byCategory ? "@3xl:columns-2 @3xl:gap-x-16" : ""} ${single ? "rounded-2xl bg-(--lp-surface) px-6 py-4" : ""}${editing ? " pb-28" : ""}`} {...(single ? k.at("card") : null)}>
             {cats.map((c) => (

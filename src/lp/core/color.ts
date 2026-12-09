@@ -55,9 +55,15 @@ const oklchToHex = (L: number, C: number, h: number) => {
   }
   return rgbToHex(oklabToRgbLin([L, 0, 0]).map(toGam));
 };
-const hexToOklch = (hex: string): Triple => {
+export const hexToOklch = (hex: string): Triple => {
   const [L, a, b] = hexToOklab(hex);
   return [L, Math.hypot(a, b), Math.atan2(b, a)];
+};
+/** OKLab での色の距離(ユークリッド距離。目に見える違いの目安。0.02 未満はほぼ同じ色) */
+export const oklabDistance = (a: string, b: string): number => {
+  const x = hexToOklab(a);
+  const y = hexToOklab(b);
+  return Math.hypot(x[0] - y[0], x[1] - y[1], x[2] - y[2]);
 };
 /** OKLab での混色。t = b の割合(0〜1) */
 export const mix = (a: string, b: string, t: number) => {
@@ -82,13 +88,19 @@ export type LpColors = {
 export type LpBaseColors = Omit<LpColors, "accentText" | "accentSoft">;
 
 /**
+ * 「ほぼ無彩色」と見なす色の彩度(OKLCH の C)のしきい値。ふつうは 0.03。
+ * 暗い色(L < 0.35)は、同じ彩度でも色味がはっきり見える(濃い紺 #0b1020 は C ≈ 0.02)ので、0.012 にして色味を残す
+ */
+export const neutralChroma = (L: number): number => (L < 0.35 ? 0.012 : 0.03);
+
+/**
  * お店の色(brand)1 色 + スタイルの基準色(bg・surface・fg・muted。補正済みのもの)から、全体の配色を決める。
  * 文字色(fg・muted)と地(bg)は基準色のまま(お店の色は本文には使わない)なので、どんな色を選んでも本文の読みやすさは変わらない。
  * お店の色が効くのは accent 系と、surface のごく薄い色味だけ
  */
 export function paletteFromBrand(brand: string, base: LpColors, tint = 0.08): LpColors {
   const [L, C0, h] = hexToOklch(brand);
-  const neutral = C0 < 0.03; // ほぼ無彩色(黒・灰色)なら色味を付けない
+  const neutral = C0 < neutralChroma(L); // ほぼ無彩色(黒・灰色)なら色味を付けない
   const C = neutral ? 0 : Math.min(C0, 0.17); // 蛍光色を避ける
   const okFill = (hex: string) => Math.max(contrast(hex, WHITE), contrast(hex, INK)) >= AA;
   // 1. accent(塗りの色): 白か濃い文字のどちらかで 4.5 以上になる、元の明るさに一番近い明るさ
@@ -179,3 +191,24 @@ export function linkTextColor(p: Pick<LpColors, "bg" | "surface" | "accent">): s
   for (let x = L; x > 0.2 && Math.min(contrast(t, p.bg), contrast(t, p.surface)) < AA; x -= 0.005) t = oklchToHex(x, C, h);
   return t;
 }
+
+// ---- 薄い強調色(白・クリーム・薄いピンクなど)の扱い(P5c。design/style-review-p5.md 5.1) ----
+
+/**
+ * ボタンに線を足す、ボタン色と地・面の明るさの比(コントラスト)の上限: これ未満のときだけ線を付ける。
+ * 3(WCAG 1.4.11 のボタンの外枠)だと色の約半分に線が付き、オレンジなどはっきり見える色にも付くので、1.5 にした(P5c 差し戻し。
+ * WCAG 1.4.11 はボタンの外枠そのものまでは求めていない)。色帯を反転にする条件(ACCENT_BAND_MIN = 1.3)は別
+ */
+export const BTN_SHAPE_MIN = 1.5;
+/** 強調色の帯が地と見分けられる最小のコントラスト。これを割ると、色帯は作らず反転の帯(--lp-inv-*)にする */
+export const ACCENT_BAND_MIN = 1.3;
+
+/**
+ * ボタンの地(accent)が、ページの地(bg)・面(surface)のどちらかに近くて、形が見分けにくいか。
+ * 近いときは、ボタンに内側の細い線(--lp-btn-edge-w)を足す。色の選択は止めない・明るさの上限も置かない
+ */
+export const needsButtonEdge = (p: Pick<LpColors, "accent" | "bg" | "surface">): boolean =>
+  contrast(p.accent, p.bg) < BTN_SHAPE_MIN || contrast(p.accent, p.surface) < BTN_SHAPE_MIN;
+
+/** 強調色の帯が地とほぼ同じ色で、帯として見分けられないか(true のとき、帯は反転の色にする) */
+export const accentBandIsInverted = (p: Pick<LpColors, "accent" | "bg">): boolean => contrast(p.accent, p.bg) < ACCENT_BAND_MIN;
