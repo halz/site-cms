@@ -73,6 +73,18 @@ test.describe("項目の見出し・数字の文字の大きさは、スタイ�
             h3Weights: weights(".lp-h3"),
             h3Fams: fams(".lp-h3"),
             statSizes: sizes(".lp-stat"),
+            // 数字の大きさの期待値 = min(max(スタイルの大きさ, 下限), 列に収まる大きさ)(CSS の計算結果を、枠の中の見えない要素の font-size で読む)
+            statExpected: [...document.querySelectorAll<HTMLElement>(".lp-stat")].map((p) => {
+              const probe = (css: string) => {
+                const e = document.createElement("i");
+                e.style.fontSize = css;
+                p.appendChild(e);
+                const v = parseFloat(getComputedStyle(e).fontSize);
+                e.remove();
+                return v;
+              };
+              return Math.min(Math.max(probe("var(--lp-fs-num)"), probe(window.innerWidth >= 768 ? "var(--lp-stat-floor-pc)" : "var(--lp-stat-floor-sp)")), probe("var(--lp-stat-fit)"));
+            }),
             strongWeights: weights(".lp-strong"),
           };
         });
@@ -83,10 +95,12 @@ test.describe("項目の見出し・数字の文字の大きさは、スタイ�
         for (const s of r.h3Sizes) expect(s, `${tag} 項目の見出し`).toBeCloseTo(r.h3, 1);
         for (const w of r.h3Weights) expect(w, tag).toBe(r.fwHead);
         for (const f of r.h3Fams) expect(f, tag).toBe(r.fontHead);
-        // 数字: --lp-fs-num を超えない。広い画面の 3 個以下の列は、ちょうど --lp-fs-num(従来方式の 64px のままにならない)
+        // 数字: --lp-fs-num を超えない。広い画面では、いちばん長い数字の字数から決まる「列に収まる大きさ」まで(P6b。core/stat-fit.ts)。
+        // ここの内容は、◯ を使った長い既定の数字(「◯,◯◯◯」)なので、--lp-fs-num より小さいことがある。短い数字がちょうど --lp-fs-num になることは、density-c.spec.ts で確かめる
         expect(r.statSizes.length, tag).toBeGreaterThanOrEqual(3);
         for (const s of r.statSizes) expect(s, `${tag} 数字`).toBeLessThanOrEqual(r.num + 0.01);
-        if (width === 1100) expect(Math.max(...r.statSizes), tag).toBeCloseTo(r.num, 1);
+        // 大きさは、期待値(min(max(スタイルの大きさ, 下限), 収まる大きさ))とちょうど同じ。「◯,◯◯◯」は広いので、収まる大きさのほうが小さいことがある
+        r.statSizes.forEach((sz, i) => expect(sz, `${tag} 数字 ${i + 1}`).toBeCloseTo(r.statExpected[i], 1));
         // 行の名前・問い・お知らせの題など: 太さは --lp-fw-strong
         expect(r.strongWeights.length, tag).toBeGreaterThanOrEqual(5);
         for (const w of r.strongWeights) expect(w, tag).toBe(r.fwStrong);

@@ -68,15 +68,53 @@
 :where([data-lp-style] .lp-strong) {
   font-weight: var(--lp-fw-strong);
 }
-/* 大きな数字(lp-stat。「数字で見る」の 1 項目の数字 + 単位の枠): 大きさは --lp-fs-num まで。列に収まる大きさ(--lp-stat-fit。個数と幅から決まる)のほうが小さいときは、それに合わせる */
+/* 大きな数字(lp-stat。「数字で見る」の 1 項目の数字 + 単位の枠): 大きさ = min(max(--lp-fs-num, 下限), 列に収まる大きさ)。収まることを、下限より優先する。
+   列に収まる大きさ(core/stat-fit.ts の fit と同じ式)= 項目ごとに min((A − 単位の下限 × 単位の字数) ÷ base, A ÷ (base + 0.4 × 単位の字数))を出し、その最小値(いちばん厳しい項目)。
+   A = 列の幅 − 内側の余白 32px − 縦の細線 1px(段の先頭以外の列の border-l)− 数字と単位の間隔 4px。base = 英数字の幅 × k(--lp-num-k)+ 全角の幅。単位の大きさは max(単位の下限, 数字の 0.4 倍)なので、
+   数字が小さくなっても単位は下限(12px。1 つだけは 20px)より小さくならず、その幅まで見込む。数字と単位は 1 行(枠は flex-wrap: nowrap・中の数字と単位は white-space: nowrap。数字の文字が枠の中で折り返さないよう、中の文字にも付ける)。
+   見る項目は最大 4 つ(core/stat-fit.ts の statCandidates)。1 つ目は --lp-stat-latin・-wide・-unit、2〜4 つ目は同じ名前に -2・-3・-4(無い枠は 1 つ目と同じ = 結果に影響しない)。
+   ほかの --lp-stat-umin・-cols・-sp とあわせて、並べる箱(ul)に view が付ける。スマホ(〜767px)は --lp-stat-sp 列(2 列。1 つだけは 1 列)・左右の余白 計 48px */
 :where([data-lp-style] .lp-stat) {
-  font-size: min(var(--lp-fs-num), var(--lp-stat-fit, 9999px));
+  --lp-stat-a: calc((100cqw - 48px) / var(--lp-stat-sp, 2) - 37px);
+  --lp-stat-u0: calc(var(--lp-stat-umin, 12) * 1px);
+  --lp-stat-b1: calc(var(--lp-stat-latin, 1) * var(--lp-num-k, 0.6) + var(--lp-stat-wide, 0));
+  --lp-stat-b2: calc(var(--lp-stat-latin-2, var(--lp-stat-latin, 1)) * var(--lp-num-k, 0.6) + var(--lp-stat-wide-2, var(--lp-stat-wide, 0)));
+  --lp-stat-b3: calc(var(--lp-stat-latin-3, var(--lp-stat-latin, 1)) * var(--lp-num-k, 0.6) + var(--lp-stat-wide-3, var(--lp-stat-wide, 0)));
+  --lp-stat-b4: calc(var(--lp-stat-latin-4, var(--lp-stat-latin, 1)) * var(--lp-num-k, 0.6) + var(--lp-stat-wide-4, var(--lp-stat-wide, 0)));
+  --lp-stat-fit: min(
+    (var(--lp-stat-a) - var(--lp-stat-u0) * var(--lp-stat-unit, 0)) / var(--lp-stat-b1),
+    var(--lp-stat-a) / (var(--lp-stat-b1) + 0.4 * var(--lp-stat-unit, 0)),
+    (var(--lp-stat-a) - var(--lp-stat-u0) * var(--lp-stat-unit-2, var(--lp-stat-unit, 0))) / var(--lp-stat-b2),
+    var(--lp-stat-a) / (var(--lp-stat-b2) + 0.4 * var(--lp-stat-unit-2, var(--lp-stat-unit, 0))),
+    (var(--lp-stat-a) - var(--lp-stat-u0) * var(--lp-stat-unit-3, var(--lp-stat-unit, 0))) / var(--lp-stat-b3),
+    var(--lp-stat-a) / (var(--lp-stat-b3) + 0.4 * var(--lp-stat-unit-3, var(--lp-stat-unit, 0))),
+    (var(--lp-stat-a) - var(--lp-stat-u0) * var(--lp-stat-unit-4, var(--lp-stat-unit, 0))) / var(--lp-stat-b4),
+    var(--lp-stat-a) / (var(--lp-stat-b4) + 0.4 * var(--lp-stat-unit-4, var(--lp-stat-unit, 0)))
+  );
+  flex-wrap: nowrap;
+  font-size: min(max(var(--lp-fs-num), var(--lp-stat-floor-sp, 30px)), var(--lp-stat-fit));
+}
+/* 数字と単位の中の文字は折り返さない(欄は、既定で white-space: pre-line の欄。Tailwind の whitespace-nowrap より、層の外のこの規則が勝つ) */
+:where([data-lp-style] .lp-stat > *) {
+  white-space: nowrap;
+}
+@container (min-width: 48rem) {
+  :where([data-lp-style] .lp-stat) {
+    --lp-stat-a: calc((min(100cqw, 1024px) - 96px) / var(--lp-stat-cols, 1) - 37px);
+    font-size: min(max(var(--lp-fs-num), var(--lp-stat-floor-pc, 36px)), var(--lp-stat-fit));
+  }
 }
 /* 数字・価格・項目の番号は英字の書体(時刻・電話・日付の lp-time も、下のナチュラル・和を除いて、英字の書体のまま) */
 :where([data-lp-style] :is(.lp-num, .lp-latin, .lp-time)) {
   font-family: var(--lp-font-latin);
   font-weight: var(--lp-fw-latin);
   font-variant-numeric: tabular-nums;
+}
+
+/* 「数字で見る」の大きな数字の字形(--lp-num-fig): 英字が Cormorant(Web フォントを読むナチュラル・クラシック)は、数字が既定でオールドスタイル(2・4 は低く、8 は高い)で高さがばらつくため、
+   高さのそろう数字(lining)にする(design/style-review-p6a.md N3)。ほかのスタイル・端末の書体は、これまでどおり桁をそろえる数字だけ */
+:where([data-lp-style] .lp-stat .lp-latin) {
+  font-variant-numeric: var(--lp-num-fig, tabular-nums);
 }
 
 /* 時刻・電話・日付・営業時間の数字(lp-time): ナチュラル・和(英字の書体が Cormorant Garamond)だけ、英字の書体ではなく本文の書体 + 桁をそろえる数字。
@@ -122,7 +160,8 @@
   width: 6px;
   height: 6px;
   border-radius: 50%;
-  background: var(--lp-accent);
+  /* 点は、ラベルの文字と同じ「文字用の濃い色」(入力が白に近くても見える。P5c N2) */
+  background: var(--lp-accent-text);
 }
 :where([data-lp-style][data-lp-eyebrow="pill"] .lp-eyebrow) {
   background: var(--lp-accent-soft);
@@ -180,6 +219,29 @@
   :where([data-lp-style] :is(.lp-lead, .lp-body)) {
     font-size: var(--lp-fs-body-pc);
   }
+}
+
+/* ---- 折り返しと 1 行の長さ(仕様 3.4・T9) ----
+   ・見出しは text-wrap: balance(行の長さをそろえ、末尾に 1〜2 字だけ残さない)。本文・要約・カードの文章は text-wrap: pretty(最後の行に 1 字だけ残さない)
+   ・日本語は word-break: auto-phrase(文節で折る。Chrome 119+。非対応のブラウザは、この宣言を読み飛ばして、これまでの折り返しのまま)
+   ・本文・要約の 1 行の最大幅は --lp-measure(40em)。この CSS は Tailwind の utilities より後(層の外)なので、詳しさが 0 でも、層の中の max-w-* の付いた欄に勝つ(README と同じ。メインビジュアルの要約は、下の別の規則で 36rem のまま)
+   どれも、非対応のブラウザは宣言を読み飛ばすだけで、表示は壊れない(@supports では包まない: 読み飛ばしで足りる) */
+:where([data-lp-style] :is(h1, h2, h3, .lp-h3)) {
+  text-wrap: balance;
+  word-break: auto-phrase;
+}
+:where([data-lp-style] :is(p, li, dd, dt, blockquote, .lp-lead, .lp-body)) {
+  text-wrap: pretty;
+  word-break: auto-phrase;
+}
+:where([data-lp-style] :is(.lp-lead, .lp-body)) {
+  max-width: var(--lp-measure);
+}
+/* よくある質問の問い(lp-faq-q。Q の横の 1 文)は、見出しと同じ text-wrap: balance + 文節の折り返し。pretty だけでは「か？」の 2 字だけが最後の行に残ることがある(P6b QA)。
+   問い 1 文(最大 3〜4 行)だけに付ける(本文・答えは pretty のまま)。text-wrap は行を作る枠(問いの外側の span。flex の子)に付ける */
+:where([data-lp-style] .lp-faq-q) {
+  text-wrap: balance;
+  word-break: auto-phrase;
 }
 
 /* 編集画面の空の英字ラベル(欄: data-placeholder がある)の案内文(自動で入るラベル)。案内文は、欄の ::before に出る(EditableText)が、スタイルの飾り(線・点・章の番号)が
@@ -277,8 +339,8 @@
   justify-content: flex-start;
 }
 /* 数字で見る(statlist = 列の並び / stat = 1 列 / statsp・statpc = スマホ・PC で、その段の先頭の列。デザイナーの G5)。
-   左寄せのスタイルだけ: 数字・ラベル・補足を左寄せにし、先頭の列の左の余白(px-3)を 0 にして、見出しの左端と先頭の数字の左端をそろえる。
-   段の最後が余る並びも左から詰める。縦の細線(border-l)は、先頭以外の列の左に残る(線のあとの余白 12px はそのまま) */
+   左寄せのスタイルだけ: 数字・ラベル・補足を左寄せにし、先頭の列の左の余白(px-4)を 0 にして、見出しの左端と先頭の数字の左端をそろえる。
+   段の最後が余る並びも左から詰める。縦の細線(border-l)は、先頭以外の列の左に残る(線のあとの余白 16px はそのまま) */
 :where([data-lp-style][data-lp-align="left"] [data-lp-k~="statlist"]) {
   justify-content: flex-start;
 }
@@ -294,7 +356,7 @@
 }
 @container (min-width: 48rem) {
   :where([data-lp-style][data-lp-align="left"] [data-lp-k~="stat"]) {
-    padding-left: 0.75rem;
+    padding-left: 1rem;
   }
   :where([data-lp-style][data-lp-align="left"] [data-lp-k~="statpc"]) {
     padding-left: 0;
@@ -406,19 +468,37 @@
 :where([data-lp-style] :is([data-lp-k~="hero"], [data-lp-k~="heroMin"])) {
   min-height: min(360px, calc(100svh - 96px));
 }
+/* スマホは上下の余白を、これまでより 8px 減らす(P6b。G1。最初の画面に次のセクションを見せる) */
 :where([data-lp-style] :is([data-lp-k~="hero"], [data-lp-k~="heroPad"])) {
-  padding-block: calc(var(--lp-sec-y-sp) * 0.9);
+  padding-block: calc(var(--lp-sec-y-sp) * 0.9 - 8px);
+}
+/* メインビジュアルの要約の最大幅は、これまでどおり 36rem(max-w-xl)のまま(上の --lp-measure で広がらない) */
+:where([data-lp-style] [data-lpm-hero] :is(.lp-lead, .lp-body)) {
+  max-width: 36rem;
+}
+/* 力強いの PC のメインビジュアルの要約は、最大 30em(2 行目が「…ください。」だけになるのを避ける。P5c L1。ほかの 4 スタイルは 36rem のまま。text-wrap: pretty は上のとおり) */
+@container (min-width: 48rem) {
+  :where([data-lp-style="bold"] [data-lpm-hero] :is(.lp-lead, .lp-body)) {
+    max-width: 30em;
+  }
+}
+/* スマホのメインビジュアルの要約は、最大 22em(約 22 字。3 行になって最後が「さい。」だけ、を避ける。P6b。G1)。PC は下の --lp-measure(40em)と、各セクションの最大幅のまま */
+@container (max-width: 47.999rem) {
+  :where([data-lp-style] [data-lpm-hero] :is(.lp-lead, .lp-body)) {
+    max-width: 22em;
+  }
 }
 :where([data-lp-style] [data-lp-k~="heroPhoto"]) {
   min-height: min(520px, calc(100svh - 120px));
 }
-/* 左右分割の写真は、スマホでは文字の下に積む。4:3 だと文字と合わせて小さな端末の画面を超えるので、16:9 に(PC は枠の高さに合わせる) */
+/* 左右分割の写真は、スマホでは文字の下に積む。高さは画面の高さに合わせて 150〜200px(幅 390 × 高さ 667 で 約 173px。16:9 だと約 219px で、次のセクションが見えなくなる。P6b。G3)。PC は枠の高さに合わせる */
 :where([data-lp-style] [data-lp-k~="heroImg"]) {
-  aspect-ratio: 16 / 9;
+  aspect-ratio: auto;
+  height: clamp(150px, 26svh, 200px);
 }
 @container (min-width: 48rem) {
   :where([data-lp-style] [data-lp-k~="heroImg"]) {
-    aspect-ratio: auto;
+    height: auto;
   }
   :where([data-lp-style] :is([data-lp-k~="hero"], [data-lp-k~="heroMin"])) {
     min-height: min(440px, calc(100svh - 120px));

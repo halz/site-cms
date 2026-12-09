@@ -31,6 +31,22 @@ export function shownPriceCategories(cats: PriceCategory[], editing = false): Sh
 
 /** 新しく足す行(空) */
 export const newPriceRow = (): PriceRow => ({ name: "", price: "", from: false, unit: "", duration: "", desc: "", tag: "", photo: null });
+/**
+ * 保存済みのページの正規化で、値が欠けていたとき(壊れた値・古い値)に使う文章。新しく足すセクションの既定の文章(defaults)を直しても、
+ * 保存済みのページの表示は変わらないように、これまでの既定のまま固定する(P6b。新しいセクションの既定の文章だけを変える)
+ */
+const FALLBACK_FOOTNOTE = "キャンセル料・追加料金などの条件があれば、ここに書きます。";
+const FALLBACK_CATEGORIES = (): PriceCategory[] => [
+  {
+    name: "基本メニュー",
+    note: "",
+    rows: [
+      { ...newPriceRow(), name: "メニュー名 A", price: "¥◯,◯◯◯", duration: "約◯分", desc: "含まれる内容や条件を 1 行で書きます。" },
+      { ...newPriceRow(), name: "メニュー名 B", price: "¥◯,◯◯◯", from: true, duration: "約◯分", desc: "「〜」を付けると「◯円から」の表示になります。" },
+      { ...newPriceRow(), name: "メニュー名 C", price: "¥◯,◯◯◯", desc: "数字と条件を入れると、選びやすくなります。" },
+    ],
+  },
+];
 const row = (name: string, extra: Partial<PriceRow> = {}): PriceRow => ({ ...newPriceRow(), name, price: "¥◯,◯◯◯", ...extra });
 
 /** 料金・メニュー表: カテゴリごとに、品名・価格・所要時間・説明を並べる */
@@ -43,7 +59,7 @@ export const price = defineSection<"price", PriceProps>({
     { id: "columns", label: "2 段組" },
     { id: "photo", label: "写真つき" },
   ],
-  // 例の数字は「◯」で伏せてある(そのまま公開されても、本当の料金と誤解されないように)
+  // 例の数字は「◯」で伏せてある(そのまま公開されても、本当の料金と誤解されないように)。説明・注記は、お店の人への指示文ではなく、書いたあとの文章の見本(◯ が残っていれば「サンプルのまま」と数える)
   defaults: () => ({
     eyebrow: "PRICE",
     heading: "料金・メニュー",
@@ -53,14 +69,14 @@ export const price = defineSection<"price", PriceProps>({
         name: "基本メニュー",
         note: "",
         rows: [
-          row("メニュー名 A", { duration: "約◯分", desc: "含まれる内容や条件を 1 行で書きます。" }),
-          row("メニュー名 B", { from: true, duration: "約◯分", desc: "「〜」を付けると「◯円から」の表示になります。" }),
-          row("メニュー名 C", { desc: "数字と条件を入れると、選びやすくなります。" }),
+          row("メニュー名 A", { duration: "約◯分", desc: "◯◯・◯◯込みの基本のメニューです。" }),
+          row("メニュー名 B", { from: true, duration: "約◯分", desc: "◯◯◯の内容によって、料金が変わります。" }),
+          row("メニュー名 C", { desc: "◯◯◯・◯◯◯をセットにしたメニューです。" }),
         ],
       },
     ],
     taxLabel: "none",
-    footnote: "キャンセル料・追加料金などの条件があれば、ここに書きます。",
+    footnote: "キャンセルは◯日前までにご連絡ください。追加料金は◯◯◯◯円からです。",
   }),
   normalize: (o, d) => ({
     eyebrow: str(o.eyebrow, PRICE_LIMITS.eyebrow, d.eyebrow),
@@ -81,9 +97,9 @@ export const price = defineSection<"price", PriceProps>({
             photo: image(r.photo),
           })),
         }))
-      : d.categories,
+      : FALLBACK_CATEGORIES(),
     taxLabel: (PRICE_TAX as readonly unknown[]).includes(o.taxLabel) ? (o.taxLabel as PriceTax) : d.taxLabel,
-    footnote: str(o.footnote, PRICE_LIMITS.footnote, d.footnote),
+    footnote: str(o.footnote, PRICE_LIMITS.footnote, FALLBACK_FOOTNOTE),
   }),
   needs: [],
   lists: [

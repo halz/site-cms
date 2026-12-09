@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { ChevronDown, ChevronLeft, ChevronUp, CopyIcon, EyeIcon, EyeOffIcon, PlusIcon, TrashIcon } from "@/lp/host/ui";
+import { useEffect, useRef } from "react";
+import { ChevronDown, ChevronLeft, ChevronUp, CopyIcon, EyeIcon, EyeOffIcon, InfoIcon, PlusIcon, TrashIcon, XIcon } from "@/lp/host/ui";
 import {
   LP_FIXED_CTA_MODES,
   LP_HEADER_SHOWS,
@@ -45,6 +46,9 @@ export type EditorOps = {
    */
   seq: number;
   opsSince: (seq: number) => readonly DocOp[];
+  /** 3 つ目の強調色の帯を付けたセクションの ID(その設定パネルに、閉じられる 1 行の知らせを出す)。無ければ null */
+  bandNotice: string | null;
+  closeBandNotice: () => void;
   select: (id: string | null, opts?: { scroll?: boolean }) => void;
   openAdd: (index: number) => void;
   closeAdd: () => void;
@@ -288,6 +292,28 @@ function PagePanel({ doc, device, ops, pageId, publicUrl, isPublished, site }: C
 
 // ---- セクションを選んでいるとき ----
 
+/**
+ * 強調色の帯が 3 つ以上になったときの知らせ(灰色の文字 + ⓘ の 1 行。閉じられる)。
+ * 編集パネル(スマホは画面の下のシート)が下へスクロールされていても見えるよう、出た瞬間にパネルを先頭へ戻す(フォーカスは動かさない。
+ * 読み上げは、いつも置いてある live region(role=status)が伝える)
+ */
+function BandNotice({ onClose }: { onClose: () => void }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const panel = ref.current?.closest<HTMLElement>("[data-lp-panel]");
+    if (panel) panel.scrollTop = 0;
+  }, []);
+  return (
+    <div ref={ref} className="flex items-start gap-2 border-b border-border bg-muted/50 px-4 py-2 text-[12px] leading-relaxed text-subtle" data-lp-band-notice>
+      <InfoIcon className="mt-0.5 size-3.5 shrink-0" aria-hidden />
+      <p className="flex-1">色の帯が 3 つ以上あります。強調したい所だけに絞ると、ページが引き締まります。</p>
+      <button type="button" className="btn-icon-ghost -my-1 shrink-0" aria-label="この知らせを閉じる" onClick={onClose}>
+        <XIcon className="size-3.5" aria-hidden />
+      </button>
+    </div>
+  );
+}
+
 function SectionPanel({
   doc,
   data,
@@ -314,6 +340,11 @@ function SectionPanel({
       <PanelHeader title={def.label} onBack={() => ops.select(null)} backLabel="ページ全体に戻る">
         {s.hidden && <span className="chip border border-border text-subtle">非表示</span>}
       </PanelHeader>
+      {/* 強調色の帯が 3 つ以上になったとき(3 つ目を付けた瞬間だけ): 灰色の文字 + アイコンの 1 行。閉じられる。保存・公開は止めない。いつも置いてある live region の中に出して、読み上げに伝える */}
+      <div role="status" aria-live="polite" data-lp-band-notice-region>
+        {ops.bandNotice === s.id && <BandNotice onClose={ops.closeBandNotice} />}
+      </div>
+
       <div className="sticky top-12 z-10 flex gap-1 border-b border-border bg-card px-3 py-2" role="tablist">
         {tabs.map(([id, label]) => (
           <button

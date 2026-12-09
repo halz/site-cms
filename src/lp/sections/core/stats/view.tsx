@@ -2,7 +2,9 @@
 // 並びは個数で決める(PC: 1・2・3・4・5 個はその列数、6 個は 3×2、7・8 個は 4 列で折り返し(最後の段は中央)。スマホは 2 列で、余る最後の 1 つは全幅)。
 // 数字が空の項目は公開ページでは出さない。色の帯・写真の上は、自分で色を持つセクション(文字は不透明のまま)。
 // 見出しを左寄せにするスタイル(力強い)では、数字の列も左寄せにして、見出しの左端と先頭の列の左端をそろえる(印 statlist・stat・statsp・statpc。lp-style.css)
+import type { CSSProperties } from "react";
 import { statsCols } from "@/lp/core/columns";
+import { STAT_UNIT_MIN, STAT_UNIT_MIN_SINGLE, statVars } from "@/lp/core/stat-fit";
 import { EmptyHint, itemAttrs, LEGACY_LOOK, Photo, photoAttrs, SectionHead, sectionPad, type SectionProps, shownItems, wrap } from "@/lp/ui/section-kit";
 
 const PC_WIDTH = ["", "@3xl:w-full", "@3xl:w-1/2", "@3xl:w-1/3", "@3xl:w-1/4", "@3xl:w-1/5"] as const;
@@ -21,7 +23,7 @@ export function Stats({ section: s, text, editing = false, look: k = LEGACY_LOOK
   const single = n === 1;
   // 数字は 6 字(「3,000+」「¥8,888」)+ 単位 2 字まで入る。数字と単位は 1 行に収め(折り返さない)、大きさは「列の幅 ÷ 字数」から決める
   // (どの列も同じ大きさになり、数字の位置が揃う)。大きさは <p> に決め、数字は 1em・単位は 0.4em。
-  // 100cqw は LP の幅、1024px は中身の最大幅(wrap)。そこから左右の余白と、列ごとの内側の余白(24px)を引いて、列の数で割る。
+  // 100cqw は LP の幅、1024px は中身の最大幅(wrap)。そこから左右の余白と、列ごとの内側の余白(新方式は 32px。従来方式は 24px)を引いて、列の数で割る。
   // スマホは 2 列(1 列の内側 = 50cqw - 48px)
   const sp = "text-[clamp(20px,calc(10.5cqw_-_12px),48px)]";
   const valueSize = single
@@ -31,16 +33,9 @@ export function Stats({ section: s, text, editing = false, look: k = LEGACY_LOOK
       : cols === 4
         ? `${sp} @3xl:text-[clamp(28px,calc((min(100cqw,_1024px)_-_192px)_/_19.2),56px)]`
         : `${sp} @3xl:text-[clamp(32px,8cqw,64px)]`;
-  // 新方式(スタイルがある): 数字の大きさの上限はスタイルのトークン(--lp-fs-num)。上の「列に収まる大きさ」は、はみ出さないための上限として --lp-stat-fit に持つ
-  // (lp-style.css の lp-stat が、min(--lp-fs-num, --lp-stat-fit) にする)。従来方式は、上の text-[…] のまま
-  const sp2 = "[--lp-stat-fit:clamp(20px,calc(10.5cqw_-_12px),48px)]";
-  const valueFit = single
-    ? "[--lp-stat-fit:clamp(50px,11cqw,88px)]"
-    : cols >= 5
-      ? `${sp2} @3xl:[--lp-stat-fit:clamp(22px,calc((min(100cqw,_1024px)_-_220px)_/_24),44px)]`
-      : cols === 4
-        ? `${sp2} @3xl:[--lp-stat-fit:clamp(28px,calc((min(100cqw,_1024px)_-_192px)_/_19.2),56px)]`
-        : `${sp2} @3xl:[--lp-stat-fit:clamp(32px,8cqw,64px)]`;
+  // 新方式(スタイルがある): 数字の大きさは min(max(--lp-fs-num, 下限), 列に収まる大きさ)(lp-style.css の lp-stat)。
+  // 列に収まる大きさは、いちばん長い数字の字数(core/stat-fit.ts の statVars)・列の数・書体の数字の幅 k(--lp-num-k)から決まる。従来方式は、上の text-[…] のまま
+  const fitVars: CSSProperties | undefined = k.styled ? ({ ...statVars(p.items), "--lp-stat-cols": cols, "--lp-stat-sp": single ? 1 : 2, "--lp-stat-umin": single ? STAT_UNIT_MIN_SINGLE : STAT_UNIT_MIN } as CSSProperties) : undefined;
   const unitSize = single ? "text-[clamp(20px,0.36em,32px)]" : "text-[max(12px,0.4em)]";
   const ink = coloured ? "" : "text-(--lp-accent)";
   const sub = coloured ? "" : "text-(--lp-muted)";
@@ -50,15 +45,15 @@ export function Stats({ section: s, text, editing = false, look: k = LEGACY_LOOK
     <div className={`${wrap} flex flex-col gap-10`} {...k.at("stack")}>
       <SectionHead sectionId={s.id} text={text} eyebrow={p.eyebrow} autoEyebrow="NUMBERS" heading={p.heading} lead={p.lead} invert={coloured} editing={editing} look={k} />
       {!p.items.length && <EmptyHint list="items">数字はまだありません</EmptyHint>}
-      <ul className="flex flex-wrap justify-center" {...k.at("statlist")} {...(k.styled ? { "data-lp-cols": cols } : null)}>
+      <ul className="flex flex-wrap justify-center" {...k.at("statlist")} {...(k.styled ? { "data-lp-cols": cols, style: fitVars } : null)}>
         {items.map(({ item: it, i }, ix) => {
           // 縦の細線: 段の先頭には付けない(スマホは 2 列、PC は cols 列)
           const spFirst = ix % 2 === 0 || total === 1;
           const pcFirst = ix % cols === 0;
           const sp = single || (ix === total - 1 && total % 2 === 1) ? "w-full" : "w-1/2";
           return (
-            <li key={i} className={`flex flex-col items-center gap-1.5 px-3 py-4 text-center ${rule} ${sp} ${PC_WIDTH[cols]} ${spFirst ? "border-l-0" : "border-l"} ${pcFirst ? "@3xl:border-l-0" : "@3xl:border-l"}`} {...itemAttrs(editing, "items", i, "数字")} {...k.at("stat", ...(spFirst ? (["statsp"] as const) : []), ...(pcFirst ? (["statpc"] as const) : []))}>
-              <p className={`flex flex-wrap items-baseline justify-center gap-x-1 leading-none @3xl:flex-nowrap ${valueSize} ${ink}${k.styled ? ` ${valueFit}` : ""}${k.cls("lp-stat")}`}>
+            <li key={i} className={`flex flex-col items-center gap-1.5 ${k.styled ? "px-4" : "px-3"} py-4 text-center ${rule} ${sp} ${PC_WIDTH[cols]} ${spFirst ? "border-l-0" : "border-l"} ${pcFirst ? "@3xl:border-l-0" : "@3xl:border-l"}`} {...itemAttrs(editing, "items", i, "数字")} {...k.at("stat", ...(spFirst ? (["statsp"] as const) : []), ...(pcFirst ? (["statpc"] as const) : []))}>
+              <p className={`flex flex-wrap items-baseline justify-center gap-x-1 leading-none @3xl:flex-nowrap ${valueSize} ${ink}${k.cls("lp-stat")}`}>
                 {text({ sectionId: s.id, path: `items.${i}.value`, value: it.value, as: "span", className: `text-[1em] font-semibold tracking-tight whitespace-nowrap tabular-nums${k.cls("lp-latin")}` })}
                 {text({ sectionId: s.id, path: `items.${i}.unit`, value: it.unit, as: "span", className: `${unitSize} font-semibold whitespace-nowrap` })}
               </p>
