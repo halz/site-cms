@@ -81,8 +81,8 @@ jobs:
           files=$(node scripts/browser-test/shard-files.mjs "$SHARD" "$SHARD_TOTAL")
           echo "分割 $SHARD/$SHARD_TOTAL: $files"
           npm run test:browser -- $files
-      # 失敗したとき、スクリーンショットとトレース(test-results/)を、分割ごとの名前で残す
-      - name: 失敗時の成果物(スクリーンショット・トレース)
+      # 失敗したとき、スクリーンショット(と、BROWSER_TEST_TRACE=1 で流したときはトレース)の test-results/ を、分割ごとの名前で残す
+      - name: 失敗時の成果物(スクリーンショットなど)
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
