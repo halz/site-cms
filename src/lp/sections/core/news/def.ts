@@ -38,7 +38,7 @@ export const news = defineSection<"news", NewsProps>({
     { id: "cards", label: "カード" },
     { id: "latest", label: "最新を大きく" },
   ],
-  // 例の日付は入れない(日付が空のお知らせは、古くなっても隠れない)
+  // 例の日付は入れない(日付が空のお知らせは、古くなっても隠れない)。題・本文は、お店の人への指示文ではなく、書いたあとの文章の見本にする(◯ が残っていれば「サンプルのまま」と数える)
   defaults: () => ({
     eyebrow: "NEWS",
     heading: "お知らせ",
@@ -46,8 +46,8 @@ export const news = defineSection<"news", NewsProps>({
     limit: NEWS_SHOW.default,
     staleDays: NEWS_STALE_DEFAULT,
     items: [
-      { date: "", title: "お知らせのタイトル（例: 年末年始の営業について）", body: "お知らせの内容を、短く書きます。", tag: "営業", url: "", image: null },
-      { date: "", title: "お知らせのタイトル（例: 新メニューのご案内）", body: "", tag: "新着", url: "", image: null },
+      { date: "", title: "年末年始の営業について（◯月◯日〜◯日はお休みです）", body: "◯月◯日〜◯日は休業いたします。◯日から通常どおり営業します。", tag: "営業", url: "", image: null },
+      { date: "", title: "新メニュー「◯◯◯◯」のご案内", body: "", tag: "新着", url: "", image: null },
     ],
   }),
   normalize: (o, d) => ({
@@ -65,7 +65,10 @@ export const news = defineSection<"news", NewsProps>({
           url: safeUrl(x.url),
           image: image(x.image),
         }))
-      : d.items,
+      : [
+          { date: "", title: "お知らせのタイトル（例: 年末年始の営業について）", body: "お知らせの内容を、短く書きます。", tag: "営業", url: "", image: null },
+          { date: "", title: "お知らせのタイトル（例: 新メニューのご案内）", body: "", tag: "新着", url: "", image: null },
+        ], // 保存済みのページで items が欠けていたときは、これまでの既定のまま(新しい既定の文章を直しても、保存済みの表示は変えない)
   }),
   needs: [],
   lists: [

@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { ChevronLeft, ClockIcon, MonitorIcon, RedoIcon, SmartphoneIcon, Tag, UndoIcon } from "@/lp/host/ui";
 import { type LpData, type LpDoc, LP_SECTIONS, type LpSection, type LpSectionType, LP_STATUS_LABELS, lpStatus, newSectionId } from "@/lp/core/doc";
+import { newAccentBand } from "@/lp/core/rhythm";
 import { sampleLeft } from "@/lp/core/sample";
 import { type DocOp, opsFor } from "@/lp/core/track";
 import { commit, duplicateSection, type History, initHistory, insertSection, moveSection, moveSectionTo, redo, removeSection, setHidden, undo } from "@/lp/core/edit";
@@ -85,6 +86,9 @@ export function LpEditor({
   const [publishing, startPublish] = useTransition();
   const [confirmingPublish, setConfirmingPublish] = useState(false);
   const [bannerOn, setBannerOn] = useState(false);
+  // 強調色の帯が 3 つ以上になったことの知らせ(出す先のセクションの ID)。同じページでは 1 回だけ(閉じたあとも出し直さない)
+  const [bandNoticeId, setBandNoticeId] = useState<string | null>(null);
+  const bandNoticeDone = useRef(false);
   // サンプルのまま残っている文章(いまの内容から数える。書き換えると減る)
   const left = useMemo(() => sampleLeft(doc), [doc]);
   const goNext = useGoToNextSample();
@@ -192,13 +196,24 @@ export function LpEditor({
     (fn: (d: LpDoc) => LpDoc, key: string | null = null, hints: readonly DocOp[] | ((before: LpDoc, after: LpDoc) => readonly DocOp[]) = []) => {
       const before = histRef.current;
       update((h) => commit(h, fn(h.present), key, Date.now()), hints);
-      return histRef.current !== before;
+      const changed = histRef.current !== before;
+      // 3 つ目の強調色の帯を付けた瞬間だけ、そのセクションの設定パネルに、閉じられる 1 行の知らせを出す(同じページでは 1 回だけ。保存・公開は止めない。色は変えない)
+      if (changed && !bandNoticeDone.current && histRef.current.present.theme.style !== undefined) {
+        const id = newAccentBand(before.present.sections, histRef.current.present.sections, data);
+        if (id) {
+          bandNoticeDone.current = true;
+          setBandNoticeId(id);
+        }
+      }
+      return changed;
     },
-    [update],
+    [update, data],
   );
 
   const ops: EditorOps = {
     apply,
+    bandNotice: bandNoticeId,
+    closeBandNotice: () => setBandNoticeId(null),
     seq: opSeq,
     opsSince: (seq) => opLog.current.slice(seq),
     select: (id, opts) => {

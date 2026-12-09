@@ -1,5 +1,6 @@
 // 段階 1B(後半)で足した 3 種類(人・スタッフ / お知らせ / 予約・問い合わせ)と、連絡手段・固定ボタンのテスト。
 // 正規化(上限・空・壊れた値)、個数ごとの表示(1・2・3・4・8)、空の項目の扱い、安全なリンク、AI が事実を変えないこと、登録の足し忘れ
+import { withLegacyFallback } from "./legacy-fallback";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
@@ -105,10 +106,10 @@ describe("正規化と文字数の上限(画面の入力・保存で同じ)", ()
   });
   it("壊れた値・足りない値は、既定の内容や空の値に直る(落ちない)", () => {
     for (const t of NEW_TYPES_B as NewType[]) {
-      expect(norm(t, {}).props).toEqual(defaultProps(t));
-      expect(norm(t, null).props).toEqual(defaultProps(t));
+      expect(norm(t, {}).props).toEqual(withLegacyFallback(t, defaultProps(t)));
+      expect(norm(t, null).props).toEqual(withLegacyFallback(t, defaultProps(t)));
       const junk = norm(t, { heading: 5, lead: ["x"], items: { a: 1 }, methods: "x", image: 7, limit: {}, staleDays: [] });
-      expect(junk.props).toEqual(defaultProps(t));
+      expect(junk.props).toEqual(withLegacyFallback(t, defaultProps(t)));
       const bad = norm(t, { items: [null, 1, {}, { facts: "x", links: 3 }], methods: [null, 1, {}] });
       expect(JSON.parse(JSON.stringify(bad.props))).toEqual(bad.props);
     }

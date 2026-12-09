@@ -25,13 +25,14 @@ export const info = defineSection<"info", InfoProps, "map">({
     { id: "panel", label: "表 + 地図の面" },
   ],
   // 例の数字・条件は「◯」で伏せてある(そのまま公開されても、本当の情報と誤解されないように)
+  // お店の人への指示文ではなく、書いたあとの文章の見本にする(◯ が残っていれば「サンプルのまま」と数える)
   defaults: () => ({
     eyebrow: "INFO",
     heading: "基本情報",
     lead: "住所・営業時間のほか、ご利用の前に知っておきたいことをまとめました。",
     rows: [
-      { label: "お支払い", value: "現金・クレジットカードなど（使える方法を書きます）", kind: "text" },
-      { label: "駐車場", value: "◯台あり（無ければ「なし」と書きます）", kind: "text" },
+      { label: "お支払い", value: "現金・クレジットカード・◯◯Pay", kind: "text" },
+      { label: "駐車場", value: "◯台あり", kind: "text" },
       { label: "ご予約", value: "◯日前までにご連絡ください", kind: "text" },
     ],
     shopRows: true,
@@ -47,7 +48,11 @@ export const info = defineSection<"info", InfoProps, "map">({
           value: str(x.value, INFO_LIMITS.value),
           kind: (INFO_KINDS as readonly unknown[]).includes(x.kind) ? (x.kind as InfoKind) : "text",
         }))
-      : d.rows,
+      : [
+          { label: "お支払い", value: "現金・クレジットカードなど（使える方法を書きます）", kind: "text" as const },
+          { label: "駐車場", value: "◯台あり（無ければ「なし」と書きます）", kind: "text" as const },
+          { label: "ご予約", value: "◯日前までにご連絡ください", kind: "text" as const },
+        ], // 保存済みのページで rows が欠けていたときは、これまでの既定のまま(新しい既定の文章を直しても、保存済みの表示は変えない)
     shopRows: bool(o.shopRows, d.shopRows),
     note: str(o.note, INFO_LIMITS.note, d.note),
   }),

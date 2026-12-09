@@ -1,5 +1,6 @@
 // 段階 1B(前半)で足した 4 種類(料金・メニュー表 / 基本情報の表 / 数字で見る / 流れ)のテスト。
 // 正規化(上限・空・壊れた値)、個数ごとの表示、空の項目の扱い、AI の答えの形、登録の足し忘れ
+import { withLegacyFallback } from "./legacy-fallback";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
@@ -135,11 +136,11 @@ describe("正規化(上限・空・壊れた値)", () => {
   it.each(TYPES)("%s: 壊れた値・足りない値は、既定の内容や空の値に直る", (type) => {
     const def = defaultProps(type);
     // 何も無い → 既定の内容
-    expect(norm(type, {}).props).toEqual(def);
-    expect(norm(type, null).props).toEqual(def);
+    expect(norm(type, {}).props).toEqual(withLegacyFallback(type, def));
+    expect(norm(type, null).props).toEqual(withLegacyFallback(type, def));
     // 型の違う値(一覧が配列でない・文字が数値)
     const junk = norm(type, { heading: 5, lead: ["x"], categories: "x", rows: 3, items: { a: 1 }, steps: "x", taxLabel: "free", shopRows: "yes", note: null, footnote: {}, image: 7 });
-    expect(junk.props).toEqual(def);
+    expect(junk.props).toEqual(withLegacyFallback(type, def));
     // 一覧の中身が壊れていても落ちない(空の項目になる)
     const bad = norm(type, { categories: [null, "x", { rows: [1, null, {}] }], rows: [null, 1, {}], items: [null, 1, {}], steps: [null, 1, {}] });
     expect(bad.type).toBe(type);

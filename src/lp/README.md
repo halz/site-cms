@@ -239,3 +239,11 @@ npx vitest run
   数える数は **公開ページに出る項目の数**(`planRhythm` の `counts`。空の項目を除く。料金表だけカテゴリごと)。表示は新方式のとき `LpLook.counts` を使い、並べる箱に `data-lp-cols` を付ける。
   **編集画面で打っている間は固定**(`canvas.tsx` の `frozen` が `sizes` と `counts` を持つ)。空の項目に最初の 1 字を打っても列数・位置は動かず、欄を離れたときに数え直す。
 - **テスト**: 純関数 `core/__tests__/chapters.test.ts`、表示と判定の照合 `ui/__tests__/rhythm-display-match.test.ts`(英字ラベル・番号・列数を同じ入力で比べる)、本物の Chromium `tests/browser/density-b.spec.ts`(番号・「其の十二」の幅・列数・固定・要約の注意)。
+
+## 折り返し・数字の大きさ・スマホのヒーロー・知らせ・既定の文章(段階 2C 後半・P6b の後半)
+
+- **折り返し・1 行の長さ**(lp-style.css): 新方式の見出し(h1〜h3・lp-h3)は `text-wrap: balance`、本文・要約・カードの文章(p・li・dd・dt・blockquote・lp-lead・lp-body)は `text-wrap: pretty`、どちらも `word-break: auto-phrase`(文節で折る)。本文・要約の 1 行は `max-width: var(--lp-measure)`(40em)まで。メインビジュアルの要約は 36rem のまま(スマホは 22em)。非対応のブラウザは、宣言を読み飛ばすだけ(`@supports` で包まない)。**「160 字以上は 2 列」は作らない**(仕様 3.4 の最後の行。設計上の仮説で、根拠が無いため)。lp-style.css は Tailwind の utilities より後(層の外)なので、`max-w-*` の付いた欄も、この規則が勝つ。
+- **「数字で見る」の数字の大きさ**(`core/stat-fit.ts`): 大きさ = `min(max(--lp-fs-num, 下限), 列に収まる大きさ)`。列に収まる大きさ = (列の幅 − 内側の余白 24px) ÷ (英数字の字数 × k + 全角の字数 + 単位の字数 × 0.5)。字数は、いちばん長い数字から純関数で数える(`statVars` → 並べる箱の `--lp-stat-latin`・`--lp-stat-extra`・`--lp-stat-cols`・`--lp-stat-sp`)。k(`--lp-num-k`)・下限(`--lp-stat-floor-pc` 36px・`-sp` 30px。英字が Cormorant は +4px)・字形(`--lp-num-fig`。Cormorant のとき lining-nums)は `styleVars`。収まることを、下限より優先する。k の実測は `core/stat-fit.ts` の NUM_K の注釈、大きさの表は evidence/pr17-density-c/stat-sizes.md。
+- **スマホのメインビジュアル**(G1・G3): 上下の余白は、これまでより 8px 少なく。要約は最大 22em。左右に分ける案の写真の高さは `clamp(150px, 26svh, 200px)`。測定は tests/browser/hero-height.spec.ts(5 スタイル × 390×844・390×667)。
+- **強調色の帯の知らせ**(`core/rhythm.ts` の `accentBandIds`・`newAccentBand`、editor.tsx の `apply`、sidebar.tsx): 3 つ目の帯を付けた操作の直後だけ、そのセクションの設定パネルの先頭に、閉じられる 1 行。同じページでは 1 回だけ。数えるのは `ownColor` が accent の帯(色の帯のキャンペーン・予約・数字(写真の無い写真の案を含む)。写真のある数字の帯は数えない)。色は変えない。保存・公開は止めない。
+- **新しいセクションの既定の文章**(料金・基本情報・お知らせ): お店の人への指示文をやめ、書いたあとの文章の見本(◯ が残る = 「サンプルのまま」)にした。保存済みのページの正規化で値が欠けたときの文章は、これまでのまま(`sections/__tests__/legacy-fallback.ts` に書き写して固定)。

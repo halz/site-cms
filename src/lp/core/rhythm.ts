@@ -165,6 +165,32 @@ export function ownColor(s: LpSection): "hero" | "accent" | null {
   }
 }
 
+// ---- 強調色の帯が 3 つ以上あるときの知らせ(段階 2C 後半 = P6b。design/style-review-p6a.md 4) ----
+
+/** この数以上になったとき、知らせる(自動では何も変えない。保存・公開も止めない) */
+export const ACCENT_BAND_NOTICE_MIN = 3;
+
+/**
+ * 強調色の帯になっているセクションの ID(上から)。数えるのは、公開ページに出る・非表示でないセクションのうち、自分の色(強調色)の帯を持つもの
+ * (ownColor が accent。色が薄いときに反転の帯に替わる帯も、強調色の帯として数える)。写真・柄の帯(写真の上の数字)は数えない(視覚の重さが違うため)
+ */
+export function accentBandIds(sections: readonly LpSection[], data: LpData): string[] {
+  return sections
+    .filter((s) => !s.hidden && ownColor(s) === "accent" && sectionMetrics(s, data).rendered && !(s.type === "stats" && s.variant === "photo" && Boolean(s.props.image)))
+    .map((s) => s.id);
+}
+
+/**
+ * 操作の前後を比べて、3 つ目の強調色の帯を「いま付けた」セクションの ID を返す(付けていなければ null)。
+ * 前は 3 つ未満で、後が 3 つ以上のときだけ。ページを開いたとき・初期の内容では呼ばない(操作の前後でだけ比べるので、出ない)
+ */
+export function newAccentBand(before: readonly LpSection[], after: readonly LpSection[], data: LpData): string | null {
+  const was = accentBandIds(before, data);
+  const now = accentBandIds(after, data);
+  if (was.length >= ACCENT_BAND_NOTICE_MIN || now.length < ACCENT_BAND_NOTICE_MIN) return null;
+  return now.find((id) => !was.includes(id)) ?? null;
+}
+
 // ---- 帯の割り当て(参考実装 assignBands と同じ入出力) ----
 
 export type BandInput = { own?: string | null; size: LpSize };

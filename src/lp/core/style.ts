@@ -6,6 +6,7 @@
 // その並びの先頭に Web フォントの名前を足す(読み込むフォントと、読み込まない役割は fonts.ts)
 
 import type { LpFontId } from "./doc";
+import { NUM_K, STAT_FLOOR } from "./stat-fit";
 import { accentBandIsInverted, accentCard, type LpBaseColors, type LpColors, finalizePalette, HL, linkTextColor, mix, needsButtonEdge, paletteFromBrand } from "./color";
 import { LP_FONTS, LP_PALETTES, type LpPaletteId } from "./palette";
 import { lpWebFontCssHref, lpWebPlan } from "./fonts";
@@ -280,6 +281,10 @@ export function styleVars(style: LpStyleId, colors: LpColors, density: LpDensity
             latin: fontStack(s.fonts.latin, plan.latin && s.web.latin),
           };
         })();
+  // 「数字で見る」の数字の大きさ(core/stat-fit.ts): 英字の書体の数字 1 つの幅 k と、下限(英字が Cormorant のスタイルは +4px)
+  const webLatin = font !== "sans" && font !== "serif" && Boolean((lpWebPlan(style, font) ?? {}).latin);
+  const numK = font === "sans" || font === "serif" ? NUM_K.device.page : webLatin ? NUM_K.web[style] : NUM_K.device[s.fonts.latin as "latinSans" | "latinSerif" | "latinCondensed"];
+  const cormorant = s.web.latin === "Cormorant Garamond" ? STAT_FLOOR.cormorantExtra : 0;
   return {
     "--lp-bg": colors.bg,
     "--lp-surface": colors.surface,
@@ -313,6 +318,11 @@ export function styleVars(style: LpStyleId, colors: LpColors, density: LpDensity
     "--lp-fs-small": s.size.small,
     "--lp-fs-label": s.size.label,
     "--lp-fs-num": s.size.num,
+    "--lp-num-k": String(numK),
+    // 「数字で見る」の大きな数字の字形: 英字が Cormorant(Web フォントを読むナチュラル・クラシック)は、高さのそろう数字(lining)。ほかは、これまでどおり桁をそろえる数字だけ
+    "--lp-num-fig": webLatin && cormorant ? "lining-nums tabular-nums" : "tabular-nums",
+    "--lp-stat-floor-pc": px(STAT_FLOOR.pc + cormorant),
+    "--lp-stat-floor-sp": px(STAT_FLOOR.sp + cormorant),
     "--lp-ls-h1": s.track.h1,
     "--lp-ls-h2": s.track.h2,
     "--lp-ls-body": s.track.body,

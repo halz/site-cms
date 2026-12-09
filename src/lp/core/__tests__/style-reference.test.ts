@@ -16,6 +16,8 @@ const R = ref as unknown as Ref;
 const DENSITIES = ["tight", "normal", "airy"] as const;
 /** P5c(薄い強調色のボタンの線。design/style-review-p5.md 5.1)で足したトークン。参考実装(design/reference/css.mjs)には無い(参考実装は書き換えない) */
 const P5C_ADDED = ["--lp-btn-edge-w", "--lp-btn-edge"];
+/** P6b(「数字で見る」の数字の大きさ。core/stat-fit.ts)で足したトークン。参考実装には無い */
+const P6B_ADDED = ["--lp-num-k", "--lp-num-fig", "--lp-stat-floor-pc", "--lp-stat-floor-sp"];
 
 describe("配色 8 種: 参考実装と同じ値", () => {
   it.each(Object.keys(R.palettes))("%s: 元の値と、補正後(finalizePalette)の値", (id) => {
@@ -54,7 +56,7 @@ describe("トークン(CSS 変数): 参考実装の tokenVars と同じ(書体�
         const keys = Object.keys(want).filter((k) => !isFont(k));
         for (const k of keys) expect(got[k], `${style} ${d} ${brand} ${k}`).toBe(want[k]);
         // キーの集まりも同じ(足りない・余計なトークンが無い)。例外は P5c で足した 2 つ(参考実装には無い。下の it で値を確かめる)
-        expect(Object.keys(got).filter((k) => !P5C_ADDED.includes(k)).sort()).toEqual(Object.keys(want).sort());
+        expect(Object.keys(got).filter((k) => !P5C_ADDED.includes(k) && !P6B_ADDED.includes(k)).sort()).toEqual(Object.keys(want).sort());
         n += keys.length;
       }
     }

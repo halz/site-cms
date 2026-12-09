@@ -83,10 +83,11 @@ test.describe("項目の見出し・数字の文字の大きさは、スタイ�
         for (const s of r.h3Sizes) expect(s, `${tag} 項目の見出し`).toBeCloseTo(r.h3, 1);
         for (const w of r.h3Weights) expect(w, tag).toBe(r.fwHead);
         for (const f of r.h3Fams) expect(f, tag).toBe(r.fontHead);
-        // 数字: --lp-fs-num を超えない。広い画面の 3 個以下の列は、ちょうど --lp-fs-num(従来方式の 64px のままにならない)
+        // 数字: --lp-fs-num を超えない。広い画面では、いちばん長い数字の字数から決まる「列に収まる大きさ」まで(P6b。core/stat-fit.ts)。
+        // ここの内容は、◯ を使った長い既定の数字(「◯,◯◯◯」)なので、--lp-fs-num より少し小さい。短い数字がちょうど --lp-fs-num になることは、density-c.spec.ts で確かめる
         expect(r.statSizes.length, tag).toBeGreaterThanOrEqual(3);
         for (const s of r.statSizes) expect(s, `${tag} 数字`).toBeLessThanOrEqual(r.num + 0.01);
-        if (width === 1100) expect(Math.max(...r.statSizes), tag).toBeCloseTo(r.num, 1);
+        if (width === 1100) expect(Math.max(...r.statSizes), tag).toBeGreaterThan(r.num * 0.85);
         // 行の名前・問い・お知らせの題など: 太さは --lp-fw-strong
         expect(r.strongWeights.length, tag).toBeGreaterThanOrEqual(5);
         for (const w of r.strongWeights) expect(w, tag).toBe(r.fwStrong);

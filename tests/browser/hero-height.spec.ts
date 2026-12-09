@@ -40,7 +40,7 @@ const HERO_CASES: HeroCase[] = [
   { id: "split+photo", variant: "split", photo: true },
 ];
 
-function withHero(doc: LpDoc, c: HeroCase, header: boolean): LpDoc {
+function withHero(doc: LpDoc, c: HeroCase, header: boolean, style: (typeof LP_STYLE_IDS)[number] = "natural"): LpDoc {
   const d = structuredClone(doc);
   const hero = d.sections.find((s) => s.type === "hero");
   if (hero) {
@@ -49,7 +49,7 @@ function withHero(doc: LpDoc, c: HeroCase, header: boolean): LpDoc {
   }
   d.header = { ...d.header, enabled: header, show: "always" };
   // 見本はいまは従来方式(スタイルなし)の設定。スタイルのあるページ(新しいページの初期値 = ナチュラル)として測る
-  d.theme = { ...d.theme, style: "natural", color: { kind: "style" }, font: "style" };
+  d.theme = { ...d.theme, style, color: { kind: "style" }, font: "style" };
   return d;
 }
 
@@ -124,3 +124,39 @@ test.describe("メインビジュアルの高さ: 次のセクションが最初
     out.pageHeights = rows;
   });
 });
+
+// 5 スタイル × スマホ 2 通り(390×844・390×667)。ねらい(P6b。G1・G3): 次のセクションが、844 の画面で 120px 以上・667 の小さな画面で 80px 以上、最初の画面に見える。
+// 測った値は、HERO_MEASURE_OUT があれば out.styles に書き出す(変更前のビルドにも同じ測り方を使える)。HERO_MEASURE_ONLY があれば、目標の判定はしない(測るだけ)
+const MOBILE = [
+  { w: 390, h: 844, goal: 120 },
+  { w: 390, h: 667, goal: 80 },
+] as const;
+test.describe("メインビジュアルの高さ(スマホ): 5 スタイル", () => {
+  test("測定(見本 4 つ + 空のページ × ヒーロー 4 通り × 5 スタイル × 390×844・390×667 × ヘッダーあり)", async ({ page }) => {
+    test.setTimeout(420_000);
+    const rows: Record<string, { hero: number; visible: number | null; h1Top: number | null }> = {};
+    const short: string[] = [];
+    for (const sample of SAMPLES) {
+      for (const hc of HERO_CASES) {
+        for (const style of LP_STYLE_IDS) {
+          await resetPage("style");
+          await put(withHero(sample.doc(), hc, true, style));
+          for (const vp of MOBILE) {
+            await page.setViewportSize({ width: vp.w, height: vp.h });
+            await page.goto(`/admin/lp-preview/${PAGE_ID.style}`);
+            await expect(page.locator("[data-lp-root] > section").first()).toBeVisible();
+            const m = await measure(page);
+            const key = `${sample.id} | ${hc.id} | ${style} | ${vp.w}x${vp.h}`;
+            rows[key] = { hero: m.hero, visible: m.visible, h1Top: m.h1Top };
+            if (m.visible !== null && m.visible < vp.goal) short.push(`${key}: ${m.visible}px(目標 ${vp.goal}px)`);
+            expect(m.overflowX, key).toBeLessThanOrEqual(0);
+          }
+        }
+      }
+    }
+    out.styles = rows;
+    out.styleShortfalls = short;
+    if (!process.env.HERO_MEASURE_ONLY) expect(short, "目標に届かない組み合わせ").toEqual([]);
+  });
+});
+

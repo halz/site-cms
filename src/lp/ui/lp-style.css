@@ -68,15 +68,30 @@
 :where([data-lp-style] .lp-strong) {
   font-weight: var(--lp-fw-strong);
 }
-/* 大きな数字(lp-stat。「数字で見る」の 1 項目の数字 + 単位の枠): 大きさは --lp-fs-num まで。列に収まる大きさ(--lp-stat-fit。個数と幅から決まる)のほうが小さいときは、それに合わせる */
+/* 大きな数字(lp-stat。「数字で見る」の 1 項目の数字 + 単位の枠): 大きさ = min(max(--lp-fs-num, 下限), 列に収まる大きさ)。収まることを、下限より優先する。
+   列に収まる大きさ = (列の幅 − 内側の余白 24px) ÷ 数字の幅(em)。数字の幅 = 英数字の幅 × k(--lp-num-k)+ 全角・単位の幅(core/stat-fit.ts)。
+   --lp-stat-latin・--lp-stat-extra・--lp-stat-cols・--lp-stat-sp は、並べる箱(ul)に view が付ける。スマホ(〜767px)は --lp-stat-sp 列(2 列。1 つだけは 1 列)・左右の余白 計 48px */
 :where([data-lp-style] .lp-stat) {
-  font-size: min(var(--lp-fs-num), var(--lp-stat-fit, 9999px));
+  --lp-stat-fit: calc(((100cqw - 48px) / var(--lp-stat-sp, 2) - 24px) / (var(--lp-stat-latin, 1) * var(--lp-num-k, 0.6) + var(--lp-stat-extra, 0)));
+  font-size: min(max(var(--lp-fs-num), var(--lp-stat-floor-sp, 30px)), var(--lp-stat-fit));
+}
+@container (min-width: 48rem) {
+  :where([data-lp-style] .lp-stat) {
+    --lp-stat-fit: calc(((min(100cqw, 1024px) - 96px) / var(--lp-stat-cols, 1) - 24px) / (var(--lp-stat-latin, 1) * var(--lp-num-k, 0.6) + var(--lp-stat-extra, 0)));
+    font-size: min(max(var(--lp-fs-num), var(--lp-stat-floor-pc, 36px)), var(--lp-stat-fit));
+  }
 }
 /* 数字・価格・項目の番号は英字の書体(時刻・電話・日付の lp-time も、下のナチュラル・和を除いて、英字の書体のまま) */
 :where([data-lp-style] :is(.lp-num, .lp-latin, .lp-time)) {
   font-family: var(--lp-font-latin);
   font-weight: var(--lp-fw-latin);
   font-variant-numeric: tabular-nums;
+}
+
+/* 「数字で見る」の大きな数字の字形(--lp-num-fig): 英字が Cormorant(Web フォントを読むナチュラル・クラシック)は、数字が既定でオールドスタイル(2・4 は低く、8 は高い)で高さがばらつくため、
+   高さのそろう数字(lining)にする(design/style-review-p6a.md N3)。ほかのスタイル・端末の書体は、これまでどおり桁をそろえる数字だけ */
+:where([data-lp-style] .lp-stat .lp-latin) {
+  font-variant-numeric: var(--lp-num-fig, tabular-nums);
 }
 
 /* 時刻・電話・日付・営業時間の数字(lp-time): ナチュラル・和(英字の書体が Cormorant Garamond)だけ、英字の書体ではなく本文の書体 + 桁をそろえる数字。
@@ -180,6 +195,23 @@
   :where([data-lp-style] :is(.lp-lead, .lp-body)) {
     font-size: var(--lp-fs-body-pc);
   }
+}
+
+/* ---- 折り返しと 1 行の長さ(仕様 3.4・T9) ----
+   ・見出しは text-wrap: balance(行の長さをそろえ、末尾に 1〜2 字だけ残さない)。本文・要約・カードの文章は text-wrap: pretty(最後の行に 1 字だけ残さない)
+   ・日本語は word-break: auto-phrase(文節で折る。Chrome 119+。非対応のブラウザは、この宣言を読み飛ばして、これまでの折り返しのまま)
+   ・本文・要約の 1 行の最大幅は --lp-measure(40em)。すでにそれより狭い最大幅(max-w-*)が付いた欄は、そのまま(:where なので、後から付く指定が勝つ)
+   どれも、非対応のブラウザは宣言を読み飛ばすだけで、表示は壊れない(@supports では包まない: 読み飛ばしで足りる) */
+:where([data-lp-style] :is(h1, h2, h3, .lp-h3)) {
+  text-wrap: balance;
+  word-break: auto-phrase;
+}
+:where([data-lp-style] :is(p, li, dd, dt, blockquote, .lp-lead, .lp-body)) {
+  text-wrap: pretty;
+  word-break: auto-phrase;
+}
+:where([data-lp-style] :is(.lp-lead, .lp-body)) {
+  max-width: var(--lp-measure);
 }
 
 /* 色の帯・写真の上(SectionHead の invert = text-current): 帯の文字色のまま、札の地・線は付けない */
@@ -388,19 +420,31 @@
 :where([data-lp-style] :is([data-lp-k~="hero"], [data-lp-k~="heroMin"])) {
   min-height: min(360px, calc(100svh - 96px));
 }
+/* スマホは上下の余白を、これまでより 8px 減らす(P6b。G1。最初の画面に次のセクションを見せる) */
 :where([data-lp-style] :is([data-lp-k~="hero"], [data-lp-k~="heroPad"])) {
-  padding-block: calc(var(--lp-sec-y-sp) * 0.9);
+  padding-block: calc(var(--lp-sec-y-sp) * 0.9 - 8px);
+}
+/* メインビジュアルの要約の最大幅は、これまでどおり 36rem(max-w-xl)のまま(上の --lp-measure で広がらない) */
+:where([data-lp-style] [data-lpm-hero] :is(.lp-lead, .lp-body)) {
+  max-width: 36rem;
+}
+/* スマホのメインビジュアルの要約は、最大 22em(約 22 字。3 行になって最後が「さい。」だけ、を避ける。P6b。G1)。PC は下の --lp-measure(40em)と、各セクションの最大幅のまま */
+@container (max-width: 47.999rem) {
+  :where([data-lp-style] [data-lpm-hero] :is(.lp-lead, .lp-body)) {
+    max-width: 22em;
+  }
 }
 :where([data-lp-style] [data-lp-k~="heroPhoto"]) {
   min-height: min(520px, calc(100svh - 120px));
 }
-/* 左右分割の写真は、スマホでは文字の下に積む。4:3 だと文字と合わせて小さな端末の画面を超えるので、16:9 に(PC は枠の高さに合わせる) */
+/* 左右分割の写真は、スマホでは文字の下に積む。高さは画面の高さに合わせて 150〜200px(幅 390 × 高さ 667 で 約 173px。16:9 だと約 219px で、次のセクションが見えなくなる。P6b。G3)。PC は枠の高さに合わせる */
 :where([data-lp-style] [data-lp-k~="heroImg"]) {
-  aspect-ratio: 16 / 9;
+  aspect-ratio: auto;
+  height: clamp(150px, 26svh, 200px);
 }
 @container (min-width: 48rem) {
   :where([data-lp-style] [data-lp-k~="heroImg"]) {
-    aspect-ratio: auto;
+    height: auto;
   }
   :where([data-lp-style] :is([data-lp-k~="hero"], [data-lp-k~="heroMin"])) {
     min-height: min(440px, calc(100svh - 120px));
