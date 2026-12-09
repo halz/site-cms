@@ -7,6 +7,8 @@ import { type LinkPage, RichToolbar } from "./rich-toolbar";
 import { LpFixedCta } from "@/lp/ui/lp-fixed-cta";
 import { LpHeader } from "@/lp/ui/lp-header";
 import { LpRoot } from "@/lp/ui/lp-view";
+import { type LpSize, planRhythm } from "@/lp/core/rhythm";
+import { checkTyping, noteTyped, startTracking, type TypingTrack } from "./typing-freeze";
 import { LpSectionView } from "@/lp/sections/views";
 import { LpFooter, lpFooterHasContent, type LpTextRender } from "@/lp/ui/section-kit";
 import { LpSiteFooter } from "@/lp/ui/lp-footer";
@@ -184,7 +186,18 @@ export function Canvas({
       rich={rich === true}
       onNotice={ops.notify}
       pageLinks={site.pageLinks}
-      onChange={(v, kind) => ops.apply((d) => setSectionProp(d, sectionId, path, v), kind === "fmt" ? `${sectionId}:${path}:fmt` : `${sectionId}:${path}`, [{ k: "leaf", sectionId }])}
+      onChange={(v, kind) =>
+        ops.apply(
+          (d) => {
+            const next = setSectionProp(d, sectionId, path, v);
+            // 打った結果の文書を覚える(下の「打っている間の固定」が、打った変更と、それ以外の変更を見分ける)
+            if (next !== d) track.current = noteTyped(track.current, next);
+            return next;
+          },
+          kind === "fmt" ? `${sectionId}:${path}:fmt` : `${sectionId}:${path}`,
+          [{ k: "leaf", sectionId }],
+        )
+      }
       onFocus={() => onFocusPart({ sectionId, path })}
     />
   );
@@ -197,6 +210,37 @@ export function Canvas({
   const multi = isMultiPage(site);
   const hd = headerFor(doc, site);
   const siteFooter = multi ? resolveFooter(site.footer, site.nav, data) : null;
+  // 余白・帯(新方式だけ): 公開ページと同じ関数・同じ規則で、編集のたびに計算し直す(非表示のセクションは判定に入れない)
+  // 文字を打っている間は、短い・通常・長いの判定を、打ち始めたときの値に固定する(字数が 160 字の境目をまたいでも、本文が動かない)。
+  // 固定をやめる(数え直す)とき: ① 欄を離れたとき ② 打っていた欄が画面から消えたとき(欄の項目を削除した・セクションを消した・並べ替えモードに入った など。消えた欄は blur を出さない)
+  // ③ 打った変更以外で内容が変わったとき(項目・セクションの削除・非表示・並べ替え・元に戻す・やり直す・AI の反映・履歴の復元など。欄にフォーカスが残っていても)
+  const [frozen, setFrozen] = useState<{ sizes: ReadonlyMap<string, LpSize>; el: HTMLElement } | null>(null);
+  const live = useMemo(() => (doc.theme.style !== undefined ? planRhythm(doc.sections, data, { parallax }) : null), [doc.sections, doc.theme.style, data, parallax]);
+  const rhythm = useMemo(() => (frozen && live ? planRhythm(doc.sections, data, { parallax, sizes: frozen.sizes }) : live), [frozen, live, doc.sections, data, parallax]);
+  // 打った変更とそれ以外の見分け(いつやめるかの規則は typing-freeze.ts)
+  const track = useRef<TypingTrack>(startTracking(doc));
+  const typingStart = (e: React.FocusEvent) => {
+    const el = e.target as HTMLElement;
+    if (!live || !el.isContentEditable) return;
+    setFrozen((cur) => (cur ? { sizes: cur.sizes, el } : { sizes: new Map([...live].map(([id, r]) => [id, r.size] as const)), el }));
+  };
+  const typingEnd = (e: React.FocusEvent) => {
+    if ((e.target as HTMLElement).isContentEditable) setFrozen(null);
+  };
+  // 描いたあと、画面に出る前に確かめる(固定が古いまま 1 枚も描かれないように)
+  useLayoutEffect(() => {
+    if (!frozen) {
+      track.current = startTracking(doc); // 固定していない間の「打った結果」は、あとの判定に持ち越さない
+      return;
+    }
+    const r = checkTyping(track.current, doc, frozen.el.isConnected);
+    track.current = r.track;
+    if (!r.release) return;
+    // 欄にフォーカスが残っているときは、いまの判定で固定し直す(固定が古いまま残らない。続けて打っても動かない)
+    const a = document.activeElement;
+    const stay = a instanceof HTMLElement && a.isContentEditable && a.isConnected && wrapper?.contains(a) && live ? a : null;
+    setFrozen(stay && live ? { sizes: new Map([...live].map(([id, r]) => [id, r.size] as const)), el: stay } : null);
+  }, [doc, frozen, live, wrapper]);
   const windowId = backdrop ? doc.sections.find((s) => !s.hidden)?.id : undefined;
 
   return (
@@ -250,6 +294,8 @@ export function Canvas({
           onPointerMove={de.card.onPointerMove}
           onPointerLeave={de.card.onPointerLeave}
           onFocus={de.card.onFocus}
+          onFocusCapture={typingStart}
+          onBlurCapture={typingEnd}
           onKeyDownCapture={de.card.onKeyDownCapture}
         >
           <LpRoot theme={doc.theme} layout={doc.theme.layout} backdrop={backdrop} links={docHasRichLink(doc)}>
@@ -294,7 +340,7 @@ export function Canvas({
                   card={parallax ? (s.id === windowId ? "first" : "rest") : undefined}
                   onDragHandle={de.startSectionDrag}
                 >
-                  <LpSectionView section={s} data={data} text={text} editing styled={doc.theme.style !== undefined} webfont={lpUsesWebFont(doc.theme)} />
+                  <LpSectionView section={s} data={data} text={text} editing styled={doc.theme.style !== undefined} webfont={lpUsesWebFont(doc.theme)} rhythm={rhythm?.get(s.id)} />
                 </SectionFrame>
                 {!full && <InsertSlot index={i + 1} ops={ops} persist={s.id === selectedId} />}
               </Fragment>

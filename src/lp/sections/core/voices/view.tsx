@@ -1,5 +1,5 @@
 // お客様の声(実際のご感想だけ。見本の声は入れない)
-import { cardWidth, centeredCards, EmptyHint, h2, Initial, itemAttrs, LEGACY_LOOK, sectionPad, type SectionProps, shownItems, wrap } from "@/lp/ui/section-kit";
+import { cardWidthOf, centeredCards, EmptyHint, h2, Initial, itemAttrs, LEGACY_LOOK, sectionPad, type SectionProps, shownItems, wrap } from "@/lp/ui/section-kit";
 
 export function Voices({ section: s, text, editing, look: k = LEGACY_LOOK }: SectionProps<"voices">) {
   const p = s.props;
@@ -42,9 +42,9 @@ export function Voices({ section: s, text, editing, look: k = LEGACY_LOOK }: Sec
             ))}
           </ul>
         ) : (
-          <ul className={centeredCards}>
+          <ul className={centeredCards} {...k.at("gap")}>
             {items.map(({ item: v, i }) => (
-              <li key={i} className={`flex flex-col gap-4 rounded-2xl bg-(--lp-bg) p-6 ${cardWidth}`} {...k.at("shape")} {...itemAttrs(editing, "items", i, "お客様の声")}>
+              <li key={i} className={`flex flex-col gap-4 rounded-2xl bg-(--lp-bg) p-6 ${cardWidthOf(k)}`} {...k.at("shape")} {...itemAttrs(editing, "items", i, "お客様の声")}>
                 <span className="text-[40px] leading-[0.6] text-(--lp-accent)" aria-hidden>
                   “
                 </span>

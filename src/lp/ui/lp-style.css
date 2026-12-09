@@ -19,6 +19,11 @@
   line-height: var(--lp-lh-body);
   letter-spacing: var(--lp-ls-body);
 }
+/* 帯(P6a): 帯の地の色(--lp-band-bg)と、その上のカード・札の地(--lp-card-bg = 反対の色)。帯の印(data-lp-band)が無い所は a(地の色の帯)と同じ */
+:where([data-lp-style]) {
+  --lp-band-bg: var(--lp-bg);
+  --lp-card-bg: var(--lp-surface);
+}
 /* Web フォントを読み込むページ(P5b。core/fonts.ts): Web フォントで描く役割(見出し・項目の見出し・ボタン・ヘッダーと固定ボタン・英字ラベル・番号・価格)の太字は、
    読み込んだ 1 本の太さで出す(足りない太さをブラウザーが太らせて作らない)。端末の書体で描く本文(strong・lp-strong・行の名前)には付けない:
    端末の書体に太字が無いとき(Mac・iPhone の丸ゴシックなど)は、ブラウザーが太字を作って、本文中の太字が太字に見えるようにする(P5b の差し戻し) */
@@ -234,14 +239,55 @@
   text-decoration: none;
 }
 
-/* ---- セクションの上下の余白(sec): 密度のトークン ---- */
+/* ---- セクションの上下の余白(sec): 密度のトークン × 内容の量(P6a。core/rhythm.ts。値は仕様 3.1)----
+   short(data-lp-size="s")は ×0.75 / long・通常は ×1(広げない)/ merge(短い塊の 2 つ目)は上だけ ×0.4 / compact(メインビジュアルの直後の数字)は上下 ×0.6。
+   あとに書いたものが勝つ(merge は short のあと、compact は最後) */
 :where([data-lp-style] [data-lp-k~="sec"]) {
   padding-block: var(--lp-sec-y-sp);
+}
+:where([data-lp-style] [data-lp-k~="sec"][data-lp-size="s"]) {
+  padding-block: calc(var(--lp-sec-y-sp) * 0.75);
+}
+:where([data-lp-style] [data-lp-k~="sec"][data-lp-merge]) {
+  padding-top: calc(var(--lp-sec-y-sp) * 0.4);
+}
+:where([data-lp-style] [data-lp-k~="sec"][data-lp-compact]) {
+  padding-block: calc(var(--lp-sec-y-sp) * 0.6);
 }
 @container (min-width: 48rem) {
   :where([data-lp-style] [data-lp-k~="sec"]) {
     padding-block: var(--lp-sec-y-pc);
   }
+  :where([data-lp-style] [data-lp-k~="sec"][data-lp-size="s"]) {
+    padding-block: calc(var(--lp-sec-y-pc) * 0.75);
+  }
+  :where([data-lp-style] [data-lp-k~="sec"][data-lp-merge]) {
+    padding-top: calc(var(--lp-sec-y-pc) * 0.4);
+  }
+  :where([data-lp-style] [data-lp-k~="sec"][data-lp-compact]) {
+    padding-block: calc(var(--lp-sec-y-pc) * 0.6);
+  }
+}
+
+/* ---- 背景色の帯(band。値は仕様 3.3): a = 地の色 / b = 面の色。セクションの背景と、その上のカード・札の色(反対の色)を決める。
+   セクションの部品が持つ従来の背景(bg-(--lp-surface) など)は、新方式では帯に従う。自分の色のセクション(メインビジュアル・色の帯)には帯の印は付かない ---- */
+:where([data-lp-style] [data-lp-band="a"]) {
+  --lp-band-bg: var(--lp-bg);
+  --lp-card-bg: var(--lp-surface);
+  background-color: var(--lp-bg);
+}
+:where([data-lp-style] [data-lp-band="b"]) {
+  --lp-band-bg: var(--lp-surface);
+  --lp-card-bg: var(--lp-bg);
+  background-color: var(--lp-surface);
+}
+/* 帯の上の部品(カード・札・面)の地は、帯の反対の色(部品が持つ bg-(--lp-surface) / bg-(--lp-bg) をこれに置き換える)。カードの形(下の card)は別。
+   カードの中の面(人の丸・札)は、カードの反対 = 帯の色 */
+:where([data-lp-style] [data-lp-band] :is([class~="bg-(--lp-surface)"], [class~="bg-(--lp-bg)"]):not([data-lp-k~="card"], [data-lp-k~="flush"])) {
+  background-color: var(--lp-card-bg);
+}
+:where([data-lp-style] [data-lp-band] :is([data-lp-k~="card"], [data-lp-k~="flush"]) :is([class~="bg-(--lp-surface)"], [class~="bg-(--lp-bg)"]):not([data-lp-k~="card"], [data-lp-k~="flush"])) {
+  background-color: var(--lp-band-bg);
 }
 /* 見出しのまとまりと中身の間(stack) */
 :where([data-lp-style] [data-lp-k~="stack"]) {
@@ -254,6 +300,10 @@
 :where([data-lp-style] [data-lp-k~="row"]) {
   padding-block: var(--lp-row-pad-sp);
 }
+/* 項目の間 + 段の間(縦)は 2 倍(丸い写真の下の名前の段が詰まらないように) */
+:where([data-lp-style] [data-lp-k~="gapy"]) {
+  gap: calc(var(--lp-gap-sp) * 2) var(--lp-gap-sp);
+}
 @container (min-width: 48rem) {
   :where([data-lp-style] [data-lp-k~="stack"]) {
     gap: var(--lp-head-gap-pc);
@@ -261,8 +311,43 @@
   :where([data-lp-style] [data-lp-k~="gap"]) {
     gap: var(--lp-gap-pc);
   }
+  :where([data-lp-style] [data-lp-k~="gapy"]) {
+    gap: calc(var(--lp-gap-pc) * 2) var(--lp-gap-pc);
+  }
   :where([data-lp-style] [data-lp-k~="row"]) {
     padding-block: var(--lp-row-pad-pc);
+  }
+}
+
+/* ---- メインビジュアルの高さ(hero。P6a。仕様 3.2) ----
+   最小の高さだけを決める(max-height は使わない = 中身は切らない。実際の高さは中身で決まる)。ねらい: 次のセクションの見出し・数字が、最初の画面に少なくとも 120px 見える。
+   hero = 最小の高さ + 上下の余白 / heroMin = 最小の高さだけ(左右分割の枠) / heroPad = 上下の余白だけ(左右分割の文字の側) / heroPhoto = 写真を大きく(高さの目安が大きい)。
+   svh = 画面の高さ(小さい端末で、最小の高さが画面を超えないように)。編集画面の枠の中でも、ブラウザーの画面の高さを使う(枠の高さではない。下の README) */
+:where([data-lp-style] :is([data-lp-k~="hero"], [data-lp-k~="heroMin"])) {
+  min-height: min(360px, calc(100svh - 96px));
+}
+:where([data-lp-style] :is([data-lp-k~="hero"], [data-lp-k~="heroPad"])) {
+  padding-block: calc(var(--lp-sec-y-sp) * 0.9);
+}
+:where([data-lp-style] [data-lp-k~="heroPhoto"]) {
+  min-height: min(520px, calc(100svh - 120px));
+}
+/* 左右分割の写真は、スマホでは文字の下に積む。4:3 だと文字と合わせて小さな端末の画面を超えるので、16:9 に(PC は枠の高さに合わせる) */
+:where([data-lp-style] [data-lp-k~="heroImg"]) {
+  aspect-ratio: 16 / 9;
+}
+@container (min-width: 48rem) {
+  :where([data-lp-style] [data-lp-k~="heroImg"]) {
+    aspect-ratio: auto;
+  }
+  :where([data-lp-style] :is([data-lp-k~="hero"], [data-lp-k~="heroMin"])) {
+    min-height: min(440px, calc(100svh - 120px));
+  }
+  :where([data-lp-style] :is([data-lp-k~="hero"], [data-lp-k~="heroPad"])) {
+    padding-block: calc(var(--lp-sec-y-pc) * 0.8);
+  }
+  :where([data-lp-style] [data-lp-k~="heroPhoto"]) {
+    min-height: min(600px, calc(100svh - 120px));
   }
 }
 
@@ -279,7 +364,7 @@
   }
 }
 :where([data-lp-style][data-lp-card="fill"] :is([data-lp-k~="card"], [data-lp-k~="flush"])) {
-  background: var(--lp-surface);
+  background: var(--lp-card-bg);
   border: 0;
 }
 :where([data-lp-style][data-lp-card="outline"] :is([data-lp-k~="card"], [data-lp-k~="flush"])) {
@@ -287,18 +372,18 @@
   border: var(--lp-bw) solid var(--lp-line);
 }
 :where([data-lp-style][data-lp-card="pop"] :is([data-lp-k~="card"], [data-lp-k~="flush"])) {
-  background: var(--lp-surface);
+  background: var(--lp-card-bg);
   border: var(--lp-bw) solid var(--lp-fg);
   box-shadow: var(--lp-shadow);
 }
 :where([data-lp-style][data-lp-card="frame"] :is([data-lp-k~="card"], [data-lp-k~="flush"])) {
-  background: var(--lp-surface);
+  background: var(--lp-card-bg);
   border: var(--lp-bw) solid var(--lp-line);
   outline: 1px solid var(--lp-line);
   outline-offset: -6px;
 }
 :where([data-lp-style][data-lp-card="ruled"] :is([data-lp-k~="card"], [data-lp-k~="flush"])) {
-  background: var(--lp-surface);
+  background: var(--lp-card-bg);
   border: var(--lp-bw) solid var(--lp-line);
   border-top: 4px solid var(--lp-accent);
 }
@@ -347,9 +432,11 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  /* 34px の四角(見本どおり。字が収まらないほど長い番号だけ、字に合わせて広がる)。カードなど縦の flex の中でも、横いっぱいに伸びない(width: fit-content) */
+  width: fit-content;
   min-width: 34px;
   height: 34px;
-  padding-inline: 4px;
+  padding-inline: 2px;
   border: 1px solid var(--lp-accent);
   font-family: var(--lp-font-head);
   font-size: 20px;

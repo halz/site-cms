@@ -1,7 +1,7 @@
 // スタッフ紹介(名前・役職は「設定 → スタッフ」から)
 import { staffForLp } from "@/lp/core/doc";
 import { instagramProfileUrl } from "@/lp/host/format";
-import { cardWidth, centeredCards, EmptyHint, h2, Initial, LEGACY_LOOK, Photo, sectionPad, type SectionProps, wrap } from "@/lp/ui/section-kit";
+import { cardWidthOf, centeredCards, EmptyHint, h2, Initial, LEGACY_LOOK, Photo, sectionPad, type SectionProps, wrap } from "@/lp/ui/section-kit";
 
 export function Staff({ section: s, data, text, editing, look: k = LEGACY_LOOK }: SectionProps<"staff">) {
   const p = s.props;
@@ -16,11 +16,11 @@ export function Staff({ section: s, data, text, editing, look: k = LEGACY_LOOK }
           {text({ sectionId: s.id, path: "lead", value: p.lead, as: "p", className: `max-w-2xl text-[15px] text-(--lp-muted)${k.cls("lp-lead")}` })}
         </div>
         {!people.length && <EmptyHint>スタッフは「設定 → スタッフ」で登録すると表示されます</EmptyHint>}
-        <ul className={cards ? centeredCards : "flex flex-wrap justify-center gap-x-6 gap-y-10"}>
+        <ul className={cards ? centeredCards : "flex flex-wrap justify-center gap-x-6 gap-y-10"} {...k.at(cards ? "gap" : "gapy")}>
           {people.map((m) => (
             <li
               key={m.id}
-              className={cards ? `flex flex-col overflow-hidden rounded-2xl bg-(--lp-surface) ${cardWidth}` : "flex w-[calc(50%-12px)] flex-col items-center gap-3 text-center @3xl:w-[calc(33.333%-16px)] @5xl:w-[calc(25%-18px)]"}
+              className={cards ? `flex flex-col overflow-hidden rounded-2xl bg-(--lp-surface) ${cardWidthOf(k)}` : (k.styled ? "flex w-[calc((100%_-_var(--lp-gap-sp))_/_2)] flex-col items-center gap-3 text-center @3xl:w-[calc((100%_-_2_*_var(--lp-gap-pc))_/_3)] @5xl:w-[calc((100%_-_3_*_var(--lp-gap-pc))_/_4)]" : "flex w-[calc(50%-12px)] flex-col items-center gap-3 text-center @3xl:w-[calc(33.333%-16px)] @5xl:w-[calc(25%-18px)]")}
               {...(cards ? k.at("flush") : null)}
             >
               {cards ? (

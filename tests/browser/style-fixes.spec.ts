@@ -5,6 +5,7 @@
 //  ・ポップの見出しのマーカーは、折り返した各行に付く / 小さなメインビジュアルのラベルは文字の幅 / 力強い系の見出しと注の寄せ
 import type { Page } from "@playwright/test";
 import { contrast } from "@/lp/core/color";
+import { ALL_COLORS } from "@/lp/core/__tests__/colors";
 import { LP_STYLE_IDS, LP_STYLES } from "@/lp/core/style";
 import { expect, openDb, openEditor, publishDirect, resetPage, savedProps, setSavedProp, test, waitSaved } from "./fixtures";
 import { PAGE_ID, PAGE_SLUG, type PageKind, pageDoc } from "./docs";
@@ -108,8 +109,7 @@ test.describe("項目の見出し・数字の文字の大きさは、スタイ�
 
 // ---- 蛍光マーカー(--lp-hl)の上の文字 ----
 
-const BRANDS = ["#e53935", "#ffd400", "#f8bbd0", "#000000", "#9e9e9e", "#3b82f6", "#2e7d32", "#fb8c00", "#81d4fa", "#7e57c2", "#ffffff", "#ffff00", "#0a0a0a", "#ff00ff"];
-const PRESETS = ["linen", "mono", "sage", "rose", "navy", "cream", "washi", "steel"];
+// 色の一覧は、純関数のテスト(core/__tests__/style.test.ts)と同じもの(スタイルの標準色 1 + プリセット 8 + お店の色 31 = 40 通り)
 
 /** ページの中で、--lp-hl を地(背景・マーカーの太い下線)にしている要素と、その上の文字の色との比 */
 async function hlContrasts(page: Page) {
@@ -133,11 +133,11 @@ async function hlContrasts(page: Page) {
 }
 
 test.describe("蛍光マーカーの上の文字は、4.5:1 以上", () => {
-  test("ポップ × スタイルの色・プリセット 8 色・お店の色(仕様の 10 色と極端な色): 番号の丸・見出しのマーカー", async ({ page }) => {
-    test.setTimeout(240_000);
-    const colors = [{ kind: "style" }, ...PRESETS.map((id) => ({ kind: "preset", id })), ...BRANDS.map((hex) => ({ kind: "brand", hex }))];
+  test("ポップ × 色の決め方 40 通り(スタイルの色・プリセット 8 色・お店の色 31 色 = 仕様の 10 色と極端な色): 番号の丸・見出しのマーカー", async ({ page }) => {
+    test.setTimeout(400_000);
+    expect(ALL_COLORS).toHaveLength(40);
     let seenBadge = false;
-    for (const color of colors) {
+    for (const color of ALL_COLORS) {
       await openAll(page, { style: "pop", color });
       const hits = await hlContrasts(page);
       for (const h of hits) expect(h.ratio, `${JSON.stringify(color)} ${h.kind} 「${h.text}」 ${h.color}`).toBeGreaterThanOrEqual(4.5);

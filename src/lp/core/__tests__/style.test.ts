@@ -5,9 +5,7 @@ import { docHasRichLink, DEFAULT_LP_THEME, LP_PALETTES, NEW_PAGE_LP_THEME, norma
 import { applyProposal } from "../ai";
 import { setColor, setDensity, setStyle, setTheme } from "../edit";
 import { brandAdjusted, isBrandHex, legacyLinkVars, LP_DENSITY_IDS, LP_PRESET_IDS, LP_STYLES, LP_STYLE_IDS, normalizeColor, normalizeStyleFields, presetBase, resolveTheme, styledColors } from "../style";
-
-const SPEC_10 = ["#e53935", "#ffd400", "#f8bbd0", "#000000", "#9e9e9e", "#3b82f6", "#2e7d32", "#fb8c00", "#81d4fa", "#7e57c2"];
-const EXTREMES = ["#ffffff", "#fefefe", "#fafafa", "#f5f5dc", "#fffff0", "#ffff00", "#00ffff", "#000000", "#010101", "#0a0a0a", "#111111", "#808080", "#c0c0c0", "#eeeeee", "#444444", "#ff00ff", "#00ff00", "#0000ff", "#ff0000", "#8b4513", "#1a1a2e"];
+import { EXTREMES, SPEC_10 } from "./colors";
 
 describe("配色の条件(checkPalette): 条件の表どおりに割るものを見つける", () => {
   const ok = { bg: "#ffffff", surface: "#f4f4f3", fg: "#161616", muted: "#6b6b6b", line: "#e4e4e2", accent: "#161616", accentFg: "#ffffff", accentText: "#161616", accentSoft: "#dadada" };
