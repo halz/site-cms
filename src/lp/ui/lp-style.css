@@ -255,6 +255,30 @@
 :where([data-lp-style][data-lp-align="left"] [data-lp-k~="startx"]) {
   justify-content: flex-start;
 }
+/* 数字で見る(statlist = 列の並び / stat = 1 列 / statsp・statpc = スマホ・PC で、その段の先頭の列。デザイナーの G5)。
+   左寄せのスタイルだけ: 数字・ラベル・補足を左寄せにし、先頭の列の左の余白(px-3)を 0 にして、見出しの左端と先頭の数字の左端をそろえる。
+   段の最後が余る並びも左から詰める。縦の細線(border-l)は、先頭以外の列の左に残る(線のあとの余白 12px はそのまま) */
+:where([data-lp-style][data-lp-align="left"] [data-lp-k~="statlist"]) {
+  justify-content: flex-start;
+}
+:where([data-lp-style][data-lp-align="left"] [data-lp-k~="stat"]) {
+  align-items: flex-start;
+  text-align: left;
+}
+:where([data-lp-style][data-lp-align="left"] [data-lp-k~="stat"] > p:first-child) {
+  justify-content: flex-start;
+}
+:where([data-lp-style][data-lp-align="left"] [data-lp-k~="statsp"]) {
+  padding-left: 0;
+}
+@container (min-width: 48rem) {
+  :where([data-lp-style][data-lp-align="left"] [data-lp-k~="stat"]) {
+    padding-left: 0.75rem;
+  }
+  :where([data-lp-style][data-lp-align="left"] [data-lp-k~="statpc"]) {
+    padding-left: 0;
+  }
+}
 /* 文字の色が決まっている面(色帯・写真の上)では、飾りも周りの文字色にそろえる */
 :where([data-lp-style] :is([class~="bg-(--lp-accent)"], [class~="text-(--lp-accent-fg)"]) [data-lp-k~="head"] h2)::after {
   background: currentColor;
@@ -515,7 +539,8 @@
   letter-spacing: 0.12em;
 }
 :where([data-lp-webfont][data-lp-style="classic"][data-lp-num="kanji"] .lp-num) {
-  font-size: 16px;
+  /* 理由カードの「01」(流れの「STEP 01」の番号も同じ lp-num)。ナチュラルと同じ 17px。番号の枠の 34×34px は変えない(下の流れの四角の数字は 16px のまま) */
+  font-size: 17px;
 }
 /* 流れの番号の丸(ナチュラル 32px)・四角(和 34px)の中の数字は 16px */
 :where([data-lp-webfont][data-lp-style="natural"] .size-10[data-lp-k~="chip"].lp-latin) {

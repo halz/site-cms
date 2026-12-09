@@ -489,7 +489,7 @@ test.describe("数字・番号の読みやすさ(Cormorant Garamond)", () => {
       const nums = await props("[data-lp-root] .lp-num")(page);
       expect(nums.length).toBeGreaterThan(0);
       if (style === "natural") for (const n of nums) expect([n.size, n.weight], `番号 ${n.text}`).toEqual([17, 500]);
-      else for (const n of nums) expect([n.size, n.h], `和の番号の四角 ${n.text}`).toEqual([16, 34]);
+      else for (const n of nums) expect([n.size, n.h, n.w], `和の番号の四角 ${n.text}`).toEqual([17, 34, 34]); // 理由カードの「01」は 17px(P5c 差し戻し)。枠は 34×34 のまま
     });
 
     test(`${style}: 書体を「ゴシック体」にした(Web フォントを読まない)ページの大きさは変わらない`, async ({ page }) => {

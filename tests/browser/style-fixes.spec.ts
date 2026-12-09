@@ -380,7 +380,7 @@ test.describe("スタイルの設定の小さな修正", () => {
     await expect(region).toBeEmpty();
     await region.evaluate((el) => ((el as HTMLElement & { __same?: boolean }).__same = true));
     const hex = page.getByRole("textbox", { name: "お店の色(6 桁の色コード)" });
-    await hex.fill("#ffff00"); // 色がうすい(線を付ける)・あざやかすぎる(やわらげる)
+    await hex.fill("#ffff00"); // 背景と近い色(線を付ける)・あざやかすぎる(やわらげる)
     await expect(region.locator("[data-brand-adjusted]")).toHaveText(["edge", "chroma"].map((r) => LP_COLOR_REASON_TEXT[r as "edge" | "chroma"]));
     // 同じ領域の中に出る(領域ごと作り直さない = 出たときだけ読まれる)。同じ状態のまま別の色にしても、文は作り直されない
     expect(await region.evaluate((el) => (el as HTMLElement & { __same?: boolean }).__same)).toBe(true);

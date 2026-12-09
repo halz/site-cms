@@ -356,6 +356,25 @@ test.describe("スタイルを選ぶ画面の「これまでの見た目」の�
     expect(read.card.radius).toBe("16px");
     expect(read.buttonRadius).toBe("999px");
     expect(read.badge.text).toBe("いまのまま");
+    // 絵に残す 3 点(デザイナーの依頼): 破線の枠・見出し 1 つ・薄い色の帯と丸(ボタン)
+    const marks = await legacy.evaluate((el) => {
+      const sample = getComputedStyle(el);
+      const band = el.querySelector("[data-legacy-band]");
+      const card = el.querySelector("[data-legacy-card]")!;
+      const button = card.nextElementSibling as HTMLElement;
+      return {
+        frame: { style: sample.borderTopStyle, width: sample.borderTopWidth },
+        headings: el.querySelectorAll("[data-legacy-heading]").length,
+        band: band ? { bg: getComputedStyle(band).backgroundColor, h: (band as HTMLElement).offsetHeight } : null,
+        button: { bg: getComputedStyle(button).backgroundColor, radius: getComputedStyle(button).borderTopLeftRadius },
+      };
+    });
+    expect(marks.frame.style, "破線の枠").toBe("dashed");
+    expect(marks.headings, "見出しは 1 つ").toBe(1);
+    expect(marks.band, "薄い色の帯がある").not.toBeNull();
+    expect(marks.band?.bg, "帯の色 = 配色の面(リネンの #f1ebe1)").toBe("rgb(241, 235, 225)");
+    expect(marks.button.radius, "丸(ボタン)").toBe("999px");
+    expect(marks.button.bg, "丸の色 = 配色の強調色(リネンの #6b4f3a)").toBe("rgb(107, 79, 58)");
     // 札の地は --muted、文字は --soft(画面の変数)
     const vars = await page.evaluate(() => {
       const probe = document.createElement("span");
@@ -377,6 +396,167 @@ test.describe("スタイルを選ぶ画面の「これまでの見た目」の�
     // この画面を開いても、Web フォントは読み込まない(絵は端末の書体)
     expect(fonts, "フォントのリクエスト").toEqual([]);
   });
+});
+
+// ---- 4. 数字で見る(力強い)を左にそろえる(デザイナーの G5) ----
+
+/** 数字で見る(row・band・photo)を、個数を変えて並べたページ(写真の上は、写真が無いので色の帯と同じ) */
+async function seedStatsPage(style: LpStyleId) {
+  const doc = await readDoc("styleAll");
+  doc.theme = { ...doc.theme, style, color: { kind: "style" }, font: "sans" };
+  const item = (i: number) => ({ value: `${(i + 1) * 12}`, unit: "件", label: `ラベル ${i + 1}`, caption: `補足 ${i + 1}` });
+  const mk = (id: string, variant: string, n: number) => {
+    const sec = newSection("stats", id) as LpSection;
+    sec.variant = variant;
+    (sec.props as Record<string, unknown>).items = Array.from({ length: n }, (_, i) => item(i));
+    return sec;
+  };
+  doc.sections = [mk("s-row-1", "row", 1), mk("s-row-2", "row", 2), mk("s-row-3", "row", 3), mk("s-row-4", "row", 4), mk("s-row-5", "row", 5), mk("s-row-6", "row", 6), mk("s-row-7", "row", 7), mk("s-band-4", "band", 4), mk("s-photo-3", "photo", 3)];
+  doc.header = { ...doc.header, enabled: false };
+  await writeDoc("styleAll", doc);
+}
+const STATS_IDS = ["row 1 個", "row 2 個", "row 3 個", "row 4 個", "row 5 個", "row 6 個", "row 7 個", "色の帯 4 個", "写真の上 3 個"];
+/** 数字で見る 1 つ分の測定: 見出しの左端・各段の先頭の列の数字の左端・はみ出し */
+async function statsRead(page: Page) {
+  return await page.evaluate(() => {
+    const sections = [...document.querySelectorAll<HTMLElement>("[data-lp-root] section")];
+    return sections.map((sec, n) => {
+      const h2 = sec.querySelector("h2")!.getBoundingClientRect();
+      const ul = sec.querySelector("ul")!;
+      const ulBox = ul.getBoundingClientRect();
+      const lis = [...ul.children] as HTMLElement[];
+      const rows = new Map<number, HTMLElement[]>();
+      for (const li of lis) {
+        const top = Math.round(li.getBoundingClientRect().top);
+        rows.set(top, [...(rows.get(top) ?? []), li]);
+      }
+      const numLeft = (li: HTMLElement) => li.querySelector("p span")!.getBoundingClientRect().left;
+      const firsts = [...rows.values()].map((r) => r.reduce((a, b) => (a.getBoundingClientRect().left <= b.getBoundingClientRect().left ? a : b)));
+      return {
+        n,
+        count: lis.length,
+        rowCount: rows.size,
+        headLeft: h2.left,
+        firstNumLefts: firsts.map(numLeft),
+        // 先頭の列のラベル・補足の左端も、数字の左端と同じ
+        firstTextLefts: firsts.map((li) => [...li.querySelectorAll("p")].slice(1).map((p) => p.getBoundingClientRect().left)).flat(),
+        liAlign: [...new Set(lis.map((li) => getComputedStyle(li).textAlign))],
+        liItems: [...new Set(lis.map((li) => getComputedStyle(li).alignItems))],
+        ulJustify: getComputedStyle(ul).justifyContent,
+        overflowRight: Math.max(0, ...lis.map((li) => li.getBoundingClientRect().right - ulBox.right)),
+        numOverflow: Math.max(0, ...lis.map((li) => { const p = li.querySelector("p")!; return p.scrollWidth - p.clientWidth; })),
+        docOverflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+        lastRowLeft: [...(rows.get([...rows.keys()].at(-1)!) ?? [])].map((li) => li.getBoundingClientRect().left),
+      };
+    });
+  });
+}
+const settle = (page: Page) => page.evaluate(() => new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r()))));
+
+test.describe("数字で見る: 力強い(左寄せ)は、見出しの左端と先頭の数字の左端をそろえる。ほかの 4 スタイルは中央のまま", () => {
+  test("力強い: 幅 320・390・1100・1920 で、各段の先頭の列が見出しと同じ左端。ラベル・補足も左寄せ。はみ出さない", async ({ page }) => {
+    test.setTimeout(90_000);
+    await resetPage("styleAll");
+    await seedStatsPage("bold");
+    await openPreview(page, 1100);
+    await expect(root(page)).toHaveAttribute("data-lp-align", "left");
+    for (const width of [320, 390, 1100, 1920]) {
+      await page.setViewportSize({ width, height: 900 });
+      await settle(page);
+      for (const r of await statsRead(page)) {
+        const why = `幅 ${width}・${STATS_IDS[r.n]}(${r.count} 個・${r.rowCount} 段)`;
+        for (const x of r.firstNumLefts) expect(Math.abs(x - r.headLeft), `${why}: 先頭の数字の左端 ${x} / 見出し ${r.headLeft}`).toBeLessThanOrEqual(1.5);
+        for (const x of r.firstTextLefts) expect(Math.abs(x - r.headLeft), `${why}: 先頭のラベル・補足の左端 ${x} / 見出し ${r.headLeft}`).toBeLessThanOrEqual(1.5);
+        expect(r.liAlign, `${why}: 文字は左寄せ`).toEqual(["left"]);
+        expect(r.liItems, why).toEqual(["flex-start"]);
+        expect(r.ulJustify, why).toBe("flex-start");
+        expect(r.overflowRight, `${why}: 列が右にはみ出さない`).toBeLessThanOrEqual(0.5);
+        expect(r.numOverflow, `${why}: 数字が列からはみ出さない`).toBeLessThanOrEqual(1);
+        expect(r.docOverflow, `${why}: 横スクロールが出ない`).toBeLessThanOrEqual(0);
+      }
+    }
+  });
+
+  for (const style of LP_STYLE_IDS.filter((x) => x !== "bold")) {
+    test(`${style}(中央寄せ): 数字の列は、これまでどおり中央(文字・並びとも中央)`, async ({ page }) => {
+      test.setTimeout(60_000);
+      await resetPage("styleAll");
+      await seedStatsPage(style);
+      await openPreview(page, 1100);
+      await expect(root(page)).toHaveAttribute("data-lp-align", "center");
+      for (const width of [390, 1100]) {
+        await page.setViewportSize({ width, height: 900 });
+        await settle(page);
+        for (const r of await statsRead(page)) {
+          expect(r.liAlign, `幅 ${width} ${STATS_IDS[r.n]}`).toEqual(["center"]);
+          expect(r.liItems, `幅 ${width} ${STATS_IDS[r.n]}`).toEqual(["center"]);
+          expect(r.ulJustify, `幅 ${width} ${STATS_IDS[r.n]}`).toBe("center");
+          expect(r.docOverflow).toBeLessThanOrEqual(0);
+        }
+      }
+    });
+  }
+});
+
+// ---- 5. 写真の上のメインビジュアルの導入文は、見出しと同じ文字色(デザイナーの G2) ----
+
+async function seedHeroes(style: LpStyleId) {
+  const doc = await readDoc("styleAll");
+  doc.theme = { ...doc.theme, style, color: { kind: "style" }, font: "sans" };
+  const hero = (id: string, variant: string, image: string | null) => {
+    const sec = newSection("hero", id) as LpSection;
+    sec.variant = variant;
+    const props = sec.props as Record<string, unknown>;
+    props.image = image;
+    props.title = "見出しの文字";
+    props.lead = "導入文の文字です。写真の上でも読めること。";
+    props.button = { ...LINK };
+    return sec;
+  };
+  const IMG = "/site-assets/00000000000000000000000000000001";
+  doc.sections = [hero("h-center-img", "center", IMG), hero("h-photo-img", "photo", IMG), hero("h-center-none", "center", null), hero("h-photo-none", "photo", null), hero("h-split-img", "split", IMG), hero("h-compact", "compact", null)];
+  doc.header = { ...doc.header, enabled: false };
+  await writeDoc("styleAll", doc);
+}
+async function heroColors(page: Page) {
+  return await page.evaluate(() => {
+    const root = document.querySelector("[data-lp-root]")!;
+    const probe = document.createElement("span");
+    root.append(probe);
+    probe.style.color = "var(--lp-muted)";
+    const muted = getComputedStyle(probe).color;
+    probe.remove();
+    return {
+      muted,
+      heroes: [...root.querySelectorAll("section")].slice(0, 6).map((sec) => {
+        const h1 = sec.querySelector("h1");
+        const lead = sec.querySelector("[data-lpm-hero] p:nth-of-type(2), p.lp-lead");
+        return { h1: h1 ? getComputedStyle(h1).color : null, lead: lead ? getComputedStyle(lead).color : null, leadClass: lead?.className ?? "" };
+      }),
+    };
+  });
+}
+
+test.describe("写真の上のメインビジュアル: 導入文は見出しと同じ文字色(5 スタイル)。写真なし・左右分割・小さな案は変えない", () => {
+  for (const style of LP_STYLE_IDS) {
+    test(`${style}`, async ({ page }) => {
+      test.setTimeout(60_000);
+      await resetPage("styleAll");
+      await seedHeroes(style);
+      await openPreview(page, 390);
+      const { muted, heroes } = await heroColors(page);
+      const [centerImg, photoImg, centerNone, photoNone, splitImg, compact] = heroes;
+      // 写真の上(中央寄せ + 写真・写真を大きく + 写真): 見出しと同じ色(透明度も同じ)
+      expect(centerImg.lead, "中央寄せ + 写真").toBe(centerImg.h1);
+      expect(photoImg.lead, "写真を大きく + 写真").toBe(photoImg.h1);
+      expect(centerImg.lead).not.toBe(muted);
+      // 写真なし・左右分割(文字は写真の上に載らない)・小さな案: これまでどおり補助の色(写真を大きく + 写真なしは色の面の上で、文字色そのもの)
+      expect(centerNone.lead, "中央寄せ + 写真なし").toBe(muted);
+      expect(splitImg.lead, "左右分割").toBe(muted);
+      expect(compact.lead, "小さな案").toBe(muted);
+      expect(photoNone.lead, "写真を大きく + 写真なし(色の面の上)").toBe(photoNone.h1);
+    });
+  }
 });
 
 // ---- 5. lp-style.css の計算後の値(宣言の順番で見た目が変わらないことの固定) ----

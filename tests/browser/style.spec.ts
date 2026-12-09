@@ -69,7 +69,7 @@ test.describe("スタイルを選ぶ", () => {
     const adj = brandAdjusted("#ffff00", "bold");
     expect(adj.changed).toBe(true);
     await expect(page.locator("[data-brand-used]")).toHaveText(adj.used);
-    // 色を直した理由・足した線の知らせ(最大 2 つ。P5c): 黄は、色がうすい(線)・あざやかすぎる(やわらげた)
+    // 色を直した理由・足した線の知らせ(最大 2 つ。P5c): 黄は、背景と近い色(線)・あざやかすぎる(やわらげた)
     await expect(page.locator("[data-brand-adjusted]")).toHaveText(colorReasons("#ffff00", "bold").map((r) => LP_COLOR_REASON_TEXT[r]));
     await expect.poll(() => cssVar(page, "--lp-accent")).not.toBe(afterStyle);
     await page.getByLabel("お店の色を選ぶ").fill("#2e7d32");

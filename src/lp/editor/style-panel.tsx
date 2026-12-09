@@ -59,7 +59,7 @@ function StyleSample({ id }: { id: LpStyleId }) {
  * 「これまでの見た目」の見本。色は、いまの配色のまま(従来方式のページは、そのページの配色で描くのが正しい)。
  * 形を、従来の実物に合わせて、ナチュラル(塗りのカード・明朝の見出し)と見分けられるようにする(P5c。design/style-review-p5.md 5.5):
  * 見出し = ゴシック・太さ 600・字間 0.04em / カード = 塗りなし・1px の線(--lp-line)・角丸 16 / ボタン = 丸(999)・塗り / 英字ラベル = 小さな大文字(字間 0.1em・斜体なし) / 左上に「いまのまま」の札(灰色の地・--soft の文字)。
- * 見本は端末の書体のまま(この画面を開いても Web フォントを読み込まない)。点線の枠は、スタイルを持たない目印
+ * 見本は端末の書体のまま(この画面を開いても Web フォントを読み込まない)。「他のスタイルの見本と違う、いまの状態」の印として、点線の枠・見出し 1 つ・薄い色の帯と丸(ボタン)の 3 点を残す(デザイナーの依頼)
  */
 function LegacySample({ palette }: { palette: LpDoc["theme"]["palette"] }) {
   const p = LP_PALETTES[palette];
@@ -74,6 +74,8 @@ function LegacySample({ palette }: { palette: LpDoc["theme"]["palette"] }) {
       <span className="mt-1 block text-[15px] leading-tight" style={{ fontFamily: LP_FONTS.sans.stack, fontWeight: 600, letterSpacing: "0.04em" }} data-legacy-heading>
         {SAMPLE_HEAD}
       </span>
+      {/* 薄い色の帯(これまでの見本にあった 3 つの目印のうち、点線の枠・見出し 1 つ・薄い色の帯と丸の「帯」。丸 = 右のボタン) */}
+      <span className="mt-1.5 block h-1.5 rounded-full" style={{ background: p.surface }} data-legacy-band />
       <span className="mt-1.5 flex items-center gap-1.5">
         <span className="block h-5 flex-1" style={{ border: `1px solid ${p.line}`, borderRadius: 16 }} data-legacy-card />
         <span className="block h-5 w-8" style={{ background: p.accent, borderRadius: 999 }} />

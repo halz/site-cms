@@ -194,8 +194,12 @@ export function linkTextColor(p: Pick<LpColors, "bg" | "surface" | "accent">): s
 
 // ---- 薄い強調色(白・クリーム・薄いピンクなど)の扱い(P5c。design/style-review-p5.md 5.1) ----
 
-/** ボタンの形が見分けられる最小のコントラスト(WCAG 1.4.11 非テキストのコントラスト) */
-export const BTN_SHAPE_MIN = 3;
+/**
+ * ボタンに線を足す、ボタン色と地・面の明るさの比(コントラスト)の上限: これ未満のときだけ線を付ける。
+ * 3(WCAG 1.4.11 のボタンの外枠)だと色の約半分に線が付き、オレンジなどはっきり見える色にも付くので、1.5 にした(P5c 差し戻し。
+ * WCAG 1.4.11 はボタンの外枠そのものまでは求めていない)。色帯を反転にする条件(ACCENT_BAND_MIN = 1.3)は別
+ */
+export const BTN_SHAPE_MIN = 1.5;
 /** 強調色の帯が地と見分けられる最小のコントラスト。これを割ると、色帯は作らず反転の帯(--lp-inv-*)にする */
 export const ACCENT_BAND_MIN = 1.3;
 

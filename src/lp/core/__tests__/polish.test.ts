@@ -1,9 +1,9 @@
 // スタイルの見た目の小さな修正(P5c。design/style-review-p5.md 5.1・5.2・T10)の純関数のテスト。
 // 薄い強調色のボタンの線・色帯の反転・お店の色を直した理由の知らせ・暗い色の無彩色のしきい値
 import { describe, expect, it } from "vitest";
-import { AA, accentBandIsInverted, contrast, hexToOklch, needsButtonEdge, neutralChroma, oklabDistance, paletteFromBrand } from "../color";
-import { colorNotice, colorReasons, LP_COLOR_REASON_MAX, LP_COLOR_REASON_TEXT, type LpColorReason, reasonsOf } from "../correction";
-import { BTN_EDGE_W, colorAttrs, LP_STYLE_IDS, LP_STYLES, presetBase, resolveTheme, styledColors } from "../style";
+import { AA, accentBandIsInverted, BTN_SHAPE_MIN, contrast, hexToOklch, needsButtonEdge, neutralChroma, oklabDistance, paletteFromBrand } from "../color";
+import { colorNotice, colorReasons, LP_COLOR_REASON_MAX, LP_COLOR_REASON_TEXT, type LpColorReason, reasonsOf, WHITE_L } from "../correction";
+import { BTN_EDGE_W, colorAttrs, LP_PRESET_IDS, LP_STYLE_IDS, LP_STYLES, presetBase, resolveTheme, styledColors } from "../style";
 import { finalizePalette } from "../color";
 import { ALL_COLORS } from "./colors";
 
@@ -34,14 +34,53 @@ describe("薄い強調色のボタンの線(5.1)", () => {
     }
   });
 
-  it("条件: contrast(accent, bg) < 3 または contrast(accent, surface) < 3(どちらか一方でも)", () => {
+  it("条件: contrast(accent, bg) < 1.5 または contrast(accent, surface) < 1.5(どちらか一方でも)。しきい値は 1.5(3 だと色の約半分に付いた)", () => {
+    expect(BTN_SHAPE_MIN).toBe(1.5);
     const c = { accent: "#000000", bg: "#ffffff", surface: "#ffffff" };
     expect(needsButtonEdge(c)).toBe(false);
     expect(needsButtonEdge({ ...c, accent: "#ffffff" })).toBe(true);
-    // 地とは離れているが、面に近い
-    expect(contrast("#767676", "#ffffff")).toBeGreaterThan(3);
+    // 地とは離れているが、面に近い(面との比が 1.5 未満)
+    expect(contrast("#767676", "#ffffff")).toBeGreaterThan(1.5);
     expect(needsButtonEdge({ accent: "#767676", bg: "#ffffff", surface: "#808080" })).toBe(true);
     expect(needsButtonEdge({ accent: "#767676", bg: "#ffffff", surface: "#f4f4f4" })).toBe(false);
+    // 3 未満・1.5 以上(はっきり見える色)は、線を付けない: 地・面との比が 2〜3 の灰色
+    expect(contrast("#999999", "#ffffff")).toBeGreaterThan(2.5);
+    expect(needsButtonEdge({ accent: "#999999", bg: "#ffffff", surface: "#ffffff" })).toBe(false);
+  });
+
+  it("境界: 比が 1.5 未満の最も濃い灰色は線あり、1.5 以上の最も薄い灰色は線なし(白の地・面)", () => {
+    const g = (v: number) => `#${v.toString(16).padStart(2, "0").repeat(3)}`;
+    let first: number | null = null; // 線なしになる最初の灰色(白から濃くしていく)
+    for (let v = 255; v >= 0; v--) {
+      if (!needsButtonEdge({ accent: g(v), bg: "#ffffff", surface: "#ffffff" })) {
+        first = v;
+        break;
+      }
+    }
+    expect(first).not.toBeNull();
+    expect(contrast(g(first as number), "#ffffff")).toBeGreaterThanOrEqual(1.5);
+    expect(contrast(g((first as number) + 1), "#ffffff")).toBeLessThan(1.5);
+    expect(needsButtonEdge({ accent: g((first as number) + 1), bg: "#ffffff", surface: "#ffffff" })).toBe(true);
+  });
+
+  it("オレンジ #fb8c00 は線なし(5 スタイルとも)。黄 #ffd400 は線あり(5 スタイルとも。比 1.24〜1.42)", () => {
+    for (const style of LP_STYLE_IDS) {
+      expect(vars(style, "#fb8c00").vars["--lp-btn-edge-w"], `${style} オレンジ`).toBe("0px");
+      expect("data-lp-edge" in vars(style, "#fb8c00").attrs, `${style} オレンジ`).toBe(false);
+      const c = styledColors(style, brand("#ffd400"));
+      expect(Math.min(contrast(c.accent, c.bg), contrast(c.accent, c.surface)), `${style} 黄`).toBeLessThan(1.5);
+      expect(vars(style, "#ffd400").vars["--lp-btn-edge-w"], `${style} 黄`).toBe(`${BTN_EDGE_W[style]}px`);
+      expect("data-lp-edge" in vars(style, "#ffd400").attrs, `${style} 黄`).toBe(true);
+    }
+  });
+
+  it("プリセット 8 色 × 5 スタイル: 線は付かない(見た目が変わらない)", () => {
+    for (const style of LP_STYLE_IDS) {
+      for (const id of LP_PRESET_IDS) {
+        const look = resolveTheme({ palette: "linen", font: "style", style, color: { kind: "preset", id } });
+        expect(look.vars["--lp-btn-edge-w"], `${style} ${id}`).toBe("0px");
+      }
+    }
   });
 
   it("40 通りの色 × 5 スタイル: 線の太さと印は、条件の判定(needsButtonEdge)と必ず一致する。スタイルの標準色・濃い色は 0px", () => {
@@ -118,13 +157,14 @@ describe("色帯の反転(5.1): contrast(accent, bg) < 1.3 のときは強調色
 });
 
 describe("お店の色を直したときの知らせ(5.2)", () => {
-  it("文言は、デザインの表のとおり(6 つ)", () => {
+  it("文言は、決めたとおり(7 つ。gray は明るさで gray / white に言い分ける)", () => {
     expect(LP_COLOR_REASON_TEXT).toEqual({
       dark: "ボタンの白い文字が読めるように、色を少し濃くしました。",
       light: "ボタンの黒い文字が読めるように、色を少し明るくしました。",
       chroma: "色があざやかすぎて目が疲れるので、少しやわらげました。",
       gray: "黒・灰色に近い色なので、色味のない白黒のデザインにしました。",
-      edge: "色がうすいので、ボタンに細い線を付けました。",
+      white: "白に近い色なので、色味のない白黒のデザインにしました。",
+      edge: "背景と近い色なので、ボタンに細い線を付けました。",
       text: "見出しや英字の文字は、読みやすいように少し濃い色で表示します。ボタンはお選びの色のままです。",
     });
   });
@@ -162,7 +202,61 @@ describe("お店の色を直したときの知らせ(5.2)", () => {
     for (const g of ["#000000", "#808080", "#161616"]) expect(colorReasons(g, "natural"), g).not.toContain("gray");
   });
 
-  it("edge: 5.1 の条件のとき。色は変わっていなくても出る(白)", () => {
+  it("gray / white の言い分け: 入力色の明るさ(OKLCH の L)が 0.85 以上なら white(白に近い色)、それ以外は gray(黒・灰色に近い色)。5 スタイルとも同じ", () => {
+    expect(WHITE_L).toBe(0.85);
+    const pick = (hex: string, style: (typeof LP_STYLE_IDS)[number]) => colorReasons(hex, style).filter((r) => r === "gray" || r === "white");
+    const WHITE_TEXT = "白に近い色なので、色味のない白黒のデザインにしました。";
+    const GRAY_TEXT = "黒・灰色に近い色なので、色味のない白黒のデザインにしました。";
+    // [色, 入力色の L の目安, 出る文(null = どちらも出ない)]
+    const cases: [string, "white" | "gray" | null][] = [
+      ["#fff8e7", "white"], // クリーム(L 0.98・C 0.024)
+      ["#e0f2fe", "white"], // 薄い水色(L 0.95・C 0.025)
+      ["#ffffff", null], // 白: 無彩色のまま(色が変わらない)ので、色味を消したとは言わない(線の知らせだけ)
+      ["#808080", null], // 中間の灰色: 同じ(変わらない)
+      ["#7c7c68", "gray"], // 灰色がかった中間の色(L 0.58・C 0.030): 色味を消した → 黒・灰色
+      ["#444433", "gray"], // 暗い灰色がかった黄緑(L 0.38)
+      ["#0a0a0a", null], // 黒に近い色: 無彩色のまま
+    ];
+    for (const style of LP_STYLE_IDS) {
+      for (const [hex, want] of cases) {
+        expect(pick(hex, style), `${style} ${hex}`).toEqual(want ? [want] : []);
+        const L = hexToOklch(hex)[0];
+        if (want === "white") expect(L).toBeGreaterThanOrEqual(WHITE_L);
+        if (want === "gray") expect(L).toBeLessThan(WHITE_L);
+      }
+    }
+    expect(colorNotice("#fff8e7", "natural")).toContain(WHITE_TEXT);
+    expect(colorNotice("#fff8e7", "natural")).not.toContain(GRAY_TEXT);
+    expect(colorNotice("#e0f2fe", "natural")).toContain(WHITE_TEXT);
+    expect(colorNotice("#7c7c68", "natural")).toEqual([GRAY_TEXT]);
+    // 画面に出す文は、必ずどちらか 1 つ(両方は出ない)
+    for (const hex of ["#fff8e7", "#e0f2fe", "#7c7c68", "#444433", "#b0b0a0"]) expect(pick(hex, "natural").length, hex).toBeLessThanOrEqual(1);
+  });
+
+  it("境界: L が 0.85 未満は gray、0.85 以上は white(色味のある薄い灰色を L の順に走査して、切り替わる所を確かめる)", () => {
+    // 灰色がかった色(C 0.022〜0.029。色味を消すと 0.02 以上動く)を、L の小さい順に並べる
+    const found: { hex: string; L: number; r: LpColorReason }[] = [];
+    const hex2 = (v: number) => v.toString(16).padStart(2, "0");
+    for (let r = 120; r <= 255; r += 5) {
+      for (let g = 120; g <= 255; g += 5) {
+        for (let b = 120; b <= 255; b += 5) {
+          const hex = `#${hex2(r)}${hex2(g)}${hex2(b)}`;
+          const [L, C] = hexToOklch(hex);
+          if (C < 0.021 || C >= 0.029 || L < 0.8) continue;
+          const gw = colorReasons(hex, "natural").find((x) => x === "gray" || x === "white");
+          if (gw) found.push({ hex, L, r: gw });
+        }
+      }
+    }
+    found.sort((a, b) => a.L - b.L);
+    expect(found.some((f) => f.L < WHITE_L), "0.85 未満の色がある").toBe(true);
+    expect(found.some((f) => f.L >= WHITE_L), "0.85 以上の色がある").toBe(true);
+    expect(found.filter((f) => f.L >= 0.84 && f.L < 0.86).length, "境目(0.84〜0.86)の近くの色がある").toBeGreaterThan(0);
+    for (const f of found) expect(f.r, `${f.hex} L=${f.L.toFixed(3)}`).toBe(f.L >= WHITE_L ? "white" : "gray");
+  });
+
+  it("edge: 5.1 の条件(地・面との比が 1.5 未満)のとき。色は変わっていなくても出る(白)。オレンジは出ない", () => {
+    expect(colorReasons("#fb8c00", "natural")).not.toContain("edge");
     expect(colorReasons("#ffffff", "natural")[0]).toBe("edge");
     expect(colorReasons(DARK, "natural")).toEqual([]);
   });
