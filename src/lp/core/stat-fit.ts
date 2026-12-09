@@ -4,7 +4,7 @@
 //
 //   使える幅 A = (枠の幅 − 左右の余白) / 列数 − 列の内側の余白 32px(両側 16px)− 縦の細線 1px − 数字と単位の間隔 4px
 //   数字の幅 = 数字の大きさ S × base                  base = 英数字 × k + 全角(em)
-//   単位の幅 = 単位の字数 u × max(下限 12px, 0.4 × S)  (単位は 1 字 1em として数える。全角・「%」でも超えない)
+//   単位の幅 = 単位の字数 u × max(下限 12px, 0.4 × S)  (単位は 1 字 1em として数える。全角・「%」でも超えない。1em を超える記号だけは、数字と同じ見積もり = 1.2em・広い記号 1.8em)
 //   収まる条件: S × base + u × 12px ≤ A(単位が下限のとき)かつ S × (base + 0.4 × u) ≤ A(単位が 0.4 倍のとき)
 //   fit = min( (A − 12px × u) / base , A / (base + 0.4 × u) )        → 数字の大きさ = min(max(--lp-fs-num, 下限), fit)(収まることを、下限より優先する)
 //
@@ -28,16 +28,32 @@ export const NUM_K = {
 
 /**
  * 全角の字の幅(em)。漢字・全角数字・かなは、どの書体でも 1em ちょうど(WIDE_EM)。
- * 記号(◯・○・● など。U+2190〜2BFF)は、書体で違う: macOS の Hiragino は ◯ 0.975em だが、CI の Linux の書体は 1.11em ほどあり、1em で計算すると全角 6 字が列からはみ出した。
- * そこで記号は約 8% の余裕を持たせた SYMBOL_EM(◯ は、既定の文章の数字を伏せる字なので、よく出る)。
- * 実際の幅がこれらの値以下であることは、tests/browser/stat-unit.spec.ts が、その環境の書体で測って確かめる。
+ * 記号(U+2190〜2BFF)は書体で違う。macOS の Hiragino は ◯ 0.975em だが、CI の Linux の書体は 1.11em ほどあり、1em で計算すると全角 6 字が列からはみ出した。
+ * そこで、ふつうの記号(◯・○・● など)は約 8% の余裕を持たせた SYMBOL_EM(◯ は既定の文章の数字を伏せる字なので、よく出る)。
+ * ただし同じ範囲に、書体によっては 1.2em を超える字がある(実測: macOS 最大 1.61em の「⬳」、CI の Linux 最大 1.71em の「⩶」。絵文字で出る字は Linux で 1.25em)。
+ * それらは、実測で 1.19em 以上だった字(macOS・Linux のどちらか)を WIDE_SYMBOLS に並べ、最大(1.71em)を上回る SYMBOL_WIDE_EM で見積もる(入力の字数・字種は制限しない)。
+ * 実際の幅がこれらの値以下であることは、tests/browser/stat-unit.spec.ts が、その環境の書体で U+2190〜2BFF の全部の字を測って確かめる(環境で幅が違う字が出たら、そこで落ちる)。
  */
 export const WIDE_EM = 1;
 export const SYMBOL_EM = 1.2;
-const isSymbol = (ch: string): boolean => {
-  const c = ch.codePointAt(0) ?? 0;
-  return c >= 0x2190 && c <= 0x2bff;
-};
+export const SYMBOL_WIDE_EM = 1.8;
+/** 記号の範囲(U+2190〜2BFF) */
+export const SYMBOL_RANGE = [0x2190, 0x2bff] as const;
+/** SYMBOL_EM(1.2em)に収まらないことがある記号(閉じた範囲)。実測の 1.19em 以上(macOS・Linux の和集合) */
+export const WIDE_SYMBOLS: readonly (readonly [number, number])[] = [
+  [0x222d, 0x222d], [0x2230, 0x2230], [0x22d8, 0x22d9], [0x231a, 0x231b], [0x2326, 0x2326], [0x2328, 0x2328], [0x232b, 0x232b], [0x23e9, 0x23ec],
+  [0x23f0, 0x23f0], [0x23f3, 0x23f3], [0x25fd, 0x25fe], [0x260e, 0x260f], [0x2614, 0x2615], [0x261d, 0x261d], [0x2648, 0x2653], [0x267f, 0x267f],
+  [0x2693, 0x2693], [0x26a1, 0x26a1], [0x26aa, 0x26ab], [0x26bd, 0x26be], [0x26c4, 0x26c5], [0x26ce, 0x26ce], [0x26d4, 0x26d4], [0x26df, 0x26df],
+  [0x26ea, 0x26ea], [0x26f2, 0x26f3], [0x26f5, 0x26f5], [0x26f9, 0x26fa], [0x26fd, 0x26fd], [0x2705, 0x2705], [0x270a, 0x270d], [0x2728, 0x2728],
+  [0x274c, 0x274c], [0x274e, 0x274e], [0x2753, 0x2755], [0x2757, 0x2757], [0x2795, 0x2797], [0x27b0, 0x27b0], [0x27bf, 0x27bf], [0x27f5, 0x27ff],
+  [0x2910, 0x2910], [0x2a0c, 0x2a0c], [0x2a76, 0x2a76], [0x2b1b, 0x2b1c], [0x2b24, 0x2b24], [0x2b32, 0x2b33], [0x2b37, 0x2b37], [0x2b50, 0x2b50],
+  [0x2b55, 0x2b55], [0x2b90, 0x2b91],
+];
+/** 1 字の幅(em)の見積もり(数字にも単位にも使う)。記号だけ 1em を超える: 広い記号 SYMBOL_WIDE_EM・ふつうの記号 SYMBOL_EM。そのほかは WIDE_EM */
+export function symbolEm(cp: number): number {
+  if (cp < SYMBOL_RANGE[0] || cp > SYMBOL_RANGE[1]) return WIDE_EM;
+  return WIDE_SYMBOLS.some(([a, b]) => cp >= a && cp <= b) ? SYMBOL_WIDE_EM : SYMBOL_EM;
+}
 /** 列の内側の余白(px。両側 16px)・数字と単位の間隔(px。gap-x-1)・単位の大きさの下限(px。1 つだけのときは 20px)・単位の大きさの倍率(数字の大きさに対して) */
 export const STAT_PAD = 32;
 export const STAT_GAP = 4;
@@ -63,7 +79,7 @@ export type StatWidth = {
   latin: number;
   /** 全角の字の幅(em) */
   wide: number;
-  /** 単位の字数(1 字 = 1em として数える) */
+  /** 単位の幅(em。1 字 = 1em。記号だけは 1.2em・広い記号は 1.8em) */
   unit: number;
 };
 
@@ -73,10 +89,12 @@ export function statWidthOf(value: string, unit: string): StatWidth {
   let wide = 0;
   for (const ch of value.trim()) {
     if (ch.charCodeAt(0) < 0x80 || ch === "¥" || ch === "€") latin += latinWeight(ch);
-    else wide += isSymbol(ch) ? SYMBOL_EM : WIDE_EM;
+    else wide += symbolEm(ch.codePointAt(0) ?? 0);
   }
-  // (小数の足し算の誤差を残さない)
-  return { latin, wide: Math.round(wide * 100) / 100, unit: [...unit.trim()].length };
+  // 単位は 1 字 1em(記号だけは、数字と同じ見積もり)。(小数の足し算の誤差を残さない)
+  let u = 0;
+  for (const ch of unit.trim()) u += ch.charCodeAt(0) < 0x80 ? 1 : symbolEm(ch.codePointAt(0) ?? 0);
+  return { latin, wide: Math.round(wide * 100) / 100, unit: Math.round(u * 100) / 100 };
 }
 
 /** 数字の幅(em)= 英数字 × k + 全角(単位は含まない) */

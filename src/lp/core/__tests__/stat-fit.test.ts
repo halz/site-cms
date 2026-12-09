@@ -1,7 +1,7 @@
 // 「数字で見る」の数字の大きさ(core/stat-fit.ts): いちばん長い数字の字数から、列に収まる大きさを決める
 import { describe, expect, it } from "vitest";
 import { LP_STYLE_IDS, resolveTheme } from "../style";
-import { NUM_K, STAT_BORDER, STAT_FLOOR, STAT_GAP, STAT_PAD, STAT_UNIT_MIN, STAT_UNIT_MIN_SINGLE, STAT_UNIT_RATIO, STAT_SLOTS, SYMBOL_EM, WIDE_EM, statBase, statCandidates, statFitOf, statSizePx, statVars, statWidthOf } from "../stat-fit";
+import { NUM_K, STAT_BORDER, STAT_FLOOR, STAT_GAP, STAT_PAD, STAT_UNIT_MIN, STAT_UNIT_MIN_SINGLE, STAT_UNIT_RATIO, STAT_SLOTS, SYMBOL_EM, SYMBOL_WIDE_EM, WIDE_EM, WIDE_SYMBOLS, symbolEm, statBase, statCandidates, statFitOf, statSizePx, statVars, statWidthOf } from "../stat-fit";
 
 describe("数字の幅の内訳", () => {
   it("数字は 1・「,」「.」は 0.5・「+」は 1.1・「%」は 1.9(英数字は k の倍数)。全角(漢字・全角数字)は 1em・記号(◯)は SYMBOL_EM(1.2em)。単位は字数", () => {
@@ -13,6 +13,26 @@ describe("数字の幅の内訳", () => {
     expect(statWidthOf("◯", "")).toEqual({ latin: 0, wide: SYMBOL_EM, unit: 0 });
     expect(statWidthOf("１２万", "")).toEqual({ latin: 0, wide: 3 * WIDE_EM, unit: 0 });
     expect(statWidthOf("◯,◯◯◯", "円")).toEqual({ latin: 0.5, wide: 4.8, unit: 1 });
+  });
+  it("記号の幅: ふつうの記号(◯・○・●・★)は SYMBOL_EM(1.2em)のまま。実測で広い記号(⬳・⩶・⭐)は SYMBOL_WIDE_EM(1.8em)。範囲の外は 1em", () => {
+    for (const ch of ["◯", "○", "●", "★", "☆", "♪", "→", "⇪"]) expect(symbolEm(ch.codePointAt(0)!), ch).toBe(SYMBOL_EM);
+    for (const ch of ["⬳", "⩶", "⭐", "⬛", "⌫", "⟶", "☎"]) expect(symbolEm(ch.codePointAt(0)!), ch).toBe(SYMBOL_WIDE_EM);
+    for (const ch of ["万", "あ", "A", "１", "！"]) expect(symbolEm(ch.codePointAt(0)!), ch).toBe(WIDE_EM);
+    expect(SYMBOL_WIDE_EM).toBeGreaterThan(SYMBOL_EM);
+    // 並べた範囲は、小さい順・重ならない・記号の範囲(U+2190〜2BFF)の中
+    WIDE_SYMBOLS.forEach(([a, b], i) => {
+      expect(a).toBeLessThanOrEqual(b);
+      expect(a).toBeGreaterThanOrEqual(0x2190);
+      expect(b).toBeLessThanOrEqual(0x2bff);
+      if (i) expect(a).toBeGreaterThan(WIDE_SYMBOLS[i - 1][1]);
+    });
+  });
+  it("広い記号は、値(wide)にも単位(unit)にも広く見積もる。ふつうの単位(万円・年間・件)は 1 字 1em のまま", () => {
+    expect(statWidthOf("⬳⬳⬳⬳⬳⬳", "年間")).toEqual({ latin: 0, wide: 6 * SYMBOL_WIDE_EM, unit: 2 });
+    expect(statWidthOf("123456", "⬳⬳")).toEqual({ latin: 6, wide: 0, unit: 2 * SYMBOL_WIDE_EM });
+    expect(statWidthOf("1", "◯")).toEqual({ latin: 1, wide: 0, unit: SYMBOL_EM });
+    expect(statWidthOf("1", "万円")).toEqual({ latin: 1, wide: 0, unit: 2 });
+    expect(statWidthOf("1", "kg")).toEqual({ latin: 1, wide: 0, unit: 2 });
   });
   it("前後の空白は数えない。空の数字は 0", () => {
     expect(statWidthOf("  8  ", "  ")).toEqual({ latin: 1, wide: 0, unit: 0 });
