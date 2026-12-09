@@ -2,7 +2,7 @@
 
 import { sectionList } from "@/lp/core/doc";
 import { type FieldsProps } from "@/lp/editor/field-kit";
-import { AREA_PLACE_MAX, splitPlaces } from "@/lp/core/industry";
+import { splitPlaces } from "@/lp/core/industry";
 import { EyebrowField, ListEditor, TextField } from "@/lp/editor/fields";
 import { AREA_LIMITS, newAreaGroup } from "./def";
 
@@ -31,8 +31,8 @@ export function AreaFields({ section, set }: FieldsProps<"area">) {
         onText={(i, k, v) => set(`groups.${i}.${k}`, v)}
         onItems={(items) => set("groups", items, false)}
         extra={(g) => {
-          const long = splitPlaces(g.places).length < g.places.split(/[、,，\r\n]+/).filter((x) => x.trim()).length;
-          return long ? <p className="text-[12px] leading-relaxed text-warning">{AREA_PLACE_MAX} 字を超える地名、または重複した地名は、公開ページには出ません。</p> : null;
+          const dropped = splitPlaces(g.places).length < g.places.split(/[、,，\r\n]+/).filter((x) => x.trim()).length;
+          return dropped ? <p className="text-[12px] leading-relaxed text-warning">重複した地名、または 40 か所を超える地名は、公開ページには出ません。</p> : null;
         }}
       />
       {p.groups.length === 0 && <p className="text-[12px] leading-relaxed text-soft">まとまりを追加してください。</p>}

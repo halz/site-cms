@@ -83,7 +83,7 @@ exports[`セクションの表示(種類 × デザイン案) > campaign / image 
 
 exports[`セクションの表示(種類 × デザイン案) > clients / kinds 1`] = `
 {
-  "editing": "1754 a505547308a2fb09",
+  "editing": "1852 a974cecc84b00f02",
   "emptyEditing": "2109 5460cf6e54ef0525",
   "emptyPublic": "1503 a5ec3556d2644748",
   "public": "1376 de1bcd582f32c578",
@@ -560,10 +560,10 @@ exports[`セクションの表示(種類 × デザイン案) > service / list 1`
 
 exports[`セクションの表示(種類 × デザイン案) > service / photo 1`] = `
 {
-  "editing": "3398 5531d689fa5ea82f",
-  "emptyEditing": "3502 a259a1d606d378ba",
-  "emptyPublic": "2554 de0992ef7b7698ef",
-  "public": "1967 aafddbd25a696883",
+  "editing": "3356 5afb238d120398ff",
+  "emptyEditing": "3460 5f0ea990f82e7f2c",
+  "emptyPublic": "2512 06a171471dcdd3c8",
+  "public": "1939 297a16992e3d8783",
 }
 `;
 

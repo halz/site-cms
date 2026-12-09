@@ -10,7 +10,7 @@ export type AreaProps = { eyebrow: string; heading: string; lead: string; footno
 
 export const newAreaGroup = (): AreaGroup => ({ label: "", note: "", places: "" });
 
-/** 公開ページに出るグループ(地名が 1 か所以上あるもの。見出しだけのグループは出さない)と、その地名(同じ名前は 1 つ・1 か所 12 文字まで・40 か所まで)。表示と余白の数え方が同じ関数を使う */
+/** 公開ページに出るグループ(地名が 1 か所以上あるもの。見出しだけのグループは出さない)と、その地名(同じ名前は 1 つ・40 か所まで。1 か所の文字は切らない)。表示と余白の数え方が同じ関数を使う */
 export function areaShown(groups: readonly AreaGroup[]): { group: AreaGroup; i: number; places: string[] }[] {
   return groups.map((group, i) => ({ group, i, places: splitPlaces(group.places) })).filter((x) => x.places.length > 0);
 }

@@ -206,6 +206,8 @@ export function Canvas({
       // 英字ラベル(新方式のページだけ): 空のあいだは、自動で入るラベルを薄い文字で見せる(公開ページに出るラベルと同じ)
       placeholder={(path === "eyebrow" && doc.theme.style !== undefined ? autoEyebrow(typeOf(doc, sectionId) as LpSectionType) : null) ?? placeholderFor(path, typeOf(doc, sectionId))}
       multiline={!isSingleLine(path, typeOf(doc, sectionId))}
+      // 地名の欄: 貼った改行は区切りの「、」にする(サイドバーの欄と同じ結果)
+      lineJoin={typeOf(doc, sectionId) === "area" && generic(path) === "groups.*.places" ? "、" : " "}
       // 保存するときに切られる長さ。定義の上限をそのまま使い、入力の時点で止める
       maxLength={limitOf(doc, sectionId, path)}
       // 太字・リンクを使える欄(def.ts の rich)。記号を付ける・外す変更は、文字を打つ変更とは別の 1 手

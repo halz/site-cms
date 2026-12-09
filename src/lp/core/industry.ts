@@ -12,8 +12,7 @@ export const initialOf = (name: string): string => Array.from(name.trim())[0] ??
 
 // ---- 対応エリア: 地名の欄(1 つの文章。読点・カンマ・改行で区切る) ----
 
-/** 地名 1 か所の最大の文字数 / 1 グループの地名の数(仕様 5.1) */
-export const AREA_PLACE_MAX = 12;
+/** 1 グループの地名の数の上限(仕様 5.1)。1 か所の文字数は切らない(欄全体の 400 字の中なら、全文を出して折り返す) */
 export const AREA_PLACES_MAX = 40;
 /** 地名の欄(1 グループ)全体の文字数の上限 */
 export const AREA_PLACES_TEXT_MAX = 400;
@@ -21,7 +20,7 @@ export const AREA_PLACES_TEXT_MAX = 400;
 /** 区切り: 読点(、)・カンマ(,)・全角カンマ(，)・改行。保存するとき、「、」に統一する */
 const SEPARATORS = /[、,，\r\n]+/;
 
-/** 地名の欄を保存する形にする: 区切りを「、」に統一し、前後・間の空白と空の地名を除く(文字数の上限は 400。1 か所ごと・数の上限は、表示のとき splitPlaces が決める) */
+/** 地名の欄を保存する形にする: 区切りを「、」に統一し、前後・間の空白と空の地名を除く(文字数の上限は 400。数の上限は、表示のとき splitPlaces が決める) */
 export function unifyPlaces(v: string): string {
   return v
     .slice(0, AREA_PLACES_TEXT_MAX * 4)
@@ -34,13 +33,13 @@ export function unifyPlaces(v: string): string {
 
 /**
  * 地名の欄を、画面に出す地名の並びにする(表示・列数・余白の数え方が同じ関数を通る)。区切りで分け、空を除き、同じ名前は 1 つにまとめ(グループの中で)、
- * 1 か所は 12 文字まで・1 グループは 40 か所までに切る
+ * 1 グループは 40 か所までに切る(1 か所の文字は切らない。同じ名前かどうかも全文で決める)
  */
 export function splitPlaces(v: string): string[] {
   const seen = new Set<string>();
   const out: string[] = [];
   for (const raw of v.split(SEPARATORS)) {
-    const p = Array.from(raw.trim()).slice(0, AREA_PLACE_MAX).join("");
+    const p = raw.trim();
     if (!p || seen.has(p)) continue;
     seen.add(p);
     out.push(p);

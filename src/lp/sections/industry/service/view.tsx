@@ -1,5 +1,5 @@
 // サービス一覧(P7a)。名前・説明・札で、取り扱いの内容を並べる。
-// カード: 写真なし。頭文字のマーク(48px)+ 名前・説明・札(1 件は横長 1 枚 / スマホは 1 列でマークが左)/ 一覧: 左に名前・右に説明と札の行(6 件以上は PC で 2 列)/ 写真つき: 4:3 の写真(任意。無い項目は頭文字の大きな面。どれにも無ければ低い帯)
+// カード: 写真なし。頭文字のマーク(48px)+ 名前・説明・札(スマホは 1 列でマークが左・文章が右 / PC は 1 件のときだけ 560px の横並び。2 件以上は、マークが上)/ 一覧: 左に名前・右に説明と札の行(6 件以上は PC で 2 列)/ 写真つき: 4:3 の写真(任意。無い項目は頭文字の大きな面。どれにも無ければ低い帯。PC で 1 件のときだけ、写真を左 50%・文章を右に割る。縦横の向きは CSS の flex-direction)
 // 列数は core/columns.ts の serviceCols(新方式は、公開ページに出る件数 = core/rhythm.ts の counts。編集画面で打っている間は固定)。
 // 名前も説明も空の項目は公開ページでは出さない(件数・列数も数え直す)。名前が空で説明だけの項目は、説明だけ。頭文字は名前の先頭の 1 文字(名前が空ならマークなし)。札・注・写真は、空なら出さない
 import { serviceCols, serviceListCols } from "@/lp/core/columns";
@@ -76,7 +76,7 @@ export function Service({ section: s, text, editing = false, look: k = LEGACY_LO
         <ul className="lp-ind-flex" data-lp-cols={serviceCols(n)} {...k.at("gap")}>
           {shown.map(({ item: it, i }, kk) =>
             photo ? (
-              <li key={i} className="lp-ind-scard lp-ind-pcard flex flex-col overflow-hidden rounded-2xl bg-(--lp-surface)" {...k.at("flush")} {...itemAttrs(editing, "items", i, "サービス")}>
+              <li key={i} className="lp-ind-scard lp-ind-pcard overflow-hidden rounded-2xl bg-(--lp-surface)" {...k.at("flush")} {...itemAttrs(editing, "items", i, "サービス")}>
                 <Face src={it.image} name={it.name} k={k} strip={!anyPhoto} editing={editing} path={`items.${i}.image`} label={`サービス ${kk + 1} 番目`} />
                 <div className="p-5">{text3(i, it)}</div>
               </li>
