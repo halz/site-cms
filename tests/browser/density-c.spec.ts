@@ -68,6 +68,125 @@ test.describe("折り返しと 1 行の長さ", () => {
   });
 });
 
+// ---- P5c L1・L2: 導入文と本文の 1 行の長さ ----
+
+test.describe("導入文(力強い)と答え・お知らせの 1 行の長さ", () => {
+  const long = "あ".repeat(400);
+  const pageDoc = () => [
+    sec("hero", "h", "center", { lead: long }),
+    sec("faq", "f1", "list", { heading: "H-f1", items: Array.from({ length: 2 }, (_, i) => ({ q: `質問 ${i + 1}`, a: long })) }),
+    sec("faq", "f2", "accordion", { heading: "H-f2", items: Array.from({ length: 2 }, (_, i) => ({ q: `質問 ${i + 3}`, a: long })) }),
+    ...["list", "cards", "latest"].map((v, i) => sec("news", `n${i}`, v, { heading: `H-n${i}`, staleDays: 0, items: Array.from({ length: 3 }, (_, j) => ({ date: "2026-01-0" + (j + 1), title: `お知らせ ${j + 1}`, body: long })) })),
+  ];
+  const measure = (page: Page) =>
+    page.evaluate(() => {
+      // 開いて読む質問は、公開ページでは閉じている。答えの幅を測るために開く
+      for (const d of document.querySelectorAll("details")) d.open = true;
+      const em = (el: Element) => {
+        const r = el.getBoundingClientRect();
+        return { w: r.width, fs: parseFloat(getComputedStyle(el).fontSize) };
+      };
+      const lead = document.querySelector("[data-lp-root] [data-lpm-hero] .lp-lead, [data-lp-root] [data-lpm-hero] .lp-body")!;
+      const bodies = (h: string) => {
+        const sec = [...document.querySelectorAll("[data-lp-root] section")].find((e) => e.querySelector("h2")?.textContent === h);
+        return [...(sec?.querySelectorAll(".lp-body") ?? [])].map(em);
+      };
+      return { lead: em(lead), faqList: bodies("H-f1"), faqAcc: bodies("H-f2"), news: ["H-n0", "H-n1", "H-n2"].map(bodies) };
+    });
+
+  test("PC(幅 1100・1920): 力強いの導入文は 30em。ほかの 4 スタイルは 36rem のまま。答え・お知らせの説明文は 40em まで", async ({ page }) => {
+    await resetPage("styleAll");
+    const out: Record<string, unknown> = {};
+    for (const style of LP_STYLE_IDS) {
+      await install("styleAll", pageDoc(), THEME(style));
+      for (const width of [1100, 1920]) {
+        await preview(page, "styleAll", width);
+        const r = await measure(page);
+        const tag = `${style} ${width}`;
+        out[tag] = { leadEm: r.lead.w / r.lead.fs, faq: r.faqList.map((x) => x.w / x.fs), news: r.news.map((l) => l.map((x) => x.w / x.fs)) };
+        if (style === "bold") expect(r.lead.w, `${tag}: 導入文は 30em`).toBeCloseTo(r.lead.fs * 30, 0);
+        else expect(r.lead.w, `${tag}: 導入文は 36rem のまま`).toBeCloseTo(576, 0);
+        expect(r.faqList.length, `${tag}: 答え(すべて表示)`).toBeGreaterThan(0);
+        expect(r.faqAcc.length, `${tag}: 答え(開いて読む)`).toBeGreaterThan(0);
+        for (const x of [...r.faqList, ...r.faqAcc, ...r.news.flat()]) expect(x.w, `${tag}: 答え・お知らせの説明文は 40em まで`).toBeLessThanOrEqual(x.fs * 40 + 0.5);
+        for (const l of r.news) expect(l.length, `${tag}: お知らせの説明文がある`).toBeGreaterThan(0);
+      }
+    }
+    if (process.env.MEASURE_OUT) writeFileSync(process.env.MEASURE_OUT, JSON.stringify(out, null, 1));
+  });
+
+  test("スマホ(幅 390): 導入文は 22em のまま(力強いも)", async ({ page }) => {
+    await resetPage("styleAll");
+    for (const style of ["bold", "minimal"] as const) {
+      await install("styleAll", pageDoc(), THEME(style));
+      await preview(page, "styleAll", 390);
+      const r = await measure(page);
+      expect(r.lead.w, style).toBeLessThanOrEqual(r.lead.fs * 22 + 0.5);
+    }
+  });
+});
+
+// ---- P5c N2: 英字ラベルの飾り(ナチュラルの点・和)の色 ----
+
+test.describe("英字ラベルの飾りの色(文字用の濃い色)", () => {
+  const SECTIONS = () => [sec("hero", "h", "center"), sec("concept", "c1", "center"), sec("faq", "f1", "list")];
+  const read = (page: Page) =>
+    page.evaluate(() => {
+      const root = document.querySelector<HTMLElement>("[data-lp-root]")!;
+      const probe = document.createElement("i");
+      probe.style.color = "var(--lp-accent-text)";
+      root.appendChild(probe);
+      const accentText = getComputedStyle(probe).color;
+      probe.style.color = "var(--lp-accent)";
+      const accent = getComputedStyle(probe).color;
+      probe.style.color = "var(--lp-bg)";
+      const bg = getComputedStyle(probe).color;
+      probe.remove();
+      const lum = (c: string) => {
+        const v = (c.match(/[\d.]+/g) ?? []).slice(0, 3).map(Number).map((x) => { const y = x / 255; return y <= 0.03928 ? y / 12.92 : ((y + 0.055) / 1.055) ** 2.4; });
+        return 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2];
+      };
+      const ratio = (a: string, b: string) => { const [x, y] = [lum(a), lum(b)].sort((m, n) => n - m); return (x + 0.05) / (y + 0.05); };
+      const eyebrows = [...root.querySelectorAll<HTMLElement>(".lp-eyebrow")].filter((e) => e.textContent?.trim());
+      const dots = eyebrows.flatMap((e) => (["::before", "::after"] as const).map((w) => ({ w, bgc: getComputedStyle(e, w).backgroundColor, color: getComputedStyle(e).color, content: getComputedStyle(e, w).content })));
+      return { accent, accentText, pageBg: bg, n: eyebrows.length, dots, ratio: dots.map((d) => ratio(d.bgc, bg)) };
+    });
+
+  test("ナチュラルの点は文字用の濃い色(強調色ではない)。入力が白でも、地との差が 4.5 以上", async ({ page }) => {
+    await resetPage("styleAll");
+    for (const color of [{ kind: "style" }, { kind: "brand", hex: "#ffffff" }, { kind: "brand", hex: "#ffd400" }]) {
+      await install("styleAll", SECTIONS(), { ...THEME("natural"), color });
+      await preview(page, "styleAll", 1100);
+      const r = await read(page);
+      const tag = JSON.stringify(color);
+      const dots = r.dots.filter((d) => d.content !== "none" && d.bgc !== "rgba(0, 0, 0, 0)");
+      expect(dots.length, `${tag}: 点がある`).toBeGreaterThan(0);
+      for (const d of dots) expect(d.bgc, `${tag}: 点の色 = 文字用の濃い色`).toBe(r.accentText);
+      if ((color as { hex?: string }).hex === "#ffffff") {
+        expect(r.accent, "白の入力のとき、強調色そのものは白").toBe("rgb(255, 255, 255)");
+        r.dots.forEach((d, i) => {
+          if (d.content !== "none" && d.bgc !== "rgba(0, 0, 0, 0)") expect(r.ratio[i], "点と地(--lp-bg)の差").toBeGreaterThanOrEqual(4.5);
+        });
+      }
+    }
+  });
+
+  test("和の英字ラベルの飾りには、強調色そのものを使った所が無い(其の一 は文字用の濃い色。線・点は付かない)", async ({ page }) => {
+    await resetPage("styleAll");
+    for (const color of [{ kind: "style" }, { kind: "brand", hex: "#ffffff" }]) {
+      await install("styleAll", SECTIONS(), { ...THEME("classic"), color });
+      await preview(page, "styleAll", 1100);
+      const r = await read(page);
+      expect(r.n).toBeGreaterThan(0);
+      for (const d of r.dots) {
+        expect(d.bgc, "和の英字ラベルに色の地の飾りは付かない").toBe("rgba(0, 0, 0, 0)");
+      }
+      const chapter = await page.evaluate(() => [...document.querySelectorAll<HTMLElement>("[data-lp-root] [data-lp-ch] .lp-eyebrow")].map((e) => ({ c: getComputedStyle(e, "::before").color, t: getComputedStyle(e).color })));
+      for (const c of chapter) expect(c.c).toBe(r.accentText);
+    }
+  });
+});
+
 // ---- 「数字で見る」の数字の大きさ ----
 
 const VALUES: { v: string; unit: string }[] = [

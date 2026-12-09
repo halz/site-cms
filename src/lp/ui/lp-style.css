@@ -137,7 +137,8 @@
   width: 6px;
   height: 6px;
   border-radius: 50%;
-  background: var(--lp-accent);
+  /* 点は、ラベルの文字と同じ「文字用の濃い色」(入力が白に近くても見える。P5c N2) */
+  background: var(--lp-accent-text);
 }
 :where([data-lp-style][data-lp-eyebrow="pill"] .lp-eyebrow) {
   background: var(--lp-accent-soft);
@@ -441,6 +442,12 @@
 /* メインビジュアルの要約の最大幅は、これまでどおり 36rem(max-w-xl)のまま(上の --lp-measure で広がらない) */
 :where([data-lp-style] [data-lpm-hero] :is(.lp-lead, .lp-body)) {
   max-width: 36rem;
+}
+/* 力強いの PC のメインビジュアルの要約は、最大 30em(2 行目が「…ください。」だけになるのを避ける。P5c L1。ほかの 4 スタイルは 36rem のまま。text-wrap: pretty は上のとおり) */
+@container (min-width: 48rem) {
+  :where([data-lp-style="bold"] [data-lpm-hero] :is(.lp-lead, .lp-body)) {
+    max-width: 30em;
+  }
 }
 /* スマホのメインビジュアルの要約は、最大 22em(約 22 字。3 行になって最後が「さい。」だけ、を避ける。P6b。G1)。PC は下の --lp-measure(40em)と、各セクションの最大幅のまま */
 @container (max-width: 47.999rem) {
