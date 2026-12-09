@@ -19,7 +19,8 @@ export default defineConfig({
     locale: "ja-JP",
     timezoneId: "Asia/Tokyo",
     viewport: { width: 1280, height: 900 },
-    trace: "off",
+    // 既定はオフ(常に記録すると、CI で 15〜60% 遅くなり、分割の目標の 10 分を超えた)。失敗の原因を調べるときだけ BROWSER_TEST_TRACE=1 で、失敗したテストのトレースを test-results/ に残す
+    trace: process.env.BROWSER_TEST_TRACE === "1" ? "retain-on-failure" : "off",
     screenshot: "only-on-failure",
   },
   // Chromium だけ(CI もこれ)。Firefox・WebKit は、入力の形を dom-text.test.ts に写して固定している(クリップボード・CDP の変換入力は Chromium だけで使える)

@@ -68,3 +68,4 @@ npm run new-site  # 新しいお店を Vercel に立ち上げる（docs/cms-depl
 `main` は全店の本番です（push すると全店の Vercel が再デプロイされます）。変更はブランチ + PR で入れます。
 PR と `main` への push のたびに、GitHub Actions（`.github/workflows/ci.yml`）が上の `typecheck`・`lint`・`test`・`build` と、別のジョブで `test:browser` を流します。
 `test:browser` は、使い捨ての DB（OS の一時フォルダー。終わると消えます）と本番と同じ起動（`next start`、3170 番。`BROWSER_TEST_PORT` で変更）を立てて、本物の Chromium で操作を確かめます（外へは通信しません）。CI が通ってからマージしてください。
+CI では、`test:browser` を 4 つに分けて同時に流します（`tests/browser/shards.json`。どのファイルをどの分割に入れるか。新しい `*.spec.ts` を足したら、どれかに足してください。下のフォルダーの spec は `sub/a.spec.ts` のように、`tests/browser` からの相対パスで書きます。足し忘れ・二重登録・存在しないファイル・空の分割・空白などを含むファイル名・分割の数の食い違いがあると、CI が失敗します。検査は `scripts/browser-test/shard-files.mjs`、そのテストは `npm test` の `scripts/browser-test/__tests__/`）。1 本で流すと約 21〜24 分、分けると、分割のジョブ全体は約 7〜9 分（そのうちテスト本体が約 5〜6 分）です。手元は分けず、`npm run test:browser` で全部、`npm run test:browser -- tests/browser/density.spec.ts` で 1 ファイルだけ流れます。
