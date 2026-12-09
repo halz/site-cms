@@ -237,6 +237,10 @@
   background: transparent;
   border-left-color: currentColor;
 }
+/* 色の帯の上の章の番号(力強いの「01」)も、帯の文字の色のまま(不透明 100%)。番号は、力強いだけ文字用の濃い色(--lp-accent-text)を自分で決めているので、そのままだと帯の色と重なって消える。和の「其の一」は色を決めず、ラベルの色を引き継ぐ */
+:where([data-lp-style] .lp-eyebrow.text-current)::before {
+  color: inherit;
+}
 
 /* ---- 見出しのまとまり(head): 寄せは data-lp-align、下の飾りは data-lp-rule ---- */
 :where([data-lp-style][data-lp-align="left"] [data-lp-k~="head"]) {
@@ -552,6 +556,16 @@
 }
 :where([data-lp-style][data-lp-edge] .lp-fixed-side) {
   box-shadow: inset 0 0 0 var(--lp-btn-edge-w) var(--lp-btn-edge), 0 4px 16px rgb(0 0 0 / 0.12);
+}
+/* 右端のタブは、画面の端に当たる右の辺に線を引かない(見える 3 辺だけ。P6b T1。右の辺にも線があると、半円が「D」の形に閉じて見える)。
+   内側の影の輪は 4 辺ぶん付くので、右の端の太さぶんを、タブと同じ地の色(強調色)で覆う。大きさ・位置・影・輪の太さは変わらない(覆う帯は、タブ(position: absolute)の中に置く) */
+:where([data-lp-style][data-lp-edge] .lp-fixed-side)::after {
+  content: "";
+  position: absolute;
+  inset: 0 0 0 auto;
+  width: var(--lp-btn-edge-w);
+  background: var(--lp-accent);
+  pointer-events: none;
 }
 
 /* ---- 番号(lp-num): 形は data-lp-num ---- */

@@ -14,11 +14,13 @@ export const peopleCols = (n: number): number => (n >= 7 ? 4 : cardCols(n));
 export const statsCols = (n: number): number => [1, 1, 2, 3, 4, 5, 3, 4, 4][Math.min(Math.max(n, 0), 8)];
 
 /**
- * 流れ(横・写真つき。仕様 2.4): 1 個は横長 1 枚・2 個は 2 列・3 個は 3 列・4 個は 4 列(写真つきは 2×2)・5 個以上は 4 列で折り返す。
- * wide = 枠の幅 896px 以上。それより狭い(768〜895)ときは、3 個までは同じで、4 個以上は 2 列
+ * 流れ(横・写真つき。仕様 2.4): 1 個は横長 1 枚・2 個は 2 列・3 個は 3 列・4 個は 4 列(写真つきは 2×2)・5〜6 個は 3 列(5 = 3+2・6 = 3+3。
+ * 4 列だと 5 個が 4+1 で最後の 1 枚が左に残り、カードが細くなる。順序のある並びなので、余りは左寄せのまま。P6b のデザイナーの F1)・7 個以上は 4 列で折り返す。
+ * wide = 枠の幅 896px 以上。それより狭い(768〜895)ときは、3 個までと 5〜6 個の 3 列は同じで、4 個と 7 個以上は 2 列
  */
 export function flowCols(n: number, photo: boolean, wide: boolean): number {
   if (n <= 3) return cardCols(n);
+  if (n === 5 || n === 6) return 3;
   if (photo && n === 4) return 2;
   return wide ? 4 : 2;
 }
@@ -30,7 +32,7 @@ export function priceListCols(variant: string, total: number, categories: number
 
 /**
  * 料金・メニュー表の写真つき(カテゴリごとの行の数。仕様 2.1 の C。デザイナーの T8): 2 列まで(3 列だと品名が 1 字ずつ折り返す)。
- * 1 行は横長 1 枚。2 行以上は 2 列。行の数が奇数(3・5…)のとき、最後の 1 つは 2 列分の幅にする(余りの穴を作らない)
+ * 1 行は横長 1 枚。2 行以上は 2 列。行の数が奇数(3・5…)のとき、最後の 1 つは、2 列分の場所の中央に、ほかと同じ幅で置く(余りの穴を作らない。全幅にはしない)
  */
 export const pricePhotoCols = (n: number): number => (n <= 1 ? 1 : 2);
 

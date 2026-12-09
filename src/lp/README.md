@@ -235,7 +235,7 @@ npx vitest run
 - **章の番号**(`planChapters`・`planRhythm` の結果 `chapter`): 番号を振るのは **英字ラベルが実際に出る「章」の種類**(concept・reasons・flow・price・menu・people・staff・stats・news・faq・info・access・gallery・voices・reviews + 見出しのある map)。メインビジュアル・予約・CTA・キャンペーン・Instagram・非表示・何も出ないセクション(項目 0 件など。`sectionMetrics` の `rendered` = 余白・帯と同じ判定)は数えない。
   サーバーが section 要素に `data-lp-ch` と `--lp-chn`(1 から)を付け、見せ方は `lp-style.css` が決める: **和 = 「其の一」(英字ラベルの上に漢数字。「其の二十」まで。21 以降は `data-lp-ch="long"` で「21」)/ 力強い = 「01」+ ラベル(縦棒の中)**。ミニマル・ナチュラル・ポップは番号なし(ポップは仕様 3.5 から変更)。
 - **要約の注意**(`LeadHint`): 見出しはあるのに要約(lead)が空のとき、編集画面だけ控えめな 1 行(`data-lp-hint="lead"`)を出す。公開ページ・プレビューには出ない。保存・公開は止めない。
-- **列数**(`core/columns.ts` の純関数): 1 件は横長 1 枚(最大 560)・2 件は 2 列・3 件は 3 列・4 件は 2×2・5 件以上は 3 列(`cardCols`)。人は 7 人以上で 4 列(`peopleCols`)、数字は `statsCols`、流れは `flowCols`、写真の格子は `galleryCols`、料金表は `priceListCols`・`pricePhotoCols`(**写真つきは 2 列まで**。3 行なら 2 列 + 最後の 1 つは 2 列分)。
+- **列数**(`core/columns.ts` の純関数): 1 件は横長 1 枚(最大 560)・2 件は 2 列・3 件は 3 列・4 件は 2×2・5 件以上は 3 列(`cardCols`)。人は 7 人以上で 4 列(`peopleCols`)、数字は `statsCols`、流れは `flowCols`(横・写真つきの 5・6 個は 3 列 = 3+2・3+3。7 個以上は 4 列)、写真の格子は `galleryCols`、料金表は `priceListCols`・`pricePhotoCols`(**写真つきは 2 列まで**。行が奇数なら、最後の 1 つは全幅にせず、ほかと同じ幅で 2 列の中央)。
   数える数は **公開ページに出る項目の数**(`planRhythm` の `counts`。空の項目を除く。料金表だけカテゴリごと)。表示は新方式のとき `LpLook.counts` を使い、並べる箱に `data-lp-cols` を付ける。
   **編集画面で打っている間は固定**(`canvas.tsx` の `frozen` が `sizes` と `counts` を持つ)。空の項目に最初の 1 字を打っても列数・位置は動かず、欄を離れたときに数え直す。
 - **テスト**: 純関数 `core/__tests__/chapters.test.ts`、表示と判定の照合 `ui/__tests__/rhythm-display-match.test.ts`(英字ラベル・番号・列数を同じ入力で比べる)、本物の Chromium `tests/browser/density-b.spec.ts`(番号・「其の十二」の幅・列数・固定・要約の注意)。
