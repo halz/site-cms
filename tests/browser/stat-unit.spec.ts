@@ -5,7 +5,7 @@
 // 測った大きさは、STAT_STRICT_OUT(ファイルの名前)があれば JSON で書き出す(PR の表に使う)
 import { writeFileSync } from "node:fs";
 import type { Page } from "@playwright/test";
-import { SYMBOL_EM, WIDE_EM } from "@/lp/core/stat-fit";
+import { SYMBOL_EM, SYMBOL_RANGE, SYMBOL_WIDE_EM, WIDE_EM, symbolEm } from "@/lp/core/stat-fit";
 import { LP_STYLE_IDS } from "@/lp/core/style";
 import { expect, resetPage, test } from "./fixtures";
 import { install, preview, sec } from "./rhythm-docs";
@@ -57,10 +57,11 @@ async function measure(page: Page): Promise<Row[]> {
           // 右の端は、項目の枠ではなく「中身の枠(右の余白の内側)」と比べる(余白の中へはみ出しても、見た目は隣の項目に近づくので、はみ出しとして数える)
           const contentRight = lr.right - parseFloat(getComputedStyle(li).paddingRight);
           over = Math.max(over, Math.max(v.right, u.right) - contentRight, lr.left - Math.min(v.left, u.left), p.scrollWidth - p.clientWidth);
-          // 単位の中心が、数字の上端と下端の間(同じ行)にある。2 行目に落ちると、数字の下端より下になる
+          // 単位の箱と数字の箱が、縦に低いほうの高さの半分以上重なる(同じ行)。2 行目に落ちると重ならない
+          // (数字が単位の下限 12px より小さく縮むと、数字の箱のほうが低くなるので、中心の位置では比べない)
           if (uEl) {
-            const mid = u.top + u.height / 2;
-            if (!(mid > v.top && mid < v.bottom && u.left >= v.right - 0.5)) unitInLine = false;
+            const overlap = Math.min(u.bottom, v.bottom) - Math.max(u.top, v.top);
+            if (!(overlap >= Math.min(u.height, v.height) / 2 && u.left >= v.right - 0.5)) unitInLine = false;
             unitPx = Math.min(unitPx, parseFloat(getComputedStyle(uEl).fontSize));
             unitLines = Math.max(unitLines, lineCount(uEl));
           }
@@ -136,6 +137,75 @@ test.describe("「数字で見る」: 数字と単位は 1 行・はみ出さな
         });
         expect(em.circle, `${style} ${font}: ◯ 1 字の幅(em)`).toBeLessThanOrEqual(SYMBOL_EM);
         expect(em.unit, `${style} ${font}: 単位(万円)1 字の幅(em)`).toBeLessThanOrEqual(WIDE_EM + 0.001);
+      }
+    }
+  });
+
+  // 記号の範囲(U+2190〜2BFF)の全部の字が、見積もり(symbolEm)以下の幅か、この環境の書体で実測する。
+  // 数字と単位は書体が違うことがあるので、両方の要素の書体で測る。1 ページ・canvas の measureText でまとめて測る(字ごとに DOM を作らない)。
+  // (macOS では「⬳」が 1.61em・CI の Linux では「⩶」が 1.71em まであり、一律 1.2em の見積もりは、その字で数字が列からはみ出した)
+  test("記号の範囲(U+2190〜2BFF)の全部の字の幅は、見積もり(symbolEm)以下(この環境の書体で実測)", async ({ page }) => {
+    test.setTimeout(120_000);
+    await resetPage("styleAll");
+    let worst = { em: 0, cp: 0, style: "", font: "" };
+    for (const style of LP_STYLE_IDS) {
+      for (const font of FONTS) {
+        await install("styleAll", [sec("hero", "h", "center"), sec("stats", "s1", "row", { items: items(1, "12", "年") })], THEME(style, font));
+        await preview(page, "styleAll", 390);
+        await page.evaluate(() => document.fonts.ready);
+        const over = await page.evaluate(
+          ([from, to]) => {
+            const p = document.querySelector<HTMLElement>("[data-lp-root] .lp-stat")!;
+            const out: { cp: number; em: number }[] = [];
+            for (const el of [p.children[0], p.children[1]]) {
+              const cs = getComputedStyle(el);
+              const ctx = document.createElement("canvas").getContext("2d")!;
+              ctx.font = `${cs.fontStyle} ${cs.fontWeight} 100px ${cs.fontFamily}`;
+              for (let cp = from; cp <= to; cp++) out.push({ cp, em: ctx.measureText(String.fromCodePoint(cp)).width / 100 });
+            }
+            return out;
+          },
+          [SYMBOL_RANGE[0], SYMBOL_RANGE[1]],
+        );
+        expect(over.length, "全部の字を測った").toBe((SYMBOL_RANGE[1] - SYMBOL_RANGE[0] + 1) * 2);
+        const bad = over.filter((o) => o.em > symbolEm(o.cp) + 0.002);
+        expect(bad.map((o) => `U+${o.cp.toString(16)} ${o.em.toFixed(3)}em > ${symbolEm(o.cp)}em`), `${style} ${font}: 見積もりを超える記号`).toEqual([]);
+        for (const o of over) if (o.em > worst.em) worst = { em: o.em, cp: o.cp, style, font };
+      }
+    }
+    // (環境ごとの実測の根拠。CI のログに残る)
+    console.log(`記号の最大幅: U+${worst.cp.toString(16)} ${worst.em.toFixed(3)}em(${worst.style} ${worst.font})。見積もり: 広い記号 ${SYMBOL_WIDE_EM}em・ふつう ${SYMBOL_EM}em`);
+    expect(worst.em, "広い記号の見積もりに、余裕(5% 以上)がある").toBeLessThanOrEqual(SYMBOL_WIDE_EM / 1.05);
+  });
+
+  // Code reviewer の再現(PR #17 の再レビュー): 広い記号「⬳」が、値の側・単位の側のどちらにあっても、数字と単位が 1 行に収まる(文字ごとの位置で見る)
+  const WIDE_CASES = [
+    { name: "値「⬳⬳⬳⬳⬳⬳」+ 単位「年間」", v: "⬳⬳⬳⬳⬳⬳", unit: "年間" },
+    { name: "値「123456」+ 単位「⬳⬳」", v: "123456", unit: "⬳⬳" },
+    { name: "値「⩶⩶⩶⩶⩶⩶」+ 単位「⬳⬳」", v: "⩶⩶⩶⩶⩶⩶", unit: "⬳⬳" },
+  ];
+  test("広い記号(⬳・⩶)が値・単位にあっても、1 行・はみ出さない(2 個・5 個 × 幅 4 通り × 5 スタイル × 書体 3 通り)", async ({ page }) => {
+    test.setTimeout(300_000);
+    await resetPage("styleAll");
+    for (const style of LP_STYLE_IDS) {
+      for (const font of FONTS) {
+        const secs = WIDE_CASES.flatMap((w, i) => [2, 5].map((n) => sec("stats", `s${i}-${n}`, "row", { heading: `${w.name} ${n} 個`, items: items(n, w.v, w.unit) })));
+        await install("styleAll", [sec("hero", "h", "center"), ...secs], THEME(style, font));
+        for (const width of WIDTHS) {
+          await preview(page, "styleAll", width);
+          const rows = await measure(page);
+          expect(rows.length, `${style} ${font} ${width}: セクション数`).toBe(secs.length);
+          rows.forEach((r, i) => {
+            const tag = `${style} ${font} ${width}px ${WIDE_CASES[Math.floor(i / 2)].name} ${r.n} 個`;
+            expect(r.over, `${tag}: はみ出さない`).toBeLessThanOrEqual(0.5);
+            expect(r.unitInLine, `${tag}: 単位が数字と同じ行`).toBe(true);
+            expect(r.valueLines, `${tag}: 数字の文字が 1 行`).toBe(1);
+            expect(r.unitLines, `${tag}: 単位の文字が 1 行`).toBe(1);
+            expect(r.unitPx, `${tag}: 単位は 12px 以上`).toBeGreaterThanOrEqual(11.99);
+            strict[`${style} | ${font} | ${width} | 広い記号 ${WIDE_CASES[Math.floor(i / 2)].name} | ${r.n} 個`] = Math.round(r.px * 10) / 10;
+          });
+          expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), `${style} ${font} ${width}: 横スクロールが出ない`).toBeLessThanOrEqual(0);
+        }
       }
     }
   });
