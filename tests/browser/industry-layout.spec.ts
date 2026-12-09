@@ -471,7 +471,6 @@ test.describe("レビューの指摘(コードレビュー・QA・デザイン):
 
 test.describe("取引先(ロゴ・名前・種別ごと)", () => {
   test("ロゴの枠: 名前が 24 字でロゴが無い項目も、どの幅(320 を含む)・5 つのスタイルで切れない。枠の中は縦に動かない・同じ段の枠は同じ高さ", async ({ page }) => {
-    test.setTimeout(180_000);
     await resetPage("styleAll");
     const cjk = "株式会社あいうえおかきくけこさしすせそたちつてと"; // 24 字
     const ascii = "ABCDEFGHIJKLMNOPQRSTUVWX"; // 24 字(切れ目の無い英字)
@@ -702,7 +701,6 @@ test.describe("レビューの指摘の場面: どの場面も、幅 390・1100 
     { name: "15-legacy-rows", sections: [sec("service", "sl", "list", { items: [svcItem(0), svcItem(1)] }), sec("area", "at", "tags", { groups: [group(0, 3), group(1, 2)] }), sec("area", "al", "list", { groups: [group(0, 3), group(1, 2)] })], theme: { style: undefined, font: "sans" } },
   ];
   test("15 の場面 × 幅 390・1100", async ({ page }) => {
-    test.setTimeout(180_000);
     await resetPage("styleAll");
     const dir = process.env.INDUSTRY_FIX_SHOTS;
     if (dir) mkdirSync(dir, { recursive: true });
