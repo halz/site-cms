@@ -12,8 +12,8 @@ function shopRows(data: Pick<LpSources, "shop">, showHours: boolean, k: LpLook):
   const closed = [...shop.closedWeekdays].sort((a, b) => a - b).map((d) => WEEKDAYS[d]).filter(Boolean);
   return [
     ...(shop.address.trim() ? [{ label: "住所", value: <span className="whitespace-pre-line">{shop.address}</span> }] : []),
-    ...(tel ? [{ label: "電話", value: <a href={`tel:${tel}`} className={`underline decoration-(--lp-line) underline-offset-4 tabular-nums${k.cls("lp-latin")}`}>{shop.phone}</a> }] : []),
-    ...(showHours ? [{ label: "営業時間", value: <span className={`tabular-nums${k.cls("lp-latin")}`}>{minToHm(shop.openMin)}〜{minToHm(shop.closeMin)}</span> }] : []),
+    ...(tel ? [{ label: "電話", value: <a href={`tel:${tel}`} className={`underline decoration-(--lp-line) underline-offset-4 tabular-nums${k.cls("lp-time")}`}>{shop.phone}</a> }] : []),
+    ...(showHours ? [{ label: "営業時間", value: <span className={`tabular-nums${k.cls("lp-time")}`}>{minToHm(shop.openMin)}〜{minToHm(shop.closeMin)}</span> }] : []),
     ...(showHours && closed.length ? [{ label: "定休日", value: `${closed.join("・")}曜日` }] : []),
   ];
 }

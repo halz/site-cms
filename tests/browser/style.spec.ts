@@ -54,7 +54,7 @@ test.describe("スタイルを選ぶ", () => {
 
     // スタイル: ボールド
     await option(page, "bold").click();
-    await expect(option(page, "bold")).toHaveAttribute("aria-pressed", "true");
+    await expect(option(page, "bold")).toHaveAttribute("aria-checked", "true");
     await expect(root(page)).toHaveAttribute("data-lp-style", "bold");
     // 内容は変わらない
     await expect(page.getByText("文章は、スタイルを替えても変わりません。").first()).toBeVisible();
@@ -86,7 +86,7 @@ test.describe("スタイルを選ぶ", () => {
     for (let i = 0; i < 10 && (await undoBtn(page).isEnabled()); i++) await undoBtn(page).click();
     await expect(root(page)).toHaveAttribute("data-lp-style", "natural");
     expect(await cssVar(page, "--lp-accent")).toBe(before);
-    await expect(page.locator('[data-color-kind="style"]')).toHaveAttribute("aria-pressed", "true");
+    await expect(page.locator('[data-color-kind="style"]')).toHaveAttribute("aria-checked", "true");
     // やり直しで、ボールド・お店の色・密度まで進む
     for (let i = 0; i < 10 && (await redoBtn(page).isEnabled()); i++) await redoBtn(page).click();
     await expect(root(page)).toHaveAttribute("data-lp-style", "bold");
@@ -102,7 +102,7 @@ test.describe("スタイルを選ぶ", () => {
     await page.reload();
     await expect(root(page)).toHaveAttribute("data-lp-style", "bold");
     await expect(root(page)).toHaveAttribute("data-lp-density", "airy");
-    await expect(option(page, "bold")).toHaveAttribute("aria-pressed", "true");
+    await expect(option(page, "bold")).toHaveAttribute("aria-checked", "true");
     await expect(page.getByLabel("お店の色を選ぶ")).toHaveValue("#2e7d32");
 
     // 公開 → 公開ページにも同じスタイル・密度・お店の色
@@ -118,10 +118,10 @@ test.describe("スタイルを選ぶ", () => {
 
   test("「これまでの見た目」へ戻せる(内容と元の配色は残る)。また選び直せる", async ({ page }) => {
     await option(page, "legacy").click();
-    await expect(option(page, "legacy")).toHaveAttribute("aria-pressed", "true");
+    await expect(option(page, "legacy")).toHaveAttribute("aria-checked", "true");
     await expect(root(page)).not.toHaveAttribute("data-lp-style", /.+/);
     // 従来方式の配色・書体の選びが出る
-    await expect(page.getByRole("button", { name: /リネン/ })).toBeVisible();
+    await expect(page.getByRole("radio", { name: /リネン/ })).toBeVisible();
     await expect(page.getByText("文章は、スタイルを替えても変わりません。").first()).toBeVisible();
     await expect.poll(async () => (await savedTheme("style")).style).toBeUndefined();
     const t = await savedTheme("style");
@@ -148,7 +148,7 @@ test.describe("スタイルを選ぶ", () => {
     await expect(root(page)).toHaveAttribute("data-lp-style", "pop");
     await page.locator('[data-color-kind="preset"]').focus();
     await page.keyboard.press("Space");
-    await expect(page.locator('[data-color-kind="preset"]')).toHaveAttribute("aria-pressed", "true");
+    await expect(page.locator('[data-color-kind="preset"]')).toHaveAttribute("aria-checked", "true");
     await page.locator('[data-preset="navy"]').focus();
     await page.keyboard.press("Enter");
     await expect.poll(async () => (await savedTheme("style")).color).toEqual({ kind: "preset", id: "navy" });

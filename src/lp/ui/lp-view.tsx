@@ -3,6 +3,7 @@
 import { type CSSProperties, Fragment, type ReactNode } from "react";
 import { docHasRichLink, fixedCtaLinks, headerLinks, headerView, type LpData, type LpDoc, type LpLayoutId, type LpMotionId, type LpTheme, lpSectionAnchor, parallaxBackdrop } from "@/lp/core/doc";
 import { parallaxVars } from "@/lp/core/parallax";
+import { lpUsesWebFont } from "@/lp/core/fonts";
 import { legacyLinkVars, resolveTheme } from "@/lp/core/style";
 import { headerFor, isMultiPage, type LpSiteView, resolveFooter } from "@/lp/core/site";
 import { LpFixedCta } from "./lp-fixed-cta";
@@ -53,7 +54,7 @@ export function LpRoot({
   children: ReactNode;
 }) {
   const parallax = layout === "parallax";
-  const { attrs } = resolveTheme(theme);
+  const { attrs, webCss } = resolveTheme(theme);
   const clear = parallax && theme.parallax.cardClear > 0;
   return (
     <div
@@ -69,6 +70,10 @@ export function LpRoot({
       // パララックスの背景の動き(奥行き)。カードの動きと違い、編集画面でも出す(lp-parallax.css)
       data-lpp-depth={parallax && theme.motion !== "none" ? theme.motion : undefined}
     >
+      {/* Web フォント(スタイルがあり、書体が「スタイルの書体」のページだけ)。スタイルごとに別の CSS。precedence は付けない(付けると <head> に残り続け、
+          編集画面でスタイルを替えたあとも前のスタイルのフォントの宣言が残って、端末標準の並びの中の同じ名前(Noto Sans JP など)まで Web フォントになる)。
+          ルートの先頭に置くので、表示をふさぐのは本文より前(スタイルの CSS は 1 年キャッシュ) */}
+      {webCss && <link rel="stylesheet" href={webCss} />}
       {parallax && <LpBackdrop src={backdrop} />}
       {children}
     </div>
@@ -116,7 +121,7 @@ export function LpView({ doc, data, text: textProp, className = "", motion = fal
     .map((s) => (
       <Fragment key={s.id}>
         {anchored.has(s.id) && <span id={lpSectionAnchor(s.id)} className="lp-anchor" aria-hidden />}
-        <LpSectionView section={s} data={data} text={text} styled={styled} />
+        <LpSectionView section={s} data={data} text={text} styled={styled} webfont={lpUsesWebFont(doc.theme)} />
       </Fragment>
     ));
   // 共通フッター(ひとこと・営業時間・SNS など)は共通設定を使うサイトなら、ナビが「ページの中のリンク」でも使う(ページの一覧だけは、ページ間のナビのときだけ)

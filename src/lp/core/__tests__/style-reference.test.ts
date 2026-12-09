@@ -2,6 +2,8 @@
 // 期待値は fixtures/style-reference.json(参考実装で作ったもの。作り方は fixtures/gen-style-reference.mjs)。値を写すときの取り違えを防ぐ
 import { describe, expect, it } from "vitest";
 import { checkPalette, finalizePalette, paletteFromBrand } from "../color";
+import { LP_WEB_PLAN } from "../fonts";
+import { LP_FONTS } from "../palette";
 import { LP_PRESETS, LP_STYLES, LP_STYLE_IDS, presetBase, resolveTheme, styledColors } from "../style";
 import ref from "./fixtures/style-reference.json";
 
@@ -57,22 +59,26 @@ describe("トークン(CSS 変数): 参考実装の tokenVars と同じ(書体�
     expect(n).toBeGreaterThan(400);
   });
 
-  it("書体の並び: 役割に合う端末標準の並び。Web フォント名はまだ入れない(P5b で先頭に足す)", () => {
+  it("書体の並び: [Web フォント名(読み込む役割だけ)] + 役割に合う端末標準の並び", () => {
     for (const style of LP_STYLE_IDS) {
       const v = resolveTheme({ palette: "linen", font: "style", style }).vars;
-      for (const k of ["--lp-font-head", "--lp-font-body", "--lp-font-latin"]) {
+      const plan = LP_WEB_PLAN[style];
+      for (const [role, k] of [["head", "--lp-font-head"], ["body", "--lp-font-body"], ["latin", "--lp-font-latin"]] as const) {
         expect(v[k]).toBeTruthy();
-        // 参考実装の並びは「Web フォント名 + 端末標準」。端末標準の部分(Hiragino ほか)は同じ系統
-        expect(v[k]).not.toContain("Zen Kaku");
-        expect(v[k]).not.toContain("Cormorant");
-        expect(v[k]).not.toContain("Oswald");
-        expect(v[k]).not.toContain("Jost");
+        // 先頭は Web フォント名(読み込む役割)。読み込まない役割は端末標準だけ(参考実装は全部の役割に Web フォント名を付けるが、本文は重いので読み込まない = fonts.ts)
+        if (plan[role]) expect(v[k].startsWith(`"${LP_STYLES[style].web[role]}", `), `${style} ${role}`).toBe(true);
+        else expect(v[k].startsWith(`"${LP_STYLES[style].web[role]}"`), `${style} ${role}`).toBe(false); // 端末標準の並びの中に同じ名前(Noto Sans JP など)があるのは、端末のフォントとして
       }
     }
-    // 明朝の見出し(ナチュラル・和)は明朝の並び、丸ゴシック(ポップ)は丸ゴシックを先頭に
+    // 端末標準の部分: 明朝の見出し(ナチュラル・和)は明朝の並び、丸ゴシック(ポップ)は丸ゴシックを先頭に
     expect(resolveTheme({ palette: "linen", font: "style", style: "natural" }).vars["--lp-font-head"]).toContain("Hiragino Mincho");
     expect(resolveTheme({ palette: "linen", font: "style", style: "classic" }).vars["--lp-font-body"]).toContain("Hiragino Mincho");
-    expect(resolveTheme({ palette: "linen", font: "style", style: "pop" }).vars["--lp-font-head"]).toMatch(/^"Hiragino Maru Gothic ProN"/);
+    expect(resolveTheme({ palette: "linen", font: "style", style: "pop" }).vars["--lp-font-head"]).toMatch(/^"Zen Maru Gothic", "Hiragino Maru Gothic ProN"/);
     expect(resolveTheme({ palette: "linen", font: "style", style: "minimal" }).vars["--lp-font-body"]).toContain("Hiragino Sans");
+    // 書体が「スタイルの書体」でなければ、Web フォント名は入らない(端末標準だけ)
+    for (const font of ["sans", "serif"] as const) {
+      const v = resolveTheme({ palette: "linen", font, style: "bold" }).vars;
+      for (const k of ["--lp-font-head", "--lp-font-body", "--lp-font-latin"]) expect(v[k]).toBe(LP_FONTS[font].stack);
+    }
   });
 });

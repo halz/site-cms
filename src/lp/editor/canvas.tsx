@@ -13,6 +13,7 @@ import { LpSiteFooter } from "@/lp/ui/lp-footer";
 import { headerFor, isMultiPage, type LpSiteView, resolveFooter } from "@/lp/core/site";
 import { docHasRichLink, fixedCtaLinks, headerLinks, headerView, LP_MAX_SECTIONS, LP_SECTIONS, type LpData, type LpDoc, type LpSection, lpSectionAnchor, parallaxBackdrop } from "@/lp/core/doc";
 import { setSectionProp, textLimit } from "@/lp/core/edit";
+import { lpUsesWebFont } from "@/lp/core/fonts";
 import type { SampleLeft } from "@/lp/core/sample";
 import { type SectionGrab, useDirectEdit } from "./direct-edit";
 import { GripIcon } from "./direct-overlay";
@@ -293,7 +294,7 @@ export function Canvas({
                   card={parallax ? (s.id === windowId ? "first" : "rest") : undefined}
                   onDragHandle={de.startSectionDrag}
                 >
-                  <LpSectionView section={s} data={data} text={text} editing styled={doc.theme.style !== undefined} />
+                  <LpSectionView section={s} data={data} text={text} editing styled={doc.theme.style !== undefined} webfont={lpUsesWebFont(doc.theme)} />
                 </SectionFrame>
                 {!full && <InsertSlot index={i + 1} ops={ops} persist={s.id === selectedId} />}
               </Fragment>

@@ -2,11 +2,13 @@
 // ページの設定(LpTheme)に省略可能な style / color / density を足し、そこから CSS 変数(トークン)と data-* 属性を決める。
 //   style が無い保存済みページ = 従来方式: 配色は palette、書体は font、余白・文字の大きさは今のコードの値のまま(補正も通さない = 見た目を変えない)
 //   style がある = 新方式: トークンはスタイルから決まる。色は color(style = そのスタイルの既定色 / preset = 8 種から / brand = お店の色 1 色)
-// 書体は、いまは端末標準の書体の並び(Web フォントの読み込みは P5b)。スタイルが決める役割(明朝・ゴシック・丸ゴシック・英字)に合う並びを使う
+// 書体: スタイルが決める役割(明朝・ゴシック・丸ゴシック・英字)に合う端末標準の並びが基本。書体が「スタイルの書体」のときは、
+// その並びの先頭に Web フォントの名前を足す(読み込むフォントと、読み込まない役割は fonts.ts)
 
 import type { LpFontId } from "./doc";
 import { accentCard, type LpBaseColors, type LpColors, finalizePalette, HL, linkTextColor, mix, paletteFromBrand } from "./color";
 import { LP_FONTS, LP_PALETTES, type LpPaletteId } from "./palette";
+import { lpWebFontCssHref, lpWebPlan } from "./fonts";
 
 // ---- 型 ----
 
@@ -58,7 +60,7 @@ export const LP_DENSITIES: Record<LpDensity, LpDensityValues> = {
 
 /**
  * 書体の役割。スタイルが決めるのは役割(明朝・ゴシック・丸ゴシック・英字の 3 種)で、いまは役割に合う端末標準の並びを使う。
- * web = そのスタイルが使う Web フォントの名前(P5b で、この名前を並びの先頭に足す。いまは読み込まないので、並びには入れない)
+ * web = そのスタイルが使う Web フォントの名前。fonts.ts の LP_WEB_PLAN にある役割だけを読み込み、読み込む役割だけ、この名前を並びの先頭に足す
  */
 export type LpFontRole = "gothic" | "mincho" | "maru" | "latinSans" | "latinSerif" | "latinCondensed";
 
@@ -90,7 +92,7 @@ export type LpStyleDef = {
   tint: number;
   density: LpDensity;
   fonts: { head: LpFontRole; body: LpFontRole; latin: LpFontRole };
-  /** P5b で読み込む Web フォントの名前(いまは使わない) */
+  /** Web フォントの名前(読み込むのは fonts.ts の LP_WEB_PLAN にある役割だけ) */
   web: { head: string; body: string; latin: string };
   weight: { head: number; body: number; strong: number; latin: number };
   size: { h1: string; h2: string; h3: string; body: [string, string]; small: string; label: string; num: string };
@@ -254,6 +256,8 @@ export type LpThemeLook = {
   attrs: Record<string, string>;
   /** ルートの font-family */
   fontFamily: string;
+  /** 読み込む Web フォントの CSS(公開パス)。Web フォントを使わないページ(従来方式・書体がゴシック/明朝)は null */
+  webCss: string | null;
 };
 
 const px = (n: number) => `${n}px`;
@@ -265,7 +269,14 @@ export function styleVars(style: LpStyleId, colors: LpColors, density: LpDensity
   const stacks =
     font === "sans" || font === "serif"
       ? { head: LP_FONTS[font].stack, body: LP_FONTS[font].stack, latin: LP_FONTS[font].stack }
-      : { head: fontStack(s.fonts.head), body: fontStack(s.fonts.body), latin: fontStack(s.fonts.latin) };
+      : (() => {
+          const plan = lpWebPlan(style, font) ?? {};
+          return {
+            head: fontStack(s.fonts.head, plan.head && s.web.head),
+            body: fontStack(s.fonts.body, plan.body && s.web.body),
+            latin: fontStack(s.fonts.latin, plan.latin && s.web.latin),
+          };
+        })();
   return {
     "--lp-bg": colors.bg,
     "--lp-surface": colors.surface,
@@ -328,10 +339,12 @@ export function styleVars(style: LpStyleId, colors: LpColors, density: LpDensity
 }
 
 /** ルートに付ける data-lp-* 属性(見出し・番号・カード・ボタンの形)。名前は既存(data-lp-motion など)にそろえて data-lp- を付ける */
-export function styleAttrs(style: LpStyleId, density: LpDensity): Record<string, string> {
+export function styleAttrs(style: LpStyleId, density: LpDensity, webFont = false): Record<string, string> {
   const { deco } = LP_STYLES[style];
   return {
     "data-lp-style": style,
+    // Web フォントを読み込むページだけ。見出しの太字(ボタンなど)を、読み込んだ 1 本の太さで出す(lp-style.css の font-synthesis-weight)
+    ...(webFont ? { "data-lp-webfont": "" } : null),
     "data-lp-density": density,
     "data-lp-eyebrow": deco.eyebrow,
     "data-lp-num": deco.number,
@@ -359,12 +372,13 @@ export function resolveTheme(theme: LpThemeInput): LpThemeLook {
     const p = LP_PALETTES[theme.palette];
     const vars: Record<string, string> = {};
     for (const k of LEGACY_KEYS) vars[`--lp-${k.replace(/[A-Z]/g, (c) => "-" + c.toLowerCase())}`] = p[k];
-    look = { style: null, colors: { ...p, accentText: p.accent, accentSoft: p.surface }, vars, attrs: {}, fontFamily: LP_FONTS[theme.font === "serif" ? "serif" : "sans"].stack };
+    look = { style: null, colors: { ...p, accentText: p.accent, accentSoft: p.surface }, vars, attrs: {}, webCss: null, fontFamily: LP_FONTS[theme.font === "serif" ? "serif" : "sans"].stack };
   } else {
     const density = theme.density ?? LP_STYLES[theme.style].density;
     const colors = styledColors(theme.style, theme.color);
     const vars = styleVars(theme.style, colors, density, theme.font);
-    look = { style: theme.style, colors, vars, attrs: styleAttrs(theme.style, density), fontFamily: vars["--lp-font-body"] };
+    const webCss = lpWebPlan(theme.style, theme.font) ? lpWebFontCssHref(theme.style) : null;
+    look = { style: theme.style, colors, vars, attrs: styleAttrs(theme.style, density, webCss !== null), webCss, fontFamily: vars["--lp-font-body"] };
   }
   if (cache.size > 200) cache.clear();
   cache.set(key, look);
