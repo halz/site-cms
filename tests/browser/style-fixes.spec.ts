@@ -167,7 +167,7 @@ test.describe("ポップの見出しとラベル", () => {
     await setTheme("style", { style: "pop", color: { kind: "style" }, font: "style" });
     await page.setViewportSize({ width: 390, height: 800 });
     await page.goto(`/admin/lp-preview/${PAGE_ID.style}`);
-    const h2 = page.locator('[data-lp-root] [data-lp-k~="head"] h2').first();
+    const h2 = page.locator('[data-lp-root] [data-lp-k~="head"] h2', { hasText: "とても長い見出し" }).first();
     await expect(h2).toBeVisible();
     const m = await h2.evaluate((el) => {
       const cs = getComputedStyle(el);
@@ -273,7 +273,8 @@ test.describe("和・クラシックの章の番号(其の一・其の二…)", 
     for (const url of [`/admin/lp-preview/${PAGE_ID.styleAll}`, `/${PAGE_SLUG.styleAll}`]) {
       await page.goto(url);
       await expect(page.locator("[data-lp-root]")).toHaveAttribute("data-lp-style", "classic");
-      const labels = (await renderedTexts(page, ".lp-eyebrow:not(.lp-nonum)")).map(chapter);
+      // 番号を振る種類だけに番号が付く(連絡先・キャンペーン・インスタグラムの英字ラベルは番号なし)。番号の付いたものが 1 つずつ増える
+      const labels = (await renderedTexts(page, ".lp-eyebrow:not(.lp-nonum)")).map(chapter).filter((x) => x !== null);
       expect(labels.length, url).toBeGreaterThanOrEqual(15);
       expect(labels, url).toEqual(labels.map((_, i) => kanji(i + 1))); // 全部が「一」ではなく、1 つずつ増える
       // メインビジュアルのラベル(WELCOME)には、番号が付かない

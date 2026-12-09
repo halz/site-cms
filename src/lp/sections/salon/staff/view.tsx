@@ -1,7 +1,8 @@
 // スタッフ紹介(名前・役職は「設定 → スタッフ」から)
+import { cardCols } from "@/lp/core/columns";
 import { staffForLp } from "@/lp/core/doc";
 import { instagramProfileUrl } from "@/lp/host/format";
-import { cardWidthOf, centeredCards, EmptyHint, h2, Initial, LEGACY_LOOK, Photo, sectionPad, type SectionProps, wrap } from "@/lp/ui/section-kit";
+import { LeadHint, Headline, centeredCards, EmptyHint, h2, Initial, LEGACY_LOOK, Photo, sectionPad, type SectionProps, wrap, cardWidthN, colsAttr } from "@/lp/ui/section-kit";
 
 export function Staff({ section: s, data, text, editing, look: k = LEGACY_LOOK }: SectionProps<"staff">) {
   const p = s.props;
@@ -12,15 +13,16 @@ export function Staff({ section: s, data, text, editing, look: k = LEGACY_LOOK }
     <section className={sectionPad} {...k.at("sec")}>
       <div className={`${wrap} flex flex-col gap-10`} {...k.at("stack")}>
         <div className="flex flex-col items-center gap-4 text-center" {...k.at("head")}>
-          {text({ sectionId: s.id, path: "heading", value: p.heading, as: "h2", className: h2 })}
+          <Headline section={s} look={k}>{text({ sectionId: s.id, path: "heading", value: p.heading, as: "h2", className: h2 })}</Headline>
           {text({ sectionId: s.id, path: "lead", value: p.lead, as: "p", className: `max-w-2xl text-[15px] text-(--lp-muted)${k.cls("lp-lead")}` })}
+          <LeadHint look={k} editing={editing} heading={p.heading} lead={p.lead} />
         </div>
         {!people.length && <EmptyHint>スタッフは「設定 → スタッフ」で登録すると表示されます</EmptyHint>}
-        <ul className={cards ? centeredCards : "flex flex-wrap justify-center gap-x-6 gap-y-10"} {...k.at(cards ? "gap" : "gapy")}>
+        <ul className={cards ? centeredCards : "flex flex-wrap justify-center gap-x-6 gap-y-10"} {...k.at(cards ? "gap" : "gapy")} {...(cards ? colsAttr(k, cardCols(people.length)) : null)}>
           {people.map((m) => (
             <li
               key={m.id}
-              className={cards ? `flex flex-col overflow-hidden rounded-2xl bg-(--lp-surface) ${cardWidthOf(k)}` : (k.styled ? "flex w-[calc((100%_-_var(--lp-gap-sp))_/_2)] flex-col items-center gap-3 text-center @3xl:w-[calc((100%_-_2_*_var(--lp-gap-pc))_/_3)] @5xl:w-[calc((100%_-_3_*_var(--lp-gap-pc))_/_4)]" : "flex w-[calc(50%-12px)] flex-col items-center gap-3 text-center @3xl:w-[calc(33.333%-16px)] @5xl:w-[calc(25%-18px)]")}
+              className={cards ? `flex flex-col overflow-hidden rounded-2xl bg-(--lp-surface) ${cardWidthN(k, people.length)}` : (k.styled ? "flex w-[calc((100%_-_var(--lp-gap-sp))_/_2)] flex-col items-center gap-3 text-center @3xl:w-[calc((100%_-_2_*_var(--lp-gap-pc))_/_3)] @5xl:w-[calc((100%_-_3_*_var(--lp-gap-pc))_/_4)]" : "flex w-[calc(50%-12px)] flex-col items-center gap-3 text-center @3xl:w-[calc(33.333%-16px)] @5xl:w-[calc(25%-18px)]")}
               {...(cards ? k.at("flush") : null)}
             >
               {cards ? (

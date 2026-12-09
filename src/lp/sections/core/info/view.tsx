@@ -54,11 +54,15 @@ export function Info({ section: s, data, text, editing = false, look: k = LEGACY
       attrs: itemAttrs(editing, "rows", i, "項目"),
     })),
   ];
-  const n = lines.length;
-  if (!n && !editing) return null;
+  // 並ぶ行の数(total)と、表の形を決める行の数(n): 新方式の n は「公開ページに出る行の数」(core/rhythm.ts の counts。編集画面で打っている間は固定)。従来方式は total のまま。
+  // 1 行だけの大きな表示は、行が 1 つだけ並ぶとき(total が 1)に限る(編集画面で、空の行を消さない)
+  const total = lines.length;
+  const n = k.styled ? (k.counts?.[0] ?? (p.shopRows ? shopLines(data, k).length : 0) + p.rows.filter((r) => r.value.trim()).length) : total;
+  const single1 = n === 1 && total === 1;
+  if (!total && !editing) return null;
   const head = <SectionHead sectionId={s.id} text={text} eyebrow={p.eyebrow} autoEyebrow="INFO" heading={p.heading} lead={p.lead} editing={editing} look={k} />;
   const noteNode = text({ sectionId: s.id, path: "note", value: p.note, as: "p", className: "text-[13px] leading-[1.8] text-(--lp-muted)" });
-  const empty = !n && <EmptyHint list="rows">項目はまだありません</EmptyHint>;
+  const empty = !total && <EmptyHint list="rows">項目はまだありません</EmptyHint>;
 
   const table = (ls: Line[], extra = "") => (
     <dl className={`border-t-2 border-(--lp-fg) ${extra}`}>
@@ -105,10 +109,10 @@ export function Info({ section: s, data, text, editing = false, look: k = LEGACY
         <div className={`${wrap} flex flex-col gap-10`} {...k.at("stack")}>
           {head}
           {empty}
-          {n > 0 && (
+          {total > 0 && (
             <div className="grid gap-8 @3xl:grid-cols-2 @3xl:gap-12">
               <div className="flex flex-col gap-4">
-                {n === 1 ? single(lines[0]) : table(lines)}
+                {single1 ? single(lines[0]) : table(lines)}
                 {noteNode}
               </div>
               <div className="flex flex-col gap-3">
@@ -127,16 +131,16 @@ export function Info({ section: s, data, text, editing = false, look: k = LEGACY
   }
 
   // 表 / 2 カラム(4 行以上で、前半・後半に割る。前半を多く)
-  const split = s.variant === "columns" && n >= 4;
-  const half = Math.ceil(n / 2);
+  const split = s.variant === "columns" && n >= 4 && total >= 2;
+  const half = Math.ceil(total / 2);
   return (
     <section className={sectionPad} {...k.at("sec")}>
       <div className={`${wrap} flex flex-col gap-10`} {...k.at("stack")}>
         {head}
         {empty}
-        {n > 0 && (
+        {total > 0 && (
           <div className={`mx-auto flex w-full flex-col gap-4 ${split ? "max-w-5xl" : narrow}`}>
-            {n === 1 ? (
+            {single1 ? (
               single(lines[0])
             ) : split ? (
               <div className="grid @3xl:grid-cols-2 @3xl:gap-x-14">

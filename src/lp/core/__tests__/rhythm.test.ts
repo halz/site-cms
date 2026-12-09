@@ -238,7 +238,7 @@ describe("planRhythm: ページの上から決める", () => {
 
   it("普通のセクションが 4 つ以上: a・b を交互に。自分の色のメインビジュアルには帯が付かない", () => {
     const p = planRhythm([hero(), long("a"), long("b"), long("c"), long("d")], FULL_DATA);
-    expect(p.get("h")).toEqual({ size: "m", merge: false, compact: false }); // band のキーが無い
+    expect(p.get("h")).toEqual({ size: "m", counts: [0], merge: false, compact: false }); // band のキーが無い
     expect([...p.values()].slice(1).map((r) => r.band)).toEqual(["a", "b", "a", "b"]);
     expect(BAND_MIN_PLAIN).toBe(4);
   });

@@ -5,9 +5,11 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
+import { isChapter, showsEyebrow } from "@/lp/core/chapters";
+import { cardCols, flowCols, galleryCols, peopleCols, pricePhotoCols, statsCols } from "@/lp/core/columns";
 import { LP_SECTIONS, type LpData, type LpSection, newSection } from "@/lp/core/doc";
 import { planRhythm, sectionMetrics } from "@/lp/core/rhythm";
-import { EMPTY_DATA, FULL_DATA } from "@/lp/core/__tests__/fixtures";
+import { ALL_CASES, EMPTY_DATA, FULL_DATA, richSection } from "@/lp/core/__tests__/fixtures";
 import { minToHm } from "@/lp/host/format";
 import { plainText } from "@/lp/ui/section-kit";
 import { LpSectionView } from "@/lp/sections/views";
@@ -352,5 +354,115 @@ describe("価格表: 帯の割り当て(普通のセクション 3 つ → 4 つ
     expect(sectionMetrics(s, EMPTY_DATA).items).toBe(2);
     expect(html).toContain("A");
     expect(html).toContain("B");
+  });
+});
+
+// ---- 章の番号・英字ラベル(P6b。core/chapters.ts) ----
+// 判定(showsEyebrow・isChapter)と、実際に描いた HTML が、同じ入力で同じになる: 英字ラベル(lp-eyebrow)が出るか / 章の番号(data-lp-ch)が付くか。
+// 英字ラベル・見出し・要約を、空 / ありの組み合わせで入れる(全種類 × 全デザイン案)
+describe("章の番号・英字ラベル: 表示と判定が、同じ入力で同じ", () => {
+  const renderPlanned = (s: LpSection, data: LpData) => renderToStaticMarkup(createElement(LpSectionView, { section: s, data, text: plainText, editing: false, styled: true, rhythm: planRhythm([s], data).get(s.id) }));
+  const KEYS = (s: LpSection): string[] => ["eyebrow", s.type === "campaign" ? "title" : "heading", "lead"].filter((k) => k in (s.props as Record<string, unknown>));
+  for (const data of [FULL_DATA, EMPTY_DATA]) {
+    it(`全種類 × 全デザイン案 × 欄の組み合わせ(お店のデータ ${data === FULL_DATA ? "あり" : "無し"})`, () => {
+      let checked = 0;
+      for (const { type, variant } of ALL_CASES) {
+        const base = richSection(type, variant, "x");
+        for (const present of subsets(KEYS(base))) {
+          const props = { ...(base.props as Record<string, unknown>) };
+          for (const k of KEYS(base)) props[k] = present.includes(k) ? `Z0_${k}Z` : "";
+          const s = { ...base, props } as LpSection;
+          const html = renderPlanned(s, data);
+          if (html === "") continue; // 公開ページに出ない(数えない)
+          const why = `${type}/${variant} ${label(present)}`;
+          if (type !== "hero") {
+            expect(html.includes("lp-eyebrow"), `${why}: 英字ラベル(判定 ${showsEyebrow(s)})`).toBe(showsEyebrow(s));
+          }
+          expect(html.includes("data-lp-ch"), `${why}: 章の番号(判定 ${isChapter(s)})`).toBe(isChapter(s));
+          checked++;
+        }
+      }
+      expect(checked).toBeGreaterThan(200);
+    });
+  }
+});
+
+// ---- 列数(P6b。core/columns.ts) ----
+// 表示の列数(新方式の並べる箱に付く data-lp-cols)と、判定(planRhythm の counts を、core/columns.ts の関数に入れた値)が、同じ入力で同じになる。
+// 項目は 0〜9 個(全部の欄に目印を入れる)に、空の項目を混ぜても、列数は変わらない(空の項目は公開ページに出ないため)
+describe("列数: 表示と判定が、項目の数ごとに同じ", () => {
+  const colsOf = (html: string): number[] => [...html.matchAll(/data-lp-cols="(\d+)"/g)].map((m) => Number(m[1]));
+  const renderPlanned = (s: LpSection, counts?: ReadonlyMap<string, readonly number[]>) =>
+    renderToStaticMarkup(createElement(LpSectionView, { section: s, data: EMPTY_DATA, text: plainText, editing: false, styled: true, rhythm: planRhythm([s], EMPTY_DATA, { counts }).get(s.id) }));
+  const full = (spec: ListSpec, n: number, empties = 0) =>
+    [...Array.from({ length: n }, (_, i) => Object.fromEntries(spec.fields.map((f) => [f, `Z${i}_${f}Z`]))), ...Array.from({ length: empties }, () => Object.fromEntries(spec.fields.map((f) => [f, ""])))];
+  const spec = (type: LpSection["type"]) => LISTS.find((x) => x.type === type)!;
+
+  type Case = { type: LpSection["type"]; variant: string; max: number; cols: (n: number) => number };
+  const CASES: Case[] = [
+    { type: "stats", variant: "row", max: 8, cols: statsCols },
+    { type: "stats", variant: "band", max: 8, cols: statsCols },
+    { type: "people", variant: "cards", max: 12, cols: peopleCols },
+    { type: "reasons", variant: "cards", max: 6, cols: cardCols },
+    { type: "voices", variant: "cards", max: 12, cols: cardCols },
+    { type: "news", variant: "cards", max: 4, cols: cardCols },
+    { type: "flow", variant: "horizontal", max: 8, cols: (n) => flowCols(n, false, true) },
+    { type: "flow", variant: "photo", max: 8, cols: (n) => flowCols(n, true, true) },
+  ];
+  for (const c of CASES) {
+    it(`${c.type}/${c.variant}: 0〜${c.max} 個(空の項目を混ぜても同じ)`, () => {
+      const sp = spec(c.type);
+      for (let n = 1; n <= c.max; n++) {
+        for (const empties of [0, 2]) {
+          const items = full(sp, n, empties);
+          const s = sec(c.type, c.variant, c.type === "news" ? { ...sp.props(items), limit: 5, staleDays: 0 } : sp.props(items));
+          const html = renderPlanned(s);
+          const plan = planRhythm([s], EMPTY_DATA).get(s.id);
+          expect(plan?.counts[0], `${c.type}/${c.variant} ${n} 個(空 ${empties}): 判定の個数`).toBe(n);
+          expect(colsOf(html), `${c.type}/${c.variant} ${n} 個(空 ${empties}): 表示の列数(判定 ${c.cols(n)})`).toEqual([c.cols(n)]);
+        }
+      }
+    });
+  }
+
+  it("料金表(写真つき): カテゴリごとに、行の数から決める(2 列まで。3 行でも 2 列)", () => {
+    const sp = spec("price");
+    for (let n = 1; n <= 8; n++) {
+      const rows = Array.from({ length: n }, (_, i) => ({ name: `Z${i}_n`, price: "1", from: false, unit: "", duration: "", desc: "", tag: "", photo: null }));
+      const s = sec("price", "photo", { categories: [{ name: "A", note: "", rows }] });
+      const html = renderPlanned(s);
+      expect(planRhythm([s], EMPTY_DATA).get(s.id)?.counts, `行 ${n}`).toEqual([n]);
+      expect(colsOf(html), `行 ${n}`).toEqual([pricePhotoCols(n)]);
+      expect(Math.max(...colsOf(html)), "2 列まで").toBeLessThanOrEqual(2);
+    }
+    expect(sp.type).toBe("price");
+    // カテゴリが 2 つ: 行の数はカテゴリごと(出ないカテゴリは 0)
+    const two = sec("price", "photo", { categories: [{ name: "A", note: "", rows: [{ name: "Z0_a", price: "", from: false, unit: "", duration: "", desc: "", tag: "", photo: null }] }, { name: "B", note: "", rows: [] }, { name: "C", note: "", rows: [0, 1, 2].map((i) => ({ name: `Z${i + 1}_c`, price: "", from: false, unit: "", duration: "", desc: "", tag: "", photo: null })) }] });
+    expect(planRhythm([two], EMPTY_DATA).get(two.id)?.counts).toEqual([1, 0, 3]);
+    expect(colsOf(renderPlanned(two))).toEqual([pricePhotoCols(1), pricePhotoCols(3)]);
+  });
+
+  it("ギャラリー(格子): 枚数ごと", () => {
+    for (let n = 1; n <= 9; n++) {
+      const images = Array.from({ length: n }, (_, i) => ({ src: `/site-assets/${String(i + 1).padStart(32, "0")}`, caption: "" }));
+      const s = sec("gallery", "grid", { images });
+      expect(colsOf(renderPlanned(s)), `${n} 枚`).toEqual([galleryCols(n)]);
+      expect(planRhythm([s], EMPTY_DATA).get(s.id)?.counts).toEqual([n]);
+    }
+  });
+
+  it("編集画面の固定: 打っている間は、固定した個数で列数を決める(公開される個数が変わっても、列数は動かない)", () => {
+    const sp = spec("reasons");
+    const s = sec("reasons", "cards", sp.props(full(sp, 1, 1)));
+    const frozen = new Map([[s.id, [4]]]); // 打ち始めは 4 個だった
+    expect(colsOf(renderPlanned(s, frozen))).toEqual([cardCols(4)]);
+    expect(colsOf(renderPlanned(s))).toEqual([cardCols(1)]);
+  });
+
+  it("従来方式の表示には、列数の印も固定の個数も付かない(HTML が変わらない)", () => {
+    for (const { type, variant } of ALL_CASES) {
+      const s = richSection(type, variant, "x");
+      expect(render(s, FULL_DATA, false), `${type}/${variant}`).not.toContain("data-lp-cols");
+    }
   });
 });

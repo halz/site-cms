@@ -1,5 +1,5 @@
 // Google マップ(地図と、経路のボタン。Instagram・Google 連携)
-import { EmptyHint, h2, LEGACY_LOOK, MapFrame, sectionPad, type SectionProps, wrap } from "@/lp/ui/section-kit";
+import { Headline, EmptyHint, h2, LEGACY_LOOK, MapFrame, sectionPad, type SectionProps, wrap } from "@/lp/ui/section-kit";
 
 export function GoogleMap({ section: s, data, text, editing, look: k = LEGACY_LOOK }: SectionProps<"map">) {
   const p = s.props;
@@ -25,7 +25,7 @@ export function GoogleMap({ section: s, data, text, editing, look: k = LEGACY_LO
       {linkButton(directionsUrl, "directionsLabel", p.directionsLabel, "bg-(--lp-accent) text-(--lp-accent-fg)")}
     </div>
   );
-  const heading = text({ sectionId: s.id, path: "heading", value: p.heading, as: "h2", className: h2 });
+  const heading = <Headline section={s} look={k}>{text({ sectionId: s.id, path: "heading", value: p.heading, as: "h2", className: h2 })}</Headline>;
   const address = p.showAddress && data.shop.address.trim() ? <p className="text-[15px] leading-relaxed whitespace-pre-line">{data.shop.address}</p> : null;
   const note = text({ sectionId: s.id, path: "note", value: p.note, as: "p", className: "text-[14px] leading-relaxed text-(--lp-muted)" });
   const hint =

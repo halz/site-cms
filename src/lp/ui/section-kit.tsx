@@ -4,8 +4,9 @@
 // パララックス(lp-parallax.css)の目印: data-lp-bg-photo(メインビジュアルの背景の写真)・data-lp-bg-scrim(写真の上の、文字を読みやすくする幕)・data-lp-split-text / data-lp-split-photo(左右分割の左右)。
 // 動き(lp-motion.css)の目印: data-lpm-hero(順に出す文字)・data-lpm-settle(落ち着く写真)・data-lpm-line(引かれる線)・
 // data-lpm-stagger(ul・ol 以外の一覧)・data-lpm-row(横に流す一覧)・data-lp-btn(ボタン)。セクションの中身と ul・ol の一覧には目印なしで動きが付く
-import type { ReactNode } from "react";
-import { type LpButton, type LpLinkData, type LpSectionData, type LpSectionOf, type LpSectionType, type LpSources, resolveButton } from "@/lp/core/doc";
+import type { CSSProperties, ReactNode } from "react";
+import { autoEyebrow, showsEyebrow } from "@/lp/core/chapters";
+import { type LpButton, type LpLinkData, type LpSection, type LpSectionData, type LpSectionOf, type LpSectionType, type LpSources, resolveButton } from "@/lp/core/doc";
 import type { LpRhythm } from "@/lp/core/rhythm";
 import { richContent } from "./rich";
 
@@ -42,7 +43,7 @@ export function plainTextWith(pageLinks: Readonly<Record<number, string>>): LpTe
 //       lp-h3 = 項目の見出し(カード・ステップ・人の名前・カテゴリ名。--lp-fs-h3) / lp-strong = 行の名前・問い・お知らせの題(太さだけ --lp-fw-strong) /
 //       lp-stat = 「数字で見る」の大きな数字の枠(--lp-fs-num) / lp-nonum = lp-eyebrow に添えて、和の章の番号(其の一)を付けない・数えない(メインビジュアル) /
 //       lp-aligned = セクションの注・空の案内(従来は中央寄せ)。見出しを左寄せにするスタイル(data-lp-align=left)では、見出しに合わせて左寄せにする
-export type LpRole = "sec" | "card" | "flush" | "shape" | "img" | "btn" | "chip" | "row" | "gap" | "gapy" | "stack" | "head" | "hero" | "heroMin" | "heroPad" | "heroPhoto" | "heroImg" | "narrow" | "full" | "col" | "measure" | "read" | "start" | "startx" | "statlist" | "stat" | "statsp" | "statpc";
+export type LpRole = "sec" | "card" | "flush" | "shape" | "img" | "btn" | "chip" | "row" | "gap" | "gapy" | "stack" | "head" | "hero" | "heroMin" | "heroPad" | "heroPhoto" | "heroImg" | "narrow" | "full" | "col" | "measure" | "read" | "start" | "startx" | "statlist" | "stat" | "statsp" | "statpc" | "hline";
 export type LpTextRole = "lp-eyebrow" | "lp-lead" | "lp-body" | "lp-num" | "lp-step" | "lp-latin" | "lp-time" | "lp-h3" | "lp-strong" | "lp-stat" | "lp-nonum" | "lp-aligned";
 export type LpLook = {
   /** スタイルがあるか(新方式) */
@@ -50,12 +51,17 @@ export type LpLook = {
   /** Web フォントを読み込むページか(スタイルがあり、書体が「スタイルの書体」)。端末の書体のページの HTML を変えないため、lp-time・lp-step はこのときだけ付く */
   web: boolean;
   /** 要素に足す属性(従来方式は何も足さない)。使い方: <section {...k.at("sec")}> */
-  at: (...roles: LpRole[]) => { "data-lp-k"?: string; "data-lp-size"?: string; "data-lp-band"?: string; "data-lp-merge"?: string; "data-lp-compact"?: string };
+  at: (...roles: LpRole[]) => { "data-lp-k"?: string; "data-lp-size"?: string; "data-lp-band"?: string; "data-lp-merge"?: string; "data-lp-compact"?: string; "data-lp-ch"?: string; style?: CSSProperties };
+  /**
+   * 列数を決める項目の数(core/rhythm.ts の counts。公開ページに出る数。編集画面で打っている間は固定)。planRhythm の結果が無いとき(従来方式・計画に入らないセクション)は undefined。
+   * 使い方: 新方式のとき、列数を counts から決める(shownCount)。従来方式は、これまでの数え方のまま
+   */
+  counts: readonly number[] | undefined;
   /** 文章の className に足す(先頭の空白つき。従来方式は空文字) */
   cls: (...roles: LpTextRole[]) => string;
 };
 const NO_ATTRS = {} as const;
-export const LEGACY_LOOK: LpLook = { styled: false, web: false, at: () => NO_ATTRS, cls: () => "" };
+export const LEGACY_LOOK: LpLook = { styled: false, web: false, at: () => NO_ATTRS, cls: () => "", counts: undefined };
 /**
  * スタイルがあり、Web フォントを読まないページ(書体がゴシック体・明朝体): lp-time は、これまでどおり lp-latin(英字の書体 = 端末の並び)、lp-step は付けない。
  * 公開 HTML・見た目をこれまでと同じにするため(Web フォントを読むときだけ、新しい役割を使う)
@@ -63,22 +69,32 @@ export const LEGACY_LOOK: LpLook = { styled: false, web: false, at: () => NO_ATT
 export const STYLED_LOOK: LpLook = {
   styled: true,
   web: false,
+  counts: undefined,
   at: (...roles) => ({ "data-lp-k": roles.join(" ") }),
   cls: (...roles) => {
     const rs = roles.filter((r) => r !== "lp-step").map((r) => (r === "lp-time" ? "lp-latin" : r));
     return rs.length ? ` ${rs.join(" ")}` : "";
   },
 };
-export const STYLED_WEB_LOOK: LpLook = { styled: true, web: true, at: STYLED_LOOK.at, cls: (...roles) => ` ${roles.join(" ")}` };
+export const STYLED_WEB_LOOK: LpLook = { styled: true, web: true, counts: undefined, at: STYLED_LOOK.at, cls: (...roles) => ` ${roles.join(" ")}` };
 /** 余白・帯(rhythm)の印: 短い・通常・長い / 帯の色 / 続く短い塊の 2 つ目 / メインビジュアルの直後の数字。値は lp-style.css が決める */
-const rhythmAttrs = (r: LpRhythm) => ({ "data-lp-size": r.size, "data-lp-band": r.band, "data-lp-merge": r.merge ? "" : undefined, "data-lp-compact": r.compact ? "" : undefined });
+/** 章の番号(chapter)は、ルートの CSS(lp-style.css)が和・力強いだけ見せる。値は数(--lp-chn)で、見せ方の字(其の一・01)は CSS のカウンターが作る */
+const rhythmAttrs = (r: LpRhythm) => ({
+  "data-lp-size": r.size,
+  "data-lp-band": r.band,
+  "data-lp-merge": r.merge ? "" : undefined,
+  "data-lp-compact": r.compact ? "" : undefined,
+  ...(r.chapter ? { "data-lp-ch": r.chapter > CHAPTER_KANJI_MAX ? "long" : "", style: { "--lp-chn": r.chapter } as CSSProperties } : null),
+});
+/** 和の漢数字は「其の二十」まで(21 を超えたら数字のまま。仕様 3.5)。number は 01 のまま */
+export const CHAPTER_KANJI_MAX = 20;
 /** web = Web フォントを読み込むページ。rhythm = このセクションの余白・帯(planRhythm の結果)。渡さない・従来方式のときは、余白・帯の印を付けない */
 export const lookOf = (styled: boolean | undefined, web?: boolean, rhythm?: LpRhythm): LpLook => {
   if (!styled) return LEGACY_LOOK;
   const base = web ? STYLED_WEB_LOOK : STYLED_LOOK;
   if (!rhythm) return base;
   const extra = rhythmAttrs(rhythm);
-  return { styled: true, web: base.web, at: (...roles) => ({ "data-lp-k": roles.join(" "), ...(roles.includes("sec") ? extra : null) }), cls: base.cls };
+  return { styled: true, web: base.web, counts: rhythm.counts, at: (...roles) => ({ "data-lp-k": roles.join(" "), ...(roles.includes("sec") ? extra : null) }), cls: base.cls };
 };
 
 /** editing = 編集画面で描く(空のボタン・表示されないボタン・未設定の写真も、場所が分かるように出す) */
@@ -169,7 +185,39 @@ export function SectionHead({
         : hasAny && <p className={`text-[12px] leading-none font-semibold tracking-[0.2em] uppercase ${eyebrowColor}${look.cls("lp-eyebrow")}`}>{autoEyebrow}</p>}
       {text({ sectionId, path: "heading", value: heading, as: "h2", className: h2 })}
       {text({ sectionId, path: "lead", value: lead, as: "p", className: `max-w-xl text-[15px] leading-[1.9] ${leadColor}${look.cls("lp-lead")}` })}
+      <LeadHint look={look} editing={editing} heading={heading} lead={lead} />
     </div>
+  );
+}
+
+/**
+ * 見出しの型(P6b。仕様 3.5): 英字ラベルを持たない種類(コンセプト・選ばれる理由・よくある質問など)の見出しの上に、種類から補った英字ラベルを出す(保存はしない)。
+ * 新方式(スタイルあり)のページだけ。従来方式・補わない種類(メインビジュアル・予約の帯・見出しの無い地図)は children をそのまま返す(HTML が変わらない)。
+ * 包む箱は親の寄せを引き継ぐ(items-[inherit])ので、中央寄せ・左寄せのどちらの見出しの中でも使える。head = 見出しのまとまりの印(寄せ・下の飾りをスタイルが決める)も付ける
+ */
+export function Headline({ section, look, children, head = false }: { section: LpSection; look: LpLook; children: ReactNode; head?: boolean }) {
+  if (!look.styled) return children;
+  const label = showsEyebrow(section) ? autoEyebrow(section.type) : null;
+  // ラベルが出る・出ないが切り替わっても(見出しを全部消した・打ち始めた)、見出しの欄を作り直さない(フォーカスが外れるため)。
+  // 新方式では、いつも同じ枠で包み、ラベルが無いときは display: contents で、枠が無いのと同じ並びにする
+  return (
+    <div className={label ? "flex flex-col items-[inherit] gap-3" : "contents"} {...(head && label ? look.at("head") : null)}>
+      {label ? <p className={`text-[12px] leading-none font-semibold tracking-[0.2em] uppercase text-(--lp-accent)${look.cls("lp-eyebrow")}`}>{label}</p> : null}
+      {children}
+    </div>
+  );
+}
+
+/**
+ * 要約(lead)が空のときの注意(P6b。仕様 3.5 の ③): 編集画面だけ、見出しはあるのに要約が空のとき、控えめな 1 行で知らせる(公開ページ・プレビューには出さない。保存・公開は止めない)。
+ * 新方式(スタイルあり)のページだけ(従来方式の編集画面の HTML は変えない)。見出しも空なら出さない(数字だけの帯など、見出しの型を使わない使い方もあるため)
+ */
+export function LeadHint({ look, editing, heading, lead }: { look: LpLook; editing?: boolean; heading: string; lead: string }) {
+  if (!look.styled || !editing || lead.trim() || !heading.trim()) return null;
+  return (
+    <p className="text-[12px] leading-snug text-(--lp-muted) select-none" data-lp-hint="lead" contentEditable={false}>
+      要約(1 行)を入れると、何のセクションか伝わりやすくなります(公開ページには出ません)
+    </p>
   );
 }
 
@@ -261,6 +309,22 @@ export const cardWidth = "w-full @2xl:w-[calc(50%-8px)] @4xl:w-[calc(33.333%-11p
 /** 新方式: 並べるカードの幅。項目の間(--lp-gap-sp / --lp-gap-pc。スタイルの密度で変わる)を引いて等分する(従来方式は固定の 16px で計算した上の幅のまま) */
 export const cardWidthGap = "w-full @2xl:w-[calc((100%_-_var(--lp-gap-sp))_/_2)] @3xl:w-[calc((100%_-_var(--lp-gap-pc))_/_2)] @4xl:w-[calc((100%_-_2_*_var(--lp-gap-pc))_/_3)]";
 export const cardWidthOf = (k: LpLook): string => (k.styled ? cardWidthGap : cardWidth);
+
+/**
+ * 列数を決める項目の数(新方式は「公開ページに出る数」= core/rhythm.ts の counts。編集画面で打っている間は固定。planRhythm の結果が無いときは pub = 画面に出る数を自分で数えた値)。
+ * 従来方式は legacy(画面に並ぶ数)のまま
+ */
+export const shownCount = (k: LpLook, pub: number, legacy: number): number => (k.styled ? (k.counts?.[0] ?? pub) : legacy);
+
+/**
+ * 新方式: 個数に合わせたカードの幅(core/columns.ts の cardCols。項目の間 --lp-gap-* を引いて等分)。1 件は横長 1 枚(最大 560)・2 件は 2 列・3 件は 3 列・4 件は 2×2・5 件以上は 3 列(枠が狭いと 2 列)。
+ * 従来方式はこれまでの幅(cardWidth)のまま
+ */
+const CARD_W_PAIR = "w-full @2xl:w-[calc((100%_-_var(--lp-gap-sp))_/_2)] @3xl:w-[calc((100%_-_var(--lp-gap-pc))_/_2)]";
+export const cardWidthN = (k: LpLook, n: number): string =>
+  !k.styled ? cardWidth : n <= 1 ? "w-full max-w-[560px]" : n === 2 || n === 4 ? CARD_W_PAIR : n === 3 ? "w-full @3xl:w-[calc((100%_-_2_*_var(--lp-gap-pc))_/_3)]" : cardWidthGap;
+/** 新方式の列数の印(data-lp-cols)。従来方式は何も足さない */
+export const colsAttr = (k: LpLook, cols: number) => (k.styled ? { "data-lp-cols": cols } : null);
 
 /** フッターに出す内容(店名・住所・電話)がひとつでもあるか */
 export const lpFooterHasContent = (data: Pick<LpSources, "shop">) => Boolean(data.shop.name.trim() || data.shop.address.trim() || data.shop.phone.trim());

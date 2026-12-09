@@ -1,9 +1,14 @@
 // コンセプト
-import { h2, LEGACY_LOOK, Photo, sectionPad, type SectionProps, wrap } from "@/lp/ui/section-kit";
+import { Headline, h2, LEGACY_LOOK, Photo, sectionPad, type SectionProps, wrap } from "@/lp/ui/section-kit";
 
 export function Concept({ section: s, text, editing, look: k = LEGACY_LOOK }: SectionProps<"concept">) {
   const p = s.props;
-  const heading = text({ sectionId: s.id, path: "heading", value: p.heading, as: "h2", className: h2 });
+  const rawHeading = text({ sectionId: s.id, path: "heading", value: p.heading, as: "h2", className: h2 });
+  const heading = (
+    <Headline section={s} look={k}>
+      {rawHeading}
+    </Headline>
+  );
   const body = text({ sectionId: s.id, path: "body", value: p.body, as: "p", className: `text-[15px] leading-[2.1] @3xl:text-[16px]${k.cls("lp-body")}` });
   if (s.variant === "photo") {
     return (
@@ -34,8 +39,11 @@ export function Concept({ section: s, text, editing, look: k = LEGACY_LOOK }: Se
   return (
     <section className={sectionPad} {...k.at("sec")}>
       <div className={`${wrap} flex flex-col items-center gap-7 text-center`} {...k.at("start")}>
-        {heading}
-        <span className="h-px w-12 bg-(--lp-accent)" aria-hidden data-lpm-line="center" />
+        {/* 中央の案は、見出しのまとまり(head)にする: 寄せ・下の飾り(線・二重線・マーカー)はスタイルが決める。飾りがあるスタイルでは、下の細い線(hline)は出さない */}
+        <Headline section={s} look={k} head>
+          {rawHeading}
+        </Headline>
+        <span className="h-px w-12 bg-(--lp-accent)" aria-hidden data-lpm-line="center" {...k.at("hline")} />
         <div className="max-w-2xl" {...k.at("measure")}>{body}</div>
       </div>
     </section>

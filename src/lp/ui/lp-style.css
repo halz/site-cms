@@ -129,39 +129,42 @@
   padding: 5px 14px;
   border-radius: var(--lp-r-chip);
 }
-/* 和: 「其の一」+ 英字を 2 段。番号は、ページの上から、英字ラベルのあるセクションごとに 1 つずつ増やす(CSS のカウンター)。
-   ルート(LpRoot)は @container = style containment なので、ルート自身の counter-reset は効かない(ルートの中が毎回 0 から数え直しになり、全部「其の一」になる)。
-   カウンターは、ルートの ::before(中身のない、幅 0 の箱)で 0 にする。数えない: メインビジュアルの英字ラベル(lp-nonum)・編集画面の非表示のセクション(data-lp-hidden。公開ページには出ない) */
-:where([data-lp-style][data-lp-eyebrow="kanji"])::before {
-  content: "";
-  position: absolute;
-  width: 0;
-  height: 0;
-  counter-reset: lp-sec;
+/* 章の番号(P6b。core/chapters.ts)。番号を振るセクション(英字ラベルが出る 15 種類の章。メインビジュアル・予約・CTA・キャンペーン・Instagram・非表示・何も出ないセクションは数えない)には、
+   サーバーが data-lp-ch と --lp-chn(1 から)を付ける。番号を見せるのは和(「其の一」+ 英字を 2 段)と力強い(「01」+ ラベル)だけ。ミニマル・ナチュラル・ポップは番号なし。
+   データ属性は、番号を振るセクションの要素(section)に付くので、そのセクションの英字ラベル(.lp-eyebrow)だけに ::before で番号が付く(ほかのセクションのラベルには付かない)。
+   和の漢数字は「其の二十」まで(21 以降は data-lp-ch="long" で、「21」と数字だけ) */
+:where([data-lp-style] [data-lp-ch]) {
+  counter-set: lp-ch var(--lp-chn);
 }
 :where([data-lp-style][data-lp-eyebrow="kanji"] .lp-eyebrow) {
   flex-direction: column;
   gap: 4px;
   font-style: italic;
-  counter-increment: lp-sec;
 }
-:where([data-lp-style][data-lp-eyebrow="kanji"] .lp-eyebrow)::before {
-  content: "其の" counter(lp-sec, japanese-informal);
+:where([data-lp-style][data-lp-eyebrow="kanji"] [data-lp-ch] .lp-eyebrow)::before {
+  content: "其の" counter(lp-ch, japanese-informal);
   font-family: var(--lp-font-head);
   font-style: normal;
   font-size: calc(var(--lp-fs-label) + 2px);
   letter-spacing: 0.2em;
 }
-:where([data-lp-style][data-lp-eyebrow="kanji"] :is(.lp-nonum, [data-lp-hidden] .lp-eyebrow)) {
-  counter-increment: none;
-}
-:where([data-lp-style][data-lp-eyebrow="kanji"] :is(.lp-nonum, [data-lp-hidden] .lp-eyebrow))::before {
-  content: none;
+:where([data-lp-style][data-lp-eyebrow="kanji"] [data-lp-ch="long"] .lp-eyebrow)::before {
+  content: counter(lp-ch, decimal);
 }
 :where([data-lp-style][data-lp-eyebrow="bar"] .lp-eyebrow) {
   border-left: 6px solid var(--lp-accent);
   padding-left: 10px;
   color: var(--lp-fg);
+}
+/* 力強い: 縦棒 + 番号(01)+ ラベル */
+:where([data-lp-style][data-lp-eyebrow="bar"] [data-lp-ch] .lp-eyebrow)::before {
+  content: counter(lp-ch, decimal-leading-zero);
+  color: var(--lp-accent-text);
+  font-variant-numeric: tabular-nums;
+}
+/* 見出しの下に飾り(線・二重線・棒・マーカー)があるスタイルでは、コンセプトの見出しの下の細い線(hline)は出さない(飾りと二重になるため) */
+:where([data-lp-style]:not([data-lp-rule="none"]) [data-lp-k~="head"] + [data-lp-k~="hline"]) {
+  display: none;
 }
 /* ---- 要約・本文 ---- */
 :where([data-lp-style] .lp-lead),

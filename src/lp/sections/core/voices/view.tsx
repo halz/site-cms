@@ -1,10 +1,13 @@
 // お客様の声(実際のご感想だけ。見本の声は入れない)
-import { cardWidthOf, centeredCards, EmptyHint, h2, Initial, itemAttrs, LEGACY_LOOK, sectionPad, type SectionProps, shownItems, wrap } from "@/lp/ui/section-kit";
+import { cardCols } from "@/lp/core/columns";
+import { Headline, centeredCards, EmptyHint, h2, Initial, itemAttrs, LEGACY_LOOK, sectionPad, type SectionProps, shownItems, wrap, cardWidthN, colsAttr, shownCount } from "@/lp/ui/section-kit";
 
 export function Voices({ section: s, text, editing, look: k = LEGACY_LOOK }: SectionProps<"voices">) {
   const p = s.props;
   const items = shownItems(p.items, editing, (x) => Boolean(x.text.trim()));
   if (!items.length && !editing) return null;
+  // 列数を決める個数(nc): 新方式は「公開ページに出る個数」(core/rhythm.ts の counts。編集画面で打っている間は固定)
+  const nc = shownCount(k, p.items.filter((x) => x.text.trim()).length, items.length);
   const quote = (i: number, value: string) => text({ sectionId: s.id, path: `items.${i}.text`, value, as: "p", className: `text-[15px] leading-[1.9]${k.cls("lp-body")}` });
   const who = (i: number, name: string, attribute: string) => (
     <p className="flex flex-wrap items-baseline gap-x-2 text-[13px]">
@@ -23,10 +26,10 @@ export function Voices({ section: s, text, editing, look: k = LEGACY_LOOK }: Sec
         {k.styled ? (
           // 見出しだけのまとまり(寄せ・下の飾りはスタイルが決める)
           <div className="flex flex-col items-center" {...k.at("head")}>
-            {text({ sectionId: s.id, path: "heading", value: p.heading, as: "h2", className: h2 })}
+            <Headline section={s} look={k}>{text({ sectionId: s.id, path: "heading", value: p.heading, as: "h2", className: h2 })}</Headline>
           </div>
         ) : (
-          text({ sectionId: s.id, path: "heading", value: p.heading, as: "h2", className: `${h2} text-center` })
+          <Headline section={s} look={k}>{text({ sectionId: s.id, path: "heading", value: p.heading, as: "h2", className: `${h2} text-center` })}</Headline>
         )}
         {!p.items.length && <EmptyHint list="items">実際にいただいたご感想を、ご本人の了承を得て、追加してください</EmptyHint>}
         {s.variant === "bubbles" ? (
@@ -42,9 +45,9 @@ export function Voices({ section: s, text, editing, look: k = LEGACY_LOOK }: Sec
             ))}
           </ul>
         ) : (
-          <ul className={centeredCards} {...k.at("gap")}>
+          <ul className={centeredCards} {...k.at("gap")} {...colsAttr(k, cardCols(nc))}>
             {items.map(({ item: v, i }) => (
-              <li key={i} className={`flex flex-col gap-4 rounded-2xl bg-(--lp-bg) p-6 ${cardWidthOf(k)}`} {...k.at("shape")} {...itemAttrs(editing, "items", i, "お客様の声")}>
+              <li key={i} className={`flex flex-col gap-4 rounded-2xl bg-(--lp-bg) p-6 ${cardWidthN(k, nc)}`} {...k.at("shape")} {...itemAttrs(editing, "items", i, "お客様の声")}>
                 <span className="text-[40px] leading-[0.6] text-(--lp-accent)" aria-hidden>
                   “
                 </span>

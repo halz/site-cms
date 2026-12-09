@@ -2,7 +2,7 @@
 import type { ReactNode } from "react";
 import type { LpSources } from "@/lp/core/doc";
 import { minToHm } from "@/lp/host/format";
-import { h2, LEGACY_LOOK, type LpLook, MapFrame, sectionPad, type SectionProps, wrap } from "@/lp/ui/section-kit";
+import { Headline, h2, LEGACY_LOOK, type LpLook, MapFrame, sectionPad, type SectionProps, wrap } from "@/lp/ui/section-kit";
 
 const WEEKDAYS = ["日", "月", "火", "水", "木", "金", "土"];
 
@@ -47,7 +47,7 @@ export function Access({ section: s, data, text, look: k = LEGACY_LOOK }: Sectio
       ))}
     </dl>
   );
-  const heading = text({ sectionId: s.id, path: "heading", value: p.heading, as: "h2", className: h2 });
+  const heading = <Headline section={s} look={k}>{text({ sectionId: s.id, path: "heading", value: p.heading, as: "h2", className: h2 })}</Headline>;
   const note = text({ sectionId: s.id, path: "note", value: p.note, as: "p", className: "text-[13px] leading-relaxed text-(--lp-muted)" });
   if (s.variant === "card") {
     return (

@@ -1,17 +1,29 @@
 // ギャラリー
-import { EmptyHint, h2, itemAttrs, LEGACY_LOOK, Photo, sectionPad, type SectionProps, wrap } from "@/lp/ui/section-kit";
+import { galleryCols } from "@/lp/core/columns";
+import { colsAttr, LeadHint, Headline, EmptyHint, h2, itemAttrs, LEGACY_LOOK, Photo, sectionPad, type SectionProps, wrap } from "@/lp/ui/section-kit";
 
 export function Gallery({ section: s, text, editing, look: k = LEGACY_LOOK }: SectionProps<"gallery">) {
   const p = s.props;
   if (!p.images.length && !editing) return null;
   const caption = (i: number, value: string) => text({ sectionId: s.id, path: `images.${i}.caption`, value, as: "p", className: "mt-2 text-[12px] leading-snug text-(--lp-muted)" });
   const scroll = s.variant === "scroll";
+  // 新方式の写真の幅(core/columns.ts の galleryCols): 1 枚は大きく 1 枚 / 2 枚は 2 列 / 3 枚は 3 列(スマホは 2 列) / 4 枚は 2×2 / 5〜6 枚は 3 列 / 7 枚以上は 4 列。項目の間(--lp-gap-*)を引いて等分する
+  const gn = p.images.length;
+  const tile =
+    gn <= 1
+      ? "w-full max-w-[480px]"
+      : galleryCols(gn) === 2
+        ? "w-[calc((100%_-_var(--lp-gap-sp))_/_2)] @3xl:w-[calc((100%_-_var(--lp-gap-pc))_/_2)]"
+        : galleryCols(gn) === 3
+          ? "w-[calc((100%_-_var(--lp-gap-sp))_/_2)] @3xl:w-[calc((100%_-_2_*_var(--lp-gap-pc))_/_3)]"
+          : "w-[calc((100%_-_var(--lp-gap-sp))_/_2)] @3xl:w-[calc((100%_-_3_*_var(--lp-gap-pc))_/_4)]";
   return (
     <section className={sectionPad} {...k.at("sec")}>
       <div className={`${scroll ? "w-full" : wrap} flex flex-col gap-10`} {...k.at("stack")}>
         <div className={`${scroll ? wrap : ""} flex flex-col items-center gap-4 text-center`} {...k.at("head")}>
-          {text({ sectionId: s.id, path: "heading", value: p.heading, as: "h2", className: h2 })}
+          <Headline section={s} look={k}>{text({ sectionId: s.id, path: "heading", value: p.heading, as: "h2", className: h2 })}</Headline>
           {text({ sectionId: s.id, path: "lead", value: p.lead, as: "p", className: `max-w-2xl text-[15px] text-(--lp-muted)${k.cls("lp-lead")}` })}
+          <LeadHint look={k} editing={editing} heading={p.heading} lead={p.lead} />
         </div>
         {!p.images.length && (
           <div className={scroll ? wrap : ""}>
@@ -30,9 +42,9 @@ export function Gallery({ section: s, text, editing, look: k = LEGACY_LOOK }: Se
             ))}
           </ul>
         ) : (
-          <ul className="flex flex-wrap justify-center gap-2 @3xl:gap-3" {...k.at("gap")}>
+          <ul className="flex flex-wrap justify-center gap-2 @3xl:gap-3" {...k.at("gap")} {...colsAttr(k, galleryCols(p.images.length))}>
             {p.images.map((im, i) => (
-              <li key={i} className={k.styled ? "w-[calc((100%_-_var(--lp-gap-sp))_/_2)] @3xl:w-[calc((100%_-_2_*_var(--lp-gap-pc))_/_3)]" : "w-[calc(50%-4px)] @3xl:w-[calc(33.333%-8px)]"} {...itemAttrs(editing, "images", i, "写真")}>
+              <li key={i} className={k.styled ? tile : "w-[calc(50%-4px)] @3xl:w-[calc(33.333%-8px)]"} {...itemAttrs(editing, "images", i, "写真")}>
                 <div className="aspect-square overflow-hidden rounded-xl" {...k.at("img")}>
                   <Photo src={im.src} editing={editing} path={`images.${i}.src`} label={`${i + 1} 枚目`} />
                 </div>

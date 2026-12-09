@@ -103,7 +103,8 @@ describe("スタイルあり", () => {
     const plain = view(s, false);
     const styled = view(s, true);
     const text = (h: string) => h.replace(/<[^>]*>/g, "");
-    expect(text(styled)).toBe(text(plain));
+    // 新方式は、英字ラベルを持たない種類に、種類から補った英字ラベル(CONCEPT。P6b)が付く。文章そのものは変わらない
+    expect(text(styled)).toBe(`CONCEPT${text(plain)}`);
   });
 
   // 5 スタイル × 3 密度 × (公開・編集中・空のお店)の要約
