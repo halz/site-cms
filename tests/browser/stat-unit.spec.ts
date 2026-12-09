@@ -5,7 +5,7 @@
 // 測った大きさは、STAT_STRICT_OUT(ファイルの名前)があれば JSON で書き出す(PR の表に使う)
 import { writeFileSync } from "node:fs";
 import type { Page } from "@playwright/test";
-import { WIDE_EM } from "@/lp/core/stat-fit";
+import { SYMBOL_EM, WIDE_EM } from "@/lp/core/stat-fit";
 import { LP_STYLE_IDS } from "@/lp/core/style";
 import { expect, resetPage, test } from "./fixtures";
 import { install, preview, sec } from "./rhythm-docs";
@@ -115,9 +115,9 @@ test.describe("「数字で見る」: 数字と単位は 1 行・はみ出さな
     });
   }
 
-  // 大きさの計算は、全角の字が WIDE_EM(1.1em)以下という前提。この環境(macOS・CI の Linux など)の書体で、◯ と漢字がその幅に収まるかを実測する
+  // 大きさの計算は、◯ が SYMBOL_EM(1.2em)以下・漢字が WIDE_EM(1em)以下という前提。この環境(macOS・CI の Linux など)の書体で、◯ と漢字がその幅に収まるかを実測する
   // (CI の Linux の書体は、macOS より ◯ が広かった。前提が崩れると、数字が列からはみ出す)
-  test("全角の字(◯・漢字)の幅は、計算の前提(WIDE_EM)以下(この環境の書体で実測)", async ({ page }) => {
+  test("全角の字(◯・漢字)の幅は、計算の前提(SYMBOL_EM・WIDE_EM)以下(この環境の書体で実測)", async ({ page }) => {
     await resetPage("styleAll");
     for (const style of LP_STYLE_IDS) {
       for (const font of FONTS) {
@@ -126,11 +126,16 @@ test.describe("「数字で見る」: 数字と単位は 1 行・はみ出さな
         await page.evaluate(() => document.fonts.ready);
         const em = await page.evaluate(() => {
           const p = document.querySelector<HTMLElement>("[data-lp-root] .lp-stat")!;
-          const one = (el: Element, n: number) => el.getBoundingClientRect().width / parseFloat(getComputedStyle(el).fontSize) / n;
+          // 字の幅(字間 letter-spacing は、字の幅ではないので引く)
+          const one = (el: Element, n: number) => {
+            const cs = getComputedStyle(el);
+            const ls = parseFloat(cs.letterSpacing) || 0;
+            return (el.getBoundingClientRect().width / n - ls) / parseFloat(cs.fontSize);
+          };
           return { circle: one(p.children[0], 6), unit: one(p.children[1], 2) };
         });
-        expect(em.circle, `${style} ${font}: ◯ 1 字の幅(em)`).toBeLessThanOrEqual(WIDE_EM);
-        expect(em.unit, `${style} ${font}: 単位(万円)1 字の幅(em)`).toBeLessThanOrEqual(WIDE_EM);
+        expect(em.circle, `${style} ${font}: ◯ 1 字の幅(em)`).toBeLessThanOrEqual(SYMBOL_EM);
+        expect(em.unit, `${style} ${font}: 単位(万円)1 字の幅(em)`).toBeLessThanOrEqual(WIDE_EM + 0.001);
       }
     }
   });
