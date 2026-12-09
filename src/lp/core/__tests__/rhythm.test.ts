@@ -23,8 +23,12 @@ describe("sizeOf: 短い・通常・長い(仕様 3.1 の表)", () => {
     ["表がある = 通常", { items: 2, table: true }, "m"],
     ["項目 5 = 通常", { items: 5 }, "m"],
     ["項目 6 = 長い", { items: 6 }, "l"],
-    ["表の行が 7 = 通常", { items: 7, table: true }, "l"], // 項目 6 以上なので長い(表の行の数も項目の数)
-    ["表の行が 8 = 長い", { items: 8, table: true }, "l"],
+    // 判定の順: sizeOf は「項目 6 個以上」を先に見て、次に「表・メニューは 8 行以上」を見る(rhythm.ts の sizeOf)。
+    // 表の行の数も項目の数(items)なので、表の行が 6 以上なら、8 行に届かなくても先の条件で長くなる。
+    ["表の行が 5 = 通常(項目 6 にも 8 行にも届かない)", { items: 5, table: true }, "m"],
+    ["表の行が 6 = 長い(項目 6 個以上が先に当たる。8 行の条件は見ない)", { items: 6, table: true }, "l"],
+    ["表の行が 7 = 長い(項目 6 個以上が先に当たる。8 行に届かなくても長い)", { items: 7, table: true }, "l"],
+    ["表の行が 8 = 長い(両方の条件を満たす)", { items: 8, table: true }, "l"],
     ["項目 0・本文 0 = 短い", {}, "s"],
   ])("%s", (_n, patch, want) => {
     expect(sizeOf({ ...base, ...patch })).toBe(want);
@@ -103,10 +107,11 @@ describe("sectionMetrics: 21 種類の数え方", () => {
     expect(sectionMetrics(sec("map", "a", {}, {}), EMPTY_DATA).rendered).toBe(false);
   });
 
-  it("price・info・access: 表。行の数は、価格のある行 / 値のある行(+ 店舗情報の行)/ 住所・電話・営業時間・定休日", () => {
+  it("price・info・access: 表。行の数は、品名のある行(価格が空でも数える。表示と同じ)/ 値のある行(+ 店舗情報の行)/ 住所・電話・営業時間・定休日", () => {
     const rows = (n: number) => Array.from({ length: n }, (_, i) => ({ name: `品${i}`, price: `¥${i}00`, from: false, unit: "", duration: "", desc: "", tag: "", photo: null }));
-    const p = sectionMetrics(sec("price", "a", {}, { categories: [{ name: "A", note: "", rows: [...rows(5), { ...rows(1)[0], price: "" }] }, { name: "B", note: "", rows: rows(3) }] }), EMPTY_DATA);
-    expect(p).toMatchObject({ items: 8, table: true });
+    const p = sectionMetrics(sec("price", "a", {}, { categories: [{ name: "A", note: "", rows: [...rows(5), { ...rows(1)[0], price: "" }, { ...rows(1)[0], name: "" }] }, { name: "B", note: "", rows: rows(3) }] }), EMPTY_DATA);
+    // 品名があれば価格が空の行も数える(6 + 3 = 9)。品名が空の行(価格だけ)は表示されないので数えない
+    expect(p).toMatchObject({ items: 9, table: true });
     expect(sizeOf(p)).toBe("l");
     expect(sectionMetrics(sec("info", "a", {}, { shopRows: false, rows: [{ label: "a", value: "b", kind: "text" }, { label: "c", value: "", kind: "text" }] }), EMPTY_DATA)).toMatchObject({ items: 1, table: true });
     // 店舗情報: 営業時間はいつも出る(1 行)+ 住所・電話・定休日

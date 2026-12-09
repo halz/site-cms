@@ -9,6 +9,7 @@ import { staffForLp } from "./doc";
 import { resolveContacts } from "./contacts";
 import { richPlain } from "./rich";
 import { visibleNews } from "@/lp/sections/core/news/def";
+import { shownPriceCategories } from "@/lp/sections/core/price/def";
 import { pickReviews } from "@/lp/sections/social/reviews/def";
 
 // ---- 数え方 ----
@@ -101,7 +102,8 @@ export function sectionMetrics(s: LpSection, data: LpData): LpMetrics {
     case "cta":
       return m(0, plainLength(s.props.body));
     case "price": {
-      const rows = s.props.categories.reduce((n, c) => n + c.rows.filter((r) => r.price.trim()).length, 0);
+      // 表示と同じ行(品名が空でない行。価格の有無は見ない)を数える(shownPriceCategories は表示も使う)
+      const rows = shownPriceCategories(s.props.categories).reduce((n, c) => n + c.rows.length, 0);
       return rows ? m(rows, 0, { table: true, media: s.variant === "photo" }) : NONE;
     }
     case "info": {

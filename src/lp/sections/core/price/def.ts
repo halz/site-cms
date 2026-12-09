@@ -13,6 +13,22 @@ export type PriceRow = { name: string; price: string; from: boolean; unit: strin
 export type PriceCategory = { name: string; note: string; rows: PriceRow[] };
 export type PriceProps = { eyebrow: string; heading: string; lead: string; categories: PriceCategory[]; taxLabel: PriceTax; footnote: string };
 
+/** カテゴリと、その中の表示する行(元の番号つき。編集画面の直接編集の行き先は元の番号で決まる) */
+export type ShownPriceCategory = { cat: PriceCategory; ci: number; rows: { row: PriceRow; ri: number }[] };
+
+/** 公開ページに出る行 = 品名が空でない行(価格が空でも出る。価格だけで品名が空の行は出ない) */
+export const isPriceRowShown = (r: PriceRow): boolean => r.name.trim() !== "";
+
+/**
+ * 表示する行を選ぶ(表示と、余白・帯の判定の数え方が、必ず同じになるよう、この 1 つの関数を使う)。
+ * 公開ページ: 品名の空の行・表示する行が無いカテゴリを除く。編集画面(editing): 全部(空の行も、番号を保ったまま)
+ */
+export function shownPriceCategories(cats: PriceCategory[], editing = false): ShownPriceCategory[] {
+  return cats
+    .map((cat, ci) => ({ cat, ci, rows: cat.rows.map((row, ri) => ({ row, ri })).filter((x) => editing || isPriceRowShown(x.row)) }))
+    .filter((c) => editing || c.rows.length > 0);
+}
+
 /** 新しく足す行(空) */
 export const newPriceRow = (): PriceRow => ({ name: "", price: "", from: false, unit: "", duration: "", desc: "", tag: "", photo: null });
 const row = (name: string, extra: Partial<PriceRow> = {}): PriceRow => ({ ...newPriceRow(), name, price: "¥◯,◯◯◯", ...extra });
