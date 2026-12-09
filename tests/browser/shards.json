@@ -1,7 +1,8 @@
 {
-  "_comment": "CI の browser ジョブの分け方(.github/workflows/ci.yml)。各 spec ファイルをちょうど 1 つの分割に入れる。直近の CI の実測(1 ファイルあたりの秒数)で、4 つの合計がほぼ同じになるようにした。新しい *.spec.ts を足したら、どれかに足す(下のフォルダーの spec は sub/a.spec.ts のように tests/browser からの相対パス。入れ忘れ・二重登録・存在しないファイル・空の分割・形の悪い名前は scripts/browser-test/shard-files.mjs が CI を失敗させる)。手元は分けずに npm run test:browser で全部流れる。",
-  "1": ["density-editor.spec.ts", "head-align.spec.ts", "style-fixes.spec.ts", "style-polish.spec.ts"],
-  "2": ["direct-fixes.spec.ts", "input.spec.ts", "rich.spec.ts", "style-fonts.spec.ts"],
-  "3": ["density-c.spec.ts", "density-freeze.spec.ts", "direct.spec.ts", "site.spec.ts", "stat-unit.spec.ts"],
-  "4": ["density-b.spec.ts", "density.spec.ts", "eyebrow-compat.spec.ts", "faq-wrap.spec.ts", "hero-height.spec.ts", "industry-edit.spec.ts", "industry-layout.spec.ts", "style.spec.ts"]
+  "_comment": "CI の browser ジョブの分け方(.github/workflows/ci.yml)。各 spec ファイルをちょうど 1 つの分割に入れる。直近の CI の実測(1 ファイルあたりの秒数)で、5 つの合計がほぼ同じになるようにした。新しい *.spec.ts を足したら、どれかに足す(下のフォルダーの spec は sub/a.spec.ts のように tests/browser からの相対パス。入れ忘れ・二重登録・存在しないファイル・空の分割・形の悪い名前は scripts/browser-test/shard-files.mjs が CI を失敗させる)。手元は分けずに npm run test:browser で全部流れる。",
+  "1": ["density-b.spec.ts", "density-c.spec.ts", "density-freeze.spec.ts", "industry-b-filter.spec.ts", "style-polish.spec.ts"],
+  "2": ["density-editor.spec.ts", "direct-fixes.spec.ts", "eyebrow-compat.spec.ts", "head-align.spec.ts", "input.spec.ts", "site.spec.ts"],
+  "3": ["hero-height.spec.ts", "industry-edit.spec.ts", "industry-layout.spec.ts", "style-fixes.spec.ts", "style-fonts.spec.ts"],
+  "4": ["direct.spec.ts", "faq-wrap.spec.ts", "industry-b-layout.spec.ts", "stat-unit.spec.ts"],
+  "5": ["density.spec.ts", "industry-b-edit.spec.ts", "rich.spec.ts", "style.spec.ts"]
 }

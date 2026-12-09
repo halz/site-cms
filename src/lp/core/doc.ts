@@ -127,6 +127,8 @@ export type { ServiceItem, ServiceProps } from "@/lp/sections/industry/service/d
 export type { NotesItem, NotesProps } from "@/lp/sections/industry/notes/def";
 export type { AreaGroup, AreaProps } from "@/lp/sections/industry/area/def";
 export type { ClientsItem, ClientsProps } from "@/lp/sections/industry/clients/def";
+export type { WorksItem, WorksProps } from "@/lp/sections/industry/works/def";
+export type { TimelineItem, TimelineOrder, TimelineProps } from "@/lp/sections/industry/timeline/def";
 export type { CampaignProps } from "@/lp/sections/salon/campaign/def";
 export type { MenuProps } from "@/lp/sections/salon/menu/def";
 export { staffForLp, upsertMember, type StaffMember, type StaffProps } from "@/lp/sections/salon/staff/def";

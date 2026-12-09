@@ -612,6 +612,33 @@ exports[`セクションの表示(種類 × デザイン案) > stats / row 1`] =
 }
 `;
 
+exports[`セクションの表示(種類 × デザイン案) > timeline / photo 1`] = `
+{
+  "editing": "2305 6f65f3b616094e1e",
+  "emptyEditing": "2406 0d918158a2d2a2cd",
+  "emptyPublic": "1932 b69550cfcc7d40c5",
+  "public": "1531 bf899636f2135f7c",
+}
+`;
+
+exports[`セクションの表示(種類 × デザイン案) > timeline / story 1`] = `
+{
+  "editing": "1671 99a273a93af0fff1",
+  "emptyEditing": "2000 0e2c0ce1b0225596",
+  "emptyPublic": "1697 5ac4ca4dc301c8e6",
+  "public": "1230 636f0231db35d3fa",
+}
+`;
+
+exports[`セクションの表示(種類 × デザイン案) > timeline / vertical 1`] = `
+{
+  "editing": "1858 19efd044a4c4b4bb",
+  "emptyEditing": "2187 03a7a28bbd72d0c3",
+  "emptyPublic": "1884 c46605a5b0461f01",
+  "public": "1365 c20b573ae0a92a9f",
+}
+`;
+
 exports[`セクションの表示(種類 × デザイン案) > voices / bubbles 1`] = `
 {
   "editing": "1927 880fd069b70b95b9",
@@ -627,6 +654,33 @@ exports[`セクションの表示(種類 × デザイン案) > voices / cards 1`
   "emptyEditing": "644 97a70ffe96ed54a4",
   "emptyPublic": "0 e3b0c44298fc1c14",
   "public": "1425 efbb178976ff7e3a",
+}
+`;
+
+exports[`セクションの表示(種類 × デザイン案) > works / compare 1`] = `
+{
+  "editing": "4468 f3a5003c6c1d2d8b",
+  "emptyEditing": "4568 61e71ef01d02b655",
+  "emptyPublic": "3994 9c8ac3f6be8cbcc4",
+  "public": "2942 e7191381de92b962",
+}
+`;
+
+exports[`セクションの表示(種類 × デザイン案) > works / grid 1`] = `
+{
+  "editing": "4015 2e8b4bdfd4f03b5a",
+  "emptyEditing": "4565 2e42f5b2848ab88a",
+  "emptyPublic": "3991 1f18a74fbfe4b463",
+  "public": "2596 4a7df66c18186c50",
+}
+`;
+
+exports[`セクションの表示(種類 × デザイン案) > works / table 1`] = `
+{
+  "editing": "4790 a5dd55fdb9a9b7de",
+  "emptyEditing": "5198 2fa07e6ea5d926ee",
+  "emptyPublic": "4981 5c4be07a6cf8c9b7",
+  "public": "3198 19c50dda11912981",
 }
 `;
 

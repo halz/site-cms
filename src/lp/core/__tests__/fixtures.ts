@@ -180,6 +180,25 @@ const RICH: { [T in LpSectionType]: Partial<LpSectionProps[T]> } = {
       { name: "", kind: "", logo: null },
     ],
   },
+  works: {
+    lead: "最近のお仕事の一部です",
+    axisLabels: ["業種", "種類"],
+    specLabels: ["場所", "内容", "期間", "金額"],
+    items: [
+      { title: "店舗の改装", tagA: "飲食店", tagB: "内装", spec: ["渋谷区", "壁と床の張り替え", "5 日", ""], image: IMG(16), imageBefore: IMG(17), no: "" },
+      { title: "外壁の塗り替え", tagA: "住宅", tagB: "外装", spec: ["世田谷区", "", "", ""], image: null, imageBefore: null, no: "" },
+      { title: "", tagA: "", tagB: "", spec: ["タイトルも写真も空の項目は出ない", "", "", ""], image: null, imageBefore: null, no: "" },
+    ],
+  },
+  timeline: {
+    lead: "これまでの歩みです",
+    order: "asc",
+    items: [
+      { year: "2008", title: "創業", body: "小さな工房から始めました。", image: IMG(18) },
+      { year: "2015", title: "移転", body: "", image: null },
+      { year: "", title: "", body: "", image: null },
+    ],
+  },
 };
 
 /** 内容を入れたセクション */
@@ -200,6 +219,10 @@ export const NEW_TYPES_B: LpSectionType[] = ["people", "news", "contact"];
 
 /** 段階 2D(前半)で足した 4 種類 */
 export const NEW_TYPES_C: LpSectionType[] = ["service", "notes", "area", "clients"];
+/** 段階 2D(後半)で足した 2 種類 */
+export const NEW_TYPES_D: LpSectionType[] = ["works", "timeline"];
+/** 段階 2D の 6 種類すべて */
+export const INDUSTRY_TYPES: LpSectionType[] = [...NEW_TYPES_C, ...NEW_TYPES_D];
 
 /** 14 種類を 1 つずつ(先頭のデザイン案で)並べたページ */
 export function allTypesDoc(layout: LpDoc["theme"]["layout"] = "standard"): LpDoc {

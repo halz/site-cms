@@ -61,3 +61,23 @@ export const areaListCols = (places: number): number => (places <= 2 ? Math.max(
 
 /** 取引先(名前・ロゴ): 1 件は 1 列(幅 320 まで)・2〜4 件はその列数・6 件は 3 列・5 件と 7 件以上は 4 列。スマホは 2 列(1 件は 1 列) */
 export const clientsCols = (n: number): number => (n <= 4 ? Math.max(n, 1) : n === 6 ? 3 : 4);
+
+// ---- 業種向け(P7b。仕様 2.4・7.3) ----
+
+/** 施工事例(グリッド): 1 件は横長 1 枚(最大 560 の中央。縦のまま)・2 件は 2 列・3 件は 3 列・4 件は 2×2・5 件以上は 3 列(4 列は使わない)。数えるのは絞り込み前の、出る事例の数。スマホは 1 列 */
+export const worksGridCols = (n: number): number => cardCols(n);
+
+/** 施工事例(ビフォーアフター): 1 件は 1 列(最大 720 の中央)・2 件以上は 2 列(3 件は 2 + 1)。スマホは 1 列。一覧表は常に 1 列(関数なし) */
+export const worksCompareCols = (n: number): number => (n <= 1 ? 1 : 2);
+
+/** 年表(縦): 9 件以上は 2 列(前半・後半)。それ以外は 1 列 */
+export const TIMELINE_VERTICAL_SPLIT = 9;
+export const timelineVerticalCols = (n: number): number => (n >= TIMELINE_VERTICAL_SPLIT ? 2 : 1);
+
+/** 年表(文章): 6 件以上で、合計 320 字以上なら 2 段組。chars = 題名 + 本文の字数 */
+export const TIMELINE_STORY_MIN_ITEMS = 6;
+export const TIMELINE_STORY_MIN_CHARS = 320;
+export const timelineStoryCols = (n: number, chars: number): number => (n >= TIMELINE_STORY_MIN_ITEMS && chars >= TIMELINE_STORY_MIN_CHARS ? 2 : 1);
+
+/** 年表(写真つき): 5 件未満は 1 件ずつ左右に割る(1 列)・5 件以上は 3 列のカード */
+export const timelinePhotoCols = (n: number): number => (n >= 5 ? 3 : 1);

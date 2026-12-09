@@ -21,6 +21,8 @@ import { area } from "./industry/area/def";
 import { clients } from "./industry/clients/def";
 import { notes } from "./industry/notes/def";
 import { service } from "./industry/service/def";
+import { timeline } from "./industry/timeline/def";
+import { works } from "./industry/works/def";
 import { campaign } from "./salon/campaign/def";
 import { menu } from "./salon/menu/def";
 import { staff } from "./salon/staff/def";
@@ -35,12 +37,12 @@ export const salonPack = { menu, staff, campaign };
 export const socialPack = { instagram, reviews };
 
 /** 業種向けパック(P7a): サービス一覧・注意事項・対応エリア・取引先。どの業種でも使える(実績・沿革は P7b で足す) */
-export const industryPack = { service, notes, area, clients };
+export const industryPack = { service, notes, area, clients, works, timeline };
 
 export const SECTION_DEFS = { ...corePack, ...salonPack, ...socialPack, ...industryPack };
 
 /** 種類の並び順(セクションを追加する画面に出る順) */
-export const LP_SECTION_ORDER = ["hero", "concept", "stats", "reasons", "service", "price", "menu", "campaign", "staff", "people", "flow", "clients", "gallery", "instagram", "reviews", "map", "area", "voices", "faq", "notes", "news", "info", "access", "contact", "cta"] as const satisfies readonly (keyof typeof SECTION_DEFS)[];
+export const LP_SECTION_ORDER = ["hero", "concept", "stats", "reasons", "works", "service", "price", "menu", "campaign", "staff", "people", "flow", "clients", "timeline", "gallery", "instagram", "reviews", "map", "area", "voices", "faq", "notes", "news", "info", "access", "contact", "cta"] as const satisfies readonly (keyof typeof SECTION_DEFS)[];
 
 /** 新しく作ったページに、はじめから置くセクション */
 export const LP_STARTER_SECTIONS = ["hero", "concept", "reasons", "faq", "access", "cta"] as const satisfies readonly (keyof typeof SECTION_DEFS)[];

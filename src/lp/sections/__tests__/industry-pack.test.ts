@@ -9,7 +9,7 @@ import { describe, expect, it } from "vitest";
 import { areaListCols, areaTierCols, clientsCols, notesBoxCols, notesCardCols, serviceCols, serviceListCols } from "@/lp/core/columns";
 import { autoEyebrow, isChapter, planChapters } from "@/lp/core/chapters";
 import { defaultProps, type LpData, type LpSection, type LpSectionOf, LP_HEADER_LINK_LABELS, LP_SECTION_TYPES, LP_SECTIONS, newSection, normalizeLpDoc, starterDoc } from "@/lp/core/doc";
-import { EMPTY_DATA, NEW_TYPES_C } from "@/lp/core/__tests__/fixtures";
+import { EMPTY_DATA, INDUSTRY_TYPES, NEW_TYPES_C } from "@/lp/core/__tests__/fixtures";
 import { AREA_PLACE_MAX, AREA_PLACES_MAX, splitPlaces, unifyPlaces } from "@/lp/core/industry";
 import { LP_LIST_MAX } from "@/lp/core/kit";
 import { sampleLeft } from "@/lp/core/sample";
@@ -58,8 +58,8 @@ describe("登録", () => {
     const d = starterDoc(() => "s");
     for (const t of NEW_TYPES_C) expect(d.sections.map((s) => s.type)).not.toContain(t);
   });
-  it("追加画面の「業種向け」に 4 種類(定義の addGroup)", () => {
-    expect(LP_SECTION_TYPES.filter((t) => SECTION_DEFS[t].addGroup === "industry").sort()).toEqual([...NEW_TYPES_C].sort());
+  it("追加画面の「業種向け」に 6 種類(定義の addGroup。P7a の 4 種類 + P7b の 2 種類)", () => {
+    expect(LP_SECTION_TYPES.filter((t) => SECTION_DEFS[t].addGroup === "industry").sort()).toEqual([...INDUSTRY_TYPES].sort());
   });
 });
 
@@ -253,7 +253,7 @@ describe("lp-industry.css: 規則の詳しさ(specificity)は全部 0", () => {
     expect(preludes.flatMap(splitTop).filter((s) => !whole(s))).toEqual([]);
   });
   it("PC への切り替えは 768px(48rem)だけ。position: fixed は使わない。外部の読み込み(url(http・@import)は無い", () => {
-    const widths = [...css.matchAll(/min-width:\s*([\d.]+\w+)/g)].map((m) => m[1]);
+    const widths = [...css.matchAll(/@container\s*\(min-width:\s*([\d.]+\w+)\)/g)].map((m) => m[1]);
     expect(new Set(widths)).toEqual(new Set(["48rem"]));
     expect(css).not.toMatch(/position:\s*fixed/);
     expect(css).not.toMatch(/@import|url\(\s*["']?https?:/);

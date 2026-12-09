@@ -513,3 +513,683 @@
     min-height: 44px;
   }
 }
+
+
+/* ================= P7b: 施工事例 works・年表 timeline ================= */
+
+/* ---- 番号(WorkNo): 形は data-lp-num。lp-style.css の .lp-num(badge 36px の丸・big 大きな英字・kanji 34px の枠)をそのまま使い、足りない見た目だけ足す。
+   このファイルは lp-style.css の後なので、同じ性質を上書きしないよう、none・plain・従来方式(と big の色)にだけ値を置く ---- */
+:where(.lp-ind-wno) {
+  display: inline-flex;
+  gap: 0.2em;
+  font-weight: 700;
+}
+/* 丸(badge)・枠(kanji)は、lp-style.css の中央そろえのまま。ほかは「No.」と数字を文字の下の線(baseline)でそろえる */
+:where([data-lp-root]:not([data-lp-num="badge"], [data-lp-num="kanji"]) .lp-ind-wno) {
+  align-items: baseline;
+}
+:where([data-lp-root]:not([data-lp-num="badge"]) .lp-ind-wno) {
+  color: var(--i-acc-text);
+}
+:where([data-lp-root]:is(:not([data-lp-style]), [data-lp-num="none"], [data-lp-num="plain"]) .lp-ind-wno) {
+  font-size: 14px;
+  line-height: 1.3;
+  letter-spacing: 0.06em;
+}
+:where([data-lp-webfont][data-lp-style="natural"][data-lp-num="plain"] .lp-ind-wno) {
+  font-size: 17px;
+  font-weight: 500;
+  letter-spacing: 0.12em;
+}
+/* 「No.12」(書き方が none・plain・big・従来方式。固定の番号は、書いたとおり) */
+:where(.lp-ind-wno:not([data-fixed]))::before {
+  content: "No.";
+}
+:where([data-lp-style][data-lp-num="badge"] .lp-ind-wno)::before,
+:where([data-lp-style][data-lp-num="kanji"] .lp-ind-wno)::before {
+  content: none;
+}
+:where([data-lp-style][data-lp-num="big"] .lp-ind-wno)::before {
+  font-size: 13px;
+  letter-spacing: 0.06em;
+}
+/* 漢数字(10 まで)は kanji のときだけ見せる。数字は見えないだけで残す(読み上げは数字) */
+:where(.lp-ind-wno-k) {
+  display: none;
+}
+:where([data-lp-style][data-lp-num="kanji"] .lp-ind-wno-k) {
+  display: inline;
+}
+:where([data-lp-style][data-lp-num="kanji"] .lp-ind-wno-k ~ .lp-ind-wno-n) {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* ---- 事例のカード ---- */
+:where(.lp-works) {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  min-width: 0;
+}
+:where(.lp-ind-wcard) {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+:where(.lp-ind-wbody) {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  min-width: 0;
+  padding: var(--lp-card-pad-sp, 20px);
+}
+@container (min-width: 48rem) {
+  :where(.lp-ind-wbody) {
+    padding: var(--lp-card-pad-pc, 20px);
+  }
+}
+:where(.lp-ind-wbody > *) {
+  max-width: 100%;
+}
+:where(.lp-ind-wface) {
+  position: relative;
+}
+:where(.lp-ind-wface-in) {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: space-between;
+  align-self: stretch;
+  justify-self: stretch;
+  gap: 8px;
+  padding: 14px;
+  min-width: 0;
+}
+:where(.lp-ind-face-strip .lp-ind-wface-in) {
+  flex-direction: row;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 12px;
+  padding: 0 16px;
+}
+:where(.lp-ind-wkind) {
+  max-width: 100%;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.4;
+  color: var(--i-acc-text);
+  overflow-wrap: anywhere;
+}
+/* 比べる(ビフォーアフター): 2 枚を並べる。枚の間は 2px の隙間 */
+:where(.lp-ind-pair) {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 2px;
+}
+:where(.lp-ind-pair > .lp-ind-face) {
+  border-radius: 0;
+}
+/* 写真が無い事例の面は、2 枚並べた写真と同じ高さにする(同じ段で高さがそろう) */
+:where(.lp-works[data-v="compare"] .lp-ind-wcard > .lp-ind-wface:not(.lp-ind-face-strip)) {
+  aspect-ratio: 8 / 3;
+}
+:where(.lp-ind-pl) {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  padding: 2px 8px;
+  border-radius: min(var(--i-r-chip), 6px);
+  background: var(--lp-inv-bg, var(--lp-fg));
+  color: var(--lp-inv-fg, var(--lp-bg));
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.5;
+  letter-spacing: 0.08em;
+}
+:where(.lp-ind-pl[data-after]) {
+  background: var(--lp-accent);
+  color: var(--lp-accent-fg);
+}
+/* 仕様の表(項目名と値) */
+:where(.lp-ind-wspec) {
+  align-self: stretch;
+  display: flex;
+  flex-direction: column;
+  margin: 4px 0 0;
+  font-size: 13px;
+  line-height: 1.7;
+}
+:where(.lp-ind-wspec > div) {
+  display: grid;
+  grid-template-columns: 6.5em minmax(0, 1fr);
+  gap: 8px;
+  padding-block: 5px;
+  border-top: max(1px, var(--lp-bw, 1px)) solid var(--i-line);
+}
+:where(.lp-ind-wspec dt) {
+  font-weight: 700;
+  color: var(--lp-muted);
+}
+:where(.lp-ind-wspec dd) {
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+/* 1 件だけ: 横いっぱいに伸ばさない */
+:where(.lp-works[data-v="grid"] .lp-ind-wlist[data-lp-cols="1"] > li) {
+  max-width: 560px;
+}
+:where(.lp-works[data-v="compare"] .lp-ind-wlist[data-lp-cols="1"] > li) {
+  max-width: 720px;
+}
+
+/* ---- 一覧表(本物の表。表の部品は display を変えるので、role を付けてある) ---- */
+:where(.lp-ind-wtable),
+:where(.lp-ind-wtable > thead),
+:where(.lp-ind-wtable > tbody) {
+  display: block;
+}
+:where(.lp-ind-wtable) {
+  position: relative;
+  width: 100%;
+  max-width: 880px;
+  margin-inline: auto;
+  border-top: max(1px, var(--lp-bw, 1px)) solid var(--i-line);
+}
+:where(.lp-ind-wtr) {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px 16px;
+  padding-block: var(--lp-row-pad-sp, 14px);
+  border-bottom: max(1px, var(--lp-bw, 1px)) solid var(--i-line);
+}
+:where(.lp-ind-wt) {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  min-width: 0;
+  font-weight: inherit;
+  text-align: left;
+}
+:where(.lp-ind-wc) {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  font-size: 13px;
+  line-height: 1.7;
+  overflow-wrap: anywhere;
+}
+:where(.lp-ind-wcl) {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--lp-muted);
+}
+:where(.lp-ind-wc[data-empty]) {
+  display: none;
+}
+/* 見出しの行: スマホでは、見えない(読み上げには残す。セルの上に項目名が出る) */
+:where(.lp-ind-wthead) {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+:where(.lp-ind-wtable[data-solo] .lp-ind-wtr.lp-ind-work) {
+  padding-inline: 16px;
+  background: var(--lp-surface);
+  border-radius: var(--i-r-card);
+}
+@container (min-width: 48rem) {
+  :where(.lp-ind-wtr) {
+    grid-template-columns: var(--lp-wgrid, minmax(0, 1fr));
+    column-gap: 20px;
+    align-items: start;
+    padding-block: var(--lp-row-pad-pc, 18px);
+  }
+  :where(.lp-ind-wt) {
+    grid-column: auto;
+  }
+  :where(.lp-ind-wcl) {
+    display: none;
+  }
+  :where(.lp-ind-wc[data-empty]) {
+    display: flex;
+  }
+  :where(.lp-ind-wthead) {
+    position: static;
+    width: auto;
+    height: auto;
+    margin: 0;
+    overflow: visible;
+    clip: auto;
+    white-space: normal;
+  }
+  :where(.lp-ind-wthead .lp-ind-wtr) {
+    padding-block: 10px;
+  }
+  :where(.lp-ind-wthead th) {
+    display: block;
+    font-size: 12px;
+    font-weight: 700;
+    text-align: left;
+    color: var(--lp-muted);
+  }
+}
+
+/* ---- 絞り込み(スクリプトなし: ラジオ + :has())。札は 44px 以上・選んだ札は面の色 + ✓(色だけで伝えない) ---- */
+:where(.lp-wf) {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+:where(.lp-wf-row) {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
+  min-width: 0;
+}
+:where(.lp-wf-k) {
+  align-self: flex-start;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--lp-muted);
+}
+/* スマホ: 札は横に流して、はみ出す分は横にスクロール(外側に 5px の余白 = 焦点の輪郭が切れない) */
+:where(.lp-wf-chips) {
+  position: relative;
+  display: flex;
+  gap: 8px;
+  min-width: 0;
+  margin: -5px;
+  padding: 5px;
+  overflow-x: auto;
+  scrollbar-width: thin;
+  scroll-snap-type: x proximity;
+}
+:where(.lp-wf-chips > label),
+:where(.lp-wf-chips > .contents > label),
+:where(.lp-wf-chip) {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 16px;
+  border: max(1px, var(--lp-bw, 1px)) solid var(--lp-muted);
+  border-radius: var(--i-r-chip);
+  background: transparent;
+  color: var(--lp-fg);
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.2;
+  white-space: nowrap;
+  cursor: pointer;
+  scroll-snap-align: start;
+}
+:where(.lp-wf-chips > label:hover),
+:where(.lp-wf-chips > .contents > label:hover) {
+  border-color: var(--lp-fg);
+}
+:where(.lp-wf-in:checked + label),
+:where(.lp-wf-edit .lp-wf-row:first-child .lp-wf-chip:first-child) {
+  background: var(--lp-accent);
+  border-color: var(--lp-accent);
+  color: var(--lp-accent-fg);
+}
+:where([data-lp-style][data-lp-card="pop"] .lp-wf-in:checked + label) {
+  border-color: var(--lp-fg);
+}
+:where(.lp-wf-in:checked + label)::before,
+:where(.lp-wf-edit .lp-wf-row:first-child .lp-wf-chip:first-child)::before {
+  content: "✓";
+}
+:where(.lp-wf-in:focus-visible + label) {
+  outline: 3px solid var(--i-acc-text);
+  outline-offset: 2px;
+}
+:where(.lp-wf-chip) {
+  cursor: default;
+}
+:where(.lp-wf-note) {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.7;
+  color: var(--lp-muted);
+}
+@container (min-width: 48rem) {
+  :where(.lp-wf-row) {
+    flex-direction: row;
+    align-items: center;
+    gap: 12px;
+  }
+  :where(.lp-wf-k) {
+    flex: none;
+    min-width: 3.4em;
+    max-width: 7em;
+  }
+  :where(.lp-wf-chips) {
+    flex-wrap: wrap;
+    margin: 0;
+    padding: 0;
+    overflow: visible;
+  }
+}
+/* 「ほかの事例も見る」: ラジオと同じく、チェックボックス + ラベル(スクリプトなし)。開くと、文言が「にもどす」に変わる */
+:where(.lp-wf-more) {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  align-self: center;
+  min-width: 44px;
+  min-height: var(--lp-btn-h, 48px);
+  padding: 0 24px;
+  border: max(1px, var(--lp-bw, 1px)) solid var(--lp-fg);
+  border-radius: var(--lp-r-btn, var(--i-r-chip));
+  font-size: 14px;
+  font-weight: 700;
+  text-align: center;
+  cursor: pointer;
+}
+:where(.lp-wf-more-in:focus-visible + .lp-wf-more) {
+  outline: 3px solid var(--i-acc-text);
+  outline-offset: 2px;
+}
+:where(.lp-wf-more-off),
+:where(.lp-wf-more-in:checked + .lp-wf-more .lp-wf-more-on) {
+  display: none;
+}
+:where(.lp-wf-more-in:checked + .lp-wf-more .lp-wf-more-off) {
+  display: inline;
+}
+/* ↓ 隠す規則は、表示の規則(上の display)より後に置く(同じ詳しさ 0 なので、あとの規則が勝つ) */
+/* 最初の件数だけ見せる(「すべて」を選んでいて、「ほかの事例」を開いていないとき) */
+:where(.lp-works[data-v="grid"]:not([data-editing]):has(.lp-wf-in[data-f="all"]:checked):not(:has(.lp-wf-more-in:checked)) .lp-ind-work:nth-child(n + 7)),
+:where(.lp-works[data-v="table"]:not([data-editing]):has(.lp-wf-in[data-f="all"]:checked):not(:has(.lp-wf-more-in:checked)) .lp-ind-work:nth-child(n + 9)),
+:where(.lp-works[data-v="compare"]:not([data-editing]):has(.lp-wf-in[data-f="all"]:checked):not(:has(.lp-wf-more-in:checked)) .lp-ind-work:nth-child(n + 5)) {
+  display: none;
+}
+/* 絞り込み中は、「ほかの事例」の札は出さない(絞った結果はすべて見える) */
+:where(.lp-works:has(.lp-wf-in:not([data-f="all"]):checked) .lp-wf-more),
+:where(.lp-works:has(.lp-wf-in:not([data-f="all"]):checked) .lp-wf-more-in) {
+  display: none;
+}
+/* 1 つの値を選ぶと、その値の事例だけ(軸は 1 つずつ。a = 1 つめの札・b = 2 つめの札) */
+:where(.lp-works:not([data-editing]):has(.lp-wf-in[data-f="a1"]:checked) .lp-ind-work:not([data-a="1"])) {
+  display: none;
+}
+:where(.lp-works:not([data-editing]):has(.lp-wf-in[data-f="a2"]:checked) .lp-ind-work:not([data-a="2"])) {
+  display: none;
+}
+:where(.lp-works:not([data-editing]):has(.lp-wf-in[data-f="a3"]:checked) .lp-ind-work:not([data-a="3"])) {
+  display: none;
+}
+:where(.lp-works:not([data-editing]):has(.lp-wf-in[data-f="a4"]:checked) .lp-ind-work:not([data-a="4"])) {
+  display: none;
+}
+:where(.lp-works:not([data-editing]):has(.lp-wf-in[data-f="a5"]:checked) .lp-ind-work:not([data-a="5"])) {
+  display: none;
+}
+:where(.lp-works:not([data-editing]):has(.lp-wf-in[data-f="a6"]:checked) .lp-ind-work:not([data-a="6"])) {
+  display: none;
+}
+:where(.lp-works:not([data-editing]):has(.lp-wf-in[data-f="a7"]:checked) .lp-ind-work:not([data-a="7"])) {
+  display: none;
+}
+:where(.lp-works:not([data-editing]):has(.lp-wf-in[data-f="a8"]:checked) .lp-ind-work:not([data-a="8"])) {
+  display: none;
+}
+:where(.lp-works:not([data-editing]):has(.lp-wf-in[data-f="b1"]:checked) .lp-ind-work:not([data-b="1"])) {
+  display: none;
+}
+:where(.lp-works:not([data-editing]):has(.lp-wf-in[data-f="b2"]:checked) .lp-ind-work:not([data-b="2"])) {
+  display: none;
+}
+:where(.lp-works:not([data-editing]):has(.lp-wf-in[data-f="b3"]:checked) .lp-ind-work:not([data-b="3"])) {
+  display: none;
+}
+:where(.lp-works:not([data-editing]):has(.lp-wf-in[data-f="b4"]:checked) .lp-ind-work:not([data-b="4"])) {
+  display: none;
+}
+:where(.lp-works:not([data-editing]):has(.lp-wf-in[data-f="b5"]:checked) .lp-ind-work:not([data-b="5"])) {
+  display: none;
+}
+:where(.lp-works:not([data-editing]):has(.lp-wf-in[data-f="b6"]:checked) .lp-ind-work:not([data-b="6"])) {
+  display: none;
+}
+:where(.lp-works:not([data-editing]):has(.lp-wf-in[data-f="b7"]:checked) .lp-ind-work:not([data-b="7"])) {
+  display: none;
+}
+:where(.lp-works:not([data-editing]):has(.lp-wf-in[data-f="b8"]:checked) .lp-ind-work:not([data-b="8"])) {
+  display: none;
+}
+/* :has() が使えないブラウザ: 札もボタンも出さず、全部の事例を見せる */
+@supports not selector(:has(*)) {
+  :where(.lp-wf, .lp-wf-more, .lp-wf-more-in) {
+    display: none;
+  }
+}
+
+/* ---- 年表 timeline ---- */
+:where(.lp-ind-tyr) {
+  display: block;
+  min-width: 0;
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.5;
+  color: var(--i-acc-text);
+  font-variant-numeric: lining-nums tabular-nums;
+  overflow-wrap: anywhere;
+}
+:where(.lp-ind-tc) {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  min-width: 0;
+  max-width: var(--i-measure);
+}
+:where(.lp-ind-tc > p) {
+  max-width: 100%;
+}
+/* 縦の年表: 点と線(線は項目ごとに、点から次の点まで引く。最後の項目には引かない) */
+:where(.lp-ind-tl-wrap) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0 56px;
+  width: 100%;
+  max-width: 720px;
+  margin-inline: auto;
+}
+:where(.lp-ind-tl) {
+  --ty: 5.5rem;
+  --tg: 12px;
+  --tpad: 22px;
+  --tx: 13px;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+:where(.lp-ind-tli) {
+  position: relative;
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr);
+  grid-template-areas: "dot yr" "dot tc";
+  column-gap: var(--tg);
+  row-gap: 2px;
+  padding-block: var(--tpad);
+}
+:where(.lp-ind-tli > .lp-ind-tyr) {
+  grid-area: yr;
+}
+:where(.lp-ind-tli > .lp-ind-tc) {
+  grid-area: tc;
+}
+:where(.lp-ind-tdot) {
+  position: relative;
+  z-index: 1;
+  grid-area: dot;
+  justify-self: center;
+  align-self: start;
+  width: 11px;
+  height: 11px;
+  margin-top: 9px;
+  border-radius: 50%;
+  background: var(--lp-accent);
+}
+:where([data-lp-root]:not([data-lp-style]) .lp-ind-tdot) {
+  box-shadow: 0 0 0 1.5px var(--lp-fg);
+}
+:where(.lp-ind-tli:not(:last-child))::before {
+  content: "";
+  position: absolute;
+  left: var(--tx);
+  top: calc(var(--tpad) + 14.5px);
+  bottom: calc(-1 * (var(--tpad) + 14.5px));
+  width: 2px;
+  background: var(--i-line);
+}
+/* 1 件だけ: 点の上下に、短い線を引く */
+:where(.lp-ind-tl[data-solo] .lp-ind-tli)::before {
+  content: "";
+  position: absolute;
+  left: var(--tx);
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: var(--i-line);
+}
+:where(.lp-ind-tl[data-solo] .lp-ind-tli) {
+  --tpad: 24px;
+}
+@container (min-width: 48rem) {
+  :where(.lp-ind-tl-wrap[data-lp-cols="2"]) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    max-width: 1080px;
+  }
+  :where(.lp-ind-tl-wrap[data-lp-cols="2"] .lp-ind-tl) {
+    --ty: 4.5rem;
+  }
+  :where(.lp-ind-tl) {
+    --tx: calc(var(--ty) + var(--tg) + 13px);
+  }
+  :where(.lp-ind-tli) {
+    grid-template-columns: var(--ty) 28px minmax(0, 1fr);
+    grid-template-areas: "yr dot tc";
+    align-items: start;
+  }
+  :where(.lp-ind-tli > .lp-ind-tyr) {
+    text-align: right;
+  }
+  :where(.lp-ind-tli > .lp-ind-tc) {
+    padding-top: 3px;
+  }
+}
+/* 文章: 年と文章が並ぶ(6 件以上かつ 320 字以上は、PC で 2 段組。上から下へ、そのあと隣の段) */
+:where(.lp-ind-story) {
+  width: 100%;
+  max-width: 760px;
+  margin: 0 auto;
+  padding: 0;
+  list-style: none;
+}
+:where(.lp-ind-sli) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 2px;
+  padding-block: var(--lp-row-pad-sp, 16px);
+  border-bottom: max(1px, var(--lp-bw, 1px)) solid var(--i-line);
+  break-inside: avoid;
+}
+:where(.lp-ind-sli:first-child) {
+  border-top: max(1px, var(--lp-bw, 1px)) solid var(--i-line);
+}
+@container (min-width: 48rem) {
+  :where(.lp-ind-sli) {
+    grid-template-columns: 6rem minmax(0, 1fr);
+    column-gap: 20px;
+    padding-block: var(--lp-row-pad-pc, 20px);
+  }
+  :where(.lp-ind-story[data-lp-cols="2"]) {
+    max-width: 1080px;
+    columns: 2;
+    column-gap: 56px;
+  }
+  :where(.lp-ind-story[data-lp-cols="2"] .lp-ind-sli) {
+    grid-template-columns: 4.5rem minmax(0, 1fr);
+  }
+  :where(.lp-ind-story[data-lp-cols="2"] .lp-ind-sli:nth-child(n)) {
+    border-top: 0;
+  }
+}
+/* 写真つき: 5 件未満は 写真と文章を左右に割る(縦に並べる) */
+:where(.lp-ind-tzl) {
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--i-g) * 2);
+  width: 100%;
+  max-width: 960px;
+  margin: 0 auto;
+  padding: 0;
+  list-style: none;
+}
+:where(.lp-ind-tz) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  min-width: 0;
+}
+:where(.lp-ind-tz > .lp-ind-tc) {
+  max-width: 100%;
+}
+@container (min-width: 48rem) {
+  :where(.lp-ind-tz) {
+    grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+    align-items: center;
+    column-gap: 32px;
+  }
+}
+/* 写真の枠の中の年(写真が無いとき)。4 字までは 64px・5 字以上は 48px(折り返してよい) */
+:where(.lp-ind-yface-t) {
+  max-width: 100%;
+  padding: 12px;
+  font-size: 64px;
+  font-weight: 700;
+  line-height: 1.1;
+  text-align: center;
+  color: var(--i-acc-text);
+  overflow-wrap: anywhere;
+  font-variant-numeric: lining-nums tabular-nums;
+}
+:where(.lp-ind-yface-t[data-long]) {
+  font-size: 48px;
+}
+:where([data-lp-root]:not([data-lp-style]) .lp-ind-yface-t) {
+  color: var(--lp-muted);
+}

@@ -10,12 +10,12 @@ const sec = (type: LpSectionType, id: string, props: Record<string, unknown> = {
   return { ...s, ...extra, props: { ...s.props, ...props } } as LpSection;
 };
 
-describe("25 種類の表(5.7)", () => {
-  it("25 種類すべてに行がある。番号を振るのは 19 種類(地図を除く)+ 地図(見出しがあるときだけ)", () => {
+describe("27 種類の表(5.7)", () => {
+  it("27 種類すべてに行がある。番号を振るのは 21 種類(地図を除く)+ 地図(見出しがあるときだけ)", () => {
     expect(Object.keys(CHAPTERS).sort()).toEqual([...LP_SECTION_TYPES].sort());
     const numbered = LP_SECTION_TYPES.filter((t) => CHAPTERS[t].numbered);
-    expect(numbered.filter((t) => t !== "map").sort()).toEqual(["access", "area", "clients", "concept", "faq", "flow", "gallery", "info", "menu", "news", "notes", "people", "price", "reasons", "reviews", "service", "staff", "stats", "voices"]);
-    expect(numbered.filter((t) => t !== "map")).toHaveLength(19);
+    expect(numbered.filter((t) => t !== "map").sort()).toEqual(["access", "area", "clients", "concept", "faq", "flow", "gallery", "info", "menu", "news", "notes", "people", "price", "reasons", "reviews", "service", "staff", "stats", "timeline", "voices", "works"]);
+    expect(numbered.filter((t) => t !== "map")).toHaveLength(21);
     // 振らない: メインビジュアル・予約・CTA・キャンペーン・Instagram(+ 見出しが空の地図)
     expect(LP_SECTION_TYPES.filter((t) => !CHAPTERS[t].numbered).sort()).toEqual(["campaign", "contact", "cta", "hero", "instagram"]);
   });

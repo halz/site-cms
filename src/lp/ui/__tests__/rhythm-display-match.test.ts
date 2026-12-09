@@ -9,7 +9,7 @@ import { isChapter, showsEyebrow } from "@/lp/core/chapters";
 import { cardCols, flowCols, galleryCols, peopleCols, pricePhotoCols, statsCols } from "@/lp/core/columns";
 import { LP_SECTIONS, type LpData, type LpSection, newSection } from "@/lp/core/doc";
 import { planRhythm, sectionMetrics } from "@/lp/core/rhythm";
-import { ALL_CASES, EMPTY_DATA, FULL_DATA, NEW_TYPES_C, richSection } from "@/lp/core/__tests__/fixtures";
+import { ALL_CASES, EMPTY_DATA, FULL_DATA, INDUSTRY_TYPES, richSection } from "@/lp/core/__tests__/fixtures";
 import { minToHm } from "@/lp/host/format";
 import { plainText } from "@/lp/ui/section-kit";
 import { LpSectionView } from "@/lp/sections/views";
@@ -460,8 +460,8 @@ describe("列数: 表示と判定が、項目の数ごとに同じ", () => {
   });
 
   it("従来方式の表示には、列数の印も固定の個数も付かない(HTML が変わらない)", () => {
-    // 業種向けの 4 種類(P7a)は新しい種類で、従来方式でも列数の印を付ける(CSS が列数を決めるため)。ほかの種類の HTML は変わらない
-    for (const { type, variant } of ALL_CASES.filter((c) => !NEW_TYPES_C.includes(c.type))) {
+    // 業種向けの 6 種類(P7a・P7b)は新しい種類で、従来方式でも列数の印を付ける(CSS が列数を決めるため)。ほかの種類の HTML は変わらない
+    for (const { type, variant } of ALL_CASES.filter((c) => !INDUSTRY_TYPES.includes(c.type))) {
       const s = richSection(type, variant, "x");
       expect(render(s, FULL_DATA, false), `${type}/${variant}`).not.toContain("data-lp-cols");
     }
