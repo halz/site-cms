@@ -19,7 +19,8 @@ export default defineConfig({
     locale: "ja-JP",
     timezoneId: "Asia/Tokyo",
     viewport: { width: 1280, height: 900 },
-    trace: "off",
+    // CI(環境変数 CI)では、失敗したテストだけトレースを test-results/ に残す(ci.yml が分割ごとの名前で保存する)。手元は従来どおりオフ
+    trace: process.env.CI ? "retain-on-failure" : "off",
     screenshot: "only-on-failure",
   },
   // Chromium だけ(CI もこれ)。Firefox・WebKit は、入力の形を dom-text.test.ts に写して固定している(クリップボード・CDP の変換入力は Chromium だけで使える)
