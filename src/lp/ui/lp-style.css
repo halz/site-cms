@@ -69,23 +69,38 @@
   font-weight: var(--lp-fw-strong);
 }
 /* 大きな数字(lp-stat。「数字で見る」の 1 項目の数字 + 単位の枠): 大きさ = min(max(--lp-fs-num, 下限), 列に収まる大きさ)。収まることを、下限より優先する。
-   列に収まる大きさ(core/stat-fit.ts の fit と同じ式)= min((A − 単位の下限 × 単位の字数) ÷ base, A ÷ (base + 0.4 × 単位の字数))。
-   A = 列の幅 − 内側の余白 32px − 数字と単位の間隔 4px。base = 英数字の幅 × k(--lp-num-k)+ 全角の幅。単位の大きさは max(単位の下限, 数字の 0.4 倍)なので、
-   数字が小さくなっても単位は下限(12px。1 つだけは 20px)より小さくならず、その幅まで見込む。数字と単位は 1 行(flex-wrap: nowrap)。
-   --lp-stat-latin・-wide・-unit・-umin・-cols・-sp は、並べる箱(ul)に view が付ける。スマホ(〜767px)は --lp-stat-sp 列(2 列。1 つだけは 1 列)・左右の余白 計 48px */
+   列に収まる大きさ(core/stat-fit.ts の fit と同じ式)= 項目ごとに min((A − 単位の下限 × 単位の字数) ÷ base, A ÷ (base + 0.4 × 単位の字数))を出し、その最小値(いちばん厳しい項目)。
+   A = 列の幅 − 内側の余白 32px − 縦の細線 1px(段の先頭以外の列の border-l)− 数字と単位の間隔 4px。base = 英数字の幅 × k(--lp-num-k)+ 全角の幅。単位の大きさは max(単位の下限, 数字の 0.4 倍)なので、
+   数字が小さくなっても単位は下限(12px。1 つだけは 20px)より小さくならず、その幅まで見込む。数字と単位は 1 行(枠は flex-wrap: nowrap・中の数字と単位は white-space: nowrap。数字の文字が枠の中で折り返さないよう、中の文字にも付ける)。
+   見る項目は最大 4 つ(core/stat-fit.ts の statCandidates)。1 つ目は --lp-stat-latin・-wide・-unit、2〜4 つ目は同じ名前に -2・-3・-4(無い枠は 1 つ目と同じ = 結果に影響しない)。
+   ほかの --lp-stat-umin・-cols・-sp とあわせて、並べる箱(ul)に view が付ける。スマホ(〜767px)は --lp-stat-sp 列(2 列。1 つだけは 1 列)・左右の余白 計 48px */
 :where([data-lp-style] .lp-stat) {
-  --lp-stat-a: calc((100cqw - 48px) / var(--lp-stat-sp, 2) - 36px);
-  --lp-stat-base: calc(var(--lp-stat-latin, 1) * var(--lp-num-k, 0.6) + var(--lp-stat-wide, 0));
+  --lp-stat-a: calc((100cqw - 48px) / var(--lp-stat-sp, 2) - 37px);
+  --lp-stat-u0: calc(var(--lp-stat-umin, 12) * 1px);
+  --lp-stat-b1: calc(var(--lp-stat-latin, 1) * var(--lp-num-k, 0.6) + var(--lp-stat-wide, 0));
+  --lp-stat-b2: calc(var(--lp-stat-latin-2, var(--lp-stat-latin, 1)) * var(--lp-num-k, 0.6) + var(--lp-stat-wide-2, var(--lp-stat-wide, 0)));
+  --lp-stat-b3: calc(var(--lp-stat-latin-3, var(--lp-stat-latin, 1)) * var(--lp-num-k, 0.6) + var(--lp-stat-wide-3, var(--lp-stat-wide, 0)));
+  --lp-stat-b4: calc(var(--lp-stat-latin-4, var(--lp-stat-latin, 1)) * var(--lp-num-k, 0.6) + var(--lp-stat-wide-4, var(--lp-stat-wide, 0)));
   --lp-stat-fit: min(
-    (var(--lp-stat-a) - var(--lp-stat-umin, 12) * 1px * var(--lp-stat-unit, 0)) / var(--lp-stat-base),
-    var(--lp-stat-a) / (var(--lp-stat-base) + 0.4 * var(--lp-stat-unit, 0))
+    (var(--lp-stat-a) - var(--lp-stat-u0) * var(--lp-stat-unit, 0)) / var(--lp-stat-b1),
+    var(--lp-stat-a) / (var(--lp-stat-b1) + 0.4 * var(--lp-stat-unit, 0)),
+    (var(--lp-stat-a) - var(--lp-stat-u0) * var(--lp-stat-unit-2, var(--lp-stat-unit, 0))) / var(--lp-stat-b2),
+    var(--lp-stat-a) / (var(--lp-stat-b2) + 0.4 * var(--lp-stat-unit-2, var(--lp-stat-unit, 0))),
+    (var(--lp-stat-a) - var(--lp-stat-u0) * var(--lp-stat-unit-3, var(--lp-stat-unit, 0))) / var(--lp-stat-b3),
+    var(--lp-stat-a) / (var(--lp-stat-b3) + 0.4 * var(--lp-stat-unit-3, var(--lp-stat-unit, 0))),
+    (var(--lp-stat-a) - var(--lp-stat-u0) * var(--lp-stat-unit-4, var(--lp-stat-unit, 0))) / var(--lp-stat-b4),
+    var(--lp-stat-a) / (var(--lp-stat-b4) + 0.4 * var(--lp-stat-unit-4, var(--lp-stat-unit, 0)))
   );
   flex-wrap: nowrap;
   font-size: min(max(var(--lp-fs-num), var(--lp-stat-floor-sp, 30px)), var(--lp-stat-fit));
 }
+/* 数字と単位の中の文字は折り返さない(欄は、既定で white-space: pre-line の欄。Tailwind の whitespace-nowrap より、層の外のこの規則が勝つ) */
+:where([data-lp-style] .lp-stat > *) {
+  white-space: nowrap;
+}
 @container (min-width: 48rem) {
   :where([data-lp-style] .lp-stat) {
-    --lp-stat-a: calc((min(100cqw, 1024px) - 96px) / var(--lp-stat-cols, 1) - 36px);
+    --lp-stat-a: calc((min(100cqw, 1024px) - 96px) / var(--lp-stat-cols, 1) - 37px);
     font-size: min(max(var(--lp-fs-num), var(--lp-stat-floor-pc, 36px)), var(--lp-stat-fit));
   }
 }
@@ -209,7 +224,7 @@
 /* ---- 折り返しと 1 行の長さ(仕様 3.4・T9) ----
    ・見出しは text-wrap: balance(行の長さをそろえ、末尾に 1〜2 字だけ残さない)。本文・要約・カードの文章は text-wrap: pretty(最後の行に 1 字だけ残さない)
    ・日本語は word-break: auto-phrase(文節で折る。Chrome 119+。非対応のブラウザは、この宣言を読み飛ばして、これまでの折り返しのまま)
-   ・本文・要約の 1 行の最大幅は --lp-measure(40em)。すでにそれより狭い最大幅(max-w-*)が付いた欄は、そのまま(:where なので、後から付く指定が勝つ)
+   ・本文・要約の 1 行の最大幅は --lp-measure(40em)。この CSS は Tailwind の utilities より後(層の外)なので、詳しさが 0 でも、層の中の max-w-* の付いた欄に勝つ(README と同じ。メインビジュアルの要約は、下の別の規則で 36rem のまま)
    どれも、非対応のブラウザは宣言を読み飛ばすだけで、表示は壊れない(@supports では包まない: 読み飛ばしで足りる) */
 :where([data-lp-style] :is(h1, h2, h3, .lp-h3)) {
   text-wrap: balance;

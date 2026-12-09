@@ -1,7 +1,7 @@
 // 「数字で見る」の数字の大きさ(core/stat-fit.ts): いちばん長い数字の字数から、列に収まる大きさを決める
 import { describe, expect, it } from "vitest";
 import { LP_STYLE_IDS, resolveTheme } from "../style";
-import { NUM_K, STAT_FLOOR, STAT_GAP, STAT_PAD, STAT_UNIT_MIN, STAT_UNIT_MIN_SINGLE, STAT_UNIT_RATIO, statBase, statSizePx, statVars, statWidthOf, widestStat } from "../stat-fit";
+import { NUM_K, STAT_BORDER, STAT_FLOOR, STAT_GAP, STAT_PAD, STAT_UNIT_MIN, STAT_UNIT_MIN_SINGLE, STAT_UNIT_RATIO, STAT_SLOTS, statBase, statCandidates, statFitOf, statSizePx, statVars, statWidthOf } from "../stat-fit";
 
 describe("数字の幅の内訳", () => {
   it("数字は 1・「,」「.」は 0.5・「+」は 1.1・「%」は 1.9(英数字は k の倍数)。全角(◯)は 1em。単位は字数", () => {
@@ -17,16 +17,61 @@ describe("数字の幅の内訳", () => {
     expect(statWidthOf("  8  ", "  ")).toEqual({ latin: 1, wide: 0, unit: 0 });
     expect(statWidthOf("", "")).toEqual({ latin: 0, wide: 0, unit: 0 });
   });
-  it("いちばん広い数字を選ぶ(数字が空の項目は数えない。全部空なら null)", () => {
-    const w = widestStat([{ value: "2", unit: "" }, { value: "1,200", unit: "件" }, { value: "", unit: "ああああああ" }, { value: "92", unit: "" }]);
-    expect(w).toEqual({ latin: 4.5, wide: 0, unit: 1 });
-    expect(widestStat([{ value: " ", unit: "件" }])).toBeNull();
-    expect(widestStat([])).toBeNull();
+  it("見る項目(statCandidates): 他の項目に「どの値も以下」で負ける項目と、空の数字の項目は捨てる", () => {
+    const w = statCandidates([{ value: "2", unit: "" }, { value: "1,200", unit: "件" }, { value: "", unit: "ああああああ" }, { value: "92", unit: "" }]);
+    expect(w).toEqual([{ latin: 4.5, wide: 0, unit: 1 }]);
+    expect(statCandidates([{ value: " ", unit: "件" }])).toEqual([]);
+    expect(statCandidates([])).toEqual([]);
+    // 同じ項目は 1 つにまとめる
+    expect(statCandidates([{ value: "92", unit: "件" }, { value: "92", unit: "件" }])).toHaveLength(1);
   });
-  it("CSS に渡す値: 英数字(k の倍数)・全角(em)・単位の字数(空のときは 1 字ぶんの既定)", () => {
+  it("どれが厳しいか分からない項目(単位なしの長い数字と、単位つきの短い数字)は、両方残す。順番を入れ替えても同じ", () => {
+    const a = { value: "◯◯◯◯◯◯", unit: "" };
+    const b = { value: "◯◯◯◯◯", unit: "年間" };
+    expect(statCandidates([a, b])).toHaveLength(2);
+    expect(statCandidates([b, a])).toEqual(statCandidates([a, b]));
+  });
+  it("5 つ以上残るときは、後ろをまとめた 1 つ(各値の最大)にする。まとめた項目は、元のどれより厳しい", () => {
+    const items = [
+      { value: "12345", unit: "" },
+      { value: "1234", unit: "年" },
+      { value: "123", unit: "年間" },
+      { value: "◯◯◯◯◯", unit: "" },
+      { value: "◯◯◯◯", unit: "年" },
+      { value: "◯◯◯", unit: "年間" },
+    ];
+    const all = items.map((i) => statWidthOf(i.value, i.unit));
+    const cands = statCandidates(items);
+    expect(cands).toHaveLength(STAT_SLOTS);
+    // どの項目の fit も、見る項目の fit の最小値以上(= 見る項目の最小値は安全側)
+    for (const k of [0.46, 0.55, 0.7]) for (const avail of [60, 100, 140, 200, 400]) {
+      const strict = Math.min(...cands.map((c) => statFitOf(c, avail, k)));
+      for (const x of all) expect(strict, `k=${k} A=${avail}`).toBeLessThanOrEqual(statFitOf(x, avail, k) + 1e-9);
+    }
+  });
+  it("見る項目の fit の最小値 = 全項目の fit の最小値(4 項目以下に絞れるとき)。乱数の組み合わせで確かめる", () => {
+    let seed = 7;
+    const rnd = (n: number) => ((seed = (seed * 1103515245 + 12345) & 0x7fffffff) % n);
+    const pool = ["2", "92", "1,200", "98.5", "12,345", "◯◯◯◯◯◯", "◯◯◯◯◯", "◯,◯◯◯", "+99.9%", "¥8,888"];
+    const units = ["", "件", "年間", "%", "万円", "ヶ月"];
+    for (let t = 0; t < 400; t++) {
+      const items = Array.from({ length: 2 + rnd(7) }, () => ({ value: pool[rnd(pool.length)], unit: units[rnd(units.length)] }));
+      const all = items.map((i) => statWidthOf(i.value, i.unit));
+      const cands = statCandidates(items);
+      for (const k of [0.46, 0.6, 0.69]) for (const avail of [50, 100, 180, 300]) {
+        const truth = Math.min(...all.map((x) => statFitOf(x, avail, k)));
+        const seen = Math.min(...cands.map((c) => statFitOf(c, avail, k)));
+        expect(seen).toBeLessThanOrEqual(truth + 1e-9); // 安全側(大きくなりすぎない)
+        if (cands.length < STAT_SLOTS || all.length <= STAT_SLOTS) expect(seen).toBeCloseTo(truth, 6); // まとめていないときは、ぴったり同じ
+      }
+    }
+  });
+  it("CSS に渡す値: 1 つ目は無印、2 つ目以降は -2・-3・-4(空のときは 1 字ぶんの既定)", () => {
     expect(statVars([{ value: "◯,◯◯◯", unit: "円" }])).toEqual({ "--lp-stat-latin": 0.5, "--lp-stat-wide": 4, "--lp-stat-unit": 1 });
     expect(statVars([{ value: "123456", unit: "万円" }])).toEqual({ "--lp-stat-latin": 6, "--lp-stat-wide": 0, "--lp-stat-unit": 2 });
     expect(statVars([])).toEqual({ "--lp-stat-latin": 1, "--lp-stat-wide": 0, "--lp-stat-unit": 0 });
+    const two = statVars([{ value: "◯◯◯◯◯◯", unit: "" }, { value: "◯◯◯◯◯", unit: "年間" }]);
+    expect(Object.keys(two).sort()).toEqual(["--lp-stat-latin", "--lp-stat-latin-2", "--lp-stat-unit", "--lp-stat-unit-2", "--lp-stat-wide", "--lp-stat-wide-2"]);
   });
 });
 
@@ -50,18 +95,29 @@ describe("数字の大きさ(px)", () => {
           const width = w(v, u);
           const px = statSizePx({ container, cols, mode, w: width, k: K, num: 64, floor });
           const frame = mode === "pc" ? Math.min(container, 1024) - 96 : container - 48;
-          const column = frame / cols - STAT_PAD;
+          const column = frame / cols - STAT_PAD - STAT_BORDER;
           const need = statBase(width, K) * px + width.unit * Math.max(STAT_UNIT_MIN, STAT_UNIT_RATIO * px) + (u ? STAT_GAP : 0);
           expect(need, `${container} ${mode} ${cols} ${v}${u}`).toBeLessThanOrEqual(column + 1e-6);
         }
       }
     }
   });
+  it("単位の長さが違う項目が混ざるとき: 全項目の fit の最小値。単位なしの長い数字だけで決めない(幅 320・2 個)", () => {
+    const a = statWidthOf("◯◯◯◯◯◯", "");
+    const b = statWidthOf("◯◯◯◯◯", "年間");
+    const both = statSizePx({ ...base, container: 320, cols: 2, mode: "sp", w: [a, b] });
+    expect(both).toBeLessThan(statSizePx({ ...base, container: 320, cols: 2, mode: "sp", w: a }));
+    expect(both).toBeCloseTo(statSizePx({ ...base, container: 320, cols: 2, mode: "sp", w: b }), 6);
+    // 逆の並びでも同じ
+    expect(statSizePx({ ...base, container: 320, cols: 2, mode: "sp", w: [b, a] })).toBe(both);
+    // 実際に収まる: 数字 + 単位(max(12px, 0.4 倍)× 字数)が、列の中身の幅(136 − 32 = 104px。縦の細線 1px があるので実質 103px)以内(間隔 4px は、その幅の中に入る)
+    for (const x of [a, b]) expect(statBase(x, K) * both + x.unit * Math.max(STAT_UNIT_MIN, STAT_UNIT_RATIO * both) + (x.unit ? STAT_GAP : 0)).toBeLessThanOrEqual(103 + 1e-6);
+  });
   it("1 つだけのとき: 単位の下限は 20px で見込む", () => {
     const width = w("123456", "万円");
     for (const container of [320, 390, 1100]) {
       const px = statSizePx({ container, cols: 1, mode: container >= 768 ? "pc" : "sp", w: width, k: K, num: 88, floor: 36, single: true });
-      const frame = (container >= 768 ? Math.min(container, 1024) - 96 : container - 48) - STAT_PAD;
+      const frame = (container >= 768 ? Math.min(container, 1024) - 96 : container - 48) - STAT_PAD - STAT_BORDER;
       expect(statBase(width, K) * px + width.unit * Math.max(STAT_UNIT_MIN_SINGLE, STAT_UNIT_RATIO * px) + STAT_GAP, String(container)).toBeLessThanOrEqual(frame + 1e-6);
     }
   });
