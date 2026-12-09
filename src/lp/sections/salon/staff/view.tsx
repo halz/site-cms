@@ -13,7 +13,7 @@ export function Staff({ section: s, data, text, editing, look: k = LEGACY_LOOK }
     <section className={sectionPad} {...k.at("sec")}>
       <div className={`${wrap} flex flex-col gap-10`} {...k.at("stack")}>
         <div className="flex flex-col items-center gap-4 text-center" {...k.at("head")}>
-          <Headline section={s} look={k}>{text({ sectionId: s.id, path: "heading", value: p.heading, as: "h2", className: h2 })}</Headline>
+          <Headline section={s} look={k} text={text} editing={editing}>{text({ sectionId: s.id, path: "heading", value: p.heading, as: "h2", className: h2 })}</Headline>
           {text({ sectionId: s.id, path: "lead", value: p.lead, as: "p", className: `max-w-2xl text-[15px] text-(--lp-muted)${k.cls("lp-lead")}` })}
           <LeadHint look={k} editing={editing} heading={p.heading} lead={p.lead} />
         </div>

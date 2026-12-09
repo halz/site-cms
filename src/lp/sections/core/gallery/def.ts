@@ -1,8 +1,8 @@
-import { image, list, LP_LIST_MAX, pickItems, str } from "@/lp/core/kit";
+import { EYEBROW_MAX, image, list, LP_LIST_MAX, pickItems, str } from "@/lp/core/kit";
 import { defineSection } from "@/lp/core/section-def";
 
 export type GalleryImage = { src: string; caption: string };
-export type GalleryProps = { heading: string; lead: string; images: GalleryImage[] };
+export type GalleryProps = { eyebrow: string; heading: string; lead: string; images: GalleryImage[] };
 
 /** ギャラリー: お店・商品・実績などの写真を並べる */
 export const gallery = defineSection<"gallery", GalleryProps>({
@@ -13,8 +13,9 @@ export const gallery = defineSection<"gallery", GalleryProps>({
     { id: "grid", label: "グリッド" },
     { id: "scroll", label: "横に流す" },
   ],
-  defaults: () => ({ heading: "ギャラリー", lead: "", images: [] }),
+  defaults: () => ({ eyebrow: "", heading: "ギャラリー", lead: "", images: [] }),
   normalize: (o, d) => ({
+    eyebrow: str(o.eyebrow, EYEBROW_MAX, d.eyebrow),
     heading: str(o.heading, 80, d.heading),
     lead: str(o.lead, 400, d.lead),
     images: list(o.images, LP_LIST_MAX.gallery, (x) => {

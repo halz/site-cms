@@ -3,16 +3,17 @@
 import { upsertMember } from "@/lp/core/doc";
 import { setSectionProp } from "@/lp/core/edit";
 import { AdminLink, type FieldsProps } from "@/lp/editor/field-kit";
-import { ImageField, TextField, Toggle } from "@/lp/editor/fields";
+import { EyebrowField, ImageField, TextField, Toggle } from "@/lp/editor/fields";
 
 /** 編集画面の「内容」の欄 */
-export function StaffFields({ section, data, ops, pageId, set }: FieldsProps<"staff">) {
+export function StaffFields({ section, doc, data, ops, pageId, set }: FieldsProps<"staff">) {
   const p = section.props;
   const member = (id: number) => p.members.find((m) => m.staffId === id);
   const patch = (id: number, x: Parameters<typeof upsertMember>[2], typing = false) =>
     ops.apply((d) => setSectionProp(d, section.id, "members", upsertMember(p, id, x)), typing ? `${section.id}:members.${id}` : null);
   return (
     <div className="space-y-4">
+      {doc.theme.style !== undefined && <EyebrowField type={section.type} value={p.eyebrow} onChange={(v) => set("eyebrow", v)} />}
       <TextField label="見出し" value={p.heading} maxLength={80} onChange={(v) => set("heading", v)} />
       <TextField label="説明文（任意）" value={p.lead} multiline rows={2} maxLength={400} onChange={(v) => set("lead", v)} />
       {data.staff.length === 0 && <p className="text-[12px] text-subtle">スタッフが登録されていません。</p>}

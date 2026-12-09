@@ -2,14 +2,15 @@
 
 import { REVIEW_COUNTS, REVIEW_POOL } from "@/lp/core/doc";
 import { SectionStatus, type FieldsProps } from "@/lp/editor/field-kit";
-import { TextField, Toggle } from "@/lp/editor/fields";
+import { EyebrowField, TextField, Toggle } from "@/lp/editor/fields";
 
 /** 編集画面の「内容」の欄 */
-export function ReviewsFields({ section, data, set }: FieldsProps<"reviews">) {
+export function ReviewsFields({ section, doc, data, set }: FieldsProps<"reviews">) {
   const p = section.props;
   return (
     <div className="space-y-4">
       <SectionStatus type="reviews" data={data} />
+      {doc.theme.style !== undefined && <EyebrowField type={section.type} value={p.eyebrow} onChange={(v) => set("eyebrow", v)} />}
       <TextField label="見出し" value={p.heading} maxLength={80} onChange={(v) => set("heading", v)} />
       <TextField label="説明文（任意）" value={p.lead} multiline rows={2} maxLength={400} onChange={(v) => set("lead", v)} />
       <fieldset className="space-y-1.5">

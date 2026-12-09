@@ -2,7 +2,7 @@
 
 import { sectionList } from "@/lp/core/doc";
 import { type FieldsProps } from "@/lp/editor/field-kit";
-import { ImageField, ListEditor, SelectField, TextField } from "@/lp/editor/fields";
+import { EyebrowField, ImageField, ListEditor, SelectField, TextField } from "@/lp/editor/fields";
 import { PEOPLE_FACTS, PEOPLE_LIMITS, PEOPLE_LINK_KINDS, PEOPLE_LINK_LABELS, type PeopleLinkKind } from "./def";
 
 const L = PEOPLE_LIMITS;
@@ -12,7 +12,7 @@ export function PeopleFields({ section, set, pageId }: FieldsProps<"people">) {
   const p = section.props;
   return (
     <div className="space-y-4">
-      <TextField label="英字の小見出し" value={p.eyebrow} maxLength={L.eyebrow} onChange={(v) => set("eyebrow", v)} hint="空にすると、「STAFF」を出します。" />
+      <EyebrowField type={section.type} value={p.eyebrow} onChange={(v) => set("eyebrow", v)} />
       <TextField label="見出し" value={p.heading} maxLength={L.heading} onChange={(v) => set("heading", v)} />
       <TextField label="1 行の要約" value={p.lead} maxLength={L.lead} onChange={(v) => set("lead", v)} hint="40 字以内がおすすめです（入力は 60 字まで）。" />
       {!p.lead.trim() && <p className="text-[12px] leading-relaxed text-warning">要約が空のため、公開ページには出ません。</p>}

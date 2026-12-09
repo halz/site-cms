@@ -39,7 +39,11 @@ export const BAND_MIN_PLAIN = 4;
 
 /** 文字数: 太字・リンクの記号を外した、見える文字の数(前後の空白は数えない) */
 export const plainLength = (v: string): number => richPlain(v).trim().length;
+/** 装飾できない文章(質問・札・Google の口コミ・数字の補足・スタッフの紹介文)の文字数: そのまま数える(* や [ ] は、書いたとおり画面に出る) */
+export const literalLength = (v: string): number => v.trim().length;
+/** 太字・リンクを使える文章(def.ts の rich)の合計 / 装飾できない文章の合計。表示と同じ扱いにするため、欄ごとに使い分ける */
 const sum = (xs: readonly string[]): number => xs.reduce((n, v) => n + plainLength(v), 0);
+const sumLiteral = (xs: readonly string[]): number => xs.reduce((n, v) => n + literalLength(v), 0);
 
 const NONE: LpMetrics = { rendered: false, items: 0, chars: 0, media: false, table: false };
 const m = (items: number, chars: number, extra: Partial<Pick<LpMetrics, "media" | "table">> = {}): LpMetrics => ({ rendered: true, items, chars, media: false, table: false, ...extra });
@@ -69,7 +73,7 @@ export function sectionMetrics(s: LpSection, data: LpData): LpMetrics {
     }
     case "staff": {
       const xs = staffForLp(s.props, data.staff);
-      return xs.length ? m(xs.length, sum(xs.map((x) => x.bio)), { media: xs.some((x) => x.photo) }) : NONE;
+      return xs.length ? m(xs.length, sumLiteral(xs.map((x) => x.bio)), { media: xs.some((x) => x.photo) }) : NONE;
     }
     case "gallery":
       return s.props.images.length ? m(s.props.images.length, 0, { media: true }) : NONE;
@@ -81,7 +85,7 @@ export function sectionMetrics(s: LpSection, data: LpData): LpMetrics {
     case "reviews": {
       const g = data.googleReviews;
       const xs = g ? pickReviews(g.items, s.props.sort, s.props.count) : [];
-      return xs.length ? m(xs.length, sum(xs.map((x) => x.text))) : NONE;
+      return xs.length ? m(xs.length, sumLiteral(xs.map((x) => x.text))) : NONE;
     }
     case "map":
       return data.map.embedUrl || data.map.directionsUrl ? m(1, 0, { media: Boolean(data.map.embedUrl) }) : NONE;
@@ -92,7 +96,8 @@ export function sectionMetrics(s: LpSection, data: LpData): LpMetrics {
     case "faq": {
       const xs = s.props.items.filter((x) => x.q.trim());
       // 開いて読む(accordion)は、閉じた状態で見える質問だけ。すべて表示は答えも
-      return xs.length ? m(xs.length, sum(xs.map((x) => (s.variant === "accordion" ? x.q : `${x.q}${x.a}`)))) : NONE;
+      // 質問は装飾できない(そのままの文字数)・答えは太字・リンクの記号を除いた文字数
+      return xs.length ? m(xs.length, xs.reduce((n, x) => n + literalLength(x.q) + (s.variant === "accordion" ? 0 : plainLength(x.a)), 0)) : NONE;
     }
     case "access": {
       const { shop } = data;
@@ -115,7 +120,7 @@ export function sectionMetrics(s: LpSection, data: LpData): LpMetrics {
     }
     case "stats": {
       const xs = s.props.items.filter((x) => x.value.trim());
-      return xs.length ? m(xs.length, sum(xs.map((x) => x.caption)), { media: s.variant === "photo" && Boolean(s.props.image) }) : NONE;
+      return xs.length ? m(xs.length, sumLiteral(xs.map((x) => x.caption)), { media: s.variant === "photo" && Boolean(s.props.image) }) : NONE;
     }
     case "flow": {
       const xs = s.props.steps.filter((x) => x.title.trim() || x.body.trim());
@@ -123,7 +128,7 @@ export function sectionMetrics(s: LpSection, data: LpData): LpMetrics {
     }
     case "people": {
       const xs = s.props.items.filter((x) => x.name.trim());
-      return xs.length ? m(xs.length, sum(xs.flatMap((x) => [x.bio, ...x.facts])), { media: xs.some((x) => x.photo) }) : NONE;
+      return xs.length ? m(xs.length, sum(xs.map((x) => x.bio)) + sumLiteral(xs.flatMap((x) => x.facts)), { media: xs.some((x) => x.photo) }) : NONE;
     }
     case "news": {
       const xs = visibleNews(s.props, data.today, s.variant === "cards" ? 4 : 5);

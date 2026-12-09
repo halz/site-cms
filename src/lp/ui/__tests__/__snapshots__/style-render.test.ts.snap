@@ -2,7 +2,7 @@
 
 exports[`スタイルあり > bold > 密度 airy 1`] = `
 {
-  "editing": "181292 fca1fc6beee0a73b",
+  "editing": "178147 8c5f5dced484ffa6",
   "empty": "99661 9693a8bec59bbe5a",
   "public": "158801 0592aeed62834bce",
 }
@@ -10,7 +10,7 @@ exports[`スタイルあり > bold > 密度 airy 1`] = `
 
 exports[`スタイルあり > bold > 密度 normal 1`] = `
 {
-  "editing": "181292 fca1fc6beee0a73b",
+  "editing": "178147 8c5f5dced484ffa6",
   "empty": "99663 0c1e245527e93c72",
   "public": "158803 3de346975c93a596",
 }
@@ -18,7 +18,7 @@ exports[`スタイルあり > bold > 密度 normal 1`] = `
 
 exports[`スタイルあり > bold > 密度 tight 1`] = `
 {
-  "editing": "181292 fca1fc6beee0a73b",
+  "editing": "178147 8c5f5dced484ffa6",
   "empty": "99662 b4fd0b03bfd00159",
   "public": "158802 175f3c5e218078e4",
 }
@@ -26,7 +26,7 @@ exports[`スタイルあり > bold > 密度 tight 1`] = `
 
 exports[`スタイルあり > classic > 密度 airy 1`] = `
 {
-  "editing": "181292 fca1fc6beee0a73b",
+  "editing": "178147 8c5f5dced484ffa6",
   "empty": "99474 053fe65d3d20be76",
   "public": "158614 0d1419706d4da0a0",
 }
@@ -34,7 +34,7 @@ exports[`スタイルあり > classic > 密度 airy 1`] = `
 
 exports[`スタイルあり > classic > 密度 normal 1`] = `
 {
-  "editing": "181292 fca1fc6beee0a73b",
+  "editing": "178147 8c5f5dced484ffa6",
   "empty": "99476 833599727b69f542",
   "public": "158616 0ff16113c0c1fde8",
 }
@@ -42,7 +42,7 @@ exports[`スタイルあり > classic > 密度 normal 1`] = `
 
 exports[`スタイルあり > classic > 密度 tight 1`] = `
 {
-  "editing": "181292 fca1fc6beee0a73b",
+  "editing": "178147 8c5f5dced484ffa6",
   "empty": "99475 6ad1189d04d368a2",
   "public": "158615 53996306376729d5",
 }
@@ -50,7 +50,7 @@ exports[`スタイルあり > classic > 密度 tight 1`] = `
 
 exports[`スタイルあり > minimal > 密度 airy 1`] = `
 {
-  "editing": "181292 fca1fc6beee0a73b",
+  "editing": "178147 8c5f5dced484ffa6",
   "empty": "99619 9010f370350e45f8",
   "public": "158759 c3c63bf0aa9eb075",
 }
@@ -58,7 +58,7 @@ exports[`スタイルあり > minimal > 密度 airy 1`] = `
 
 exports[`スタイルあり > minimal > 密度 normal 1`] = `
 {
-  "editing": "181292 fca1fc6beee0a73b",
+  "editing": "178147 8c5f5dced484ffa6",
   "empty": "99621 d056cb7132bd188a",
   "public": "158761 57f8c294b6f1e3b1",
 }
@@ -66,7 +66,7 @@ exports[`スタイルあり > minimal > 密度 normal 1`] = `
 
 exports[`スタイルあり > minimal > 密度 tight 1`] = `
 {
-  "editing": "181292 fca1fc6beee0a73b",
+  "editing": "178147 8c5f5dced484ffa6",
   "empty": "99620 0b13339e285d155d",
   "public": "158760 ad1b5f683f5a38bd",
 }
@@ -74,7 +74,7 @@ exports[`スタイルあり > minimal > 密度 tight 1`] = `
 
 exports[`スタイルあり > natural > 密度 airy 1`] = `
 {
-  "editing": "181292 fca1fc6beee0a73b",
+  "editing": "178147 8c5f5dced484ffa6",
   "empty": "99552 61d143a8c195cecd",
   "public": "158692 c80da72f6405b7de",
 }
@@ -82,7 +82,7 @@ exports[`スタイルあり > natural > 密度 airy 1`] = `
 
 exports[`スタイルあり > natural > 密度 normal 1`] = `
 {
-  "editing": "181292 fca1fc6beee0a73b",
+  "editing": "178147 8c5f5dced484ffa6",
   "empty": "99554 6ee1327ded88927d",
   "public": "158694 a1ad7731a16741f1",
 }
@@ -90,7 +90,7 @@ exports[`スタイルあり > natural > 密度 normal 1`] = `
 
 exports[`スタイルあり > natural > 密度 tight 1`] = `
 {
-  "editing": "181292 fca1fc6beee0a73b",
+  "editing": "178147 8c5f5dced484ffa6",
   "empty": "99553 4150403178627c73",
   "public": "158693 ddea490a372d6266",
 }
@@ -98,7 +98,7 @@ exports[`スタイルあり > natural > 密度 tight 1`] = `
 
 exports[`スタイルあり > pop > 密度 airy 1`] = `
 {
-  "editing": "181292 fca1fc6beee0a73b",
+  "editing": "178147 8c5f5dced484ffa6",
   "empty": "99812 9c4bfe2c3650a6ec",
   "public": "158952 3358be658843b197",
 }
@@ -106,7 +106,7 @@ exports[`スタイルあり > pop > 密度 airy 1`] = `
 
 exports[`スタイルあり > pop > 密度 normal 1`] = `
 {
-  "editing": "181292 fca1fc6beee0a73b",
+  "editing": "178147 8c5f5dced484ffa6",
   "empty": "99814 3d85074272d53e08",
   "public": "158954 567f5081af7676bc",
 }
@@ -114,7 +114,7 @@ exports[`スタイルあり > pop > 密度 normal 1`] = `
 
 exports[`スタイルあり > pop > 密度 tight 1`] = `
 {
-  "editing": "181292 fca1fc6beee0a73b",
+  "editing": "178147 8c5f5dced484ffa6",
   "empty": "99813 5289104af28b4933",
   "public": "158953 21724b7dc0034a8c",
 }

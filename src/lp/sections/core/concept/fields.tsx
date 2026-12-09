@@ -2,13 +2,14 @@
 
 import { setVariant } from "@/lp/core/edit";
 import { type FieldsProps } from "@/lp/editor/field-kit";
-import { ImageField, TextField } from "@/lp/editor/fields";
+import { EyebrowField, ImageField, TextField } from "@/lp/editor/fields";
 
 /** 編集画面の「内容」の欄 */
-export function ConceptFields({ section, ops, pageId, set }: FieldsProps<"concept">) {
+export function ConceptFields({ section, doc, ops, pageId, set }: FieldsProps<"concept">) {
   const p = section.props;
   return (
     <div className="space-y-4">
+      {doc.theme.style !== undefined && <EyebrowField type={section.type} value={p.eyebrow} onChange={(v) => set("eyebrow", v)} />}
       <TextField label="見出し" value={p.heading} maxLength={80} onChange={(v) => set("heading", v)} />
       <TextField label="本文" value={p.body} multiline rows={7} maxLength={2000} onChange={(v) => set("body", v)} />
       {section.variant === "photo" ? (

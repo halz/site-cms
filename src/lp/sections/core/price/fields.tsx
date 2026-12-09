@@ -2,7 +2,7 @@
 
 import { sectionList } from "@/lp/core/doc";
 import { type FieldsProps } from "@/lp/editor/field-kit";
-import { ImageField, ListEditor, SelectField, TextField, Toggle } from "@/lp/editor/fields";
+import { EyebrowField, ImageField, ListEditor, SelectField, TextField, Toggle } from "@/lp/editor/fields";
 import { ChevronDown, ChevronUp, PlusIcon, TrashIcon } from "@/lp/host/ui";
 import { PRICE_LIMITS, type PriceCategory } from "./def";
 
@@ -21,7 +21,7 @@ export function PriceFields({ section, set, pageId }: FieldsProps<"price">) {
   };
   return (
     <div className="space-y-4">
-      <TextField label="英字の小見出し" value={p.eyebrow} maxLength={L.eyebrow} onChange={(v) => set("eyebrow", v)} hint="空にすると、「PRICE」を出します。" />
+      <EyebrowField type={section.type} value={p.eyebrow} onChange={(v) => set("eyebrow", v)} />
       <TextField label="見出し" value={p.heading} maxLength={L.heading} onChange={(v) => set("heading", v)} />
       <TextField label="1 行の要約" value={p.lead} maxLength={L.lead} onChange={(v) => set("lead", v)} hint="40 字以内がおすすめです（入力は 60 字まで）。数字や条件（「税込」「◯◯円から」など）を 1 つ入れると伝わります。" />
       {!p.lead.trim() && <p className="text-[12px] leading-relaxed text-warning">要約が空のため、公開ページには出ません。</p>}

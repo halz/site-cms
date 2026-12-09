@@ -2,10 +2,10 @@
 
 import { INSTAGRAM_COUNTS } from "@/lp/core/doc";
 import { AdminLink, type FieldsProps } from "@/lp/editor/field-kit";
-import { TextField, Toggle } from "@/lp/editor/fields";
+import { EyebrowField, TextField, Toggle } from "@/lp/editor/fields";
 
 /** 編集画面の「内容」の欄 */
-export function InstagramFields({ section, data, set }: FieldsProps<"instagram">) {
+export function InstagramFields({ section, doc, data, set }: FieldsProps<"instagram">) {
   const p = section.props;
   const ig = data.instagram;
   return (
@@ -22,6 +22,7 @@ export function InstagramFields({ section, data, set }: FieldsProps<"instagram">
         )}{" "}
         <AdminLink to="instagram" />
       </div>
+      {doc.theme.style !== undefined && <EyebrowField type={section.type} value={p.eyebrow} onChange={(v) => set("eyebrow", v)} />}
       <TextField label="見出し" value={p.heading} maxLength={80} onChange={(v) => set("heading", v)} />
       <TextField label="説明文（任意）" value={p.lead} multiline rows={2} maxLength={400} onChange={(v) => set("lead", v)} />
       <fieldset className="space-y-1.5">

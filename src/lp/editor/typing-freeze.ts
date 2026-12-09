@@ -27,3 +27,19 @@ export function checkTyping(t: TypingTrack, doc: LpDoc, editorConnected: boolean
   const byTyping = doc === t.typed;
   return { release: !editorConnected || !byTyping, track: { checked: doc, typed: null } };
 }
+
+/**
+ * 欄(文字を打つ場所)・道具(太字・リンクの道具とリンクの窓。editable-text.tsx の RICH_UI_ATTR)から、フォーカスが外れたときの扱い。
+ *   keep = 固定を続ける: 欄から道具へ移った(リンクの窓の入力欄へ移るなど)・道具から欄へ戻った・道具の中で移った。
+ *          これらは「欄を離れた」ではない(離れた扱いにすると、余白の判定が切り替わって、本文が動く)
+ *   release = 固定をやめて数え直す: 欄・道具から、それ以外(別の場所・何も無い)へ移った
+ *   ignore = 欄でも道具でもない場所のフォーカス(関係しない)
+ * 欄から別の欄へ移るときは release(次の欄で、あらためて固定する)。from・to は、フォーカスが外れた要素・移った先(無ければ other)の種類
+ */
+export type FocusPlace = "field" | "tool" | "other";
+export function blurAction(from: FocusPlace, to: FocusPlace): "keep" | "release" | "ignore" {
+  if (from === "other") return "ignore";
+  if (to === "tool") return "keep";
+  if (from === "tool" && to === "field") return "keep";
+  return "release";
+}

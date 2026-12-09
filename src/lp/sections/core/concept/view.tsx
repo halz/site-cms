@@ -5,7 +5,7 @@ export function Concept({ section: s, text, editing, look: k = LEGACY_LOOK }: Se
   const p = s.props;
   const rawHeading = text({ sectionId: s.id, path: "heading", value: p.heading, as: "h2", className: h2 });
   const heading = (
-    <Headline section={s} look={k}>
+    <Headline section={s} look={k} text={text} editing={editing}>
       {rawHeading}
     </Headline>
   );
@@ -40,7 +40,7 @@ export function Concept({ section: s, text, editing, look: k = LEGACY_LOOK }: Se
     <section className={sectionPad} {...k.at("sec")}>
       <div className={`${wrap} flex flex-col items-center gap-7 text-center`} {...k.at("start")}>
         {/* 中央の案は、見出しのまとまり(head)にする: 寄せ・下の飾り(線・二重線・マーカー)はスタイルが決める。飾りがあるスタイルでは、下の細い線(hline)は出さない */}
-        <Headline section={s} look={k} head>
+        <Headline section={s} look={k} text={text} editing={editing} head>
           {rawHeading}
         </Headline>
         <span className="h-px w-12 bg-(--lp-accent)" aria-hidden data-lpm-line="center" {...k.at("hline")} />

@@ -279,6 +279,147 @@ test.describe("編集画面", () => {
     expect(await page.locator("[data-lp-root]").innerText()).not.toContain("要約(1 行)を入れると");
   });
 
+  test("英字ラベルの直接編集: 空にしても欄は同じ場所に残り(フォーカス・位置が動かない)、自動のラベルが薄い文字で見える。離れると保存され、公開は自動のラベルに戻る", async ({ page }) => {
+    await resetPage("style");
+    const concept = () => sec("concept", "c1", "center", { eyebrow: "ABOUT", heading: "コンセプト", body: "短い文章です。" });
+    await install("style", [sec("hero", "h", "center"), concept()], THEME("natural"));
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await openEditor(page, "style");
+    const label = frame(page, "c1").locator(".lp-eyebrow");
+    await expect(label).toHaveText("ABOUT");
+    const heading = frame(page, "c1").locator("h2");
+    const top = async () => ({ label: (await label.boundingBox())!.y, heading: (await heading.boundingBox())!.y });
+    const before = await top();
+    const handle = await label.elementHandle();
+    await label.click();
+    await page.keyboard.press("ControlOrMeta+A");
+    await page.keyboard.press("Backspace");
+    // 空にしても、同じ欄のまま(作り直さない)・フォーカスが残る・位置が動かない。自動のラベルは placeholder(薄い文字)で見える
+    expect(await handle!.evaluate((el) => el.isConnected && document.activeElement === el), "同じ欄にフォーカスが残る").toBe(true);
+    await expect(label).toHaveAttribute("data-placeholder", "CONCEPT");
+    expect(await label.innerText()).toBe("");
+    expect(await top(), "位置が動かない").toEqual(before);
+    // そのまま打ち直せる
+    await page.keyboard.type("MY LABEL");
+    await expect(label).toHaveText("MY LABEL");
+    expect(await handle!.evaluate((el) => el.isConnected && document.activeElement === el)).toBe(true);
+    expect((await top()).heading, "ラベルの文字が変わっても見出しは動かない").toBe(before.heading);
+    // もう一度空にして、欄を離れる = 保存される(空 = 自動)
+    await page.keyboard.press("ControlOrMeta+A");
+    await page.keyboard.press("Backspace");
+    await page.locator("[data-lp-canvas]").click({ position: { x: 4, y: 4 } });
+    await waitSaved(page);
+    await expect(label).toHaveAttribute("data-placeholder", "CONCEPT");
+    // 公開と同じ描き方のプレビューは、自動のラベル
+    await preview(page, "style", 1100);
+    await expect(page.locator("[data-lp-root] .lp-eyebrow").filter({ hasText: "CONCEPT" })).toHaveCount(1);
+    await expect(page.locator("[data-lp-root] .lp-eyebrow").filter({ hasText: "MY LABEL" })).toHaveCount(0);
+  });
+
+  test("空の英字ラベルの案内(自動で入るラベル)が、5 スタイルとも編集画面で見える(飾りが ::before を使うスタイルでも)", async ({ page }) => {
+    test.setTimeout(90_000);
+    await page.setViewportSize({ width: 1280, height: 800 });
+    for (const style of LP_STYLE_IDS) {
+      await resetPage("style");
+      await install("style", [sec("hero", "h", "center"), sec("concept", "c1", "center", { eyebrow: "", heading: "コンセプト", body: "短い文章です。" }), sec("faq", "f1", "list", { eyebrow: "", heading: "質問", items: [{ q: "q", a: "a" }] })], THEME(style));
+      await openEditor(page, "style");
+      for (const [id, auto] of [["c1", "CONCEPT"], ["f1", "FAQ"]] as const) {
+        const label = frame(page, id).locator(".lp-eyebrow");
+        await expect(label).toHaveAttribute("data-placeholder", auto);
+        const shown = await label.evaluate((el) => ["::before", "::after"].map((p) => getComputedStyle(el, p).content));
+        expect(shown.some((c) => c.includes(auto)), `${style} ${id}: 案内文が出る(${shown.join(" / ")})`).toBe(true);
+        expect(shown.filter((c) => c.includes(auto)), `${style} ${id}: 二重に出ない`).toHaveLength(1);
+        // 行の高さを保つ(空のとき、ラベルが小さな点だけになって見出しが上へ動かない)
+        expect((await label.boundingBox())!.height, `${style} ${id}: ラベルの高さ`).toBeGreaterThanOrEqual(12);
+      }
+    }
+  });
+
+  test("英字ラベルの欄(サイドバー): 新方式のページだけ。空のとき自動のラベルを placeholder で見せ、案内を出す。従来方式のページには欄が出ない", async ({ page }) => {
+    await resetPage("style");
+    await install("style", [sec("hero", "h", "center"), sec("concept", "c1", "center", { heading: "コンセプト", body: "短い文章です。" }), sec("price", "p1", "list", { heading: "料金", lead: "x", categories: [{ name: "基本", note: "", rows: [row(0)] }] })], THEME("natural"));
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await openEditor(page, "style");
+    const field = page.getByLabel("英字の小見出し");
+    const openContent = async (id: string) => {
+      await frame(page, id).locator("h2").click();
+      await page.getByRole("tab", { name: "内容" }).click();
+    };
+    for (const [id, auto] of [["c1", "CONCEPT"], ["p1", "PRICE"]] as const) {
+      await openContent(id);
+      await expect(field).toHaveAttribute("placeholder", auto);
+      await expect(field).toHaveAttribute("maxlength", "24");
+      await expect(page.getByText("空のままなら自動で入ります")).toBeVisible();
+    }
+    // 従来方式のページ: コンセプトに欄が出ない(料金は今までどおり出る)
+    await install("style", [sec("hero", "h", "center"), sec("concept", "c1", "center", { heading: "コンセプト", body: "短い文章です。" }), sec("price", "p1", "list", { heading: "料金", lead: "x", categories: [{ name: "基本", note: "", rows: [row(0)] }] })], { style: undefined, color: undefined, density: undefined });
+    await openEditor(page, "style");
+    await openContent("c1");
+    await expect(page.getByLabel("見出し", { exact: true })).toBeVisible();
+    await expect(field).toHaveCount(0);
+  });
+
+  test("太字・リンクの道具とリンクの窓へフォーカスが移っても、「欄を離れた」扱いにならない(本文が動かない)。窓を閉じて別の場所へ移ると、数え直す", async ({ page }) => {
+    // QA の再現: 161 字の本文で Backspace 2 回 → 3 字を選ぶ →「リンク」を押す(窓が選んだ文字から約 44px ずれていた。本文の余白が「通常」から「短い」へ切り替わるため)
+    await resetPage("style");
+    await install("style", [sec("hero", "h", "center"), sec("concept", "c1", "center", { heading: "コンセプト", body: words(161) })], THEME("natural"));
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await openEditor(page, "style");
+    const section = frame(page, "c1");
+    const body = section.locator("[contenteditable].lp-body");
+    const offset = async () => (await body.boundingBox())!.y - (await section.boundingBox())!.y;
+    const MOD = process.platform === "darwin" ? "Meta" : "Control";
+    await body.click();
+    await page.keyboard.press(`${MOD}+End`);
+    const before = await offset();
+    await page.keyboard.press("Backspace");
+    await page.keyboard.press("Backspace"); // 159 字 = 数え直せば「短い」。打っている間は固定
+    expect(await offset(), "打っている間は動かない").toBe(before);
+    for (let i = 0; i < 3; i++) await page.keyboard.press("Shift+ArrowLeft");
+    const tools = page.getByRole("toolbar", { name: "文字の装飾" });
+    await expect(tools).toBeVisible();
+    expect(await offset(), "道具が出ても動かない").toBe(before);
+    await tools.getByRole("button", { name: "リンク" }).click();
+    const dlg = page.getByRole("dialog", { name: "リンクを付ける" });
+    await expect(dlg).toBeVisible();
+    await expect(dlg.locator("input:not([type='radio']), select").first()).toBeFocused(); // フォーカスは窓の中
+    expect(await offset(), "リンクの窓へフォーカスが移っても動かない").toBe(before);
+    // 窓の中で操作しても(種類を替える)動かない
+    await dlg.getByRole("radio", { name: "URL" }).focus();
+    await page.keyboard.press("Space");
+    expect(await offset()).toBe(before);
+    // Esc で窓を閉じると、欄にフォーカスが戻る。まだ「打っている」ので動かない
+    await page.keyboard.press("Escape");
+    await expect(dlg).toHaveCount(0);
+    expect(await offset(), "窓を閉じて欄に戻っても動かない").toBe(before);
+    // 欄を離れる(別の場所へ)と、いまの内容で数え直す: 159 字 = 短い → 余白が変わる
+    await page.locator("[data-lp-canvas]").click({ position: { x: 4, y: 4 } });
+    await expect.poll(offset).not.toBe(before);
+  });
+
+  test("リンクの窓を開いたまま、窓の外(キャンバス)を押しても、数え直す(固定が残らない)", async ({ page }) => {
+    await resetPage("style");
+    await install("style", [sec("hero", "h", "center"), sec("concept", "c1", "center", { heading: "コンセプト", body: words(161) })], THEME("natural"));
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await openEditor(page, "style");
+    const section = frame(page, "c1");
+    const body = section.locator("[contenteditable].lp-body");
+    const offset = async () => (await body.boundingBox())!.y - (await section.boundingBox())!.y;
+    const MOD = process.platform === "darwin" ? "Meta" : "Control";
+    await body.click();
+    await page.keyboard.press(`${MOD}+End`);
+    const before = await offset();
+    await page.keyboard.press("Backspace");
+    await page.keyboard.press("Backspace");
+    for (let i = 0; i < 3; i++) await page.keyboard.press("Shift+ArrowLeft");
+    await page.getByRole("toolbar", { name: "文字の装飾" }).getByRole("button", { name: "リンク" }).click();
+    await expect(page.getByRole("dialog", { name: "リンクを付ける" })).toBeVisible();
+    expect(await offset()).toBe(before);
+    await page.locator("[data-lp-canvas]").click({ position: { x: 4, y: 4 } });
+    await expect(page.getByRole("dialog", { name: "リンクを付ける" })).toHaveCount(0);
+    await expect.poll(offset).not.toBe(before);
+  });
+
   test("従来方式(スタイルなし)の編集画面には、要約の注意も、補った英字ラベルも出ない", async ({ page }) => {
     await resetPage("style");
     await install("style", [sec("hero", "h", "center"), sec("concept", "c1", "center", { heading: "コンセプト", body: words(20) }), sec("price", "p1", "list", { heading: "料金", lead: "", categories: [{ name: "基本", note: "", rows: [row(0)] }] })], {

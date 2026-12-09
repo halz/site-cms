@@ -33,7 +33,7 @@ function Directions({ data }: { data: Pick<LpSources, "map"> }) {
   );
 }
 
-export function Access({ section: s, data, text, look: k = LEGACY_LOOK }: SectionProps<"access">) {
+export function Access({ section: s, data, text, editing, look: k = LEGACY_LOOK }: SectionProps<"access">) {
   const p = s.props;
   const rows = shopRows(data, p.showHours, k);
   const showMap = p.showMap && Boolean(data.map.embedUrl || data.map.directionsUrl);
@@ -47,7 +47,7 @@ export function Access({ section: s, data, text, look: k = LEGACY_LOOK }: Sectio
       ))}
     </dl>
   );
-  const heading = <Headline section={s} look={k}>{text({ sectionId: s.id, path: "heading", value: p.heading, as: "h2", className: h2 })}</Headline>;
+  const heading = <Headline section={s} look={k} text={text} editing={editing}>{text({ sectionId: s.id, path: "heading", value: p.heading, as: "h2", className: h2 })}</Headline>;
   const note = text({ sectionId: s.id, path: "note", value: p.note, as: "p", className: "text-[13px] leading-relaxed text-(--lp-muted)" });
   if (s.variant === "card") {
     return (

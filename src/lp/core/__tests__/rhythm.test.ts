@@ -320,3 +320,48 @@ describe("帯 × カードの色の組み合わせは、文字・補助文字・
     expect(n).toBe(2 * (40 + 8));
   });
 });
+
+describe("文字数の数え方: 装飾できない文章は、書いたとおりの文字数(太字・リンクの記号を除かない)", () => {
+  // 「**」で挟んだ文章は、太字を使える欄なら記号が消えて短くなる。装飾できない欄では、記号も画面にそのまま出るので、そのまま数える。
+  // 160 字ちょうど = 短い(境界を含む)、161 字 = 通常、で、表示と判定が食い違わない
+  const bold = (n: number) => `**${"あ".repeat(n - 4)}**`; // 見える長さ n(記号を含む)
+  const chars = (s: LpSection) => sectionMetrics(s, FULL_DATA).chars;
+  const size = (s: LpSection) => sizeOf(sectionMetrics(s, FULL_DATA));
+  const faq = (q: string, a: string, variant = "list") => sec("faq", "f", { variant }, { items: [{ q, a }] });
+
+  it("よくある質問: 質問は通常の文字数・答えは装飾を除いた文字数。境界 160 / 161", () => {
+    expect(chars(faq(bold(10), ""))).toBe(10); // 質問の ** は数える
+    expect(chars(faq("質問", bold(10)))).toBe(2 + 6); // 答えの ** は数えない(太字を使える欄)
+    expect(chars(faq(bold(10), bold(10)))).toBe(10 + 6);
+    expect(size(faq(bold(160), ""))).toBe("s");
+    expect(size(faq(bold(161), ""))).toBe("m");
+    expect(size(faq("質問", bold(160 - 2 + 4)))).toBe("s"); // 答えは 2 + 156 = 158 字
+    expect(size(faq("あ", `${"あ".repeat(158)}**あ**`))).toBe("s"); // 質問 1 + 答え(記号を除いて)159 = 160
+    expect(size(faq("あ", `${"あ".repeat(159)}**あ**`))).toBe("m"); // 質問 1 + 答え 160 = 161
+  });
+
+  it("よくある質問(開いて読む): 閉じた状態で見える質問だけ。質問の記号は数える", () => {
+    expect(chars(faq(bold(10), "答え", "accordion"))).toBe(10);
+    expect(size(faq(bold(160), "答え".repeat(100), "accordion"))).toBe("s");
+    expect(size(faq(bold(161), "", "accordion"))).toBe("m");
+  });
+
+  it("装飾できない欄(スタッフの紹介文・口コミの本文・数字の補足・人の札)も、そのまま数える", () => {
+    const withBold = (n: number) => bold(n);
+    const staff = (bio: string) => sectionMetrics(sec("staff", "s", {}, { members: [{ staffId: 1, hidden: false, photo: null, bio }] }), FULL_DATA).chars;
+    expect(staff(withBold(10))).toBe(10);
+    const stats = (caption: string) => sectionMetrics(sec("stats", "s", { variant: "row" }, { items: [{ value: "1", unit: "", label: "a", caption }] }), FULL_DATA).chars;
+    expect(stats(withBold(10))).toBe(10);
+    const people = (facts: string[], bio = "") => sectionMetrics(sec("people", "p", {}, { items: [{ name: "山田", role: "", bio, facts, photo: null }] }), FULL_DATA).chars;
+    expect(people([withBold(10)])).toBe(10);
+    expect(people([], withBold(10))).toBe(6); // 紹介文(bio)は太字を使える欄: 記号は数えない
+    const reviewsData = { ...FULL_DATA, googleReviews: { ...FULL_DATA.googleReviews!, items: [{ ...FULL_DATA.googleReviews!.items[0], text: withBold(10) }] } };
+    expect(sectionMetrics(sec("reviews", "r", {}, { count: 3, sort: "recent" }), reviewsData).chars).toBe(10);
+  });
+
+  it("太字・リンクを使える欄(コンセプトの本文・理由の本文・お客様の声)は、これまでどおり記号を除く", () => {
+    expect(chars(sec("concept", "c", {}, { body: bold(10) }))).toBe(6);
+    expect(chars(sec("reasons", "r", {}, { items: [{ title: "t", body: bold(10) }] }))).toBe(6);
+    expect(chars(sec("voices", "v", {}, { items: [{ text: bold(10), name: "", attribute: "" }] }))).toBe(6);
+  });
+});

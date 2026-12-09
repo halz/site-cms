@@ -5,7 +5,7 @@
 // 動き(lp-motion.css)の目印: data-lpm-hero(順に出す文字)・data-lpm-settle(落ち着く写真)・data-lpm-line(引かれる線)・
 // data-lpm-stagger(ul・ol 以外の一覧)・data-lpm-row(横に流す一覧)・data-lp-btn(ボタン)。セクションの中身と ul・ol の一覧には目印なしで動きが付く
 import type { CSSProperties, ReactNode } from "react";
-import { autoEyebrow, showsEyebrow } from "@/lp/core/chapters";
+import { autoEyebrow, headTexts, showsEyebrow } from "@/lp/core/chapters";
 import { type LpButton, type LpLinkData, type LpSection, type LpSectionData, type LpSectionOf, type LpSectionType, type LpSources, resolveButton } from "@/lp/core/doc";
 import type { LpRhythm } from "@/lp/core/rhythm";
 import { richContent } from "./rich";
@@ -195,14 +195,20 @@ export function SectionHead({
  * 新方式(スタイルあり)のページだけ。従来方式・補わない種類(メインビジュアル・予約の帯・見出しの無い地図)は children をそのまま返す(HTML が変わらない)。
  * 包む箱は親の寄せを引き継ぐ(items-[inherit])ので、中央寄せ・左寄せのどちらの見出しの中でも使える。head = 見出しのまとまりの印(寄せ・下の飾りをスタイルが決める)も付ける
  */
-export function Headline({ section, look, children, head = false }: { section: LpSection; look: LpLook; children: ReactNode; head?: boolean }) {
+export function Headline({ section, look, children, head = false, text, editing = false }: { section: LpSection; look: LpLook; children: ReactNode; head?: boolean; text: LpTextRender; editing?: boolean }) {
   if (!look.styled) return children;
-  const label = showsEyebrow(section) ? autoEyebrow(section.type) : null;
+  const auto = autoEyebrow(section.type);
+  const { eyebrow: own, heading } = headTexts(section);
+  // 編集画面では、英字ラベルが出る(または出せる)種類は、いつも同じ欄を置く(中身が空になっても欄を作り直さない = 打っている途中でフォーカス・位置が動かない)。
+  // 空のあいだは、自動で入るラベルを薄い文字(placeholder)で見せる。公開ページ・プレビューは、出るときだけ
+  const present = showsEyebrow(section) || (editing && auto !== null && (section.type !== "map" || heading.trim() !== ""));
+  const label = present ? (own.trim() ? own : auto) : null;
   // ラベルが出る・出ないが切り替わっても(見出しを全部消した・打ち始めた)、見出しの欄を作り直さない(フォーカスが外れるため)。
   // 新方式では、いつも同じ枠で包み、ラベルが無いときは display: contents で、枠が無いのと同じ並びにする
+  const labelClass = `text-[12px] leading-none font-semibold tracking-[0.2em] uppercase text-(--lp-accent)${look.cls("lp-eyebrow")}`;
   return (
     <div className={label ? "flex flex-col items-[inherit] gap-3" : "contents"} {...(head && label ? look.at("head") : null)}>
-      {label ? <p className={`text-[12px] leading-none font-semibold tracking-[0.2em] uppercase text-(--lp-accent)${look.cls("lp-eyebrow")}`}>{label}</p> : null}
+      {label ? editing ? text({ sectionId: section.id, path: "eyebrow", value: own, as: "p", className: labelClass }) : <p className={labelClass}>{label}</p> : null}
       {children}
     </div>
   );
