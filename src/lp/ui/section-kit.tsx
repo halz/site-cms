@@ -193,7 +193,7 @@ export function SectionHead({
 /**
  * 見出しの型(P6b。仕様 3.5): 英字ラベルを持たない種類(コンセプト・選ばれる理由・よくある質問など)の見出しの上に、種類から補った英字ラベルを出す(保存はしない)。
  * 新方式(スタイルあり)のページだけ。従来方式・補わない種類(メインビジュアル・予約の帯・見出しの無い地図)は children をそのまま返す(HTML が変わらない)。
- * 包む箱は親の寄せを引き継ぐ(items-[inherit])ので、中央寄せ・左寄せのどちらの見出しの中でも使える。head = 見出しのまとまりの印(寄せ・下の飾りをスタイルが決める)も付ける
+ * 包む箱は親の寄せを引き継ぐ([align-items:inherit]。Tailwind は items-[inherit] を CSS にしない)ので、中央寄せ・左寄せのどちらの見出しの中でも使える。head = 見出しのまとまりの印(寄せ・下の飾りをスタイルが決める)も付ける
  */
 export function Headline({ section, look, children, head = false, text, editing = false }: { section: LpSection; look: LpLook; children: ReactNode; head?: boolean; text: LpTextRender; editing?: boolean }) {
   if (!look.styled) return children;
@@ -207,7 +207,7 @@ export function Headline({ section, look, children, head = false, text, editing 
   // 新方式では、いつも同じ枠で包み、ラベルが無いときは display: contents で、枠が無いのと同じ並びにする
   const labelClass = `text-[12px] leading-none font-semibold tracking-[0.2em] uppercase text-(--lp-accent)${look.cls("lp-eyebrow")}`;
   return (
-    <div className={label ? "flex flex-col items-[inherit] gap-3" : "contents"} {...(head && label ? look.at("head") : null)}>
+    <div className={label ? "flex flex-col [align-items:inherit] gap-3" : "contents"} {...(head && label ? look.at("head") : null)}>
       {label ? editing ? text({ sectionId: section.id, path: "eyebrow", value: own, as: "p", className: labelClass }) : <p className={labelClass}>{label}</p> : null}
       {children}
     </div>

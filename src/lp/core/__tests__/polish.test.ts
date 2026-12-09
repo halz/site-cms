@@ -2,8 +2,8 @@
 // 薄い強調色のボタンの線・色帯の反転・お店の色を直した理由の知らせ・暗い色の無彩色のしきい値
 import { describe, expect, it } from "vitest";
 import { AA, accentBandIsInverted, BTN_SHAPE_MIN, contrast, hexToOklch, needsButtonEdge, neutralChroma, oklabDistance, paletteFromBrand } from "../color";
-import { colorNotice, colorNoticeItems, colorReasons, LP_COLOR_REASON_MAX, LP_COLOR_REASON_TEXT, LP_COLOR_TEXT_SHORT, type LpColorReason, reasonsOf, WHITE_L } from "../correction";
-import { BTN_EDGE_W, colorAttrs, LP_PRESET_IDS, LP_STYLE_IDS, LP_STYLES, presetBase, resolveTheme, styledColors } from "../style";
+import { colorNotice, colorNoticeItems, colorReasons, LP_COLOR_REASON_MAX, LP_COLOR_REASON_MIN_DELTA, LP_COLOR_REASON_TEXT, LP_COLOR_TEXT_SHORT, type LpColorReason, reasonsOf, WHITE_L } from "../correction";
+import { BTN_EDGE_W, colorAttrs, LP_PRESET_IDS, LP_STYLE_IDS, LP_STYLES, type LpStyleId, presetBase, resolveTheme, styledColors } from "../style";
 import { finalizePalette } from "../color";
 import { ALL_COLORS } from "./colors";
 
@@ -319,49 +319,68 @@ describe("お店の色を直したときの知らせ(5.2)", () => {
     expect(colorNotice(DARK, "natural")).toEqual([]);
   });
 
-  it("text の文: ボタンの色が変わっていないときだけ「ボタンはお選びの色のままです」。変わっているときは後半を外した短い文", () => {
+  it("text の文: ボタンの色が見て分かるほど変わった(OKLab の距離 0.02 以上)ときだけ後半を外した短い文。見えない微調整・変わらないときは「ボタンはお選びの色のままです」", () => {
     const SHORT = "見出しや英字の文字は、読みやすいように少し濃い色で表示します。";
     const KEPT = "ボタンはお選びの色のままです";
     expect(LP_COLOR_TEXT_SHORT).toBe(SHORT);
     expect(LP_COLOR_REASON_TEXT.text).toBe(`${SHORT}${KEPT}。`);
-    // 単独・「線を付けた」とだけ並ぶ(ボタンの色は変わらない): 今の長い文のまま
+    expect(LP_COLOR_REASON_MIN_DELTA, "ほかの理由(濃くした・やわらげた…)を出す基準と同じ").toBe(0.02);
+    const textOf = (hex: string, style: LpStyleId) => colorNoticeItems(hex, style).find((n) => n.reason === "text")?.text;
+    const dist = (hex: string, style: LpStyleId) => oklabDistance(hex, styledColors(style, brand(hex)).accent);
+    // 単独・「線を付けた」とだけ並ぶ(ボタンの色は変わらない): 長い文
     expect(styledColors("natural", brand("#ffe4e1")).accent.toLowerCase()).toBe("#ffe4e1");
     expect(colorNotice("#ffe4e1", "natural")).toEqual([LP_COLOR_REASON_TEXT.edge, LP_COLOR_REASON_TEXT.text]);
     expect(colorNotice("#ffffff", "natural")).toEqual([LP_COLOR_REASON_TEXT.edge, LP_COLOR_REASON_TEXT.text]);
-    // QA の例: #ff0000 → #dc5748(やわらげた)、#998888 → #8d8d8d(白黒にした)。短い文
+    // 目に見えない微調整(距離 0.02 未満。使う色は入力と少しだけ違う): ボタンはお選びの色のままなので、長い文(P6b T2)
+    //   黄 #ffd400 → #fdd530(0.011)・オレンジ #fb8c00 → #f98e19(0.006)
+    for (const hex of ["#ffd400", "#fb8c00"]) {
+      const used = styledColors("natural", brand(hex)).accent.toLowerCase();
+      expect(used, `${hex}: 使う色は入力と少し違う`).not.toBe(hex);
+      expect(dist(hex, "natural"), `${hex}→${used}`).toBeLessThan(LP_COLOR_REASON_MIN_DELTA);
+      expect(textOf(hex, "natural"), `${hex}→${used}`).toBe(LP_COLOR_REASON_TEXT.text);
+    }
+    // 境目の例(Code reviewer の指摘): #0087f0 は #2188e8 に微調整される(距離 0.0147 < 0.02)。色の違いは見えないので、長い文(「色が違う」だけでは短い文にしない)。5 スタイルとも同じ
+    for (const style of LP_STYLE_IDS) {
+      expect(styledColors(style, brand("#0087f0")).accent.toLowerCase(), style).toBe("#2188e8");
+      expect(dist("#0087f0", style), style).toBeCloseTo(0.0147, 3);
+      expect(textOf("#0087f0", style), style).toBe(LP_COLOR_REASON_TEXT.text);
+    }
+    // QA の例: #ff0000 → #dc5748(やわらげた)、#998888 → #8d8d8d(白黒にした)。0.02 以上動く = 短い文
     for (const hex of ["#ff0000", "#998888"]) {
       const used = styledColors("natural", brand(hex)).accent;
       expect(used, hex).not.toBe(hex);
-      const items = colorNoticeItems(hex, "natural");
-      expect(items.map((n) => n.reason), hex).toContain("text");
-      expect(items.find((n) => n.reason === "text")?.text, hex).toBe(SHORT);
+      expect(dist(hex, "natural"), hex).toBeGreaterThanOrEqual(LP_COLOR_REASON_MIN_DELTA);
+      expect(textOf(hex, "natural"), hex).toBe(SHORT);
     }
     // 「濃くした」と並ぶときは、text 自体を出さない(今の決まり)
     expect(colorReasons("#aa66aa", "natural")).not.toContain("text");
   });
 
-  it("色を走査: 使う色が入力した色と違うとき、「ボタンはお選びの色のままです」は 1 度も出ない。出るときは入力した色と同じ", () => {
+  it("色を走査: 使う色が入力した色から 0.02 以上動いたとき「ボタンはお選びの色のままです」は 1 度も出ない(見て分かるほど変わったのに全文、が 0 件)。0.02 未満なら長い文", () => {
     const KEPT = "ボタンはお選びの色のままです";
     const hex2 = (v: number) => v.toString(16).padStart(2, "0");
     let shortSeen = 0;
     let fullSeen = 0;
+    let tinySeen = 0; // 使う色は入力と違うが、見えない差(0.02 未満)で、長い文のもの
     for (const style of LP_STYLE_IDS) {
       for (let r = 0; r < 256; r += 15) {
         for (let g = 0; g < 256; g += 15) {
           for (let b = 0; b < 256; b += 15) {
             const hex = `#${hex2(r)}${hex2(g)}${hex2(b)}`;
             const used = styledColors(style, brand(hex)).accent.toLowerCase();
+            const d = oklabDistance(hex, used);
             const items = colorNoticeItems(hex, style);
             const text = items.find((n) => n.reason === "text")?.text;
             for (const n of items) {
-              if (used !== hex) expect(n.text, `${style} ${hex}→${used}`).not.toContain(KEPT);
+              if (d >= LP_COLOR_REASON_MIN_DELTA) expect(n.text, `${style} ${hex}→${used}(距離 ${d.toFixed(3)})`).not.toContain(KEPT);
             }
             if (text !== undefined) {
-              if (used === hex) {
-                expect(text, `${style} ${hex}`).toBe(LP_COLOR_REASON_TEXT.text);
+              if (d < LP_COLOR_REASON_MIN_DELTA) {
+                expect(text, `${style} ${hex}→${used}(距離 ${d.toFixed(3)})`).toBe(LP_COLOR_REASON_TEXT.text);
                 fullSeen++;
+                if (used !== hex) tinySeen++;
               } else {
-                expect(text, `${style} ${hex}→${used}`).toBe(LP_COLOR_TEXT_SHORT);
+                expect(text, `${style} ${hex}→${used}(距離 ${d.toFixed(3)})`).toBe(LP_COLOR_TEXT_SHORT);
                 shortSeen++;
               }
             }
@@ -373,6 +392,7 @@ describe("お店の色を直したときの知らせ(5.2)", () => {
     }
     expect(fullSeen, "長い文が出る色もある").toBeGreaterThan(0);
     expect(shortSeen, "短い文が出る色もある").toBeGreaterThan(0);
+    expect(tinySeen, "見えない微調整で長い文になる色もある(黄・オレンジなど)").toBeGreaterThan(0);
   }, 60_000);
 
   it("入力色の大文字・小文字は同じ", () => {

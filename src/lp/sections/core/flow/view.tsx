@@ -39,7 +39,9 @@ export function Flow({ section: s, text, editing = false, look: k = LEGACY_LOOK 
             ? "@3xl:grid-cols-3"
             : photo && n === 4
               ? "@3xl:grid-cols-2"
-              : "@3xl:grid-cols-2 @4xl:grid-cols-4"; // 4 個(横)・5 個以上: 枠が 896px 以上で 4 列(列数の規則は core/columns.ts の flowCols)
+              : k.styled && (n === 5 || n === 6)
+                ? "@3xl:grid-cols-3" // 新方式: 5・6 個は 3 列(5 = 3+2・6 = 3+3。従来方式は下の 4 列のまま)
+                : "@3xl:grid-cols-2 @4xl:grid-cols-4"; // 4 個(横)・5 個以上: 枠が 896px 以上で 4 列(列数の規則は core/columns.ts の flowCols)
     const compact = photo && n >= 5; // スマホでは画像枠を、小さな番号の面に縮める
     const numbered = n >= 2;
     const anyPhoto = steps.some(({ item }) => Boolean(item.image));

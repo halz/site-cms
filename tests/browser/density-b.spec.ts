@@ -207,7 +207,7 @@ test.describe("項目の数で変わる列数(幅 1100・390・320)", () => {
     }
   });
 
-  test("価格の写真つき: 3 行でも 2 列まで。最後の 1 つは 2 列分の幅(品名が 1 字ずつ折り返さない)", async ({ page }) => {
+  test("価格の写真つき: 3 行でも 2 列まで。最後の 1 つは、ほかと同じ幅で中央(全幅にしない。品名が 1 字ずつ折り返さない)", async ({ page }) => {
     await resetPage("styleAll");
     await install(
       "styleAll",
@@ -223,7 +223,8 @@ test.describe("項目の数で変わる列数(幅 1100・390・320)", () => {
     expect(r.cols).toBe(2);
     expect(r.rects[0].y).toBe(r.rects[1].y);
     expect(r.rects[2].y).toBeGreaterThan(r.rects[0].y);
-    expect(r.rects[2].w).toBeGreaterThan(r.rects[0].w * 1.8); // 最後の 1 つは 2 列分
+    expect(Math.abs(r.rects[2].w - r.rects[0].w), "最後の 1 つも、ほかと同じ幅").toBeLessThanOrEqual(1); // 全幅(2 列分)にしない(P6b F2)
+    expect(Math.abs(r.rects[2].x + r.rects[2].w / 2 - (r.rects[0].x + r.rects[1].x + r.rects[1].w) / 2), "2 列の真ん中").toBeLessThanOrEqual(1);
     for (const h of r.names) expect(h, "品名は 1 行(1 字ずつ折り返さない)").toBeLessThan(30);
   });
 });
