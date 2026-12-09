@@ -6,7 +6,7 @@
 // 選択肢は 1 つだけ選ぶ組なので、ラジオグループ(radio-group.tsx)。矢印キーで動かして選べる
 import { useState } from "react";
 import { type LpDoc, type LpFontId, LP_FONTS, LP_PALETTE_IDS, LP_PALETTES } from "@/lp/core/doc";
-import { colorReasons, LP_COLOR_REASON_TEXT } from "@/lp/core/correction";
+import { colorNoticeItems } from "@/lp/core/correction";
 import { setColor, setDensity, setStyle, setTheme } from "@/lp/core/edit";
 import {
   brandAdjusted,
@@ -210,7 +210,7 @@ function BrandColor({ hex, style, ops }: { hex: string; style: LpStyleId; ops: E
   const apply = (v: string) => ops.apply((d) => setColor(d, { kind: "brand", hex: v.toLowerCase() }), "style:brand");
   const adj = brandAdjusted(hex, style);
   // 色を直した理由・足した線の説明(最大 2 つ。変化が小さいときは出さない。core/correction.ts)
-  const reasons = colorReasons(hex, style);
+  const reasons = colorNoticeItems(hex, style);
   return (
     <div className="space-y-3 rounded-lg border border-border p-3" data-brand-color>
       <div className="flex items-center gap-2">
@@ -265,9 +265,9 @@ function BrandColor({ hex, style, ops }: { hex: string; style: LpStyleId; ops: E
       </div>
       {/* 支援技術に伝える領域(role=status。画面に出しているあいだ変わらない文は、読み直されない)。領域は最初から置いて、中の文だけ出し入れする */}
       <div role="status" className={reasons.length ? "space-y-1" : "-mt-3"}>
-        {reasons.map((r) => (
-          <p key={r} className="text-[12px] leading-relaxed text-soft" data-brand-adjusted={r}>
-            {LP_COLOR_REASON_TEXT[r]}
+        {reasons.map((n) => (
+          <p key={n.reason} className="text-[12px] leading-relaxed text-soft" data-brand-adjusted={n.reason}>
+            {n.text}
           </p>
         ))}
       </div>

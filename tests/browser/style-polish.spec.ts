@@ -5,11 +5,11 @@
 //  ・スタイルを選ぶ画面の「これまでの見た目」の絵が、ナチュラルと形で見分けられる(フォントは読み込まない)
 //  ・lp-style.css の主な要素の計算後の値を、5 スタイルで固定する(宣言の順番が変わって見た目が変わったら落ちる)
 import type { Page } from "@playwright/test";
-import { contrast } from "@/lp/core/color";
-import { colorReasons, LP_COLOR_REASON_TEXT } from "@/lp/core/correction";
+import { contrast, needsButtonEdge } from "@/lp/core/color";
+import { colorNotice, LP_COLOR_REASON_TEXT, LP_COLOR_TEXT_SHORT } from "@/lp/core/correction";
 import { LP_WEB_FONT_BASE } from "@/lp/core/fonts";
 import { type LpSection, type LpSectionType, newSection } from "@/lp/core/doc";
-import { BTN_EDGE_W, LP_STYLE_IDS, LP_STYLES, type LpStyleId, styledColors } from "@/lp/core/style";
+import { BTN_EDGE_W, LP_PRESET_IDS, LP_STYLE_IDS, LP_STYLES, type LpStyleId, styledColors } from "@/lp/core/style";
 import { expect, openDb, openEditor, resetPage, test } from "./fixtures";
 import { PAGE_ID } from "./docs";
 
@@ -20,9 +20,28 @@ async function readDoc(kind: "style" | "styleAll"): Promise<Doc> {
   c.close();
   return JSON.parse(String(r.rows[0].draft)) as Doc;
 }
+/** 書き換える前の共通設定(lp-site・lp)の値。null = もともと無かった。ファイルの最後に戻す(ほかのテストに影響を残さない) */
+const settingBackup = new Map<string, string | null>();
+async function backupSetting(c: Awaited<ReturnType<typeof openDb>>, key: string) {
+  if (settingBackup.has(key)) return;
+  const r = await c.execute({ sql: "select value from settings where key = ?", args: [key] });
+  settingBackup.set(key, r.rows.length ? String(r.rows[0].value) : null);
+}
+test.afterAll(async () => {
+  if (!settingBackup.size) return;
+  const c = await openDb();
+  for (const [key, value] of settingBackup) {
+    if (value === null) await c.execute({ sql: "delete from settings where key = ?", args: [key] });
+    else await c.execute({ sql: "insert or replace into settings(key, value) values(?, ?)", args: [key, value] });
+  }
+  c.close();
+  settingBackup.clear();
+});
 async function writeDoc(kind: "style" | "styleAll", doc: Doc) {
   const c = await openDb();
-  // 共通のヘッダー・フッターの設定(lp-site)が、ほかのテストで残っていると、ページのヘッダーの設定が使われない。この確かめは、ページ自身のヘッダーを使う
+  // 共通のヘッダー・フッターの設定(lp-site)が、ほかのテストで残っていると、ページのヘッダーの設定が使われない。この確かめは、ページ自身のヘッダーを使う。
+  // 書き換える前の値は、最初の 1 回だけ控えて、ファイルの最後(afterAll)に戻す
+  await backupSetting(c, "lp-site");
   await c.execute("delete from settings where key = 'lp-site'");
   await c.execute({ sql: "update lp_pages set draft = ? where id = ?", args: [JSON.stringify(doc), PAGE_ID[kind]] });
   c.close();
@@ -273,6 +292,119 @@ test.describe("薄い強調色: ボタンに内側の線・色帯は反転(5 ス
   });
 });
 
+// ---- 2b. 右端の固定ボタン(パソコン): 薄い強調色の縁線と、もとの影が両立する(B1) ----
+
+/** 右端の固定ボタン(side)を出す。行き先は共通設定 lp の連絡先 1 件(書き換える前の値は、ファイルの最後に戻す) */
+async function seedFixedSide(theme: Record<string, unknown>) {
+  await seed(theme, { sections: SECTIONS_BTN, header: false });
+  const c = await openDb();
+  await backupSetting(c, "lp");
+  await c.execute({ sql: "insert or replace into settings(key, value) values('lp', ?)", args: [JSON.stringify({ enabled: true, contacts: [{ id: "fx-link", kind: "url", label: "ご予約", value: "https://example.com/" }] })] });
+  c.close();
+  const doc = await readDoc("styleAll");
+  doc.fixedCta = { mode: "side", items: ["fx-link"] };
+  await writeDoc("styleAll", doc);
+}
+async function readSide(page: Page) {
+  return await page.evaluate(() => {
+    const el = document.querySelector("[data-lp-root] .lp-fixed-side");
+    if (!el) return null;
+    const cs = getComputedStyle(el);
+    const r = el.getBoundingClientRect();
+    return { display: cs.display, shadow: cs.boxShadow, bg: cs.backgroundColor, rect: { left: r.left, top: r.top, width: r.width, height: r.height }, vw: document.documentElement.clientWidth, vh: window.innerHeight };
+  });
+}
+const SIDE_SHADOW = "rgba(0, 0, 0, 0.12) 0px 4px 16px 0px";
+
+test.describe("右端の固定ボタン: 薄い強調色の縁線(内側の線)と、もとの影が両方ある(5 スタイル)", () => {
+  for (const style of LP_STYLE_IDS) {
+    test(`${style}`, async ({ page }) => {
+      test.setTimeout(120_000);
+      // 大きさ・位置の基準: 濃い色(線なし)のときの箱
+      await resetPage("styleAll");
+      await seedFixedSide({ style, color: { kind: "brand", hex: "#1f3a68" }, font: "sans" });
+      await openPreview(page);
+      const base = await readSide(page);
+      expect(base, `${style} 固定ボタンが出る`).not.toBeNull();
+      expect(base!.display).toBe("flex");
+      expect(base!.rect.width).toBe(48);
+      for (const hex of [...LIGHT, "#ffff00", "#fb8c00", "#1f3a68", "default"]) {
+        const color = hex === "default" ? { kind: "style" } : { kind: "brand", hex };
+        await seedFixedSide({ style, color, font: "sans" });
+        await openPreview(page);
+        const side = (await readSide(page))!;
+        const ctx = `${style} ${hex}`;
+        const c = styledColors(style, color as Parameters<typeof styledColors>[1]);
+        expect(side.display, ctx).toBe("flex");
+        expect(side.bg, `${ctx} 地は強調色`).toBe(rgb(c.accent));
+        if (needsButtonEdge(c)) {
+          // 内側の線(太さ 1.5px・ポップ・力強いは 2px。色は accentText)と、もとの影の両方
+          expect(side.shadow, `${ctx} 内側の線`).toContain(`${rgb(c.accentText)} 0px 0px 0px ${BTN_EDGE_W[style]}px inset`);
+          expect(side.shadow, `${ctx} もとの影`).toContain(SIDE_SHADOW);
+        } else {
+          expect(side.shadow, `${ctx} 線なし・影だけ`).toBe(SIDE_SHADOW);
+        }
+        // 大きさ・位置は、線で変わらない(内側の影)
+        expect(side.rect, `${ctx} 大きさ・位置`).toEqual(base!.rect);
+      }
+    });
+  }
+});
+
+test("右端の固定ボタン: 従来方式(スタイルなし)は、これまでどおり影だけ(線なし)・大きさ 48px", async ({ page }) => {
+  await resetPage("styleAll");
+  await seedFixedSide({ style: "natural", color: { kind: "brand", hex: "#ffffff" }, font: "sans" });
+  const doc = await readDoc("styleAll");
+  doc.theme = Object.fromEntries(Object.entries(doc.theme).filter(([k]) => !["style", "color", "density"].includes(k)));
+  doc.theme.palette = "linen";
+  doc.theme.font = "sans";
+  await writeDoc("styleAll", doc);
+  await page.setViewportSize({ width: 1100, height: 900 });
+  await page.goto(`/admin/lp-preview/${PAGE_ID.styleAll}`, { waitUntil: "networkidle" });
+  await expect(page.locator("[data-lp-root]")).not.toHaveAttribute("data-lp-style", /./);
+  const side = (await readSide(page))!;
+  expect(side.display).toBe("flex");
+  expect(side.shadow).toBe(SIDE_SHADOW);
+  expect(side.rect.width).toBe(48);
+});
+
+// ---- 2c. ヘッダーを「強調の色」にしたときの予約ボタン: ヘッダーの地と見分けられる・文字が読める ----
+
+const rgbHex = (css: string) => {
+  const m = css.match(/rgba?\(([^)]+)\)/);
+  if (!m) throw new Error(`rgb で読めない色: ${css}`);
+  return `#${m[1].split(",").slice(0, 3).map((v) => parseInt(v).toString(16).padStart(2, "0")).join("")}`;
+};
+test.describe("ヘッダーを強調の色にしたとき: 予約ボタンはヘッダーの地と 3 以上、ボタンの文字は 4.5 以上(5 スタイル × プリセット 8 色 + 白・黄・オレンジ・紺)", () => {
+  const COLORS: Parameters<typeof styledColors>[1][] = [
+    ...LP_PRESET_IDS.map((id) => ({ kind: "preset", id }) as const),
+    ...["#ffffff", "#ffff00", "#fb8c00", "#1f3a68"].map((hex) => ({ kind: "brand", hex }) as const),
+  ];
+  for (const style of LP_STYLE_IDS) {
+    test(`${style}`, async ({ page }) => {
+      test.setTimeout(120_000);
+      for (const headerStyle of ["bar", "float"]) {
+        for (const color of COLORS) {
+          await resetPage("styleAll");
+          await seed({ style, color, font: "sans" }, { sections: [["hero", "center"]], header: true });
+          const doc = await readDoc("styleAll");
+          doc.header = { ...doc.header, style: headerStyle, tone: "accent" };
+          await writeDoc("styleAll", doc);
+          await openPreview(page);
+          const v = await page.evaluate(() => {
+            const hd = document.querySelector("[data-lp-root] .lp-header")!;
+            const cta = hd.querySelector(".lp-header-cta")!;
+            return { headerBg: getComputedStyle(hd, "::before").backgroundColor, btnBg: getComputedStyle(cta).backgroundColor, btnText: getComputedStyle(cta).color };
+          });
+          const ctx = `${style} ${headerStyle} ${JSON.stringify(color)}`;
+          expect(contrast(rgbHex(v.btnBg), rgbHex(v.headerBg)), `${ctx} ボタンとヘッダーの地`).toBeGreaterThanOrEqual(3);
+          expect(contrast(rgbHex(v.btnText), rgbHex(v.btnBg)), `${ctx} ボタンの文字`).toBeGreaterThanOrEqual(4.5);
+        }
+      }
+    });
+  }
+});
+
 // ---- 3. 色を直した理由の知らせ(5.2) ----
 
 test.describe("お店の色を直した理由の知らせ", () => {
@@ -286,7 +418,7 @@ test.describe("お店の色を直した理由の知らせ", () => {
     const hex = page.getByRole("textbox", { name: "お店の色(6 桁の色コード)" });
     const texts = async (c: string) => {
       await hex.fill(c);
-      const want = colorReasons(c, "natural").map((r) => LP_COLOR_REASON_TEXT[r]);
+      const want = colorNotice(c, "natural");
       if (want.length) await expect(region.locator("[data-brand-adjusted]")).toHaveText(want);
       else await expect(region.locator("[data-brand-adjusted]")).toHaveCount(0);
       return want;
@@ -297,6 +429,13 @@ test.describe("お店の色を直した理由の知らせ", () => {
     expect(await texts("#aa66aa")).toEqual([LP_COLOR_REASON_TEXT.dark]);
     expect(await texts("#444433")).toEqual([LP_COLOR_REASON_TEXT.gray]);
     expect(await texts("#1f3a68")).toEqual([]);
+    // ボタンの色が変わるとき(やわらげた・白黒にした)は、「ボタンはお選びの色のままです」を出さない。画面の文 = 計算の文
+    expect(await texts("#ff0000")).toEqual([LP_COLOR_REASON_TEXT.chroma, LP_COLOR_TEXT_SHORT]);
+    expect(await texts("#998888")).toEqual([LP_COLOR_REASON_TEXT.gray, LP_COLOR_TEXT_SHORT]);
+    await expect(region).not.toContainText("ボタンはお選びの色のまま");
+    // ボタンの色が変わらないとき(線を付けただけ)は、今までの文
+    expect(await texts("#ffffff")).toEqual([LP_COLOR_REASON_TEXT.edge, LP_COLOR_REASON_TEXT.text]);
+    await expect(region).toContainText("ボタンはお選びの色のままです");
     // 入力した色と使う色は、並べて出る
     await expect(page.locator("[data-brand-compare]")).toBeVisible();
     // 画面の上でも、薄い色のページはボタンに線が付く(ルートに印)
@@ -555,6 +694,70 @@ test.describe("写真の上のメインビジュアル: 導入文は見出しと
       expect(splitImg.lead, "左右分割").toBe(muted);
       expect(compact.lead, "小さな案").toBe(muted);
       expect(photoNone.lead, "写真を大きく + 写真なし(色の面の上)").toBe(photoNone.h1);
+    });
+  }
+});
+
+/** 英字ラベル(最初の p)の見た目: 文字色・地・札の飾り(線・余白・::before / ::after)を、計算後の値で読む */
+async function labelLook(page: Page, sectionIndex: number) {
+  return await page.evaluate((n) => {
+    const sec = document.querySelectorAll("[data-lp-root] section")[n];
+    const el = sec.querySelector("[data-lpm-hero] > p")!;
+    const pick = (cs: CSSStyleDeclaration, props: string[]) => Object.fromEntries(props.map((p) => [p, cs.getPropertyValue(p)]));
+    const box = ["color", "background-color", "padding-top", "padding-right", "padding-bottom", "padding-left", "border-left-width", "border-left-style", "border-left-color", "border-top-left-radius", "font-size", "letter-spacing", "text-transform", "font-style"];
+    const pseudo = ["content", "display", "background-color", "width", "height", "color", "border-top-width"];
+    const probe = document.createElement("span");
+    document.querySelector("[data-lp-root]")!.append(probe);
+    // Tailwind の text-white/85 と同じ作り(色の混ぜ方)で、白 85% の計算後の値を得る
+    probe.style.color = "color-mix(in oklab, #fff 85%, transparent)";
+    const white85 = getComputedStyle(probe).color;
+    probe.remove();
+    return { look: pick(getComputedStyle(el), box), before: pick(getComputedStyle(el, "::before"), pseudo), after: pick(getComputedStyle(el, "::after"), pseudo), classes: el.className, white85 };
+  }, sectionIndex);
+}
+
+test.describe("写真の上のメインビジュアル: 英字ラベルの色・札・飾りは PR #14(3677abf)のまま。変わるのは導入文だけ", () => {
+  for (const style of LP_STYLE_IDS) {
+    test(`${style}: 5 スタイル × 2 種類 × 幅 390・1100`, async ({ page }) => {
+      test.setTimeout(90_000);
+      await resetPage("styleAll");
+      await seedHeroes(style);
+      await openPreview(page, 390);
+      for (const width of [390, 1100]) {
+        await page.setViewportSize({ width, height: 900 });
+        await expect(root(page)).toHaveAttribute("data-lp-style", style);
+        const ctx = `${style} 幅 ${width}`;
+        // 0: 中央寄せ + 写真 / 1: 写真を大きく + 写真 / 2: 中央寄せ + 写真なし
+        const centerImg = await labelLook(page, 0);
+        const photoImg = await labelLook(page, 1);
+        const centerNone = await labelLook(page, 2);
+        // 中央寄せ + 写真: 3677abf では写真なしと同じクラス(lp-eyebrow + 補助の色)だった = 色・札の地・線・飾りが、写真なしの英字ラベルと完全に同じ
+        expect(centerImg.look, `${ctx} 中央寄せ + 写真: ラベルの色・札`).toEqual(centerNone.look);
+        expect(centerImg.before, `${ctx} 中央寄せ + 写真: ::before`).toEqual(centerNone.before);
+        expect(centerImg.after, `${ctx} 中央寄せ + 写真: ::after`).toEqual(centerNone.after);
+        expect(centerImg.classes).toContain("lp-eyebrow");
+        expect(centerImg.classes).not.toContain("text-current");
+        // 固定した値(スタイルの標準色): ナチュラル・和は強調色、ポップは札の地と文字色、力強いは赤い棒(文字は fg)
+        expect(centerImg.look["color"], `${ctx} ラベルの文字色`).toBe((PINS[style].label as Record<string, string>).color);
+        const c = styledColors(style, { kind: "style" });
+        if (style === "pop") {
+          expect(centerImg.look["background-color"], `${ctx} ポップの札の地`).not.toBe("rgba(0, 0, 0, 0)");
+          expect(centerImg.look["padding-left"]).not.toBe("0px");
+        }
+        if (style === "bold") {
+          const bar = centerImg.look["border-left-width"] !== "0px" ? centerImg.look["border-left-color"] : centerImg.before["background-color"];
+          expect(bar, `${ctx} 力強いの赤い棒`).toBe(rgb(c.accent));
+        }
+        // 写真を大きく + 写真: 白 85%。札の地・飾りは無い
+        expect(photoImg.look["color"], `${ctx} 写真を大きく: ラベルは白 85%`).toBe(photoImg.white85);
+        expect(photoImg.look["background-color"], ctx).toBe("rgba(0, 0, 0, 0)");
+        expect(photoImg.look["padding-left"], ctx).toBe("0px");
+        expect(photoImg.classes).toContain("lp-latin");
+        // 導入文だけが、見出しと同じ色
+        const { heroes } = await heroColors(page);
+        expect(heroes[0].lead, `${ctx} 中央寄せ + 写真: 導入文は見出しと同じ`).toBe(heroes[0].h1);
+        expect(heroes[1].lead, `${ctx} 写真を大きく + 写真: 導入文は見出しと同じ`).toBe(heroes[1].h1);
+      }
     });
   }
 });
