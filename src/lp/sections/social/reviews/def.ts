@@ -1,4 +1,4 @@
-import { bool, str } from "@/lp/core/kit";
+import { bool, EYEBROW_MAX, str } from "@/lp/core/kit";
 import { defineSection } from "@/lp/core/section-def";
 import type { LpReview } from "@/lp/core/sources";
 
@@ -6,7 +6,7 @@ import type { LpReview } from "@/lp/core/sources";
  * Google の口コミをカードで並べる(Google ビジネスプロフィールから取り込んだ口コミ)。
  * sort = rating: 新しい口コミ(REVIEW_POOL 件)の中から評価の高い順 / recent: 新しい順。count = 並べる数
  */
-export type ReviewsProps = { heading: string; lead: string; count: number; sort: "rating" | "recent"; showSummary: boolean; showNames: boolean; linkLabel: string };
+export type ReviewsProps = { eyebrow: string; heading: string; lead: string; count: number; sort: "rating" | "recent"; showSummary: boolean; showNames: boolean; linkLabel: string };
 export const REVIEW_COUNTS = [3, 6] as const;
 /** 「評価の高い順」で選ぶ元にする、新しい口コミの数(古い口コミばかりにならないように) */
 export const REVIEW_POOL = 20;
@@ -19,8 +19,9 @@ export const reviews = defineSection<"reviews", ReviewsProps, "googleReviews">({
     { id: "cards", label: "カード" },
     { id: "scroll", label: "横に流す" },
   ],
-  defaults: () => ({ heading: "Google の口コミ", lead: "", count: 3, sort: "rating", showSummary: true, showNames: true, linkLabel: "Google ですべての口コミを見る" }),
+  defaults: () => ({ eyebrow: "", heading: "Google の口コミ", lead: "", count: 3, sort: "rating", showSummary: true, showNames: true, linkLabel: "Google ですべての口コミを見る" }),
   normalize: (o, d) => ({
+    eyebrow: str(o.eyebrow, EYEBROW_MAX, d.eyebrow),
     heading: str(o.heading, 80, d.heading),
     lead: str(o.lead, 400, d.lead),
     count: (REVIEW_COUNTS as readonly number[]).includes(o.count as number) ? (o.count as number) : d.count,

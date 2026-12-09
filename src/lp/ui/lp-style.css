@@ -182,6 +182,20 @@
   }
 }
 
+/* 編集画面の空の英字ラベル(欄: data-placeholder がある)の案内文(自動で入るラベル)。案内文は、欄の ::before に出る(EditableText)が、スタイルの飾り(線・点・章の番号)が
+   ::before を使うスタイルでは飾りが勝って見えない(ラベルが空だと、編集画面だけ英字が消えて見える)。その場合は ::after に出す(公開ページには data-placeholder が無い = 影響しない) */
+:where([data-lp-style][data-lp-eyebrow="line"] .lp-eyebrow[data-placeholder]:empty)::after,
+:where([data-lp-style][data-lp-eyebrow="italic"] .lp-eyebrow[data-placeholder]:empty)::after,
+:where([data-lp-style][data-lp-eyebrow="kanji"] [data-lp-ch] .lp-eyebrow[data-placeholder]:empty)::after,
+:where([data-lp-style][data-lp-eyebrow="bar"] [data-lp-ch] .lp-eyebrow[data-placeholder]:empty)::after {
+  content: attr(data-placeholder);
+  width: auto;
+  height: auto;
+  border-radius: 0;
+  background: none;
+  opacity: 0.4;
+}
+
 /* 色の帯・写真の上(SectionHead の invert = text-current): 帯の文字色のまま、札の地・線は付けない */
 :where([data-lp-style] :is(.lp-eyebrow, .lp-lead, .lp-body).text-current) {
   color: inherit;

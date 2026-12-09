@@ -19,7 +19,7 @@ export function Instagram({ section: s, data, text, editing, look: k = LEGACY_LO
     <section className={sectionPad} {...k.at("sec")}>
       <div className={`${scroll ? "" : wrap} flex flex-col gap-8`} {...k.at("stack")}>
         <div className={`flex flex-col items-center gap-3 text-center ${scroll ? wrap : ""}`} {...k.at("head")}>
-          <Headline section={s} look={k}>{text({ sectionId: s.id, path: "heading", value: p.heading, as: "h2", className: h2 })}</Headline>
+          <Headline section={s} look={k} text={text} editing={editing}>{text({ sectionId: s.id, path: "heading", value: p.heading, as: "h2", className: h2 })}</Headline>
           {ig && <p className="text-[14px] text-(--lp-muted)">@{ig.username}</p>}
           {text({ sectionId: s.id, path: "lead", value: p.lead, as: "p", className: `max-w-2xl text-[15px] text-(--lp-muted)${k.cls("lp-lead")}` })}
           <LeadHint look={k} editing={editing} heading={p.heading} lead={p.lead} />

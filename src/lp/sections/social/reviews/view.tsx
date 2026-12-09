@@ -37,7 +37,7 @@ export function GoogleReviews({ section: s, data, text, editing, look: k = LEGAC
     <section className={sectionPad} {...k.at("sec")}>
       <div className={`${scroll ? "" : wrap} flex flex-col gap-8`} {...k.at("stack")}>
         <div className={`flex flex-col items-center gap-3 text-center ${scroll ? wrap : ""}`} {...k.at("head")}>
-          <Headline section={s} look={k}>{text({ sectionId: s.id, path: "heading", value: p.heading, as: "h2", className: h2 })}</Headline>
+          <Headline section={s} look={k} text={text} editing={editing}>{text({ sectionId: s.id, path: "heading", value: p.heading, as: "h2", className: h2 })}</Headline>
           {p.showSummary && g?.average != null && (
             <p className="flex items-center gap-2 text-[15px]">
               <Stars n={Math.round(g.average)} />

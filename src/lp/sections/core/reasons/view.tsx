@@ -18,7 +18,7 @@ export function Reasons({ section: s, text, editing, look: k = LEGACY_LOOK }: Se
   // 見出しのまとまりの寄せ・飾りはスタイルが決める(head)。左寄せの 2 段組(split)は、いまの左寄せのまま(印なし)
   const head = (align: string, centered = true) => (
     <div className={`flex flex-col gap-4 ${align}`} {...(centered ? k.at("head") : null)}>
-      <Headline section={s} look={k}>{text({ sectionId: s.id, path: "heading", value: p.heading, as: "h2", className: h2 })}</Headline>
+      <Headline section={s} look={k} text={text} editing={editing}>{text({ sectionId: s.id, path: "heading", value: p.heading, as: "h2", className: h2 })}</Headline>
       {text({ sectionId: s.id, path: "lead", value: p.lead, as: "p", className: `max-w-2xl text-[15px] text-(--lp-muted)${k.cls("lp-lead")}` })}
       <LeadHint look={k} editing={editing} heading={p.heading} lead={p.lead} />
     </div>

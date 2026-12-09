@@ -103,7 +103,7 @@ describe("一覧のあるセクション", () => {
     const ig = newSection("instagram", "i") as LpSectionOf<"instagram">;
     expect(textParts(ig).map((p) => p.path)).toEqual(["heading", "lead", "buttonLabel"]);
     const next = applyProposal(ig, { variant: "scroll", heading: "最新のスタイル", buttonLabel: "フォローする", showButton: false, count: 12 }, null) as LpSectionOf<"instagram">;
-    expect(next.props).toEqual({ heading: "最新のスタイル", lead: "", count: 3, showButton: false, buttonLabel: "フォローする" });
+    expect(next.props).toEqual({ eyebrow: "", heading: "最新のスタイル", lead: "", count: 3, showButton: false, buttonLabel: "フォローする" });
     expect(next.variant).toBe("scroll");
     expect("button" in next.props).toBe(false);
     const part = applyProposal(ig, { heading: "X", buttonLabel: "見に行く" }, "buttonLabel") as LpSectionOf<"instagram">;

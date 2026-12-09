@@ -1,19 +1,20 @@
 "use client";
 
-import { Fragment, type PointerEvent, type ReactNode, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Fragment, type PointerEvent, type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ChevronDown, ChevronUp, CopyIcon, EyeIcon, EyeOffIcon, PlusIcon, TrashIcon } from "@/lp/host/ui";
-import { EditableText } from "@/lp/editor/editable-text";
+import { EditableText, RICH_UI_ATTR } from "@/lp/editor/editable-text";
 import { type LinkPage, RichToolbar } from "./rich-toolbar";
 import { LpFixedCta } from "@/lp/ui/lp-fixed-cta";
 import { LpHeader } from "@/lp/ui/lp-header";
 import { LpRoot } from "@/lp/ui/lp-view";
 import { type LpRhythm, type LpSize, planRhythm } from "@/lp/core/rhythm";
-import { checkTyping, noteTyped, startTracking, type TypingTrack } from "./typing-freeze";
+import { blurAction, checkTyping, type FocusPlace, noteTyped, startTracking, type TypingTrack } from "./typing-freeze";
 import { LpSectionView } from "@/lp/sections/views";
 import { LpFooter, lpFooterHasContent, type LpTextRender } from "@/lp/ui/section-kit";
 import { LpSiteFooter } from "@/lp/ui/lp-footer";
 import { headerFor, isMultiPage, type LpSiteView, resolveFooter } from "@/lp/core/site";
-import { docHasRichLink, fixedCtaLinks, headerLinks, headerView, LP_MAX_SECTIONS, LP_SECTIONS, type LpData, type LpDoc, type LpSection, lpSectionAnchor, parallaxBackdrop } from "@/lp/core/doc";
+import { docHasRichLink, fixedCtaLinks, headerLinks, headerView, LP_MAX_SECTIONS, LP_SECTIONS, type LpData, type LpDoc, type LpSection, lpSectionAnchor, type LpSectionType, parallaxBackdrop } from "@/lp/core/doc";
+import { autoEyebrow } from "@/lp/core/chapters";
 import { setSectionProp, textLimit } from "@/lp/core/edit";
 import { lpUsesWebFont } from "@/lp/core/fonts";
 import type { SampleLeft } from "@/lp/core/sample";
@@ -184,7 +185,8 @@ export function Canvas({
       value={value}
       as={as}
       className={marked.has(`${sectionId}\0${path}`) ? `${className ?? ""} ${SAMPLE_MARK_CLASS} ${sampleClass(sectionId, path)}` : className}
-      placeholder={placeholderFor(path, typeOf(doc, sectionId))}
+      // 英字ラベル(新方式のページだけ): 空のあいだは、自動で入るラベルを薄い文字で見せる(公開ページに出るラベルと同じ)
+      placeholder={(path === "eyebrow" && doc.theme.style !== undefined ? autoEyebrow(typeOf(doc, sectionId) as LpSectionType) : null) ?? placeholderFor(path, typeOf(doc, sectionId))}
       multiline={!isSingleLine(path, typeOf(doc, sectionId))}
       // 保存するときに切られる長さ。定義の上限をそのまま使い、入力の時点で止める
       maxLength={limitOf(doc, sectionId, path)}
@@ -231,9 +233,21 @@ export function Canvas({
     if (!live || !el.isContentEditable) return;
     setFrozen((cur) => (cur ? { ...cur, el } : { ...freezeOf(live), el }));
   };
+  const placeOf = (el: Element | null): FocusPlace => (el === null ? "other" : el.closest(`[${RICH_UI_ATTR}]`) ? "tool" : el instanceof HTMLElement && el.isContentEditable ? "field" : "other");
   const typingEnd = (e: React.FocusEvent) => {
-    if ((e.target as HTMLElement).isContentEditable) setFrozen(null);
+    // 欄から太字・リンクの道具(リンクの窓の入力欄を含む)へ移る間は、欄を離れた扱いにしない(余白の判定が切り替わって、本文が動くため)
+    if (blurAction(placeOf(e.target as Element), placeOf(e.relatedTarget as Element | null)) === "release") setFrozen(null);
   };
+  // 欄・道具の外を押したとき(リンクの窓を開いたまま外を押すと、窓は消えて、フォーカスが外れる通知が出ない): 固定をやめて数え直す
+  const keeping = frozen !== null;
+  useEffect(() => {
+    if (!keeping) return;
+    const h = (e: globalThis.PointerEvent) => {
+      if (e.target instanceof Element && placeOf(e.target) === "other") setFrozen(null);
+    };
+    document.addEventListener("pointerdown", h, true);
+    return () => document.removeEventListener("pointerdown", h, true);
+  }, [keeping]);
   // 描いたあと、画面に出る前に確かめる(固定が古いまま 1 枚も描かれないように)
   useLayoutEffect(() => {
     if (!frozen) {

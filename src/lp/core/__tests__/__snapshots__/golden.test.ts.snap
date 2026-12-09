@@ -2355,6 +2355,7 @@ exports[`セクションの種類ごとの決まり > access: 名前・デザイ
     ],
   },
   "defaults": {
+    "eyebrow": "",
     "heading": "アクセス・営業時間",
     "note": "",
     "showHours": true,
@@ -2481,6 +2482,7 @@ exports[`セクションの種類ごとの決まり > concept: 名前・デザ�
   "defaults": {
     "body": "お客様ひとりひとりに、ていねいに向き合うこと。
 その積み重ねが、私たちのお店づくりの基本です。",
+    "eyebrow": "",
     "heading": "コンセプト",
     "image": null,
   },
@@ -2658,6 +2660,7 @@ exports[`セクションの種類ごとの決まり > faq: 名前・デザイン
     ],
   },
   "defaults": {
+    "eyebrow": "",
     "heading": "よくある質問",
     "items": [
       {
@@ -2786,6 +2789,7 @@ exports[`セクションの種類ごとの決まり > gallery: 名前・デザ�
     ],
   },
   "defaults": {
+    "eyebrow": "",
     "heading": "ギャラリー",
     "images": [],
     "lead": "",
@@ -2985,6 +2989,7 @@ exports[`セクションの種類ごとの決まり > instagram: 名前・デザ
   "defaults": {
     "buttonLabel": "Instagram をフォロー",
     "count": 3,
+    "eyebrow": "",
     "heading": "Instagram",
     "lead": "",
     "showButton": true,
@@ -3039,6 +3044,7 @@ exports[`セクションの種類ごとの決まり > map: 名前・デザイン
   },
   "defaults": {
     "directionsLabel": "Google マップで経路を見る",
+    "eyebrow": "",
     "heading": "地図",
     "note": "",
     "showAddress": true,
@@ -3096,6 +3102,7 @@ exports[`セクションの種類ごとの決まり > menu: 名前・デザイ�
     ],
   },
   "defaults": {
+    "eyebrow": "",
     "heading": "メニュー・料金",
     "hiddenMenuIds": [],
     "lead": "",
@@ -3443,6 +3450,7 @@ exports[`セクションの種類ごとの決まり > reasons: 名前・デザ�
     ],
   },
   "defaults": {
+    "eyebrow": "",
     "heading": "選ばれる理由",
     "items": [
       {
@@ -3506,6 +3514,7 @@ exports[`セクションの種類ごとの決まり > reviews: 名前・デザ�
   },
   "defaults": {
     "count": 3,
+    "eyebrow": "",
     "heading": "Google の口コミ",
     "lead": "",
     "linkLabel": "Google ですべての口コミを見る",
@@ -3558,6 +3567,7 @@ exports[`セクションの種類ごとの決まり > staff: 名前・デザイ�
     ],
   },
   "defaults": {
+    "eyebrow": "",
     "heading": "スタッフ紹介",
     "lead": "",
     "members": [],
@@ -3683,6 +3693,7 @@ exports[`セクションの種類ごとの決まり > voices: 名前・デザイ
     ],
   },
   "defaults": {
+    "eyebrow": "",
     "heading": "お客様の声",
     "items": [],
     "note": "※ いただいたご感想を、ご本人の了承を得て掲載しています。",
@@ -3866,6 +3877,7 @@ exports[`ページ全体 > 内容を入れた 14 種類のページは、正規�
       "props": {
         "body": "お客様ひとりひとりに、ていねいに向き合うこと。
 その積み重ねが、私たちのお店づくりの基本です。",
+        "eyebrow": "",
         "heading": "コンセプト",
         "image": "/site-assets/00000000000000000000000000000002",
       },
@@ -3876,6 +3888,7 @@ exports[`ページ全体 > 内容を入れた 14 種類のページは、正規�
       "hidden": false,
       "id": "s3",
       "props": {
+        "eyebrow": "",
         "heading": "選ばれる理由",
         "items": [
           {
@@ -3900,6 +3913,7 @@ exports[`ページ全体 > 内容を入れた 14 種類のページは、正規�
       "hidden": false,
       "id": "s4",
       "props": {
+        "eyebrow": "",
         "heading": "メニュー・料金",
         "hiddenMenuIds": [
           3,
@@ -3937,6 +3951,7 @@ exports[`ページ全体 > 内容を入れた 14 種類のページは、正規�
       "hidden": false,
       "id": "s6",
       "props": {
+        "eyebrow": "",
         "heading": "スタッフ紹介",
         "lead": "スタッフをご紹介します",
         "members": [
@@ -3961,6 +3976,7 @@ exports[`ページ全体 > 内容を入れた 14 種類のページは、正規�
       "hidden": false,
       "id": "s7",
       "props": {
+        "eyebrow": "",
         "heading": "ギャラリー",
         "images": [
           {
@@ -3987,6 +4003,7 @@ exports[`ページ全体 > 内容を入れた 14 種類のページは、正規�
       "props": {
         "buttonLabel": "Instagram をフォロー",
         "count": 6,
+        "eyebrow": "",
         "heading": "Instagram",
         "lead": "新しい投稿",
         "showButton": true,
@@ -3999,6 +4016,7 @@ exports[`ページ全体 > 内容を入れた 14 種類のページは、正規�
       "id": "s9",
       "props": {
         "count": 3,
+        "eyebrow": "",
         "heading": "Google の口コミ",
         "lead": "いただいた口コミ",
         "linkLabel": "Google ですべての口コミを見る",
@@ -4014,6 +4032,7 @@ exports[`ページ全体 > 内容を入れた 14 種類のページは、正規�
       "id": "s10",
       "props": {
         "directionsLabel": "Google マップで経路を見る",
+        "eyebrow": "",
         "heading": "地図",
         "note": "渋谷駅から徒歩 5 分",
         "showAddress": true,
@@ -4025,6 +4044,7 @@ exports[`ページ全体 > 内容を入れた 14 種類のページは、正規�
       "hidden": false,
       "id": "s11",
       "props": {
+        "eyebrow": "",
         "heading": "お客様の声",
         "items": [
           {
@@ -4048,6 +4068,7 @@ exports[`ページ全体 > 内容を入れた 14 種類のページは、正規�
       "hidden": false,
       "id": "s12",
       "props": {
+        "eyebrow": "",
         "heading": "よくある質問",
         "items": [
           {
@@ -4067,6 +4088,7 @@ exports[`ページ全体 > 内容を入れた 14 種類のページは、正規�
       "hidden": false,
       "id": "s13",
       "props": {
+        "eyebrow": "",
         "heading": "アクセス・営業時間",
         "note": "駐車場はありません",
         "showHours": true,
@@ -4166,6 +4188,7 @@ exports[`ページ全体 > 壊れた値・古い値を入れたページの正�
       "props": {
         "body": "お客様ひとりひとりに、ていねいに向き合うこと。
 その積み重ねが、私たちのお店づくりの基本です。",
+        "eyebrow": "E",
         "heading": "コンセプト",
         "image": null,
       },
@@ -4176,6 +4199,7 @@ exports[`ページ全体 > 壊れた値・古い値を入れたページの正�
       "hidden": false,
       "id": "n2",
       "props": {
+        "eyebrow": "E",
         "heading": "選ばれる理由",
         "items": [
           {
@@ -4200,6 +4224,7 @@ exports[`ページ全体 > 壊れた値・古い値を入れたページの正�
       "hidden": false,
       "id": "n3",
       "props": {
+        "eyebrow": "E",
         "heading": "メニュー・料金",
         "hiddenMenuIds": [
           1,
@@ -4236,6 +4261,7 @@ exports[`ページ全体 > 壊れた値・古い値を入れたページの正�
       "hidden": false,
       "id": "n5",
       "props": {
+        "eyebrow": "E",
         "heading": "スタッフ紹介",
         "lead": "",
         "members": [
@@ -4260,6 +4286,7 @@ exports[`ページ全体 > 壊れた値・古い値を入れたページの正�
       "hidden": false,
       "id": "n6",
       "props": {
+        "eyebrow": "E",
         "heading": "ギャラリー",
         "images": [
           {
@@ -4278,6 +4305,7 @@ exports[`ページ全体 > 壊れた値・古い値を入れたページの正�
       "props": {
         "buttonLabel": "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB",
         "count": 3,
+        "eyebrow": "E",
         "heading": "Instagram",
         "lead": "",
         "showButton": false,
@@ -4290,6 +4318,7 @@ exports[`ページ全体 > 壊れた値・古い値を入れたページの正�
       "id": "n8",
       "props": {
         "count": 3,
+        "eyebrow": "E",
         "heading": "Google の口コミ",
         "lead": "",
         "linkLabel": "Google ですべての口コミを見る",
@@ -4305,6 +4334,7 @@ exports[`ページ全体 > 壊れた値・古い値を入れたページの正�
       "id": "n9",
       "props": {
         "directionsLabel": "",
+        "eyebrow": "E",
         "heading": "地図",
         "note": "",
         "showAddress": true,
@@ -4316,6 +4346,7 @@ exports[`ページ全体 > 壊れた値・古い値を入れたページの正�
       "hidden": false,
       "id": "n10",
       "props": {
+        "eyebrow": "E",
         "heading": "お客様の声",
         "items": [
           {
@@ -4343,6 +4374,7 @@ exports[`ページ全体 > 壊れた値・古い値を入れたページの正�
       "hidden": false,
       "id": "n11",
       "props": {
+        "eyebrow": "E",
         "heading": "よくある質問",
         "items": [
           {
@@ -4366,6 +4398,7 @@ exports[`ページ全体 > 壊れた値・古い値を入れたページの正�
       "hidden": false,
       "id": "n12",
       "props": {
+        "eyebrow": "E",
         "heading": "アクセス・営業時間",
         "note": "",
         "showHours": true,
@@ -4465,6 +4498,7 @@ exports[`ページ全体 > 新しく作ったページ 1`] = `
       "props": {
         "body": "お客様ひとりひとりに、ていねいに向き合うこと。
 その積み重ねが、私たちのお店づくりの基本です。",
+        "eyebrow": "",
         "heading": "コンセプト",
         "image": null,
       },
@@ -4475,6 +4509,7 @@ exports[`ページ全体 > 新しく作ったページ 1`] = `
       "hidden": false,
       "id": "s3",
       "props": {
+        "eyebrow": "",
         "heading": "選ばれる理由",
         "items": [
           {
@@ -4499,6 +4534,7 @@ exports[`ページ全体 > 新しく作ったページ 1`] = `
       "hidden": false,
       "id": "s4",
       "props": {
+        "eyebrow": "",
         "heading": "よくある質問",
         "items": [
           {
@@ -4518,6 +4554,7 @@ exports[`ページ全体 > 新しく作ったページ 1`] = `
       "hidden": false,
       "id": "s5",
       "props": {
+        "eyebrow": "",
         "heading": "アクセス・営業時間",
         "note": "",
         "showHours": true,

@@ -1,11 +1,11 @@
 "use client";
 
 import { AdminLink, type FieldsProps } from "@/lp/editor/field-kit";
-import { TextField, Toggle } from "@/lp/editor/fields";
+import { EyebrowField, TextField, Toggle } from "@/lp/editor/fields";
 import { MENU_CATEGORIES, MENU_CATEGORY_LABELS, yen } from "@/lp/host/format";
 
 /** 編集画面の「内容」の欄 */
-export function MenuFields({ section, data, set }: FieldsProps<"menu">) {
+export function MenuFields({ section, doc, data, set }: FieldsProps<"menu">) {
   const p = section.props;
   const groups = MENU_CATEGORIES.map((c) => ({ c, items: data.menus.filter((m) => m.category === c) })).concat([
     { c: "other" as const, items: data.menus.filter((m) => !(MENU_CATEGORIES as readonly string[]).includes(m.category)) },
@@ -13,6 +13,7 @@ export function MenuFields({ section, data, set }: FieldsProps<"menu">) {
   const toggleMenu = (id: number, show: boolean) => set("hiddenMenuIds", show ? p.hiddenMenuIds.filter((x) => x !== id) : [...p.hiddenMenuIds, id], false);
   return (
     <div className="space-y-4">
+      {doc.theme.style !== undefined && <EyebrowField type={section.type} value={p.eyebrow} onChange={(v) => set("eyebrow", v)} />}
       <TextField label="見出し" value={p.heading} maxLength={80} onChange={(v) => set("heading", v)} />
       <TextField label="説明文（任意）" value={p.lead} multiline rows={2} maxLength={400} onChange={(v) => set("lead", v)} />
       <TextField label="注記（任意）" value={p.note} multiline rows={2} maxLength={400} onChange={(v) => set("note", v)} />

@@ -2,7 +2,7 @@
 
 import { sectionList } from "@/lp/core/doc";
 import { type FieldsProps } from "@/lp/editor/field-kit";
-import { ImageField, ListEditor, SelectField, TextField } from "@/lp/editor/fields";
+import { EyebrowField, ImageField, ListEditor, SelectField, TextField } from "@/lp/editor/fields";
 import { NEWS_LIMITS, NEWS_SHOW, NEWS_STALE_CHOICES } from "./def";
 
 const L = NEWS_LIMITS;
@@ -15,7 +15,7 @@ export function NewsFields({ section, set, pageId }: FieldsProps<"news">) {
   const stale = NEWS_STALE_CHOICES.includes(p.staleDays as (typeof NEWS_STALE_CHOICES)[number]) ? [...NEWS_STALE_CHOICES] : [...NEWS_STALE_CHOICES, p.staleDays].sort((a, b) => a - b);
   return (
     <div className="space-y-4">
-      <TextField label="英字の小見出し" value={p.eyebrow} maxLength={L.eyebrow} onChange={(v) => set("eyebrow", v)} hint="空にすると、「NEWS」を出します。" />
+      <EyebrowField type={section.type} value={p.eyebrow} onChange={(v) => set("eyebrow", v)} />
       <TextField label="見出し" value={p.heading} maxLength={L.heading} onChange={(v) => set("heading", v)} />
       <TextField label="1 行の要約（任意）" value={p.lead} maxLength={L.lead} onChange={(v) => set("lead", v)} />
       <SelectField

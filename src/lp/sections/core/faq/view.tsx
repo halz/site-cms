@@ -18,10 +18,10 @@ export function Faq({ section: s, text, editing, look: k = LEGACY_LOOK }: Sectio
         {k.styled ? (
           // 見出しだけのまとまり(寄せ・下の飾りはスタイルが決める)
           <div className="flex flex-col items-center" {...k.at("head")}>
-            <Headline section={s} look={k}>{text({ sectionId: s.id, path: "heading", value: p.heading, as: "h2", className: h2 })}</Headline>
+            <Headline section={s} look={k} text={text} editing={editing}>{text({ sectionId: s.id, path: "heading", value: p.heading, as: "h2", className: h2 })}</Headline>
           </div>
         ) : (
-          <Headline section={s} look={k}>{text({ sectionId: s.id, path: "heading", value: p.heading, as: "h2", className: `${h2} text-center` })}</Headline>
+          <Headline section={s} look={k} text={text} editing={editing}>{text({ sectionId: s.id, path: "heading", value: p.heading, as: "h2", className: `${h2} text-center` })}</Headline>
         )}
         {!p.items.length && <EmptyHint list="items">質問はまだありません</EmptyHint>}
         <div className="mx-auto flex w-full max-w-3xl flex-col" data-lpm-stagger {...k.at("full")}>

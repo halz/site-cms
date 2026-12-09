@@ -26,10 +26,10 @@ export function Voices({ section: s, text, editing, look: k = LEGACY_LOOK }: Sec
         {k.styled ? (
           // 見出しだけのまとまり(寄せ・下の飾りはスタイルが決める)
           <div className="flex flex-col items-center" {...k.at("head")}>
-            <Headline section={s} look={k}>{text({ sectionId: s.id, path: "heading", value: p.heading, as: "h2", className: h2 })}</Headline>
+            <Headline section={s} look={k} text={text} editing={editing}>{text({ sectionId: s.id, path: "heading", value: p.heading, as: "h2", className: h2 })}</Headline>
           </div>
         ) : (
-          <Headline section={s} look={k}>{text({ sectionId: s.id, path: "heading", value: p.heading, as: "h2", className: `${h2} text-center` })}</Headline>
+          <Headline section={s} look={k} text={text} editing={editing}>{text({ sectionId: s.id, path: "heading", value: p.heading, as: "h2", className: `${h2} text-center` })}</Headline>
         )}
         {!p.items.length && <EmptyHint list="items">実際にいただいたご感想を、ご本人の了承を得て、追加してください</EmptyHint>}
         {s.variant === "bubbles" ? (
