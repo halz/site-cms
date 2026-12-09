@@ -45,8 +45,9 @@ jobs:
   # 実ブラウザ(Chromium)での自動テスト。npm test(Vitest)とは別のジョブ: 入力・貼り付け・元に戻す・太字とリンク・直接編集の操作を、本物のブラウザで確かめる。
   # 本番と同じ起動(next start)を、使い捨ての DB(ジョブの一時フォルダー)で立てる。外へは通信しない(テストが localhost 以外を止める)。
   # 手元では、npm run build のあと npm run test:browser(初回だけ npx playwright install chromium)。手元は分けずに全部流れる。
-  # 1 本で 22 分かかっていたので、4 つの分割(matrix)に分けて同時に流す。どのファイルをどの分割に入れるかは tests/browser/shards.json
-  # (各分割が約 5〜6 分でそろうように、実測の秒数で分けた)。分割ごとに別のマシン・別の使い捨て DB・別のサーバーなので、互いに干渉しない。
+  # 1 本で約 21〜24 分かかっていたので、4 つの分割(matrix)に分けて同時に流す。どのファイルをどの分割に入れるかは tests/browser/shards.json
+  # (実測の秒数で、4 つの合計がそろうように分けた。分割のジョブ全体は約 7〜9 分で、そのうちテスト本体が約 5〜6 分。残りは npm ci・ブラウザの準備・ビルド)。
+  # 分割ごとに別のマシン・別の使い捨て DB・別のサーバーなので、互いに干渉しない。
   # ビルドは分割ごとに行う(約 1 分): ビルド結果(約 320MB)を受け渡すより、並べて流すほうが早い
   browser-shard:
     name: browser (${{ matrix.shard }}/4)
@@ -79,6 +80,11 @@ jobs:
         run: |
           # 代入の形にして、shard-files.mjs が失敗(入れ忘れ・数の食い違い)したらここで止まるようにする
           files=$(node scripts/browser-test/shard-files.mjs "$SHARD" "$SHARD_TOTAL")
+          # 空のまま test:browser を呼ぶと、ファイルの絞り込みが無くなり、この分割で全件が流れてしまう。空なら止める
+          if [ -z "$files" ]; then
+            echo "分割 $SHARD/$SHARD_TOTAL に入るファイルがありません。tests/browser/shards.json を直してください" >&2
+            exit 1
+          fi
           echo "分割 $SHARD/$SHARD_TOTAL: $files"
           npm run test:browser -- $files
       # 失敗したとき、スクリーンショット(と、BROWSER_TEST_TRACE=1 で流したときはトレース)の test-results/ を、分割ごとの名前で残す
