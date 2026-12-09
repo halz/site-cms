@@ -881,10 +881,26 @@
   padding: 5px;
   overflow-x: auto;
   scrollbar-width: thin;
-  scroll-snap-type: x proximity;
+  scroll-padding-inline: 80px;
 }
-:where(.lp-wf-chips > label),
-:where(.lp-wf-chips > .contents > label),
+/* 札 1 つ(ラジオ + label)。ラジオは見えないが、札と同じ場所に重ねる(輪郭の 5px 分だけ広く)。矢印キー・Tab で焦点が着くと、ブラウザは焦点のラジオまで行をスクロールするので、
+   札が(輪郭ごと)行の箱の中に入る */
+:where(.lp-wf-c) {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+}
+:where(.lp-wf-in) {
+  position: absolute;
+  top: -5px;
+  left: 50%;
+  width: 1px;
+  height: calc(100% + 10px);
+  margin: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+:where(.lp-wf-c > label),
 :where(.lp-wf-chip) {
   display: inline-flex;
   flex: none;
@@ -903,16 +919,17 @@
   line-height: 1.2;
   white-space: nowrap;
   cursor: pointer;
-  scroll-snap-align: start;
 }
-:where(.lp-wf-chips > label:hover),
-:where(.lp-wf-chips > .contents > label:hover) {
+:where(.lp-wf-c > label:hover) {
   border-color: var(--lp-fg);
 }
 :where(.lp-wf-in:checked + label),
 :where(.lp-wf-edit .lp-wf-row:first-child .lp-wf-chip:first-child) {
   background: var(--lp-accent);
-  border-color: var(--lp-accent);
+  /* 縁は 2px 以上・文字色の強調色(地と 4.5 以上に補正済み = 3:1 を必ず満たす)。面の色(accent)が薄くても、選んだ札の輪郭が地から見分けられる。縁が 1px 太る分、左右の余白を減らして、札の幅は変えない */
+  border-width: max(2px, var(--lp-bw, 1px));
+  border-color: var(--i-acc-text);
+  padding-inline: calc(16px - max(2px, var(--lp-bw, 1px)) + max(1px, var(--lp-bw, 1px)));
   color: var(--lp-accent-fg);
 }
 :where([data-lp-style][data-lp-card="pop"] .lp-wf-in:checked + label) {
@@ -981,16 +998,20 @@
   display: inline;
 }
 /* ↓ 隠す規則は、表示の規則(上の display)より後に置く(同じ詳しさ 0 なので、あとの規則が勝つ) */
-/* 最初の件数だけ見せる(「すべて」を選んでいて、「ほかの事例」を開いていないとき) */
-:where(.lp-works[data-v="grid"]:not([data-editing]):has(.lp-wf-in[data-f="all"]:checked):not(:has(.lp-wf-more-in:checked)) .lp-ind-work:nth-child(n + 7)),
-:where(.lp-works[data-v="table"]:not([data-editing]):has(.lp-wf-in[data-f="all"]:checked):not(:has(.lp-wf-more-in:checked)) .lp-ind-work:nth-child(n + 9)),
-:where(.lp-works[data-v="compare"]:not([data-editing]):has(.lp-wf-in[data-f="all"]:checked):not(:has(.lp-wf-more-in:checked)) .lp-ind-work:nth-child(n + 5)) {
+/* 最初の件数だけ見せる(札で絞り込んでいなくて、「ほかの事例」を開いていないとき。分類が空・1 種類だけで札が出ないときも同じ) */
+:where(.lp-works[data-v="grid"]:not([data-editing]):not(:has(.lp-wf-in:not([data-f="all"]):checked)):not(:has(.lp-wf-more-in:checked)) .lp-ind-work:nth-child(n + 7)),
+:where(.lp-works[data-v="table"]:not([data-editing]):not(:has(.lp-wf-in:not([data-f="all"]):checked)):not(:has(.lp-wf-more-in:checked)) .lp-ind-work:nth-child(n + 9)),
+:where(.lp-works[data-v="compare"]:not([data-editing]):not(:has(.lp-wf-in:not([data-f="all"]):checked)):not(:has(.lp-wf-more-in:checked)) .lp-ind-work:nth-child(n + 5)) {
   display: none;
 }
 /* 絞り込み中は、「ほかの事例」の札は出さない(絞った結果はすべて見える) */
 :where(.lp-works:has(.lp-wf-in:not([data-f="all"]):checked) .lp-wf-more),
 :where(.lp-works:has(.lp-wf-in:not([data-f="all"]):checked) .lp-wf-more-in) {
   display: none;
+}
+/* 絞り込み中(「すべて」以外の札を選んでいる間)だけ、事例は元の列の幅のまま左から詰める(仕様 2.4)。絞り込み前の余った最後の段は、共通の中央寄せのまま */
+:where(.lp-works:not([data-editing]):has(.lp-wf-in:not([data-f="all"]):checked) .lp-ind-wlist) {
+  justify-content: flex-start;
 }
 /* 1 つの値を選ぶと、その値の事例だけ(軸は 1 つずつ。a = 1 つめの札・b = 2 つめの札) */
 :where(.lp-works:not([data-editing]):has(.lp-wf-in[data-f="a1"]:checked) .lp-ind-work:not([data-a="1"])) {
@@ -1118,6 +1139,10 @@
   border-radius: 50%;
   background: var(--lp-accent);
 }
+/* 新方式: 点の色は文字色の強調色(地・面のどちらとも 4.5 以上に補正済み = 3:1 を必ず満たす)。強調色そのままだと、白・黄・オレンジのお店の色で地に溶ける */
+:where([data-lp-style] .lp-ind-tdot) {
+  background: var(--i-acc-text);
+}
 :where([data-lp-root]:not([data-lp-style]) .lp-ind-tdot) {
   box-shadow: 0 0 0 1.5px var(--lp-fg);
 }
@@ -1169,7 +1194,7 @@
 /* 文章: 年と文章が並ぶ(6 件以上かつ 320 字以上は、PC で 2 段組。上から下へ、そのあと隣の段) */
 :where(.lp-ind-story) {
   width: 100%;
-  max-width: 760px;
+  max-width: 720px;
   margin: 0 auto;
   padding: 0;
   list-style: none;
@@ -1225,9 +1250,15 @@
 }
 @container (min-width: 48rem) {
   :where(.lp-ind-tz) {
-    grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     align-items: center;
     column-gap: 32px;
+  }
+  /* 写真(年の面も)は、列の左端から最大 400px(4:3)。列は 50:50 */
+  :where(.lp-ind-tz > .lp-ind-face) {
+    width: 100%;
+    max-width: 400px;
+    justify-self: start;
   }
 }
 /* 写真の枠の中の年(写真が無いとき)。4 字までは 64px・5 字以上は 48px(折り返してよい) */

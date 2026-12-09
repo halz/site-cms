@@ -133,9 +133,9 @@ const caseList = (): Case[] => {
     const visC = n >= 5 ? Math.min(n, WORKS_INITIAL.compare) : n;
     cs.push({ name: `works/compare ${n}`, section: worksSec("compare", n, `wc${n}`), sel: ".lp-ind-wlist", cols: worksCompareCols(n), visible: visC, flow: true });
   }
-  // 札のない事例は絞り込みの札が出ない = 全件が並ぶ(最大 24 件)
+  // 札のない事例は絞り込みの札は出ないが、最初の件数(グリッド 6)と「ほかの事例も見る」は効く(仕様 2.4)。並びの列数は、件数 n(絞り込み前)で決まる
   for (const n of [6, 13, 24]) {
-    cs.push({ name: `works/grid(札なし) ${n}`, section: worksSec("grid", n, `wn${n}`, { items: range(n).map((i) => workItem(i, { photo: true, tags: false })) }), sel: ".lp-ind-wlist", cols: worksGridCols(n), visible: n, flow: true });
+    cs.push({ name: `works/grid(札なし) ${n}`, section: worksSec("grid", n, `wn${n}`, { items: range(n).map((i) => workItem(i, { photo: true, tags: false })) }), sel: ".lp-ind-wlist", cols: worksGridCols(n), visible: Math.min(n, WORKS_INITIAL.grid), flow: true });
   }
   // 年表
   for (const n of [1, 2, 8, 9, 13, 16]) cs.push({ name: `timeline/vertical ${n}`, section: timelineSec("vertical", n, `tv${n}`), sel: ".lp-ind-tl-wrap", cols: timelineVerticalCols(n), visible: n, flow: false });

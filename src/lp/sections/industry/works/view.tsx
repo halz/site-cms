@@ -2,6 +2,7 @@
 // グリッド: 4:3 の写真の上に番号・題名・札・仕様の表(写真が無い事例は面。どの事例にも無ければ低い帯) / 一覧表: 写真なしの罫線の表(PC は横に仕様を並べ、スマホは縦に積む)/ ビフォーアフター: BEFORE・AFTER の 2 枚。
 // 列数は core/columns.ts(worksGridCols・worksCompareCols。数えるのは絞り込み前の、公開ページに出る事例の数 = core/rhythm.ts の counts。編集画面で打っている間は固定)。
 // 絞り込みは スクリプトなし: <input type="radio"> + CSS の :has()(ui/lp-industry.css)。1 回に絞り込める軸は 1 つ(「すべて」・業種の値・種類の値のどれか 1 つ)なので、合う事例が必ず 1 件以上ある(0 件の画面は作れない)。
+// 最初の件数(グリッド 6・表 8・ビフォーアフター 4)と「ほかの事例も見る」は、札(分類)があるかどうかと関係なく、公開ページの事例が最初の件数を超えるときに効く(分類が空・1 種類だけで札が出ないときも)。
 // :has() が使えないブラウザは、札とボタンを出さず、全部の事例を見せる。編集画面は絞り込みを動かさない(全事例を出し、札は押せない見本)。
 // 空の扱い: 題名も写真も空の事例は公開ページでは出さない(一覧表は写真を持たないので、題名が空の事例は出ない)。仕様の表は、項目名が空の行・値が空の行は出さない。札は空なら出さない。
 import type { CSSProperties, ReactNode } from "react";
@@ -90,7 +91,8 @@ export function Works({ section: s, text, editing = false, look: k = LEGACY_LOOK
   const axes = worksAxes(pub);
   const filter = worksFilterShown(pub.length, axes);
   const initial = WORKS_INITIAL[variant];
-  const more = !editing && filter && pub.length > initial ? pub.length - initial : 0;
+  // 「ほかの事例」: 札が出るかどうか(filter)とは別。公開ページの事例が最初の件数を超えるときだけ
+  const more = !editing && pub.length > initial ? pub.length - initial : 0;
 
   const no = (kk: number) => <WorkNo pos={kk + 1} no={shown[kk].item.no} k={k} />;
   const title = (i: number, v: string) =>
@@ -232,7 +234,7 @@ export function Works({ section: s, text, editing = false, look: k = LEGACY_LOOK
 }
 
 /**
- * 絞り込みの札(ラジオ)。「すべて」は最初の行に置く。1 つのグループ(name = f-セクション ID)なので、選べるのは 1 つだけ(軸をまたいで 1 つ。矢印キーで移れる)。
+ * 絞り込みの札(ラジオ)。ラジオは見えないが、札(label)と同じ場所・同じ大きさ(輪郭の分だけ広い)に置く(lp-wf-c)。矢印キーで札を移ると、ブラウザが札の位置まで行をスクロールする(スクリプトなし)。「すべて」は最初の行に置く。1 つのグループ(name = f-セクション ID)なので、選べるのは 1 つだけ(軸をまたいで 1 つ。矢印キーで移れる)。
  * 編集画面は動かさず(絞り込みで、編集中の事例が消えないように)、押せない見本と案内を出す
  */
 function Filter({ sectionId, axes, labels, editing }: { sectionId: string; axes: WorksAxes; labels: string[]; editing: boolean }) {
@@ -268,14 +270,14 @@ function Filter({ sectionId, axes, labels, editing }: { sectionId: string; axes:
           </span>
           <div className="lp-wf-chips">
             {ri === 0 && (
-              <>
-                <input className="lp-wf-in sr-only" type="radio" name={name} id={`${name}-all`} data-f="all" defaultChecked />
+              <span className="lp-wf-c">
+                <input className="lp-wf-in" type="radio" name={name} id={`${name}-all`} data-f="all" defaultChecked />
                 <label htmlFor={`${name}-all`}>すべて</label>
-              </>
+              </span>
             )}
             {vals.map((v, vi) => (
-              <span key={v} className="contents">
-                <input className="lp-wf-in sr-only" type="radio" name={name} id={`${name}-${key}${vi + 1}`} data-f={`${key}${vi + 1}`} />
+              <span key={v} className="lp-wf-c">
+                <input className="lp-wf-in" type="radio" name={name} id={`${name}-${key}${vi + 1}`} data-f={`${key}${vi + 1}`} />
                 <label htmlFor={`${name}-${key}${vi + 1}`}>{v}</label>
               </span>
             ))}

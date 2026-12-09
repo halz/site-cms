@@ -258,7 +258,7 @@ test.describe(":has() が使えないブラウザ", () => {
 });
 
 test.describe("少ない事例・札がない・題名だけ・写真なし", () => {
-  test("1 件(題名だけ)・札がない(全件が並ぶ)・写真なし 3 件", async ({ page }) => {
+  test("1 件(題名だけ)・札がない(最初の 6 件とボタン)・写真なし 3 件", async ({ page }) => {
     await resetPage("styleAll");
     const bare = { title: "題名だけの事例", tagA: "", tagB: "", spec: ["", "", "", ""], image: null, imageBefore: null, no: "" };
     await install(
@@ -280,8 +280,9 @@ test.describe("少ない事例・札がない・題名だけ・写真なし", ()
     expect(await one.locator(".lp-ind-wlist").getAttribute("data-solo")).toBe("");
     const notag = works(page, "notag");
     await expect(notag.locator(".lp-wf")).toHaveCount(0);
-    await expect(notag.locator("label.lp-wf-more")).toHaveCount(0);
-    await expect(notag.locator(".lp-ind-work:visible")).toHaveCount(8);
+    // 分類が無くても、最初の件数(グリッド 6)と「ほかの事例も見る」は効く(仕様 2.4。札を出すかどうかとは別)
+    await expect(notag.locator("label.lp-wf-more")).toHaveCount(1);
+    await expect(notag.locator(".lp-ind-work:visible")).toHaveCount(6);
     const nophoto = works(page, "nophoto");
     await expect(nophoto.locator(".lp-wf")).toHaveCount(0); // 3 件(5 件未満)は札なし
     await expect(nophoto.locator(".lp-ind-wface-in")).toHaveCount(3);
