@@ -3,5 +3,5 @@
   "1": ["density-editor.spec.ts", "head-align.spec.ts", "style-fixes.spec.ts", "style-polish.spec.ts"],
   "2": ["direct-fixes.spec.ts", "input.spec.ts", "rich.spec.ts", "style-fonts.spec.ts"],
   "3": ["density-c.spec.ts", "density-freeze.spec.ts", "direct.spec.ts", "site.spec.ts", "stat-unit.spec.ts"],
-  "4": ["density-b.spec.ts", "density.spec.ts", "eyebrow-compat.spec.ts", "faq-wrap.spec.ts", "hero-height.spec.ts", "style.spec.ts"]
+  "4": ["density-b.spec.ts", "density.spec.ts", "eyebrow-compat.spec.ts", "faq-wrap.spec.ts", "hero-height.spec.ts", "style.spec.ts", "zz-probe.spec.ts"]
 }
