@@ -229,6 +229,44 @@ describe("AI は事実を変えない(言い回しの欄だけ)", () => {
   });
 });
 
+/** CSS の中の「大きさ」の条件(@container・@media・@custom-media の、width・height・inline-size・block-size・aspect-ratio)を、構造で取り出す。
+ *  `(min-width: 48rem)` の形も、範囲の形 `(width >= 48rem)` `(48rem <= width < 60rem)` も、and で重ねた形も 1 つずつ数える。値は、書かれたとおりの文字列(calc()・var() もそのまま)。 */
+function sizeConditions(source: string): { at: string; feature: string; value: string }[] {
+  const css = source.replace(/\/\*[\s\S]*?\*\//g, "");
+  const out: { at: string; feature: string; value: string }[] = [];
+  const FEATURE = /^(?:min-|max-)?(?:device-)?(?:width|height|inline-size|block-size|aspect-ratio)$/;
+  for (const m of css.matchAll(/@(media|container|custom-media)\b([^{};]*)[{;]/g)) {
+    const at = m[1];
+    // 入れ子の括弧は、外側から順に取り出す
+    const groups: string[] = [];
+    const text = m[2];
+    for (let i = 0; i < text.length; i++) {
+      if (text[i] !== "(") continue;
+      let d = 0;
+      let j = i;
+      for (; j < text.length; j++) {
+        if (text[j] === "(") d++;
+        else if (text[j] === ")" && --d === 0) break;
+      }
+      groups.push(text.slice(i + 1, j));
+      i = j;
+    }
+    for (const g of groups) {
+      const colon = g.match(/^\s*([a-z-]+)\s*:\s*([\s\S]+?)\s*$/);
+      if (colon && FEATURE.test(colon[1])) {
+        out.push({ at, feature: colon[1], value: colon[2] });
+        continue;
+      }
+      // 範囲の形: 名前と値が、< > <= >= = でつながる(値は 1 つか 2 つ)
+      const parts = g.split(/\s*(?:<=|>=|<|>|=)\s*/).map((x) => x.trim());
+      if (parts.length > 1 && parts.some((x) => FEATURE.test(x))) {
+        for (const x of parts) if (!FEATURE.test(x)) out.push({ at, feature: parts.find((y) => FEATURE.test(y)) as string, value: x });
+      }
+    }
+  }
+  return out;
+}
+
 describe("lp-industry.css: 規則の詳しさ(specificity)は全部 0", () => {
   const css = readFileSync(join(__dirname, "../../ui/lp-industry.css"), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
   const preludes = [...css.matchAll(/([^{};]+)\{/g)].map((m) => m[1].trim()).filter((p) => !p.startsWith("@"));
@@ -262,11 +300,30 @@ describe("lp-industry.css: 規則の詳しさ(specificity)は全部 0", () => {
   it("どのセレクタも、全体が 1 つの :where(...)(+ 疑似要素)", () => {
     expect(preludes.flatMap(splitTop).filter((s) => !whole(s))).toEqual([]);
   });
-  it("PC への切り替えは 768px(48rem)だけ。position: fixed は使わない。外部の読み込み(url(http・@import)は無い", () => {
-    const widths = [...css.matchAll(/@container\s*\(min-width:\s*([\d.]+\w+)\)/g)].map((m) => m[1]);
-    expect(new Set(widths)).toEqual(new Set(["48rem"]));
+  it("PC への切り替えは 768px(48rem)だけ(@container・@media・@custom-media の、大きさの条件を構造で調べる)。position: fixed は使わない。外部の読み込み(url(http・@import)は無い", () => {
+    const conds = sizeConditions(css);
+    expect(conds.length, "大きさの条件が 1 つも見つからない(調べ方が空振りしている)").toBeGreaterThan(10);
+    expect(conds.filter((c) => c.value !== "48rem").map((c) => `${c.at} ${c.feature}: ${c.value}`)).toEqual([]);
     expect(css).not.toMatch(/position:\s*fixed/);
     expect(css).not.toMatch(/@import|url\(\s*["']?https?:/);
+  });
+  it("大きさの条件の調べ方そのものが、すり抜けを見つける(@media・範囲の書き方・px・calc・入れ子・名前つきの @container)", () => {
+    const bad = (c: string) => sizeConditions(c).filter((x) => x.value !== "48rem");
+    expect(bad("@media (min-width: 40rem){a{}}")).toHaveLength(1);
+    expect(bad("@media screen and (min-width: 768px){a{}}")).toHaveLength(1);
+    expect(bad("@media (width >= 40rem){a{}}")).toHaveLength(1);
+    expect(bad("@media (40rem <= width){a{}}")).toHaveLength(1);
+    expect(bad("@media (30rem < width < 60rem){a{}}")).toHaveLength(2);
+    expect(bad("@container (max-width: 47.999rem){a{}}")).toHaveLength(1);
+    expect(bad("@container card (inline-size > 30em){a{}}")).toHaveLength(1);
+    expect(bad("@media (min-width: calc(48rem)){a{}}")).toHaveLength(1);
+    expect(bad("@media (min-width: var(--w)){a{}}")).toHaveLength(1);
+    expect(bad("@custom-media --pc (min-width: 50rem);")).toHaveLength(1);
+    expect(bad("a{ @media (min-height: 48rem) and (min-width: 20rem){b{}} }")).toHaveLength(1);
+    expect(bad("@media (min-width: 48rem) and (max-width: 60rem){a{}}")).toHaveLength(1);
+    // 48rem はよい。大きさ以外の条件(pointer・prefers-*・@supports)は対象外
+    expect(bad("@container (min-width: 48rem){a{}} @media (pointer: coarse){a{}} @supports not selector(:has(*)){a{}}")).toEqual([]);
+    expect(sizeConditions("@container (min-width: 48rem){a{}}")).toHaveLength(1);
   });
 });
 
