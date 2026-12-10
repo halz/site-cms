@@ -17,8 +17,8 @@ export const SIGN_LOCAL: LpTemplate = {
     sec("hero", "center", {
       eyebrow: "SIGN WORKS",
       title: "まちの顔になる看板を、地元の職人が。",
-      lead: "お店の看板から会社のサインまで、デザインから取り付けまで自社で一貫して手がけます。現地の下見とお見積りは、お気軽にご相談ください。",
-      button: { label: "無料で見積もりを相談する", kind: "booking", url: "" },
+      lead: "お店の看板から会社のサインまで、デザインから取り付けまで自社で一貫して手がけます。現地の下見と見積もりは、お気軽にご相談ください。",
+      button: { label: "見積もりを相談する", kind: "booking", url: "" },
     }),
     sec("stats", "row", {
       eyebrow: "NUMBERS",
@@ -28,7 +28,7 @@ export const SIGN_LOCAL: LpTemplate = {
         { value: "◯◯", unit: "年", label: "営業年数", caption: "地域で続けてきた年数" },
         { value: "◯,◯◯◯", unit: "件", label: "施工実績", caption: "累計のおおよその件数" },
         { value: "◯◯", unit: "日", label: "最短の納期", caption: "内容によって変わります" },
-        { value: "◯◯", unit: "%", label: "ご紹介・再依頼", caption: "続けてご依頼の割合" },
+        { value: "◯◯", unit: "%", label: "ご紹介・再依頼", caption: "繰り返しご依頼いただく割合" },
       ],
     }),
     sec("reasons", "numbered", {
@@ -37,7 +37,7 @@ export const SIGN_LOCAL: LpTemplate = {
       lead: "",
       items: [
         { title: "デザインから取り付けまで自社で", body: "デザイン、製作、取り付けまでをひとつの窓口で行います。やりとりが少なく、仕上がりのイメージがずれにくいのが強みです。" },
-        { title: "下見とお見積りは無料", body: "現地を見たうえで、サイズ・設置方法・費用をご説明します。納得いただけてから進めますので、ご相談だけでも歓迎です。" },
+        { title: "下見のうえで、わかりやすく見積もり", body: "現地を見たうえで、サイズ・設置方法・費用をご説明します。納得いただけてから進めますので、ご相談だけでも歓迎です。" },
         { title: "取り付け後もすぐ駆けつけます", body: "不具合や汚れなど、取り付け後の困りごともお電話ください。近くの職人が状況を見てご案内します。" },
       ],
     }),
@@ -71,7 +71,7 @@ export const SIGN_LOCAL: LpTemplate = {
     sec("price", "list", {
       eyebrow: "PRICE",
       heading: "料金の目安",
-      lead: "大きさ・素材・設置場所で変わります。まずはお見積りを。",
+      lead: "大きさ・素材・設置場所で変わります。まずは見積もりをご相談ください。",
       categories: [
         {
           name: "看板",
@@ -79,7 +79,7 @@ export const SIGN_LOCAL: LpTemplate = {
           rows: [
             { name: "立て看板", price: "¥◯◯,◯◯◯", from: true, unit: "", duration: "", desc: "屋外用の置き型。デザイン代を含みます。", tag: "", photo: null },
             { name: "壁面サイン", price: "¥◯◯,◯◯◯", from: true, unit: "", duration: "", desc: "切り文字や板面の取り付けまで。", tag: "", photo: null },
-            { name: "電飾の袖看板", price: "¥◯◯◯,◯◯◯", from: true, unit: "", duration: "", desc: "電気工事を含む場合は別途お見積りです。", tag: "", photo: null },
+            { name: "電飾の袖看板", price: "¥◯◯◯,◯◯◯", from: true, unit: "", duration: "", desc: "電気工事を含む場合は別途見積もりです。", tag: "", photo: null },
           ],
         },
         {
@@ -87,12 +87,12 @@ export const SIGN_LOCAL: LpTemplate = {
           note: "",
           rows: [
             { name: "車両ラッピング", price: "¥◯◯,◯◯◯", from: true, unit: "", duration: "", desc: "文字入れのみから全面ラッピングまで。", tag: "", photo: null },
-            { name: "現地の下見・お見積り", price: "¥◯", from: false, unit: "", duration: "", desc: "エリアによってご案内が変わります。", tag: "", photo: null },
+            { name: "現地の下見・見積もり", price: "¥◯,◯◯◯", from: false, unit: "", duration: "", desc: "対応エリアによって、費用が変わる場合があります。", tag: "", photo: null },
           ],
         },
       ],
       taxLabel: "none",
-      footnote: "例: 表示の金額は目安です。内容を確認したうえで、正式なお見積りをお出しします。",
+      footnote: "例: 表示の金額は目安です。内容を確認したうえで、正式な見積もりをお出しします。",
     }),
     sec("flow", "vertical", {
       eyebrow: "FLOW",
@@ -101,7 +101,7 @@ export const SIGN_LOCAL: LpTemplate = {
       steps: [
         { title: "ご相談", body: "お電話かフォームで、ご希望をお聞かせください。", duration: "", image: null },
         { title: "現地の下見", body: "設置場所の大きさや周りの環境を確認します。", duration: "◯日", image: null },
-        { title: "デザイン・お見積り", body: "デザイン案と費用をご確認いただき、内容を決めます。", duration: "◯日", image: null },
+        { title: "デザイン・見積もり", body: "デザイン案と費用をご確認いただき、内容を決めます。", duration: "◯日", image: null },
         { title: "製作・取り付け", body: "製作から取り付けまでを、自社の職人が行います。", duration: "◯日", image: null },
       ],
     }),
@@ -123,7 +123,7 @@ export const SIGN_LOCAL: LpTemplate = {
       eyebrow: "",
       heading: "よくある質問",
       items: [
-        { q: "見積もりだけでも頼めますか？", a: "はい。下見とお見積りまでは無料です。比べてから決めていただいて構いません。" },
+        { q: "見積もりだけでも頼めますか？", a: "はい、ご相談だけでも大丈夫です。比べてから決めていただいて構いません。" },
         { q: "デザインが決まっていなくても大丈夫ですか？", a: "お店の名前や雰囲気をうかがって、デザインからご提案します。ロゴがあればそのまま使えます。" },
         { q: "取り付けに許可は必要ですか？", a: "場所や大きさによって必要な手続きが変わります。内容に合わせて、必要な案内をお伝えします。" },
         { q: "古い看板の撤去もお願いできますか？", a: "はい。撤去と処分も、新しい看板の取り付けと一緒に承ります。" },
@@ -155,9 +155,9 @@ export const SIGN_LOCAL: LpTemplate = {
       heading: "会社情報",
       lead: "お問い合わせの前に、知っておきたいことをまとめました。",
       rows: [
-        { label: "お支払い", value: "現金・お振込み・請求書払い", kind: "text" },
-        { label: "お見積り", value: "下見・お見積りは無料です", kind: "text" },
-        { label: "駐車場", value: "お客様用に◯台分あります", kind: "text" },
+        { label: "お支払い", value: "例: 現金・お振込み・請求書払い", kind: "text" },
+        { label: "見積もり", value: "例: 下見・見積もりは無料です", kind: "text" },
+        { label: "駐車場", value: "例: お客様用に◯台分あります", kind: "text" },
         { label: "対応時間", value: "平日 ◯:◯◯〜◯◯:◯◯", kind: "text" },
       ],
       shopRows: true,
@@ -177,7 +177,7 @@ export const SIGN_LOCAL: LpTemplate = {
     }),
     sec("contact", "cards", {
       eyebrow: "CONTACT",
-      heading: "お見積り・ご相談",
+      heading: "見積もり・ご相談",
       lead: "ご希望の方法で、お気軽にご連絡ください。",
       methods: [
         { ref: "auto:booking", label: "見積もりを相談する", note: "", primary: true },

@@ -32,8 +32,8 @@ export const SIGN_SALES: LpTemplate = {
       ],
     }),
     sec("works", "compare", {
-      eyebrow: "BEFORE / AFTER",
-      heading: "ビフォー・アフター事例",
+      eyebrow: "WORKS",
+      heading: "施工事例",
       lead: "業種と看板の種類で、事例を絞り込めます。",
       axisLabels: ["業種", "看板の種類"],
       specLabels: ["お客様", "エリア", "内容", "工期"],
@@ -71,7 +71,7 @@ export const SIGN_SALES: LpTemplate = {
     sec("price", "list", {
       eyebrow: "PRICE",
       heading: "料金の目安",
-      lead: "条件によって変わります。概算は無料でお出しします。",
+      lead: "条件によって変わります。まずは概算をご相談ください。",
       categories: [
         {
           name: "よくあるご依頼",
@@ -94,7 +94,7 @@ export const SIGN_SALES: LpTemplate = {
       steps: [
         { title: "写真と寸法を送る", body: "設置場所の写真と、おおよその寸法をお送りください。", duration: "約◯分", image: null },
         { title: "概算のご案内", body: "概算の金額と、日程の目安をご連絡します。", duration: "◯日", image: null },
-        { title: "現地調査・正式なお見積り", body: "現地を確認し、正式なお見積りと図面をお出しします。", duration: "◯日", image: null },
+        { title: "現地調査・正式な見積もり", body: "現地を確認し、正式な見積もりと図面をお出しします。", duration: "◯日", image: null },
         { title: "製作・取り付け", body: "ご注文後、すぐに製作して取り付けます。", duration: "◯日", image: null },
       ],
     }),
@@ -129,13 +129,13 @@ export const SIGN_SALES: LpTemplate = {
         { q: "写真だけで見積もりはもらえますか？", a: "はい。写真と寸法から、概算をご案内します。正式な金額は、現地を確認してからお出しします。" },
         { q: "急ぎの依頼でも間に合いますか？", a: "内容によります。納期の希望をお知らせください。可能な日程をお返事します。" },
         { q: "他社の見積もりと比べたいのですが。", a: "比較のための見積もりも歓迎です。仕様をそろえて、わかりやすくご案内します。" },
-        { q: "支払いは分けられますか？", a: "ご相談ください。内容によって、お支払いの方法をご案内します。" },
+        { q: "支払いは分けられますか？", a: "ご相談ください。内容に合わせて、お支払いの方法をご案内します。" },
       ],
     }),
     sec("area", "tiers", {
       eyebrow: "AREA",
       heading: "対応エリア",
-      lead: "エリアによって、現地調査の費用が変わります。",
+      lead: "例: エリアによって、現地調査の費用が変わります。",
       footnote: "",
       groups: [
         { label: "すぐに伺えるエリア", note: "", places: "◯◯市、◯◯区、◯◯町" },
@@ -149,9 +149,9 @@ export const SIGN_SALES: LpTemplate = {
       heading: "店舗情報",
       lead: "",
       rows: [
-        { label: "お支払い", value: "現金・お振込み・請求書払い", kind: "text" },
-        { label: "お見積り", value: "概算は無料です", kind: "text" },
-        { label: "ご返信", value: "平日の営業時間内に、順にご連絡します", kind: "text" },
+        { label: "お支払い", value: "例: 現金・お振込み・請求書払い", kind: "text" },
+        { label: "見積もり", value: "例: 概算は無料です", kind: "text" },
+        { label: "ご返信", value: "例: 平日の営業時間内に、順にご連絡します", kind: "text" },
       ],
       shopRows: true,
       note: "",

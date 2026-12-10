@@ -17,7 +17,7 @@ export const SALON_LUXE: LpTemplate = {
     sec("hero", "center", {
       eyebrow: "PRIVATE HAIR SALON",
       title: "静かな時間を、髪にも。",
-      lead: "ひとりひとりに、ゆっくりと向き合う完全予約制のサロンです。",
+      lead: "ひとりひとりに、ゆっくりと向き合うサロンです。",
       button: { label: "ご予約はこちら", kind: "booking", url: "" },
     }),
     sec("concept", "side", {
@@ -28,7 +28,7 @@ export const SALON_LUXE: LpTemplate = {
     sec("price", "list", {
       eyebrow: "MENU & PRICE",
       heading: "メニューと料金",
-      lead: "料金は目安です。髪の長さや状態により、前もってお伝えします。",
+      lead: "料金は目安です。髪の長さや状態によって前後する場合は、事前にお伝えします。",
       categories: [
         {
           name: "カット",
@@ -93,7 +93,7 @@ export const SALON_LUXE: LpTemplate = {
       heading: "ご予約にあたって",
       lead: "心地よくお過ごしいただくために、お願いがあります。",
       items: [
-        { title: "完全予約制です", body: "ゆとりのある時間をご用意するため、ご予約のお客様のみのご案内です。", important: false },
+        { title: "例: 完全予約制です", body: "例: ゆとりのある時間をご用意するため、ご予約のお客様のみのご案内です。", important: false },
         { title: "キャンセルについて", body: "例: ご予約の◯日前以降のキャンセルは、料金の◯%をいただく場合があります。", important: true },
         { title: "遅れてのご来店", body: "例: ◯分以上遅れる場合は、お電話でお知らせください。内容を調整することがあります。", important: false },
       ],
@@ -104,8 +104,8 @@ export const SALON_LUXE: LpTemplate = {
       lead: "お越しの前に、知っておきたいことをまとめました。",
       rows: [
         { label: "お支払い", value: "例: 現金・クレジットカード・◯◯Pay", kind: "text" },
-        { label: "駐車場", value: "◯台あり", kind: "text" },
-        { label: "ご予約", value: "◯日前までにご連絡いただくと、お取りしやすくなります", kind: "text" },
+        { label: "駐車場", value: "例: ◯台あり", kind: "text" },
+        { label: "ご予約", value: "例: ◯日前までにご連絡いただくと、お取りしやすくなります", kind: "text" },
       ],
       shopRows: true,
       note: "",

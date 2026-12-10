@@ -18,7 +18,7 @@ export const SIGN_CATALOG: LpTemplate = {
       eyebrow: "SIGNAGE CATALOG",
       title: "企画から施工まで、サインを一社で。",
       lead: "屋外看板、館内サイン、車両表示まで、法人のお客様のサイン計画を一括でお引き受けします。仕様と実績を整理してご案内しますので、比較検討にもご利用ください。",
-      button: { label: "お見積り・資料請求", kind: "booking", url: "" },
+      button: { label: "見積もり・資料請求", kind: "booking", url: "" },
     }),
     sec("stats", "band", {
       eyebrow: "RECORD",
@@ -75,7 +75,7 @@ export const SIGN_CATALOG: LpTemplate = {
     sec("price", "columns", {
       eyebrow: "PRICE",
       heading: "価格の目安",
-      lead: "仕様により変動します。正式な金額は、お見積書でご案内します。",
+      lead: "仕様により変動します。正式な金額は、見積書でご案内します。",
       categories: [
         {
           name: "屋外看板",
@@ -92,12 +92,12 @@ export const SIGN_CATALOG: LpTemplate = {
           rows: [
             { name: "館内サイン(一式)", price: "¥◯◯◯,◯◯◯", from: true, unit: "", duration: "", desc: "数量・仕様で変わります。", tag: "", photo: null },
             { name: "車両の社名入れ", price: "¥◯◯,◯◯◯", from: true, unit: "", duration: "", desc: "車両ごとの目安です。", tag: "", photo: null },
-            { name: "現地調査・お見積り", price: "¥◯", from: false, unit: "", duration: "", desc: "エリアにより承ります。", tag: "", photo: null },
+            { name: "現地調査・見積もり", price: "¥◯,◯◯◯", from: false, unit: "", duration: "", desc: "対応エリアによって、費用が変わる場合があります。", tag: "", photo: null },
           ],
         },
       ],
       taxLabel: "none",
-      footnote: "例: 表示は税別の目安です。足場や許可申請が必要な場合は、別途お見積りします。",
+      footnote: "例: 表示は税別の目安です。足場や許可申請が必要な場合は、別途見積もりします。",
     }),
     sec("flow", "horizontal", {
       eyebrow: "FLOW",
@@ -106,7 +106,7 @@ export const SIGN_CATALOG: LpTemplate = {
       steps: [
         { title: "お問い合わせ", body: "お電話またはフォームから、ご要望をお知らせください。", duration: "", image: null },
         { title: "現地調査", body: "設置場所の寸法と周辺の状況を確認します。", duration: "◯日", image: null },
-        { title: "お見積り・仕様確認", body: "図面と見積書をご提示し、仕様を確定します。", duration: "◯日", image: null },
+        { title: "見積もり・仕様確認", body: "図面と見積書をご提示し、仕様を確定します。", duration: "◯日", image: null },
         { title: "製作・施工", body: "自社工場で製作し、現地で施工します。", duration: "◯日", image: null },
         { title: "検査・お引き渡し", body: "仕上がりを一緒に確認し、お引き渡しします。", duration: "", image: null },
       ],
@@ -129,7 +129,7 @@ export const SIGN_CATALOG: LpTemplate = {
       eyebrow: "",
       heading: "よくある質問",
       items: [
-        { q: "仕様書や図面は出してもらえますか？", a: "はい。お見積りと一緒に、寸法や素材を記した図面をお渡しします。" },
+        { q: "仕様書や図面は出してもらえますか？", a: "はい。見積もりと一緒に、寸法や素材を記した図面をお渡しします。" },
         { q: "複数拠点の一括発注はできますか？", a: "できます。デザインの統一、納期の調整、設置のスケジュールを一括でお引き受けします。" },
         { q: "夜間や休日の施工は可能ですか？", a: "営業中の施設など、時間に制約がある場合は、夜間や休日の施工も相談できます。" },
         { q: "設置後の点検は頼めますか？", a: "定期点検の契約も承ります。内容と費用は、状況に合わせてご案内します。" },
@@ -153,9 +153,9 @@ export const SIGN_CATALOG: LpTemplate = {
       lead: "",
       rows: [
         { label: "対応時間", value: "平日 ◯:◯◯〜◯◯:◯◯", kind: "text" },
-        { label: "お支払い", value: "請求書払い・お振込み", kind: "text" },
-        { label: "お見積り", value: "仕様確認のうえ、書面でご案内します", kind: "text" },
-        { label: "駐車場", value: "来訪のお客様用に◯台分あります", kind: "text" },
+        { label: "お支払い", value: "例: 請求書払い・お振込み", kind: "text" },
+        { label: "見積もり", value: "例: 仕様確認のうえ、書面でご案内します", kind: "text" },
+        { label: "駐車場", value: "例: 来訪のお客様用に◯台分あります", kind: "text" },
       ],
       shopRows: true,
       note: "",
@@ -174,10 +174,10 @@ export const SIGN_CATALOG: LpTemplate = {
     }),
     sec("contact", "cards", {
       eyebrow: "CONTACT",
-      heading: "お見積り・資料請求",
+      heading: "見積もり・資料請求",
       lead: "仕様やご予算が決まっていなくても、お気軽にご相談ください。",
       methods: [
-        { ref: "auto:booking", label: "お見積りを依頼する", note: "", primary: true },
+        { ref: "auto:booking", label: "見積もりを依頼する", note: "", primary: true },
         { ref: "auto:tel", label: "", note: "受付 ◯:◯◯〜◯◯:◯◯", primary: false },
       ],
       image: null,

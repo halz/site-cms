@@ -66,7 +66,7 @@ export const SALON_NATURAL: LpTemplate = {
           ],
         },
       ],
-      taxLabel: "incl",
+      taxLabel: "none",
       footnote: "例: 表示は税込です。",
     }),
     sec("reasons", "cards", {
@@ -104,11 +104,11 @@ export const SALON_NATURAL: LpTemplate = {
     sec("voices", "cards", {
       eyebrow: "VOICE",
       heading: "お客様の声",
-      note: "ご感想は、お客様のご了承を得て掲載しています。",
+      note: "例: ご感想は、お客様のご了承を得て掲載しています。",
       items: [
-        { text: "朝のスタイリングが短くなりました。話しやすい雰囲気で、落ち着いて過ごせます。", name: "◯◯様", attribute: "◯代・会社員" },
-        { text: "髪の悩みを、笑わずに聞いてくれました。毎回、相談してから決められるのが安心です。", name: "◯◯様", attribute: "◯代・主婦" },
-        { text: "お茶の香りに癒やされます。仕上がりも自然で、周りから褒められました。", name: "◯◯様", attribute: "◯代・学生" },
+        { text: "例: 朝のスタイリングが短くなりました。話しやすい雰囲気で、落ち着いて過ごせます。", name: "◯◯様", attribute: "◯代・会社員" },
+        { text: "例: 髪の悩みを、笑わずに聞いてくれました。毎回、相談してから決められるのが安心です。", name: "◯◯様", attribute: "◯代・主婦" },
+        { text: "例: お茶の香りに癒やされます。仕上がりも自然で、周りから褒められました。", name: "◯◯様", attribute: "◯代・学生" },
       ],
     }),
     sec("faq", "accordion", {
@@ -125,7 +125,7 @@ export const SALON_NATURAL: LpTemplate = {
       heading: "ご利用にあたって",
       lead: "",
       items: [
-        { title: "キャンセルについて", body: "例: ご予約の◯日前以降のキャンセルは、ご連絡をお願いします。", important: true },
+        { title: "キャンセルについて", body: "例: ご予約の◯日前を過ぎてからキャンセルされる場合は、お電話でご連絡をお願いします。", important: true },
         { title: "遅れてのご来店", body: "例: ◯分以上遅れる場合は、お電話でお知らせください。", important: false },
         { title: "ペットのお連れ", body: "例: 衛生のため、ご遠慮いただいております。", important: false },
       ],
@@ -137,8 +137,8 @@ export const SALON_NATURAL: LpTemplate = {
       limit: 3,
       staleDays: 0,
       items: [
-        { date: "", title: "春の新メニューをはじめます", body: "例: 季節のヘアケアを、期間限定でご用意しました。", tag: "お知らせ", url: "", image: null },
-        { date: "", title: "営業時間のお知らせ", body: "例: ◯月◯日は、お休みをいただきます。", tag: "営業", url: "", image: null },
+        { date: "", title: "例: 春の新メニューをはじめます", body: "例: 季節のヘアケアを、期間限定でご用意しました。", tag: "お知らせ", url: "", image: null },
+        { date: "", title: "例: 営業時間のお知らせ", body: "例: ◯月◯日は、お休みをいただきます。", tag: "営業", url: "", image: null },
       ],
     }),
     sec("info", "panel", {
@@ -147,7 +147,7 @@ export const SALON_NATURAL: LpTemplate = {
       lead: "",
       rows: [
         { label: "お支払い", value: "例: 現金・クレジットカード・◯◯Pay", kind: "text" },
-        { label: "駐車場", value: "◯台あり", kind: "text" },
+        { label: "駐車場", value: "例: ◯台あり", kind: "text" },
       ],
       shopRows: true,
       note: "",

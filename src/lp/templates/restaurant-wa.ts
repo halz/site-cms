@@ -53,26 +53,26 @@ export const RESTAURANT_WA: LpTemplate = {
           name: "コース",
           note: "例: 要予約・前日まで",
           rows: [
-            { name: "季節の懐石", price: "¥◯◯,◯◯◯", from: false, unit: "", duration: "", desc: "先付から甘味まで、全◯品。旬の食材をじっくりと。", tag: "おすすめ", photo: null },
-            { name: "昼の膳", price: "¥◯,◯◯◯", from: false, unit: "", duration: "", desc: "昼のひとときに。小鉢の盛り合わせに、ご飯と汁を添えて。", tag: "", photo: null },
-            { name: "おまかせ", price: "¥◯◯,◯◯◯", from: false, unit: "", duration: "", desc: "その日の仕入れで、板前が組み立てるコースです。", tag: "", photo: null },
+            { name: "◯◯の懐石", price: "¥◯◯,◯◯◯", from: false, unit: "", duration: "", desc: "例: 先付から甘味まで、全◯品。旬の食材をじっくりと。", tag: "おすすめ", photo: null },
+            { name: "◯◯の膳", price: "¥◯,◯◯◯", from: false, unit: "", duration: "", desc: "例: 昼のひとときに。小鉢の盛り合わせに、ご飯と汁を添えて。", tag: "", photo: null },
+            { name: "おまかせ", price: "¥◯◯,◯◯◯", from: false, unit: "", duration: "", desc: "例: その日の仕入れで、板前が組み立てるコースです。", tag: "", photo: null },
           ],
         },
         {
           name: "一品料理",
           note: "",
           rows: [
-            { name: "本日の造り", price: "¥◯,◯◯◯", from: false, unit: "", duration: "", desc: "その日届いた魚を、おいしい厚みで。", tag: "", photo: null },
-            { name: "季節の焼き物", price: "¥◯,◯◯◯", from: false, unit: "", duration: "", desc: "旬の魚や野菜を、炭火で香ばしく焼き上げます。", tag: "", photo: null },
-            { name: "◯◯の煮物", price: "¥◯,◯◯◯", from: false, unit: "", duration: "", desc: "だしをふくませて、ゆっくり炊きます。", tag: "", photo: null },
+            { name: "◯◯の造り", price: "¥◯,◯◯◯", from: false, unit: "", duration: "", desc: "例: その日届いた魚を、おいしい厚みで。", tag: "", photo: null },
+            { name: "◯◯の焼き物", price: "¥◯,◯◯◯", from: false, unit: "", duration: "", desc: "例: 旬の魚や野菜を、炭火で香ばしく焼き上げます。", tag: "", photo: null },
+            { name: "◯◯の煮物", price: "¥◯,◯◯◯", from: false, unit: "", duration: "", desc: "例: だしをふくませて、ゆっくり炊きます。", tag: "", photo: null },
           ],
         },
         {
           name: "お飲み物",
           note: "",
           rows: [
-            { name: "日本酒", price: "¥◯,◯◯◯", from: true, unit: "", duration: "", desc: "料理に合わせて、◯◯種ほどご用意しています。", tag: "", photo: null },
-            { name: "お茶・ノンアルコール", price: "¥◯◯◯", from: true, unit: "", duration: "", desc: "季節のお茶や、手づくりのシロップの飲み物など。", tag: "", photo: null },
+            { name: "日本酒", price: "¥◯,◯◯◯", from: true, unit: "", duration: "", desc: "例: 料理に合わせて、◯◯種ほどご用意しています。", tag: "", photo: null },
+            { name: "お茶・ノンアルコール", price: "¥◯◯◯", from: true, unit: "", duration: "", desc: "例: 季節のお茶や、手づくりのシロップの飲み物など。", tag: "", photo: null },
           ],
         },
       ],
@@ -103,10 +103,10 @@ export const RESTAURANT_WA: LpTemplate = {
     sec("faq", "list", {
       heading: "よくある質問",
       items: [
-        { q: "予約は必要ですか？", a: "お席に限りがありますので、ご予約をおすすめします。コースは、前日までのご予約をお願いしています。" },
+        { q: "予約は必要ですか？", a: "例: お席に限りがありますので、ご予約をおすすめします。コースは、前日までのご予約をお願いしています。" },
         { q: "個室は使えますか？", a: "例: ◯名様から個室をご利用いただけます。人数と日程をお知らせください。" },
         { q: "お子様連れでもよいですか？", a: "例: ◯歳以上のお子様から、お席をご用意できます。" },
-        { q: "苦手な食材があります。", a: "ご予約のときにお知らせください。できる範囲で、献立を調整します。" },
+        { q: "苦手な食材があります。", a: "例: ご予約のときにお知らせください。できる範囲で、献立を調整します。" },
       ],
     }),
     sec("news", "list", {
@@ -129,7 +129,7 @@ export const RESTAURANT_WA: LpTemplate = {
         { label: "席数", value: "◯席(カウンター◯席・個室◯室)", kind: "text" },
         { label: "お支払い", value: "例: 現金・クレジットカード・◯◯Pay", kind: "text" },
         { label: "ご予約", value: "◯名様以上は、◯日前までにご連絡ください", kind: "text" },
-        { label: "お召し物", value: "どうぞお気軽な装いでお越しください", kind: "text" },
+        { label: "お召し物", value: "例: どうぞお気軽な装いでお越しください", kind: "text" },
       ],
       shopRows: true,
       note: "",

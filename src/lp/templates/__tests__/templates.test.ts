@@ -308,6 +308,35 @@ describe.each(LP_TEMPLATES)("見本 $id", (t) => {
   });
 });
 
+// P8 レビュー(Code reviewer 必須 3・Designer M4): 無料・税込・支払い方法・予約の条件などは、お店ごとに違う事実。
+// 見本のまま公開されても約束に見えないよう、これらの言葉を含む文章は「例:」で始める(数字だけを ◯ にしても、条件の言い切りは残るため)
+const CONDITION_WORDS = /無料|税込|税別|完全予約|予約制|現金|クレジット|カード|振込|請求書払い|駐車場|禁煙|喫煙|分煙|団体|貸切|キャンセル料|返金|割引|送料/;
+// 一覧の行の見出し(「お支払い」「駐車場」など)は、項目名であって言い切りではない
+const LABEL_PATH = /(^|\.)(rows|groups|methods)\.\d+\.label$/;
+
+describe("見本の文章: 条件の言い切り・表記", () => {
+  it.each(LP_TEMPLATES.map((t) => [t.id, t] as const))("%s: 無料・税込・支払い・予約などの条件を含む文章は「例:」で始まる", (_id, t) => {
+    const bad: string[] = [];
+    for (const s of t.sections) {
+      for (const { path, value } of stringLeaves(s.props)) {
+        if (LABEL_PATH.test(path) || /(^|\.)q$/.test(path)) continue; // 質問の文(よくある質問の q)も言い切りではない
+        if (CONDITION_WORDS.test(value) && !value.trim().startsWith("例:")) bad.push(`${s.type}.${path}: ${value}`);
+      }
+    }
+    expect(bad).toEqual([]);
+  });
+
+  it.each(LP_TEMPLATES.map((t) => [t.id, t] as const))("%s: 料金の「税込・税別」の言い切り(taxLabel)は使わない(none)", (_id, t) => {
+    for (const s of t.sections) if (s.type === "price") expect((s.props as { taxLabel?: string }).taxLabel ?? "none").toBe("none");
+  });
+
+  it.each(LP_TEMPLATES.map((t) => [t.id, t] as const))("%s: 日本語の文に半角の「!」を使わない・「お見積り」と「見積もり」を混ぜない", (_id, t) => {
+    const all = t.sections.flatMap((s) => stringLeaves(s.props).map((l) => l.value));
+    expect(all.filter((v) => /[ぁ-んァ-ヶ一-龠]!/.test(v))).toEqual([]);
+    expect(all.filter((v) => v.includes("お見積り"))).toEqual([]);
+  });
+});
+
 describe("縮小表示・大きく見る用のお店のデータ", () => {
   it("店名が空なら、例のお店の情報と予約ありで描く(実在しない値)", async () => {
     const { previewData } = await import("..");

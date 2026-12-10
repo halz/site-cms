@@ -288,10 +288,26 @@
   width: 18px;
   height: 18px;
 }
-/* P8: スマホの幅で出るメニューのボタン(従来 38px)は、触る場所の目標 44px にする。新しい方式のページ([data-lp-style])だけ。従来方式の見た目は変えない(HTML も変わらない) */
-[data-lp-style] .lp-header-menu-btn {
-  min-width: 44px;
-  height: 44px;
+/*
+ * P8: ヘッダーの押す部品(メニューのボタン・予約ボタン・店名・ページ内のリンク)を、触る場所の目標 44px にする。新しい方式のページ([data-lp-style])だけ。
+ * 従来方式の見た目は変えない(HTML も変わらない)。
+ * どれも :where()(詳しさ 0)で書く。元の規則(.lp-header-icon の height: 38px など)より弱いので、元の規則が持たない
+ * 性質(min-height・width)で足す: min-height は height を持っていても効く。文字の大きさ・色・形(角の丸み)は変えない。幅による切り替えは無い(どの幅でも 44px)。
+ */
+:where([data-lp-style] .lp-header-menu-btn) {
+  width: 44px;
+  min-height: 44px;
+}
+:where([data-lp-style] .lp-header-cta) {
+  min-height: 44px;
+}
+:where([data-lp-style] .lp-header-brand) {
+  min-height: 44px;
+}
+:where([data-lp-style] .lp-header-link) {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
 }
 .lp-header-tel-num {
   display: none;

@@ -69,7 +69,7 @@ export const SIGN_BRAND: LpTemplate = {
     sec("price", "list", {
       eyebrow: "PRICE",
       heading: "費用の考え方",
-      lead: "内容に合わせて、個別にお見積りします。",
+      lead: "内容に合わせて、個別に見積もりします。",
       categories: [
         {
           name: "デザイン・製作",
@@ -133,9 +133,9 @@ export const SIGN_BRAND: LpTemplate = {
       heading: "スタジオ情報",
       lead: "",
       rows: [
-        { label: "打ち合わせ", value: "来訪・オンラインのどちらも可能です", kind: "text" },
-        { label: "お支払い", value: "お振込み・請求書払い", kind: "text" },
-        { label: "ご予約", value: "◯日前までにご連絡ください", kind: "text" },
+        { label: "打ち合わせ", value: "例: 来訪・オンラインのどちらも可能です", kind: "text" },
+        { label: "お支払い", value: "例: お振込み・請求書払い", kind: "text" },
+        { label: "ご予約", value: "例: ◯日前までにご連絡ください", kind: "text" },
       ],
       shopRows: true,
       note: "",

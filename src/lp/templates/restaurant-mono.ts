@@ -78,7 +78,7 @@ export const RESTAURANT_MONO: LpTemplate = {
         { label: "席数", value: "◯席(カウンター◯席)", kind: "text" },
         { label: "お支払い", value: "例: 現金・クレジットカード", kind: "text" },
         { label: "チャージ", value: "例: ¥◯◯◯", kind: "text" },
-        { label: "ご利用", value: "ひとりでも、大人数でも。団体のご相談は、お電話で", kind: "text" },
+        { label: "ご利用", value: "例: ひとりでも、大人数でも。団体のご相談は、お電話で", kind: "text" },
       ],
       shopRows: true,
       note: "",

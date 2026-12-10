@@ -16,13 +16,13 @@ export const SALON_POP: LpTemplate = {
   sections: [
     sec("hero", "center", {
       eyebrow: "COLOR & CUT",
-      title: "なりたい色、いっしょに見つけよう!",
+      title: "なりたい色、いっしょに見つけよう！",
       lead: "ハイトーンも、ポイントカラーも。好きを楽しむヘアサロンです。",
       button: { label: "ご予約はこちら", kind: "booking", url: "" },
     }),
     sec("concept", "center", {
       eyebrow: "CONCEPT",
-      heading: "髪で遊ぶ、をもっと気軽に",
+      heading: "髪で遊ぶ、もっと気軽に",
       body: "「こんな色にしたい」を、まず聞かせてください。\n似合う色の提案から、色持ちのお手入れまで、全部おまかせ。\n鏡の前で、わくわくする時間をお届けします。",
     }),
     sec("stats", "band", {
@@ -76,7 +76,7 @@ export const SALON_POP: LpTemplate = {
           ],
         },
       ],
-      taxLabel: "incl",
+      taxLabel: "none",
       footnote: "例: 表示は税込です。",
     }),
     sec("gallery", "grid", { heading: "スタイルギャラリー", lead: "", images: [] }),
@@ -104,11 +104,11 @@ export const SALON_POP: LpTemplate = {
     sec("voices", "bubbles", {
       eyebrow: "VOICE",
       heading: "お客様の声",
-      note: "ご感想は、お客様のご了承を得て掲載しています。",
+      note: "例: ご感想は、お客様のご了承を得て掲載しています。",
       items: [
-        { text: "写真を見せたら、すぐに色を決めてくれました。思った通りの仕上がりでうれしいです!", name: "◯◯様", attribute: "◯代・学生" },
-        { text: "ダメージが心配でしたが、毎回ていねいに説明してくれるので安心です。", name: "◯◯様", attribute: "◯代・会社員" },
-        { text: "スタッフさんがみんな明るくて、通うのが楽しみになりました。", name: "◯◯様", attribute: "◯代・販売員" },
+        { text: "例: 写真を見せたら、すぐに色を決めてくれました。思った通りの仕上がりでうれしいです！", name: "◯◯様", attribute: "◯代・学生" },
+        { text: "例: ダメージが心配でしたが、毎回ていねいに説明してくれるので安心です。", name: "◯◯様", attribute: "◯代・会社員" },
+        { text: "例: スタッフさんがみんな明るくて、通うのが楽しみになりました。", name: "◯◯様", attribute: "◯代・販売員" },
       ],
     }),
     sec("faq", "accordion", {
@@ -127,8 +127,8 @@ export const SALON_POP: LpTemplate = {
       limit: 3,
       staleDays: 0,
       items: [
-        { date: "", title: "新色が入りました", body: "例: 春にぴったりの新しい色を、◯種類そろえています。", tag: "お知らせ", url: "", image: null },
-        { date: "", title: "学生応援キャンペーン", body: "例: ◯月◯日まで、学生の方はカラーがお得になります。", tag: "キャンペーン", url: "", image: null },
+        { date: "", title: "例: 新色が入りました", body: "例: 春にぴったりの新しい色を、◯種類そろえています。", tag: "お知らせ", url: "", image: null },
+        { date: "", title: "例: 学生応援キャンペーン", body: "例: ◯月◯日まで、学生の方はカラーがお得になります。", tag: "キャンペーン", url: "", image: null },
       ],
     }),
     sec("info", "panel", {
@@ -137,7 +137,7 @@ export const SALON_POP: LpTemplate = {
       lead: "",
       rows: [
         { label: "お支払い", value: "例: 現金・クレジットカード・◯◯Pay", kind: "text" },
-        { label: "駐車場", value: "◯台あり", kind: "text" },
+        { label: "駐車場", value: "例: ◯台あり", kind: "text" },
       ],
       shopRows: true,
       note: "",
@@ -145,7 +145,7 @@ export const SALON_POP: LpTemplate = {
     sec("contact", "cards", {
       eyebrow: "CONTACT",
       heading: "ご予約・お問い合わせ",
-      lead: "気軽に連絡してね!",
+      lead: "気軽に連絡してね！",
       methods: [
         { ref: "auto:booking", label: "", note: "", primary: true },
         { ref: "auto:tel", label: "", note: "受付 ◯:◯◯〜◯:◯◯", primary: false },

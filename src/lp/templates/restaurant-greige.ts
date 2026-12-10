@@ -62,7 +62,7 @@ export const RESTAURANT_GREIGE: LpTemplate = {
           note: "",
           rows: [
             { name: "手づくりプリン", price: "¥◯◯◯", from: false, unit: "", duration: "", desc: "かためで、やさしい甘さです。", tag: "", photo: null },
-            { name: "コーヒー・紅茶", price: "¥◯◯◯", from: false, unit: "", duration: "", desc: "おかわりもできます。", tag: "", photo: null },
+            { name: "コーヒー・紅茶", price: "¥◯◯◯", from: false, unit: "", duration: "", desc: "例: おかわりもできます。", tag: "", photo: null },
           ],
         },
       ],
@@ -91,9 +91,9 @@ export const RESTAURANT_GREIGE: LpTemplate = {
     sec("faq", "accordion", {
       heading: "よくある質問",
       items: [
-        { q: "予約はできますか？", a: "はい、お電話か予約ボタンから承ります。席に空きがあれば、当日のご来店も歓迎です。" },
+        { q: "予約はできますか？", a: "例: はい、お電話か予約ボタンから承ります。席に空きがあれば、当日のご来店も歓迎です。" },
         { q: "お子様連れでもよいですか？", a: "例: お子様用の椅子と食器をご用意しています。お気軽にお越しください。" },
-        { q: "アレルギーに対応できますか？", a: "ご予約のときか、ご注文の前にお知らせください。できる範囲で対応します。" },
+        { q: "アレルギーに対応できますか？", a: "例: ご予約のときか、ご注文の前にお知らせください。できる範囲で対応します。" },
         { q: "持ち帰りはできますか？", a: "例: 一部のメニューは、お持ち帰りいただけます。" },
       ],
     }),
