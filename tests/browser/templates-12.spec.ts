@@ -308,7 +308,7 @@ async function smallTargets(page: Page) {
 
 /**
  * 情報の表の見出し(dt)と値(dd)の文字の高さのずれ(基準線の差。px)。QA の測り方と同じ考え方: 文字の最初の行の上端(Range)+ その書体の上の高さ(ascent)。
- * 電話の行は、番号(17px)と見出し(15px)の大きさが元から違い、上でそろえているので 2px ずれる(P8 の前から同じ)。それ以外の行は 0。
+ * 電話の行は、番号(17px)と見出し(15px)の大きさが違うので、行の中で基準線でそろえる(lp-style.css)。どの行も 1px 以内。
  * 44px の押せる範囲は、行の高さ・文字の位置を変えない作り(余白と負の余白)なので、どの行もこの値のまま。
  */
 async function infoRowOffsets(page: Page) {
@@ -377,6 +377,17 @@ async function targetOverlaps(page: Page) {
   });
 }
 
+/** 情報の表: どの行(電話の行も)も、見出しと値の文字の高さのずれ 1px 以内。電話の行が出ている。押せる範囲が、ほかの押す場所と重ならない */
+async function checkInfoRows(page: Page, where: string) {
+  const rows = await infoRowOffsets(page);
+  expect(rows.filter((r) => r.tel).length, `${where}: 情報の表に電話の行が出ている`).toBeGreaterThan(0);
+  expect(
+    rows.filter((r) => !(Math.abs(r.offset) <= 1)).map((r) => `${r.label} ${r.offset}`),
+    `${where}: 情報の表の見出しと値の文字の高さのずれ(全部の行が 1px 以内)`,
+  ).toEqual([]);
+  expect(await targetOverlaps(page), `${where}: 押せる範囲が、ほかの押す場所と重ならない`).toEqual([]);
+}
+
 // 12 件は、お店の情報(店名・電話・住所・予約の行き先)が入った状態で確かめる(お店が実際に使う状態。予約ボタン・電話・住所・地図のリンクが出る)
 test.describe("見本 12 件", () => {
   test.beforeAll(useShopInfo);
@@ -414,9 +425,10 @@ test.describe("見本 12 件", () => {
           await expect(page.locator(SECTIONS), "セクションの数").toHaveCount(t.sections.filter((x) => !NEEDS_DATA.has(x.type)).length);
           const where = `${t.id} ${url.startsWith("/admin") ? "プレビュー" : "公開"} 幅 ${width}`;
           expect(await overflowX(page), `${where}: 横にはみ出さない`).toBeLessThanOrEqual(0);
+          await page.addStyleTag({ content: FREEZE }); // 出現の動き(スクロールで現れる)を止めて測る
+            // 情報の表: 見出しと値の文字の高さがそろう(電話の行も 1px 以内)。押せる範囲が、ほかの押す場所と重ならない。公開・プレビューの両方で測る
+            await checkInfoRows(page, where);
           if (!url.startsWith("/admin")) {
-            // 出現の動き(スクロールで現れる)を止めて、全部の文字が見える状態で測る・撮る
-            await page.addStyleTag({ content: FREEZE });
             // 文字の対比 4.5 以上
             const { pairs, checked, skipped } = await textPairs(page);
             expect(checked, `${where}: 判定した文字の数(背景が画像・グラデーションで判定できなかった: ${skipped})`).toBeGreaterThan(30);
@@ -424,15 +436,6 @@ test.describe("見本 12 件", () => {
             expect(low.map((p) => `${p.text} ${p.color} on ${p.bg} = ${p.ratio.toFixed(2)}`), `${where}: 文字の対比 4.5 以上`).toEqual([]);
             // 触る場所は 44px 以上(全部の幅・フッターも数える。お店の情報が入っているので、予約ボタン・店名・電話・地図のリンクも対象)
             expect(await smallTargets(page), `${where}: 触る場所は 44px 以上`).toEqual([]);
-            // 情報の表: 見出しと値の文字の高さがそろう(電話の行は、元からの 2px だけ。44px の押せる範囲で文字が下へずれない)。押せる範囲が、ほかの押す場所と重ならない
-            const rows = await infoRowOffsets(page);
-            // お店の情報(電話)が入っているので、12 件とも、情報の表に電話の行が出る
-            expect(rows.filter((r) => r.tel).length, `${where}: 情報の表に電話の行が出ている`).toBeGreaterThan(0);
-            expect(
-              rows.filter((r) => Math.abs(r.offset) > (r.tel ? 2.5 : 1)).map((r) => `${r.label} ${r.offset}`),
-              `${where}: 情報の表の見出しと値の文字の高さのずれ(1px 以内。電話の行は 2px 以内)`,
-            ).toEqual([]);
-            expect(await targetOverlaps(page), `${where}: 押せる範囲が、ほかの押す場所と重ならない`).toEqual([]);
             // ヘッダーが最初から出ている見本は、最初の英字・見出しがヘッダーに隠れない(スクロール 0 で、ヘッダーの下より下にある)
             await page.evaluate(() => window.scrollTo(0, 0));
             const hidden = await page.evaluate(() => {
@@ -606,6 +609,70 @@ test.describe("ページ名が短い複数ページのサイト: ヘッダー・
       // 戻したことの確かめ(失敗したときは、afterAll が戻して確かめる)
       expect(await readSetting("lp-site"), "lp-site が、始める前と同じに戻っている").toEqual(siteBefore);
       expect(await pageStates(), "ページが、始める前と同じに戻っている").toEqual(statesBefore);
+    });
+  }
+});
+
+// 長い電話番号(幅 320 で 2 行以上になる値)でも、情報の表の電話の行は、文字の高さのずれ 1px 以内・押せる範囲 44px 以上・重ならない
+const LONG_PHONE = "03-1234-5678(平日 10:00〜18:00 は代表、土日は 090-1234-5678)";
+test.describe("長い電話番号: 情報の表の電話の行", () => {
+  test.beforeAll(async () => {
+    await useShopInfo();
+    const c = await openDb();
+    try {
+      const r = await c.execute({ sql: "select value from settings where key = 'shop'" });
+      const value = JSON.stringify({ ...(JSON.parse(String(r.rows[0].value)) as object), shopPhone: LONG_PHONE });
+      await c.execute({ sql: "update settings set value = ? where key = 'shop'", args: [value] });
+    } finally {
+      c.close();
+    }
+  });
+  test.afterAll(async () => {
+    await cleanupPages();
+    await restoreSettings();
+  });
+
+  for (const t of LP_TEMPLATES) {
+    test(`${t.id}: 長い電話番号(プレビュー・公開 × 幅 ${WIDTHS.join("・")})`, async ({ page }) => {
+      const slug = `p8t-long-${t.id}`;
+      let n = 0;
+      const json = JSON.stringify(buildTemplateDoc(t, () => `lg${++n}`));
+      const now = new Date().toISOString();
+      const c = await openDb();
+      let id = 0;
+      try {
+        const r = await c.execute({
+          sql: "insert into lp_pages (title, slug, is_home, draft, published, published_at, created_at, updated_at) values (?, ?, 0, ?, ?, ?, ?, ?) returning id",
+          args: [`長い電話 ${t.id}`, slug, json, json, now, now, now],
+        });
+        id = Number(r.rows[0].id);
+      } finally {
+        c.close();
+      }
+      try {
+        for (const width of WIDTHS) {
+          await page.setViewportSize({ width, height: 900 });
+          for (const url of [`/admin/lp-preview/${id}`, `/${slug}`]) {
+            const where = `${t.id} ${url.startsWith("/admin") ? "プレビュー" : "公開"} 幅 ${width}(長い電話番号)`;
+            await page.goto(url);
+            await expect(page.locator("[data-lp-style]")).toHaveCount(1);
+            await expect(page.locator("next-route-announcer")).toBeAttached();
+            await page.addStyleTag({ content: FREEZE });
+            await checkInfoRows(page, where);
+            const tel = await page.evaluate(() => {
+              const a = document.querySelector<HTMLElement>('[data-lp-root] dl dd > a[href^="tel:"]');
+              if (!a) return null;
+              const dd = a.closest("dd")!.getBoundingClientRect();
+              return { h: Math.round(a.getBoundingClientRect().height * 100) / 100, lines: Math.round(dd.height / 30.6) };
+            });
+            expect(tel, `${where}: 電話の行が出ている`).not.toBeNull();
+            expect(tel!.h, `${where}: 電話の押せる範囲は 44px 以上`).toBeGreaterThanOrEqual(43.99);
+            if (width === 320) expect(tel!.lines, `${where}: 幅 320 では電話番号が 2 行以上になる(この検査の前提)`).toBeGreaterThanOrEqual(2);
+          }
+        }
+      } finally {
+        await cleanupPages();
+      }
     });
   }
 });

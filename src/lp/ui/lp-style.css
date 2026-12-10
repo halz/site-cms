@@ -811,6 +811,10 @@
     margin-block: min(0px, calc((1lh - 44px) / 2));
   }
 }
+/* 情報の表の電話の行: 番号(17px)は見出し(15px)より大きく、上でそろえると文字の基準線が 2px ずれる。基準線でそろえる(見出しの文字の高さと番号の文字の高さが同じになる) */
+:where([data-lp-style] dl > div:has(> dd > a[href^="tel:"])) {
+  align-items: baseline;
+}
 /* ページ間のナビのフッターのリンク(「ホーム」など)は、高さ 44px のまま、幅も 44px 以上にする */
 :where([data-lp-style] [data-lp-footer] a) {
   min-width: 44px;
