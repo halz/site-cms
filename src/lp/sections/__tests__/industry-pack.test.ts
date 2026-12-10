@@ -1,11 +1,12 @@
 // 段階 2D(前半)で足した 4 種類(サービス一覧 service / 注意事項 notes / 対応エリア area / 取引先 clients)のテスト。
 // 登録(4 つのファイル・並び・ヘッダーの名前・AI・追加画面のまとまり)、正規化と上限、地名の区切りの統一、空の項目の扱い、列数、英字ラベルと章の番号、
 // 「サンプルのまま」の数え方(見本の「◯」)、AI が事実を変えないこと、lp-industry.css の規則の詳しさ
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it } from "vitest";
+import { afterAll, describe, expect, it } from "vitest";
 import { areaListCols, areaTierCols, clientsCols, notesBoxCols, notesCardCols, serviceCols, serviceListCols } from "@/lp/core/columns";
 import { autoEyebrow, isChapter, planChapters } from "@/lp/core/chapters";
 import { defaultProps, type LpData, type LpSection, type LpSectionOf, LP_HEADER_LINK_LABELS, LP_SECTION_TYPES, LP_SECTIONS, newSection, normalizeLpDoc, starterDoc } from "@/lp/core/doc";
@@ -339,13 +340,28 @@ const NO_SIZE_AT_RULES = new Set([
   "supports", "layer", "keyframes", "font-face", "property", "starting-style", "charset", "namespace",
   "page", "counter-style", "font-feature-values", "font-palette-values", "position-try", "view-transition", "scope",
 ]);
+// CSS のコメントと文字列を、文字列を区別して読む前処理(この検査の、コメント・文字列の扱いは全部ここ 1 つ)。
+// コメントは空白にする。文字列は "" に、引用符なしの url(…) は url() にする(その中の @media・{・コメントの開き記号に見える文字は、規則でもコメントでもない)。
+// 先頭から順に 1 つずつ読むので、文字列の中のコメントの開き・閉じ記号はコメントの境にならず、コメントの中の引用符は文字列の始まりにならない。閉じていないコメント・文字列は、終わりまで。
+// keep === "url" のときだけ、url(…) の中身(引用符なしの url(…)・url( の直後の文字列)を残す(外部の読み込みを見つけるため)。
+const CSS_TOKEN = /\/\*[\s\S]*?(?:\*\/|$)|"(?:\\[\s\S]|[^"\\\n])*"?|'(?:\\[\s\S]|[^'\\\n])*'?|\burl\(\s*(?!["'\s])[^)]*\)/gi;
+function maskCss(source: string, keep: "none" | "url"): string {
+  let out = "";
+  let last = 0;
+  for (const m of source.matchAll(CSS_TOKEN)) {
+    const t = m[0];
+    out += source.slice(last, m.index);
+    last = m.index + t.length;
+    if (t.startsWith("/*")) out += " ";
+    else if (/^url/i.test(t)) out += keep === "url" ? t : "url()";
+    else out += keep === "url" && /\burl\(\s*$/i.test(out) ? t : '""';
+  }
+  return out + source.slice(last);
+}
 /** CSS の中の at-rule を全部ひろい、名前で振り分ける: 大きさの条件を持てるもの → 条件を調べる / 持てないと分かっているもの → 対象外 / `\` の入った名前・知らない名前・名前が読めない `@` → 落とす。
- *  コメントは空白に、文字列と url(…) の中身は空にしてから読む(その中の `@media` に見える文字は at-rule ではない)。 */
+ *  引数は、コメントを除く前の生の CSS(コメント・文字列は maskCss が読む)。呼び出し側で先に単純なコメント除去をかけてはいけない: 文字列の中のコメントの開き記号から次の閉じ記号までが消え、あいだの本物の規則が見えなくなる。 */
 function sizeConditions(source: string): SizeCondition[] {
-  const css = source.replace(
-    /\/\*[\s\S]*?(?:\*\/|$)|"(?:\\[\s\S]|[^"\\\n])*"?|'(?:\\[\s\S]|[^'\\\n])*'?|\burl\(\s*(?!["'\s])[^)]*\)/gi,
-    (t) => (t.startsWith("/*") ? " " : /^url/i.test(t) ? "url()" : '""'),
-  );
+  const css = maskCss(source, "none");
   const out: SizeCondition[] = [];
   const NAME = /(?:\\(?:[0-9a-f]{1,6}[ \t\r\n\f]?|[^\r\n\f0-9a-f])|[a-z0-9_-]|[^\x00-\x7f])+/iy;
   for (const m of css.matchAll(/@/g)) {
@@ -380,45 +396,59 @@ function sizeConditions(source: string): SizeCondition[] {
   return out;
 }
 
+const splitTop = (s: string) => {
+  const out: string[] = [];
+  let d = 0;
+  let cur = "";
+  for (const ch of s) {
+    if (ch === "(" || ch === "[") d++;
+    if (ch === ")" || ch === "]") d--;
+    if (ch === "," && d === 0) {
+      out.push(cur.trim());
+      cur = "";
+    } else cur += ch;
+  }
+  out.push(cur.trim());
+  return out;
+};
+const whole = (sel: string) => {
+  if (!sel.startsWith(":where(")) return false;
+  let d = 0;
+  for (let i = 6; i < sel.length; i++) {
+    if (sel[i] === "(") d++;
+    else if (sel[i] === ")" && --d === 0) return /^(::[a-z-]+)?$/.test(sel.slice(i + 1));
+  }
+  return false;
+};
+/** lp-industry.css の検査をまとめた入口。生の CSS を受け取り、コメント・文字列は maskCss で 1 度だけ読む(検査ごとに別のコメント除去をかけない)。
+ *  ファイルの検査(lintIndustryCssFile)も、テスト用の CSS の検査も、この関数を通る。 */
+function lintIndustryCss(source: string) {
+  const code = maskCss(source, "none");
+  const preludes = [...code.matchAll(/([^{};]+)\{/g)].map((m) => m[1].trim()).filter((p) => !p.startsWith("@"));
+  return {
+    preludes,
+    badSelectors: preludes.flatMap(splitTop).filter((s) => !whole(s)),
+    sizes: sizeConditions(source),
+    fixed: /position\s*:\s*fixed/i.test(code),
+    external: /@import|url\(\s*["']?https?:/i.test(maskCss(source, "url")),
+  };
+}
+const lintIndustryCssFile = (path: string) => lintIndustryCss(readFileSync(path, "utf8"));
+const INDUSTRY_CSS = join(__dirname, "../../ui/lp-industry.css");
+
 describe("lp-industry.css: 規則の詳しさ(specificity)は全部 0", () => {
-  const css = readFileSync(join(__dirname, "../../ui/lp-industry.css"), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
-  const preludes = [...css.matchAll(/([^{};]+)\{/g)].map((m) => m[1].trim()).filter((p) => !p.startsWith("@"));
-  const splitTop = (s: string) => {
-    const out: string[] = [];
-    let d = 0;
-    let cur = "";
-    for (const ch of s) {
-      if (ch === "(" || ch === "[") d++;
-      if (ch === ")" || ch === "]") d--;
-      if (ch === "," && d === 0) {
-        out.push(cur.trim());
-        cur = "";
-      } else cur += ch;
-    }
-    out.push(cur.trim());
-    return out;
-  };
-  const whole = (sel: string) => {
-    if (!sel.startsWith(":where(")) return false;
-    let d = 0;
-    for (let i = 6; i < sel.length; i++) {
-      if (sel[i] === "(") d++;
-      else if (sel[i] === ")" && --d === 0) return /^(::[a-z-]+)?$/.test(sel.slice(i + 1));
-    }
-    return false;
-  };
+  const lint = lintIndustryCssFile(INDUSTRY_CSS);
   it("規則が 80 以上ある(正規表現が空振りしていない)", () => {
-    expect(preludes.length).toBeGreaterThan(80);
+    expect(lint.preludes.length).toBeGreaterThan(80);
   });
   it("どのセレクタも、全体が 1 つの :where(...)(+ 疑似要素)", () => {
-    expect(preludes.flatMap(splitTop).filter((s) => !whole(s))).toEqual([]);
+    expect(lint.badSelectors).toEqual([]);
   });
   it("PC への切り替えは 768px(48rem)だけ(@container・@media・@custom-media の、大きさの条件を構造で調べる)。position: fixed は使わない。外部の読み込み(url(http・@import)は無い", () => {
-    const conds = sizeConditions(css);
-    expect(conds.length, "大きさの条件が 1 つも見つからない(調べ方が空振りしている)").toBeGreaterThan(10);
-    expect(conds.filter((c) => c.value !== "48rem").map((c) => `${c.at} ${c.feature}: ${c.value}`)).toEqual([]);
-    expect(css).not.toMatch(/position:\s*fixed/);
-    expect(css).not.toMatch(/@import|url\(\s*["']?https?:/);
+    expect(lint.sizes.length, "大きさの条件が 1 つも見つからない(調べ方が空振りしている)").toBeGreaterThan(10);
+    expect(lint.sizes.filter((c) => c.value !== "48rem").map((c) => `${c.at} ${c.feature}: ${c.value}`)).toEqual([]);
+    expect(lint.fixed).toBe(false);
+    expect(lint.external).toBe(false);
   });
   it("大きさの条件の調べ方そのものが、すり抜けを見つける(@media・範囲の書き方・px・calc・入れ子・名前つきの @container)", () => {
     const bad = (c: string) => sizeConditions(c).filter((x) => x.value !== "48rem");
@@ -573,6 +603,91 @@ describe("lp-industry.css: 規則の詳しさ(specificity)は全部 0", () => {
     // 48rem の正しい書き方は通る(コメント・改行・タブ・大文字・入れ子)
     expect(bad("@media\n\t(min-width:\t48rem\n){a{}}")).toEqual([]);
     expect(bad("@MEDIA/* x */((MIN-WIDTH: 48REM)) and (pointer: coarse){a{}}")).toEqual([]);
+  });
+  it("大きさの条件の調べ方: 文字列・url() の中のコメント記号は、コメントの境ではない(あとの本物の規則を見落とさない)", () => {
+    const bad = (c: string) => sizeConditions(c).filter((x) => x.value !== "48rem");
+    // Code reviewer と QA が見つけた形(Chromium では、この 40rem の規則は本当に効く)
+    expect(bad('a{content:"/*"} @media (min-width: 40rem){a{}} /* end */')).toHaveLength(1);
+    expect(bad('a{content:"/*" } @media (min-width: 40rem) { a{} } /* end */')).toHaveLength(1);
+    expect(bad('a{content:"/*"} @import "x.css" (min-width: 40rem); /* end */')).toHaveLength(1);
+    expect(bad('a{content:"/*"} @import url(x.css) screen and (min-width: 40rem); /* end */')).toHaveLength(1);
+    // 一重引用符・文字列の中の閉じ記号・url("…")・url(…)
+    expect(bad("a{content:'/*'} @media (min-width: 40rem){a{}} /* end */")).toHaveLength(1);
+    expect(bad('a{content:"*/"} @media (min-width: 40rem){a{}}')).toHaveLength(1);
+    expect(bad('a{content:"/* */"} @media (min-width: 40rem){a{}} /* end */')).toHaveLength(1);
+    expect(bad('a{background:url("/*")} @media (min-width: 40rem){a{}} /* end */')).toHaveLength(1);
+    expect(bad("a{background:url('/*')} @media (min-width: 40rem){a{}} /* end */")).toHaveLength(1);
+    expect(bad("a{background:url(/*)} @media (min-width: 40rem){a{}} /* end */")).toHaveLength(1);
+    expect(bad('a{content:"/*"} @media (min-width: 40rem){a{}}'), "あとにコメントが無くても").toHaveLength(1);
+    // 逆向き: コメントの中の引用符は、文字列の始まりではない
+    expect(bad("/* ' */ @media (min-width: 40rem){a{}} /* ' */")).toHaveLength(1);
+    expect(bad('/* " */ @media (min-width: 40rem){a{}} /* " */')).toHaveLength(1);
+    // 通る形: 文字列の中の @media、コメントの中だけの 40rem、文字列のあとの 48rem
+    expect(bad('a{content:"@media (min-width: 40rem)"}')).toEqual([]);
+    expect(bad('a{content:"/*"} /* @media (min-width: 40rem) */ @media (min-width: 48rem){a{}} /* end */')).toEqual([]);
+    expect(bad("/* @media (min-width: 40rem) */ @media (min-width: 48rem){a{}}")).toEqual([]);
+    expect(bad('a{content:"/*"} @media (min-width: 48rem){a{content:"*/"}} /* end */')).toEqual([]);
+    expect(sizeConditions('a{content:"/*"} @media (min-width: 48rem){a{}} /* end */')).toEqual([{ at: "media", feature: "min-width", value: "48rem" }]);
+  });
+});
+
+describe("lp-industry.css の検査: ファイルを読んで検査する入口(lintIndustryCssFile)も、すり抜けを見つける", () => {
+  const dir = mkdtempSync(join(tmpdir(), "lp-industry-css-"));
+  afterAll(() => rmSync(dir, { recursive: true, force: true }));
+  let n = 0;
+  /** 本物の lp-industry.css の末尾に 1 つ足した CSS ファイルを作り、本物の検査と同じ入口(ファイルを読む)で調べる */
+  const withTail = (tail: string) => {
+    const file = join(dir, `case-${n++}.css`);
+    writeFileSync(file, `${readFileSync(INDUSTRY_CSS, "utf8")}\n${tail}\n`);
+    const r = lintIndustryCssFile(file);
+    return { ...r, badSizes: r.sizes.filter((c) => c.value !== "48rem") };
+  };
+  it("そのままの lp-industry.css は、全部の検査に通る(足した例との比べ元)", () => {
+    const r = withTail("");
+    expect({ sel: r.badSelectors, size: r.badSizes, fixed: r.fixed, ext: r.external }).toEqual({ sel: [], size: [], fixed: false, ext: false });
+    expect(r.sizes).toHaveLength(lintIndustryCssFile(INDUSTRY_CSS).sizes.length);
+  });
+  // 足すと、大きさの検査が落ちる例(すべて Chromium で有効な、40rem の規則)
+  const sizeBad: [string, string][] = [
+    ['文字列 "/*" のあと(後ろに本物のコメント)', 'a{content:"/*" } @media (min-width: 40rem) { :where(.a){b:c} } /* end */'],
+    ['文字列 "/*" のあと(コメントなし)', ':where(.a){content:"/*"} @media (min-width: 40rem){:where(.b){c:d}}'],
+    ["一重引用符 '/*'", ":where(.a){content:'/*'} @media (min-width: 40rem){:where(.b){c:d}} /* end */"],
+    ['文字列の中の */ のあと', ':where(.a){content:"*/"} @media (min-width: 40rem){:where(.b){c:d}} /* end */'],
+    ['url("/*")', ':where(.a){background:url("/*")} @media (min-width: 40rem){:where(.b){c:d}} /* end */'],
+    ["url('/*')", ":where(.a){background:url('/*')} @media (min-width: 40rem){:where(.b){c:d}} /* end */"],
+    ["url(/*)(引用符なし)", ":where(.a){background:url(/*)} @media (min-width: 40rem){:where(.b){c:d}} /* end */"],
+    ["コメントの中の引用符のあと", "/* ' */ @media (min-width: 40rem){:where(.a){b:c}} /* ' */"],
+    ['文字列 "/*" のあとの @import … (min-width: 40rem)', ':where(.a){content:"/*"} @import "x.css" (min-width: 40rem); /* end */'],
+    ['文字列 "/*" のあとの @container', ':where(.a){content:"/*"} @container (width >= 40rem){:where(.b){c:d}} /* end */'],
+  ];
+  it.each(sizeBad)("落ちる: %s", (_name, tail) => {
+    expect(withTail(tail).badSizes.length).toBeGreaterThan(0);
+  });
+  // 足しても、大きさの検査は通る例
+  const sizeOk: [string, string][] = [
+    ['文字列の中の "@media (min-width: 40rem)"', ':where(.a){content:"@media (min-width: 40rem)"}'],
+    ["コメントの中だけに 40rem がある 48rem の規則", "/* @media (min-width: 40rem) */ @media (min-width: 48rem){:where(.a){b:c}}"],
+    ['文字列 "/*" のあとの 48rem の規則(40rem はコメントの中だけ)', ':where(.a){content:"/*"} /* @media (min-width: 40rem) */ @media (min-width: 48rem){:where(.b){c:d}} /* end */'],
+    ["文字列の中の */ と、48rem の規則", ':where(.a){content:"*/"} @media (min-width: 48rem){:where(.b){c:d}}'],
+  ];
+  it.each(sizeOk)("通る: %s", (_name, tail) => {
+    const r = withTail(tail);
+    expect({ size: r.badSizes, sel: r.badSelectors }).toEqual({ size: [], sel: [] });
+  });
+  // 同じ前処理を通る、ほかの検査(position: fixed・@import・外部の url・セレクタ)
+  it('文字列 "/*" のあとに書いた position: fixed・外部の url・@import・:where でないセレクタも見つける', () => {
+    const tail = (rule: string) => `:where(.a){content:"/*"} ${rule} /* end */`;
+    expect(withTail(tail(":where(.f){position:fixed}")).fixed).toBe(true);
+    expect(withTail(tail(":where(.f){position:/* x */fixed}")).fixed).toBe(true);
+    expect(withTail(tail(":where(.f){background:url(https://example.com/a.png)}")).external).toBe(true);
+    expect(withTail(tail(':where(.f){background:url("https://example.com/a.png")}')).external).toBe(true);
+    expect(withTail(tail('@import "x.css";')).external).toBe(true);
+    expect(withTail(tail(".bad{color:red}")).badSelectors).toEqual([".bad"]);
+    expect(withTail(tail(":where(.f){color:red}")).badSelectors).toEqual([]);
+  });
+  it("文字列の中の position: fixed・url(https:・@import・セレクタの {} は、規則ではないので落とさない", () => {
+    const r = withTail(':where(.a){content:"position: fixed; url(https://x) @import"} :where([data-x="{a}"]){b:c}');
+    expect({ fixed: r.fixed, ext: r.external, sel: r.badSelectors, size: r.badSizes }).toEqual({ fixed: false, ext: false, sel: [], size: [] });
   });
 });
 
