@@ -13,6 +13,7 @@ import type { AiInfo } from "./ai-panel";
 import { Canvas, sampleClass } from "./canvas";
 import { SampleBanner, SamplePublishDialog, useGoToNextSample } from "./sample-ui";
 import { type EditorOps, FIXED_CTA_ID, HEADER_ID, type NotifyOptions, Sidebar, type Tab } from "./sidebar";
+import { LinkPagesContext } from "./fields";
 import type { LinkPage } from "./rich-toolbar";
 import type { Device } from "./thumb";
 import { type LpSiteView, sharedNoticeText } from "@/lp/core/site";
@@ -477,42 +478,44 @@ export function LpEditor({
           aria-label="編集パネル"
           data-lp-panel
         >
-          <Sidebar
-            doc={doc}
-            data={data}
-            site={site}
-            device={device}
-            pageId={page.id}
-            ops={ops}
-            selected={selected}
-            headerOpen={selectedId === HEADER_ID}
-            fixedOpen={selectedId === FIXED_CTA_ID}
-            adding={adding}
-            allowedTypes={allowedTypes}
-            tab={tab}
-            onTab={setTab}
-            publicUrl={publicUrl}
-            isPublished={published != null}
-            ai={ai}
-            focusedPart={focusedPart}
-            onAiApply={(next: LpSection) => {
-              // 反映する前の内容を、履歴に「AI で変える前」として残す(元に戻すが効かなくなった後でも戻せるように)
-              void createCheckpoint(page.id, docRef.current, "ai", "AI の案を反映する前");
-              apply((d) => ({ ...d, sections: d.sections.map((s) => (s.id === next.id ? next : s)) }));
-              notify("AI の案を反映しました（「元に戻す」で戻せます）");
-            }}
-            history={
-              historyOpen
-                ? {
-                    onRestore: (restored, when) => {
-                      apply(() => restored);
-                      notify(`${when} の版に戻しました（下書き。公開するまでお客様側は変わりません）`);
-                    },
-                    onClose: () => setHistoryOpen(false),
-                  }
-                : null
-            }
-          />
+          <LinkPagesContext.Provider value={linkPages ?? null}>
+            <Sidebar
+              doc={doc}
+              data={data}
+              site={site}
+              device={device}
+              pageId={page.id}
+              ops={ops}
+              selected={selected}
+              headerOpen={selectedId === HEADER_ID}
+              fixedOpen={selectedId === FIXED_CTA_ID}
+              adding={adding}
+              allowedTypes={allowedTypes}
+              tab={tab}
+              onTab={setTab}
+              publicUrl={publicUrl}
+              isPublished={published != null}
+              ai={ai}
+              focusedPart={focusedPart}
+              onAiApply={(next: LpSection) => {
+                // 反映する前の内容を、履歴に「AI で変える前」として残す(元に戻すが効かなくなった後でも戻せるように)
+                void createCheckpoint(page.id, docRef.current, "ai", "AI の案を反映する前");
+                apply((d) => ({ ...d, sections: d.sections.map((s) => (s.id === next.id ? next : s)) }));
+                notify("AI の案を反映しました（「元に戻す」で戻せます）");
+              }}
+              history={
+                historyOpen
+                  ? {
+                      onRestore: (restored, when) => {
+                        apply(() => restored);
+                        notify(`${when} の版に戻しました（下書き。公開するまでお客様側は変わりません）`);
+                      },
+                      onClose: () => setHistoryOpen(false),
+                    }
+                  : null
+              }
+            />
+          </LinkPagesContext.Provider>
         </aside>
       </div>
 

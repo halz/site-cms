@@ -1,12 +1,14 @@
 "use client";
 
-import { type ReactNode, useId, useRef, useState } from "react";
+import { createContext, type ReactNode, useContext, useId, useRef, useState } from "react";
 import { ChevronDown, ChevronUp, ImageIcon, PlusIcon, resizeImage, TrashIcon } from "@/lp/host/ui";
 import { autoEyebrow } from "@/lp/core/chapters";
 import type { LpButton, LpLinkData, LpSectionType } from "@/lp/core/doc";
 import { EYEBROW_MAX } from "@/lp/core/kit";
 import type { ListDef } from "@/lp/core/section-def";
+import { pageHrefId, parseRich } from "@/lp/core/rich";
 import { uploadImage } from "./actions";
+import type { LinkPage } from "./rich-toolbar";
 
 // サイドバーの入力欄(セクションの「内容」タブで使う)
 
@@ -17,6 +19,42 @@ import { uploadImage } from "./actions";
 export function EyebrowField({ type, value, onChange }: { type: LpSectionType; value: string; onChange: (v: string) => void }) {
   const auto = autoEyebrow(type);
   return <TextField label="英字の小見出し" value={value} maxLength={EYEBROW_MAX} placeholder={auto ?? undefined} onChange={onChange} hint="空のままなら自動で入ります。日本語など好きな文字にも変えられます。" />;
+}
+
+/** このサイトのページ(リンク先に選べるもの)。サイドバーの文章の欄の下の「リンクの一覧」(PageLinkList)が、ページの名前を引くのに使う。無いとき(null)は一覧を出さない */
+export const LinkPagesContext = createContext<readonly LinkPage[] | null>(null);
+
+/**
+ * P8 の前の修正 F12: 文章の欄の「[ご予約](page:1)」は、欄の中では記号のまま(保存値・欄の文字は変えない)。欄の下に、リンク 1 つにつき 1 行の読み取り専用の一覧を足す:
+ * 「ご予約」→ トップ / ページが無いときは「ご予約」→ ⚠ リンク先のページが見つかりません(⚠ と文字は --danger)。このサイトのページへのリンクが 1 つも無い欄には、何も出さない
+ */
+export function PageLinkList({ value }: { value: string }) {
+  const pages = useContext(LinkPagesContext);
+  if (!pages || !value.includes("page:")) return null;
+  const rows: { text: string; page: LinkPage | null }[] = [];
+  for (const n of parseRich(value)) {
+    if (n.t !== "link") continue;
+    const id = pageHrefId(n.href);
+    if (id === null) continue;
+    rows.push({ text: n.c.map((c) => c.s).join(""), page: pages.find((p) => p.id === id) ?? null });
+  }
+  if (!rows.length) return null;
+  return (
+    <ul className="mt-1.5 space-y-0.5 text-[12px] leading-relaxed text-soft" data-lp-link-list>
+      {rows.map((r, i) => (
+        <li key={i}>
+          「{r.text}」→{" "}
+          {r.page ? (
+            r.page.title || (r.page.isHome ? "トップ" : r.page.slug)
+          ) : (
+            <span className="text-danger">
+              <span aria-hidden>⚠ </span>リンク先のページが見つかりません
+            </span>
+          )}
+        </li>
+      ))}
+    </ul>
+  );
 }
 
 export function TextField({
@@ -49,6 +87,7 @@ export function TextField({
       ) : (
         <input id={id} className="field" value={value} maxLength={maxLength} placeholder={placeholder} onChange={(e) => onChange(e.target.value)} />
       )}
+      {multiline && <PageLinkList value={value} />}
       {hint && <p className="mt-1.5 text-[12px] leading-relaxed text-soft">{hint}</p>}
     </div>
   );
