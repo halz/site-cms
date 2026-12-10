@@ -36,7 +36,15 @@ jobs:
         with:
           node-version: 22 # package.json の @types/node(22)に合わせる。Next.js 16 は Node 20.9 以上
           cache: npm
-      - run: npm ci
+      # node_modules そのものを、package-lock.json の中身・OS・Node の版で覚えておく(npm ci に毎回約 1 分かかるため)。
+      # 合えば npm ci を飛ばす。合わなければ(lock が変わったとき・初回)、いつもどおり npm ci して、成功したときだけ覚える。秘密は入らない(node_modules のみ)
+      - id: nm-cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: node_modules
+          key: node-modules-${{ runner.os }}-node22-${{ hashFiles('package-lock.json') }}
+      - if: steps.nm-cache.outputs.cache-hit != 'true'
+        run: npm ci
       - run: npm run typecheck
       - run: npm run lint
       - run: npm test
@@ -73,7 +81,21 @@ jobs:
         with:
           node-version: 22
           cache: npm
-      - run: npm ci
+      # node_modules そのものを、package-lock.json の中身・OS・Node の版で覚えておく(npm ci に毎回約 1 分かかるため)。
+      # 合えば npm ci を飛ばす。合わなければ(lock が変わったとき・初回)、いつもどおり npm ci して、成功したときだけ覚える。秘密は入らない(node_modules のみ)
+      - id: nm-cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: node_modules
+          key: node-modules-${{ runner.os }}-node22-${{ hashFiles('package-lock.json') }}
+      - if: steps.nm-cache.outputs.cache-hit != 'true'
+        run: npm ci
+      # Playwright のブラウザー(Chromium)も覚えておく(ダウンロードを省く)。package-lock.json に Playwright の版が入っているので、版が変われば作り直す。
+      # 下の install --with-deps は毎回動かす: ブラウザーが覚えてあれば取り直さず、OS 側の部品(apt)だけを入れる
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
       - run: npx playwright install --with-deps chromium
       - run: npm run build
       - name: test:browser (この分割のファイルだけ)
