@@ -888,8 +888,9 @@
   display: flex;
   gap: 8px;
   min-width: 0;
-  margin: -5px;
-  padding: 5px;
+  /* P8 の前の修正 F15: スマホは、列だけ左右の余白(--lp-wrap-px-sp = 24px)を打ち消して画面の端まで広げる(右の札が半分切れて「続き」の合図になる)。上下の 5px は焦点の輪郭の分 */
+  margin: -5px calc(-1 * var(--lp-wrap-px-sp, 24px));
+  padding: 5px var(--lp-wrap-px-sp, 24px);
   overflow-x: auto;
   scrollbar-width: thin;
   scroll-padding-inline: 80px;
