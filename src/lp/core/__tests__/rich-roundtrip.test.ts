@@ -1,6 +1,7 @@
 // 太字・リンクの書き戻し(serializeRich)の往復: parseRich(serializeRich(nodes)) が nodes と同じになる。
 // 装飾を外した結果、文字として書いた「**B**」「[B](/menu)」が、あとから装飾・リンクとして読み直されない(レビューの再現 ①〜③)。
 // 手で書いた例と、乱数(記号・バックスラッシュ・入れ子の組み合わせ)で固定する。数を増やすときは RUNS を変える
+import { isDeepStrictEqual } from "node:util";
 import { describe, expect, it } from "vitest";
 import { applyProposal } from "../ai";
 import { type LpSectionOf, newSection } from "../doc";
@@ -103,6 +104,14 @@ function rnd(seed: number) {
   let s = seed;
   return () => (s = (s * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff;
 }
+// 20000 回の繰り返しの中で、毎回「入力 …」の説明文(JSON.stringify)を作ると、遅い(1 つのテストが約 1.2 秒。負荷が高いと 5 秒の時間切れになった)。
+// 一致したときは何も作らず、ズレたときだけ説明文を作って、vitest の expect で差分を出す(検査の内容は同じ。時間切れは延ばしていない)
+const eq = (got: unknown, want: unknown, ctx: () => string) => {
+  if (!isDeepStrictEqual(got, want)) expect(got, ctx()).toEqual(want);
+};
+const same = (got: unknown, want: unknown, ctx: () => string) => {
+  if (!Object.is(got, want)) expect(got, ctx()).toBe(want);
+};
 const gen = (r: () => number) => Array.from({ length: 1 + Math.floor(r() * 12) }, () => PIECES[Math.floor(r() * PIECES.length)]).join("");
 
 describe(`乱数 ${RUNS} 通り: 書き戻しの往復`, () => {
@@ -112,8 +121,8 @@ describe(`乱数 ${RUNS} 通り: 書き戻しの往復`, () => {
       const v = gen(r);
       const nodes = parseRich(v);
       const out = serializeRich(nodes);
-      expect(parseRich(out), `入力 ${JSON.stringify(v)} → ${JSON.stringify(out)}`).toEqual(nodes);
-      expect(serializeRich(parseRich(out)), `入力 ${JSON.stringify(v)}`).toBe(out);
+      eq(parseRich(out), nodes, () => `入力 ${JSON.stringify(v)} → ${JSON.stringify(out)}`);
+      same(serializeRich(parseRich(out)), out, () => `入力 ${JSON.stringify(v)}`);
     }
   });
   it("normalizeRich: 読み直した結果が元と同じ。記号の無い文章は 1 バイトも変えない。もう一度整えても同じ", () => {
@@ -121,9 +130,9 @@ describe(`乱数 ${RUNS} 通り: 書き戻しの往復`, () => {
     for (let n = 0; n < RUNS; n++) {
       const v = gen(r);
       const out = normalizeRich(v);
-      expect(parseRich(out), `入力 ${JSON.stringify(v)} → ${JSON.stringify(out)}`).toEqual(parseRich(v));
-      if (!richChars(v).markup) expect(out, `入力 ${JSON.stringify(v)}`).toBe(v);
-      expect(normalizeRich(out), `入力 ${JSON.stringify(v)}`).toBe(out);
+      eq(parseRich(out), parseRich(v), () => `入力 ${JSON.stringify(v)} → ${JSON.stringify(out)}`);
+      if (!richChars(v).markup) same(out, v, () => `入力 ${JSON.stringify(v)}`);
+      same(normalizeRich(out), out, () => `入力 ${JSON.stringify(v)}`);
     }
   });
   it("装飾の操作(太字・リンクの付け外し): 範囲の外の文字の見え方・装飾・行き先は変わらない。見える文字は変わらない", () => {
@@ -137,8 +146,8 @@ describe(`乱数 ${RUNS} 通り: 書き戻しの往復`, () => {
       for (const [i, e] of ops.entries()) {
         if (!e) continue;
         const after = richChars(e.value).chars;
-        const ctx = `入力 ${JSON.stringify(v)} 範囲 ${a}-${b} 操作 ${i} → ${JSON.stringify(e.value)}`;
-        expect(after.map((c) => c.ch).join(""), ctx).toBe(before.map((c) => c.ch).join(""));
+        const ctx = () => `入力 ${JSON.stringify(v)} 範囲 ${a}-${b} 操作 ${i} → ${JSON.stringify(e.value)}`;
+        same(after.map((c) => c.ch).join(""), before.map((c) => c.ch).join(""), ctx);
         // 範囲に掛からなかった文字(a〜b の外)は、装飾も行き先もそのまま
         const touched = (c: { a: number; b: number }) => c.b > a && c.a < b;
         // 付けた範囲の外は、見える文字ごとの装飾・行き先がそのまま。範囲の中は、操作どおり(太字: すべて太字か、すべて外す / リンク: 行き先 /z)
@@ -146,11 +155,11 @@ describe(`乱数 ${RUNS} 通り: 書き戻しの往復`, () => {
           const solid = before.filter((c) => touched(c) && !/\s/.test(c.ch));
           const on = !solid.every((c) => c.bold);
           const expected = before.map((c) => (!touched(c) || c.ch === "\n" ? c : i === 0 ? { ...c, bold: on } : { ...c, href: "/z" }));
-          expect(parseRich(e.value), ctx).toEqual(groupChars(expected));
+          eq(parseRich(e.value), groupChars(expected), ctx);
         }
         before.forEach((c, k) => {
           if (/\s/.test(c.ch)) return; // 太字の前後の空白は、太字から外れる(groupChars の決まり)
-          expect(i === 0 ? after[k].href : after[k].bold, ctx).toBe(i === 0 ? c.href : c.bold);
+          same(i === 0 ? after[k].href : after[k].bold, i === 0 ? c.href : c.bold, ctx);
         });
       }
     }
