@@ -259,7 +259,13 @@
   height: auto;
   border-radius: 0;
   background: none;
-  opacity: 0.4;
+  opacity: 0.68;
+}
+
+/* P8 の前の修正 F11: 編集画面の空の欄の案内文(EditableText が ::before に出す)の濃さ。いままで 40%(コントラスト 1.7〜2.3)だったのを、文字色の 68% にする
+   (どの地でも 4.5:1 以上。入力した文字は 100% なので、薄さで見分けが付く)。Tailwind の utility(empty:before:opacity-40)は層の中にあり、層の外のこの規則が勝つ。公開ページには data-placeholder が無い = 影響しない */
+:where([data-placeholder]:empty)::before {
+  opacity: 0.68;
 }
 
 /* 色の帯・写真の上(SectionHead の invert = text-current): 帯の文字色のまま、札の地・線は付けない */
