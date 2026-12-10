@@ -24,3 +24,25 @@
 [class*="bg-(--lp-accent-fg)"] .lp-rich-link {
   color: inherit;
 }
+
+/* P8 の前の修正 F13: 編集画面のキャンバスだけ。消えたページへのリンク(rich-dom.ts が .lp-rich-dead の span で描く)は、文字はそのまま、波線の下線 2px と末尾の ⚠(0.8em)で見分ける。
+   色 = 明るい地では #dc2626(白地で 4.8:1)。濃い地(文字が明るい帯)では、文字の明るさに合わせて明るい赤(#ffb4b4 の近く)にする: 周りの文字色の明るさ(oklch の l)で決める。
+   ⚠ は文字の形(\FE0E)で出し、色が付くようにする。公開ページには出ない(リンクを外した文字だけ) */
+.lp-rich-dead {
+  --lp-dead: #dc2626;
+  text-decoration: underline wavy var(--lp-dead) 2px;
+  text-underline-offset: 3px;
+}
+@supports (color: oklch(from red l c h)) {
+  .lp-rich-dead {
+    --lp-dead: oklch(from currentColor calc(0.58 + 0.27 * clamp(0, (l - 0.5) * 10, 1)) calc(0.215 - 0.125 * clamp(0, (l - 0.5) * 10, 1)) 27);
+  }
+}
+.lp-rich-dead::after {
+  content: "\26A0\FE0E";
+  display: inline-block;
+  margin-inline-start: 0.15em;
+  font-size: 0.8em;
+  color: var(--lp-dead);
+  text-decoration: none;
+}
