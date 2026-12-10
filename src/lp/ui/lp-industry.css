@@ -1183,7 +1183,7 @@
     max-width: 1080px;
   }
   :where(.lp-ind-tl-wrap[data-lp-cols="2"] .lp-ind-tl) {
-    --ty: 4.5rem;
+    --ty: 5.5rem; /* F4: 年が 24px になるので、年の列を 4.5rem → 5.5rem(1 列と同じ) */
   }
   :where(.lp-ind-tl) {
     --tx: calc(var(--ty) + var(--tg) + 13px);
@@ -1198,6 +1198,19 @@
   }
   :where(.lp-ind-tli > .lp-ind-tc) {
     padding-top: 3px;
+  }
+  /* P8 の前の修正 F4(PC のみ。スマホは変えない): 年 24px・題名は --lp-fs-h3(太さ 600)・本文 15px(行間 1.8)。年の列は、24px の「2024年」が折り返さない幅にする */
+  :where(.lp-ind-tli > .lp-ind-tyr) {
+    font-size: 24px;
+    line-height: 1.3;
+  }
+  :where(.lp-ind-tli .lp-ind-tc > h3) {
+    font-size: var(--lp-fs-h3, 17px);
+    font-weight: 600;
+  }
+  :where(.lp-ind-tli .lp-ind-tc > p) {
+    font-size: 15px;
+    line-height: 1.8;
   }
 }
 /* 文章: 年と文章が並ぶ(6 件以上かつ 320 字以上は、PC で 2 段組。上から下へ、そのあと隣の段) */
