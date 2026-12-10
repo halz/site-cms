@@ -152,7 +152,12 @@ describe("色帯の反転(5.1): contrast(accent, bg) < 1.3 のときは強調色
 
   it("colorAttrs: 濃い色は何も足さない", () => {
     expect(colorAttrs(styledColors("natural", brand(DARK)))).toEqual({});
-    expect(colorAttrs(styledColors("natural", brand("#ffffff")))).toEqual({ "data-lp-edge": "", "data-lp-accent-band": "inv" });
+    expect(colorAttrs(styledColors("natural", brand("#ffffff")))).toEqual({ "data-lp-edge": "", "data-lp-accent-band": "inv", "data-lp-neutral": "" });
+  });
+
+  it("P8 の前の修正 F8: 白・灰・黒の強調色は data-lp-neutral。赤・橙・黄・紺は付かない(works の選んだ札の縁を文字色にする印)", () => {
+    for (const hex of ["#ffffff", "#808080", "#000000"]) expect(colorAttrs(styledColors("bold", brand(hex))), hex).toHaveProperty("data-lp-neutral", "");
+    for (const hex of ["#d32f2f", "#fb8c00", "#ffd400", "#1f3a68"]) expect(colorAttrs(styledColors("bold", brand(hex))), hex).not.toHaveProperty("data-lp-neutral");
   });
 });
 

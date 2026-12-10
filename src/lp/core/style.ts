@@ -7,7 +7,7 @@
 
 import type { LpFontId } from "./doc";
 import { NUM_K, STAT_FLOOR } from "./stat-fit";
-import { accentBandIsInverted, accentCard, type LpBaseColors, type LpColors, finalizePalette, HL, linkTextColor, mix, needsButtonEdge, paletteFromBrand } from "./color";
+import { accentBandIsInverted, accentCard, accentIsNeutral, type LpBaseColors, type LpColors, finalizePalette, HL, linkTextColor, mix, needsButtonEdge, paletteFromBrand } from "./color";
 import { LP_FONTS, LP_PALETTES, type LpPaletteId } from "./palette";
 import { lpWebFontCssHref, lpWebPlan } from "./fonts";
 
@@ -374,12 +374,14 @@ export function styleAttrs(style: LpStyleId, density: LpDensity, webFont = false
 
 /**
  * 配色で決まる data-lp-* 属性(ルート)。薄い強調色のときだけ付く(濃い色・スタイルの標準色は何も足さない)。
- * data-lp-edge = ボタンに内側の線を描く(--lp-btn-edge-w が 0 より大きい)/ data-lp-accent-band="inv" = 色帯は強調色でなく反転の色(--lp-inv-*)で描く
+ * data-lp-edge = ボタンに内側の線を描く(--lp-btn-edge-w が 0 より大きい)/ data-lp-accent-band="inv" = 色帯は強調色でなく反転の色(--lp-inv-*)で描く /
+ * data-lp-neutral = 強調色が白・灰・黒など色味のない色(works の選んだ札の縁を文字色にする。P8 の前の修正 F8)
  */
 export function colorAttrs(colors: LpColors): Record<string, string> {
   return {
     ...(needsButtonEdge(colors) ? { "data-lp-edge": "" } : null),
     ...(accentBandIsInverted(colors) ? { "data-lp-accent-band": "inv" } : null),
+    ...(accentIsNeutral(colors) ? { "data-lp-neutral": "" } : null),
   };
 }
 

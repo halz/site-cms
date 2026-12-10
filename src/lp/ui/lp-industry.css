@@ -945,7 +945,10 @@
   padding-inline: calc(21px - max(2px, var(--lp-bw, 1px)) + max(1px, var(--lp-bw, 1px)));
   color: var(--lp-accent-fg);
 }
-:where([data-lp-style][data-lp-card="pop"] .lp-wf-in:checked + label) {
+:where([data-lp-style][data-lp-card="pop"] .lp-wf-in:checked + label),
+/* P8 の前の修正 F8: 白・灰・黒など色味のない強調色のお店は、選んだ札の縁(2px)を文字色にする(薄い灰の縁だと、選んでいない札の縁と見分けにくい)。塗り・✓・文字・札の大きさは変えない。色味のある色は、強調色の文字色のまま */
+:where([data-lp-style][data-lp-neutral] .lp-wf-in:checked + label),
+:where([data-lp-style][data-lp-neutral] .lp-wf-edit .lp-wf-row:first-child .lp-wf-chip:first-child) {
   border-color: var(--lp-fg);
 }
 :where(.lp-wf-in:checked + label)::before,

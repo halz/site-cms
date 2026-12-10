@@ -212,3 +212,9 @@ export const needsButtonEdge = (p: Pick<LpColors, "accent" | "bg" | "surface">):
 
 /** 強調色の帯が地とほぼ同じ色で、帯として見分けられないか(true のとき、帯は反転の色にする) */
 export const accentBandIsInverted = (p: Pick<LpColors, "accent" | "bg">): boolean => contrast(p.accent, p.bg) < ACCENT_BAND_MIN;
+
+/**
+ * 強調色が白・灰・黒など、色味がほとんど無いか(oklch の彩度 0.02 未満)。true のとき、works の絞り込みで選んだ札の縁は、強調色の文字色(薄い灰)ではなく
+ * 文字色(--lp-fg)にする(P8 の前の修正 F8)。色味のある強調色(赤・橙・黄・青など)は、縁も強調色の文字色のまま
+ */
+export const accentIsNeutral = (p: Pick<LpColors, "accent">): boolean => hexToOklch(p.accent)[1] < 0.02;
