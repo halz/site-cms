@@ -226,7 +226,7 @@ export function Works({ section: s, text, editing = false, look: k = LEGACY_LOOK
               <input className="lp-wf-more-in sr-only" type="checkbox" id={`m-${s.id}`} />
               <label className="lp-wf-more" htmlFor={`m-${s.id}`} {...k.at("btn")}>
                 <span className="lp-wf-more-on">ほかの事例も見る（{more} 件）</span>
-                <span className="lp-wf-more-off">{k.styled ? "表示を減らす" : `最初の ${initial} 件だけにもどす`}</span>
+                <span className="lp-wf-more-off">{k.styled ? "表示を減らす" : <>最初の {initial} 件だけにもどす</>}</span>
               </label>
             </>
           )}
