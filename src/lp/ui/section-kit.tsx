@@ -178,13 +178,27 @@ export function SectionHead({
   const eyebrowColor = invert ? "text-current" : "text-(--lp-accent)";
   const leadColor = invert ? "text-current" : "text-(--lp-muted)";
   const hasAny = Boolean(eyebrow.trim() || heading.trim() || lead.trim());
+  const eyebrowEl =
+    eyebrow.trim() || editing
+      ? text({ sectionId, path: "eyebrow", value: eyebrow, as: "p", className: `text-[12px] leading-none font-semibold tracking-[0.2em] uppercase ${eyebrowColor}${look.cls("lp-eyebrow")}` })
+      : hasAny && <p className={`text-[12px] leading-none font-semibold tracking-[0.2em] uppercase ${eyebrowColor}${look.cls("lp-eyebrow")}`}>{autoEyebrow}</p>;
+  const headingEl = text({ sectionId, path: "heading", value: heading, as: "h2", className: h2 });
+  const leadEl = text({ sectionId, path: "lead", value: lead, as: "p", className: `max-w-xl text-[15px] leading-[1.9] ${leadColor}${look.cls("lp-lead")}` });
+  // 従来方式(スタイルなし)は、もとの 3 要素だけを描く。LeadHint を子に置くと、中身が null でも flight(画面を送る形)に空きが残るため、この道には載せない
+  if (!look.styled) {
+    return (
+      <div className={`flex flex-col gap-3 ${place}`} {...look.at("head")}>
+        {eyebrowEl}
+        {headingEl}
+        {leadEl}
+      </div>
+    );
+  }
   return (
     <div className={`flex flex-col gap-3 ${place}`} {...look.at("head")}>
-      {eyebrow.trim() || editing
-        ? text({ sectionId, path: "eyebrow", value: eyebrow, as: "p", className: `text-[12px] leading-none font-semibold tracking-[0.2em] uppercase ${eyebrowColor}${look.cls("lp-eyebrow")}` })
-        : hasAny && <p className={`text-[12px] leading-none font-semibold tracking-[0.2em] uppercase ${eyebrowColor}${look.cls("lp-eyebrow")}`}>{autoEyebrow}</p>}
-      {text({ sectionId, path: "heading", value: heading, as: "h2", className: h2 })}
-      {text({ sectionId, path: "lead", value: lead, as: "p", className: `max-w-xl text-[15px] leading-[1.9] ${leadColor}${look.cls("lp-lead")}` })}
+      {eyebrowEl}
+      {headingEl}
+      {leadEl}
       <LeadHint look={look} editing={editing} heading={heading} lead={lead} />
     </div>
   );
