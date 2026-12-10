@@ -37,6 +37,11 @@ export const NUM_K = {
 export const WIDE_EM = 1;
 export const SYMBOL_EM = 1.2;
 export const SYMBOL_WIDE_EM = 1.8;
+/** 絵文字(U+1F000〜1FAFF)の幅(em)。Linux の書体の実測が 1.25em(P8 の前の修正 F1。それまでは 1em で見積もり、はみ出していた) */
+export const EMOJI_EM = 1.25;
+/** 幅の広い英字(W・M・w・m)の幅(em)。書体を問わず約 0.9em(P8 の前の修正 F1。k の倍数ではなく em で数える) */
+export const WIDE_LATIN_EM = 0.9;
+const WIDE_LATIN = new Set(["W", "M", "w", "m"]);
 /** 記号の範囲(U+2190〜2BFF) */
 export const SYMBOL_RANGE = [0x2190, 0x2bff] as const;
 /** SYMBOL_EM(1.2em)に収まらないことがある記号(閉じた範囲)。実測の 1.19em 以上(macOS・Linux の和集合) */
@@ -51,6 +56,7 @@ export const WIDE_SYMBOLS: readonly (readonly [number, number])[] = [
 ];
 /** 1 字の幅(em)の見積もり(数字にも単位にも使う)。記号だけ 1em を超える: 広い記号 SYMBOL_WIDE_EM・ふつうの記号 SYMBOL_EM。そのほかは WIDE_EM */
 export function symbolEm(cp: number): number {
+  if (cp >= 0x1f000 && cp <= 0x1faff) return EMOJI_EM;
   if (cp < SYMBOL_RANGE[0] || cp > SYMBOL_RANGE[1]) return WIDE_EM;
   return WIDE_SYMBOLS.some(([a, b]) => cp >= a && cp <= b) ? SYMBOL_WIDE_EM : SYMBOL_EM;
 }
@@ -88,7 +94,8 @@ export function statWidthOf(value: string, unit: string): StatWidth {
   let latin = 0;
   let wide = 0;
   for (const ch of value.trim()) {
-    if (ch.charCodeAt(0) < 0x80 || ch === "¥" || ch === "€") latin += latinWeight(ch);
+    if (WIDE_LATIN.has(ch)) wide += WIDE_LATIN_EM;
+    else if (ch.charCodeAt(0) < 0x80 || ch === "¥" || ch === "€") latin += latinWeight(ch);
     else wide += symbolEm(ch.codePointAt(0) ?? 0);
   }
   // 単位は 1 字 1em(記号だけは、数字と同じ見積もり)。(小数の足し算の誤差を残さない)

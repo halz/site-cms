@@ -91,8 +91,10 @@
     (var(--lp-stat-a) - var(--lp-stat-u0) * var(--lp-stat-unit-4, var(--lp-stat-unit, 0))) / var(--lp-stat-b4),
     var(--lp-stat-a) / (var(--lp-stat-b4) + 0.4 * var(--lp-stat-unit-4, var(--lp-stat-unit, 0)))
   );
-  flex-wrap: nowrap;
-  font-size: min(max(var(--lp-fs-num), var(--lp-stat-floor-sp, 30px)), var(--lp-stat-fit));
+  /* P8 の前の修正 F1: 数字は 14px より小さくしない(max(14px, …))。14px でも「数字 + 4px + 単位」が 1 行に入らないときだけ、単位が数字の下の行(中央・2px 空ける)に落ちる */
+  flex-wrap: wrap;
+  row-gap: 2px;
+  font-size: max(14px, min(max(var(--lp-fs-num), var(--lp-stat-floor-sp, 30px)), var(--lp-stat-fit)));
 }
 /* 数字と単位の中の文字は折り返さない(欄は、既定で white-space: pre-line の欄。Tailwind の whitespace-nowrap より、層の外のこの規則が勝つ) */
 :where([data-lp-style] .lp-stat > *) {
@@ -101,7 +103,7 @@
 @container (min-width: 48rem) {
   :where([data-lp-style] .lp-stat) {
     --lp-stat-a: calc((min(100cqw, 1024px) - 96px) / var(--lp-stat-cols, 1) - 37px);
-    font-size: min(max(var(--lp-fs-num), var(--lp-stat-floor-pc, 36px)), var(--lp-stat-fit));
+    font-size: max(14px, min(max(var(--lp-fs-num), var(--lp-stat-floor-pc, 36px)), var(--lp-stat-fit)));
   }
 }
 /* 数字・価格・項目の番号は英字の書体(時刻・電話・日付の lp-time も、下のナチュラル・和を除いて、英字の書体のまま) */

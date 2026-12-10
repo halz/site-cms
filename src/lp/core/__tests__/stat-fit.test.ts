@@ -1,7 +1,33 @@
 // 「数字で見る」の数字の大きさ(core/stat-fit.ts): いちばん長い数字の字数から、列に収まる大きさを決める
 import { describe, expect, it } from "vitest";
 import { LP_STYLE_IDS, resolveTheme } from "../style";
-import { NUM_K, STAT_BORDER, STAT_FLOOR, STAT_GAP, STAT_PAD, STAT_UNIT_MIN, STAT_UNIT_MIN_SINGLE, STAT_UNIT_RATIO, STAT_SLOTS, SYMBOL_EM, SYMBOL_WIDE_EM, WIDE_EM, WIDE_SYMBOLS, symbolEm, statBase, statCandidates, statFitOf, statSizePx, statVars, statWidthOf } from "../stat-fit";
+import { EMOJI_EM, WIDE_LATIN_EM, NUM_K, STAT_BORDER, STAT_FLOOR, STAT_GAP, STAT_PAD, STAT_UNIT_MIN, STAT_UNIT_MIN_SINGLE, STAT_UNIT_RATIO, STAT_SLOTS, SYMBOL_EM, SYMBOL_WIDE_EM, WIDE_EM, WIDE_SYMBOLS, symbolEm, statBase, statCandidates, statFitOf, statSizePx, statVars, statWidthOf } from "../stat-fit";
+
+describe("P8 の前の修正 F1: W・M・w・m と絵文字の幅の見積もり", () => {
+  it("W・M・w・m は k の倍数ではなく 0.9em(wide)で数える。ほかの英字は今のまま(k × 1.5)", () => {
+    expect(statWidthOf("WWWWWW", "")).toEqual({ latin: 0, wide: 5.4, unit: 0 });
+    expect(statWidthOf("MMMMMM", "")).toEqual({ latin: 0, wide: 5.4, unit: 0 });
+    expect(statWidthOf("wm", "")).toEqual({ latin: 0, wide: 1.8, unit: 0 });
+    expect(statWidthOf("AB1", "")).toEqual({ latin: 4, wide: 0, unit: 0 });
+    expect(WIDE_LATIN_EM).toBe(0.9);
+  });
+  it("絵文字(U+1F000〜1FAFF)は 1.25em。数字にも単位にも使う。全角の字・範囲の外は 1em のまま", () => {
+    expect(symbolEm("😀".codePointAt(0)!)).toBe(EMOJI_EM);
+    expect(symbolEm("🍣".codePointAt(0)!)).toBe(1.25);
+    expect(statWidthOf("😀😀😀😀😀😀", "万円")).toEqual({ latin: 0, wide: 7.5, unit: 2 });
+    expect(statWidthOf("12", "🍣")).toEqual({ latin: 2, wide: 0, unit: 1.25 });
+    expect(symbolEm("万".codePointAt(0)!)).toBe(WIDE_EM);
+  });
+  it("最悪の入力(W 6 字 + 単位 2 字)は、幅 320 の 2 列では、数字 14px で 1 行に入らない(単位は下の行へ)。短い数字は、これまでの大きさのまま", () => {
+    const w = statWidthOf("WWWWWW", "万円");
+    const fit = statSizePx({ container: 320, cols: 2, mode: "sp", w, k: NUM_K.web.minimal, num: 40, floor: STAT_FLOOR.sp });
+    expect(fit).toBeLessThan(14.5); // 計算上の fit。CSS は max(14px, …) で 14px までにとどめる
+    const avail = (320 - 48) / 2 - STAT_PAD - STAT_BORDER - STAT_GAP;
+    expect(14 * statBase(w, NUM_K.web.minimal) + STAT_UNIT_MIN * w.unit).toBeGreaterThan(avail);
+    const short = statSizePx({ container: 1100, cols: 4, mode: "pc", w: statWidthOf("1,200", "件"), k: NUM_K.web.minimal, num: 56, floor: STAT_FLOOR.pc });
+    expect(short).toBeGreaterThanOrEqual(36);
+  });
+});
 
 describe("数字の幅の内訳", () => {
   it("数字は 1・「,」「.」は 0.5・「+」は 1.1・「%」は 1.9(英数字は k の倍数)。全角(漢字・全角数字)は 1em・記号(◯)は SYMBOL_EM(1.2em)。単位は字数", () => {
