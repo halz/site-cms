@@ -230,39 +230,111 @@ describe("AI は事実を変えない(言い回しの欄だけ)", () => {
 });
 
 /** CSS の中の「大きさ」の条件(@container・@media・@custom-media の、width・height・inline-size・block-size・aspect-ratio)を、構造で取り出す。
- *  `(min-width: 48rem)` の形も、範囲の形 `(width >= 48rem)` `(48rem <= width < 60rem)` も、and で重ねた形も 1 つずつ数える。値は、書かれたとおりの文字列(calc()・var() もそのまま)。 */
-function sizeConditions(source: string): { at: string; feature: string; value: string }[] {
+ *  `(min-width: 48rem)` の形も、範囲の形 `(width >= 48rem)` `(48rem <= width < 60rem)` も、and・or・not で重ねた形も、括弧の入れ子 `((width >= 40rem))` も、1 つずつ数える。
+ *  at-rule の名前・条件の名前・単位は大文字小文字を区別しない(`@MEDIA (MIN-WIDTH: 40REM)` も有効な CSS)。値は、小文字にして空白を詰めた文字列(calc()・var() もそのまま)。
+ *  解釈できなかった条件(括弧の対応が取れない・値が空・名前の無い範囲・知らない関数・`\` の入った名前)は、黙って捨てずに、値が「?…」の項目として返す(= 48rem ではないので、検査が落ちる)。 */
+type SizeCondition = { at: string; feature: string; value: string };
+const SIZE_FEATURE = /^(?:min-|max-)?(?:device-)?(?:width|height|inline-size|block-size|aspect-ratio)$/;
+const IDENT = /^-{0,2}[a-z_][a-z0-9_-]*$/;
+/** 条件の中身 g(外側の括弧は外してある)から、大きさの条件を取り出す */
+function groupConditions(at: string, g: string, out: SizeCondition[]): void {
+  const unparsed = (why: string): void => {
+    out.push({ at, feature: "unparsed", value: `?${why}` });
+  };
+  // 深さ 0 の位置にある、: 範囲の記号、(、を調べる
+  let d = 0;
+  let colon = -1;
+  let hasParen = false;
+  const ops: { i: number; len: number }[] = [];
+  for (let i = 0; i < g.length; i++) {
+    const c = g[i];
+    if (c === "(") {
+      if (d === 0) hasParen = true;
+      d++;
+    } else if (c === ")") d--;
+    else if (d === 0) {
+      if (c === ":" && colon < 0) colon = i;
+      else if (c === "<" || c === ">") {
+        const len = g[i + 1] === "=" ? 2 : 1;
+        ops.push({ i, len });
+        i += len - 1;
+      } else if (c === "=") ops.push({ i, len: 1 });
+    }
+  }
+  if (d !== 0) return unparsed(`括弧の対応が取れない: ${g}`);
+  if (colon < 0 && ops.length === 0) {
+    // 条件の入れ子(and・or・not でつないだ括弧)か、値を取らない条件(hover)
+    if (hasParen) return scanConditions(at, g, out);
+    const name = g.trim().toLowerCase();
+    if (name === "") return unparsed("空の括弧");
+    if (SIZE_FEATURE.test(name)) out.push({ at, feature: name, value: "" }); // (width) = 幅が 0 でない
+    return;
+  }
+  if (ops.length === 0) {
+    // 名前: 値
+    const name = g.slice(0, colon).trim().toLowerCase();
+    const value = g.slice(colon + 1).trim().toLowerCase().replace(/\s+/g, " ");
+    if (!IDENT.test(name)) return unparsed(`条件の名前が読めない: ${g}`);
+    if (!SIZE_FEATURE.test(name)) return; // pointer・prefers-* など。大きさではない
+    if (value === "") return unparsed(`値が空: ${g}`);
+    out.push({ at, feature: name, value });
+    return;
+  }
+  // 範囲の形: 名前と値が、< > <= >= = でつながる(値は 1 つか 2 つ)
+  if (colon >= 0) return unparsed(`: と範囲の記号が両方ある: ${g}`);
+  const parts: string[] = [];
+  let from = 0;
+  for (const o of ops) {
+    parts.push(g.slice(from, o.i).trim().toLowerCase().replace(/\s+/g, " "));
+    from = o.i + o.len;
+  }
+  parts.push(g.slice(from).trim().toLowerCase().replace(/\s+/g, " "));
+  if (parts.some((x) => x === "")) return unparsed(`範囲の片側が空: ${g}`);
+  const names = parts.filter((x) => IDENT.test(x));
+  if (names.length === 0) return unparsed(`範囲に条件の名前が無い: ${g}`);
+  const sizeNames = names.filter((x) => SIZE_FEATURE.test(x));
+  if (sizeNames.length === 0) return; // resolution など。大きさではない
+  const values = parts.filter((x) => !SIZE_FEATURE.test(x));
+  if (values.length === 0) return unparsed(`範囲に値が無い: ${g}`);
+  for (const v of values) out.push({ at, feature: sizeNames[0], value: v });
+}
+/** 条件の並び(`screen and (…) or (…)`・`not (…)`)の中の、括弧を 1 つずつ取り出して調べる */
+function scanConditions(at: string, text: string, out: SizeCondition[]): void {
+  for (let i = 0; i < text.length; i++) {
+    if (text[i] === ")") {
+      out.push({ at, feature: "unparsed", value: `?括弧の対応が取れない: ${text}` });
+      return;
+    }
+    if (text[i] !== "(") continue;
+    let d = 0;
+    let j = i;
+    for (; j < text.length; j++) {
+      if (text[j] === "(") d++;
+      else if (text[j] === ")" && --d === 0) break;
+    }
+    if (j >= text.length) {
+      out.push({ at, feature: "unparsed", value: `?括弧の対応が取れない: ${text}` });
+      return;
+    }
+    // 括弧の直前が名前の文字なら関数(style(…)・scroll-state(…) は大きさの条件ではない。ほかは解釈できない)
+    const fn = /([a-z_][a-z0-9_-]*)$/i.exec(text.slice(0, i))?.[1].toLowerCase();
+    if (fn !== undefined) {
+      if (fn !== "style" && fn !== "scroll-state") out.push({ at, feature: "unparsed", value: `?知らない関数 ${fn}()` });
+    } else groupConditions(at, text.slice(i + 1, j), out);
+    i = j;
+  }
+}
+function sizeConditions(source: string): SizeCondition[] {
   const css = source.replace(/\/\*[\s\S]*?\*\//g, "");
-  const out: { at: string; feature: string; value: string }[] = [];
-  const FEATURE = /^(?:min-|max-)?(?:device-)?(?:width|height|inline-size|block-size|aspect-ratio)$/;
-  for (const m of css.matchAll(/@(media|container|custom-media)\b([^{};]*)[{;]/g)) {
-    const at = m[1];
-    // 入れ子の括弧は、外側から順に取り出す
-    const groups: string[] = [];
+  const out: SizeCondition[] = [];
+  for (const m of css.matchAll(/@(media|container|custom-media)\b([^{};]*)(?:[{;]|$)/gi)) {
+    const at = m[1].toLowerCase();
     const text = m[2];
-    for (let i = 0; i < text.length; i++) {
-      if (text[i] !== "(") continue;
-      let d = 0;
-      let j = i;
-      for (; j < text.length; j++) {
-        if (text[j] === "(") d++;
-        else if (text[j] === ")" && --d === 0) break;
-      }
-      groups.push(text.slice(i + 1, j));
-      i = j;
+    if (text.includes("\\")) {
+      out.push({ at, feature: "unparsed", value: `?エスケープ(\\)入りの条件: ${text.trim()}` });
+      continue;
     }
-    for (const g of groups) {
-      const colon = g.match(/^\s*([a-z-]+)\s*:\s*([\s\S]+?)\s*$/);
-      if (colon && FEATURE.test(colon[1])) {
-        out.push({ at, feature: colon[1], value: colon[2] });
-        continue;
-      }
-      // 範囲の形: 名前と値が、< > <= >= = でつながる(値は 1 つか 2 つ)
-      const parts = g.split(/\s*(?:<=|>=|<|>|=)\s*/).map((x) => x.trim());
-      if (parts.length > 1 && parts.some((x) => FEATURE.test(x))) {
-        for (const x of parts) if (!FEATURE.test(x)) out.push({ at, feature: parts.find((y) => FEATURE.test(y)) as string, value: x });
-      }
-    }
+    scanConditions(at, text, out);
   }
   return out;
 }
@@ -324,6 +396,57 @@ describe("lp-industry.css: 規則の詳しさ(specificity)は全部 0", () => {
     // 48rem はよい。大きさ以外の条件(pointer・prefers-*・@supports)は対象外
     expect(bad("@container (min-width: 48rem){a{}} @media (pointer: coarse){a{}} @supports not selector(:has(*)){a{}}")).toEqual([]);
     expect(sizeConditions("@container (min-width: 48rem){a{}}")).toHaveLength(1);
+  });
+  it("大きさの条件の調べ方: 括弧の入れ子(外側の括弧のあとも、内側まで調べる)", () => {
+    const bad = (c: string) => sizeConditions(c).filter((x) => x.value !== "48rem");
+    // PR #22 の再レビューで見つかった抜け(どちらも Chromium で有効な CSS)
+    expect(bad("@media ((width >= 40rem)){a{}}")).toHaveLength(1);
+    expect(bad("@media (((min-width: 40rem))){a{}}")).toHaveLength(1);
+    expect(bad("@container ((min-width: 40rem) and (max-width: 60rem)){a{}}")).toHaveLength(2);
+    expect(bad("@container ((min-width: 48rem) and (max-width: 60rem)){a{}}")).toHaveLength(1);
+    expect(bad("@media ((min-width: 48rem) or ((30rem < width < 60rem) and (hover: hover))){a{}}")).toHaveLength(2);
+    expect(bad("@media (pointer: coarse) and ((hover: none) or (min-width: 20rem)){a{}}")).toHaveLength(1);
+    expect(bad("@media ((min-width: 48rem)){a{}} @container ((width >= 48rem) and (pointer: fine)){a{}}")).toEqual([]);
+    expect(sizeConditions("@media (((min-width: 48rem)))){a{}}").length, "余分な閉じ括弧は解釈できない = 捨てない").toBeGreaterThan(1);
+  });
+  it("大きさの条件の調べ方: not と、and・or でつないだ形", () => {
+    const bad = (c: string) => sizeConditions(c).filter((x) => x.value !== "48rem");
+    expect(bad("@media not (min-width: 40rem){a{}}")).toHaveLength(1);
+    expect(bad("@media not ((min-width: 40rem)){a{}}")).toHaveLength(1);
+    expect(bad("@media (not (min-width: 40rem)){a{}}")).toHaveLength(1);
+    expect(bad("@container not (width >= 40rem) and (min-height: 10rem){a{}}")).toHaveLength(2);
+    expect(bad("@media not all and (max-width: 20rem){a{}}")).toHaveLength(1);
+    expect(bad("@container not (min-width: 48rem){a{}} @media (not (min-width: 48rem)){a{}}")).toEqual([]);
+  });
+  it("大きさの条件の調べ方: at-rule・条件の名前・単位の大文字小文字は区別しない", () => {
+    const bad = (c: string) => sizeConditions(c).filter((x) => x.value !== "48rem");
+    expect(bad("@media (MIN-WIDTH: 40rem){a{}}")).toHaveLength(1);
+    expect(bad("@MEDIA (min-width: 40rem){a{}}")).toHaveLength(1);
+    expect(bad("@Container (Width >= 40REM){a{}}")).toHaveLength(1);
+    expect(bad("@CUSTOM-MEDIA --pc (Min-Width: 50rem);")).toHaveLength(1);
+    expect(bad("@media ((MAX-WIDTH: 40rem)){a{}}")).toHaveLength(1);
+    expect(bad("@media (min-width:  40REM  ){a{}}")).toHaveLength(1);
+    // 大文字でも 48rem は 48rem(通る)
+    expect(bad("@MEDIA (MIN-WIDTH: 48REM){a{}} @Container (Width >= 48Rem){a{}} @media ((Min-Width : 48rem)){a{}}")).toEqual([]);
+    expect(sizeConditions("@MEDIA (MIN-WIDTH: 48REM){a{}}")).toEqual([{ at: "media", feature: "min-width", value: "48rem" }]);
+  });
+  it("大きさの条件の調べ方: 解釈できない条件は、黙って捨てずに落とす(値が「?」で始まる = 48rem ではない)", () => {
+    const bad = (c: string) => sizeConditions(c).filter((x) => x.value !== "48rem");
+    expect(bad("@media (min-width: ){a{}}")).toHaveLength(1);
+    expect(bad("@media (width >= ){a{}}")).toHaveLength(1);
+    expect(bad("@media (< 40rem){a{}}")).toHaveLength(1);
+    expect(bad("@media (40rem < 50rem){a{}}")).toHaveLength(1);
+    expect(bad("@container (width >= height){a{}}")).toHaveLength(1);
+    expect(bad("@media (min-width: 48rem){a{}} @media ((min-width: 48rem){a{}}")).toHaveLength(1);
+    expect(bad("@media (min-width: 48rem)) {a{}}")).toHaveLength(1);
+    expect(bad("@media ((min-width: 48rem) {a{}}")).toHaveLength(1);
+    expect(bad("@media () {a{}}")).toHaveLength(1);
+    expect(bad("@media foo(min-width: 40rem){a{}}")).toHaveLength(1);
+    expect(bad("@media (min\\-width: 40rem){a{}}")).toHaveLength(1);
+    expect(bad("@media (min-width: 48rem; width < 3rem){a{}}").length + bad("@media (width: 48rem < 50rem){a{}}").length).toBeGreaterThan(0);
+    for (const c of bad("@media (width >= ){a{}} @media (40rem < 50rem){a{}}")) expect(c.value.startsWith("?")).toBe(true);
+    // 大きさでない条件と、style()・scroll-state() は、解釈できる(対象外)ので落とさない
+    expect(bad("@media (hover){a{}} @media (resolution >= 2dppx){a{}} @container style(--x: 1){a{}} @container scroll-state(stuck: top){a{}} @media (prefers-reduced-motion: reduce){a{}}")).toEqual([]);
   });
 });
 
