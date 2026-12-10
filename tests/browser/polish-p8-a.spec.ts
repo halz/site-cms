@@ -5,7 +5,7 @@
 import { LP_STYLE_IDS } from "@/lp/core/style";
 import { expect, resetPage, test } from "./fixtures";
 import { FREEZE, THEME } from "./industry-docs";
-import { timelineSec, workItem, worksSec } from "./industry-b-docs";
+import { timelineSec, tlItem, workItem, worksSec } from "./industry-b-docs";
 import { BROWSER_COLOR, ratio } from "./polish-util";
 import { install, preview, sec } from "./rhythm-docs";
 
@@ -21,10 +21,12 @@ const WORST = [
   ["MMMMMM + 単位 2 字", "MMMMMM", "万円"],
   ["絵文字 6 + 単位 2 字", "😀😀😀😀😀😀", "万円"],
   ["全角 6 + 単位 2 字", "◯◯◯◯◯◯", "万円"],
+  // 14px でも数字だけで列を超える入力(デザイナーが 320 で 9.53px と測った): 14px のまま、数字が枠の中で折り返し、単位は下の中央
+  ["⬳ 6 + 単位 2 字", "⬳⬳⬳⬳⬳⬳", "万円"],
 ] as const;
 
 for (const style of LP_STYLE_IDS) {
-  for (const width of [320, 390, 1100]) {
+  for (const width of [320, 390, 768, 1100]) {
     test(`F1. ${style}・幅 ${width}: 最悪の入力でも、数字は 14px 未満にならず、項目の中・ページからはみ出さない`, async ({ page }) => {
       await resetPage("styleAll");
       const secs = WORST.flatMap(([, v, u], k) => [stats(`s${k}a`, 2, v, u), stats(`s${k}b`, 5, v, u)]);
@@ -72,29 +74,33 @@ for (const style of LP_STYLE_IDS) {
 }
 
 // ---- F2 ----
+// 日本語を含むラベルは、どの書体でも傾けない(0 度)。英字だけのラベル(NEWS)は、これまでどおり斜体のまま(明朝・ゴシックなど斜体を持たない書体でも傾ける)
 for (const style of ["natural", "classic"] as const) {
-  for (const width of [1100, 390]) {
-    test(`F2. ${style}・幅 ${width}: 日本語だけの英字ラベルは傾けない(font-style: normal と同じ絵)。英字だけの NEWS は斜体のまま(ナチュラル)`, async ({ page }) => {
-      await resetPage("styleAll");
-      const labels = ["お知らせ", "ご案内", "NEWS", "ご案内 Guide", "其の一"];
-      await install("styleAll", labels.map((e, i) => sec("campaign", `e${i}`, "card", { eyebrow: e, title: `見出し ${i}`, body: "本文です。" })), { ...THEME(style), font: "style" });
-      await preview(page, "styleAll", width);
-      await page.addStyleTag({ content: FREEZE });
-      await page.evaluate(() => document.fonts.ready);
-      const shots = async () => {
-        const out: Buffer[] = [];
-        for (let i = 0; i < labels.length; i++) out.push(await page.locator(".lp-eyebrow").nth(i).screenshot());
-        return out;
-      };
-      const natural = await shots();
-      // ラベルの字体の合成だけを止めずに、傾きを無くした絵(font-style: normal)と比べる
-      await page.addStyleTag({ content: ".lp-eyebrow{font-style:normal !important}" });
-      const upright = await shots();
-      for (const i of [0, 1, 4]) expect(natural[i].equals(upright[i]), `「${labels[i]}」は傾いていない`).toBe(true);
-      const synth = await page.evaluate(() => getComputedStyle(document.querySelector(".lp-eyebrow")!).fontSynthesisStyle);
-      expect(synth, "偽の斜体を作らない").toBe("none");
-      if (style === "natural") expect(natural[2].equals(upright[2]), "英字だけの NEWS は斜体のまま").toBe(false);
-    });
+  for (const font of ["style", "sans", "serif"] as const) {
+    for (const width of [1100, 390]) {
+      test(`F2. ${style}・書体 ${font}・幅 ${width}: 日本語を含む英字ラベルは傾けない(font-style: normal と同じ絵)。英字だけの NEWS は斜体のまま`, async ({ page }) => {
+        await resetPage("styleAll");
+        const labels = ["お知らせ", "ご案内", "NEWS", "ご案内 Guide", "其の一"];
+        await install("styleAll", labels.map((e, i) => sec("campaign", `e${i}`, "card", { eyebrow: e, title: `見出し ${i}`, body: "本文です。" })), { ...THEME(style), font });
+        await preview(page, "styleAll", width);
+        await page.addStyleTag({ content: FREEZE });
+        await page.evaluate(() => document.fonts.ready);
+        const shots = async () => {
+          const out: Buffer[] = [];
+          for (let i = 0; i < labels.length; i++) out.push(await page.locator(".lp-eyebrow").nth(i).screenshot());
+          return out;
+        };
+        const natural = await shots();
+        // 傾きを無くした絵(font-style: normal)と比べる
+        await page.addStyleTag({ content: ".lp-eyebrow{font-style:normal !important}" });
+        const upright = await shots();
+        for (const i of [0, 1, 4]) expect(natural[i].equals(upright[i]), `「${labels[i]}」は傾いていない`).toBe(true);
+        expect(natural[2].equals(upright[2]), "英字だけの NEWS は斜体のまま").toBe(false);
+        // 「ご案内 Guide」の日本語の部分は、傾いていない(英字の部分は書体次第)
+        const synth = await page.evaluate(() => [...document.querySelectorAll(".lp-eyebrow")].map((e) => getComputedStyle(e).fontSynthesisStyle));
+        expect(synth, "日本語を含むラベルだけ、偽の斜体を作らない").toEqual(["none", "none", "auto", "none", "none"]);
+      });
+    }
   }
 }
 
@@ -123,6 +129,37 @@ for (const style of LP_STYLE_IDS) {
       expect(r.h3w).toBe("600");
       expect(r.p).toBe("15px");
       expect(r.pLh).toBeCloseTo(27, 1);
+    }
+  });
+
+  // 年は、全角 4 字(◯◯◯◯)・「2024」が 1 行(幅 1100・768・390)。6 字までの年(令和6年・2024年春・2024年4月)は、折り返しても年の列・項目からはみ出さない
+  test(`F4. ${style}・幅 1100/768/390: 4 字の年は 1 行・6 字までの年は列からはみ出さない`, async ({ page }) => {
+    await resetPage("styleAll");
+    const years = ["2024", "◯◯◯◯", "令和6年", "2024年春", "2024年4月", "令和6年4月"];
+    const items = years.map((y, i) => ({ ...tlItem(i), year: y }));
+    await install("styleAll", [sec("hero", "h", "center"), timelineSec("vertical", 6, "t6", { items }), timelineSec("vertical", 8, "t8", { items: [...items, ...items.slice(0, 2)] })], THEME(style));
+    for (const width of [1100, 768, 390]) {
+      await preview(page, "styleAll", width);
+      await page.evaluate(() => document.fonts.ready);
+      const rows = await page.evaluate((w) =>
+        [...document.querySelectorAll<HTMLElement>(".lp-ind-tli")].map((li) => {
+          const yr = li.querySelector<HTMLElement>(".lp-ind-tyr")!;
+          const dot = li.querySelector<HTMLElement>(".lp-ind-tdot")!.getBoundingClientRect();
+          const cs = getComputedStyle(yr);
+          const r = yr.getBoundingClientRect();
+          const lr = li.getBoundingClientRect();
+          return { year: yr.textContent!, size: cs.fontSize, lines: Math.round(r.height / parseFloat(cs.lineHeight)), over: yr.scrollWidth - yr.clientWidth, out: Math.max(lr.left - r.left, r.right - lr.right), intoDot: w >= 768 ? r.right - dot.left : -1 };
+        }),
+      width);
+      expect(rows.length).toBeGreaterThanOrEqual(14);
+      for (const r of rows) {
+        const what = `幅 ${width}・年「${r.year}」(${r.size})`;
+        if ([...r.year].length <= 4) expect(r.lines, `${what}: 4 字までは 1 行`).toBe(1);
+        expect(r.over, `${what}: 年の枠からはみ出さない`).toBeLessThanOrEqual(0.5);
+        expect(r.out, `${what}: 項目からはみ出さない`).toBeLessThanOrEqual(0.5);
+        expect(r.intoDot, `${what}: 点にかからない`).toBeLessThanOrEqual(0.5);
+        if (width >= 768) expect(r.size).toBe("24px");
+      }
     }
   });
 

@@ -4,6 +4,7 @@ import type { Page } from "@playwright/test";
 import { expect, openEditor, resetPage, savedProps, setSavedProp, test } from "./fixtures";
 import { PAGE_ID } from "./docs";
 import { THEME } from "./industry-docs";
+import { LP_STYLE_IDS } from "@/lp/core/style";
 import { BROWSER_COLOR, measureEl, measurePage, over, ratio, type Rgba } from "./polish-util";
 import { install, sec } from "./rhythm-docs";
 
@@ -29,29 +30,42 @@ test("F3. 色の帯の知らせの文字は #555555 以下の明るさ(各チャ
 
 // ---- F11 ----
 test.describe("F11. 空欄の案内(placeholder)", () => {
-  /** 空の見出し・本文の案内(キャンバスの ::before)と、地の比。typed = 入力した文字(不透明 100%)より薄い */
-  async function canvasRatios(page: Page, ids: string[]) {
-    return measurePage(page, `(ids) => { ${BROWSER_COLOR}
-      return ids.map((id) => [...document.querySelectorAll('[data-section-id="' + id + '"] [contenteditable][data-placeholder]')].filter((el) => !el.textContent && !el.classList.contains("lp-eyebrow")).map((el) => {
-        const cs = getComputedStyle(el, "::before"); const fg = parse(cs.color); const op = parseFloat(cs.opacity);
-        return { id, name: el.getAttribute("data-placeholder"), fg, op, bg: bgOf(el), typedFg: parse(getComputedStyle(el).color), content: cs.content };
-      })); }`, ids) as Promise<{ id: string; name: string; fg: Rgba; op: number; bg: Rgba; typedFg: Rgba; content: string }[][]>;
-  }
-
-  for (const [name, color] of [["紺(色の帯は濃い地)", NAVY], ["白(色の帯は反転した濃い地)", WHITE]] as const) {
-    test(`キャンバス・${name}: 普通・surface・色の帯の地で、案内と地の比が 4.5:1 以上。入力した文字より薄い`, async ({ page }) => {
-      await resetPage("style");
-      await install("style", [sec("hero", "h", "center"), sec("concept", "c1", "center", { heading: "", body: "" }), sec("concept", "c2", "center", { heading: "", body: "" }), sec("cta", "b", "band", { heading: "", body: "" })], THEME("natural", color));
-      await page.setViewportSize({ width: 1280, height: 800 });
-      await openEditor(page, "style");
-      const rows = await canvasRatios(page, ["c1", "c2", "b"]);
-      for (const list of rows) {
-        expect(list.length, "空の欄の案内がある").toBeGreaterThanOrEqual(2);
-        for (const r of list) {
-          expect(r.content).not.toBe("none");
-          const eff = over({ ...r.fg, a: r.fg.a * r.op }, r.bg);
-          expect(ratio(eff, r.bg), `${r.id}「${r.name}」の案内と地`).toBeGreaterThanOrEqual(4.5);
-          expect(r.fg.a * r.op, "入力した文字(100%)より薄い").toBeLessThan(0.99);
+  // 5 スタイル × お店の色 8 種(スタイルの標準・白・灰・黒・黄・橙・紺・赤)× 地 4 種(ふつう・面・強調色の帯・反転した帯)× 種類(見出し・本文・英字ラベル・ボタンの文字)。
+  // 案内の色は、文字色を薄くする(color の透明度)だけ。ボタンの塗り・縁・地は薄くしない(祖先の opacity の積 = 1)。偽の斜体にしない(font-style: normal)。写真の上の薄い膜(veil)は、基準の参考で測らない
+  const COLORS: [string, unknown][] = [["スタイルの標準", { kind: "style" }], ["白", WHITE], ["灰", { kind: "brand", hex: "#808080" }], ["黒", { kind: "brand", hex: "#000000" }], ["黄", { kind: "brand", hex: "#ffd400" }], ["橙", { kind: "brand", hex: "#fb8c00" }], ["紺", NAVY], ["赤", { kind: "brand", hex: "#d32f2f" }]];
+  type Row = { kind: string; ground: string; pseudo: string; fg: Rgba; op: number; opAnc: number; bg: Rgba; fontStyle: string; typed: Rgba };
+  for (const style of LP_STYLE_IDS) {
+    test(`キャンバス・${style}: お店の色 8 種 × 4 種の地 × 見出し・本文・英字ラベル・ボタンの案内が、地に対して 4.5:1 以上。薄くするのは文字色だけ・斜体にしない`, async ({ page }) => {
+      await page.setViewportSize({ width: 1280, height: 900 });
+      for (const [cname, color] of COLORS) {
+        await resetPage("style");
+        const empty = { heading: "", body: "", eyebrow: "" };
+        await install("style", [sec("hero", "h", "center"), sec("concept", "c1", "center", empty), sec("concept", "c2", "center", empty), sec("concept", "c3", "center", empty), sec("cta", "b", "band", { ...empty, button: { kind: "url", label: "", url: "" } }), sec("stats", "n", "band", { heading: "", eyebrow: "", items: [{ value: "1", unit: "年", label: "営業", caption: "" }] }), sec("cta", "s", "split", { ...empty, button: { kind: "url", label: "", url: "" } })], THEME(style, color));
+        await openEditor(page, "style");
+        const rows = (await measurePage(page, `() => { ${BROWSER_COLOR}
+          const inv = document.querySelector("[data-lp-root]")?.getAttribute("data-lp-accent-band") === "inv";
+          return [...document.querySelectorAll("[contenteditable][data-placeholder]")].filter((e) => !e.textContent).flatMap((el) => {
+            const accent = !!el.closest('section[class*="bg-(--lp-accent)"]');
+            const band = el.closest("[data-lp-band]")?.getAttribute("data-lp-band");
+            const ground = accent ? (inv ? "反転した帯" : "強調色の帯") : band === "b" ? "面" : "ふつう";
+            const kind = el.closest('[data-lp-k~="btn"]') ? "ボタン" : el.className.includes("lp-eyebrow") ? "英字ラベル" : /^H[1-3]$/.test(el.tagName) ? "見出し" : "本文";
+            let opAnc = 1; for (let e = el; e && e !== document.body; e = e.parentElement) opAnc *= parseFloat(getComputedStyle(e).opacity);
+            return ["::before", "::after"].flatMap((pseudo) => {
+              const cs = getComputedStyle(el, pseudo);
+              if (!cs.content || ["none", "normal", '""'].includes(cs.content)) return [];
+              return [{ kind, ground, pseudo, fg: parse(cs.color), op: parseFloat(cs.opacity), opAnc, bg: bgOf(el), fontStyle: cs.fontStyle, typed: parse(getComputedStyle(el).color) }];
+            });
+          }); }`, null)) as Row[];
+        const seen = new Set(rows.map((r) => `${r.kind}/${r.ground}`));
+        const band = rows.some((r) => r.ground === "反転した帯") ? "反転した帯" : "強調色の帯";
+        for (const [k, g] of [["見出し", "ふつう"], ["本文", "ふつう"], ["英字ラベル", "ふつう"], ["見出し", "面"], ["本文", "面"], ["英字ラベル", "面"], ["見出し", band], ["本文", band], ["英字ラベル", band], ["ボタン", band]]) {
+          expect(seen.has(`${k}/${g}`), `${style}・${cname}: ${g}の${k}の案内が測れている`).toBe(true);
+        }
+        for (const r of rows) {
+          const what = `${style}・${cname}・${r.ground}の${r.kind}(${r.pseudo})`;
+          expect(r.fontStyle, `${what}: 斜体にしない`).toBe("normal");
+          expect(r.op * r.opAnc, `${what}: 全体を薄くしない(ボタンの塗り・縁を含む)`).toBe(1);
+          expect(ratio(over(r.fg, r.bg), r.bg), `${what}: 案内と地`).toBeGreaterThanOrEqual(4.5);
         }
       }
     });
@@ -97,8 +111,15 @@ test.describe("F12. サイドバーの文章の欄の下の、リンクの一覧
     expect(m.soft.px).toBe("12px");
     expect(ratio(m.soft.fg, m.soft.bg)).toBeGreaterThanOrEqual(4.5);
     expect(ratio(m.danger.fg, m.danger.bg)).toBeGreaterThanOrEqual(4.5);
-    // 触っても保存値は変わらない(欄に 1 字足して消す)
-    await page.getByLabel("本文", { exact: true }).press("End");
+    // 触っても保存値は変わらない(欄の終わりに 1 字足して、すぐ消す。足した字が一覧の件数を変えず、消すと欄の値が元に戻る)
+    const body = page.getByLabel("本文", { exact: true });
+    await body.press("End");
+    await body.pressSequentially("x");
+    await expect(body).toHaveValue(`${value}x`);
+    await expect(list.locator("li")).toHaveCount(2);
+    await body.press("Backspace");
+    await expect(body).toHaveValue(value);
+    await expect(list.locator("li")).toHaveCount(2);
     expect(String((await savedProps("rich", "r1")).body)).toBe(value);
   });
   test("リンクが 1 つも無い欄には、何も出さない(page: を含む普通の文字・外のリンクだけの欄も)", async ({ page }) => {
@@ -138,6 +159,39 @@ test.describe("F13. キャンバスの、消えたページへのリンク", () 
       expect(ratio(m.warn_c, m.bg), "⚠ と地").toBeGreaterThanOrEqual(3);
       // 保存値は変わらない
       expect(String((await savedProps("rich", id)).body)).toBe(BODY);
+    });
+  }
+
+  // 5 スタイル × お店の色 8 種 × 地(ふつう・面・強調色の帯・反転した帯)で、波線の下線と ⚠ は地に対して 3:1 以上。
+  // 相対色(oklch(from …))に対応しないブラウザの場合の色(強調色の帯・ボタンの上は currentColor = 帯の文字の色。明るい地は #dc2626)だけでも 3:1 以上であることを、計算で確かめる
+  const FALLBACK_RED: Rgba = { r: 0xdc / 255, g: 0x26 / 255, b: 0x26 / 255, a: 1 };
+  const COLORS: [string, unknown][] = [["スタイルの標準", { kind: "style" }], ["白", WHITE], ["灰", { kind: "brand", hex: "#808080" }], ["黒", { kind: "brand", hex: "#000000" }], ["黄", { kind: "brand", hex: "#ffd400" }], ["橙", { kind: "brand", hex: "#fb8c00" }], ["紺", NAVY], ["赤", { kind: "brand", hex: "#d32f2f" }]];
+  for (const style of LP_STYLE_IDS) {
+    test(`${style}・お店の色 8 種 × 地 4 種: 波線と ⚠ は地に対して 3:1 以上(対応しないブラウザの色だけでも 3:1 以上)`, async ({ page }) => {
+      await page.setViewportSize({ width: 1280, height: 900 });
+      for (const [cname, color] of COLORS) {
+        await resetPage("rich");
+        const b = (id: string, v: string, h: string) => sec("cta", id, v, { heading: h, body: BODY });
+        await install("rich", [sec("hero", "h", "center"), sec("concept", "c1", "center", { heading: "見出し", body: BODY }), sec("concept", "c2", "center", { heading: "見出し", body: BODY }), sec("concept", "c3", "center", { heading: "見出し", body: BODY }), b("b", "band", "ご予約"), sec("stats", "n", "band", { heading: "数字", items: [{ value: "1", unit: "年", label: "営業", caption: "" }] }), b("s", "split", "分割")], THEME(style, color));
+        await openEditor(page, "rich");
+        const rows = (await measurePage(page, `() => { ${BROWSER_COLOR}
+          const inv = document.querySelector("[data-lp-root]")?.getAttribute("data-lp-accent-band") === "inv";
+          return [...document.querySelectorAll(".lp-rich-dead")].map((el) => {
+            const accent = !!el.closest('section[class*="bg-(--lp-accent)"], [class*="bg-(--lp-accent)"]');
+            const band = el.closest("[data-lp-band]")?.getAttribute("data-lp-band");
+            const cs = getComputedStyle(el);
+            return { ground: accent ? (inv ? "反転した帯" : "強調色の帯") : band === "b" ? "面" : "ふつう", line: parse(cs.textDecorationColor), warn: parse(getComputedStyle(el, "::after").color), text: parse(cs.color), bg: bgOf(el) };
+          }); }`, null)) as { ground: string; line: Rgba; warn: Rgba; text: Rgba; bg: Rgba }[];
+        const grounds = new Set(rows.map((r) => r.ground));
+        for (const g of ["ふつう", "面", rows.some((r) => r.ground === "反転した帯") ? "反転した帯" : "強調色の帯"]) expect(grounds.has(g), `${style}・${cname}: ${g}で測れている`).toBe(true);
+        for (const r of rows) {
+          const what = `${style}・${cname}・${r.ground}`;
+          expect(ratio(r.line, r.bg), `${what}: 波線と地`).toBeGreaterThanOrEqual(3);
+          expect(ratio(r.warn, r.bg), `${what}: ⚠ と地`).toBeGreaterThanOrEqual(3);
+          const fallback = r.ground === "ふつう" || r.ground === "面" ? FALLBACK_RED : r.text;
+          expect(ratio(fallback, r.bg), `${what}: 対応しないブラウザの色と地`).toBeGreaterThanOrEqual(3);
+        }
+      }
     });
   }
 });
