@@ -91,21 +91,27 @@
     (var(--lp-stat-a) - var(--lp-stat-u0) * var(--lp-stat-unit-4, var(--lp-stat-unit, 0))) / var(--lp-stat-b4),
     var(--lp-stat-a) / (var(--lp-stat-b4) + 0.4 * var(--lp-stat-unit-4, var(--lp-stat-unit, 0)))
   );
-  /* 数字だけが列に入る大きさ(単位は下の行へ回せるので、単位を除く)。広い記号(1.8em の見積もり)を 6 字並べるなど、14px でも数字だけで列を超えるときだけ、14px より小さくする(はみ出し 0 を優先)。1.04 倍は、◯ の見積もり(1.2em)の余裕分。◯ 6 字は 14px のまま */
-  --lp-stat-fit0: calc(1.04 * min(var(--lp-stat-a) / var(--lp-stat-b1), var(--lp-stat-a) / var(--lp-stat-b2), var(--lp-stat-a) / var(--lp-stat-b3), var(--lp-stat-a) / var(--lp-stat-b4)));
-  /* P8 の前の修正 F1: 数字は 14px より小さくしない(max(14px, …))。14px でも「数字 + 4px + 単位」が 1 行に入らないときだけ、単位が数字の下の行(中央・2px 空ける)に落ちる */
+  /* P8 の前の修正 F1: 数字は、どの幅・スタイルでも 14px より小さくしない(max(14px, …))。14px でも「数字 + 4px + 単位」が 1 行に入らないときは、単位が数字の下の行(中央・2px 空ける)に落ちる。
+     14px でも数字だけで列の幅を超える(広い記号 6 字など)ときは、数字が枠の中で折り返す(下の .lp-stat > :first-child)。枠からはみ出さない */
   flex-wrap: wrap;
   row-gap: 2px;
-  font-size: max(min(14px, var(--lp-stat-fit0)), min(max(var(--lp-fs-num), var(--lp-stat-floor-sp, 30px)), var(--lp-stat-fit)));
+  font-size: max(14px, min(max(var(--lp-fs-num), var(--lp-stat-floor-sp, 30px)), var(--lp-stat-fit)));
 }
 /* 数字と単位の中の文字は折り返さない(欄は、既定で white-space: pre-line の欄。Tailwind の whitespace-nowrap より、層の外のこの規則が勝つ) */
 :where([data-lp-style] .lp-stat > *) {
   white-space: nowrap;
 }
+/* 数字(1 つ目の子)だけは、14px でも枠の幅を超えるときに限り、枠の中で折り返す(折り返し先は、どの字の間でもよい)。ふつうの数字は幅に収まるので、1 行のまま(折り返さない) */
+:where([data-lp-style] .lp-stat > :first-child) {
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: center;
+}
 @container (min-width: 48rem) {
   :where([data-lp-style] .lp-stat) {
     --lp-stat-a: calc((min(100cqw, 1024px) - 96px) / var(--lp-stat-cols, 1) - 37px);
-    font-size: max(min(14px, var(--lp-stat-fit0)), min(max(var(--lp-fs-num), var(--lp-stat-floor-pc, 36px)), var(--lp-stat-fit)));
+    font-size: max(14px, min(max(var(--lp-fs-num), var(--lp-stat-floor-pc, 36px)), var(--lp-stat-fit)));
   }
 }
 /* 数字・価格・項目の番号は英字の書体(時刻・電話・日付の lp-time も、下のナチュラル・和を除いて、英字の書体のまま) */
@@ -144,7 +150,10 @@
   line-height: 1.2;
   color: var(--lp-accent-text);
   text-transform: none;
-  /* P8 の前の修正 F2: 英字の書体に本物の斜体があるのは英字だけ。日本語は、傾けた偽の字形を作らず、まっすぐのまま(本物の斜体を持つ Cormorant の英字は、そのまま斜体) */
+}
+/* P8 の前の修正 F2: 日本語の字を含むラベル(クラス lp-ja。core/eyebrow-ja.ts がサーバー側で付ける)だけ、傾けた偽の字形を作らず、まっすぐのまま(本物の斜体を持つ書体の英字は、そのまま斜体)。
+   英字だけのラベル(NEWS)には付けないので、明朝などの斜体を持たない書体でも、これまでどおり斜めに描く */
+:where([data-lp-style] .lp-eyebrow.lp-ja) {
   font-synthesis-style: none;
 }
 :where([data-lp-style][data-lp-label="upper"] .lp-eyebrow) {
@@ -261,13 +270,43 @@
   height: auto;
   border-radius: 0;
   background: none;
-  opacity: 0.68;
 }
 
-/* P8 の前の修正 F11: 編集画面の空の欄の案内文(EditableText が ::before に出す)の濃さ。いままで 40%(コントラスト 1.7〜2.3)だったのを、文字色の 68% にする
-   (どの地でも 4.5:1 以上。入力した文字は 100% なので、薄さで見分けが付く)。Tailwind の utility(empty:before:opacity-40)は層の中にあり、層の外のこの規則が勝つ。公開ページには data-placeholder が無い = 影響しない */
-:where([data-placeholder]:empty)::before {
-  opacity: 0.68;
+/* P8 の前の修正 F11(やり直し): 編集画面の空の欄の案内文(EditableText が ::before に出す。下の英字ラベルは ::after)。
+   濃さは「文字色だけ」を薄くする(color-mix。opacity は使わない = ボタンの塗り・縁・地は薄くならない)。傾けない(font-style: normal)。
+   薄くする割合(--lp-ph)は、地ごとに「案内文と地の比が 4.5:1 以上」になる最小の値(68% から 5% ずつ。90% でも足りない文字は 100% = 入力した文字と同じ色)。
+   Tailwind の utility(empty:before:opacity-40)は層の中にあり、層の外のこの規則が勝つ。公開ページには data-placeholder が無い = 影響しない */
+:where([data-placeholder]:empty)::before,
+:where([data-lp-style][data-lp-eyebrow="line"] .lp-eyebrow[data-placeholder]:empty)::after,
+:where([data-lp-style][data-lp-eyebrow="italic"] .lp-eyebrow[data-placeholder]:empty)::after,
+:where([data-lp-style][data-lp-eyebrow="kanji"] [data-lp-ch] .lp-eyebrow[data-placeholder]:empty)::after,
+:where([data-lp-style][data-lp-eyebrow="bar"] [data-lp-ch] .lp-eyebrow[data-placeholder]:empty)::after {
+  opacity: 1;
+  font-style: normal;
+  color: color-mix(in srgb, currentColor var(--lp-ph, 68%), transparent);
+}
+/* 地の上の本文・小さな文字(色が --lp-muted の欄): 地と 4.5:1 ぎりぎりの色なので、100% */
+:where([class~="text-(--lp-muted)"][data-placeholder]:empty) {
+  --lp-ph: 100%;
+}
+/* 英字ラベル(文字色が強調色): 強調色の文字は、地と 4.5:1 ぎりぎりに作る色なので 100%。力強いは、文字用の濃い色を自分で決めているので 68% のまま */
+:where([class~="text-(--lp-accent)"][data-placeholder]:empty),
+:where([data-lp-style] .lp-eyebrow[data-placeholder]:empty) {
+  --lp-ph: 100%;
+}
+:where([data-lp-style="bold"] .lp-eyebrow[data-placeholder]:empty) {
+  --lp-ph: 68%;
+}
+/* 強調色の帯・強調色のボタンの上(地が強調色。文字は帯の文字色): 強調色と文字色の比は、色によって 4.5〜21 まで違い、4.5 に近い色(灰・赤・橙など)は 100% が要る。色味のない薄い色(反転の帯)は 68% */
+:where(:is([class~="bg-(--lp-accent)"], [class~="bg-(--lp-accent-fg)"]) [data-placeholder]:empty) {
+  --lp-ph: 100%;
+}
+:where([data-lp-accent-band="inv"] :is([class~="bg-(--lp-accent)"], [class~="bg-(--lp-accent-fg)"]) [data-placeholder]:empty) {
+  --lp-ph: 68%;
+}
+/* 文字を入れていないボタン(お客様には出ない): 全体を薄くする(opacity-45)のをやめ、案内の文字だけを薄くする(ボタンの塗りと縁は、そのまま) */
+:where(span[class~="opacity-45"]:has(> [data-placeholder]:empty)) {
+  opacity: 1;
 }
 
 /* 色の帯・写真の上(SectionHead の invert = text-current): 帯の文字色のまま、札の地・線は付けない */

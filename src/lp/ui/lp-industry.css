@@ -674,10 +674,14 @@
   align-items: center;
   justify-content: flex-start;
   gap: 12px;
-  padding: 0 var(--lp-card-pad-sp, 20px); /* P8 の前の修正 F7: 左右の余白は、カードの中身(lp-ind-wbody)と同じ */
+  padding: 0 16px;
+}
+/* P8 の前の修正 F7(新方式のページだけ。従来方式は変えない): 左右の余白は、カードの中身(lp-ind-wbody)と同じ */
+:where([data-lp-style] .lp-ind-face-strip .lp-ind-wface-in) {
+  padding: 0 var(--lp-card-pad-sp, 20px);
 }
 @container (min-width: 48rem) {
-  :where(.lp-ind-face-strip .lp-ind-wface-in) {
+  :where([data-lp-style] .lp-ind-face-strip .lp-ind-wface-in) {
     padding-inline: var(--lp-card-pad-pc, 20px);
   }
 }
@@ -689,8 +693,8 @@
   color: var(--i-acc-text);
   overflow-wrap: anywhere;
 }
-/* P8 の前の修正 F7: 写真なしの帯は、左に番号・右端に種類(13px)。帯の下の札に、種類をくり返さない(view.tsx の tags) */
-:where(.lp-ind-face-strip .lp-ind-wkind) {
+/* P8 の前の修正 F7(新方式のページだけ): 写真なしの帯は、左に番号・右端に種類(13px)。帯の下の札に、種類をくり返さない(view.tsx の tags) */
+:where([data-lp-style] .lp-ind-face-strip .lp-ind-wkind) {
   margin-inline-start: auto;
   font-size: var(--lp-fs-small, 13px);
   text-align: right;
@@ -852,9 +856,13 @@
   }
   :where(.lp-ind-wthead th) {
     display: block;
-    font-size: 12px; /* P8 の前の修正 F6: 12px 以上・色は --lp-muted より 1 段濃く(地に対して 4.5:1 以上) */
+    font-size: 12px;
     font-weight: 700;
     text-align: left;
+    color: var(--lp-muted);
+  }
+  /* P8 の前の修正 F6(新方式のページだけ): 12px 以上・色は --lp-muted より 1 段濃く(地に対して 4.5:1 以上) */
+  :where([data-lp-style] .lp-ind-wthead th) {
     color: color-mix(in srgb, var(--lp-muted) 60%, var(--lp-fg));
   }
 }
@@ -878,9 +886,13 @@
 }
 :where(.lp-wf-k) {
   align-self: flex-start;
-  font-size: 12px; /* P8 の前の修正 F6: 12px 以上(5 スタイルとも) */
-  font-weight: 600;
+  font-size: 12px;
+  font-weight: 700;
   color: var(--lp-muted);
+}
+/* P8 の前の修正 F6(新方式のページだけ): 太さ 600(5 スタイルとも 12px 以上) */
+:where([data-lp-style] .lp-wf-k) {
+  font-weight: 600;
 }
 /* スマホ: 札は横に流して、はみ出す分は横にスクロール(外側に 5px の余白 = 焦点の輪郭が切れない) */
 :where(.lp-wf-chips) {
@@ -888,12 +900,16 @@
   display: flex;
   gap: 8px;
   min-width: 0;
-  /* P8 の前の修正 F15: スマホは、列だけ左右の余白(--lp-wrap-px-sp = 24px)を打ち消して画面の端まで広げる(右の札が半分切れて「続き」の合図になる)。上下の 5px は焦点の輪郭の分 */
-  margin: -5px calc(-1 * var(--lp-wrap-px-sp, 24px));
-  padding: 5px var(--lp-wrap-px-sp, 24px);
+  margin: -5px;
+  padding: 5px;
   overflow-x: auto;
   scrollbar-width: thin;
   scroll-padding-inline: 80px;
+}
+/* P8 の前の修正 F15(新方式のページだけ): スマホは、列だけ左右の余白(--lp-wrap-px-sp = 24px)を打ち消して画面の端まで広げる(右の札が半分切れて「続き」の合図になる)。上下の 5px は焦点の輪郭の分 */
+:where([data-lp-style] .lp-wf-chips) {
+  margin: -5px calc(-1 * var(--lp-wrap-px-sp, 24px));
+  padding: 5px var(--lp-wrap-px-sp, 24px);
 }
 /* 札 1 つ(ラジオ + label)。ラジオは見えない。札の高さいっぱい・幅 1px で、札の中央に重ねる(輪郭の 5px 分だけ上下に広い)。矢印キー・Tab で焦点が着くと、ブラウザは焦点のラジオまで行をスクロールする。
    行の scroll-padding(80px)が、中央の線の「見える範囲」を狭めるので、札が端で欠けていると行が動き、札が(輪郭ごと)行の箱の中に入る */
@@ -967,8 +983,8 @@
   outline: 3px solid var(--i-acc-text);
   outline-offset: 2px;
 }
-/* P8 の前の修正 F10: 札の列そのものにフォーカスが来たとき(スクロールできる列)は、内側に 2px の文字色の輪(列の外へはみ出さない) */
-:where(.lp-wf-chips:focus-visible) {
+/* P8 の前の修正 F10(新方式のページだけ): 札の列そのものにフォーカスが来たとき(スクロールできる列)は、内側に 2px の文字色の輪(列の外へはみ出さない) */
+:where([data-lp-style] .lp-wf-chips:focus-visible) {
   outline: 2px solid var(--lp-fg);
   outline-offset: -2px;
 }
@@ -1203,7 +1219,11 @@
     max-width: 1080px;
   }
   :where(.lp-ind-tl-wrap[data-lp-cols="2"] .lp-ind-tl) {
-    --ty: 5.5rem; /* F4: 年が 24px になるので、年の列を 4.5rem → 5.5rem(1 列と同じ) */
+    --ty: 4.5rem;
+  }
+  /* F4(新方式のページだけ): 年が 24px になるので、年の列を 6.5rem(104px)にする。全角 4 字(◯◯◯◯ = 96px)・「2024」が 1 行に収まる。それより長い年(「2024年春」など)は列の中で折り返す(overflow-wrap: anywhere)。1 列も 2 列も同じ */
+  :where([data-lp-style] .lp-ind-tl) {
+    --ty: 6.5rem;
   }
   :where(.lp-ind-tl) {
     --tx: calc(var(--ty) + var(--tg) + 13px);
@@ -1219,22 +1239,22 @@
   :where(.lp-ind-tli > .lp-ind-tc) {
     padding-top: 3px;
   }
-  /* P8 の前の修正 F4(PC のみ。スマホは変えない): 年 24px・題名は --lp-fs-h3(太さ 600)・本文 15px(行間 1.8)。年の列は、24px の「2024年」が折り返さない幅にする */
-  :where(.lp-ind-tli > .lp-ind-tyr) {
+  /* P8 の前の修正 F4(新方式のページの PC だけ。スマホ・従来方式は変えない): 年 24px・題名は --lp-fs-h3(太さ 600)・本文 15px(行間 1.8) */
+  :where([data-lp-style] .lp-ind-tli > .lp-ind-tyr) {
     font-size: 24px;
     line-height: 1.3;
   }
-  :where(.lp-ind-tli .lp-ind-tc > h3) {
+  :where([data-lp-style] .lp-ind-tli .lp-ind-tc > h3) {
     font-size: var(--lp-fs-h3, 17px);
     font-weight: 600;
   }
-  :where(.lp-ind-tli .lp-ind-tc > p) {
+  :where([data-lp-style] .lp-ind-tli .lp-ind-tc > p) {
     font-size: 15px;
     line-height: 1.8;
   }
 }
-/* P8 の前の修正 F5: 文章(story)の本文は 15px・行間 1.8(PC・スマホとも。14px 未満にしない) */
-:where(.lp-ind-sli .lp-ind-tc > p) {
+/* P8 の前の修正 F5(新方式のページだけ): 文章(story)の本文は 15px・行間 1.8(PC・スマホとも。14px 未満にしない) */
+:where([data-lp-style] .lp-ind-sli .lp-ind-tc > p) {
   font-size: 15px;
   line-height: 1.8;
 }

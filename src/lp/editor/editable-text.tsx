@@ -2,6 +2,7 @@
 
 import { useEffect, useLayoutEffect, useRef } from "react";
 import { clampText } from "@/lp/core/edit";
+import { withEyebrowJa } from "@/lp/core/eyebrow-ja";
 import { formatOf, normalizeRich, rawIndexOfVisible, richChars, type RichEdit, toggleBold } from "@/lp/core/rich";
 import { domOffset, domPosition, domText } from "./dom-text";
 import { type Adapter, createEditable, fromDom, toDom } from "./editable-core";
@@ -326,7 +327,7 @@ export function EditableText({
       data-placeholder={placeholder}
       data-lp-rich={rich ? "" : undefined}
       onFocus={onFocus}
-      className={`${className} cursor-text rounded-[3px] whitespace-pre-wrap outline-offset-4 empty:inline-block empty:min-w-[6em] empty:before:opacity-40 empty:before:content-[attr(data-placeholder)] hover:outline-1 hover:outline-primary/60 hover:outline-dashed focus:outline-2 focus:outline-primary focus:outline-solid`}
+      className={`${withEyebrowJa(className, value)} cursor-text rounded-[3px] whitespace-pre-wrap outline-offset-4 empty:inline-block empty:min-w-[6em] empty:before:opacity-40 empty:before:content-[attr(data-placeholder)] hover:outline-1 hover:outline-primary/60 hover:outline-dashed focus:outline-2 focus:outline-primary focus:outline-solid`}
       // 見た目どおりに描いているとき: 押した場所に当たる記号の位置へカーソルを置いて、記号の形に戻す
       onMouseDown={(e: React.MouseEvent<HTMLElement>) => {
         const el = e.currentTarget;
