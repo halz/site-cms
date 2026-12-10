@@ -392,3 +392,151 @@ test("h. P7a の 4 種類の画像(マージ後)", async ({ page }) => {
   await unstick(page);
   for (const type of TYPES) await shot(page.locator("section").filter({ hasText: `T-${type}-${VARIANTS[type][0]}` }).first(), `h-p7a-${type}`);
 });
+
+// ---- 8. 札に ✓ が付いても、札の幅が変わらない(列の端の札が、✓ のぶん広がって欠けない) ----
+// QA の再現: A(キー)= 札 16 個のページで、「すべて」から → を 9 回で「種類1」、← を 1 回で「業種8」。B(クリック)= 「種類1」を選ぶ → 業種の列を右端まで送る → 「業種8」をクリック。
+// 撮影用の手当て(FREEZE。透明度を変える)は入れずに測る。
+
+const QA16 = scenes["業種 8 + 種類 8(16 件)"];
+const chipLabel = (page: Page, text: string) => page.locator(".lp-wf-c label", { hasText: text });
+/** 撮影のときだけ、固定のヘッダーが写り込まないようにする(透明度は変えない) */
+const unstickHeader = (page: Page) => page.addStyleTag({ content: ".sticky,[data-lp-root] header{position:static !important}" });
+
+for (const width of [390, 320]) {
+  test(`8. 再現 A(幅 ${width}): すべて → 種類1(→ 9 回)→ 業種8(← 1 回)で、選んだ札が輪ごと行の箱の中`, async ({ page }) => {
+    await resetPage("styleAll");
+    await install("styleAll", [sec("hero", "h", "center"), worksSec("grid", 16, "focus", { items: QA16() })], THEME("natural"));
+    await preview(page, "styleAll", width);
+    await page.locator(".lp-wf-in").first().focus();
+    for (let i = 0; i < 9; i++) await page.keyboard.press("ArrowRight");
+    await expect(page.locator(".lp-wf-in:checked + label")).toContainText("種類1の名前");
+    await expect.poll(chipInside(page), { message: "種類1" }).toBe(true);
+    await page.keyboard.press("ArrowLeft");
+    await expect(page.locator(".lp-wf-in:checked + label")).toContainText("業種8の名前");
+    await expect.poll(chipInside(page), { message: "業種8(✓ が付いたあと)" }).toBe(true);
+    const m = await chipFit(page);
+    test.info().annotations.push({ type: "輪の余白(左・右)", description: `${m?.left.toFixed(1)} / ${m?.right.toFixed(1)}` });
+    if (SHOTS) {
+      await unstickHeader(page);
+      await shot(page.locator(".lp-wf"), `a-key-${width}`);
+    }
+  });
+
+  test(`8. 再現 B(幅 ${width}): 種類1 を選ぶ → 業種の列を右端まで送る → 業種8 をクリックで、選んだ札が輪ごと行の箱の中`, async ({ page }) => {
+    await resetPage("styleAll");
+    await install("styleAll", [sec("hero", "h", "center"), worksSec("grid", 16, "focus", { items: QA16() })], THEME("natural"));
+    await preview(page, "styleAll", width);
+    await chipLabel(page, "種類1の名前").click();
+    await expect(page.locator(".lp-wf-in:checked + label")).toContainText("種類1の名前");
+    const chips = page.locator(".lp-wf-chips").first();
+    await chips.evaluate((el) => {
+      el.scrollLeft = el.scrollWidth;
+    });
+    await chipLabel(page, "業種8の名前").click();
+    await expect(page.locator(".lp-wf-in:checked + label")).toContainText("業種8の名前");
+    await expect.poll(chipInside(page), { message: "業種8(クリックのあと)" }).toBe(true);
+    const m = await chipFit(page);
+    test.info().annotations.push({ type: "輪の余白(左・右)", description: `${m?.left.toFixed(1)} / ${m?.right.toFixed(1)}` });
+    if (SHOTS) {
+      await unstickHeader(page);
+      await shot(page.locator(".lp-wf"), `b-click-${width}`);
+    }
+  });
+}
+
+for (const width of [390, 1100]) {
+  test(`8. 幅 ${width}: どの札を選んでも、17 個の札の幅が変わらない`, async ({ page }) => {
+    await resetPage("styleAll");
+    await install("styleAll", [sec("hero", "h", "center"), worksSec("grid", 16, "focus", { items: QA16() })], THEME("natural"));
+    await preview(page, "styleAll", width);
+    const labels = page.locator(".lp-wf-c label");
+    const count = await labels.count();
+    expect(count).toBe(17);
+    const widths = async () => labels.evaluateAll((els) => els.map((e) => e.getBoundingClientRect().width));
+    const rows: number[][] = [];
+    for (let i = 0; i < count; i++) {
+      await labels.nth(i).click();
+      await expect(page.locator(".lp-wf-in:checked + label")).toHaveCount(1);
+      rows.push(await widths());
+    }
+    let worst = 0;
+    for (let j = 0; j < count; j++) {
+      const col = rows.map((r) => r[j]);
+      worst = Math.max(worst, Math.max(...col) - Math.min(...col));
+    }
+    test.info().annotations.push({ type: "幅の最大のずれ(px)", description: worst.toFixed(3) });
+    expect(worst, "選ぶ札が変わっても、どの札の幅も変わらない").toBeLessThan(0.01);
+  });
+}
+
+for (const style of LP_STYLE_IDS) {
+  test(`8. ${style}: ✓ は選んだ札にだけ付き、札の中・文字の左に収まる(札の高さ 44px 以上)`, async ({ page }) => {
+    await resetPage("styleAll");
+    await install("styleAll", [sec("hero", "h", "center"), worksSec("grid", 9, "tab")], THEME(style));
+    await preview(page, "styleAll", 1100);
+    for (const text of ["住宅", "公共", "内装", "すべて"]) {
+      await page.locator(".lp-wf label").getByText(text, { exact: true }).first().click();
+      const r = await page.evaluate(() => {
+        const all = [...document.querySelectorAll<HTMLElement>(".lp-wf-c > label")];
+        const checks = all.filter((l) => getComputedStyle(l, "::before").content.includes("✓"));
+        const sel = document.querySelector<HTMLElement>(".lp-wf-in:checked + label");
+        if (!sel) return null;
+        const cs = getComputedStyle(sel);
+        const b = getComputedStyle(sel, "::before");
+        const range = document.createRange();
+        const textNode = [...sel.childNodes].find((n) => n.nodeType === 3);
+        if (textNode) range.selectNodeContents(textNode);
+        const box = sel.getBoundingClientRect();
+        const t = range.getBoundingClientRect();
+        return {
+          marked: checks.length,
+          markedIsSelected: checks[0] === sel,
+          pos: b.position,
+          left: parseFloat(b.left),
+          width: parseFloat(b.width),
+          border: parseFloat(cs.borderLeftWidth),
+          textLeft: t.left - box.left,
+          h: box.height,
+        };
+      });
+      expect(r, text).not.toBeNull();
+      expect(r!.marked, `${text}: ✓ は 1 つだけ`).toBe(1);
+      expect(r!.markedIsSelected).toBe(true);
+      expect(r!.pos, "✓ は札の幅を変えない(重ねて置く)").toBe("absolute");
+      expect(r!.border + r!.left, "✓ は札の中").toBeGreaterThanOrEqual(0);
+      expect(r!.border + r!.left + r!.width, `${text}: ✓ の右端が文字の左端より左`).toBeLessThanOrEqual(r!.textLeft - 2);
+      expect(r!.h).toBeGreaterThanOrEqual(44);
+    }
+  });
+}
+
+// 確認用の画像: 札の行の「すべて」(何も選んでいない)と「1 つ選んだ」状態。5 スタイル × 幅 390・1100(INDUSTRY_FIX_SHOTS があるときだけ)
+for (const width of [390, 1100]) {
+  test(`c. 幅 ${width}: 札の行の画像(すべて・1 つ選んだ。5 スタイル)`, async ({ page }) => {
+    test.skip(!SHOTS, "確認用の画像は INDUSTRY_FIX_SHOTS があるときだけ");
+    await resetPage("styleAll");
+    for (const style of LP_STYLE_IDS) {
+      await install("styleAll", [sec("hero", "h", "center"), worksSec("grid", 9, "tab")], THEME(style));
+      await preview(page, "styleAll", width);
+      await unstickHeader(page);
+      await shot(page.locator(".lp-wf"), `c-tabs-${style}-${width}-all`);
+      await page.locator(".lp-wf label").getByText("店舗", { exact: true }).click();
+      await shot(page.locator(".lp-wf"), `c-tabs-${style}-${width}-one`);
+    }
+  });
+}
+
+// 確認用の画像: 白・黄・オレンジのお店で選んだ札(ポップ・力強い)
+test("d. 白・黄・オレンジのお店の、選んだ札の画像(ポップ・力強い)", async ({ page }) => {
+  test.skip(!SHOTS, "確認用の画像は INDUSTRY_FIX_SHOTS があるときだけ");
+  await resetPage("styleAll");
+  for (const style of ["pop", "bold"]) {
+    for (const hex of ["#ffffff", "#ffd400", "#fb8c00"]) {
+      await install("styleAll", [sec("hero", "h", "center"), worksSec("grid", 9, "tab")], THEME(style, { kind: "brand", hex }));
+      await preview(page, "styleAll", 1100);
+      await unstickHeader(page);
+      await page.locator(".lp-wf label").getByText("店舗", { exact: true }).click();
+      await shot(page.locator(".lp-wf"), `d-tab-${style}-${hex.slice(1)}`);
+    }
+  }
+});

@@ -883,8 +883,8 @@
   scrollbar-width: thin;
   scroll-padding-inline: 80px;
 }
-/* 札 1 つ(ラジオ + label)。ラジオは見えないが、札と同じ場所に重ねる(輪郭の 5px 分だけ広く)。矢印キー・Tab で焦点が着くと、ブラウザは焦点のラジオまで行をスクロールするので、
-   札が(輪郭ごと)行の箱の中に入る */
+/* 札 1 つ(ラジオ + label)。ラジオは見えない。札の高さいっぱい・幅 1px で、札の中央に重ねる(輪郭の 5px 分だけ上下に広い)。矢印キー・Tab で焦点が着くと、ブラウザは焦点のラジオまで行をスクロールする。
+   行の scroll-padding(80px)が、中央の線の「見える範囲」を狭めるので、札が端で欠けていると行が動き、札が(輪郭ごと)行の箱の中に入る */
 :where(.lp-wf-c) {
   position: relative;
   display: inline-flex;
@@ -909,7 +909,9 @@
   gap: 4px;
   min-width: 44px;
   min-height: 44px;
-  padding: 0 16px;
+  /* 左右の余白は ✓ の場所を含む(✓ は選んだ札だけに出るが、重ねて置くので、選んでも札の幅は変わらない)。列の端の札が、✓ のぶん広がって欠けない */
+  padding: 0 21px;
+  position: relative;
   border: max(1px, var(--lp-bw, 1px)) solid var(--lp-muted);
   border-radius: var(--i-r-chip);
   background: transparent;
@@ -929,7 +931,7 @@
   /* 縁は 2px 以上・文字色の強調色(地と 4.5 以上に補正済み = 3:1 を必ず満たす)。面の色(accent)が薄くても、選んだ札の輪郭が地から見分けられる。縁が 1px 太る分、左右の余白を減らして、札の幅は変えない */
   border-width: max(2px, var(--lp-bw, 1px));
   border-color: var(--i-acc-text);
-  padding-inline: calc(16px - max(2px, var(--lp-bw, 1px)) + max(1px, var(--lp-bw, 1px)));
+  padding-inline: calc(21px - max(2px, var(--lp-bw, 1px)) + max(1px, var(--lp-bw, 1px)));
   color: var(--lp-accent-fg);
 }
 :where([data-lp-style][data-lp-card="pop"] .lp-wf-in:checked + label) {
@@ -937,7 +939,14 @@
 }
 :where(.lp-wf-in:checked + label)::before,
 :where(.lp-wf-edit .lp-wf-row:first-child .lp-wf-chip:first-child)::before {
+  /* ✓ は左の余白に重ねる(流れに入れない = 選んでも札の幅は変わらない)。読み上げ用の名前には、これまでどおり ✓ が入る */
   content: "✓";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 2px;
+  display: flex;
+  align-items: center;
 }
 :where(.lp-wf-in:focus-visible + label) {
   outline: 3px solid var(--i-acc-text);
