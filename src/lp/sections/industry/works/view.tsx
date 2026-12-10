@@ -105,9 +105,12 @@ export function Works({ section: s, text, editing = false, look: k = LEGACY_LOOK
         <Tag k={k}>{text({ sectionId: s.id, path: `items.${i}.${key}`, value: v, as: "span" })}</Tag>
       </li>
     ) : null;
-  const tags = (i: number, it: WorksItem) => {
-    const a = tag(i, "tagA", it.tagA);
-    const b = tag(i, "tagB", it.tagB);
+  // 写真が無い事例(面に番号と種類名を出す)の札は、最初の軸(業種)だけ。種類(面に出す字)を札でくり返さない(新方式の公開ページ・プレビューだけ。従来方式の HTML は変えない。編集画面は、どちらの欄も直せるよう両方出す)
+  const tags = (i: number, it: WorksItem, plateOnly = false) => {
+    const plate = plateOnly && k.styled;
+    const kindOnPlate = (it.tagB.trim() || it.tagA.trim()) || "";
+    const a = tag(i, "tagA", plate && !editing && it.tagA.trim() === kindOnPlate ? "" : it.tagA);
+    const b = tag(i, "tagB", plate && !editing ? "" : it.tagB);
     return a || b ? (
       <ul className="lp-ind-tags">
         {a}
@@ -199,7 +202,7 @@ export function Works({ section: s, text, editing = false, look: k = LEGACY_LOOK
                 <div className="lp-ind-wbody">
                   {hasPhoto && no(kk)}
                   {title(i, it.title)}
-                  {tags(i, it)}
+                  {tags(i, it, !hasPhoto)}
                   <Spec c={c} i={i} it={it} labels={p.specLabels} />
                 </div>
               </li>

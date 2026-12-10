@@ -674,7 +674,12 @@
   align-items: center;
   justify-content: flex-start;
   gap: 12px;
-  padding: 0 16px;
+  padding: 0 var(--lp-card-pad-sp, 20px); /* P8 の前の修正 F7: 左右の余白は、カードの中身(lp-ind-wbody)と同じ */
+}
+@container (min-width: 48rem) {
+  :where(.lp-ind-face-strip .lp-ind-wface-in) {
+    padding-inline: var(--lp-card-pad-pc, 20px);
+  }
 }
 :where(.lp-ind-wkind) {
   max-width: 100%;
@@ -683,6 +688,12 @@
   line-height: 1.4;
   color: var(--i-acc-text);
   overflow-wrap: anywhere;
+}
+/* P8 の前の修正 F7: 写真なしの帯は、左に番号・右端に種類(13px)。帯の下の札に、種類をくり返さない(view.tsx の tags) */
+:where(.lp-ind-face-strip .lp-ind-wkind) {
+  margin-inline-start: auto;
+  font-size: var(--lp-fs-small, 13px);
+  text-align: right;
 }
 /* 比べる(ビフォーアフター): 2 枚を並べる。枚の間は 2px の隙間 */
 :where(.lp-ind-pair) {
