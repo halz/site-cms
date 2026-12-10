@@ -22,8 +22,15 @@ const shot = async (loc: Locator, name: string) => {
   mkdirSync(SHOTS, { recursive: true });
   await loc.screenshot({ path: join(SHOTS, `${name}.png`) });
 };
-/** 撮影のとき、固定のヘッダーが画像に写り込まないようにする */
-const unstick = (page: Page) => page.addStyleTag({ content: ".sticky,[data-lp-root] header{position:static !important} .lp-wf-in,.lp-wf-more-in{opacity:0 !important}" });
+// 表示を書きかえる手当ては、画像を撮る実行(INDUSTRY_FIX_SHOTS)のときだけ働く。ふつうのテストは、書きかえない本物の表示を測る
+/** 撮影のとき、動き・透明度を止める(FREEZE)。ふつうのテストでは何もしない */
+const freeze = async (page: Page) => {
+  if (SHOTS) await page.addStyleTag({ content: FREEZE });
+};
+/** 撮影のとき、固定のヘッダーが画像に写り込まないようにする(FREEZE が透明度を 1 にする見えないラジオは、透明に戻す)。ふつうのテストでは何もしない */
+const unstick = async (page: Page) => {
+  if (SHOTS) await page.addStyleTag({ content: ".sticky,[data-lp-root] header{position:static !important} .lp-wf-in,.lp-wf-more-in{opacity:0 !important}" });
+};
 
 type Rgba = { r: number; g: number; b: number; a: number };
 const lum = (c: Rgba) => {
@@ -74,7 +81,7 @@ for (const width of [390, 320]) {
       await resetPage("styleAll");
       await install("styleAll", [sec("hero", "h", "center"), worksSec("grid", 16, "focus", { items: make() })], THEME("natural"));
       await preview(page, "styleAll", width);
-      await page.addStyleTag({ content: FREEZE });
+      await freeze(page);
       const radios = page.locator(".lp-wf-in");
       const total = await radios.count();
       expect(total).toBeGreaterThanOrEqual(9);
@@ -122,7 +129,7 @@ for (const style of LP_STYLE_IDS) {
       // 別の種類を挟むと、年表に帯 a・b の両方が付く(同じ種類が続くと同じ帯にまとまる)
       await install("styleAll", [sec("hero", "h", "center"), timelineSec("vertical", 3, "t1"), sec("concept", "c1", "center", { heading: "間", body: "文章です。" }), timelineSec("vertical", 3, "t2"), worksSec("grid", 3, "w3"), timelineSec("vertical", 3, "t3")], THEME(style, color));
       await preview(page, "styleAll", 1100);
-      await page.addStyleTag({ content: FREEZE });
+      await freeze(page);
       const rows = (await page.evaluate(`(() => { ${BROWSER_COLOR}
         return [...document.querySelectorAll(".lp-ind-tdot")].map((el) => { const r = el.getBoundingClientRect(); return { fg: parse(getComputedStyle(el).backgroundColor), bg: bgOf(el.parentElement), w: r.width, h: r.height, band: el.closest("[data-lp-band]")?.getAttribute("data-lp-band") ?? "" }; });
       })()`)) as { fg: Rgba; bg: Rgba; w: number; h: number; band: string }[];
@@ -153,7 +160,7 @@ for (const style of LP_STYLE_IDS) {
     for (const color of COLORS) {
       await install("styleAll", [sec("hero", "h", "center"), worksSec("grid", 9, "tab")], THEME(style, color));
       await preview(page, "styleAll", 1100);
-      await page.addStyleTag({ content: FREEZE });
+      await freeze(page);
       await page.locator(".lp-wf label").getByText("店舗", { exact: true }).click();
       const m = (await page.evaluate(`(() => { ${BROWSER_COLOR}
         const l = document.querySelector(".lp-wf-in:checked + label"); const cs = getComputedStyle(l);
@@ -185,7 +192,7 @@ test("4. 年表(写真つき)1〜4 件(幅 1100): 写真と文章が 50:50・写
   await resetPage("styleAll");
   await install("styleAll", [sec("hero", "h", "center"), ...[1, 2, 3, 4].map((n) => timelineSec("photo", n, `tp${n}`, { heading: `T-timeline-photo-${n}` }))], THEME("natural"));
   await preview(page, "styleAll", 1100);
-  await page.addStyleTag({ content: FREEZE });
+  await freeze(page);
   const rows = await page.evaluate(() =>
     [...document.querySelectorAll<HTMLElement>(".lp-ind-tz")].map((row) => {
       const [face, text] = [...row.children].map((c) => c.getBoundingClientRect());
@@ -213,7 +220,7 @@ test("4. 年表(写真つき): スマホは写真が上・文章が下の 1 列�
   await resetPage("styleAll");
   await install("styleAll", [sec("hero", "h", "center"), timelineSec("photo", 2, "tp2"), timelineSec("photo", 5, "tp5", { heading: "T-timeline-photo-five" })], THEME("natural"));
   await preview(page, "styleAll", 390);
-  await page.addStyleTag({ content: FREEZE });
+  await freeze(page);
   const phone = await page.evaluate(() => {
     const row = document.querySelector<HTMLElement>(".lp-ind-tz")!;
     const [f, t] = [...row.children].map((c) => c.getBoundingClientRect());
@@ -223,7 +230,7 @@ test("4. 年表(写真つき): スマホは写真が上・文章が下の 1 列�
   expect(phone.stacked).toBe(true);
   expect(Math.abs(phone.faceW - phone.rowW)).toBeLessThanOrEqual(0.5);
   await preview(page, "styleAll", 1100);
-  await page.addStyleTag({ content: FREEZE });
+  await freeze(page);
   const five = await page.evaluate(() => {
     const ol = document.querySelector<HTMLElement>(".lp-ind-flex[data-lp-cols]")!;
     const rects = [...ol.children].map((c) => c.getBoundingClientRect());
@@ -236,7 +243,7 @@ test("5. 年表(文章)の 1 列は最大 720px・2 段組は 1080px までの�
   await resetPage("styleAll");
   await install("styleAll", [sec("hero", "h", "center"), timelineSec("story", 3, "ts3", { heading: "T-timeline-story-3" }), timelineSec("story", 6, "ts6", { heading: "T-timeline-story-6" })], THEME("natural"));
   await preview(page, "styleAll", 1100);
-  await page.addStyleTag({ content: FREEZE });
+  await freeze(page);
   const w = await page.locator(".lp-ind-story").evaluateAll((els) => els.map((e) => ({ cols: e.getAttribute("data-lp-cols"), w: e.getBoundingClientRect().width, max: getComputedStyle(e).maxWidth })));
   expect(w[0]).toMatchObject({ cols: "1", max: "720px" });
   expect(w[0].w).toBeLessThanOrEqual(720);
@@ -265,7 +272,7 @@ for (const variant of ["grid", "compare"] as const) {
     await resetPage("styleAll");
     await install("styleAll", [sec("hero", "h", "center"), worksSec(variant, 9, "f1", { heading: "T-works-f1", items: taggedItems(9, 1) }), worksSec(variant, 9, "f2", { heading: "T-works-f2", items: taggedItems(9, 2) })], THEME("natural"));
     await preview(page, "styleAll", 1100);
-    await page.addStyleTag({ content: FREEZE });
+    await freeze(page);
     await unstick(page);
     for (const [id, want] of [["f1", 1], ["f2", 2]] as const) {
       const w = page.locator("section.lp-ind-works").filter({ hasText: `T-works-${id}` });
@@ -289,7 +296,7 @@ for (const variant of ["grid", "compare"] as const) {
     const n = variant === "grid" ? 7 : 5;
     await install("styleAll", [sec("hero", "h", "center"), worksSec(variant, n, "c", { heading: "T-works-c", items: taggedItems(n, 1) })], THEME("natural"));
     await preview(page, "styleAll", 1100);
-    await page.addStyleTag({ content: FREEZE });
+    await freeze(page);
     await unstick(page);
     const w = page.locator("section.lp-ind-works");
     await w.locator("label.lp-wf-more").click();
@@ -314,7 +321,7 @@ test("7. 分類が空(グリッド 9・表 9・ビフォーアフター 5): 最�
     THEME("natural"),
   );
   await preview(page, "styleAll", 1100);
-  await page.addStyleTag({ content: FREEZE });
+  await freeze(page);
   await unstick(page);
   for (const [v, init, total] of [["grid", 6, 9], ["table", 8, 9], ["compare", 4, 5]] as const) {
     const w = page.locator("section.lp-ind-works").filter({ hasText: `T-works-${v}` });
@@ -340,7 +347,7 @@ test("7. 分類が 1 種類だけ(札は出ない): 最初の件数とボタン�
     THEME("natural"),
   );
   await preview(page, "styleAll", 1100);
-  await page.addStyleTag({ content: FREEZE });
+  await freeze(page);
   const all = page.locator("section.lp-ind-works");
   await expect(all.nth(0).locator(".lp-wf")).toHaveCount(0);
   await expect(all.nth(0).locator(".lp-ind-work:visible")).toHaveCount(6);
@@ -356,7 +363,7 @@ test("7. 分類が無くて :has() が使えないブラウザ(再現): 全部�
   await resetPage("styleAll");
   await install("styleAll", [sec("hero", "h", "center"), worksSec("grid", 9, "u-grid", { items: noTags(9, true) })], THEME("natural"));
   await preview(page, "styleAll", 1100);
-  await page.addStyleTag({ content: FREEZE });
+  await freeze(page);
   // :has() が使えないブラウザは、:has() を含む規則を読み捨てる。それと同じ状態にする(規則を消して、@supports not の中身を、いつも効かせる)
   await page.evaluate(() => {
     const unwrap: string[] = [];
@@ -388,7 +395,7 @@ test("h. P7a の 4 種類の画像(マージ後)", async ({ page }) => {
   await resetPage("styleAll");
   await install("styleAll", [sec("hero", "h", "center"), ...matrix()], THEME("natural"));
   await preview(page, "styleAll", 1100);
-  await page.addStyleTag({ content: FREEZE });
+  await freeze(page);
   await unstick(page);
   for (const type of TYPES) await shot(page.locator("section").filter({ hasText: `T-${type}-${VARIANTS[type][0]}` }).first(), `h-p7a-${type}`);
 });
@@ -400,7 +407,9 @@ test("h. P7a の 4 種類の画像(マージ後)", async ({ page }) => {
 const QA16 = scenes["業種 8 + 種類 8(16 件)"];
 const chipLabel = (page: Page, text: string) => page.locator(".lp-wf-c label", { hasText: text });
 /** 撮影のときだけ、固定のヘッダーが写り込まないようにする(透明度は変えない) */
-const unstickHeader = (page: Page) => page.addStyleTag({ content: ".sticky,[data-lp-root] header{position:static !important}" });
+const unstickHeader = async (page: Page) => {
+  if (SHOTS) await page.addStyleTag({ content: ".sticky,[data-lp-root] header{position:static !important}" });
+};
 
 for (const width of [390, 320]) {
   test(`8. 再現 A(幅 ${width}): すべて → 種類1(→ 9 回)→ 業種8(← 1 回)で、選んだ札が輪ごと行の箱の中`, async ({ page }) => {
