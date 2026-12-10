@@ -309,8 +309,9 @@ describe.each(LP_TEMPLATES)("見本 $id", (t) => {
 });
 
 // P8 レビュー(Code reviewer 必須 3・Designer M4): 無料・税込・支払い方法・予約の条件などは、お店ごとに違う事実。
-// 見本のまま公開されても約束に見えないよう、これらの言葉を含む文章は「例:」で始める(数字だけを ◯ にしても、条件の言い切りは残るため)
-const CONDITION_WORDS = /無料|税込|税別|完全予約|予約制|現金|クレジット|カード|振込|請求書払い|駐車場|禁煙|喫煙|分煙|団体|貸切|キャンセル料|返金|割引|送料/;
+// 見本のまま公開されても約束に見えないよう、これらの言葉を含む文章は「例:」で始める(数字だけを ◯ にしても、条件の言い切りは残るため)。
+// 席料・サービス料・お通し・別途・含みます などの料金の条件の言葉も同じ(Code reviewer 再レビュー: 「コースには席料を含みます。」を足しても通っていた)
+const CONDITION_WORDS = /無料|税込|税別|完全予約|予約制|現金|クレジット|カード|振込|請求書払い|駐車場|禁煙|喫煙|分煙|団体|貸切|キャンセル料|返金|割引|送料|席料|サービス料|チャージ|お通し|別途|含みます|含まれ|追加料金|有料/;
 // 一覧の行の見出し(「お支払い」「駐車場」など)は、項目名であって言い切りではない
 const LABEL_PATH = /(^|\.)(rows|groups|methods)\.\d+\.label$/;
 
@@ -324,6 +325,50 @@ describe("見本の文章: 条件の言い切り・表記", () => {
       }
     }
     expect(bad).toEqual([]);
+  });
+
+  it("条件の言葉の一覧は、席料・サービス料・チャージ・お通し・別途・含みます を拾う(料金の条件の文を足すと、検査が落ちる)", () => {
+    for (const w of ["コースには席料を含みます。", "サービス料は別途いただきます。", "チャージは◯◯◯円です。", "お通しがつきます。", "ドリンクは別途です。"]) expect(CONDITION_WORDS.test(w)).toBe(true);
+    // 実際の見本に差し込んで、検査が落ちることも確かめる(price の lead に足す)
+    const t = LP_TEMPLATES.find((x) => x.id === "restaurant-wa")!;
+    const price = t.sections.find((s) => s.type === "price")!;
+    const lead = (price.props as { lead: string }).lead;
+    const hits = [`コースには席料を含みます。`].filter((v) => CONDITION_WORDS.test(`${lead}${v}`) && !`${lead}${v}`.trim().startsWith("例:"));
+    expect(hits.length).toBe(1);
+  });
+
+  // P8 レビュー(Code reviewer 再レビュー 必須 1・Designer N1): 飲食の見本のメニュー(料理名・お酒・コースなど)は、お店ごとに違う中身。
+  // 見本のまま公開されても、本物のメニューに見えないよう、どの区分も「区分の注記が「例:」で始まる」か「どの行の名前にも ◯ がある」のどちらかを満たす
+  const MENU_TEMPLATE_IDS = ["restaurant-wa", "restaurant-greige", "restaurant-mono", "restaurant-street"];
+  type MenuCategory = { name: string; note: string; rows: { name: string }[] };
+  const menuCategoryBad = (cats: MenuCategory[]) =>
+    cats.filter((c) => !(c.note.trim().startsWith("例:") || (c.rows.length > 0 && c.rows.every((r) => r.name.includes("◯"))))).map((c) => c.name);
+  const menuCategories = (id: string) => {
+    const t = LP_TEMPLATES.find((x) => x.id === id)!;
+    const price = t.sections.filter((s) => s.type === "price");
+    expect(price.length).toBeGreaterThan(0);
+    return price.flatMap((s) => (s.props as unknown as { categories: MenuCategory[] }).categories);
+  };
+
+  it.each(MENU_TEMPLATE_IDS.map((id) => [id] as const))("%s: メニューの区分は、注記が「例:」で始まる か、どの行の名前にも ◯ がある", (id) => {
+    const cats = menuCategories(id);
+    expect(cats.length).toBeGreaterThan(0);
+    expect(menuCategoryBad(cats)).toEqual([]);
+  });
+
+  it("メニューの区分の検査: 注記を空にすると落ちる(◯ のない行がある区分)", () => {
+    // 4 つの飲食の見本の、◯ だけでは満たせない区分(注記が「例:」であることで満たしている区分)の数を数え、注記を空にすると、その区分が見つかる
+    let relying = 0;
+    for (const id of MENU_TEMPLATE_IDS) {
+      const cats = menuCategories(id);
+      for (const c of cats) {
+        if (c.rows.every((r) => r.name.includes("◯"))) continue;
+        relying++;
+        const blanked = cats.map((x) => (x === c ? { ...x, note: "" } : x));
+        expect(menuCategoryBad(blanked)).toEqual([c.name]);
+      }
+    }
+    expect(relying).toBe(10);
   });
 
   it.each(LP_TEMPLATES.map((t) => [t.id, t] as const))("%s: 料金の「税込・税別」の言い切り(taxLabel)は使わない(none)", (_id, t) => {

@@ -768,7 +768,10 @@
 }
 /*
  * P8: セクションの中の、ひとつで置かれた押す部品(情報の表の電話・メール・リンク、電話の面の電話、地図の「経路を見る」)を、触る場所の目標 44px にする。
- * 文の途中のリンク(リッチテキスト)は、これらの形ではないので変わらない。文字の大きさ・色・下線は変えない(行が高くなるだけ)。
+ * 文の途中のリンク(リッチテキスト)は、これらの形ではないので変わらない。文字の大きさ・色・下線は変えない。
+ * 押せる範囲は、リンクの箱を 44px にして作る。そのままだと行が高くなり、文字が下へずれる(隣の見出しとそろわない)ので、
+ * 足した上下の余白(padding)と同じ大きさの負の余白(margin)を付け、まわりの配置は 44px にする前と同じにする(行の高さ・文字の位置は変わらない)。
+ * 押せる範囲は、行の上下の余白へはみ出す。1lh(リンク自身の 1 行の高さ)が使えない古いブラウザは、min-height だけ(押せる範囲は同じで、行が高くなる)。
  */
 :where([data-lp-style] dd > a.underline[href]) {
   display: inline-flex;
@@ -789,6 +792,24 @@
   display: inline-flex;
   align-items: center;
   min-height: 44px;
+}
+@supports (padding-block: 1lh) {
+  :where([data-lp-style] dd > a.underline[href]) {
+    padding-block: max(0px, calc((44px - 1lh) / 2));
+    margin-block: min(0px, calc((1lh - 44px) / 2));
+  }
+  :where([data-lp-style] p[class*="[clamp"] > a.underline[href]) {
+    padding-block: max(0px, calc((44px - 1lh) / 2));
+    margin-block: min(0px, calc((1lh - 44px) / 2));
+  }
+  :where([data-lp-style] a[href^="tel:"][class*="[clamp"]) {
+    padding-block: max(0px, calc((44px - 1lh) / 2));
+    margin-block: min(0px, calc((1lh - 44px) / 2));
+  }
+  :where([data-lp-style] a.self-start.underline[href]) {
+    padding-block: max(0px, calc((44px - 1lh) / 2));
+    margin-block: min(0px, calc((1lh - 44px) / 2));
+  }
 }
 /* ページ間のナビのフッターのリンク(「ホーム」など)は、高さ 44px のまま、幅も 44px 以上にする */
 :where([data-lp-style] [data-lp-footer] a) {

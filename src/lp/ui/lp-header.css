@@ -309,6 +309,12 @@
   align-items: center;
   min-height: 44px;
 }
+/* ページ間のナビのリンク(.lp-header-plink)は、高さが 44px 以上(元の規則)。ページ名が短い(「次」など)と幅が 44px に届かないので、幅も 44px 以上にする(文字は中央)。
+   文字の大きさ・色・下線の形は変えない。見えるのは 48rem 以上だけ(それ未満は、メニューの中の .lp-header-link が 44px) */
+:where([data-lp-style] .lp-header-plink) {
+  min-width: 44px;
+  justify-content: center;
+}
 .lp-header-tel-num {
   display: none;
   font-size: 13px;

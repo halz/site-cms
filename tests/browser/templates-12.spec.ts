@@ -9,7 +9,7 @@ import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import type { Page } from "@playwright/test";
 import { contrast } from "@/lp/core/color";
-import { LP_TEMPLATES } from "@/lp/templates";
+import { buildTemplateDoc, LP_TEMPLATES } from "@/lp/templates";
 import { expect, openDb, test } from "./fixtures";
 import { FREEZE } from "./industry-docs";
 
@@ -34,8 +34,8 @@ const IDS = ["salon-luxe", "salon-natural", "salon-airy", "salon-pop", "sign-loc
  * 順番が大事: 先に設定を控え、そのあとでページを片づける。片づけは設定に触れない。設定の戻しは、行が途中で消えていても(upsert)、元から無かったときは(delete)、元の状態にする。
  */
 type Saved = { had: boolean; value: string | null };
-const KEYS = ["lp", "shop"] as const;
-const baseline: Record<(typeof KEYS)[number], Saved> = { lp: { had: false, value: null }, shop: { had: false, value: null } };
+const KEYS = ["lp", "shop", "lp-site"] as const;
+const baseline: Record<(typeof KEYS)[number], Saved> = { lp: { had: false, value: null }, shop: { had: false, value: null }, "lp-site": { had: false, value: null } };
 async function readSetting(key: string): Promise<Saved> {
   const c = await openDb();
   try {
@@ -306,6 +306,77 @@ async function smallTargets(page: Page) {
   );
 }
 
+/**
+ * 情報の表の見出し(dt)と値(dd)の文字の高さのずれ(基準線の差。px)。QA の測り方と同じ考え方: 文字の最初の行の上端(Range)+ その書体の上の高さ(ascent)。
+ * 電話の行は、番号(17px)と見出し(15px)の大きさが元から違い、上でそろえているので 2px ずれる(P8 の前から同じ)。それ以外の行は 0。
+ * 44px の押せる範囲は、行の高さ・文字の位置を変えない作り(余白と負の余白)なので、どの行もこの値のまま。
+ */
+async function infoRowOffsets(page: Page) {
+  return page.evaluate(() => {
+    const cv = document.createElement("canvas").getContext("2d")!;
+    const base = (el: Element) => {
+      const w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+      let tn: Node | null = null;
+      for (let n = w.nextNode(); n; n = w.nextNode()) {
+        if ((n.textContent ?? "").trim()) {
+          tn = n;
+          break;
+        }
+      }
+      if (!tn) return NaN;
+      const rg = document.createRange();
+      rg.selectNodeContents(tn);
+      const rect = Array.from(rg.getClientRects()).find((x) => x.width > 0);
+      if (!rect) return NaN;
+      const cs = getComputedStyle(tn.parentElement!);
+      cv.font = `${cs.fontStyle} ${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
+      return rect.top + scrollY + cv.measureText("あ").fontBoundingBoxAscent;
+    };
+    return Array.from(document.querySelectorAll("[data-lp-root] dl > div"))
+      .filter((d) => {
+        const r = d.getBoundingClientRect();
+        return r.width > 0 && r.height > 0 && getComputedStyle(d).visibility !== "hidden";
+      })
+      .map((d) => {
+        const dt = d.querySelector("dt");
+        const dd = d.querySelector("dd");
+        if (!dt || !dd) return null;
+        const a = dd.querySelector("a");
+        const off = base(a ?? dd) - base(dt);
+        return { label: (dt.textContent ?? "").trim(), tel: !!dd.querySelector('a[href^="tel:"]'), offset: Math.round(off * 10) / 10 };
+      })
+      .filter((x): x is { label: string; tel: boolean; offset: number } => x !== null);
+  });
+}
+
+/** セクションの中の、ひとつで置かれた部品(表の電話・メール・リンク、電話の面の電話、地図)と、ほかの押す場所(ヘッダー・固定ボタンを除く)の重なり */
+async function targetOverlaps(page: Page) {
+  return page.evaluate(() => {
+    const S = "[data-lp-style] ";
+    const mine = Array.from(document.querySelectorAll<HTMLElement>([S + "dd > a.underline[href]", S + 'p[class*="[clamp"] > a.underline[href]', S + 'a[href^="tel:"][class*="[clamp"]', S + "a.self-start.underline[href]"].join(",")));
+    const fixed = (e: Element) => {
+      for (let n: Element | null = e; n; n = n.parentElement) if (getComputedStyle(n).position === "fixed" || getComputedStyle(n).position === "sticky") return true;
+      return false;
+    };
+    const all = Array.from(document.querySelectorAll<HTMLElement>("[data-lp-root] a[href], [data-lp-root] button")).filter((e) => {
+      const r = e.getBoundingClientRect();
+      return r.width > 0 && r.height > 0 && !fixed(e) && !e.closest(".lp-header");
+    });
+    const found: string[] = [];
+    for (const a of mine) {
+      const ar = a.getBoundingClientRect();
+      for (const b of all) {
+        if (a === b || a.contains(b) || b.contains(a)) continue;
+        const br = b.getBoundingClientRect();
+        const w = Math.min(ar.right, br.right) - Math.max(ar.left, br.left);
+        const h = Math.min(ar.bottom, br.bottom) - Math.max(ar.top, br.top);
+        if (w > 1 && h > 1) found.push(`${(a.textContent ?? "").trim().slice(0, 12)} × ${(b.textContent ?? "").trim().slice(0, 12)} ${Math.round(w)}x${Math.round(h)}`);
+      }
+    }
+    return found;
+  });
+}
+
 // 12 件は、お店の情報(店名・電話・住所・予約の行き先)が入った状態で確かめる(お店が実際に使う状態。予約ボタン・電話・住所・地図のリンクが出る)
 test.describe("見本 12 件", () => {
   test.beforeAll(useShopInfo);
@@ -353,6 +424,15 @@ test.describe("見本 12 件", () => {
             expect(low.map((p) => `${p.text} ${p.color} on ${p.bg} = ${p.ratio.toFixed(2)}`), `${where}: 文字の対比 4.5 以上`).toEqual([]);
             // 触る場所は 44px 以上(全部の幅・フッターも数える。お店の情報が入っているので、予約ボタン・店名・電話・地図のリンクも対象)
             expect(await smallTargets(page), `${where}: 触る場所は 44px 以上`).toEqual([]);
+            // 情報の表: 見出しと値の文字の高さがそろう(電話の行は、元からの 2px だけ。44px の押せる範囲で文字が下へずれない)。押せる範囲が、ほかの押す場所と重ならない
+            const rows = await infoRowOffsets(page);
+            // お店の情報(電話)が入っているので、12 件とも、情報の表に電話の行が出る
+            expect(rows.filter((r) => r.tel).length, `${where}: 情報の表に電話の行が出ている`).toBeGreaterThan(0);
+            expect(
+              rows.filter((r) => Math.abs(r.offset) > (r.tel ? 2.5 : 1)).map((r) => `${r.label} ${r.offset}`),
+              `${where}: 情報の表の見出しと値の文字の高さのずれ(1px 以内。電話の行は 2px 以内)`,
+            ).toEqual([]);
+            expect(await targetOverlaps(page), `${where}: 押せる範囲が、ほかの押す場所と重ならない`).toEqual([]);
             // ヘッダーが最初から出ている見本は、最初の英字・見出しがヘッダーに隠れない(スクロール 0 で、ヘッダーの下より下にある)
             await page.evaluate(() => window.scrollTo(0, 0));
             const hidden = await page.evaluate(() => {
@@ -399,6 +479,133 @@ test.describe("見本 12 件", () => {
         await expect(all).toBeChecked();
       }
       expect(found, "コンソールのエラー・未処理の例外").toEqual([]);
+    });
+  }
+});
+
+// ページ間のナビ(複数ページのサイト)のリンク: ページ名が短い(「次」1 字)と、リンクの幅が 44px に届かない(P8 レビュー再確認 必須 2)。
+// 見本 12 件それぞれで、ホームのページ + 名前が「次」のページを公開し、lp-site(ページ間のナビ)を設定して、プレビューと公開ページを確かめる。
+//  ・ヘッダーのページ間のリンクとフッターのリンクが本当に出ていること(出ていなければ、44px 未満が 0 でも何も確かめたことにならない)を先に確かめる
+//  ・幅 768・1100: ヘッダーの横並びのリンク(.lp-header-plink)とフッターのリンクが、縦横とも 44px 以上
+//  ・幅 320・390: 横並びは出ない。メニューを開いて、中のリンクが縦横とも 44px 以上
+// 書き換えるもの(lp-site の設定・ホームの印(is_home)・作ったページ)は、控えて、戻して、始める前と同じことを確かめる。
+type PageState = { id: number; slug: string; isHome: number; published: boolean };
+/** このテストが作る・片づけるページ(URL 名 p8t- で始まる)は数えない。それ以外のページが、始める前と同じかを見る */
+async function pageStates(): Promise<PageState[]> {
+  const c = await openDb();
+  try {
+    const r = await c.execute("select id, slug, is_home, published is not null as pub from lp_pages where slug not like 'p8t-%' order by id");
+    return r.rows.map((x) => ({ id: Number(x.id), slug: String(x.slug), isHome: Number(x.is_home), published: Number(x.pub) === 1 }));
+  } finally {
+    c.close();
+  }
+}
+async function restoreHomes(states: PageState[]) {
+  const c = await openDb();
+  try {
+    await c.execute("update lp_pages set is_home = 0");
+    for (const s of states) if (s.isHome) await c.execute({ sql: "update lp_pages set is_home = 1 where id = ?", args: [s.id] });
+  } finally {
+    c.close();
+  }
+}
+/** ヘッダー・フッター・メニューの中のリンクの大きさ(見えているものだけ) */
+async function navLinkSizes(page: Page, selector: string) {
+  return page.locator(selector).evaluateAll((els) =>
+    els
+      .map((e) => ({ text: (e.textContent ?? "").trim(), r: e.getBoundingClientRect(), cs: getComputedStyle(e) }))
+      .filter((x) => x.r.width > 0 && x.r.height > 0 && x.cs.visibility !== "hidden")
+      .map((x) => ({ text: x.text, w: Math.round(x.r.width * 100) / 100, h: Math.round(x.r.height * 100) / 100 })),
+  );
+}
+
+test.describe("ページ名が短い複数ページのサイト: ヘッダー・フッターのリンクは 44px 以上", () => {
+  let pagesBefore: PageState[] = [];
+  test.beforeAll(async () => {
+    pagesBefore = await pageStates();
+    await useShopInfo();
+  });
+  test.afterAll(async () => {
+    await cleanupPages();
+    await restoreHomes(pagesBefore);
+    await restoreSettings();
+    expect(await pageStates(), "ページ(ID・URL 名・ホームの印・公開)が、始める前と同じに戻っている").toEqual(pagesBefore);
+  });
+
+  for (const t of LP_TEMPLATES) {
+    test(`${t.id}: 名前が「次」のページがあるサイト(プレビュー・公開 × 幅 ${WIDTHS.join("・")})`, async ({ page }) => {
+      const found = watch(page);
+      const siteBefore = await readSetting("lp-site");
+      const statesBefore = await pageStates();
+      const slug = `p8t-nav-${t.id}`;
+      try {
+        // ホーム(ホーム用)と「次」の 2 ページを公開する。ヘッダーは「いつも」出す設定(ホームのヘッダーの設定が全ページの共通になる)
+        const c = await openDb();
+        let nextId = 0;
+        try {
+          await c.execute("update lp_pages set is_home = 0");
+          for (const [title, s, home] of [
+            ["ホーム用", `${slug}-home`, 1],
+            ["次", slug, 0],
+          ] as const) {
+            let n = 0;
+            const doc = buildTemplateDoc(t, () => `nv${++n}`);
+            const json = JSON.stringify({ ...doc, header: { ...doc.header, show: "always" } });
+            const now = new Date().toISOString();
+            const r = await c.execute({
+              sql: "insert into lp_pages (title, slug, is_home, draft, published, published_at, created_at, updated_at) values (?, ?, ?, ?, ?, ?, ?, ?) returning id",
+              args: [title, s, home, json, json, now, now, now],
+            });
+            if (!home) nextId = Number(r.rows[0].id);
+          }
+          const site = { nav: { kind: "pages", homeLabel: "次", items: [{ to: `page:${nextId}`, label: "次" }], autoAdd: true }, footer: { pages: true, hours: true, sns: true, note: "" }, header: null };
+          await c.execute({ sql: "insert into settings (key, value) values ('lp-site', ?) on conflict(key) do update set value = excluded.value", args: [JSON.stringify(site)] });
+        } finally {
+          c.close();
+        }
+
+        for (const width of WIDTHS) {
+          await page.setViewportSize({ width, height: width < 500 ? 844 : 900 });
+          for (const url of [`/admin/lp-preview/${nextId}`, `/${slug}`]) {
+            const where = `${t.id} ${url.startsWith("/admin") ? "プレビュー" : "公開"} 幅 ${width}`;
+            await page.goto(url);
+            await expect(page.locator("[data-lp-style]")).toHaveCount(1);
+            await expect(page.locator("next-route-announcer")).toBeAttached();
+            await page.addStyleTag({ content: FREEZE });
+            // フッターのページ間のリンクが出ている(見えている)
+            const footer = await navLinkSizes(page, "[data-lp-footer] a");
+            expect(footer.length, `${where}: フッターにリンクが 2 つ以上出ている`).toBeGreaterThanOrEqual(2);
+            expect(footer.map((x) => x.text), `${where}: フッターに「次」がある`).toContain("次");
+            expect(footer.filter((x) => Math.min(x.w, x.h) < 43.99).map((x) => `${x.text} ${x.w}x${x.h}`), `${where}: フッターのリンクは 44px 以上`).toEqual([]);
+            if (width >= 768) {
+              // 横並びのヘッダーのリンク(ホームの「次」とこのページの「次」)
+              const links = await navLinkSizes(page, ".lp-header-plink");
+              expect(links.length, `${where}: ヘッダーに横並びのページ間のリンクが 2 つ出ている`).toBe(2);
+              expect(links.map((x) => x.text)).toEqual(["次", "次"]);
+              expect(links.filter((x) => Math.min(x.w, x.h) < 43.99).map((x) => `${x.text} ${x.w}x${x.h}`), `${where}: ヘッダーのリンクは 44px 以上`).toEqual([]);
+            } else {
+              // 横並びは出ない。メニューを開いて、中のリンクを数える
+              expect(await navLinkSizes(page, ".lp-header-plink"), `${where}: 横並びのリンクは出ない`).toEqual([]);
+              await page.getByRole("button", { name: "メニューを開く" }).click();
+              await expect(page.locator(".lp-header-sheet[data-open]")).toBeVisible();
+              const sheet = await navLinkSizes(page, ".lp-header-sheet[data-open] a");
+              expect(sheet.length, `${where}: メニューの中にリンクが 2 つ以上`).toBeGreaterThanOrEqual(2);
+              expect(sheet.filter((x) => Math.min(x.w, x.h) < 43.99).map((x) => `${x.text} ${x.w}x${x.h}`), `${where}: メニューの中のリンクは 44px 以上`).toEqual([]);
+              await page.keyboard.press("Escape");
+              await expect(page.locator(".lp-header-sheet[data-open]")).toHaveCount(0);
+            }
+            if (!url.startsWith("/admin")) expect(await smallTargets(page), `${where}: 触る場所は 44px 以上(ページ全体)`).toEqual([]);
+          }
+        }
+        expect(found, "コンソールのエラー・未処理の例外").toEqual([]);
+      } finally {
+        await cleanupPages();
+        await restoreHomes(statesBefore);
+        await restoreSetting("lp-site", siteBefore);
+      }
+      // 戻したことの確かめ(失敗したときは、afterAll が戻して確かめる)
+      expect(await readSetting("lp-site"), "lp-site が、始める前と同じに戻っている").toEqual(siteBefore);
+      expect(await pageStates(), "ページが、始める前と同じに戻っている").toEqual(statesBefore);
     });
   }
 });

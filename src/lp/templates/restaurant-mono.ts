@@ -31,7 +31,7 @@ export const RESTAURANT_MONO: LpTemplate = {
       categories: [
         {
           name: "料理",
-          note: "",
+          note: "例: 料理名と内容は見本です。",
           rows: [
             { name: "本日の前菜", price: "¥◯,◯◯◯", from: false, unit: "", duration: "", desc: "季節の野菜を、シンプルに。", tag: "", photo: null },
             { name: "◯◯のロースト", price: "¥◯,◯◯◯", from: false, unit: "", duration: "", desc: "塩と香草だけで、じっくり焼き上げます。", tag: "人気", photo: null },
@@ -40,7 +40,7 @@ export const RESTAURANT_MONO: LpTemplate = {
         },
         {
           name: "お酒",
-          note: "",
+          note: "例: お酒の名前と内容は見本です。",
           rows: [
             { name: "ワイン(グラス)", price: "¥◯,◯◯◯", from: true, unit: "", duration: "", desc: "赤・白・泡を、日替わりでご用意。", tag: "", photo: null },
             { name: "ウイスキー", price: "¥◯,◯◯◯", from: true, unit: "", duration: "", desc: "好みをうかがい、一杯をお選びします。", tag: "", photo: null },

@@ -30,7 +30,7 @@ export const RESTAURANT_WA: LpTemplate = {
       lead: "",
       items: [
         { value: "◯◯", unit: "年", label: "営業年数", caption: "◯◯◯◯年に開店" },
-        { value: "◯◯", unit: "席", label: "席数", caption: "カウンターと個室" },
+        { value: "◯◯", unit: "席", label: "席数", caption: "例: カウンターと個室" },
         { value: "◯", unit: "品", label: "コースの皿数", caption: "季節ごとに変わります" },
       ],
     }),
@@ -69,7 +69,7 @@ export const RESTAURANT_WA: LpTemplate = {
         },
         {
           name: "お飲み物",
-          note: "",
+          note: "例: 飲み物の名前と内容は見本です。",
           rows: [
             { name: "日本酒", price: "¥◯,◯◯◯", from: true, unit: "", duration: "", desc: "例: 料理に合わせて、◯◯種ほどご用意しています。", tag: "", photo: null },
             { name: "お茶・ノンアルコール", price: "¥◯◯◯", from: true, unit: "", duration: "", desc: "例: 季節のお茶や、手づくりのシロップの飲み物など。", tag: "", photo: null },

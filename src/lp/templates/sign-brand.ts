@@ -77,7 +77,7 @@ export const SIGN_BRAND: LpTemplate = {
           rows: [
             { name: "サイン計画の立案", price: "¥◯◯◯,◯◯◯", from: true, unit: "", duration: "", desc: "現地の確認と、デザイン案のご提案まで。", tag: "", photo: null },
             { name: "看板の製作・取り付け", price: "¥◯◯◯,◯◯◯", from: true, unit: "", duration: "", desc: "素材と大きさに応じて変わります。", tag: "", photo: null },
-            { name: "ロゴ制作", price: "¥◯◯◯,◯◯◯", from: true, unit: "", duration: "", desc: "展開のルールを含みます。", tag: "", photo: null },
+            { name: "ロゴ制作", price: "¥◯◯◯,◯◯◯", from: true, unit: "", duration: "", desc: "例: 展開のルールを含みます。", tag: "", photo: null },
           ],
         },
       ],

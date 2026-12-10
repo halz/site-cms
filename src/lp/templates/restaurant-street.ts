@@ -29,9 +29,9 @@ export const RESTAURANT_STREET: LpTemplate = {
       heading: "数字で見る、うちの店",
       lead: "",
       items: [
-        { value: "◯◯", unit: "品", label: "メニュー数", caption: "ぜんぶ手づくり" },
+        { value: "◯◯", unit: "品", label: "メニュー数", caption: "例: ぜんぶ手づくり" },
         { value: "◯◯", unit: "席", label: "席数", caption: "例: 団体さんもどうぞ" },
-        { value: "◯", unit: "時間", label: "飲み放題", caption: "コースでお得に" },
+        { value: "◯", unit: "時間", label: "飲み放題", caption: "例: コースでお得に" },
       ],
     }),
     sec("reasons", "numbered", {
@@ -51,7 +51,7 @@ export const RESTAURANT_STREET: LpTemplate = {
       categories: [
         {
           name: "おすすめ料理",
-          note: "",
+          note: "例: 料理名と内容は見本です。",
           rows: [
             { name: "名物 ◯◯の唐揚げ", price: "¥◯◯◯", from: false, unit: "", duration: "", desc: "外はカリッ、中はジューシー！", tag: "人気", photo: null },
             { name: "◯◯の串盛り", price: "¥◯◯◯", from: false, unit: "", duration: "", desc: "炭火でじっくり焼きました。", tag: "", photo: null },
@@ -60,7 +60,7 @@ export const RESTAURANT_STREET: LpTemplate = {
         },
         {
           name: "ドリンク",
-          note: "",
+          note: "例: ドリンクの名前と内容は見本です。",
           rows: [
             { name: "生ビール", price: "¥◯◯◯", from: false, unit: "", duration: "", desc: "キンキンに冷えてます！", tag: "", photo: null },
             { name: "サワー各種", price: "¥◯◯◯", from: true, unit: "", duration: "", desc: "果実たっぷり、◯種類。", tag: "", photo: null },

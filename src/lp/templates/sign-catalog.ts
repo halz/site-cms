@@ -82,8 +82,8 @@ export const SIGN_CATALOG: LpTemplate = {
           note: "製作・取り付け",
           rows: [
             { name: "壁面サイン(切り文字)", price: "¥◯◯◯,◯◯◯", from: true, unit: "", duration: "", desc: "文字の大きさ・素材で変わります。", tag: "", photo: null },
-            { name: "自立看板", price: "¥◯◯◯,◯◯◯", from: true, unit: "", duration: "", desc: "基礎工事を含む場合は別途です。", tag: "", photo: null },
-            { name: "電飾の袖看板", price: "¥◯◯◯,◯◯◯", from: true, unit: "", duration: "", desc: "電気工事を含みます。", tag: "", photo: null },
+            { name: "自立看板", price: "¥◯◯◯,◯◯◯", from: true, unit: "", duration: "", desc: "例: 基礎工事を含む場合は別途です。", tag: "", photo: null },
+            { name: "電飾の袖看板", price: "¥◯◯◯,◯◯◯", from: true, unit: "", duration: "", desc: "例: 電気工事を含みます。", tag: "", photo: null },
           ],
         },
         {

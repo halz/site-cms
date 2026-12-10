@@ -50,7 +50,7 @@ export const RESTAURANT_GREIGE: LpTemplate = {
         },
         {
           name: "ディナー",
-          note: "",
+          note: "例: 料理名と内容は見本です。",
           rows: [
             { name: "◯◯の煮込み", price: "¥◯,◯◯◯", from: false, unit: "", duration: "", desc: "時間をかけて煮込んだ、やわらかな一皿。", tag: "", photo: null },
             { name: "旬の魚のソテー", price: "¥◯,◯◯◯", from: false, unit: "", duration: "", desc: "その日届いた魚を、香ばしく。", tag: "", photo: null },
@@ -59,7 +59,7 @@ export const RESTAURANT_GREIGE: LpTemplate = {
         },
         {
           name: "デザート・ドリンク",
-          note: "",
+          note: "例: 名前と内容は見本です。",
           rows: [
             { name: "手づくりプリン", price: "¥◯◯◯", from: false, unit: "", duration: "", desc: "かためで、やさしい甘さです。", tag: "", photo: null },
             { name: "コーヒー・紅茶", price: "¥◯◯◯", from: false, unit: "", duration: "", desc: "例: おかわりもできます。", tag: "", photo: null },

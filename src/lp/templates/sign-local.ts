@@ -77,9 +77,9 @@ export const SIGN_LOCAL: LpTemplate = {
           name: "看板",
           note: "例: 製作・取り付けの目安",
           rows: [
-            { name: "立て看板", price: "¥◯◯,◯◯◯", from: true, unit: "", duration: "", desc: "屋外用の置き型。デザイン代を含みます。", tag: "", photo: null },
+            { name: "立て看板", price: "¥◯◯,◯◯◯", from: true, unit: "", duration: "", desc: "例: 屋外用の置き型。デザイン代を含みます。", tag: "", photo: null },
             { name: "壁面サイン", price: "¥◯◯,◯◯◯", from: true, unit: "", duration: "", desc: "切り文字や板面の取り付けまで。", tag: "", photo: null },
-            { name: "電飾の袖看板", price: "¥◯◯◯,◯◯◯", from: true, unit: "", duration: "", desc: "電気工事を含む場合は別途見積もりです。", tag: "", photo: null },
+            { name: "電飾の袖看板", price: "¥◯◯◯,◯◯◯", from: true, unit: "", duration: "", desc: "例: 電気工事を含む場合は別途見積もりです。", tag: "", photo: null },
           ],
         },
         {
