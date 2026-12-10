@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isLpHost, lpPublicUrl, lpRewritePath, normalizeHost, parseLpHosts, slugInPath } from "../routing";
+import { isLpHost, lpPublicUrl, lpRewritePath, normalizeHost, parseLpHosts, seoRewritePath, slugInPath } from "../routing";
 
 const HOSTS = parseLpHosts("Rota-Hair.jp, www.rota-hair.jp");
 
@@ -59,3 +59,23 @@ describe("LP の独自ドメイン", () => {
     expect(lpPublicUrl({ slug: "top", isHome: true }, custom)).toBe("https://rota-hair.jp/");
   });
 });
+
+describe("検索・AI 向けのファイルのパス", () => {
+  const KEY = "0123456789abcdef0123456789abcdef";
+  it("サイトの根の sitemap.xml・robots.txt・llms.txt・<キー>.txt を、内部のルートへ振り向ける", () => {
+    expect(seoRewritePath("/sitemap.xml")).toBe("/site-seo/sitemap");
+    expect(seoRewritePath("/robots.txt")).toBe("/site-seo/robots");
+    expect(seoRewritePath("/llms.txt")).toBe("/site-seo/llms");
+    expect(seoRewritePath(`/${KEY}.txt`)).toBe(`/site-seo/key/${KEY}`);
+  });
+  it("それ以外は振り向けない(階層が深い・大文字・キーの形でないもの)", () => {
+    for (const p of ["/", "/sitemap", "/robots.txt/", "/a/robots.txt", "/Sitemap.xml", "/abc.txt", `/${KEY.toUpperCase()}.txt`, `/${KEY}0.txt`, "/site-seo/robots", "/admin/robots.txt"]) expect(seoRewritePath(p)).toBeNull();
+  });
+  it("独自ドメインでも、同じファイルを出す", () => {
+    expect(lpRewritePath("rota-hair.jp", "/robots.txt", HOSTS)).toBe("/site-seo/robots");
+    expect(lpRewritePath("rota-hair.jp", "/sitemap.xml", HOSTS)).toBe("/site-seo/sitemap");
+    expect(lpRewritePath("rota-hair.jp", `/${KEY}.txt`, HOSTS)).toBe(`/site-seo/key/${KEY}`);
+    expect(lpRewritePath("rota-hairsalon.vercel.app", "/robots.txt", HOSTS)).toBeNull();
+  });
+});
+

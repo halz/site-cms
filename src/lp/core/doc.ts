@@ -7,6 +7,7 @@ import { LP_PALETTE_IDS, type LpDeviceFontId, type LpPaletteId } from "./palette
 import { type LpColor, type LpDensity, type LpStyleId, normalizeFont, normalizeStyleFields } from "./style";
 import { bool, image, type LpButton, type LpVariant, normalizeButton, obj, safeUrl, str } from "./kit";
 import { DEFAULT_LP_FIXED_CTA, type LpContactMethod, type LpFixedCta, normalizeContacts, normalizeFixedCta } from "./contacts";
+import { DEFAULT_SEO_SETTINGS, type LpSeoSettings, normalizeSeoSettings } from "./seo-settings";
 import { mapRichStrings, normalizeRich, parseRich } from "./rich";
 import { type LpSample, normalizeSample } from "./sample";
 import type { ListDef, SectionDef } from "./section-def";
@@ -612,12 +613,12 @@ export type LpSettings = {
   businessKind: string; // 業種(例: 飲食店・カフェ・整体院)。AI への前提「日本の◯◯」に使う。空なら「お店」
   bookingUrl: string | null; // 予約ボタンの行き先(外部の予約サイト)。空なら、電話のボタンになる
   contacts: LpContactMethod[]; // 連絡手段(LINE・メール・ほかの電話など)。予約・問い合わせのセクションと固定のボタンが、ここから選ぶ
-};
+} & LpSeoSettings; // 「検索と AI への表示」(core/seo-settings.ts)
 
 /** 業種の文字数の上限 */
 export const LP_BUSINESS_KIND_MAX = 20;
 
-export const DEFAULT_LP_SETTINGS: LpSettings = { enabled: false, offRedirect: false, offRedirectUrl: null, adminOrigin: null, businessKind: "", bookingUrl: null, contacts: [] };
+export const DEFAULT_LP_SETTINGS: LpSettings = { enabled: false, offRedirect: false, offRedirectUrl: null, adminOrigin: null, businessKind: "", bookingUrl: null, contacts: [], ...DEFAULT_SEO_SETTINGS };
 
 const httpUrl = (v: unknown): string | null => {
   const s = typeof v === "string" ? v.trim() : "";
@@ -641,6 +642,7 @@ export function normalizeLpSettings(v: unknown): LpSettings {
     businessKind: str(o.businessKind, LP_BUSINESS_KIND_MAX).trim(),
     bookingUrl: httpUrl(o.bookingUrl),
     contacts: normalizeContacts(o.contacts),
+    ...normalizeSeoSettings(o),
   };
 }
 

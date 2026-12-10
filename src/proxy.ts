@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { ADMIN_BASE, siteRoute } from "@/lib/site-routes";
-import { lpRewritePath, parseLpHosts } from "@/lp/public-edge";
+import { LP_BASE_PATH, lpRewritePath, parseLpHosts } from "@/lp/public-edge";
 import { SESSION_COOKIE, verifySessionToken } from "@/lib/session";
 
 const ADMIN_LOGIN = `${ADMIN_BASE}/login`;
@@ -20,7 +20,14 @@ export async function proxy(request: NextRequest) {
     url.search = request.nextUrl.search;
     return NextResponse.redirect(url, 308);
   }
-  if (route.kind === "lp") return NextResponse.rewrite(new URL(route.to, request.url));
+  if (route.kind === "lp") {
+    // 独自ドメイン(LP_HOST)があるのに、管理画面のドメインで公開ページが開かれたとき: 検索に載るのは独自ドメイン側だけにする。
+    // 転送(301)にしないのは、管理画面のドメインの「/」が管理画面の入口を兼ねていて、転送を覚えられると戻しにくいため。
+    // ページの <head> の noindex・独自ドメインへの正規 URL と合わせて、X-Robots-Tag でも知らせる(公開ページだけ。/site-seo のファイルは別に処理)
+    const isPage = route.to === LP_BASE_PATH || route.to.startsWith(`${LP_BASE_PATH}/`);
+    if (isPage && parseLpHosts(process.env.LP_HOST).length > 0) return NextResponse.rewrite(new URL(route.to, request.url), { headers: { "X-Robots-Tag": "noindex, nofollow" } });
+    return NextResponse.rewrite(new URL(route.to, request.url));
+  }
 
   // cron は CRON_SECRET で個別に認証する。LINE ログイン・予約の写真・LP の写真・SMS の Webhook は管理者ログイン不要
   // (サロン時代から残している API は、設定 → API でオンのときだけ動く。src/lib/api-guard.ts)

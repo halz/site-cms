@@ -1,0 +1,23 @@
+import sys
+from fontTools.ttLib import TTFont
+from fontTools.varLib import instancer
+from fontTools import subset
+wght=int(sys.argv[1]); out=sys.argv[2]; flavor=sys.argv[3] if len(sys.argv)>3 else None
+f=TTFont("NotoSansJP.ttf")
+f=instancer.instantiateVariableFont(f,{"wght":wght})
+chars=set(chr(c) for c in range(0x20,0x7f))
+# JIS X 0208 全体
+for hi in range(0xA1,0xFF):
+    for lo in range(0xA1,0xFF):
+        try:
+            chars.add(bytes([hi,lo]).decode("euc_jp"))
+        except Exception: pass
+chars.update(chr(int(x)) for x in open("/tmp/p9a/cov.txt").read().strip().split(","))
+# 半角カナ
+chars.update(chr(c) for c in range(0xFF61,0xFFA0))
+chars.update(" 　ー―−～〜—…")
+opts=subset.Options(); opts.layout_features=["kern","palt","vert"]; opts.name_IDs=[0,1,2,3,4,6,13,14]; opts.notdef_outline=True
+opts.flavor=flavor
+s=subset.Subsetter(opts); s.populate(unicodes=[ord(c) for c in chars]); s.subset(f)
+f.flavor=flavor; f.save(out)
+print(len(chars))

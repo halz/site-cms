@@ -22,12 +22,13 @@ if (!existsSync(join(root, ".next", "BUILD_ID"))) {
 const dir = mkdtempSync(join(tmpdir(), "site-cms-browser-"));
 const secret = () => randomBytes(24).toString("base64url");
 const password = secret();
+const staffPassword = secret(); // 通常(スタッフ)のログイン用。権限が足りない人の画面を確かめるテストにだけ渡す
 const env: NodeJS.ProcessEnv = {
   ...process.env,
   // 使い捨ての DB だけを使う(.env.local に本物の接続先があっても、ここで上書きする)
   TURSO_DATABASE_URL: `file:${join(dir, "test.db")}`,
   TURSO_AUTH_TOKEN: "",
-  ADMIN_PASSWORD: secret(),
+  ADMIN_PASSWORD: staffPassword,
   GOD_PASSWORD: password,
   SESSION_SECRET: secret(),
   CRON_SECRET: secret(),
@@ -75,7 +76,7 @@ try {
   }
   if (!ready) throw new Error("サーバーが起動しませんでした");
   const args = ["playwright", "test", ...process.argv.slice(2)];
-  code = run("npx", args, { BROWSER_TEST_BASE: base, BROWSER_TEST_PASSWORD: password, BROWSER_TEST_DB: join(dir, "test.db"), BROWSER_TEST_DIR: dir }).status ?? 1;
+  code = run("npx", args, { BROWSER_TEST_BASE: base, BROWSER_TEST_PASSWORD: password, BROWSER_TEST_STAFF_PASSWORD: staffPassword, BROWSER_TEST_DB: join(dir, "test.db"), BROWSER_TEST_DIR: dir }).status ?? 1;
 } catch (e) {
   console.error(e instanceof Error ? e.message : e);
   code = 1;

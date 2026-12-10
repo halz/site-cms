@@ -30,7 +30,14 @@ describe("管理画面のドメインの URL の振り分け", () => {
   });
 
   it("URL 名の形でないパスは、公開 LP の 404", () => {
-    for (const p of ["/Spring", "/a_b", "/spring/x", "/robots.txt"]) expect(siteRoute(p)).toEqual({ kind: "lp", to: "/site/not-found/404" });
+    for (const p of ["/Spring", "/a_b", "/spring/x", "/foo.txt", "/site-seo/robots"]) expect(siteRoute(p)).toEqual({ kind: "lp", to: "/site/not-found/404" });
+  });
+
+  it("sitemap.xml・robots.txt・llms.txt・IndexNow のキーは、検索・AI 向けのファイルを返す内部のルートへ", () => {
+    expect(siteRoute("/sitemap.xml")).toEqual({ kind: "lp", to: "/site-seo/sitemap" });
+    expect(siteRoute("/robots.txt")).toEqual({ kind: "lp", to: "/site-seo/robots" });
+    expect(siteRoute("/llms.txt")).toEqual({ kind: "lp", to: "/site-seo/llms" });
+    expect(siteRoute("/0123456789abcdef0123456789abcdef.txt")).toEqual({ kind: "lp", to: "/site-seo/key/0123456789abcdef0123456789abcdef" });
   });
 
   it("以前の管理画面の名前と、アプリが使う名前は、URL 名に使えない", () => {

@@ -12,6 +12,7 @@ import { invalidateLpInAction } from "@/lp/server/cache";
 import { addToNavAfterFirstPublish, isFirstPublish, keepOldHomeInNav, removeFromNav } from "@/lp/server/nav";
 import { editDeniedReason, lpAccess, requireLpEdit, requireLpPublish } from "@/lp/server/guards";
 import { rememberAdminOrigin } from "@/lp/server/origin";
+import { queueIndexNow } from "@/lp/server/indexnow";
 
 export type LpFormState = { error?: string; ok?: string } | null;
 
@@ -117,6 +118,7 @@ export async function publishLp(id: number): Promise<void> {
   // 初めて公開したページは、ナビの末尾に足す(設定でオンのとき)。足したら、画面でお知らせする
   const nav = await addToNavAfterFirstPublish(id, first);
   refresh();
+  await queueIndexNow([{ slug: page.slug, isHome: page.isHome }]);
   // 共通のヘッダー・ナビ・フッターに切り替わったときは、そのことをお知らせする(ナビに入れたページの数と、入りきらなかった数も)
   if (nav.shared) redirect(`/admin/lp/${id}?navShared=${nav.shared.pages}&navLeft=${nav.shared.left}`);
   if (nav.added) redirect(`/admin/lp/${id}?navAdded=1`);
@@ -131,6 +133,7 @@ export async function unpublishLp(id: number): Promise<void> {
   await unpublishLpPage(id);
   await lpHost.audit.record("lp.unpublish", { pageId: id, details: { title: page.title, slug: page.slug } });
   refresh();
+  await queueIndexNow([{ slug: page.slug, isHome: page.isHome }]);
 }
 
 /** 独自ドメインのトップ(/)に出す LP を切り替える */
@@ -143,6 +146,7 @@ export async function setLpHomePage(id: number, on: boolean): Promise<void> {
   await setLpHome(id, on);
   await lpHost.audit.record("lp.home", { pageId: id, details: { title: page.title, slug: page.slug, home: on } });
   refresh();
+  if (page.published) await queueIndexNow([{ slug: page.slug, isHome: true }, { slug: page.slug, isHome: false }]);
   // lp-site を新しく作って、共通のヘッダー・ナビ・フッターに切り替わったときは、そのことをお知らせする
   if (nav.shared) redirect(`/admin/lp/${id}?navShared=${nav.shared.pages}&navLeft=${nav.shared.left}&navBy=home`);
   if (nav.dropped) redirect(`/admin/lp/${id}?navFull=1`);
@@ -156,6 +160,7 @@ export async function deleteLp(id: number): Promise<void> {
     await removeFromNav(id);
     await lpHost.audit.record("lp.delete", { pageId: id, details: { title: page.title, slug: page.slug, wasPublished: page.published != null } });
     refresh();
+    if (page.published) await queueIndexNow([{ slug: page.slug, isHome: page.isHome }]);
   }
   redirect("/admin/lp");
 }

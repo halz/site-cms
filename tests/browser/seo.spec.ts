@@ -1,0 +1,462 @@
+// 検索と AI への表示(P9a)を、本物の Chromium で確かめる:
+//  ・robots.txt・sitemap.xml・llms.txt・自動で作るシェア画像(PNG)が、設定どおりに出る
+//  ・公開ページの <head>(canonical・OGP・Twitter・robots・所有確認)と JSON-LD。下書きは 404・プレビューは noindex
+//  ・「検索に載せる」をオフにすると、noindex・robots.txt はすべて拒否・sitemap.xml と llms.txt は 404・3 つのスイッチは使えない表示
+//  ・設定画面(/admin/settings/search): スイッチの状態・保存・所有確認コード(タグを貼っても取り出す)・幅 390 で 44px 以上・横にはみ出さない・文字の対比
+// 設定(settings の lp・shop・lp-share-image)とこのテストで作ったページ(URL 名 p9a- で始まる)・ホームの公開状態は、終わりに元へ戻す。外へは通信しない
+import { mkdirSync } from "node:fs";
+import { join } from "node:path";
+import type { Page } from "@playwright/test";
+import { contrast } from "@/lp/core/color";
+import { buildPageKindDoc, buildTemplateDoc, getPageKind, LP_TEMPLATES } from "@/lp/templates";
+import { expect, openDb, publishDirect, resetPage, test } from "./fixtures";
+import { colorPng } from "./pixel";
+
+const SHOTS = process.env.P9A_SHOTS ?? "";
+const shot = async (page: Page, name: string) => {
+  if (!SHOTS) return;
+  mkdirSync(SHOTS, { recursive: true });
+  await page.screenshot({ path: join(SHOTS, name), fullPage: true });
+};
+const BASE = () => process.env.BROWSER_TEST_BASE!;
+
+type Saved = { had: boolean; value: string | null };
+const KEYS = ["lp", "shop", "lp-share-image", "permissions"] as const;
+const baseline: Record<(typeof KEYS)[number], Saved> = { lp: { had: false, value: null }, shop: { had: false, value: null }, "lp-share-image": { had: false, value: null }, permissions: { had: false, value: null } };
+async function readSetting(key: string): Promise<Saved> {
+  const c = await openDb();
+  try {
+    const r = await c.execute({ sql: "select value from settings where key = ?", args: [key] });
+    return r.rows.length ? { had: true, value: String(r.rows[0].value) } : { had: false, value: null };
+  } finally {
+    c.close();
+  }
+}
+async function writeSetting(key: string, value: object) {
+  const c = await openDb();
+  try {
+    await c.execute({ sql: "insert into settings (key, value) values (?, ?) on conflict(key) do update set value = excluded.value", args: [key, JSON.stringify(value)] });
+  } finally {
+    c.close();
+  }
+}
+async function restoreSetting(key: string, saved: Saved) {
+  const c = await openDb();
+  try {
+    if (saved.had) await c.execute({ sql: "insert into settings (key, value) values (?, ?) on conflict(key) do update set value = excluded.value", args: [key, saved.value] });
+    else await c.execute({ sql: "delete from settings where key = ?", args: [key] });
+  } finally {
+    c.close();
+  }
+}
+async function cleanupPages() {
+  const c = await openDb();
+  try {
+    const rows = await c.execute("select id from lp_pages where slug like 'p9a-%'");
+    for (const row of rows.rows) {
+      await c.execute({ sql: "delete from lp_page_versions where page_id = ?", args: [row.id as number] });
+      await c.execute({ sql: "delete from lp_assets where page_id = ?", args: [row.id as number] });
+      await c.execute({ sql: "delete from lp_pages where id = ?", args: [row.id as number] });
+    }
+  } finally {
+    c.close();
+  }
+}
+async function insertPage(slug: string, title: string, doc: object, published: boolean): Promise<number> {
+  const c = await openDb();
+  try {
+    const now = new Date().toISOString();
+    const r = await c.execute({
+      sql: "insert into lp_pages (title, slug, is_home, draft, published, published_at, updated_at) values (?, ?, 0, ?, ?, ?, ?)",
+      args: [title, slug, JSON.stringify(doc), published ? JSON.stringify(doc) : null, published ? "2026-03-04T05:06:07.000Z" : null, now],
+    });
+    return Number(r.lastInsertRowid);
+  } finally {
+    c.close();
+  }
+}
+const lpPatch = async (patch: object) => {
+  const cur = baseline.lp.value ? (JSON.parse(baseline.lp.value) as object) : {};
+  await writeSetting("lp", { ...cur, ...patch });
+};
+
+let draftId = 0;
+test.beforeAll(async () => {
+  for (const k of KEYS) baseline[k] = await readSetting(k);
+  await cleanupPages();
+  const salon = LP_TEMPLATES.find((t) => t.id === "salon-luxe")!;
+  await insertPage("p9a-a", "p9a 美容室のページ", buildTemplateDoc(salon), true);
+  await insertPage("p9a-menu", "p9a メニュー", buildPageKindDoc(getPageKind("menu")!, null), true);
+  draftId = await insertPage("p9a-draft", "p9a 下書き", buildTemplateDoc(salon), false);
+  await publishDirect("input"); // ホーム(/)
+  await writeSetting("shop", { ...(baseline.shop.value ? (JSON.parse(baseline.shop.value) as object) : {}), shopName: "テスト美容室", shopPhone: "03-1234-5678", shopAddress: "東京都千代田区1-1" });
+  await lpPatch({ businessKind: "美容室", indexable: true, aiSearch: true, aiTraining: false, indexNow: true, llmsTxt: false, siteName: "", siteDescription: "", googleVerification: "", bingVerification: "", shareImage: null, shareImageWidth: 0, shareImageHeight: 0, schemaType: "" });
+});
+test.afterAll(async () => {
+  await cleanupPages();
+  await resetPage("input");
+  for (const k of KEYS) await restoreSetting(k, baseline[k]);
+  for (const k of KEYS) expect(await readSetting(k), `設定 ${k} が、始める前と同じに戻っている`).toEqual(baseline[k]);
+});
+
+const get = (page: Page, path: string) => page.request.get(path, { maxRedirects: 0 });
+const head = async (page: Page, path: string) => {
+  await page.goto(path);
+  return page.evaluate(() => {
+    const m = (sel: string, attr = "content") => document.head.querySelector(sel)?.getAttribute(attr) ?? null;
+    return {
+      title: document.title,
+      canonical: m('link[rel="canonical"]', "href"),
+      robots: m('meta[name="robots"]'),
+      description: m('meta[name="description"]'),
+      ogTitle: m('meta[property="og:title"]'),
+      ogType: m('meta[property="og:type"]'),
+      ogUrl: m('meta[property="og:url"]'),
+      ogSiteName: m('meta[property="og:site_name"]'),
+      ogLocale: m('meta[property="og:locale"]'),
+      ogImage: m('meta[property="og:image"]'),
+      ogImageWidth: m('meta[property="og:image:width"]'),
+      ogImageHeight: m('meta[property="og:image:height"]'),
+      ogImageAlt: m('meta[property="og:image:alt"]'),
+      twitterCard: m('meta[name="twitter:card"]'),
+      twitterImage: m('meta[name="twitter:image"]'),
+      google: m('meta[name="google-site-verification"]'),
+      bing: m('meta[name="msvalidate.01"]'),
+      h1: document.querySelectorAll("h1").length,
+      jsonLd: [...document.querySelectorAll('script[type="application/ld+json"]')].map((s) => s.textContent ?? ""),
+    };
+  });
+};
+
+const sw = (page: Page, name: string) => page.locator(`[data-switch="${name}"] button[role="switch"]`);
+const save = async (page: Page) => {
+  await page.getByRole("button", { name: "保存", exact: true }).click();
+  await expect(page.getByRole("status").filter({ hasText: /保存しました|変更はありません/ })).toBeVisible();
+};
+const toggle = async (page: Page, name: string, to: boolean) => {
+  if ((await sw(page, name).getAttribute("aria-checked")) !== String(to)) await sw(page, name).click();
+  await expect(sw(page, name)).toHaveAttribute("aria-checked", String(to));
+};
+
+test.describe.configure({ mode: "serial" });
+
+test.describe("自動で出るファイル(既定: 検索に載せる・AI 検索に表示・AI の学習は不可)", () => {
+  test("robots.txt: 管理画面と API は常に拒否。学習用の AI だけ拒否。最後に Sitemap", async ({ page }) => {
+    const r = await get(page, "/robots.txt");
+    expect(r.status()).toBe(200);
+    expect(r.headers()["content-type"]).toContain("text/plain");
+    const body = await r.text();
+    expect(body).toContain("User-agent: *\nAllow: /\nDisallow: /admin\nDisallow: /api/");
+    for (const bot of ["GPTBot", "ClaudeBot", "CCBot", "Google-Extended", "Applebot-Extended"]) expect(body).toContain(`User-agent: ${bot}`);
+    for (const bot of ["OAI-SearchBot", "Claude-SearchBot", "PerplexityBot", "Googlebot", "Bingbot"]) expect(body, `${bot} は拒否しない`).not.toContain(`User-agent: ${bot}`);
+    expect(body.trimEnd().split("\n").at(-1)).toBe(`Sitemap: ${BASE()}/sitemap.xml`);
+  });
+
+  test("sitemap.xml: 公開中のページだけ。lastmod は公開した日時。priority・changefreq は無い。下書きは載らない", async ({ page }) => {
+    const r = await get(page, "/sitemap.xml");
+    expect(r.status()).toBe(200);
+    expect(r.headers()["content-type"]).toContain("application/xml");
+    const body = await r.text();
+    expect(body).toContain(`<loc>${BASE()}/p9a-a</loc>`);
+    expect(body).toContain(`<loc>${BASE()}/p9a-menu</loc>`);
+    expect(body).toContain("<lastmod>2026-03-04T05:06:07.000Z</lastmod>");
+    expect(body).not.toContain("p9a-draft");
+    expect(body).not.toContain("<priority>");
+    expect(body).not.toContain("<changefreq>");
+    expect(body).not.toContain("/admin");
+  });
+
+  test("llms.txt は既定ではオフ(404)", async ({ page }) => {
+    expect((await get(page, "/llms.txt")).status()).toBe(404);
+  });
+
+  test("下書きのページは公開では 404。プレビューは noindex", async ({ page }) => {
+    expect((await get(page, "/p9a-draft")).status()).toBe(404);
+    await page.goto(`/admin/lp-preview/${draftId}`);
+    await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", /noindex/);
+  });
+
+  test("自動で作るシェア画像: PNG(1200×630)が返り、画像の URL は <head> と一致する", async ({ page }) => {
+    const h = await head(page, "/p9a-a");
+    expect(h.ogImage).toMatch(new RegExp(`^${BASE()}/site-assets/og/p9a-a\\?v=[0-9a-z]+$`));
+    const r = await page.request.get(h.ogImage!);
+    expect(r.status()).toBe(200);
+    expect(r.headers()["content-type"]).toBe("image/png");
+    const png = await r.body();
+    expect([...png.subarray(0, 8)]).toEqual([137, 80, 78, 71, 13, 10, 26, 10]);
+    expect(png.readUInt32BE(16)).toBe(1200);
+    expect(png.readUInt32BE(20)).toBe(630);
+    expect(png.length).toBeGreaterThan(5000);
+    expect(r.headers()["cache-control"]).toContain("immutable");
+    // 公開していないページ・存在しない名前は 404(画像を作らない)
+    expect((await get(page, "/site-assets/og/p9a-draft")).status()).toBe(404);
+    expect((await get(page, "/site-assets/og/no-such-page")).status()).toBe(404);
+  });
+});
+
+test.describe("公開ページの <head> と JSON-LD", () => {
+  test("p9a-a: 絶対の canonical・OGP・Twitter カード・h1 は 1 つ・noindex は付かない", async ({ page }) => {
+    const h = await head(page, "/p9a-a");
+    expect(h.canonical).toBe(`${BASE()}/p9a-a`);
+    expect(h.ogUrl).toBe(`${BASE()}/p9a-a`);
+    expect(h.ogType).toBe("website");
+    expect(h.ogLocale).toBe("ja_JP");
+    expect(h.ogSiteName).toBe("テスト美容室");
+    expect(h.ogTitle).toBe(h.title);
+    expect(h.ogImageWidth).toBe("1200");
+    expect(h.ogImageHeight).toBe("630");
+    expect(h.ogImageAlt).toBe("テスト美容室");
+    expect(h.twitterCard).toBe("summary_large_image");
+    expect(h.twitterImage).toBe(h.ogImage);
+    expect(h.robots ?? "").not.toMatch(/noindex/);
+    expect(h.google).toBeNull();
+    expect(h.bing).toBeNull();
+    expect(h.h1).toBe(1);
+  });
+
+  test("JSON-LD: 業種(美容室)から BeautySalon。名前・住所・電話。パンくず(2 ページ以上)。作り話の項目は入れない", async ({ page }) => {
+    const h = await head(page, "/p9a-menu");
+    expect(h.canonical).toBe(`${BASE()}/p9a-menu`);
+    const parsed = h.jsonLd.map((t) => JSON.parse(t) as Record<string, unknown>);
+    const types = parsed.map((p) => p["@type"]);
+    expect(types).toContain("BeautySalon");
+    expect(types).toContain("BreadcrumbList");
+    const shop = parsed.find((p) => p["@type"] === "BeautySalon")!;
+    expect(shop.name).toBe("テスト美容室");
+    expect(shop.telephone).toBeTruthy();
+    expect(shop.address).toMatchObject({ "@type": "PostalAddress", streetAddress: "東京都千代田区1-1", addressCountry: "JP" });
+    const text = h.jsonLd.join("\n");
+    for (const banned of ["FAQPage", "AggregateRating", "priceRange", "geo", "Article", "ProfessionalService"]) expect(text).not.toContain(banned);
+    const crumbs = parsed.find((p) => p["@type"] === "BreadcrumbList")!.itemListElement as { position: number; item: string }[];
+    expect(crumbs.length).toBeGreaterThanOrEqual(2);
+    expect(crumbs.at(-1)!.item).toBe(`${BASE()}/p9a-menu`);
+  });
+
+  test("ホーム(/)の canonical は、サイトの URL そのもの", async ({ page }) => {
+    // 公開ページのキャッシュは設定の保存で消える。ここでは、先に設定を保存して(値は変えない)から読む
+    await page.goto("/admin/settings/search");
+    await save(page);
+    const h = await head(page, "/");
+    expect(h.canonical).toBe(`${BASE()}/`);
+  });
+});
+
+test.describe("設定画面(幅 1280)", () => {
+  test("設定の一覧から入れる。スイッチの初期の状態(オン・オン・オフ)と文字", async ({ page }) => {
+    await page.goto("/admin/settings");
+    await page.getByRole("link", { name: /検索と AI への表示/ }).click();
+    await expect(page).toHaveURL(/\/admin\/settings\/search$/);
+    await expect(sw(page, "indexable")).toHaveAttribute("aria-checked", "true");
+    await expect(sw(page, "aiSearch")).toHaveAttribute("aria-checked", "true");
+    await expect(sw(page, "aiTraining")).toHaveAttribute("aria-checked", "false");
+    await expect(sw(page, "aiTraining")).toContainText("オフ");
+    await expect(sw(page, "indexable")).toContainText("オン");
+    await expect(page.getByText("画面の名前は変わることがあります").first()).toBeVisible();
+    // 専門用語を画面に出さない
+    const text = await page.locator("main").innerText();
+    for (const w of ["SEO", "OGP", "クローラー", "JSON-LD", "robots.txt"]) expect(text, w).not.toContain(w);
+    await shot(page, "settings-1280-light.png");
+    await page.evaluate(() => (document.documentElement.dataset.theme = "dark"));
+    await shot(page, "settings-1280-dark.png");
+    await page.evaluate(() => (document.documentElement.dataset.theme = "light"));
+  });
+
+  test("名前・説明・所有確認コード(タグを貼ると、コードだけを取り出す)を保存すると、<head> に出る。不正な形は保存できない", async ({ page }) => {
+    await page.goto("/admin/settings/search");
+    await page.getByLabel("サイト名").fill("週末の美容室");
+    await page.getByLabel(/^サイトの説明/).fill("丁寧なカットが自慢の美容室です。");
+    await page.getByLabel("Google の所有確認コード").fill('<meta name="google-site-verification" content="abcDEF123_-xyz9876" />');
+    await page.getByLabel("Bing の所有確認コード").fill("0123456789ABCDEF0123456789ABCDEF");
+    await save(page);
+    await page.reload();
+    await expect(page.getByLabel("Google の所有確認コード")).toHaveValue("abcDEF123_-xyz9876");
+    const h = await head(page, "/p9a-a");
+    expect(h.google).toBe("abcDEF123_-xyz9876");
+    expect(h.bing).toBe("0123456789ABCDEF0123456789ABCDEF");
+    expect(h.ogSiteName).toBe("週末の美容室");
+    // 不正(スクリプトを含む・短すぎる)
+    await page.goto("/admin/settings/search");
+    await page.getByLabel("Google の所有確認コード").fill('"><script>alert(1)</script>');
+    await page.getByRole("button", { name: "保存", exact: true }).click();
+    await expect(page.getByText(/Google の所有確認コードが正しい形ではありません/)).toBeVisible();
+    await page.getByLabel("Google の所有確認コード").fill("short");
+    await page.getByRole("button", { name: "保存", exact: true }).click();
+    await expect(page.getByText(/Google の所有確認コードが正しい形ではありません/)).toBeVisible();
+    // 保存されていない(前の値のまま)
+    expect((await head(page, "/p9a-a")).google).toBe("abcDEF123_-xyz9876");
+  });
+
+  test("シェアの画像を選ぶと <head> の画像になり、外すと自動の画像へ戻る", async ({ page }) => {
+    await page.goto("/admin/settings/search");
+    await page.getByLabel("シェアしたときの画像").setInputFiles({ name: "share.png", mimeType: "image/png", buffer: colorPng(200, 120, 90, 64) });
+    await expect(page.locator("[data-share-preview] img")).toBeVisible();
+    await save(page);
+    const h = await head(page, "/p9a-a");
+    expect(h.ogImage).toMatch(new RegExp(`^${BASE()}/site-assets/share/[0-9a-z]{10,40}$`));
+    expect(h.ogImageWidth).toBe("64");
+    expect(h.ogImageHeight).toBe("64");
+    const img = await page.request.get(h.ogImage!);
+    expect(img.status()).toBe(200);
+    expect(img.headers()["content-type"]).toBe("image/png");
+    await page.goto("/admin/settings/search");
+    await page.getByRole("button", { name: "画像を外す" }).click();
+    await save(page);
+    const after = await head(page, "/p9a-a");
+    expect(after.ogImage).toContain("/site-assets/og/p9a-a");
+    expect((await page.request.get(h.ogImage!)).status()).toBe(404);
+    // 画像でないファイルは受け付けない
+    await page.goto("/admin/settings/search");
+    await page.getByLabel("シェアしたときの画像").setInputFiles({ name: "x.png", mimeType: "image/png", buffer: Buffer.from("not an image") });
+    await page.getByRole("button", { name: "保存", exact: true }).click();
+    await expect(page.locator("[data-lp-seo-settings] p[style*='tag-red']")).toBeVisible();
+  });
+
+  test("AI の学習を許す・AI 検索を止める: robots.txt の拒否の対象が入れ替わる", async ({ page }) => {
+    await page.goto("/admin/settings/search");
+    await toggle(page, "aiTraining", true);
+    await toggle(page, "aiSearch", false);
+    await save(page);
+    let body = await (await get(page, "/robots.txt")).text();
+    expect(body).not.toContain("User-agent: GPTBot");
+    expect(body).toContain("User-agent: OAI-SearchBot");
+    expect(body).toContain("User-agent: PerplexityBot");
+    await page.goto("/admin/settings/search");
+    await toggle(page, "aiTraining", false);
+    await toggle(page, "aiSearch", true);
+    await save(page);
+    body = await (await get(page, "/robots.txt")).text();
+    expect(body).toContain("User-agent: GPTBot");
+    expect(body).not.toContain("User-agent: OAI-SearchBot");
+  });
+
+  test("AI 向けの案内ファイル(llms.txt)をオンにすると出る。内容はお店の名前とページの一覧", async ({ page }) => {
+    await page.goto("/admin/settings/search");
+    await page.getByText("詳しい設定").click();
+    await toggle(page, "llmsTxt", true);
+    await save(page);
+    const r = await get(page, "/llms.txt");
+    expect(r.status()).toBe(200);
+    expect(r.headers()["content-type"]).toContain("text/plain");
+    const body = await r.text();
+    expect(body.startsWith("# 週末の美容室")).toBe(true);
+    expect(body).toContain(`${BASE()}/p9a-a`);
+    expect(body).not.toContain("p9a-draft");
+    await page.goto("/admin/settings/search");
+    await page.getByText("詳しい設定").click();
+    await toggle(page, "llmsTxt", false);
+    await save(page);
+    expect((await get(page, "/llms.txt")).status()).toBe(404);
+  });
+
+  test("「検索サービスに載せる」をオフ: 全ページ noindex・robots.txt は全部拒否・sitemap.xml と llms.txt は 404・3 つのスイッチは使えない表示。オンに戻すと元どおり", async ({ page }) => {
+    await page.goto("/admin/settings/search");
+    await toggle(page, "indexable", false);
+    for (const n of ["aiSearch", "aiTraining"]) await expect(sw(page, n)).toHaveAttribute("aria-disabled", "true");
+    await expect(page.getByText("検索に載せない設定のため、いまは使われません").first()).toBeVisible();
+    await page.getByText("詳しい設定").click();
+    await expect(sw(page, "indexNow")).toHaveAttribute("aria-disabled", "true");
+    // 使えない間は押しても変わらない
+    const before = await sw(page, "aiSearch").getAttribute("aria-checked");
+    await sw(page, "aiSearch").click({ force: true }); // aria-disabled なので、Playwright は「押せない」と見る。それでも押す(何も変わらないことを確かめる)
+    await expect(sw(page, "aiSearch")).toHaveAttribute("aria-checked", before!);
+    await shot(page, "settings-1280-indexable-off.png");
+    await save(page);
+
+    const robots = await (await get(page, "/robots.txt")).text();
+    expect(robots).toContain("User-agent: *\nDisallow: /");
+    expect(robots).not.toContain("Sitemap:");
+    expect((await get(page, "/sitemap.xml")).status()).toBe(404);
+    expect((await get(page, "/llms.txt")).status()).toBe(404);
+    const h = await head(page, "/p9a-a");
+    expect(h.robots).toMatch(/noindex/);
+    expect(h.canonical).toBe(`${BASE()}/p9a-a`);
+
+    await page.goto("/admin/settings/search");
+    await toggle(page, "indexable", true);
+    for (const n of ["aiSearch", "aiTraining"]) await expect(sw(page, n)).not.toHaveAttribute("aria-disabled", "true");
+    await save(page);
+    expect((await get(page, "/sitemap.xml")).status()).toBe(200);
+    expect((await head(page, "/p9a-a")).robots ?? "").not.toMatch(/noindex/);
+  });
+});
+
+test.describe("設定画面(幅 390・スマホ)", () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+
+  test("横にはみ出さない・押す場所は 44px 以上・補助の文字の対比 4.5:1(ライト・ダーク)", async ({ page }) => {
+    await page.goto("/admin/settings/search");
+    await page.getByText("詳しい設定").click();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+    const targets = page.locator("[data-lp-seo-settings] button, [data-lp-seo-settings] input:not([type=hidden]), [data-lp-seo-settings] select, [data-lp-seo-settings] summary");
+    const n = await targets.count();
+    expect(n).toBeGreaterThanOrEqual(9);
+    for (let i = 0; i < n; i++) {
+      const el = targets.nth(i);
+      if (!(await el.isVisible())) continue;
+      const box = (await el.boundingBox())!;
+      const label = await el.evaluate((e) => e.getAttribute("name") ?? e.getAttribute("id") ?? e.textContent?.trim().slice(0, 20) ?? e.tagName);
+      expect(box.height, `${label} の高さ`).toBeGreaterThanOrEqual(43.5);
+    }
+    // スイッチのトラックは 44×26
+    const track = (await sw(page, "indexable").locator("span").first().boundingBox())!;
+    expect(Math.round(track.width)).toBe(44);
+    expect(Math.round(track.height)).toBe(26);
+    await shot(page, "settings-390-light.png");
+
+    for (const theme of ["light", "dark"] as const) {
+      await page.evaluate((t) => (document.documentElement.dataset.theme = t), theme);
+      const ratios = await page.evaluate(() => {
+        const rgb = (css: string) => {
+          const c = document.createElement("canvas").getContext("2d")!;
+          c.fillStyle = "#000";
+          c.fillStyle = css;
+          c.fillRect(0, 0, 1, 1);
+          const d = c.getImageData(0, 0, 1, 1).data;
+          return `#${[d[0], d[1], d[2]].map((x) => x.toString(16).padStart(2, "0")).join("")}`;
+        };
+        const card = document.querySelector("[data-lp-seo-settings]")!;
+        const bg = rgb(getComputedStyle(card).backgroundColor);
+        return [...card.querySelectorAll("p")].map((p) => ({ text: (p.textContent ?? "").slice(0, 24), fg: rgb(getComputedStyle(p).color), bg }));
+      });
+      expect(ratios.length).toBeGreaterThan(5);
+      for (const r of ratios) expect(contrast(r.fg, r.bg), `${theme}: 「${r.text}」`).toBeGreaterThanOrEqual(4.5);
+      await shot(page, `settings-390-${theme}.png`);
+    }
+  });
+});
+
+test.describe("権限が足りない人(スタッフ: LP の編集だけ許可・公開は不許可)", () => {
+  test.use({ storageState: { cookies: [], origins: [] } });
+
+  test("画面は開けるが、見るだけ(入力・スイッチ・保存は押せない)。公開できる権限があれば、押せる", async ({ page }) => {
+    const staffPassword = process.env.BROWSER_TEST_STAFF_PASSWORD;
+    if (!staffPassword) throw new Error("npm run test:browser で動かしてください");
+    const login = async () => {
+      await page.context().clearCookies();
+      await page.goto("/admin/login");
+      await page.getByLabel("パスワード").fill(staffPassword);
+      await page.getByRole("button", { name: "ログイン" }).click();
+      await page.waitForURL((u) => !u.pathname.endsWith("/admin/login"));
+    };
+    await writeSetting("permissions", { staffCanEditLp: true, staffCanPublishLp: false });
+    await login();
+    await page.goto("/admin/settings/search");
+    await expect(page.getByText("見るだけです")).toBeVisible();
+    await expect(page.locator("[data-lp-seo-settings] fieldset")).toHaveAttribute("disabled", "");
+    for (const n of ["indexable", "aiSearch", "aiTraining"]) await expect(sw(page, n)).toBeDisabled();
+    await expect(page.getByRole("button", { name: "保存", exact: true })).toBeDisabled();
+    await expect(page.getByLabel("サイト名")).toBeDisabled();
+    await shot(page, "settings-1280-readonly.png");
+
+    await writeSetting("permissions", { staffCanEditLp: true, staffCanPublishLp: true });
+    await page.goto("/admin/settings/search");
+    await expect(page.getByText("見るだけです")).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "保存", exact: true })).toBeEnabled();
+
+    // 権限が無い人は、画面を開けない(設定の一覧へ戻る)
+    await writeSetting("permissions", { staffCanEditLp: false, staffCanPublishLp: false });
+    await page.goto("/admin/settings/search");
+    await expect(page).toHaveURL(/\/admin(\/settings)?\/?$|\/admin\/[a-z-]+$/);
+    await expect(page).not.toHaveURL(/\/settings\/search/);
+  });
+});

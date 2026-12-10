@@ -20,6 +20,7 @@ import { invalidateLpInAction } from "@/lp/server/cache";
 import { addToNavAfterFirstPublish, isFirstPublish, type NavShared } from "@/lp/server/nav";
 import { requireLpEdit } from "@/lp/server/guards";
 import { rememberAdminOrigin } from "@/lp/server/origin";
+import { queueIndexNow } from "@/lp/server/indexnow";
 
 /** navAdded = 初めて公開して、ナビの末尾に足したときの、ページの名前 / navFull = 足したかったがナビがいっぱいで足せなかった / navShared = 共通のヘッダー・ナビ・フッターに切り替わった(いずれも画面でお知らせする) */
 export type SaveResult = { ok: true; updatedAt: string; navAdded?: string; navFull?: true; navShared?: NavShared } | { conflict: true } | { error: string };
@@ -71,6 +72,7 @@ export async function publishDraft(id: number, doc: LpDoc, base: string): Promis
     await lpHost.audit.record("lp.publish", { pageId: id, details: { title: page.title, slug: page.slug, sections: draft.sections.length, first: page.published == null } });
     const nav = await addToNavAfterFirstPublish(id, first);
     invalidateLpInAction();
+    await queueIndexNow([{ slug: page.slug, isHome: page.isHome }]);
     return { ok: true, updatedAt: at, ...(nav.shared ? { navShared: nav.shared } : nav.added ? { navAdded: nav.added } : nav.full ? { navFull: true as const } : {}) };
   } catch (e) {
     return fail(e);

@@ -291,3 +291,12 @@ npx vitest run
 - **従来方式のページ**: 2 種類とも置ける。既存の従来方式ページの HTML は、保存値が同じなら 1 バイトも変わらない(`data-lp-k` なども付けない。ラベルは `k.at("btn")` で出す)。
 - **AI**: 施工事例は見出し・要約・各事例の題名だけ。年表は見出し・要約・本文の言い回しだけ。年・場所・数字・タグは変えない。
 - **テスト**: `sections/__tests__/industry-pack-b.test.ts`(単体)、`tests/browser/industry-b-layout.spec.ts`(2 種類 × 3 案 × 5 スタイル × 幅 320/390/1100/1920・コントラスト・列数・表の見出し・従来方式)、`industry-b-filter.spec.ts`(絞り込み。クリック・キーボード・スクリプトなし・`:has()` なしの見え方)、`industry-b-edit.spec.ts`(直接編集・写真の差し替え・追加画面・a11y)。組み立ては `tests/browser/industry-b-docs.ts`。
+
+## 検索・AI 検索(段階 3・P9a。`spec/p9a-brief.md`)
+
+- **自動で出るもの**: `/sitemap.xml`・`/robots.txt`・`/llms.txt`・`/<キー>.txt`(IndexNow の鍵)は、`src/app/site-seo/*/route.ts`(`src/lib/site-routes.ts` / `core/routing.ts` の `seoRewritePath` が公開側のドメインで振り替える)。文章の組み立ては純粋な `core/seo-files.ts`、`<head>` は `core/seo-head.ts`、JSON-LD は `core/seo-jsonld.ts`、設定の読み書きと上限は `core/seo-settings.ts`。サーバー側の読み込みは `server/seo.ts`。
+- **設定**: `LpSettings` に `indexable`(既定オン)・`aiSearch`(オン)・`aiTraining`(オフ)・`indexNow`(オン)・`llmsTxt`(オフ)・`siteName`・`siteDescription`・`googleVerification`・`bingVerification`・`shareImage*`・`schemaType` を足した。古い保存値はそのまま読める。画面は `/admin/settings/search`(保存は公開できる権限が要る)。
+- **「検索に載せる」オフ**: 全ページ noindex・robots は `Disallow: /`・sitemap と llms は 404・IndexNow は送らない。
+- **シェア画像**: 設定で選んだ画像は設定の行 `lp-share-image` に入れ、`/site-assets/share/<id>` で返す。選ばないときは `/site-assets/og/<URL 名>` が店名 + キャッチコピーから 1200×630 で作る(同梱の Noto Sans JP Bold の一部。`server/og/README.md`。実行のときに外から書体を取らない)。
+- **IndexNow**: `server/indexnow.ts`。`VERCEL_ENV=production` で、検索に載せる・IndexNow がオンのときだけ、公開したとき・公開中のページを変えたとき(ホームにしたとき・URL を変えたときを含む)に `after()` で送る。失敗しても公開は止めない。テストでは本物の送信をしない。
+- **テスト**: 単体は `core/__tests__/seo-*.test.ts`・`editor/__tests__/seo-actions.test.ts`・`templates/__tests__/h1.test.ts`、実ブラウザーは `tests/browser/seo.spec.ts`。
