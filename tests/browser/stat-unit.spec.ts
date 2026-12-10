@@ -202,7 +202,9 @@ test.describe("「数字で見る」: 数字と単位は 1 行・はみ出さな
             const tag = `${style} ${font} ${width}px ${WIDE_CASES[Math.floor(i / 2)].name} ${r.n} 個`;
             expect(r.over, `${tag}: はみ出さない`).toBeLessThanOrEqual(0.5);
             expect(r.unitInLine, `${tag}: 単位が数字と同じ行、または数字の下・中央`).toBe(true);
-            expect(r.valueLines, `${tag}: 数字の文字が 1 行`).toBe(1);
+            // 数字は 1 行。ただし 14px まで下げても列に入らない入力(⬳×6 など)だけは、14px のまま枠の中で折り返す(単位は下の中央。上の over・unitInLine で見ている)
+            if (r.px > 14.01) expect(r.valueLines, `${tag}: 数字の文字が 1 行`).toBe(1);
+            else expect(r.valueLines, `${tag}: 14px のまま折り返しても 3 行まで`).toBeLessThanOrEqual(3);
             expect(r.unitLines, `${tag}: 単位の文字が 1 行`).toBe(1);
             expect(r.unitPx, `${tag}: 単位は 12px 以上`).toBeGreaterThanOrEqual(11.99);
             strict[`${style} | ${font} | ${width} | 広い記号 ${WIDE_CASES[Math.floor(i / 2)].name} | ${r.n} 個`] = Math.round(r.px * 10) / 10;

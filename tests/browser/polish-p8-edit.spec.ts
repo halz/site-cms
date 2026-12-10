@@ -113,7 +113,7 @@ test.describe("F12. サイドバーの文章の欄の下の、リンクの一覧
     expect(ratio(m.danger.fg, m.danger.bg)).toBeGreaterThanOrEqual(4.5);
     // 触っても保存値は変わらない(欄の終わりに 1 字足して、すぐ消す。足した字が一覧の件数を変えず、消すと欄の値が元に戻る)
     const body = page.getByLabel("本文", { exact: true });
-    await body.press("End");
+    await body.evaluate((el: HTMLTextAreaElement) => { el.focus(); el.setSelectionRange(el.value.length, el.value.length); }); // 欄の終わりに置く
     await body.pressSequentially("x");
     await expect(body).toHaveValue(`${value}x`);
     await expect(list.locator("li")).toHaveCount(2);
