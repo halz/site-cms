@@ -142,6 +142,8 @@
   line-height: 1.2;
   color: var(--lp-accent-text);
   text-transform: none;
+  /* P8 の前の修正 F2: 英字の書体に本物の斜体があるのは英字だけ。日本語は、傾けた偽の字形を作らず、まっすぐのまま(本物の斜体を持つ Cormorant の英字は、そのまま斜体) */
+  font-synthesis-style: none;
 }
 :where([data-lp-style][data-lp-label="upper"] .lp-eyebrow) {
   text-transform: uppercase;
