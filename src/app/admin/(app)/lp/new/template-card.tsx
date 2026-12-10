@@ -1,7 +1,8 @@
 "use client";
 
 import { CheckIcon } from "@/lp/host/ui";
-import { LP_PALETTES, type LpData } from "@/lp/core/doc";
+import type { LpData } from "@/lp/core/doc";
+import { styledColors } from "@/lp/core/style";
 import { LP_TEMPLATE_INDUSTRIES, type LpTemplate } from "@/lp/templates";
 import { FOCUS_RING } from "@/lp/editor/modal";
 import { TemplateThumb } from "./template-thumb";
@@ -10,7 +11,8 @@ export const industryLabel = (t: LpTemplate) => LP_TEMPLATE_INDUSTRIES.find((i) 
 
 /** 配色の丸(地・面・強調の 3 つ) */
 export function PaletteDots({ template, size = 16 }: { template: LpTemplate; size?: number }) {
-  const p = LP_PALETTES[template.theme.palette];
+  // 補正のあとの色(お店の色は、読める強調の色に直したもの。ページに出る色と同じ)
+  const p = styledColors(template.design.style, template.design.color);
   return (
     <span className="inline-flex items-center" aria-hidden>
       {[p.bg, p.surface, p.accent].map((c, i) => (

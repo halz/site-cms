@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 import { initialIndustry } from "../initial-industry";
 
-const known = ["salon", "restaurant"];
+const known = ["salon", "sign", "restaurant"];
 const run = (industryParam: string | undefined, templateIndustry: string | null, siteIndustry: string | null) => initialIndustry({ industryParam, templateIndustry, siteIndustry, knownIndustries: known });
 
 describe("initialIndustry", () => {
@@ -23,7 +23,8 @@ describe("initialIndustry", () => {
     expect(run(undefined, null, null)).toBe("all");
   });
   it("知らない業種の名前は無いものとして扱う", () => {
-    expect(run("sign", null, "salon")).toBe("salon");
+    expect(run("hair", null, "salon")).toBe("salon");
+    expect(run("sign", null, "salon")).toBe("sign");
     expect(run("", null, null)).toBe("all");
   });
 });

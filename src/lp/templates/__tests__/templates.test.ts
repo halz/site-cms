@@ -1,74 +1,153 @@
-// 見本(src/lp/templates)の検査: どの見本も、いまあるセクションとデザイン案だけで作られ、文字数・項目数の上限に収まり、
+// 見本(src/lp/templates)の検査(設計 9 章。段階 8): 12 の見本が、表 A・表 C のとおりに作られ、文字数・項目数の上限に収まり、
 // 正規化しても変わらず、公開ページとして描ける。サンプルの文章は数字・固有名詞を「◯」で伏せている
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { defaultProps, LP_SECTION_TYPES, LP_SECTIONS, normalizeLpDoc, normalizeProps, type LpDoc, variantUsesImage } from "@/lp/core/doc";
+import { checkPalette } from "@/lp/core/color";
+import { styledColors } from "@/lp/core/style";
 import { SAMPLE_MIN_LENGTH, sampleLeft, stringLeaves } from "@/lp/core/sample";
 import { setSectionProp } from "@/lp/core/edit";
 import { FULL_DATA, EMPTY_DATA } from "@/lp/core/__tests__/fixtures";
 import { LpView } from "@/lp/ui/lp-view";
 import { buildTemplateDoc, businessKindOf, getTemplate, industryFromBusinessKind, LP_TEMPLATES, LP_TEMPLATE_INDUSTRIES } from "..";
 
-const ID_LIST = ["salon-airy", "salon-pop", "restaurant-greige", "restaurant-mono"];
 const counter = () => {
   let n = 0;
   return () => `t${++n}`;
 };
 const json = <T,>(v: T): T => JSON.parse(JSON.stringify(v));
 
-describe("見本の見た目(P5a: 4 つの見本の値は変えない)", () => {
-  const EXPECTED = {
-    "salon-airy": { palette: "sage", font: "sans", motion: "subtle" },
-    "salon-pop": { palette: "rose", font: "sans", motion: "lively" },
-    "restaurant-greige": { palette: "linen", font: "serif", motion: "subtle" },
-    "restaurant-mono": { palette: "mono", font: "sans", motion: "none" },
-  };
-  it.each(LP_TEMPLATES)("$id: 配色・書体・動きはこれまでのまま。スタイル・色・密度は付けない(従来の見た目)", (t) => {
+/** 表 A: 12 の見本の固定の ID・スタイル・色・余白・固定ボタン・セクションの数 */
+const TABLE_A = {
+  "salon-luxe": { industry: "salon", style: "minimal", color: { kind: "preset", id: "mono" }, density: "airy", fixed: "bottom", n: 10 },
+  "salon-natural": { industry: "salon", style: "natural", color: { kind: "preset", id: "linen" }, density: "normal", fixed: "bottom", n: 14 },
+  "salon-airy": { industry: "salon", style: "minimal", color: { kind: "preset", id: "sage" }, density: "airy", fixed: "bottom", n: 10 },
+  "salon-pop": { industry: "salon", style: "pop", color: { kind: "brand", hex: "#e0457b" }, density: "normal", fixed: "side", n: 13 },
+  "sign-local": { industry: "sign", style: "pop", color: { kind: "brand", hex: "#17807e" }, density: "normal", fixed: "auto", n: 15 },
+  "sign-catalog": { industry: "sign", style: "bold", color: { kind: "preset", id: "steel" }, density: "tight", fixed: "header", n: 14 },
+  "sign-brand": { industry: "sign", style: "minimal", color: { kind: "preset", id: "navy" }, density: "airy", fixed: "header", n: 12 },
+  "sign-sales": { industry: "sign", style: "bold", color: { kind: "brand", hex: "#d9560b" }, density: "tight", fixed: "auto", n: 14 },
+  "restaurant-wa": { industry: "restaurant", style: "classic", color: { kind: "preset", id: "washi" }, density: "airy", fixed: "side", n: 12 },
+  "restaurant-greige": { industry: "restaurant", style: "natural", color: { kind: "brand", hex: "#8a7560" }, density: "normal", fixed: "bottom", n: 11 },
+  "restaurant-mono": { industry: "restaurant", style: "minimal", color: { kind: "preset", id: "mono" }, density: "airy", fixed: "header", n: 8 },
+  "restaurant-street": { industry: "restaurant", style: "pop", color: { kind: "preset", id: "cream" }, density: "normal", fixed: "bottom", n: 12 },
+} as const;
+const ID_LIST = Object.keys(TABLE_A);
+
+/**
+ * 表 C: セクションの並び(type:variant)。表の people:card は、画面にある案の ID の people:cards と読む。
+ * 写真が無いと空の枠・大きな空きになる案は、同じ種類の近い案に替えた(替えた箇所は REPLACED。README の表と同じ):
+ *   hero:split → hero:center / concept:photo → concept:center / price:photo → price:columns
+ */
+const TABLE_C: Record<string, string> = {
+  "salon-luxe": "hero:center concept:side price:list people:feature gallery:scroll flow:vertical faq:accordion notes:box info:table contact:buttons",
+  "salon-natural": "hero:center stats:row concept:center price:columns reasons:cards people:cards gallery:grid flow:horizontal voices:cards faq:accordion notes:cards news:list info:panel contact:cards",
+  "salon-airy": "hero:center stats:band concept:side price:columns gallery:scroll people:list flow:vertical faq:list info:columns contact:split",
+  "salon-pop": "hero:center concept:center stats:band reasons:numbered price:columns gallery:grid people:cards flow:photo voices:bubbles faq:accordion news:cards info:panel contact:cards",
+  "sign-local": "hero:center stats:row reasons:numbered works:grid service:cards price:list flow:vertical clients:names faq:accordion area:tags map:wide voices:cards info:table news:list contact:cards",
+  "sign-catalog": "hero:center stats:band reasons:cards works:table service:list price:columns flow:horizontal clients:kinds faq:list area:list map:split info:columns news:list contact:cards",
+  "sign-brand": "hero:center stats:row works:grid reasons:split service:photo price:list flow:horizontal clients:logos faq:accordion area:tiers info:table contact:split",
+  "sign-sales": "hero:center stats:band works:compare reasons:numbered service:cards price:list flow:vertical clients:logos voices:cards faq:accordion area:tiers map:wide info:table contact:buttons",
+  "restaurant-wa": "hero:center concept:side stats:row reasons:numbered price:columns people:feature timeline:vertical gallery:grid faq:list news:list info:columns contact:cards",
+  "restaurant-greige": "hero:center concept:center reasons:cards price:list gallery:grid people:cards voices:cards faq:accordion news:list info:panel contact:buttons",
+  "restaurant-mono": "hero:center concept:side price:list gallery:scroll people:feature news:list info:table contact:buttons",
+  "restaurant-street": "hero:center concept:center stats:band reasons:numbered price:columns gallery:grid people:cards voices:bubbles news:cards faq:accordion info:panel contact:cards",
+};
+/** 写真が無いときも、頭文字の面・番号の面・帯などで成り立つ案(画面の出し方を、本物の Chromium で確かめた)。ここに無い、写真を使う案は使わない */
+const FACE_ALL_VARIANTS = ["people", "works", "timeline"];
+const FACE_WHEN_NO_PHOTO = ["hero:center", "people:*", "works:*", "timeline:*", "service:photo", "flow:photo", "contact:split"];
+const FIXED = { bottom: "bottom", side: "side", auto: "bottom", header: "none" } as const;
+
+describe("見本の見た目(表 A)", () => {
+  it.each(LP_TEMPLATES)("$id: 新方式のページ(スタイル・色・余白・スタイルの書体)で作られ、固定ボタンは表 A のとおり", (t) => {
+    const a = TABLE_A[t.id as keyof typeof TABLE_A];
+    expect(t.design).toMatchObject({ style: a.style, color: a.color, density: a.density, fixedCta: a.fixed });
     const doc = buildTemplateDoc(t, counter());
-    expect(doc.theme).toMatchObject({ ...EXPECTED[t.id as keyof typeof EXPECTED], layout: "standard" });
-    for (const k of ["style", "color", "density"]) expect(doc.theme).not.toHaveProperty(k);
+    expect(doc.theme).toMatchObject({ style: a.style, color: a.color, density: a.density, font: "style" });
+    expect(doc.fixedCta.mode).toBe(FIXED[a.fixed]);
+    // auto = 下の帯 + ヘッダーのボタン / header = 固定せず、ヘッダーのボタンだけ(どちらもヘッダーのボタンは出す)
+    expect(doc.header.showButton).toBe(true);
+    if (a.fixed === "header") expect(doc.fixedCta.mode).toBe("none");
+  });
+
+  it("⑤ 12 の初期の色は、色の検査(checkPalette。読める強調色・文字との差)を通る", () => {
+    for (const t of LP_TEMPLATES) expect(checkPalette(styledColors(t.design.style, t.design.color)), t.id).toEqual([]);
   });
 });
 
 describe("見本の一覧", () => {
-  it("ID は固定の 4 つ(templates-12.json と同じ)・重ならない", () => {
+  it("① ID は固定の 12(templates-12.json と同じ)・業種ごとに表の順・重ならない", () => {
     expect(LP_TEMPLATES.map((t) => t.id)).toEqual(ID_LIST);
+    expect(new Set(LP_TEMPLATES.map((t) => t.id)).size).toBe(12);
+    expect(LP_TEMPLATES.map((t) => t.industry)).toEqual(ID_LIST.map((id) => TABLE_A[id as keyof typeof TABLE_A].industry));
     expect(getTemplate("salon-pop")?.label).toBe("ポップ");
+    expect(getTemplate("sign-local")?.industry).toBe("sign");
     expect(getTemplate("nothing")).toBeNull();
     expect(getTemplate(null)).toBeNull();
   });
 
-  it("業種は見本の業種に存在する", () => {
+  it("業種は 3 つ(サロン・看板屋・飲食)で、見本の業種に存在する。看板屋の「業種」の文字は看板・サイン製作", () => {
     const ind = new Set(LP_TEMPLATE_INDUSTRIES.map((i) => i.id));
+    expect([...ind]).toEqual(["salon", "sign", "restaurant"]);
     for (const t of LP_TEMPLATES) expect(ind.has(t.industry)).toBe(true);
+    for (const i of ind) expect(LP_TEMPLATES.filter((t) => t.industry === i)).toHaveLength(4);
+    expect(LP_TEMPLATE_INDUSTRIES.find((i) => i.id === "sign")?.label).toBe("看板屋");
     expect(businessKindOf("salon")).toBe("美容室・サロン");
+    expect(businessKindOf("sign")).toBe("看板・サイン製作");
     expect(businessKindOf("restaurant")).toBe("飲食店");
   });
 
-  it("業種の文字から絞り込みの初期値を決める", () => {
+  it("業種の文字から絞り込みの初期値を決める(看板・サイン・屋外広告は看板屋)", () => {
     expect(industryFromBusinessKind("美容室・サロン")).toBe("salon");
     expect(industryFromBusinessKind("飲食店")).toBe("restaurant");
     expect(industryFromBusinessKind("カフェ")).toBe("restaurant");
-    expect(industryFromBusinessKind("看板製作")).toBeNull();
+    for (const k of ["看板・サイン製作", "看板製作", "看板屋", "サイン工房", "屋外広告", "広告美術"]) expect(industryFromBusinessKind(k), k).toBe("sign");
+    expect(industryFromBusinessKind("工務店")).toBeNull();
     expect(industryFromBusinessKind("")).toBeNull();
   });
 
-  it("4 つは見分けがつく(配色・書体・動き・セクションの並びのどれかが違う)", () => {
-    const sig = (t: (typeof LP_TEMPLATES)[number]) => JSON.stringify([t.theme, t.fixedCta, t.sections.map((s) => `${s.type}:${s.variant}`)]);
-    expect(new Set(LP_TEMPLATES.map(sig)).size).toBe(4);
-    // 並びだけでなく、配色か書体も 4 つとも違う組み合わせ
-    expect(new Set(LP_TEMPLATES.map((t) => `${t.theme.palette}/${t.theme.font}/${t.theme.motion}`)).size).toBe(4);
+  it("② セクションの並びは表 C のとおり(写真が無いと成り立たない案だけ、近い案に替えてある)", () => {
+    for (const t of LP_TEMPLATES) {
+      expect(t.sections.map((s) => `${s.type}:${s.variant}`).join(" "), t.id).toBe(TABLE_C[t.id]);
+      expect(t.sections.length, t.id).toBe(TABLE_A[t.id as keyof typeof TABLE_A].n);
+    }
+  });
+
+  it("⑦ 同じ業種の 4 つは見分けがつく(スタイル・色・余白・固定ボタン・最初の 4 つのセクションの組が重ならない)", () => {
+    for (const ind of ["salon", "sign", "restaurant"]) {
+      const sig = LP_TEMPLATES.filter((t) => t.industry === ind).map((t) => JSON.stringify([t.design, t.sections.slice(0, 4).map((s) => `${s.type}:${s.variant}`)]));
+      expect(new Set(sig).size, ind).toBe(4);
+      // 見た目のうち、スタイル・色の組も 4 つとも違う
+      const look = LP_TEMPLATES.filter((t) => t.industry === ind).map((t) => JSON.stringify([t.design.style, t.design.color]));
+      expect(new Set(look).size, ind).toBe(4);
+    }
+  });
+
+  it("④ 看板屋の 4 つは、施工事例(works)・サービス(service)・対応エリア(area)を持ち、事例は 2 つの軸(業種・看板の種類)で絞り込める", () => {
+    for (const t of LP_TEMPLATES.filter((x) => x.industry === "sign")) {
+      const types = t.sections.map((s) => s.type);
+      for (const need of ["works", "service", "area"]) expect(types, `${t.id} に ${need}`).toContain(need);
+      const works = t.sections.find((s) => s.type === "works")!.props as { axisLabels: string[]; items: { tagA: string; tagB: string }[] };
+      expect(works.axisLabels).toEqual(["業種", "看板の種類"]);
+      expect(works.items.length, t.id).toBeGreaterThanOrEqual(5);
+      // 絞り込みが効いて見える: どちらの軸にも、3 つ以上の別々の札がある
+      expect(new Set(works.items.map((i) => i.tagA)).size, `${t.id} 業種`).toBeGreaterThanOrEqual(3);
+      expect(new Set(works.items.map((i) => i.tagB)).size, `${t.id} 看板の種類`).toBeGreaterThanOrEqual(3);
+      for (const i of works.items) expect(`${i.tagA}${i.tagB}`, t.id).not.toMatch(/[0-9０-９]/);
+    }
   });
 });
 
 describe.each(LP_TEMPLATES)("見本 $id", (t) => {
-  it("カードの表示(名前 12 字・説明 30 字・タグ 3 つ × 8 字)に収まる", () => {
+  it("カードの表示(名前 8 字・説明 30 字・タグ 3 つ × 6 字。表 B)に収まり、「おしゃれ」「高級」と言わない", () => {
     expect(t.label.length).toBeGreaterThan(0);
-    expect(t.label.length).toBeLessThanOrEqual(12);
+    expect(t.label.length).toBeLessThanOrEqual(8);
     expect(t.summary.length).toBeLessThanOrEqual(30);
+    expect(t.tags.length).toBeGreaterThan(0);
     expect(t.tags.length).toBeLessThanOrEqual(3);
-    for (const tag of t.tags) expect(tag.length).toBeLessThanOrEqual(8);
+    for (const tag of t.tags) expect(tag.length).toBeLessThanOrEqual(6);
+    expect(`${t.label}${t.summary}${t.tags.join("")}`).not.toMatch(/おしゃれ|オシャレ|高級/);
   });
 
   it("いまあるセクションの種類とデザイン案だけで作られている", () => {
@@ -92,8 +171,9 @@ describe.each(LP_TEMPLATES)("見本 $id", (t) => {
     expect(normalizeLpDoc(json(doc))).toEqual(json(doc));
     expect(doc.sections.map((s) => [s.type, s.variant])).toEqual(t.sections.map((s) => [s.type, s.variant]));
     expect(doc.sections.every((s) => !s.hidden)).toBe(true);
-    expect(doc.theme).toMatchObject(t.theme);
-    expect(doc.fixedCta.mode).toBe(t.fixedCta);
+    expect(doc.theme).toMatchObject({ style: t.design.style, color: t.design.color, density: t.design.density, font: "style" });
+    expect(doc.fixedCta.mode).toBe(FIXED[t.design.fixedCta]);
+    expect(doc.header.showButton).toBe(true);
     expect(doc.meta).toEqual({ title: "", description: "" });
     expect(doc.sample?.template).toBe(t.id);
   });
@@ -128,10 +208,10 @@ describe.each(LP_TEMPLATES)("見本 $id", (t) => {
     expect(left).not.toContain("gallery.heading");
   });
 
-  it("写真なしで成り立つデザイン案だけを使う(写真が主役のメインビジュアルは中央寄せ。写真つきの料金・流れ・コンセプトは使わない)", () => {
+  it("写真なしで成り立つデザイン案だけを使う(写真が無いと空の枠・大きな空きになる案は、近い案に替えてある)", () => {
     for (const s of t.sections) {
-      if (s.type === "hero") expect(s.variant).toBe("center");
-      else if (s.type !== "people" && s.type !== "contact") expect(variantUsesImage(s.type, s.variant), `${s.type}:${s.variant}`).toBe(false);
+      const key = `${s.type}:${s.variant}`;
+      if (variantUsesImage(s.type, s.variant)) expect(FACE_WHEN_NO_PHOTO, `${t.id} ${key}`).toContain(key.replace(/:.*/, (m) => (FACE_ALL_VARIANTS.includes(s.type) ? ":*" : m)));
     }
   });
 
@@ -173,14 +253,13 @@ describe.each(LP_TEMPLATES)("見本 $id", (t) => {
     }
   });
 
-  it("人・スタッフの丸(写真なしのとき名前の頭文字)が、人ごとに変わる。1 人を大きく出す形(灰色の大きな面)は、写真なしでは使わない", () => {
+  it("人・スタッフの丸(写真なしのとき名前の頭文字)が、人ごとに変わる", () => {
     const doc = buildTemplateDoc(t, counter());
     for (const s of doc.sections.filter((x) => x.type === "people")) {
       const items = (s.props as { items: { name: string; photo: string | null }[] }).items;
       const initials = items.map((i) => i.name.trim().slice(0, 1));
       // 「一覧」は丸を出さない(頭文字は見えない)
       if (s.variant !== "list") expect(new Set(initials).size, `${t.id}: ${initials.join("")}`).toBe(initials.length);
-      expect(s.variant).not.toBe("feature");
     }
   });
 
@@ -198,10 +277,10 @@ describe.each(LP_TEMPLATES)("見本 $id", (t) => {
       expect(html.length).toBeGreaterThan(5000);
       expect(html).not.toContain("undefined");
       expect(html).not.toContain("[object Object]");
-      // 見出しのあるセクションは、その見出しが出る(写真が無いと何も出ないギャラリーと、連絡手段の設定が要る予約・問い合わせは除く)
+      // 見出しのあるセクションは、その見出しが出る(写真が無いと何も出ないギャラリー、地図の設定が要る地図、連絡手段の設定が要る予約・問い合わせは除く)
       for (const s of doc.sections) {
         const heading = (s.props as { heading?: string }).heading;
-        if (heading && s.type !== "gallery" && s.type !== "contact") expect(html, `${s.type} が描かれていない`).toContain(heading);
+        if (heading && s.type !== "gallery" && s.type !== "contact" && s.type !== "map") expect(html, `${s.type} が描かれていない`).toContain(heading);
       }
     }
     // サンプルの印は、公開ページの HTML に出さない

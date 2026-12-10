@@ -1,5 +1,5 @@
-// サロン「ポップ」: 太い枠とマーカーで、楽しく見せる遊び心(カラーが得意な美容室向け)
-// 文章の ◯ は、お店の数字・名前・時刻の場所。「例:」で始まる文章は、お店のルールや声の例(お店の人への指示の文は、見本のデータに入れない。案内は画面の帯・印・公開の確認だけ)
+// サロン「ポップ」: 太い枠とマーカーで、楽しく見せる遊び心
+// 文章の ◯ は、お店の数字・名前・時刻の場所。「例:」で始まる文章は、お店のルールの例
 
 import { type LpTemplate, NO_LINKS, templateSection as sec } from "./types";
 
@@ -9,106 +9,115 @@ export const SALON_POP: LpTemplate = {
   label: "ポップ",
   summary: "太い枠とマーカーで、楽しく見せる遊び心",
   tags: ["太い枠", "黄の線", "写真向き"],
-  theme: { palette: "rose", font: "sans", motion: "lively", layout: "standard" },
-  fixedCta: "side",
+  design: { style: "pop", color: { kind: "brand", hex: "#e0457b" }, density: "normal", fixedCta: "side" },
   header: { show: "always", style: "float", tone: "accent" },
   headerLinks: ["price", "people", "faq", "contact"],
-  design: { style: "pop", color: { kind: "brand", hex: "#e0457b" }, density: "normal", fixedCta: "side" },
   sampleShop: { name: "サンプルカラーラボ", address: "東京都〇〇区〇〇 4-5-6", phone: "03-0000-0000", openMin: 600, closeMin: 1200, closedWeekdays: [3] },
   sections: [
     sec("hero", "center", {
-      eyebrow: "HAIR & COLOR",
-      title: "かわいいも、かっこいいも、ぜんぶ。",
-      lead: "気分が上がるカラーとスタイルを、いっしょに見つけましょう。はじめての方も、気軽に相談してください。",
+      eyebrow: "COLOR & CUT",
+      title: "なりたい色、いっしょに見つけよう!",
+      lead: "ハイトーンも、ポイントカラーも。好きを楽しむヘアサロンです。",
       button: { label: "ご予約はこちら", kind: "booking", url: "" },
     }),
     sec("concept", "center", {
-      heading: "好きを、もっと好きに。",
-      body: "「こうなりたい」を、いっしょに描くのが私たちの仕事です。\n流行のカラーも、さりげないイメチェンも、気軽に話してください。\nSNS で見つけた写真を持ってきていただくと、イメージが伝わりやすくなります。",
+      eyebrow: "CONCEPT",
+      heading: "髪で遊ぶ、をもっと気軽に",
+      body: "「こんな色にしたい」を、まず聞かせてください。\n似合う色の提案から、色持ちのお手入れまで、全部おまかせ。\n鏡の前で、わくわくする時間をお届けします。",
     }),
     sec("stats", "band", {
-      eyebrow: "NUMBERS",
-      heading: "ちょっと自慢の数字",
-      lead: "ちょっと自慢したい数字を、ならべてみました。",
+      eyebrow: "",
+      heading: "",
+      lead: "",
       items: [
-        { value: "◯◯◯", unit: "色", label: "カラーの種類", caption: "好みの色が見つかる" },
-        { value: "◯◯", unit: "年", label: "営業年数", caption: "◯◯◯◯年に開業" },
-        { value: "◯◯◯", unit: "人", label: "年間のご来店", caption: "◯◯◯◯年の実績" },
-        { value: "◯◯", unit: "分", label: "駅からの距離", caption: "歩いてすぐ" },
+        { value: "◯", unit: "年", label: "営業", caption: "" },
+        { value: "◯", unit: "名", label: "スタッフ", caption: "" },
+        { value: "◯", unit: "色", label: "カラー剤の種類", caption: "" },
       ],
+      image: null,
     }),
     sec("reasons", "numbered", {
+      eyebrow: "REASON",
       heading: "選ばれる理由",
       lead: "",
       items: [
-        { title: "なりたいを、しっかり聞く", body: "写真やことばで、イメージをうかがいます。似合う色と形を、いっしょに考えます。" },
-        { title: "色にこだわる", body: "髪の状態を見ながら、思い通りの色に近づけるための方法をご提案します。" },
-        { title: "家でも続けやすい", body: "毎朝のセットのコツや、色もちをよくするお手入れの方法をお伝えします。" },
+        { title: "色の相談がしやすい", body: "好きな色の写真を見せてもらえれば、実現の仕方を一緒に考えます。" },
+        { title: "ダメージを抑える工夫", body: "髪の状態を見て、色を入れる順番や薬剤をひとつずつ選びます。" },
+        { title: "色持ちのお手入れ付き", body: "帰ってからのシャンプーや保湿の方法を、その場でお伝えします。" },
       ],
     }),
-    sec("price", "list", {
+    sec("price", "columns", {
       eyebrow: "MENU & PRICE",
       heading: "メニューと料金",
-      lead: "料金は目安です。髪の長さや量で変わる場合は、事前にお伝えします。",
+      lead: "料金は目安です。髪の長さや色の入り方により前後します。",
       categories: [
         {
           name: "カラー",
-          note: "カット・ブロー別(例)",
+          note: "",
           rows: [
-            { name: "ワンカラー", price: "¥◯,◯◯◯", from: true, unit: "", duration: "約◯分", desc: "髪の長さによって料金が変わります。", tag: "人気", photo: null },
-            { name: "ハイライト", price: "¥◯,◯◯◯", from: true, unit: "", duration: "約◯分", desc: "立体感のある、デザインカラーです。", tag: "", photo: null },
-            { name: "ブリーチ", price: "¥◯,◯◯◯", from: true, unit: "", duration: "約◯分", desc: "ハイトーンやビビッドな色を入れたい方に。回数はご相談ください。", tag: "", photo: null },
+            { name: "カラー", price: "¥◯,◯◯◯", from: false, unit: "", duration: "約◯分", desc: "ベーシックな色味を、きれいに入れます。", tag: "", photo: null },
+            { name: "ブリーチカラー", price: "¥◯,◯◯◯", from: true, unit: "", duration: "約◯分", desc: "ハイトーンやビビッドな色に。", tag: "人気", photo: null },
+            { name: "インナーカラー", price: "¥◯,◯◯◯", from: false, unit: "", duration: "約◯分", desc: "見えにくい内側に、さりげなく遊び心を。", tag: "", photo: null },
           ],
         },
         {
-          name: "カット・ケア",
+          name: "カット",
           note: "",
           rows: [
-            { name: "カット", price: "¥◯,◯◯◯", from: false, unit: "", duration: "約◯分", desc: "シャンプー・ブロー込みです(例)。", tag: "", photo: null },
-            { name: "トリートメント", price: "¥◯,◯◯◯", from: false, unit: "", duration: "約◯分", desc: "カラーの色もちを助けます。", tag: "", photo: null },
+            { name: "カット", price: "¥◯,◯◯◯", from: false, unit: "", duration: "約◯分", desc: "色が映えるシルエットに整えます。", tag: "", photo: null },
+            { name: "前髪カット", price: "¥◯,◯◯◯", from: false, unit: "", duration: "約◯分", desc: "気分を変えたいときに気軽にどうぞ。", tag: "", photo: null },
+          ],
+        },
+        {
+          name: "ケア",
+          note: "",
+          rows: [
+            { name: "カラー用トリートメント", price: "¥◯,◯◯◯", from: false, unit: "", duration: "約◯分", desc: "色持ちとつやを助けます。", tag: "", photo: null },
           ],
         },
       ],
-      footnote: "例: 表示は税込です。ブリーチは、回数により追加料金がかかる場合があります。",
+      taxLabel: "incl",
+      footnote: "例: 表示は税込です。",
     }),
     sec("gallery", "grid", { heading: "スタイルギャラリー", lead: "", images: [] }),
     sec("people", "cards", {
       eyebrow: "STAFF",
       heading: "スタッフ",
-      lead: "あなたのお気に入りを探しにきてください。",
+      lead: "",
       items: [
-        { name: "A さん(例)", role: "オーナー・スタイリスト", bio: "派手な色から落ち着いた色まで、なんでも相談してください。お客様の「好き」を引き出します。", facts: ["経験 ◯ 年", "得意: ◯◯", ""], photo: null, links: [...NO_LINKS] },
-        { name: "B さん(例)", role: "カラーリスト", bio: "ハイライトとブリーチが得意です。色の相談は、まず私にどうぞ。", facts: ["経験 ◯ 年", "", ""], photo: null, links: [...NO_LINKS] },
-        { name: "C さん(例)", role: "スタイリスト", bio: "ショートとボブが得意です。毎日のセットが楽になる形を提案します。", facts: ["経験 ◯ 年", "", ""], photo: null, links: [...NO_LINKS] },
+        { name: "オーナー ◯◯", role: "オーナー・カラリスト", bio: "派手な色から落ち着いた色まで、似合う色を一緒に探します。", facts: ["経験 ◯ 年", "得意: ◯◯", ""], photo: null, links: [...NO_LINKS] },
+        { name: "スタイリスト ◯◯", role: "スタイリスト", bio: "ボブとショートの、遊びのあるカットが得意です。", facts: ["経験 ◯ 年", "", ""], photo: null, links: [...NO_LINKS] },
+        { name: "アシスタント ◯◯", role: "アシスタント", bio: "シャンプーと、お客様との会話を担当しています。", facts: ["", "", ""], photo: null, links: [...NO_LINKS] },
       ],
     }),
-    sec("flow", "horizontal", {
+    sec("flow", "photo", {
       eyebrow: "FLOW",
       heading: "ご来店の流れ",
-      lead: "はじめての方も、ゆったり過ごしていただけます。",
+      lead: "",
       steps: [
-        { title: "ご予約", body: "ボタンまたはお電話で、ご希望の日時とメニューをお知らせください。", duration: "", image: null },
-        { title: "カウンセリング", body: "なりたいイメージと髪の状態をうかがい、施術内容と料金をご案内します。", duration: "約◯分", image: null },
-        { title: "施術", body: "お飲み物をお出ししますので、雑誌や音楽を楽しみながらお過ごしください。", duration: "約◯分", image: null },
-        { title: "仕上げ・お会計", body: "お手入れの方法をお伝えします。次回のご来店の目安もご案内します。", duration: "", image: null },
+        { title: "ご予約", body: "ボタンまたはお電話で、日時と気になるメニューを教えてください。", duration: "", image: null },
+        { title: "相談", body: "なりたい色や雰囲気の写真を、見せてください。", duration: "約◯分", image: null },
+        { title: "施術", body: "色を入れて、時間をおきます。雑誌やドリンクでくつろいでください。", duration: "約◯分", image: null },
+        { title: "仕上げ", body: "スタイリングのコツと、色持ちのお手入れをお伝えします。", duration: "", image: null },
       ],
     }),
     sec("voices", "bubbles", {
+      eyebrow: "VOICE",
       heading: "お客様の声",
-      note: "",
+      note: "ご感想は、お客様のご了承を得て掲載しています。",
       items: [
-        { text: "例: 思っていた通りの色になりました。お手入れの方法も教えてもらえて、家でも楽しめています。", name: "◯◯ さん", attribute: "◯◯代・会社員" },
-        { text: "例: はじめてのブリーチで不安でしたが、ていねいに説明してもらえて安心でした。", name: "◯◯ さん", attribute: "◯◯代・学生" },
-        { text: "例: ショートにするのは勇気がいりましたが、朝のセットが楽になって大満足です。", name: "◯◯ さん", attribute: "◯◯代・主婦" },
+        { text: "写真を見せたら、すぐに色を決めてくれました。思った通りの仕上がりでうれしいです!", name: "◯◯様", attribute: "◯代・学生" },
+        { text: "ダメージが心配でしたが、毎回ていねいに説明してくれるので安心です。", name: "◯◯様", attribute: "◯代・会社員" },
+        { text: "スタッフさんがみんな明るくて、通うのが楽しみになりました。", name: "◯◯様", attribute: "◯代・販売員" },
       ],
     }),
     sec("faq", "accordion", {
       heading: "よくある質問",
       items: [
-        { q: "ブリーチは何回かかりますか？", a: "髪の状態と希望の色によって変わります。カウンセリングで、回数と料金の目安をお伝えします。" },
-        { q: "はじめてでも大丈夫ですか？", a: "もちろんです。ご不安なことは、ご予約のときにお知らせください。" },
-        { q: "学生の割引はありますか？", a: "例: 学生の方は、◯◯メニューが◯％オフになります。" },
-        { q: "日時の変更やキャンセルはできますか？", a: "例: ◯日前までにご連絡いただければ、無料で変更できます。" },
+        { q: "ブリーチはダメージが心配です。", a: "髪の状態を見てから、無理のない方法をご提案します。まずは相談だけでも大丈夫です。" },
+        { q: "学生でも利用できますか？", a: "例: 学生の方向けの割引を、期間限定でご用意しています。" },
+        { q: "予約の変更はできますか？", a: "例: ◯日前までにご連絡いただければ、変更できます。" },
+        { q: "支払い方法を教えてください。", a: "例: 現金・クレジットカード・◯◯Pay に対応しています。" },
       ],
     }),
     sec("news", "cards", {
@@ -116,21 +125,19 @@ export const SALON_POP: LpTemplate = {
       heading: "お知らせ",
       lead: "",
       limit: 3,
-      staleDays: 180,
+      staleDays: 0,
       items: [
-        { date: "", title: "例: ◯月の営業日のお知らせ", body: "お休みや営業時間の変更を、お知らせします。", tag: "営業", url: "", image: null },
-        { date: "", title: "例: 新しいカラーメニューのご案内", body: "新しいメニューや期間限定のキャンペーンを、お知らせします。", tag: "新着", url: "", image: null },
-        { date: "", title: "例: ご予約が取りやすい時間帯", body: "平日の昼間は、比較的ご予約が取りやすくなっています。", tag: "お得", url: "", image: null },
+        { date: "", title: "新色が入りました", body: "例: 春にぴったりの新しい色を、◯種類そろえています。", tag: "お知らせ", url: "", image: null },
+        { date: "", title: "学生応援キャンペーン", body: "例: ◯月◯日まで、学生の方はカラーがお得になります。", tag: "キャンペーン", url: "", image: null },
       ],
     }),
     sec("info", "panel", {
       eyebrow: "INFO",
-      heading: "ご利用案内",
-      lead: "お越しの前に、知っておきたいことをまとめました。",
+      heading: "店舗情報",
+      lead: "",
       rows: [
         { label: "お支払い", value: "例: 現金・クレジットカード・◯◯Pay", kind: "text" },
         { label: "駐車場", value: "◯台あり", kind: "text" },
-        { label: "ご予約", value: "◯日前までにご連絡いただくと、ご希望の日時をお取りしやすくなります", kind: "text" },
       ],
       shopRows: true,
       note: "",
@@ -138,11 +145,11 @@ export const SALON_POP: LpTemplate = {
     sec("contact", "cards", {
       eyebrow: "CONTACT",
       heading: "ご予約・お問い合わせ",
-      lead: "ご希望の方法で、お気軽にご連絡ください。",
+      lead: "気軽に連絡してね!",
       methods: [
         { ref: "auto:booking", label: "", note: "", primary: true },
         { ref: "auto:tel", label: "", note: "受付 ◯:◯◯〜◯:◯◯", primary: false },
-        { ref: "auto:instagram", label: "", note: "DM でのご相談もどうぞ", primary: false },
+        { ref: "auto:instagram", label: "", note: "新しいスタイルを毎日更新", primary: false },
       ],
       image: null,
     }),

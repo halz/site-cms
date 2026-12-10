@@ -1,5 +1,5 @@
-// 飲食「グレージュ」: グレージュの落ち着いた、文字のメニュー向き(食堂・ビストロ・和食など)
-// 文章の ◯ は、お店の数字・名前・時刻・値段の場所。「例:」で始まる文章は、お店のルールや声の例(お店の人への指示の文は、見本のデータに入れない。案内は画面の帯・印・公開の確認だけ)
+// 飲食「グレージュ」: グレージュの落ち着いた、文字のメニュー向き(カフェ・ビストロ・洋食・食堂など)
+// 文章の ◯ は、お店の数字・名前・時刻・値段の場所。「例:」で始まる文章は、お店のルールや声の例
 
 import { type LpTemplate, NO_LINKS, templateSection as sec } from "./types";
 
@@ -9,92 +9,92 @@ export const RESTAURANT_GREIGE: LpTemplate = {
   label: "グレージュ",
   summary: "グレージュの落ち着いた、文字のメニュー向き",
   tags: ["文字メニュー", "落ち着き", "生成り"],
-  theme: { palette: "linen", font: "serif", motion: "subtle", layout: "standard" },
-  fixedCta: "bottom",
-  header: { show: "hero", style: "bar", tone: "base" },
-  headerLinks: ["price", "people", "news", "info"],
   design: { style: "natural", color: { kind: "brand", hex: "#8a7560" }, density: "normal", fixedCta: "bottom" },
-  sampleShop: { name: "サンプル食堂", address: "東京都〇〇区〇〇 1-2-3", phone: "03-0000-0000", openMin: 690, closeMin: 1320, closedWeekdays: [1] },
+  header: { show: "always", style: "bar", tone: "base" },
+  headerLinks: ["price", "people", "faq", "info"],
+  sampleShop: { name: "サンプル食堂", address: "東京都〇〇区〇〇 3-5-7", phone: "03-0000-0000", openMin: 660, closeMin: 1260, closedWeekdays: [3] },
   sections: [
     sec("hero", "center", {
-      eyebrow: "RESTAURANT",
-      title: "ゆっくり、ごちそうさま。",
-      lead: "季節の食材を使った料理と、落ち着いた時間をご用意しています。ランチもディナーも、ご予約をおすすめします。",
+      eyebrow: "NEIGHBORHOOD TABLE",
+      title: "やわらかな時間と、ていねいな一皿。",
+      lead: "ゆっくり過ごせる席と、毎日つくる家庭の味を少しだけ丁寧にした料理をご用意しています。",
       button: { label: "席を予約する", kind: "booking", url: "" },
     }),
     sec("concept", "center", {
-      heading: "料理への思い",
-      body: "旬の食材を、シンプルに。素材のおいしさを引き出すことを、いちばん大切にしています。\n仕入れは毎朝、その日いちばんよいものを選び、できたてをお出しします。\nお酒に合う一皿も、ご用意しています。",
+      heading: "お店のこと",
+      body: "特別な日でなくても、ふらりと立ち寄れる場所でありたい。\nそんな思いから、気取らない料理と、くつろげる席をととのえました。\n素材はなるべく近くの農家さんから。味つけはやさしく、食べ終えたあとに、ほっとできるように。",
     }),
     sec("reasons", "cards", {
-      heading: "お店のこだわり",
+      eyebrow: "POINT",
+      heading: "こんなお店です",
       lead: "",
       items: [
-        { title: "旬の食材", body: "季節ごとに、その時期いちばんおいしいものを選びます。メニューは仕入れによって変わります。" },
-        { title: "手づくり", body: "ソースやだしは、毎日お店で仕込んでいます。素材の味が活きる、やさしい味つけです。" },
-        { title: "ゆったりした席", body: "ひとりでも、ご家族でも、ご友人とでも。落ち着いて過ごしていただけます。" },
+        { title: "毎日つくる", body: "ソースも、スープも、デザートも、店で毎日仕込んでいます。" },
+        { title: "近くの食材", body: "野菜や卵は、近くの農家さんから届くものを中心に使っています。" },
+        { title: "ひとりでも気軽に", body: "カウンターもあり、ひとりのお客様も多くいらっしゃいます。" },
       ],
     }),
     sec("price", "list", {
       eyebrow: "MENU",
-      heading: "お品書き",
+      heading: "メニュー",
       lead: "仕入れにより、内容が変わることがあります。",
       categories: [
         {
           name: "ランチ",
-          note: "例: ◯:◯◯〜◯:◯◯ / サラダ・スープ付き",
+          note: "例: ◯◯:◯◯〜◯◯:◯◯・サラダとスープ付き",
           rows: [
-            { name: "本日のランチ", price: "¥◯,◯◯◯", from: false, unit: "", duration: "", desc: "肉か魚をお選びいただけます。内容は日替わりです。", tag: "人気", photo: null },
-            { name: "季節のパスタランチ", price: "¥◯,◯◯◯", from: false, unit: "", duration: "", desc: "旬の野菜を使った、手打ちのパスタです。", tag: "", photo: null },
-            { name: "お子様ランチ", price: "¥◯,◯◯◯", from: false, unit: "", duration: "", desc: "小さなお子様向けの、やさしい味つけです。", tag: "", photo: null },
+            { name: "日替わりプレート", price: "¥◯,◯◯◯", from: false, unit: "", duration: "", desc: "その日のメインに、副菜を添えて。", tag: "人気", photo: null },
+            { name: "◯◯のハンバーグ", price: "¥◯,◯◯◯", from: false, unit: "", duration: "", desc: "手ごねの肉を、じっくり焼き上げました。", tag: "", photo: null },
+            { name: "季節のパスタ", price: "¥◯,◯◯◯", from: false, unit: "", duration: "", desc: "旬の野菜をたっぷりと。", tag: "", photo: null },
           ],
         },
         {
           name: "ディナー",
-          note: "例: ◯◯:◯◯ まで",
+          note: "",
           rows: [
-            { name: "おまかせコース", price: "¥◯,◯◯◯", from: false, unit: "", duration: "", desc: "前菜・メイン・デザートの全◯品。ご予約の方に。", tag: "", photo: null },
-            { name: "本日の鮮魚料理", price: "¥◯,◯◯◯", from: false, unit: "", duration: "", desc: "その日に届いた魚を、いちばんおいしい形で。", tag: "", photo: null },
-            { name: "季節の前菜の盛り合わせ", price: "¥◯,◯◯◯", from: false, unit: "", duration: "", desc: "お酒のおともに、少しずついろいろと。", tag: "", photo: null },
+            { name: "◯◯の煮込み", price: "¥◯,◯◯◯", from: false, unit: "", duration: "", desc: "時間をかけて煮込んだ、やわらかな一皿。", tag: "", photo: null },
+            { name: "旬の魚のソテー", price: "¥◯,◯◯◯", from: false, unit: "", duration: "", desc: "その日届いた魚を、香ばしく。", tag: "", photo: null },
+            { name: "ディナーコース", price: "¥◯,◯◯◯", from: false, unit: "", duration: "", desc: "前菜からデザートまで、全◯品。", tag: "", photo: null },
           ],
         },
         {
-          name: "ドリンク",
+          name: "デザート・ドリンク",
           note: "",
           rows: [
-            { name: "グラスワイン", price: "¥◯,◯◯◯", from: true, unit: "", duration: "", desc: "赤・白・泡をご用意しています。", tag: "", photo: null },
-            { name: "ノンアルコール", price: "¥◯◯◯", from: true, unit: "", duration: "", desc: "季節のジュースやお茶など。", tag: "", photo: null },
+            { name: "手づくりプリン", price: "¥◯◯◯", from: false, unit: "", duration: "", desc: "かためで、やさしい甘さです。", tag: "", photo: null },
+            { name: "コーヒー・紅茶", price: "¥◯◯◯", from: false, unit: "", duration: "", desc: "おかわりもできます。", tag: "", photo: null },
           ],
         },
       ],
-      footnote: "例: 表示は税込です。アレルギーのある方は、ご予約の際にお知らせください。",
+      footnote: "例: 表示は税込です。",
     }),
     sec("gallery", "grid", { heading: "お店と料理の写真", lead: "", images: [] }),
     sec("people", "cards", {
       eyebrow: "STAFF",
       heading: "お店の人",
-      lead: "お待ちしています。",
+      lead: "いつもの顔で、お迎えします。",
       items: [
-        { name: "店主 ◯◯", role: "オーナーシェフ", bio: "◯◯で修業を重ね、◯◯◯◯年に開店しました。素材の味をそのまま味わっていただける料理を目指しています。", facts: ["料理歴 ◯◯ 年", "", ""], photo: null, links: [...NO_LINKS] },
-        { name: "ホール ◯◯", role: "ホール・ソムリエ", bio: "お料理に合う飲み物を、ご案内します。お気軽におたずねください。", facts: ["", "", ""], photo: null, links: [...NO_LINKS] },
+        { name: "店主 ◯◯", role: "料理担当", bio: "◯◯年、洋食店で修業。毎日の仕込みを楽しんでいます。", facts: ["", "", ""], photo: null, links: [...NO_LINKS] },
+        { name: "ホール ◯◯", role: "接客担当", bio: "お席のご案内と、飲み物をお出ししています。", facts: ["", "", ""], photo: null, links: [...NO_LINKS] },
+        { name: "パティシエ ◯◯", role: "デザート担当", bio: "プリンと焼き菓子を、毎朝焼いています。", facts: ["", "", ""], photo: null, links: [...NO_LINKS] },
       ],
     }),
     sec("voices", "cards", {
       heading: "お客様の声",
-      note: "",
+      note: "例: ご来店のお客様からいただいた、ご感想です。",
       items: [
-        { text: "例: 素材の味がしっかりしていて、どれも優しい味でした。ゆっくり話せる雰囲気で、また来たいです。", name: "◯◯ さん", attribute: "◯◯代・ご夫婦" },
-        { text: "例: 子ども連れでも気兼ねなく過ごせました。お店の方の気づかいがうれしかったです。", name: "◯◯ さん", attribute: "◯◯代・ご家族" },
-        { text: "例: 記念日に利用しました。お願いしたお祝いの用意も、すてきに仕上げていただきました。", name: "◯◯ さん", attribute: "◯◯代・会社員" },
+        { text: "例: ゆっくりできて、食事のあとも居心地がよく、つい長居してしまいます。", name: "◯◯ 様", attribute: "例: 近所の方" },
+        { text: "例: ハンバーグがやさしい味で、毎週のように通っています。", name: "◯◯ 様", attribute: "例: ご家族連れ" },
+        { text: "例: 一人でも入りやすく、仕事帰りの楽しみになりました。", name: "◯◯ 様", attribute: "例: 会社帰りの方" },
       ],
     }),
     sec("faq", "accordion", {
       heading: "よくある質問",
       items: [
-        { q: "予約は必要ですか？", a: "ご予約がなくてもご案内できる場合があります。お席を確実にお取りするため、ご予約をおすすめします。" },
-        { q: "貸切はできますか？", a: "例: ◯名様から貸切にできます。日程・人数・ご予算を、お問い合わせください。" },
-        { q: "子ども連れでも行けますか？", a: "例: お子様用のいす・食器をご用意しています。" },
-        { q: "アレルギーや苦手な食材に対応できますか？", a: "ご予約のときにお知らせください。できる範囲で対応します。内容によっては、お受けできない場合があります。" },
+        { q: "予約はできますか？", a: "はい、お電話か予約ボタンから承ります。席に空きがあれば、当日のご来店も歓迎です。" },
+        { q: "お子様連れでもよいですか？", a: "例: お子様用の椅子と食器をご用意しています。お気軽にお越しください。" },
+        { q: "アレルギーに対応できますか？", a: "ご予約のときか、ご注文の前にお知らせください。できる範囲で対応します。" },
+        { q: "持ち帰りはできますか？", a: "例: 一部のメニューは、お持ち帰りいただけます。" },
       ],
     }),
     sec("news", "list", {
@@ -104,20 +104,19 @@ export const RESTAURANT_GREIGE: LpTemplate = {
       limit: 3,
       staleDays: 180,
       items: [
-        { date: "", title: "例: ◯月の営業日のお知らせ", body: "お休みや営業時間の変更を、お知らせします。", tag: "営業", url: "", image: null },
-        { date: "", title: "例: 季節のコースが始まります", body: "旬の食材を使った新しいコースをご用意しました。", tag: "新着", url: "", image: null },
-        { date: "", title: "例: 年末年始の営業について", body: "お休みの期間と、ご予約の受付についてお知らせします。", tag: "営業", url: "", image: null },
+        { date: "", title: "例: 秋の新メニューが始まります", body: "旬の食材を使った新しい料理をご用意しました。", tag: "新着", url: "", image: null },
+        { date: "", title: "例: ◯月の休業日のお知らせ", body: "お休みの日を、お知らせします。", tag: "営業", url: "", image: null },
+        { date: "", title: "例: ランチの時間が変わります", body: "ランチの提供時間をお知らせします。", tag: "営業", url: "", image: null },
       ],
     }),
     sec("info", "panel", {
       eyebrow: "INFO",
       heading: "お店の情報",
-      lead: "お越しの前に、知っておきたいことをまとめました。",
+      lead: "",
       rows: [
-        { label: "席数", value: "◯席(カウンター◯席・テーブル◯席)", kind: "text" },
+        { label: "席数", value: "◯席(カウンター◯席)", kind: "text" },
         { label: "お支払い", value: "例: 現金・クレジットカード・◯◯Pay", kind: "text" },
-        { label: "駐車場", value: "◯台あり", kind: "text" },
-        { label: "ご予約", value: "◯名様以上は、◯日前までにご連絡ください", kind: "text" },
+        { label: "お席のご予約", value: "◯名様から承ります", kind: "text" },
       ],
       shopRows: true,
       note: "",
@@ -125,10 +124,10 @@ export const RESTAURANT_GREIGE: LpTemplate = {
     sec("contact", "buttons", {
       eyebrow: "CONTACT",
       heading: "ご予約・お問い合わせ",
-      lead: "ご希望の方法で、お気軽にご連絡ください。",
+      lead: "席のご予約は、お電話か予約ボタンから。",
       methods: [
         { ref: "auto:booking", label: "", note: "", primary: true },
-        { ref: "auto:tel", label: "", note: "受付 ◯:◯◯〜◯:◯◯", primary: false },
+        { ref: "auto:tel", label: "", note: "受付 ◯◯:◯◯〜◯◯:◯◯", primary: false },
       ],
       image: null,
     }),

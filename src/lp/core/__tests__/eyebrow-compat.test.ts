@@ -16,8 +16,9 @@ const asSavedByMain = (doc: LpDoc): LpDoc => ({
   ...doc,
   sections: doc.sections.map((s) => {
     if (!EYEBROW_ADDED.has(s.type)) return s;
+    // main の見本・既定は eyebrow が空。P8 の 12 見本は英字ラベルを持つので、その値は保存値のまま残す(空のものだけ取り除く)
     const { eyebrow, ...rest } = s.props as Record<string, unknown>;
-    expect(eyebrow ?? "", `${s.type}: 見本・既定は空`).toBe("");
+    if (typeof eyebrow === "string" && eyebrow !== "") return s;
     return { ...s, props: rest } as typeof s;
   }),
 });

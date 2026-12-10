@@ -288,6 +288,11 @@
   width: 18px;
   height: 18px;
 }
+/* P8: スマホの幅で出るメニューのボタン(従来 38px)は、触る場所の目標 44px にする。新しい方式のページ([data-lp-style])だけ。従来方式の見た目は変えない(HTML も変わらない) */
+[data-lp-style] .lp-header-menu-btn {
+  min-width: 44px;
+  height: 44px;
+}
 .lp-header-tel-num {
   display: none;
   font-size: 13px;

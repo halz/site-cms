@@ -1,9 +1,10 @@
 // 見本(テンプレート)の型。純粋なデータだけ(画面・DB・サーバーを読まない)。
 // 見本は「セクションの並び + 各セクションのデザイン案 + サンプルの文章 + 配色など」。写真は持たない(写真なしで成り立つデザイン案を選ぶ)
 
-import type { LpFixedCtaMode, LpFontId, LpHeader, LpLayoutId, LpMotionId, LpPaletteId, LpSectionProps, LpSectionType } from "@/lp/core/doc";
+import type { LpHeader, LpSectionProps, LpSectionType } from "@/lp/core/doc";
+import type { LpColor, LpDensity, LpStyleId } from "@/lp/core/style";
 
-export type LpTemplateIndustry = "salon" | "restaurant";
+export type LpTemplateIndustry = "salon" | "sign" | "restaurant";
 
 /** 見本の 1 セクション。props は一部だけ書く(書かなかった欄は、その種類の既定の内容) */
 export type LpTemplateSection = { type: LpSectionType; variant: string; props: Record<string, unknown> };
@@ -12,15 +13,14 @@ export type LpTemplateSection = { type: LpSectionType; variant: string; props: R
 export const templateSection = <T extends LpSectionType>(type: T, variant: string, props: Partial<LpSectionProps[T]>): LpTemplateSection => ({ type, variant, props });
 
 /**
- * 設計(templates-12.json)の配色・文字の雰囲気。いまの配色の仕組み(5 配色・2 書体)にはまだ無いので、
- * 値は「いまある一番近いもの」(LpTemplate.theme)で代用し、設計の値はここに残す(店の色・書体の系統・余白ができたときに、これで置き換える)
+ * 見本の見た目(設計 9 章の表 A)。新方式のページ(style あり・書体はスタイルの書体)として作る。
+ * fixedCta: bottom / side = 画面に固定するボタン(下の帯・横)/ auto = 下の帯 + ヘッダーのボタン / header = 固定せず、ヘッダーのボタンだけ
  */
 export type LpTemplateDesign = {
-  style: "minimal" | "natural" | "pop";
-  color: { kind: "preset"; id: string } | { kind: "brand"; hex: string };
-  density: "airy" | "normal";
-  /** 設計では「ヘッダーのボタンだけ」(header)。いまの画面に固定するボタンは bottom / side / none の 3 つなので none で代用する */
-  fixedCta: LpFixedCtaMode | "header" | "auto";
+  style: LpStyleId;
+  color: LpColor;
+  density: LpDensity;
+  fixedCta: "bottom" | "side" | "auto" | "header";
 };
 
 export type LpTemplate = {
@@ -33,15 +33,12 @@ export type LpTemplate = {
   summary: string;
   /** カードのタグ(3 つまで・8 字まで) */
   tags: string[];
-  /** いまある配色・書体・動き・組み方のうち、設計に一番近いもの(適用する値) */
-  theme: { palette: LpPaletteId; font: LpFontId; motion: LpMotionId; layout: LpLayoutId };
-  /** 画面に固定するボタン(いまの 3 つ) */
-  fixedCta: LpFixedCtaMode;
+  /** スタイル・色・余白・固定ボタン(表 A) */
+  design: LpTemplateDesign;
   /** ヘッダーの出し方の違い(ほかは既定) */
   header: Partial<Pick<LpHeader, "show" | "style" | "tone" | "phone" | "hours">>;
   /** ヘッダーのページ内のリンクにする種類(ページの上から見て最初の 1 つずつ。写真が無いと出ないギャラリーは選ばない) */
   headerLinks: LpSectionType[];
-  design: LpTemplateDesign;
   sections: LpTemplateSection[];
   /** 縮小表示・「大きく見る」に出す「例」の店の情報(お店の情報がまだ空のときだけ使う) */
   sampleShop: { name: string; address: string; phone: string; openMin: number; closeMin: number; closedWeekdays: number[] };
@@ -50,6 +47,7 @@ export type LpTemplate = {
 /** 業種(見本の絞り込み)。businessKind はサイトの設定の「業種」に入れる文字 */
 export const LP_TEMPLATE_INDUSTRIES: { id: LpTemplateIndustry; label: string; businessKind: string }[] = [
   { id: "salon", label: "サロン", businessKind: "美容室・サロン" },
+  { id: "sign", label: "看板屋", businessKind: "看板・サイン製作" },
   { id: "restaurant", label: "飲食", businessKind: "飲食店" },
 ];
 
