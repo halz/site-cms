@@ -13,6 +13,8 @@ import { areaShown } from "@/lp/sections/industry/area/def";
 import { clientsFilled } from "@/lp/sections/industry/clients/def";
 import { notesFilled } from "@/lp/sections/industry/notes/def";
 import { serviceFilled } from "@/lp/sections/industry/service/def";
+import { timelineChars, timelineFilled } from "@/lp/sections/industry/timeline/def";
+import { worksFilled } from "@/lp/sections/industry/works/def";
 import { visibleNews } from "@/lp/sections/core/news/def";
 import { shownPriceCategories } from "@/lp/sections/core/price/def";
 import { pickReviews } from "@/lp/sections/social/reviews/def";
@@ -53,7 +55,7 @@ const NONE: LpMetrics = { rendered: false, items: 0, chars: 0, media: false, tab
 const m = (items: number, chars: number, extra: Partial<Pick<LpMetrics, "media" | "table">> = {}): LpMetrics => ({ rendered: true, items, chars, media: false, table: false, ...extra });
 
 /**
- * 内容の量を数える(25 種類)。数え方の表は src/lp/README.md「余白と帯」。
+ * 内容の量を数える(27 種類)。数え方の表は src/lp/README.md「余白と帯」。
  * 編集画面も同じ数え方(編集画面だけ見える空の案内・空の項目は数えない)
  */
 export function sectionMetrics(s: LpSection, data: LpData): LpMetrics {
@@ -162,6 +164,15 @@ export function sectionMetrics(s: LpSection, data: LpData): LpMetrics {
     case "clients": {
       const xs = s.props.items.filter(clientsFilled);
       return xs.length ? m(xs.length, 0) : NONE;
+    }
+    // 業種向け(P7b): 施工事例 = 写真の枠(または帯)を持つので media(一覧表は表 = table)/ 年表 = 本文の字数・写真つきで写真のある項目があれば media。どちらも自分の色(強調色の帯)は持たない
+    case "works": {
+      const xs = s.props.items.filter((x) => worksFilled(x, s.variant));
+      return xs.length ? m(xs.length, 0, s.variant === "table" ? { table: true } : { media: true }) : NONE;
+    }
+    case "timeline": {
+      const xs = s.props.items.filter(timelineFilled);
+      return xs.length ? m(xs.length, sum(xs.map((x) => x.body)), { media: s.variant === "photo" && xs.some((x) => x.image) }) : NONE;
     }
   }
 }
@@ -289,6 +300,8 @@ export function sectionCounts(s: LpSection, mt: Pick<LpMetrics, "items">): numbe
   }
   // 取引先: [出る項目の数, 種別の数(空でない種別。種別ごとの列数を決める)]
   if (s.type === "clients") return [mt.items, new Set(s.props.items.filter(clientsFilled).map((x) => x.kind.trim()).filter(Boolean)).size];
+  // 年表: [出る項目の数, 文章の字数(題名 + 本文。「文章」の 2 段組を決める)]
+  if (s.type === "timeline") return [mt.items, timelineChars(s.props.items.filter(timelineFilled))];
   return [mt.items];
 }
 

@@ -42,6 +42,9 @@ export const LP_LIST_MAX = {
   areaGroups: 4,
   areaPlaces: 40,
   clients: 24,
+  // 業種向け(P7b): 施工事例 24 件 / 年表 16 件
+  works: 24,
+  timeline: 16,
 } as const;
 
 /** 英字の小見出し(eyebrow)の文字数の上限。新しい種類(料金・基本情報など)と、従来の種類のどちらも同じ。空 = 種類から自動で補う(core/chapters.ts) */

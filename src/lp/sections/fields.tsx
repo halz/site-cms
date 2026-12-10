@@ -25,6 +25,8 @@ import { AreaFields } from "./industry/area/fields";
 import { ClientsFields } from "./industry/clients/fields";
 import { NotesFields } from "./industry/notes/fields";
 import { ServiceFields } from "./industry/service/fields";
+import { TimelineFields } from "./industry/timeline/fields";
+import { WorksFields } from "./industry/works/fields";
 import { CampaignFields } from "./salon/campaign/fields";
 import { MenuFields } from "./salon/menu/fields";
 import { StaffFields } from "./salon/staff/fields";
@@ -58,6 +60,8 @@ export const SECTION_FIELDS: { [T in LpSectionType]: ComponentType<FieldsProps<T
   notes: NotesFields,
   area: AreaFields,
   clients: ClientsFields,
+  works: WorksFields,
+  timeline: TimelineFields,
 };
 
 /** セクションの「内容」の欄を、その種類の編集フォームで出す */

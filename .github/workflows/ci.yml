@@ -45,18 +45,18 @@ jobs:
   # 実ブラウザ(Chromium)での自動テスト。npm test(Vitest)とは別のジョブ: 入力・貼り付け・元に戻す・太字とリンク・直接編集の操作を、本物のブラウザで確かめる。
   # 本番と同じ起動(next start)を、使い捨ての DB(ジョブの一時フォルダー)で立てる。外へは通信しない(テストが localhost 以外を止める)。
   # 手元では、npm run build のあと npm run test:browser(初回だけ npx playwright install chromium)。手元は分けずに全部流れる。
-  # 1 本で約 21〜24 分かかっていたので、4 つの分割(matrix)に分けて同時に流す。どのファイルをどの分割に入れるかは tests/browser/shards.json
-  # (実測の秒数で、4 つの合計がそろうように分けた。分割のジョブ全体は約 7〜9 分で、そのうちテスト本体が約 5〜6 分。残りは npm ci・ブラウザの準備・ビルド)。
+  # 1 本で約 21〜24 分かかっていたので、5 つの分割(matrix)に分けて同時に流す。どのファイルをどの分割に入れるかは tests/browser/shards.json
+  # (実測の秒数で、5 つの合計がそろうように分けた。4 つのときは最も遅い分割が約 9.5 分だったので、業種向けの spec を足すときに 5 つにした。分割のジョブ全体は約 7〜9 分で、そのうちテスト本体が約 4〜5 分。残りは npm ci・ブラウザの準備・ビルド)。
   # 分割ごとに別のマシン・別の使い捨て DB・別のサーバーなので、互いに干渉しない。
   # ビルドは分割ごとに行う(約 1 分): ビルド結果(約 320MB)を受け渡すより、並べて流すほうが早い
   browser-shard:
-    name: browser (${{ matrix.shard }}/4)
+    name: browser (${{ matrix.shard }}/5)
     runs-on: ubuntu-latest
     timeout-minutes: 20
     strategy:
       fail-fast: false # 1 つが落ちても、ほかの分割は最後まで流す(どれが落ちたかを 1 回で全部見るため)
       matrix:
-        shard: [1, 2, 3, 4]
+        shard: [1, 2, 3, 4, 5]
     env:
       ADMIN_PASSWORD: ci-dummy-staff-password
       GOD_PASSWORD: ci-dummy-owner-password

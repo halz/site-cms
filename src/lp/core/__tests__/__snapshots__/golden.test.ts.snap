@@ -2675,6 +2675,123 @@ exports[`AI 編集 > stats: AI の答えの形・今の内容・直せる場所 
 }
 `;
 
+exports[`AI 編集 > timeline: AI の答えの形・今の内容・直せる場所 1`] = `
+{
+  "current": {
+    "heading": "沿革",
+    "items": [
+      {
+        "body": "小さな工房から始めました。",
+      },
+      {
+        "body": "",
+      },
+      {
+        "body": "",
+      },
+    ],
+    "lead": "これまでの歩みです",
+    "variant": "vertical",
+  },
+  "parts": [
+    {
+      "label": "見出し",
+      "path": "heading",
+    },
+    {
+      "label": "要約",
+      "path": "lead",
+    },
+    {
+      "label": "出来事 1 の本文",
+      "path": "items.0.body",
+    },
+    {
+      "label": "出来事 2 の本文",
+      "path": "items.1.body",
+    },
+    {
+      "label": "出来事 3 の本文",
+      "path": "items.2.body",
+    },
+  ],
+  "schema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "proposals": {
+        "description": "3 つの案",
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "fields": {
+              "additionalProperties": false,
+              "properties": {
+                "heading": {
+                  "description": "見出し(16 文字程度)",
+                  "type": "string",
+                },
+                "items": {
+                  "description": "出来事の本文。今の項目と同じ数・同じ順番で返す",
+                  "items": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "body": {
+                        "description": "出来事の本文(60 文字以内。年・数字・固有名詞は、いまの文章のまま)",
+                        "type": "string",
+                      },
+                    },
+                    "required": [
+                      "body",
+                    ],
+                    "type": "object",
+                  },
+                  "type": "array",
+                },
+                "lead": {
+                  "description": "1 行の要約(40 文字以内)",
+                  "type": "string",
+                },
+                "variant": {
+                  "description": "デザイン案の ID",
+                  "enum": [
+                    "vertical",
+                    "story",
+                    "photo",
+                  ],
+                  "type": "string",
+                },
+              },
+              "required": [
+                "variant",
+                "heading",
+                "lead",
+                "items",
+              ],
+              "type": "object",
+            },
+            "summary": {
+              "description": "この案の特徴を 20 文字程度で(例: 短く言い切る)",
+              "type": "string",
+            },
+          },
+          "required": [
+            "summary",
+            "fields",
+          ],
+          "type": "object",
+        },
+        "type": "array",
+      },
+    },
+    "required": [
+      "proposals",
+    ],
+    "type": "object",
+  },
+}
+`;
+
 exports[`AI 編集 > voices: AI の答えの形・今の内容・直せる場所 1`] = `
 {
   "current": {
@@ -2715,6 +2832,123 @@ exports[`AI 編集 > voices: AI の答えの形・今の内容・直せる場所
               "required": [
                 "variant",
                 "heading",
+              ],
+              "type": "object",
+            },
+            "summary": {
+              "description": "この案の特徴を 20 文字程度で(例: 短く言い切る)",
+              "type": "string",
+            },
+          },
+          "required": [
+            "summary",
+            "fields",
+          ],
+          "type": "object",
+        },
+        "type": "array",
+      },
+    },
+    "required": [
+      "proposals",
+    ],
+    "type": "object",
+  },
+}
+`;
+
+exports[`AI 編集 > works: AI の答えの形・今の内容・直せる場所 1`] = `
+{
+  "current": {
+    "heading": "施工事例",
+    "items": [
+      {
+        "title": "店舗の改装",
+      },
+      {
+        "title": "外壁の塗り替え",
+      },
+      {
+        "title": "",
+      },
+    ],
+    "lead": "最近のお仕事の一部です",
+    "variant": "grid",
+  },
+  "parts": [
+    {
+      "label": "見出し",
+      "path": "heading",
+    },
+    {
+      "label": "要約",
+      "path": "lead",
+    },
+    {
+      "label": "事例 1 の題名",
+      "path": "items.0.title",
+    },
+    {
+      "label": "事例 2 の題名",
+      "path": "items.1.title",
+    },
+    {
+      "label": "事例 3 の題名",
+      "path": "items.2.title",
+    },
+  ],
+  "schema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "proposals": {
+        "description": "3 つの案",
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "fields": {
+              "additionalProperties": false,
+              "properties": {
+                "heading": {
+                  "description": "見出し(16 文字程度)",
+                  "type": "string",
+                },
+                "items": {
+                  "description": "事例の題名。今の項目と同じ数・同じ順番で返す",
+                  "items": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "title": {
+                        "description": "事例の題名(20 文字以内。固有名詞・数字・寸法は、いまの文章のまま)",
+                        "type": "string",
+                      },
+                    },
+                    "required": [
+                      "title",
+                    ],
+                    "type": "object",
+                  },
+                  "type": "array",
+                },
+                "lead": {
+                  "description": "1 行の要約(40 文字以内)",
+                  "type": "string",
+                },
+                "variant": {
+                  "description": "デザイン案の ID",
+                  "enum": [
+                    "grid",
+                    "table",
+                    "compare",
+                  ],
+                  "type": "string",
+                },
+              },
+              "required": [
+                "variant",
+                "heading",
+                "lead",
+                "items",
               ],
               "type": "object",
             },
@@ -4396,6 +4630,80 @@ exports[`セクションの種類ごとの決まり > stats: 名前・デザイ�
 }
 `;
 
+exports[`セクションの種類ごとの決まり > timeline: 名前・デザイン案・既定値・ヘッダーの名前・AI に直してもらえる場所 1`] = `
+{
+  "def": {
+    "description": "創業からの歩みを、年ごとに並べる",
+    "label": "年表",
+    "variants": [
+      {
+        "id": "vertical",
+        "label": "縦の年表",
+      },
+      {
+        "id": "story",
+        "label": "文章",
+      },
+      {
+        "id": "photo",
+        "label": "写真つき",
+      },
+    ],
+  },
+  "defaults": {
+    "eyebrow": "HISTORY",
+    "heading": "沿革",
+    "items": [
+      {
+        "body": "◯◯について書きます。",
+        "image": null,
+        "title": "創業",
+        "year": "◯◯◯◯",
+      },
+      {
+        "body": "◯◯について書きます。",
+        "image": null,
+        "title": "移転",
+        "year": "◯◯◯◯",
+      },
+      {
+        "body": "◯◯について書きます。",
+        "image": null,
+        "title": "現在",
+        "year": "◯◯◯◯",
+      },
+    ],
+    "lead": "これまでの歩みです。",
+    "order": "asc",
+  },
+  "headerLabel": "沿革",
+  "textParts": [
+    {
+      "label": "見出し",
+      "path": "heading",
+    },
+    {
+      "label": "要約",
+      "path": "lead",
+    },
+  ],
+  "usesImage": [
+    [
+      "vertical",
+      false,
+    ],
+    [
+      "story",
+      false,
+    ],
+    [
+      "photo",
+      true,
+    ],
+  ],
+}
+`;
+
 exports[`セクションの種類ごとの決まり > voices: 名前・デザイン案・既定値・ヘッダーの名前・AI に直してもらえる場所 1`] = `
 {
   "def": {
@@ -4438,12 +4746,120 @@ exports[`セクションの種類ごとの決まり > voices: 名前・デザイ
 }
 `;
 
+exports[`セクションの種類ごとの決まり > works: 名前・デザイン案・既定値・ヘッダーの名前・AI に直してもらえる場所 1`] = `
+{
+  "def": {
+    "description": "事例を並べ、業種や種類で絞り込む",
+    "label": "施工事例",
+    "variants": [
+      {
+        "id": "grid",
+        "label": "グリッド",
+      },
+      {
+        "id": "table",
+        "label": "一覧表",
+      },
+      {
+        "id": "compare",
+        "label": "ビフォーアフター",
+      },
+    ],
+  },
+  "defaults": {
+    "axisLabels": [
+      "業種",
+      "種類",
+    ],
+    "eyebrow": "WORKS",
+    "heading": "施工事例",
+    "items": [
+      {
+        "image": null,
+        "imageBefore": null,
+        "no": "",
+        "spec": [
+          "◯◯◯◯",
+          "◯◯市",
+          "内容を 1 行で書きます",
+          "◯日",
+        ],
+        "tagA": "業種 A",
+        "tagB": "種類 A",
+        "title": "事例のタイトル A",
+      },
+      {
+        "image": null,
+        "imageBefore": null,
+        "no": "",
+        "spec": [
+          "◯◯◯◯",
+          "◯◯市",
+          "内容を 1 行で書きます",
+          "◯日",
+        ],
+        "tagA": "業種 B",
+        "tagB": "種類 B",
+        "title": "事例のタイトル B",
+      },
+      {
+        "image": null,
+        "imageBefore": null,
+        "no": "",
+        "spec": [
+          "◯◯◯◯",
+          "◯◯市",
+          "内容を 1 行で書きます",
+          "◯日",
+        ],
+        "tagA": "業種 C",
+        "tagB": "種類 C",
+        "title": "事例のタイトル C",
+      },
+    ],
+    "lead": "お客様・エリア・内容・工期つきで、実際の事例をご紹介します。",
+    "specLabels": [
+      "お客様",
+      "エリア",
+      "内容",
+      "工期",
+    ],
+  },
+  "headerLabel": "施工事例",
+  "textParts": [
+    {
+      "label": "見出し",
+      "path": "heading",
+    },
+    {
+      "label": "要約",
+      "path": "lead",
+    },
+  ],
+  "usesImage": [
+    [
+      "grid",
+      true,
+    ],
+    [
+      "table",
+      false,
+    ],
+    [
+      "compare",
+      true,
+    ],
+  ],
+}
+`;
+
 exports[`セクションの種類ごとの決まり > 種類の並び順(追加パネルに出る順) 1`] = `
 [
   "hero",
   "concept",
   "stats",
   "reasons",
+  "works",
   "service",
   "price",
   "menu",
@@ -4452,6 +4868,7 @@ exports[`セクションの種類ごとの決まり > 種類の並び順(追加�
   "people",
   "flow",
   "clients",
+  "timeline",
   "gallery",
   "instagram",
   "reviews",

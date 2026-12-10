@@ -44,6 +44,9 @@ export const CHAPTERS: Record<LpSectionType, LpChapterRule> = {
   notes: { label: "NOTICE", numbered: true },
   area: { label: "AREA", numbered: true },
   clients: { label: "CLIENTS", numbered: true },
+  // 業種向け(P7b): 2 種類とも英字ラベルを補い、章の番号を振る
+  works: { label: "WORKS", numbered: true },
+  timeline: { label: "HISTORY", numbered: true },
 };
 
 /** 種類から補う英字ラベル(補わない種類は null) */

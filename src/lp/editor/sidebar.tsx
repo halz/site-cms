@@ -446,7 +446,7 @@ function addGroups(allowed: LpSectionType[]): { title: string; note?: string; ty
   const industry = types.filter((t) => sectionDef(t).addGroup === "industry");
   return [
     { title: "Instagram・Google の情報", note: "Instagram の新しい投稿、Google の口コミ、Google マップの地図が自動で入ります。ボタンの行き先にも選べます。", types: integration },
-    { title: "業種向け", note: "サービスの一覧・注意事項・対応エリア・取引先。見本の文章は「◯」の所を自分の内容に直します。", types: industry },
+    { title: "業種向け", note: "サービスの一覧・施工事例・年表・注意事項・対応エリア・取引先。見本の文章は「◯」の所を自分の内容に直します。", types: industry },
     { title: "そのほかのセクション", types: types.filter((t) => !integration.includes(t) && !industry.includes(t)) },
   ].filter((g) => g.types.length > 0);
 }
