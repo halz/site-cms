@@ -1,5 +1,6 @@
 // キャンペーン(自由に書く告知 + 「プロモーション」のセット価格)
 import { autoEyebrow, showsEyebrow } from "@/lp/core/chapters";
+import { withEyebrowJa } from "@/lp/core/eyebrow-ja";
 import { yen } from "@/lp/host/format";
 import { balance, Button, LEGACY_LOOK, Photo, sectionPad, type SectionProps, wrap } from "@/lp/ui/section-kit";
 
@@ -40,7 +41,7 @@ export function Campaign({ section: s, data, text, editing, look: k = LEGACY_LOO
   const eyebrowCls = `text-[12px] leading-none font-semibold tracking-[0.28em] ${banner ? (k.styled ? "text-current" : "opacity-80") : "text-(--lp-accent)"}${k.cls("lp-eyebrow")}`;
   const eyebrow =
     k.styled && !editing && !p.eyebrow.trim() && showsEyebrow(s) ? (
-      <p className={eyebrowCls}>{autoEyebrow("campaign")}</p>
+      <p className={withEyebrowJa(eyebrowCls, autoEyebrow("campaign") ?? "")}>{autoEyebrow("campaign")}</p>
     ) : (
       text({ sectionId: s.id, path: "eyebrow", value: p.eyebrow, as: "p", className: eyebrowCls })
     );

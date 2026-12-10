@@ -182,7 +182,7 @@ export function SectionHead({
   const eyebrowEl =
     eyebrow.trim() || editing
       ? text({ sectionId, path: "eyebrow", value: eyebrow, as: "p", className: `text-[12px] leading-none font-semibold tracking-[0.2em] uppercase ${eyebrowColor}${look.cls("lp-eyebrow")}` })
-      : hasAny && <p className={`text-[12px] leading-none font-semibold tracking-[0.2em] uppercase ${eyebrowColor}${look.cls("lp-eyebrow")}`}>{autoEyebrow}</p>;
+      : hasAny && <p className={withEyebrowJa(`text-[12px] leading-none font-semibold tracking-[0.2em] uppercase ${eyebrowColor}${look.cls("lp-eyebrow")}`, autoEyebrow)}>{autoEyebrow}</p>;
   const headingEl = text({ sectionId, path: "heading", value: heading, as: "h2", className: h2 });
   const leadEl = text({ sectionId, path: "lead", value: lead, as: "p", className: `max-w-xl text-[15px] leading-[1.9] ${leadColor}${look.cls("lp-lead")}` });
   // 従来方式(スタイルなし)は、もとの 3 要素だけを描く。LeadHint を子に置くと、中身が null でも flight(画面を送る形)に空きが残るため、この道には載せない
@@ -223,7 +223,7 @@ export function Headline({ section, look, children, head = false, text, editing 
   const labelClass = `text-[12px] leading-none font-semibold tracking-[0.2em] uppercase text-(--lp-accent)${look.cls("lp-eyebrow")}`;
   return (
     <div className={label ? "flex flex-col [align-items:inherit] gap-3" : "contents"} {...(head && label ? look.at("head") : null)}>
-      {label ? editing ? text({ sectionId: section.id, path: "eyebrow", value: own, as: "p", className: labelClass }) : <p className={labelClass}>{label}</p> : null}
+      {label ? editing ? text({ sectionId: section.id, path: "eyebrow", value: own, as: "p", className: labelClass }) : <p className={withEyebrowJa(labelClass, label)}>{label}</p> : null}
       {children}
     </div>
   );

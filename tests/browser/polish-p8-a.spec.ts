@@ -3,7 +3,8 @@
 //  F2 日本語だけの英字ラベルは斜めにしない(英字だけは斜体のまま)  F4 年表(縦)の PC  F5 年表(文章)の本文  F6 札の行のラベル・表の見出し
 //  F7 写真なしの帯  F8 白・灰のお店の選んだ札の縁  F9 「表示を減らす」  F10 札の列の名前・輪  F14 clients の「その他」  F15 スマホの札の列
 import { LP_STYLE_IDS } from "@/lp/core/style";
-import { expect, resetPage, test } from "./fixtures";
+import { PAGE_ID, PAGE_SLUG } from "./docs";
+import { expect, openDb, openEditor, resetPage, savedProps, test, waitSaved } from "./fixtures";
 import { FREEZE, THEME } from "./industry-docs";
 import { timelineSec, tlItem, workItem, worksSec } from "./industry-b-docs";
 import { BROWSER_COLOR, ratio } from "./polish-util";
@@ -103,6 +104,124 @@ for (const style of ["natural", "classic"] as const) {
     }
   }
 }
+
+// ---- F2(見出しの型: concept・reasons・faq の 3 種類。公開ページ・プレビュー・編集画面) ----
+// 英字ラベルの描き方の経路が複数あり(plainText・編集欄・Headline の公開側・SectionHead・campaign)、公開側の Headline だけ日本語の判定を通っていなかった(PR #23 の再レビュー)。
+// 3 種類の見出しの型 × ラベル 3 通り(日本語だけ・日本語+英字・英字だけ)を、公開・プレビューで同じ表にする。傾き(font-style)の絵は、傾きを無くした絵と比べる
+const HL_TYPES = ["concept", "reasons", "faq"] as const;
+const HL_LABELS = ["お知らせ", "ご案内 Guide", "NEWS"] as const;
+const HL_JA = [true, true, false] as const;
+const hlSections = (labels: readonly string[]) => HL_TYPES.flatMap((t) => labels.map((e, i) => sec(t, `${t}${i}`, null, { eyebrow: e, heading: `見出し ${t} ${i}` })));
+type EyebrowRow = { text: string; ja: boolean; synth: string; fs: string };
+const readEyebrows = (page: import("@playwright/test").Page) =>
+  page.evaluate(() => [...document.querySelectorAll<HTMLElement>("[data-lp-root] .lp-eyebrow")].map((e) => ({ text: e.textContent ?? "", ja: e.classList.contains("lp-ja"), synth: getComputedStyle(e).fontSynthesisStyle, fs: getComputedStyle(e).fontStyle }))) as Promise<EyebrowRow[]>;
+/** 全部の英字ラベルを、日本語を含むものだけ lp-ja・偽の斜体なしにそろえて確かめ、傾きを無くした絵と比べる(日本語は同じ・NEWS は違う) */
+async function checkHeadlineEyebrows(page: import("@playwright/test").Page, where: string) {
+  await page.addStyleTag({ content: FREEZE });
+  await page.evaluate(() => document.fonts.ready);
+  const rows = await readEyebrows(page);
+  expect(rows.map((r) => r.text), `${where}: 英字ラベルは 3 種類 × 3 通り`).toEqual(HL_TYPES.flatMap(() => [...HL_LABELS]));
+  rows.forEach((r, i) => {
+    const ja = HL_JA[i % 3];
+    expect(r.ja, `${where}: 「${r.text}」の lp-ja`).toBe(ja);
+    expect(r.synth, `${where}: 「${r.text}」の偽の斜体`).toBe(ja ? "none" : "auto");
+  });
+  const shots = async () => {
+    const out: Buffer[] = [];
+    for (let i = 0; i < rows.length; i++) out.push(await page.locator("[data-lp-root] .lp-eyebrow").nth(i).screenshot());
+    return out;
+  };
+  const natural = await shots();
+  const tag = await page.addStyleTag({ content: "[data-lp-root] .lp-eyebrow{font-style:normal !important}" });
+  const upright = await shots();
+  await tag.evaluate((e) => (e as Element).remove());
+  // 日本語だけは傾きを無くした絵と同じ・英字だけは違う。「ご案内 Guide」の英字の部分は書体が本物の斜体を持てば傾く(偽の斜体を作らないことだけ、上で確かめた)
+  rows.forEach((r, i) => {
+    if (i % 3 === 1) return;
+    expect(natural[i].equals(upright[i]), `${where}: 「${r.text}」(${HL_TYPES[Math.floor(i / 3)]})は${i % 3 === 0 ? "傾いていない" : "斜体のまま"}`).toBe(i % 3 === 0);
+  });
+}
+let hlSlug = 0;
+for (const style of ["natural", "classic"] as const) {
+  for (const font of ["style", "sans", "serif"] as const) {
+    for (const width of [1100, 390]) {
+      test(`F2. 見出しの型(concept・reasons・faq)・${style}・書体 ${font}・幅 ${width}: プレビューと公開ページで、日本語を含む英字ラベルは傾かない(NEWS は斜体のまま)`, async ({ page }) => {
+        await resetPage("styleAll");
+        await install("styleAll", hlSections(HL_LABELS), { ...THEME(style), font });
+        await preview(page, "styleAll", width);
+        await checkHeadlineEyebrows(page, "プレビュー");
+        // 公開ページ(60 秒キャッシュに当たらない URL 名で取る。最初の公開が作る共通のヘッダー・ナビの設定は、終わったら元に戻す)
+        const slug = `f2-hl-${style}-${font}-${width}-${hlSlug++}`;
+        const c = await openDb();
+        const siteBefore = (await c.execute("select value from settings where key = 'lp-site'")).rows[0]?.value ?? null;
+        const pubBefore = (await c.execute({ sql: "select published, published_at from lp_pages where id = ?", args: [PAGE_ID.styleAll] })).rows[0];
+        try {
+          await c.execute({ sql: "update lp_pages set published = draft, published_at = ?, slug = ? where id = ?", args: [new Date().toISOString(), slug, PAGE_ID.styleAll] });
+          await page.goto(`/${slug}`);
+          await expect(page.locator("[data-lp-root]")).toBeVisible();
+          await checkHeadlineEyebrows(page, "公開ページ");
+        } finally {
+          if (siteBefore === null) await c.execute("delete from settings where key = 'lp-site'");
+          else await c.execute({ sql: "update settings set value = ? where key = 'lp-site'", args: [String(siteBefore)] });
+          // 公開の状態も戻す(残すと、あとの site.spec の「公開中のページ数」が 1 つ増える)
+          await c.execute({ sql: "update lp_pages set slug = ?, published = ?, published_at = ? where id = ?", args: [PAGE_SLUG.styleAll, pubBefore.published as string | null, pubBefore.published_at as string | null, PAGE_ID.styleAll] });
+          c.close();
+        }
+      });
+    }
+  }
+}
+
+test("F2. 見出しの型(concept・reasons・faq)の編集画面: 保存済みのラベルも、打った直後も、保存して開き直したあとも、日本語を含むものだけ傾かない", async ({ page }) => {
+  await resetPage("styleAll");
+  await page.setViewportSize({ width: 1100, height: 900 });
+  const eyebrowField = (id: string) => page.locator(`[data-section-id="${id}"] .lp-eyebrow[contenteditable]`);
+  // 1) 保存済みのラベルで開く
+  await install("styleAll", hlSections(HL_LABELS), THEME("natural"));
+  await openEditor(page, "styleAll");
+  const opened = await readEyebrows(page);
+  expect(opened.map((r) => r.text)).toEqual(HL_TYPES.flatMap(() => [...HL_LABELS]));
+  opened.forEach((r, i) => {
+    expect(r.ja, `開いた直後: 「${r.text}」の lp-ja`).toBe(HL_JA[i % 3]);
+    expect(r.synth, `開いた直後: 「${r.text}」の偽の斜体`).toBe(HL_JA[i % 3] ? "none" : "auto");
+  });
+  // 2) ラベルが空の欄に打つ(種類ごとに別の文字): 打った直後に切り替わる → 保存 → 開き直しても同じ
+  await resetPage("styleAll");
+  await install("styleAll", [...HL_TYPES.map((t) => sec(t, `${t}0`, null, { eyebrow: "", heading: `見出し ${t}` }))], THEME("natural"));
+  await openEditor(page, "styleAll");
+  for (const t of HL_TYPES) {
+    const f = eyebrowField(`${t}0`);
+    await f.scrollIntoViewIfNeeded();
+    await expect(f, `${t}: 打つ前(空)は lp-ja なし`).not.toHaveClass(/lp-ja/);
+  }
+  for (const [i, t] of HL_TYPES.entries()) {
+    const f = eyebrowField(`${t}0`);
+    await f.click();
+    await page.keyboard.type(HL_LABELS[i]);
+    // 打った直後(保存を待たない)
+    await expect(f, `${t}: 打った直後「${HL_LABELS[i]}」`).toHaveClass(HL_JA[i] ? /lp-ja/ : /^(?!.*lp-ja)/);
+    expect(await f.evaluate((e) => getComputedStyle(e).fontSynthesisStyle), `${t}: 打った直後の偽の斜体`).toBe(HL_JA[i] ? "none" : "auto");
+  }
+  // 消して英字だけに戻すと、lp-ja が外れる(「お知らせ」→「NEWS」)
+  const f0 = eyebrowField("concept0");
+  await f0.click();
+  await page.keyboard.press("ControlOrMeta+A");
+  await page.keyboard.type("NEWS");
+  await expect(f0).not.toHaveClass(/lp-ja/);
+  await page.keyboard.press("ControlOrMeta+A");
+  await page.keyboard.type("お知らせ");
+  await expect(f0).toHaveClass(/lp-ja/);
+  await waitSaved(page);
+  expect(await savedProps("styleAll", "concept0")).toMatchObject({ eyebrow: "お知らせ" });
+  // 保存して開き直したあと
+  await openEditor(page, "styleAll");
+  const reopened = await readEyebrows(page);
+  expect(reopened.map((r) => r.text)).toEqual([...HL_LABELS]);
+  reopened.forEach((r, i) => {
+    expect(r.ja, `開き直した後: 「${r.text}」の lp-ja`).toBe(HL_JA[i]);
+    expect(r.synth, `開き直した後: 「${r.text}」の偽の斜体`).toBe(HL_JA[i] ? "none" : "auto");
+  });
+});
 
 // ---- F4・F5 ----
 /** ブラウザの中で使う: 式(CSS の値)の px */

@@ -274,7 +274,7 @@
 
 /* P8 の前の修正 F11(やり直し): 編集画面の空の欄の案内文(EditableText が ::before に出す。下の英字ラベルは ::after)。
    濃さは「文字色だけ」を薄くする(color-mix。opacity は使わない = ボタンの塗り・縁・地は薄くならない)。傾けない(font-style: normal)。
-   薄くする割合(--lp-ph)は、地ごとに「案内文と地の比が 4.5:1 以上」になる最小の値(68% から 5% ずつ。90% でも足りない文字は 100% = 入力した文字と同じ色)。
+   薄くする割合(--lp-ph)は、地ごとに「案内文と地の比が 4.5:1 以上」になる値(2 段だけ: 68% で足りる地は 68%、足りない地は 100% = 入力した文字と同じ色。途中の割合は使わない)。
    Tailwind の utility(empty:before:opacity-40)は層の中にあり、層の外のこの規則が勝つ。公開ページには data-placeholder が無い = 影響しない */
 :where([data-placeholder]:empty)::before,
 :where([data-lp-style][data-lp-eyebrow="line"] .lp-eyebrow[data-placeholder]:empty)::after,

@@ -1,8 +1,8 @@
 // P8 の前の修正(design/polish-spec-before-p8.md)の、編集画面の項目を、本物の Chromium で確かめる。どれも、直す前のコードでは失敗する確認。
 //  F3 色の帯の知らせの文字色  F11 空欄の案内の濃さ  F12 サイドバーのリンクの一覧  F13 キャンバスの、消えたページへのリンク
 import type { Page } from "@playwright/test";
-import { expect, openEditor, resetPage, savedProps, setSavedProp, test } from "./fixtures";
-import { PAGE_ID } from "./docs";
+import { expect, openDb, openEditor, resetPage, savedProps, setSavedProp, test } from "./fixtures";
+import { PAGE_ID, PAGE_SLUG } from "./docs";
 import { THEME } from "./industry-docs";
 import { LP_STYLE_IDS } from "@/lp/core/style";
 import { BROWSER_COLOR, measureEl, measurePage, over, ratio, type Rgba } from "./polish-util";
@@ -193,5 +193,64 @@ test.describe("F13. キャンバスの、消えたページへのリンク", () 
         }
       }
     });
+  }
+});
+
+// ---- F13(ボタン): 「ご予約はこちら」が灰・橙・紺の帯の上で薄く見える件の、事実の確認(この PR の前の base と同じ・編集画面だけ・行き先が無いときだけ) ----
+// 文字の入った、行き先の無いボタン(url の種類で行き先が空)は、編集画面だけ、場所が分かるように全体を 45% の濃さで出す(opacity-45。base の 24b02cc から同じ)。
+// お客様の画面(公開ページ・プレビュー)には出ない。行き先のあるボタンは、どこでも 100%(祖先を含む不透明度の積)。文字の無い(空の)ボタンは F11 で、塗りは 100% のまま案内の文字だけを薄くする
+test.describe("F13. ボタン: 行き先の無いボタンの薄さ(編集画面だけ・base と同じ)", () => {
+  const BAND_COLORS = [["灰", { kind: "brand", hex: "#808080" }], ["橙", { kind: "brand", hex: "#fb8c00" }], ["紺", NAVY]] as const;
+  const LABEL = "ご予約はこちら";
+  const btn = (url: string) => ({ kind: "url", label: LABEL, url });
+  /** ボタン(行き先なし = span[title]・行き先あり = a[data-lp-btn])の、祖先を含む不透明度の積と、塗りの不透明度 */
+  const effective = (page: Page, sel: string) =>
+    page.locator(sel).evaluate((el) => {
+      let op = 1;
+      for (let e: Element | null = el; e; e = e.parentElement) op *= parseFloat(getComputedStyle(e).opacity);
+      return { op, text: el.textContent, bgAlpha: getComputedStyle(el).backgroundColor };
+    });
+  let n = 0;
+  for (const style of ["natural", "pop"] as const) {
+    for (const [cname, color] of BAND_COLORS) {
+      test(`${style}・${cname}の帯: 行き先なしは編集画面だけ 45% で出て、行き先ありは 100%。プレビューと公開ページに行き先なしのボタンは出ない`, async ({ page }) => {
+        await resetPage("style");
+        await install("style", [sec("cta", "dead", "band", { heading: "ご予約", body: "お待ちしています", button: btn("") }), sec("cta", "live", "band", { heading: "ご予約", body: "お待ちしています", button: btn("https://example.com/") })], THEME(style, color));
+        await page.setViewportSize({ width: 1100, height: 900 });
+        // 編集画面
+        await openEditor(page, "style");
+        const dead = await effective(page, '[data-section-id="dead"] span[title*="表示されない"]');
+        const live = await effective(page, '[data-section-id="live"] a[data-lp-btn]');
+        expect(dead.text).toBe(LABEL);
+        expect(live.text).toBe(LABEL);
+        expect(dead.op, "行き先なし(編集画面だけ)").toBeCloseTo(0.45, 2);
+        expect(live.op, "行き先あり").toBe(1);
+        // プレビュー = お客様と同じ描き方: 行き先なしは出ない・行き先ありは 100%
+        await page.goto(`/admin/lp-preview/${PAGE_ID.style}`);
+        await expect(page.locator("[data-lp-root]")).toBeVisible();
+        await expect(page.locator('a[data-lp-btn], [title*="表示されない"]')).toHaveCount(1); // 行き先ありの 1 つだけ
+        await expect(page.getByText(LABEL)).toHaveCount(1);
+        expect((await effective(page, "a[data-lp-btn]")).op).toBe(1);
+        // 公開ページ(60 秒キャッシュに当たらない URL 名で取る。最初の公開が作る共通のヘッダー・ナビの設定は、終わったら戻す)
+        const slug = `f13-btn-${style}-${n++}`;
+        const c = await openDb();
+        const siteBefore = (await c.execute("select value from settings where key = 'lp-site'")).rows[0]?.value ?? null;
+        const pubBefore = (await c.execute({ sql: "select published, published_at from lp_pages where id = ?", args: [PAGE_ID.style] })).rows[0];
+        try {
+          await c.execute({ sql: "update lp_pages set published = draft, published_at = ?, slug = ? where id = ?", args: [new Date().toISOString(), slug, PAGE_ID.style] });
+          await page.goto(`/${slug}`);
+          await expect(page.locator("[data-lp-root]")).toBeVisible();
+          await expect(page.getByText(LABEL)).toHaveCount(1);
+          await expect(page.locator('[title*="表示されない"]')).toHaveCount(0);
+          expect((await effective(page, "a[data-lp-btn]")).op).toBe(1);
+        } finally {
+          if (siteBefore === null) await c.execute("delete from settings where key = 'lp-site'");
+          else await c.execute({ sql: "update settings set value = ? where key = 'lp-site'", args: [String(siteBefore)] });
+          // 公開の状態も戻す(残すと、あとの site.spec の「公開中のページ数」が 1 つ増える)
+          await c.execute({ sql: "update lp_pages set slug = ?, published = ?, published_at = ? where id = ?", args: [PAGE_SLUG.style, pubBefore.published as string | null, pubBefore.published_at as string | null, PAGE_ID.style] });
+          c.close();
+        }
+      });
+    }
   }
 });
