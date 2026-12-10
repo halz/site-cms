@@ -91,10 +91,12 @@
     (var(--lp-stat-a) - var(--lp-stat-u0) * var(--lp-stat-unit-4, var(--lp-stat-unit, 0))) / var(--lp-stat-b4),
     var(--lp-stat-a) / (var(--lp-stat-b4) + 0.4 * var(--lp-stat-unit-4, var(--lp-stat-unit, 0)))
   );
+  /* 数字だけが列に入る大きさ(単位は下の行へ回せるので、単位を除く)。広い記号(1.8em の見積もり)を 6 字並べるなど、14px でも数字だけで列を超えるときだけ、14px より小さくする(はみ出し 0 を優先)。1.04 倍は、◯ の見積もり(1.2em)の余裕分。◯ 6 字は 14px のまま */
+  --lp-stat-fit0: calc(1.04 * min(var(--lp-stat-a) / var(--lp-stat-b1), var(--lp-stat-a) / var(--lp-stat-b2), var(--lp-stat-a) / var(--lp-stat-b3), var(--lp-stat-a) / var(--lp-stat-b4)));
   /* P8 の前の修正 F1: 数字は 14px より小さくしない(max(14px, …))。14px でも「数字 + 4px + 単位」が 1 行に入らないときだけ、単位が数字の下の行(中央・2px 空ける)に落ちる */
   flex-wrap: wrap;
   row-gap: 2px;
-  font-size: max(14px, min(max(var(--lp-fs-num), var(--lp-stat-floor-sp, 30px)), var(--lp-stat-fit)));
+  font-size: max(min(14px, var(--lp-stat-fit0)), min(max(var(--lp-fs-num), var(--lp-stat-floor-sp, 30px)), var(--lp-stat-fit)));
 }
 /* 数字と単位の中の文字は折り返さない(欄は、既定で white-space: pre-line の欄。Tailwind の whitespace-nowrap より、層の外のこの規則が勝つ) */
 :where([data-lp-style] .lp-stat > *) {
@@ -103,7 +105,7 @@
 @container (min-width: 48rem) {
   :where([data-lp-style] .lp-stat) {
     --lp-stat-a: calc((min(100cqw, 1024px) - 96px) / var(--lp-stat-cols, 1) - 37px);
-    font-size: max(14px, min(max(var(--lp-fs-num), var(--lp-stat-floor-pc, 36px)), var(--lp-stat-fit)));
+    font-size: max(min(14px, var(--lp-stat-fit0)), min(max(var(--lp-fs-num), var(--lp-stat-floor-pc, 36px)), var(--lp-stat-fit)));
   }
 }
 /* 数字・価格・項目の番号は英字の書体(時刻・電話・日付の lp-time も、下のナチュラル・和を除いて、英字の書体のまま) */
@@ -358,9 +360,7 @@
   align-items: flex-start;
   text-align: left;
 }
-:where([data-lp-style][data-lp-align="left"] [data-lp-k~="stat"] > p:first-child) {
-  justify-content: flex-start;
-}
+/* (数字と単位の枠 p は、左寄せでも justify-content: center のまま。同じ行に収まるときは枠が中身の幅なので左に付き、単位が数字の下に落ちたときだけ、2 行とも中央になる = F1) */
 :where([data-lp-style][data-lp-align="left"] [data-lp-k~="statsp"]) {
   padding-left: 0;
 }

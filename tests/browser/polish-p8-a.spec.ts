@@ -37,6 +37,7 @@ for (const style of LP_STYLE_IDS) {
           .map((s) => {
             let px = Infinity;
             let over = -Infinity;
+            let unitBad = 0;
             for (const li of s.querySelectorAll<HTMLElement>("li")) {
               const p = li.querySelector<HTMLElement>(".lp-stat")!;
               px = Math.min(px, parseFloat(getComputedStyle(p).fontSize));
@@ -46,15 +47,24 @@ for (const style of LP_STYLE_IDS) {
                 const r = c.getBoundingClientRect();
                 over = Math.max(over, r.right - contentRight, lr.left - r.left);
               }
+              // 単位は「数字と同じ行(右)」か「数字の下・中央(中心の差 2px 以内)」。斜め・離れた位置は不可
+              const v = p.children[0].getBoundingClientRect();
+              const u = p.children[1]?.getBoundingClientRect();
+              if (u) {
+                const right = Math.min(u.bottom, v.bottom) - Math.max(u.top, v.top) >= Math.min(u.height, v.height) / 2 && u.left >= v.right - 0.5;
+                const below = u.top >= v.bottom - 0.5 && Math.abs((u.left + u.right) / 2 - (v.left + v.right) / 2) <= 2;
+                if (!right && !below) unitBad++;
+              }
               over = Math.max(over, p.scrollWidth - p.clientWidth);
             }
-            return { n: s.querySelectorAll("li").length, text: s.querySelector(".lp-stat")!.textContent, px, over };
+            return { n: s.querySelectorAll("li").length, text: s.querySelector(".lp-stat")!.textContent, px, over, unitBad };
           }),
       );
       expect(rows).toHaveLength(WORST.length * 2);
       for (const r of rows) {
         expect(r.px, `${r.n} 個・${r.text}: 数字の大きさ`).toBeGreaterThanOrEqual(14 - 0.01);
         expect(r.over, `${r.n} 個・${r.text}: 項目からのはみ出し`).toBeLessThanOrEqual(0.5);
+        expect(r.unitBad, `${r.n} 個・${r.text}: 単位は数字の右(同じ行)か下の中央`).toBe(0);
       }
       expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
     });

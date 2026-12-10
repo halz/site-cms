@@ -131,9 +131,17 @@ test.describe("セクションの上下の余白(密度 × 内容の量)と帯�
 /** 文字を持つ要素の、文字の色と、実際の背景(祖先をたどって、塗りのある最初の色)の比。写真・グラデーションの上は見ない */
 async function bandContrasts(page: Page) {
   return page.evaluate(() => {
+    // color-mix(P8 の前の修正 F6 の見出しの文字色)は、computed が rgb() でなく color(srgb …) になるので、canvas の 1 画素で rgb に直す
+    const cv = document.createElement("canvas");
+    cv.width = cv.height = 1;
+    const cx = cv.getContext("2d", { willReadFrequently: true })!;
     const parse = (s: string) => {
-      const m = /rgba?\((\d+),\s*(\d+),\s*(\d+)(?:,\s*([\d.]+))?/.exec(s)!;
-      return { c: [Number(m[1]), Number(m[2]), Number(m[3])] as [number, number, number], a: m[4] === undefined ? 1 : Number(m[4]) };
+      cx.clearRect(0, 0, 1, 1);
+      cx.fillStyle = "#000";
+      cx.fillStyle = s;
+      cx.fillRect(0, 0, 1, 1);
+      const d = cx.getImageData(0, 0, 1, 1).data;
+      return { c: [d[0], d[1], d[2]] as [number, number, number], a: d[3] / 255 };
     };
     const lum = ([r, g, b]: [number, number, number]) => {
       const f = (v: number) => ((v /= 255) <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
