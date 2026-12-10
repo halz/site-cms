@@ -1,5 +1,5 @@
 // 見出しの型(段階 2C 後半 = P6b)。英字ラベル(eyebrow)の自動補いと、章の番号の振り方を決める純関数。
-// 仕様: design/design-spec.md 3.5、design/style-review-p5.md 5.7(21 種類の表)。保存はしない(描くときに決める)。新方式(スタイルあり)のページだけが使う。
+// 仕様: design/design-spec.md 3.5、design/style-review-p5.md 5.7(25 種類の表)。保存はしない(描くときに決める)。新方式(スタイルあり)のページだけが使う。
 // 番号を振るのは、英字ラベルが実際に出るセクションのうち、種類が「章」のもの(15 種類)。メインビジュアル・予約・CTA・キャンペーン・Instagram・見出しの無い地図、
 // 非表示のセクション、公開ページに何も出ないセクション(項目が 0 件など)は数えない(出るかどうかは core/rhythm.ts の sectionMetrics = 余白・帯と同じ判定)。
 // 番号の見せ方はスタイルが決める(和 = 「其の一」/ 力強い = 「01」/ ほかの 3 スタイルは番号なし。lp-style.css)
@@ -14,7 +14,7 @@ export type LpChapterRule = {
 };
 
 /**
- * 21 種類の表(design/style-review-p5.md 5.7)。hero は自分の英字ラベルを持つ(補わない・数えない)。
+ * 25 種類の表(design/style-review-p5.md 5.7)。hero は自分の英字ラベルを持つ(補わない・数えない)。
  * map は、見出しがあるときだけ「MAP」を補って番号を振る(見出しが空なら何も出さない = 地図は見出しなしが多いため)
  */
 export const CHAPTERS: Record<LpSectionType, LpChapterRule> = {
@@ -39,6 +39,11 @@ export const CHAPTERS: Record<LpSectionType, LpChapterRule> = {
   cta: { label: null, numbered: false },
   campaign: { label: "CAMPAIGN", numbered: false },
   instagram: { label: "INSTAGRAM", numbered: false },
+  // 業種向け(P7a): 4 種類とも英字ラベルを補い、章の番号を振る
+  service: { label: "SERVICE", numbered: true },
+  notes: { label: "NOTICE", numbered: true },
+  area: { label: "AREA", numbered: true },
+  clients: { label: "CLIENTS", numbered: true },
 };
 
 /** 種類から補う英字ラベル(補わない種類は null) */

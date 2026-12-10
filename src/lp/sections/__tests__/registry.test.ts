@@ -4,7 +4,7 @@ import { availableSectionTypes, LP_SECTION_TYPES, type LpSection, type LpSection
 import type { SectionDef } from "@/lp/core/section-def";
 import { EMPTY_DATA, FULL_DATA } from "@/lp/core/__tests__/fixtures";
 import type { LpSourceName, LpSources } from "@/lp/core/sources";
-import { corePack, LP_SECTION_ORDER, LP_STARTER_SECTIONS, salonPack, SECTION_DEFS, socialPack } from "../defs";
+import { corePack, industryPack, LP_SECTION_ORDER, LP_STARTER_SECTIONS, salonPack, SECTION_DEFS, socialPack } from "../defs";
 
 type AnyDef = SectionDef<string, Record<string, unknown>, LpSourceName>;
 const defs = Object.entries(SECTION_DEFS) as unknown as [string, AnyDef][];
@@ -21,7 +21,7 @@ describe("セクションの登録", () => {
   });
 
   it("パックは重ならない(同じ種類を 2 つのパックに入れない)", () => {
-    const keys = [corePack, salonPack, socialPack].flatMap((p) => Object.keys(p));
+    const keys = [corePack, salonPack, socialPack, industryPack].flatMap((p) => Object.keys(p));
     expect(new Set(keys).size).toBe(keys.length);
     expect(keys.length).toBe(defs.length);
   });

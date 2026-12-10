@@ -38,3 +38,29 @@ export const pricePhotoCols = (n: number): number => (n <= 1 ? 1 : 2);
 
 /** 写真の並び(ギャラリーの格子。仕様 2.0 を当てた): 1 枚は大きく 1 枚・2 枚は 2 列・3 枚は 3 列・4 枚は 2×2・5〜6 枚は 3 列・7 枚以上は 4 列 */
 export const galleryCols = (n: number): number => (n >= 7 ? 4 : cardCols(n));
+
+// ---- 業種向け(P7a。仕様 3.3・4.3・5.3・6.3) ----
+
+/** サービス一覧(カード・写真つき): 1 件は横長 1 枚・2 件は 2 列・3 件は 3 列・4 件は 2×2・5〜6 件は 3 列・7〜12 件は 4 列。スマホは 1 列 */
+export const serviceCols = (n: number): number => (n <= 3 ? Math.max(n, 1) : n === 4 ? 2 : n <= 6 ? 3 : 4);
+
+/** サービス一覧(一覧): 6 件以上は PC で 2 列(左右に分ける)。それ以外は 1 列 */
+export const serviceListCols = (n: number): number => (n >= 6 ? 2 : 1);
+
+/** 注意事項(枠): 6 件以上は 2 列(1 つの枠の中を 2 列に分ける)。それ以外は 1 列 */
+export const notesBoxCols = (n: number): number => (n >= 6 ? 2 : 1);
+
+/** 注意事項(カード): 1 件は横長 1 枚・2 件は 2 列・3 件は 3 列・4 件以上は 2 列 */
+export const notesCardCols = (n: number): number => (n <= 1 ? 1 : n === 3 ? 3 : 2);
+
+/** 対応エリア(階層のカード): 1 グループは横長 1 枚・2 は 2 列・3 は 3 列・4 は 2×2 */
+export const areaTierCols = (n: number): number => (n <= 1 ? 1 : n === 4 ? 2 : Math.min(n, 3));
+
+/**
+ * 対応エリア(一覧): 1 グループの中の地名の列数(仕様 5.2: PC は 3〜4 列)。4 か所まではその数・7 か所から 4 列(8 か所 = 4 列 × 2 行・40 か所 = 4 列 × 10 行)。
+ * 5〜6 か所だけは 3 列(4 列だと「4 + 1」「4 + 2」の余りが出て、最後の段が寂しいため)
+ */
+export const areaListCols = (places: number): number => (places <= 4 ? Math.max(places, 1) : places <= 6 ? 3 : 4);
+
+/** 取引先(名前・ロゴ): 1 件は 1 列(幅 320 まで)・2〜4 件はその列数・6 件は 3 列・5 件と 7 件以上は 4 列。スマホは 2 列(1 件は 1 列) */
+export const clientsCols = (n: number): number => (n <= 4 ? Math.max(n, 1) : n === 6 ? 3 : 4);

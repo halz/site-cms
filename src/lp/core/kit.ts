@@ -35,6 +35,13 @@ export const LP_LIST_MAX = {
   news: 20,
   contactMethods: 6,
   contactSettings: 8,
+  // 業種向け(P7a): サービス 12 件(札は 1 件に 4 つ)/ 注意事項 8 件 / 対応エリア 4 グループ(地名は 1 グループに 40 か所)/ 取引先 24 件
+  service: 12,
+  serviceTags: 4,
+  notes: 8,
+  areaGroups: 4,
+  areaPlaces: 40,
+  clients: 24,
 } as const;
 
 /** 英字の小見出し(eyebrow)の文字数の上限。新しい種類(料金・基本情報など)と、従来の種類のどちらも同じ。空 = 種類から自動で補う(core/chapters.ts) */

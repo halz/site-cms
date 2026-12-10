@@ -95,7 +95,8 @@ describe("def.ts の rich の書き方", () => {
   });
   it("見出し・ボタン・価格・名前などの 1 行の欄は含まない", () => {
     const oneLine = /(^|\.)(title|heading|eyebrow|label|name|price|value|unit|duration|caption|period|tag|role|attribute|q|button\..*|footnote|desc)$/;
-    for (const type of LP_SECTION_TYPES) for (const pat of sectionDef(type).rich ?? []) expect(oneLine.test(pat), `${type}: ${pat}`).toBe(false);
+    // サービス一覧(P7a)の説明(items.*.desc)は、1〜2 文の複数行の欄(価格表の desc のような 1 行の欄ではない)
+    for (const type of LP_SECTION_TYPES) for (const pat of sectionDef(type).rich ?? []) expect(oneLine.test(pat) && !(type === "service" && pat === "items.*.desc"), `${type}: ${pat}`).toBe(false);
   });
   it("richPlain は、保存値から記号を外した文字を返す", () => {
     expect(richPlain("**a**[b](/c)")).toBe("ab");

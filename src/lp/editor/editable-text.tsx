@@ -105,6 +105,7 @@ export function EditableText({
   className = "",
   placeholder,
   multiline,
+  lineJoin = " ",
   maxLength = null,
   rich = false,
   onChange,
@@ -117,6 +118,8 @@ export function EditableText({
   className?: string;
   placeholder: string;
   multiline: boolean;
+  /** 1 行の欄に改行が入ったとき、改行をこれに置き換える(ふつうは空白。地名の欄は区切りの「、」) */
+  lineJoin?: string;
   /** 入れられる最大の文字数(保存するときに切られる長さ)。打つ・貼る・日本語入力の確定のどれでも、ここで止める */
   maxLength?: number | null;
   /** 太字・リンクを使える欄(複数行の文章の欄) */
@@ -295,7 +298,7 @@ export function EditableText({
   /** いまの欄の中身を、保存する値にする(上限・改行の扱いをそろえる) */
   const emit = (el: HTMLElement) => {
     let v = typedOf(el); // 打った文字(ブラウザが末尾に足す補助の改行は含めない。打った改行は、末尾でも残す)
-    if (!multiline) v = v.replace(/\n+/g, " ");
+    if (!multiline) v = v.replace(/\n+/g, lineJoin);
     // すべて消したとき、ブラウザが残す <br> も消す(空の案内を出すため)
     if (v === "") {
       el.innerHTML = "";
@@ -365,7 +368,10 @@ export function EditableText({
       onPaste={(e: React.ClipboardEvent<HTMLElement>) => {
         e.preventDefault();
         let t = e.clipboardData.getData("text/plain");
-        if (!multiline) t = t.replace(/\s*\n\s*/g, " ");
+        if (!multiline) {
+          // 区切りが空白以外(地名の「、」)のときは、前後の改行は落とし、続く改行・区切りは 1 つにまとめる
+          t = lineJoin === " " ? t.replace(/\s*\n\s*/g, " ") : t.replace(/^\s+|\s+$/g, "").replace(/(?:\s*\n\s*)+/g, lineJoin);
+        }
         coreRef.current?.paste(t); // 入る分だけ入れる(貼ったあとの画面と保存される値を同じにする)
       }}
       onDrop={(e: React.DragEvent<HTMLElement>) => e.preventDefault()}
