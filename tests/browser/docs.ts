@@ -103,8 +103,8 @@ export function pageDoc(kind: PageKind): LpDoc {
   const base = starterDoc(() => "x");
   // 見本の指示・案内の帯が出ないよう、sample は付けない
   // hydL だけ、スタイルのない保存済みのページ(従来方式)と同じ設定(既定の見た目・スマホの下の帯なし)にする。新しいページの既定(starterDoc)はスタイルあり
-  const { fixedCta: _starterFixedCta, ...rest } = base;
-  const doc = kind === "hydL" ? { ...rest, theme: { ...DEFAULT_LP_THEME } } : base;
+  const doc: LpDoc = kind === "hydL" ? { ...base, theme: { ...DEFAULT_LP_THEME } } : base;
+  if (kind === "hydL") delete (doc as Partial<LpDoc>).fixedCta;
   return normalizeLpDoc({ ...doc, sections, header: { ...base.header, links: [] } });
 }
 
