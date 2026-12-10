@@ -115,7 +115,7 @@ export const LP_STYLES: Record<LpStyleId, LpStyleDef> = {
     fonts: { head: "gothic", body: "gothic", latin: "latinSans" },
     web: { head: "Zen Kaku Gothic New", body: "Noto Sans JP", latin: "Jost" },
     weight: { head: 500, body: 400, strong: 700, latin: 500 },
-    size: { h1: "clamp(28px,6cqw,48px)", h2: "clamp(20px,3.6cqw,28px)", h3: "16px", body: ["15px", "16px"], small: "13px", label: "11px", num: "clamp(36px,8cqw,64px)" },
+    size: { h1: "clamp(28px,6cqw,48px)", h2: "clamp(20px,3.6cqw,28px)", h3: "16px", body: ["15px", "16px"], small: "13px", label: "12px", num: "clamp(36px,8cqw,64px)" },
     track: { h1: "0.08em", h2: "0.12em", body: "0.04em", label: "0.28em" },
     lh: { head: 1.45, body: 1.9 },
     radius: { card: 2, btn: 0, img: 0, chip: 0 },

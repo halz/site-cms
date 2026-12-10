@@ -841,10 +841,10 @@
   }
   :where(.lp-ind-wthead th) {
     display: block;
-    font-size: 12px;
+    font-size: 12px; /* P8 の前の修正 F6: 12px 以上・色は --lp-muted より 1 段濃く(地に対して 4.5:1 以上) */
     font-weight: 700;
     text-align: left;
-    color: var(--lp-muted);
+    color: color-mix(in srgb, var(--lp-muted) 60%, var(--lp-fg));
   }
 }
 
@@ -867,8 +867,8 @@
 }
 :where(.lp-wf-k) {
   align-self: flex-start;
-  font-size: 12px;
-  font-weight: 700;
+  font-size: 12px; /* P8 の前の修正 F6: 12px 以上(5 スタイルとも) */
+  font-weight: 600;
   color: var(--lp-muted);
 }
 /* スマホ: 札は横に流して、はみ出す分は横にスクロール(外側に 5px の余白 = 焦点の輪郭が切れない) */
