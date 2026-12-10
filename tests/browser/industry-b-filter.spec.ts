@@ -66,7 +66,7 @@ for (const noScript of [false, true]) {
         // ほかの事例を開く → 全部・文言が変わる・もう一度でもどる
         await more(w).click();
         await expect(shown(w)).toHaveText(titles);
-        await expect(more(w).locator(".lp-wf-more-off")).toHaveText(`最初の ${init} 件だけにもどす`);
+        await expect(more(w).locator(".lp-wf-more-off")).toHaveText("表示を減らす");
         await expect(more(w).locator(".lp-wf-more-on")).toBeHidden();
         await more(w).click();
         await expect(shown(w)).toHaveText(titles.slice(0, init));
