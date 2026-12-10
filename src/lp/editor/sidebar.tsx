@@ -304,7 +304,7 @@ function BandNotice({ onClose }: { onClose: () => void }) {
     if (panel) panel.scrollTop = 0;
   }, []);
   return (
-    <div ref={ref} className="flex items-start gap-2 border-b border-border bg-muted/50 px-4 py-2 text-[12px] leading-relaxed text-subtle" data-lp-band-notice>
+    <div ref={ref} className="flex items-start gap-2 border-b border-border bg-muted/50 px-4 py-2 text-[12px] leading-relaxed text-[#555555]" data-lp-band-notice>
       <InfoIcon className="mt-0.5 size-3.5 shrink-0" aria-hidden />
       <p className="flex-1">色の帯が 3 つ以上あります。強調したい所だけに絞ると、ページが引き締まります。</p>
       <button type="button" className="btn-icon-ghost -my-1 shrink-0" aria-label="この知らせを閉じる" onClick={onClose}>
