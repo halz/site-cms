@@ -232,12 +232,15 @@ describe("AI は事実を変えない(言い回しの欄だけ)", () => {
 /** CSS の中の「大きさ」の条件(@container・@media・@custom-media の、width・height・inline-size・block-size・aspect-ratio)を、構造で取り出す。
  *  `(min-width: 48rem)` の形も、範囲の形 `(width >= 48rem)` `(48rem <= width < 60rem)` も、and・or・not で重ねた形も、括弧の入れ子 `((width >= 40rem))` も、1 つずつ数える。
  *  at-rule の名前・条件の名前・単位は大文字小文字を区別しない(`@MEDIA (MIN-WIDTH: 40REM)` も有効な CSS)。値は、小文字にして空白を詰めた文字列(calc()・var() もそのまま)。
- *  解釈できなかった条件(括弧の対応が取れない・値が空・名前の無い範囲・知らない関数・`\` の入った名前)は、黙って捨てずに、値が「?…」の項目として返す(= 48rem ではないので、検査が落ちる)。 */
+ *  解釈できなかった条件(括弧の対応が取れない・値が空・名前の無い範囲・知らない関数・`\` の入った名前)は、黙って捨てずに、値が「?…」の項目として返す(= 48rem ではないので、検査が落ちる)。
+ *  at-rule も、名前で探さずに、`@` を全部ひろって名前(`\` のエスケープも名前の一部)で振り分ける(下の SIZE_AT_RULES・NO_SIZE_AT_RULES)。知らない名前・`\` の入った名前は落とす。 */
 type SizeCondition = { at: string; feature: string; value: string };
 const SIZE_FEATURE = /^(?:min-|max-)?(?:device-)?(?:width|height|inline-size|block-size|aspect-ratio)$/;
 const IDENT = /^-{0,2}[a-z_][a-z0-9_-]*$/;
+/** CSS の空白は、半角の空白・タブ・改行(CR・LF・FF)だけ。全角の空白などは空白として読まない(JS の trim・\s は読んでしまう) */
+const cssNorm = (x: string) => x.replace(/^[ \t\r\n\f]+|[ \t\r\n\f]+$/g, "").replace(/[ \t\r\n\f]+/g, " ");
 /** 条件の中身 g(外側の括弧は外してある)から、大きさの条件を取り出す */
-function groupConditions(at: string, g: string, out: SizeCondition[]): void {
+function groupConditions(at: string, g: string, out: SizeCondition[], fns: ReadonlySet<string>): void {
   const unparsed = (why: string): void => {
     out.push({ at, feature: "unparsed", value: `?${why}` });
   };
@@ -264,16 +267,16 @@ function groupConditions(at: string, g: string, out: SizeCondition[]): void {
   if (d !== 0) return unparsed(`括弧の対応が取れない: ${g}`);
   if (colon < 0 && ops.length === 0) {
     // 条件の入れ子(and・or・not でつないだ括弧)か、値を取らない条件(hover)
-    if (hasParen) return scanConditions(at, g, out);
-    const name = g.trim().toLowerCase();
+    if (hasParen) return scanConditions(at, g, out, fns);
+    const name = cssNorm(g).toLowerCase();
     if (name === "") return unparsed("空の括弧");
     if (SIZE_FEATURE.test(name)) out.push({ at, feature: name, value: "" }); // (width) = 幅が 0 でない
     return;
   }
   if (ops.length === 0) {
     // 名前: 値
-    const name = g.slice(0, colon).trim().toLowerCase();
-    const value = g.slice(colon + 1).trim().toLowerCase().replace(/\s+/g, " ");
+    const name = cssNorm(g.slice(0, colon)).toLowerCase();
+    const value = cssNorm(g.slice(colon + 1)).toLowerCase();
     if (!IDENT.test(name)) return unparsed(`条件の名前が読めない: ${g}`);
     if (!SIZE_FEATURE.test(name)) return; // pointer・prefers-* など。大きさではない
     if (value === "") return unparsed(`値が空: ${g}`);
@@ -285,10 +288,10 @@ function groupConditions(at: string, g: string, out: SizeCondition[]): void {
   const parts: string[] = [];
   let from = 0;
   for (const o of ops) {
-    parts.push(g.slice(from, o.i).trim().toLowerCase().replace(/\s+/g, " "));
+    parts.push(cssNorm(g.slice(from, o.i)).toLowerCase());
     from = o.i + o.len;
   }
-  parts.push(g.slice(from).trim().toLowerCase().replace(/\s+/g, " "));
+  parts.push(cssNorm(g.slice(from)).toLowerCase());
   if (parts.some((x) => x === "")) return unparsed(`範囲の片側が空: ${g}`);
   const names = parts.filter((x) => IDENT.test(x));
   if (names.length === 0) return unparsed(`範囲に条件の名前が無い: ${g}`);
@@ -299,7 +302,7 @@ function groupConditions(at: string, g: string, out: SizeCondition[]): void {
   for (const v of values) out.push({ at, feature: sizeNames[0], value: v });
 }
 /** 条件の並び(`screen and (…) or (…)`・`not (…)`)の中の、括弧を 1 つずつ取り出して調べる */
-function scanConditions(at: string, text: string, out: SizeCondition[]): void {
+function scanConditions(at: string, text: string, out: SizeCondition[], fns: ReadonlySet<string>): void {
   for (let i = 0; i < text.length; i++) {
     if (text[i] === ")") {
       out.push({ at, feature: "unparsed", value: `?括弧の対応が取れない: ${text}` });
@@ -319,22 +322,60 @@ function scanConditions(at: string, text: string, out: SizeCondition[]): void {
     // 括弧の直前が名前の文字なら関数(style(…)・scroll-state(…) は大きさの条件ではない。ほかは解釈できない)
     const fn = /([a-z_][a-z0-9_-]*)$/i.exec(text.slice(0, i))?.[1].toLowerCase();
     if (fn !== undefined) {
-      if (fn !== "style" && fn !== "scroll-state") out.push({ at, feature: "unparsed", value: `?知らない関数 ${fn}()` });
-    } else groupConditions(at, text.slice(i + 1, j), out);
+      if (!fns.has(fn)) out.push({ at, feature: "unparsed", value: `?知らない関数 ${fn}()` });
+    } else groupConditions(at, text.slice(i + 1, j), out, fns);
     i = j;
   }
 }
+/** 大きさの条件を持てる at-rule。条件は必ず検査に通す(import は、`@import url(…) layer(…) supports(…) 条件` の形で、メディア条件を持てる)。 */
+const SIZE_AT_RULES: Record<string, ReadonlySet<string>> = {
+  media: new Set(["style", "scroll-state"]), // 条件の中の関数は、大きさの条件ではないものだけ通す
+  container: new Set(["style", "scroll-state"]),
+  "custom-media": new Set(["style", "scroll-state"]),
+  import: new Set(["url", "layer", "supports", "src"]),
+};
+/** 大きさの条件を持てないと分かっている at-rule(lp-industry.css が使っているのは supports だけ)。ここに無い名前の at-rule が足されたら、検査が落ちる = 一覧と検査を見直す。 */
+const NO_SIZE_AT_RULES = new Set([
+  "supports", "layer", "keyframes", "font-face", "property", "starting-style", "charset", "namespace",
+  "page", "counter-style", "font-feature-values", "font-palette-values", "position-try", "view-transition", "scope",
+]);
+/** CSS の中の at-rule を全部ひろい、名前で振り分ける: 大きさの条件を持てるもの → 条件を調べる / 持てないと分かっているもの → 対象外 / `\` の入った名前・知らない名前・名前が読めない `@` → 落とす。
+ *  コメントは空白に、文字列と url(…) の中身は空にしてから読む(その中の `@media` に見える文字は at-rule ではない)。 */
 function sizeConditions(source: string): SizeCondition[] {
-  const css = source.replace(/\/\*[\s\S]*?\*\//g, "");
+  const css = source.replace(
+    /\/\*[\s\S]*?(?:\*\/|$)|"(?:\\[\s\S]|[^"\\\n])*"?|'(?:\\[\s\S]|[^'\\\n])*'?|\burl\(\s*(?!["'\s])[^)]*\)/gi,
+    (t) => (t.startsWith("/*") ? " " : /^url/i.test(t) ? "url()" : '""'),
+  );
   const out: SizeCondition[] = [];
-  for (const m of css.matchAll(/@(media|container|custom-media)\b([^{};]*)(?:[{;]|$)/gi)) {
-    const at = m[1].toLowerCase();
-    const text = m[2];
-    if (text.includes("\\")) {
-      out.push({ at, feature: "unparsed", value: `?エスケープ(\\)入りの条件: ${text.trim()}` });
+  const NAME = /(?:\\(?:[0-9a-f]{1,6}[ \t\r\n\f]?|[^\r\n\f0-9a-f])|[a-z0-9_-]|[^\x00-\x7f])+/iy;
+  for (const m of css.matchAll(/@/g)) {
+    const at0 = m.index;
+    let bs = 0; // 直前の \ の数が奇数なら、この @ はエスケープされた文字(.a\@b のようなセレクタ)で、at-rule ではない
+    for (let k = at0 - 1; k >= 0 && css[k] === "\\"; k--) bs++;
+    if (bs % 2 === 1) continue;
+    NAME.lastIndex = at0 + 1;
+    const nm = NAME.exec(css);
+    if (!nm) {
+      out.push({ at: "?", feature: "unparsed", value: `?名前が読めない @: ${css.slice(at0, at0 + 24)}` });
       continue;
     }
-    scanConditions(at, text, out);
+    const raw = nm[0];
+    if (raw.includes("\\")) {
+      out.push({ at: raw, feature: "unparsed", value: `?エスケープ(\\)入りの at-rule の名前: @${raw}` });
+      continue;
+    }
+    const at = raw.toLowerCase();
+    const fns = SIZE_AT_RULES[at];
+    if (fns) {
+      const text = /^[^{};]*/.exec(css.slice(at0 + 1 + raw.length))?.[0] ?? "";
+      if (text.includes("\\")) {
+        out.push({ at, feature: "unparsed", value: `?エスケープ(\\)入りの条件: ${cssNorm(text)}` });
+        continue;
+      }
+      scanConditions(at, text, out, fns);
+    } else if (!NO_SIZE_AT_RULES.has(at)) {
+      out.push({ at, feature: "unparsed", value: `?知らない at-rule: @${raw}(大きさの条件を持てるか分からない。SIZE_AT_RULES か NO_SIZE_AT_RULES に足して、検査を見直す)` });
+    }
   }
   return out;
 }
@@ -447,6 +488,91 @@ describe("lp-industry.css: 規則の詳しさ(specificity)は全部 0", () => {
     for (const c of bad("@media (width >= ){a{}} @media (40rem < 50rem){a{}}")) expect(c.value.startsWith("?")).toBe(true);
     // 大きさでない条件と、style()・scroll-state() は、解釈できる(対象外)ので落とさない
     expect(bad("@media (hover){a{}} @media (resolution >= 2dppx){a{}} @container style(--x: 1){a{}} @container scroll-state(stuck: top){a{}} @media (prefers-reduced-motion: reduce){a{}}")).toEqual([]);
+  });
+  it("大きさの条件の調べ方: エスケープで書いた at-rule の名前も読み飛ばさない(`@m\\65 dia` は Chromium では @media)", () => {
+    const bad = (c: string) => sizeConditions(c).filter((x) => x.value !== "48rem");
+    // Code reviewer と QA が見つけた 3 例(どれも 40rem の条件で、有効な CSS)
+    expect(bad("@m\\65 dia (min-width: 40rem) { :where(.review-probe) { display:none } }")).toHaveLength(1);
+    expect(bad("@cont\\61 iner (width >= 40rem){a{}}")).toHaveLength(1);
+    expect(bad("@\\6d edia (min-width: 40rem){a{}}")).toHaveLength(1);
+    // 名前の中に \\ があれば、48rem でも落とす(復号しない。「解釈できない」として値が ? で始まる)
+    for (const c of ["@m\\65 dia (min-width: 48rem){a{}}", "@\\6d edia (min-width: 48rem){a{}}", "@cont\\61 iner (min-width: 48rem){a{}}", "@M\\65 DIA (MIN-WIDTH: 48rem){a{}}", "@\\000040media (min-width: 48rem){a{}}", "@me\\\ndia (min-width: 48rem){a{}}", "@m\\edia (min-width: 48rem){a{}}"]) {
+      const r = bad(c);
+      expect(r, c).toHaveLength(1);
+      expect(r[0].value.startsWith("?"), c).toBe(true);
+    }
+    // 名前の後ろの \\ (条件の中)も、解釈できない
+    expect(bad("@media (min\\2d width: 48rem){a{}}")).toHaveLength(1);
+  });
+  it("大きさの条件の調べ方: 知らない at-rule は落ちる。知っている一覧(大きさの条件を持てる規則・持てないと分かっている規則)だけが通る", () => {
+    const bad = (c: string) => sizeConditions(c).filter((x) => x.value !== "48rem");
+    for (const c of ["@foo (min-width: 40rem){a{}}", "@mediaa (min-width: 48rem){a{}}", "@med ia (min-width: 48rem){a{}}", "@media-x (min-width: 48rem){a{}}", "@media_(min-width: 48rem){a{}}", "@ｍedia (min-width: 48rem){a{}}", "@media　(min-width: 48rem){a{}}", "@ media (min-width: 40rem){a{}}", "a{ color: red } @", "@med/**/ia (min-width: 40rem){a{}}", "@document url(x){a{}}", "@scope-x (.a){b{}}"]) {
+      const r = bad(c);
+      expect(r.length, c).toBeGreaterThan(0);
+      expect(r.every((x) => x.value.startsWith("?")), c).toBe(true);
+    }
+    expect(bad("@FOO{a{}}")[0].at, "名前は小文字にして返す").toBe("foo");
+    // 一覧にある名前(大文字小文字は区別しない)は、条件が無ければ通る
+    expect(bad("@supports not selector(:has(*)){a{}} @SUPPORTS (display: grid){a{}} @layer a, b; @layer c{a{}} @keyframes k{from{a:b}to{a:c}} @font-face{font-family:x} @property --x{syntax:'*';inherits:false} @starting-style{a{b:c}} @charset \"utf-8\"; @namespace svg url(http://x); @page{margin:0} @scope (.a) to (.b){c{d:e}}")).toEqual([]);
+    // 中に入れた @media は、外側が何であっても調べる
+    expect(bad("@supports (display: grid){ @media (min-width: 40rem){a{}} }")).toHaveLength(1);
+    expect(bad("@layer x{ @container (min-width: 40rem){a{}} }")).toHaveLength(1);
+    expect(bad("a{ b: c; @media (min-width: 40rem){d:e} }")).toHaveLength(1);
+    expect(bad("@supports (display: grid){ @container (min-width: 48rem){a{}} }")).toEqual([]);
+  });
+  it("大きさの条件の調べ方: 条件つきの @import も、条件を調べる(url()・layer()・supports() は読める)", () => {
+    const bad = (c: string) => sizeConditions(c).filter((x) => x.value !== "48rem");
+    expect(bad('@import "a.css" (min-width: 40rem);')).toHaveLength(1);
+    expect(bad("@import url(a.css) screen and (min-width: 40rem);")).toHaveLength(1);
+    expect(bad('@import url("a.css") layer(x) supports(display: grid) ((width >= 40rem));')).toHaveLength(1);
+    expect(bad("@IMPORT 'a.css' (MIN-WIDTH: 40rem);")).toHaveLength(1);
+    expect(bad("@imp\\6frt 'a.css' (min-width: 48rem);")).toHaveLength(1);
+    expect(bad("@import foo(1) (min-width: 48rem);"), "知らない関数は解釈できない").toHaveLength(1);
+    // 48rem の条件つきは通る。条件なしの @import も、この検査では落とさない(別の検査が @import 自体を禁じる)
+    expect(bad('@import "a.css" (min-width: 48rem);')).toEqual([]);
+    expect(bad('@import url(a.css) layer(x) supports(display: grid) screen and (MIN-WIDTH: 48REM);')).toEqual([]);
+    expect(bad('@import "a.css"; @import url(b.css) layer;')).toEqual([]);
+    expect(sizeConditions('@import "a.css" (min-width: 48rem);')).toEqual([{ at: "import", feature: "min-width", value: "48rem" }]);
+  });
+  it("大きさの条件の調べ方: コメント・改行・タブ・全角の空白・文字列と url() の中の @media に見える文字", () => {
+    const bad = (c: string) => sizeConditions(c).filter((x) => x.value !== "48rem");
+    // 空白・コメント・改行をはさんでも、条件は見える
+    expect(bad("@media\n(min-width:\t40rem){a{}}")).toHaveLength(1);
+    expect(bad("@media/* x */(min-width: 40rem){a{}}")).toHaveLength(1);
+    expect(bad("@media (/* x */min-width/* y */:/* z */40rem/* w */){a{}}")).toHaveLength(1);
+    expect(bad("@media\r\n\f(min-width\n:\n40rem\n){a{}}")).toHaveLength(1);
+    expect(bad("/* @media (min-width: 40rem) */ a{}"), "コメントの中は at-rule ではない").toEqual([]);
+    expect(bad("/* 閉じていないコメント @media (min-width: 40rem) {a{}}")).toEqual([]);
+    expect(bad("@media (min-width: 48rem) /* @media (min-width: 40rem) */ {a{}}")).toEqual([]);
+    expect(bad("@media /* 閉じていない (min-width: 40rem) ")).toEqual([]);
+    expect(bad("@media (min-width: 48rem){a{}} /* x")).toEqual([]);
+    expect(bad("@media /* x */ @ /* y */ (min-width: 48rem){a{}}"), "コメントを空白にしても、@ だけが残る = 読めない").toHaveLength(1);
+    // 全角の空白は、CSS の空白ではない(名前の一部・値の一部)。落ちる
+    expect(bad("@media\u3000(min-width: 40rem){a{}}")).toHaveLength(1);
+    expect(bad("@media\u3000(min-width: 48rem){a{}}")).toHaveLength(1);
+    expect(bad("@media (min-width:\u300048rem){a{}}")).toHaveLength(1);
+    expect(bad("@media (min-width: 48rem\u3000){a{}}")).toHaveLength(1);
+    expect(bad("@media (min-width: 48rem\u00a0){a{}}"), "改行なしの空白も CSS の空白ではない").toHaveLength(1);
+    // 文字列・url() の中の @media に見える文字は、at-rule ではない(落とさない・条件の見落としにもならない)
+    expect(bad('a{content:"@media (min-width: 40rem)"}')).toEqual([]);
+    expect(bad("a{content:'@foo @media (min-width: 40rem)'}")).toEqual([]);
+    expect(bad('a{background:url("x@media(min-width:40rem).png")}')).toEqual([]);
+    expect(bad("a{background:url(x@media(min-width:40rem).png)}")).toEqual([]);
+    expect(bad("a{background:URL( x@foo.png )}")).toEqual([]);
+    expect(bad('a[href="@foo"]{b:c}')).toEqual([]);
+    expect(bad('a{content:"\\\\"} @media (min-width: 40rem){a{}}'), "文字列の中の \\\\ のあとでも、あとの規則は見える").toHaveLength(1);
+    expect(bad('a{content:"\\"@foo"} @media (min-width: 40rem){a{}}'), "\\\" は文字列を閉じない").toHaveLength(1);
+    expect(bad('a{content:"x;}{"} @media (min-width: 40rem){a{}}')).toHaveLength(1);
+    expect(bad('a{content:"x"}\n@media (min-width: 40rem){a{}}')).toHaveLength(1);
+    expect(bad("a{content:\"閉じていない\n} @media (min-width: 40rem){a{}}"), "閉じていない文字列は、行の終わりまで").toHaveLength(1);
+    expect(bad('@media (min-width: 40rem){a{content:"@media (min-width: 48rem)"}}')).toHaveLength(1);
+    expect(bad('@media (min-width: 48rem){a{content:"@media (min-width: 40rem)"}}')).toEqual([]);
+    // セレクタの中のエスケープした @ は at-rule ではない
+    expect(bad(".a\\@foo{b:c} .c\\\\@media (min-width: 40rem){d:e}"), "\\\\ のあとの @ はエスケープされていない(.a\\@foo は無視、2 つ目は @media)").toHaveLength(1);
+    expect(bad(".a\\@foo{b:c}")).toEqual([]);
+    // 48rem の正しい書き方は通る(コメント・改行・タブ・大文字・入れ子)
+    expect(bad("@media\n\t(min-width:\t48rem\n){a{}}")).toEqual([]);
+    expect(bad("@MEDIA/* x */((MIN-WIDTH: 48REM)) and (pointer: coarse){a{}}")).toEqual([]);
   });
 });
 
