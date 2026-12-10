@@ -267,6 +267,19 @@ const geometry = (loc: Locator) =>
     return { left: a.left, centerX: a.left + a.width / 2, itemW: vis[0].width, firstLeft: vis[0].left, lastRowLeft: Math.min(...last.map((r) => r.left)), lastRowRight: Math.max(...last.map((r) => r.right)), lastRowN: last.length, perRow: vis.filter((r) => Math.round(r.top) === tops[0]).length };
   });
 
+/**
+ * 出てくる動き(lpm-item・lpm-rise など。拡大・透明度)が終わるまで待つ。測る前に、表示を書きかえず(FREEZE を使わず)に落ち着かせる。
+ * 動きの最中は、要素の大きさ(getBoundingClientRect)が拡大の途中の値になる(新しく見えた事例は scale 0.98 から始まる)。
+ * 待つのは「動きが全部終わる」(Animation.finished)で、決まった時間ではない
+ */
+const settled = (loc: Locator) => loc.evaluate((el) => Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished)).then(() => undefined));
+/** セクションを画面に入れて(出てくる動きの印が付くのを待って)、動きが終わるまで待つ */
+const revealed = async (loc: Locator) => {
+  await loc.scrollIntoViewIfNeeded();
+  await expect(loc.and(loc.page().locator("[data-lp-in],[data-lp-static]"))).toHaveCount(1);
+  await settled(loc);
+};
+
 for (const variant of ["grid", "compare"] as const) {
   test(`6. ${variant}: 絞り込み中の 1・2 件は元の列の幅のまま左から`, async ({ page }) => {
     await resetPage("styleAll");
@@ -276,9 +289,11 @@ for (const variant of ["grid", "compare"] as const) {
     await unstick(page);
     for (const [id, want] of [["f1", 1], ["f2", 2]] as const) {
       const w = page.locator("section.lp-ind-works").filter({ hasText: `T-works-${id}` });
+      await revealed(w);
       const before = await geometry(w);
       await w.locator(".lp-wf label").getByText("単独", { exact: true }).click();
       await expect(w.locator(".lp-ind-work:visible")).toHaveCount(want);
+      await settled(w);
       const after = await geometry(w);
       expect(after.itemW, `${id}: 列の幅は絞り込み前と同じ`).toBeCloseTo(before.itemW, 0);
       expect(Math.abs(after.firstLeft - after.left), `${id}: 左端から`).toBeLessThanOrEqual(0.5);
@@ -299,8 +314,10 @@ for (const variant of ["grid", "compare"] as const) {
     await freeze(page);
     await unstick(page);
     const w = page.locator("section.lp-ind-works");
+    await revealed(w);
     await w.locator("label.lp-wf-more").click();
     await expect(w.locator(".lp-ind-work:visible")).toHaveCount(n);
+    await settled(w);
     const g = await geometry(w);
     expect(g.lastRowN, "余った最後の段").toBeLessThan(g.perRow);
     expect(Math.abs((g.lastRowLeft + g.lastRowRight) / 2 - g.centerX), "最後の段は中央").toBeLessThanOrEqual(1);
