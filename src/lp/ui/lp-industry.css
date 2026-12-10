@@ -966,6 +966,11 @@
   outline: 3px solid var(--i-acc-text);
   outline-offset: 2px;
 }
+/* P8 の前の修正 F10: 札の列そのものにフォーカスが来たとき(スクロールできる列)は、内側に 2px の文字色の輪(列の外へはみ出さない) */
+:where(.lp-wf-chips:focus-visible) {
+  outline: 2px solid var(--lp-fg);
+  outline-offset: -2px;
+}
 :where(.lp-wf-chip) {
   cursor: default;
 }
