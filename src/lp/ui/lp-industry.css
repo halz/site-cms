@@ -1213,6 +1213,11 @@
     line-height: 1.8;
   }
 }
+/* P8 の前の修正 F5: 文章(story)の本文は 15px・行間 1.8(PC・スマホとも。14px 未満にしない) */
+:where(.lp-ind-sli .lp-ind-tc > p) {
+  font-size: 15px;
+  line-height: 1.8;
+}
 /* 文章: 年と文章が並ぶ(6 件以上かつ 320 字以上は、PC で 2 段組。上から下へ、そのあと隣の段) */
 :where(.lp-ind-story) {
   width: 100%;
