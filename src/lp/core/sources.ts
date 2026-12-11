@@ -15,7 +15,8 @@ export type LpSources = {
   // Google マップ(地図の埋め込み URL・経路のリンク)。live = false は編集画面(地図の代わりに目印を出す)
   map: { embedUrl: string | null; directionsUrl: string | null; live: boolean };
   // お店の Instagram。connected = 接続して投稿を取り込んでいる / false = アカウント名だけ(リンク・ボタンだけに使う)。どちらも無ければ null
-  instagram: { username: string; profileUrl: string; connected: boolean; posts: { id: string; src: string; permalink: string; alt: string }[] } | null;
+  // posts[].src = null は、画像の URL が返らなかった動画(画像なし)。セクションは代わりのタイルを出す。video = 動画(札「リール」を出す。画像なしの投稿にだけ付く)
+  instagram: { username: string; profileUrl: string; connected: boolean; posts: { id: string; src: string | null; permalink: string; alt: string; video?: boolean }[] } | null;
   // Google の口コミ(ビジネスプロフィールを接続して取り込んだもの。新しい順に REVIEW_POOL 件まで、本文のあるものだけ)。未接続なら null
   googleReviews: { average: number | null; total: number | null; url: string | null; items: LpReview[] } | null;
   // いま使える「プロモーション」(期間内・有効)。regularPrice = 通常価格の合計(対象メニューの最大)

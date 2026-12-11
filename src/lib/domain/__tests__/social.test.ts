@@ -18,6 +18,9 @@ import {
   parseBookingSource,
   regularHoursDiff,
   reviewAiPrompt,
+  reviewCutoff,
+  reviewStatsFresh,
+  REVIEW_KEEP_DAYS,
   sourceTable,
   specialHoursDiff,
   starNumber,
@@ -195,5 +198,25 @@ describe("提供側の設定(アプリの ID・キー)", () => {
   it("秘密の値は末尾 4 文字だけ見せる", () => {
     expect(maskSecret("abcdefghijklmnop")).toBe("…mnop");
     expect(maskSecret(null)).toBeNull();
+  });
+});
+
+describe("口コミの保存期間(30 日)", () => {
+  const NOW = new Date("2026-12-12T03:00:00.000Z");
+  const day = 86_400_000;
+  it("30 日。境目は now の 30 日前ちょうど", () => {
+    expect(REVIEW_KEEP_DAYS).toBe(30);
+    expect(reviewCutoff(NOW)).toBe("2026-11-12T03:00:00.000Z");
+    expect(reviewCutoff(new Date(NOW.getTime() + day))).toBe("2026-11-13T03:00:00.000Z");
+  });
+  it("reviewStatsFresh: 30 日ちょうど・29 日前は新しい、31 日前は古い。1 度も取り込んでいない(null)は今までどおり新しい扱い。読めない日付は古い扱い", () => {
+    const at = (d: number) => new Date(NOW.getTime() - d * day).toISOString();
+    expect(reviewStatsFresh(at(29), NOW)).toBe(true);
+    expect(reviewStatsFresh(at(30), NOW)).toBe(true);
+    expect(reviewStatsFresh(at(31), NOW)).toBe(false);
+    expect(reviewStatsFresh(new Date(NOW.getTime() - 30 * day - 1).toISOString(), NOW)).toBe(false);
+    expect(reviewStatsFresh(null, NOW)).toBe(true);
+    expect(reviewStatsFresh(undefined, NOW)).toBe(true);
+    expect(reviewStatsFresh("not a date", NOW)).toBe(false);
   });
 });

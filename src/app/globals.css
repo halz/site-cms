@@ -14,6 +14,7 @@
 @import "../lp/ui/lp-style.css";
 @import "../lp/ui/lp-industry.css";
 @import "../lp/ui/lp-sns.css";
+@import "../lp/ui/lp-instagram.css";
 
 /*
  * LP のページ全体: 区切りの無い長い英数字(URL・メールアドレスなど)も、はみ出さずに途中で折り返す。
