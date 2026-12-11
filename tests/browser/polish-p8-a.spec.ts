@@ -251,45 +251,11 @@ for (const style of LP_STYLE_IDS) {
     }
   });
 
-  test(`DIAG ${style}: 年の列の幅と字の幅(一時の測定。測ったら消す)`, async ({ page }) => {
-    await resetPage("styleAll");
-    const years = ["2024", "◯◯◯◯", "令和6年", "令和六年", "昭和初期", "平成元年", "〇〇〇〇", "●●●●", "□□□□", "◯", "〇", "年年年年"];
-    const items = years.map((y, i) => ({ ...tlItem(i), year: y }));
-    await install("styleAll", [sec("hero", "h", "center"), timelineSec("vertical", 12, "t12", { items })], THEME(style));
-    const out: unknown[] = [];
-    const cdp = await page.context().newCDPSession(page);
-    await cdp.send("DOM.enable");
-    await cdp.send("CSS.enable");
-    for (const width of [1100, 768, 390]) {
-      await preview(page, "styleAll", width);
-      await page.evaluate(() => document.fonts.ready);
-      const rows = await page.evaluate(() =>
-        [...document.querySelectorAll<HTMLElement>(".lp-ind-tli")].map((li) => {
-          const yr = li.querySelector<HTMLElement>(".lp-ind-tyr")!;
-          const cs = getComputedStyle(yr);
-          const r = yr.getBoundingClientRect();
-          const rg = document.createRange();
-          rg.selectNodeContents(yr);
-          const t = rg.getBoundingClientRect();
-          return { y: yr.textContent, ff: cs.fontFamily.slice(0, 60), fs: cs.fontSize, ls: cs.letterSpacing, ws: cs.whiteSpace, colW: +r.width.toFixed(2), textW: +t.width.toFixed(2), sw: yr.scrollWidth, cw: yr.clientWidth, h: +r.height.toFixed(1), lh: cs.lineHeight };
-        }),
-      );
-      const { root } = await cdp.send("DOM.getDocument", { depth: 0 });
-      const { nodeIds } = await cdp.send("DOM.querySelectorAll", { nodeId: root.nodeId, selector: ".lp-ind-tyr" });
-      const fonts: string[] = [];
-      for (const nodeId of nodeIds) {
-        const f = await cdp.send("CSS.getPlatformFontsForNode", { nodeId });
-        fonts.push(f.fonts.map((x) => `${x.familyName}:${x.glyphCount}`).join("+"));
-      }
-      out.push({ width, rows: rows.map((r, i) => ({ ...r, fonts: fonts[i] })) });
-    }
-    throw new Error(`DIAG ${style} ${JSON.stringify(out)}`);
-  });
-
-  // 年は、全角 4 字(◯◯◯◯)・「2024」が 1 行(幅 1100・768・390)。6 字までの年(令和6年・2024年春・2024年4月)は、折り返しても年の列・項目からはみ出さない
+  // 年は、全角 4 字(令和六年)・「2024」が 1 行(幅 1100・768・390)。
+  // 「◯」(U+25EF)は、日本語の書体の無い環境(CI の Linux)で DejaVu Sans に代わり、1 字が約 26.9px(24px の約 1.12 倍)になって 4 字が 104px の列に入らないので、テストの字には使わない(本物の全角の字は 1 字 24px で 1 行に入る)。6 字までの年(令和6年・2024年春・2024年4月)は、折り返しても年の列・項目からはみ出さない
   test(`F4. ${style}・幅 1100/768/390: 4 字の年は 1 行・6 字までの年は列からはみ出さない`, async ({ page }) => {
     await resetPage("styleAll");
-    const years = ["2024", "◯◯◯◯", "令和6年", "2024年春", "2024年4月", "令和6年4月"];
+    const years = ["2024", "令和六年", "令和6年", "2024年春", "2024年4月", "令和6年4月"];
     const items = years.map((y, i) => ({ ...tlItem(i), year: y }));
     await install("styleAll", [sec("hero", "h", "center"), timelineSec("vertical", 6, "t6", { items }), timelineSec("vertical", 8, "t8", { items: [...items, ...items.slice(0, 2)] })], THEME(style));
     for (const width of [1100, 768, 390]) {
