@@ -14,6 +14,7 @@ import { contrast } from "@/lp/core/color";
 import { buildPageKindDoc, buildTemplateDoc, getPageKind, LP_TEMPLATES } from "@/lp/templates";
 import { expect, openDb, publishDirect, restorePage, snapshotPage, test, type PageSnapshot } from "./fixtures";
 import { colorPng } from "./pixel";
+import { dumpDb, plantExisting, runAll } from "./teardown";
 
 const SHOTS = process.env.P9A_SHOTS ?? "";
 const shot = async (page: Page, name: string) => {
@@ -26,7 +27,13 @@ const BASE = () => process.env.BROWSER_TEST_BASE!;
 type Saved = { had: boolean; value: string | null };
 const KEYS = ["lp", "shop", "lp-share-image", "permissions", "favicon", "favicon_version"] as const;
 const none = (): Saved => ({ had: false, value: null });
-const baseline: Record<(typeof KEYS)[number], Saved> = { lp: none(), shop: none(), "lp-share-image": none(), permissions: none(), favicon: none(), favicon_version: none() };
+type Baseline = Record<(typeof KEYS)[number], Saved>;
+const noBaseline = (): Baseline => ({ lp: none(), shop: none(), "lp-share-image": none(), permissions: none(), favicon: none(), favicon_version: none() });
+/** 準備と後片付けの 1 回分の状態。準備がどこまで進んだか(何を控え、何を作ったか)を覚え、後片付けは進んだ分だけを戻す */
+type Run = { createdIds: number[]; markerId: number; markerSlug: string; othersBefore: string | null; homeBefore: PageSnapshot | null; baseline: Baseline; baselineTaken: boolean; draftId: number };
+const newRun = (): Run => ({ createdIds: [], markerId: 0, markerSlug: "", othersBefore: null, homeBefore: null, baseline: noBaseline(), baselineTaken: false, draftId: 0 });
+const R = newRun(); // このファイル全体の準備・後片付けの状態
+const baseline = R.baseline;
 async function readSetting(key: string): Promise<Saved> {
   const c = await openDb();
   try {
@@ -53,11 +60,6 @@ async function restoreSetting(key: string, saved: Saved) {
     c.close();
   }
 }
-// このテストが作ったページの id。テストが途中で落ちても、afterAll でこの id だけを消す
-const createdIds: number[] = [];
-let markerId = 0;
-let markerSlug = "";
-let othersBefore = "";
 async function dropCreated(ids: number[]) {
   const c = await openDb();
   try {
@@ -71,16 +73,16 @@ async function dropCreated(ids: number[]) {
   }
 }
 /** このテストが作ったもの以外の、p9a- で始まるページ(既存のページと目印のページ)を、行ごと文字にする */
-async function othersSnapshot(): Promise<string> {
+async function othersSnapshot(run: Run): Promise<string> {
   const c = await openDb();
   try {
-    const r = await c.execute("select * from lp_pages where slug like 'p9a-%' order by id");
-    return JSON.stringify(r.rows.filter((row) => !createdIds.includes(Number(row.id))).map((row) => ({ ...row })));
+    const rows = await c.execute("select * from lp_pages where slug like 'p9a-%' order by id");
+    return JSON.stringify(rows.rows.filter((row) => !run.createdIds.includes(Number(row.id))).map((row) => ({ ...row })));
   } finally {
     c.close();
   }
 }
-async function insertPage(slug: string, title: string, doc: object, published: boolean, own = true): Promise<number> {
+async function insertPage(run: Run, slug: string, title: string, doc: object, published: boolean, own = true): Promise<number> {
   const c = await openDb();
   try {
     const taken = await c.execute({ sql: "select id from lp_pages where slug = ?", args: [slug] });
@@ -91,46 +93,87 @@ async function insertPage(slug: string, title: string, doc: object, published: b
       args: [title, slug, JSON.stringify(doc), published ? JSON.stringify(doc) : null, published ? "2026-03-04T05:06:07.000Z" : null, now],
     });
     const id = Number(r.lastInsertRowid);
-    if (own) createdIds.push(id);
+    if (own) run.createdIds.push(id);
     return id;
   } finally {
     c.close();
   }
 }
-const lpPatch = async (patch: object) => {
-  const cur = baseline.lp.value ? (JSON.parse(baseline.lp.value) as object) : {};
+const lpPatchOf = async (base: Baseline, patch: object) => {
+  const cur = base.lp.value ? (JSON.parse(base.lp.value) as object) : {};
   await writeSetting("lp", { ...cur, ...patch });
 };
 
-let draftId = 0;
-let homeBefore: PageSnapshot;
-test.beforeAll(async () => {
-  homeBefore = await snapshotPage("input");
-  for (const k of KEYS) baseline[k] = await readSetting(k);
+type Slugs = { a: string; menu: string; draft: string };
+const MAIN_SLUGS: Slugs = { a: "p9a-a", menu: "p9a-menu", draft: "p9a-draft" };
+
+/** 準備。何かを作る前に、使う URL 名がまだ空いているか確かめる(重なっていたら、何も作らず・何も変えずに失敗する)。
+ * 控え(ホーム用ページ・設定)は、取れたあとで run に覚える。failAtEnd は、途中で落ちた状態を作る確かめ用 */
+async function prepare(run: Run, slugs: Slugs, opts: { failAtEnd?: boolean } = {}): Promise<void> {
+  const c = await openDb();
+  try {
+    for (const slug of [slugs.a, slugs.menu, slugs.draft]) {
+      const taken = await c.execute({ sql: "select id from lp_pages where slug = ?", args: [slug] });
+      if (taken.rows.length) throw new Error(`URL 名「${slug}」のページが、すでにある。上書きも削除もしない(前の実行が途中で止まったのなら、そのページを手で消す)`);
+    }
+  } finally {
+    c.close();
+  }
+  run.homeBefore = await snapshotPage("input");
+  for (const k of KEYS) run.baseline[k] = await readSetting(k);
+  run.baselineTaken = true;
   const salon = LP_TEMPLATES.find((t) => t.id === "salon-luxe")!;
   // 目印: 「p9a-」で始まる既存のページ(このテストの対象ではない)。終わりに行ごと同じで残っていることを確かめてから消す
-  markerSlug = `p9a-existing-${Math.random().toString(36).slice(2, 8)}`;
-  markerId = await insertPage(markerSlug, "p9a 既存の目印", buildTemplateDoc(salon), true, false);
-  await insertPage("p9a-a", "p9a 美容室のページ", buildTemplateDoc(salon), true);
-  await insertPage("p9a-menu", "p9a メニュー", buildPageKindDoc(getPageKind("menu")!, null), true);
-  draftId = await insertPage("p9a-draft", "p9a 下書き", buildTemplateDoc(salon), false);
-  othersBefore = await othersSnapshot();
+  run.markerSlug = `p9a-existing-${Math.random().toString(36).slice(2, 8)}`;
+  run.markerId = await insertPage(run, run.markerSlug, "p9a 既存の目印", buildTemplateDoc(salon), true, false);
+  await insertPage(run, slugs.a, "p9a 美容室のページ", buildTemplateDoc(salon), true);
+  await insertPage(run, slugs.menu, "p9a メニュー", buildPageKindDoc(getPageKind("menu")!, null), true);
+  run.draftId = await insertPage(run, slugs.draft, "p9a 下書き", buildTemplateDoc(salon), false);
+  run.othersBefore = await othersSnapshot(run);
   await publishDirect("input"); // ホーム(/)
-  await writeSetting("shop", { ...(baseline.shop.value ? (JSON.parse(baseline.shop.value) as object) : {}), shopName: "テスト美容室", shopPhone: "03-1234-5678", shopAddress: "東京都千代田区1-1" });
-  await lpPatch({ businessKind: "美容室", indexable: true, aiSearch: true, aiTraining: false, indexNow: true, llmsTxt: false, siteName: "", siteDescription: "", googleVerification: "", bingVerification: "", shareImage: null, shareImageWidth: 0, shareImageHeight: 0, schemaType: "" });
+  await writeSetting("shop", { ...(run.baseline.shop.value ? (JSON.parse(run.baseline.shop.value) as object) : {}), shopName: "テスト美容室", shopPhone: "03-1234-5678", shopAddress: "東京都千代田区1-1" });
+  await lpPatchOf(run.baseline, { businessKind: "美容室", indexable: true, aiSearch: true, aiTraining: false, indexNow: true, llmsTxt: false, siteName: "", siteDescription: "", googleVerification: "", bingVerification: "", shareImage: null, shareImageWidth: 0, shareImageHeight: 0, schemaType: "" });
+  if (opts.failAtEnd) throw new Error("確かめ用に、準備の最後で落とした");
+}
+
+/** 後片付け。準備がどこまで進んでいても、進んだ分だけを戻す。途中の確認が失敗しても、削除・ホームの復元・設定の復元は最後まで走らせ、そのあとで失敗を報告する */
+async function cleanup(run: Run): Promise<void> {
+  await runAll([
+    ["作ったページの削除", () => dropCreated(run.createdIds)],
+    [
+      "同じ文字で始まる既存のページの確認",
+      async () => {
+        if (run.othersBefore === null) return; // 準備が控えを取る前に落ちた。比べる控えが無い(何も作っていない)
+        const after = await othersSnapshot(run);
+        expect(after, "p9a- で始まる既存のページが、始める前と 1 字も変わらない").toBe(run.othersBefore);
+        expect(after, "目印のページが残っている").toContain(run.markerSlug);
+      },
+    ],
+    ["目印のページの削除", () => (run.markerId ? dropCreated([run.markerId]) : Promise.resolve())],
+    [
+      "ホーム用ページの復元",
+      async () => {
+        if (!run.homeBefore) return;
+        await restorePage("input", run.homeBefore);
+        expect(await snapshotPage("input"), "ホーム用のページ(下書き・公開版・公開日時・版の履歴)が、始める前と同じに戻っている").toEqual(run.homeBefore);
+      },
+    ],
+    ...KEYS.map((k): [string, () => Promise<void>] => [
+      `設定 ${k} の復元`,
+      async () => {
+        if (!run.baselineTaken) return;
+        await restoreSetting(k, run.baseline[k]);
+        expect(await readSetting(k), `設定 ${k} が、始める前と同じに戻っている`).toEqual(run.baseline[k]);
+      },
+    ]),
+  ]);
+}
+
+test.beforeAll(async () => {
+  await prepare(R, MAIN_SLUGS);
 });
 test.afterAll(async () => {
-  await dropCreated(createdIds);
-  if (markerId) {
-    const after = await othersSnapshot();
-    expect(after, "p9a- で始まる既存のページが、始める前と 1 字も変わらない").toBe(othersBefore);
-    expect(after, "目印のページが残っている").toContain(markerSlug);
-    await dropCreated([markerId]);
-  }
-  await restorePage("input", homeBefore);
-  expect(await snapshotPage("input"), "ホーム用のページ(下書き・公開版・公開日時・版の履歴)が、始める前と同じに戻っている").toEqual(homeBefore);
-  for (const k of KEYS) await restoreSetting(k, baseline[k]);
-  for (const k of KEYS) expect(await readSetting(k), `設定 ${k} が、始める前と同じに戻っている`).toEqual(baseline[k]);
+  await cleanup(R);
 });
 
 const get = (page: Page, path: string) => page.request.get(path, { maxRedirects: 0 });
@@ -206,7 +249,7 @@ test.describe("自動で出るファイル(既定: 検索に載せる・AI 検�
 
   test("下書きのページは公開では 404。プレビューは noindex", async ({ page }) => {
     expect((await get(page, "/p9a-draft")).status()).toBe(404);
-    await page.goto(`/admin/lp-preview/${draftId}`);
+    await page.goto(`/admin/lp-preview/${R.draftId}`);
     await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", /noindex/);
   });
 
@@ -712,10 +755,50 @@ test.describe("共有のホーム用ページの控えと復元(始める前が�
   });
 });
 
+// 後片付けの確かめ(修正 4)。準備が途中で落ちても、後片付けを通ると、ページ(下書き・公開版・日時・版の履歴)・素材・設定の全部が、始める前と同じ
+test.describe("準備が失敗したあとの後片付け", () => {
+  const nest = () => {
+    const tag = Math.random().toString(36).slice(2, 8);
+    return { a: `p9a-nest-${tag}-a`, menu: `p9a-nest-${tag}-menu`, draft: `p9a-nest-${tag}-draft` } satisfies Slugs;
+  };
+  test("同じ URL 名の既存のページがあると、準備は何も作らずに失敗し、後片付けのあとも全部同じ", async () => {
+    const slugs = nest();
+    const existingId = await plantExisting(slugs.menu); // 公開済み・版の履歴・素材つきの既存のページ
+    const before = await dumpDb();
+    const run = newRun();
+    try {
+      await expect(prepare(run, slugs)).rejects.toThrow(/すでにある/);
+      expect(run.markerId, "目印も作っていない").toBe(0);
+      expect(run.createdIds).toEqual([]);
+      await cleanup(run); // 控えが取れていない状態でも、確認で失敗せず最後まで走る
+      expect(await dumpDb(), "ページ・版の履歴・素材・設定の全部が、始める前と同じ").toBe(before);
+    } finally {
+      await dropCreated([existingId]);
+    }
+  });
+  test("準備が作ったあとの最後で落ちても、後片付けのあと全部同じ(作ったページ・目印・ホームの公開・設定が戻る)", async () => {
+    const before = await dumpDb();
+    const run = newRun();
+    await expect(prepare(run, nest(), { failAtEnd: true })).rejects.toThrow(/確かめ用/);
+    expect(await dumpDb(), "準備は実際に途中まで進んでいる").not.toBe(before);
+    await cleanup(run);
+    expect(await dumpDb(), "ページ・版の履歴・素材・設定の全部が、始める前と同じ").toBe(before);
+  });
+  test("後片付けの途中の確認が失敗しても、削除・ホームの復元・設定の復元は最後まで走り、そのあとで失敗を報告する", async () => {
+    const before = await dumpDb();
+    const run = newRun();
+    await prepare(run, nest());
+    expect(await dumpDb()).not.toBe(before);
+    run.othersBefore = "[]"; // 「既存のページの確認」を、わざと失敗させる
+    await expect(cleanup(run)).rejects.toThrow(/既存のページの確認/);
+    expect(await dumpDb(), "確認が失敗しても、全部戻っている").toBe(before);
+  });
+});
+
 // 最後に置く。ここまでのテストで、同じ文字(p9a-)で始まる既存のページ(目印)が、1 字も変わらず残っている
 test("同じ文字で始まる既存のページは、テストの前後で変わらない", async () => {
-  expect(markerId, "目印のページを置いた").toBeGreaterThan(0);
-  const now = await othersSnapshot();
-  expect(now, "p9a- で始まる既存のページが、始める前と 1 字も変わらない").toBe(othersBefore);
-  expect(now).toContain(markerSlug);
+  expect(R.markerId, "目印のページを置いた").toBeGreaterThan(0);
+  const now = await othersSnapshot(R);
+  expect(now, "p9a- で始まる既存のページが、始める前と 1 字も変わらない").toBe(R.othersBefore);
+  expect(now).toContain(R.markerSlug);
 });

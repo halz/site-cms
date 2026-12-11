@@ -13,6 +13,7 @@ import { layoutOg, OG_HEIGHT, OG_WIDTH, ogText } from "@/lp/core/seo-og";
 import { parseWoff } from "@/lp/server/og/woff";
 import { normalizeLpDoc } from "@/lp/core/doc";
 import { expect, openDb, test } from "./fixtures";
+import { dumpDb, plantExisting, runAll } from "./teardown";
 
 const SHOTS = process.env.P9A_SHOTS ?? "";
 // 公開ページのデータは 60 秒キャッシュされる(店名は shop 設定から来る)ので、1 通りごとに別の URL 名のページを使い、毎回「初めての読み込み」にする
@@ -126,23 +127,20 @@ const CASES: { id: string; label: string; name: string; catchphrase?: string; ex
 ];
 
 type Saved = { had: boolean; value: string | null };
+/** 準備と後片付けの 1 回分の状態。準備がどこまで進んだか(何を控え、何を作ったか)を覚え、後片付けは進んだ分だけを戻す */
+type Run = { saved: Saved | null; savedShop: Saved | null; baseLp: Record<string, unknown>; baseShop: Record<string, unknown>; createdIds: number[]; markerId: number; othersBefore: string | null };
+const newRun = (): Run => ({ saved: null, savedShop: null, baseLp: {}, baseShop: {}, createdIds: [], markerId: 0, othersBefore: null });
+const R = newRun(); // このファイル全体の準備・後片付けの状態
 // 設定 lp(サイトの説明など)と shop(店名。公開ページの店名はここから来る。長さの上限なし)を触る。終わりに元へ戻す
-let saved: Saved = { had: false, value: null };
-let savedShop: Saved = { had: false, value: null };
-let baseLp: Record<string, unknown> = {};
-let baseShop: Record<string, unknown> = {};
 async function setLp(name: string, siteDescription: string) {
   const c = await openDb();
   try {
-    await c.execute({ sql: "insert into settings (key, value) values ('lp', ?) on conflict(key) do update set value = excluded.value", args: [JSON.stringify({ ...baseLp, siteName: "", siteDescription, indexable: true, shareImage: null, shareImageWidth: 0, shareImageHeight: 0 })] });
-    await c.execute({ sql: "insert into settings (key, value) values ('shop', ?) on conflict(key) do update set value = excluded.value", args: [JSON.stringify({ ...baseShop, shopName: name })] });
+    await c.execute({ sql: "insert into settings (key, value) values ('lp', ?) on conflict(key) do update set value = excluded.value", args: [JSON.stringify({ ...R.baseLp, siteName: "", siteDescription, indexable: true, shareImage: null, shareImageWidth: 0, shareImageHeight: 0 })] });
+    await c.execute({ sql: "insert into settings (key, value) values ('shop', ?) on conflict(key) do update set value = excluded.value", args: [JSON.stringify({ ...R.baseShop, shopName: name })] });
   } finally {
     c.close();
   }
 }
-// このテストが作ったページの id(テストが途中で落ちても、afterAll でこの id だけを消す)
-const createdIds: number[] = [];
-let markerId = 0;
 const MARKER_SLUG = `p9a-og-existing-${TAG}`;
 async function insertPage(c: Awaited<ReturnType<typeof openDb>>, title: string, slug: string, doc: string): Promise<number> {
   const r = await c.execute({ sql: "insert into lp_pages (title, slug, is_home, draft, published, published_at, updated_at) values (?, ?, 0, ?, ?, ?, ?)", args: [title, slug, doc, doc, "2026-03-04T05:06:07.000Z", "2026-03-04T05:06:07.000Z"] });
@@ -160,59 +158,83 @@ async function dropCreated(ids: number[]) {
     c.close();
   }
 }
-/** このテストが作ったもの以外の、p9a-og- で始まるページ(既存のページと、目印のページ)を、行ごと文字にする */
-async function othersSnapshot(): Promise<string> {
+/** この回が作ったもの以外の、p9a-og- で始まるページ(既存のページと、目印のページ)を、行ごと文字にする */
+async function othersSnapshot(run: Run): Promise<string> {
   const c = await openDb();
   try {
     const r = await c.execute("select * from lp_pages where slug like 'p9a-og-%' order by id");
-    return JSON.stringify(r.rows.filter((row) => !createdIds.includes(Number(row.id))).map((row) => ({ ...row })));
+    return JSON.stringify(r.rows.filter((row) => !run.createdIds.includes(Number(row.id))).map((row) => ({ ...row })));
   } finally {
     c.close();
   }
 }
-let othersBefore = "";
+const readSetting = async (c: Awaited<ReturnType<typeof openDb>>, key: string): Promise<Saved> => {
+  const r = await c.execute({ sql: "select value from settings where key = ?", args: [key] });
+  return r.rows.length ? { had: true, value: String(r.rows[0].value) } : { had: false, value: null };
+};
 
-test.beforeAll(async () => {
+/** 準備。何かを作る前に、使う URL 名がまだ空いているか確かめる(重なっていたら、何も作らず・何も変えずに失敗する)。failAtEnd は、途中で落ちた状態を作る確かめ用 */
+async function prepare(run: Run, slugs: string[], markerSlug: string, opts: { failAtEnd?: boolean } = {}): Promise<void> {
   const c = await openDb();
   try {
-    const r = await c.execute("select value from settings where key = 'lp'");
-    saved = r.rows.length ? { had: true, value: String(r.rows[0].value) } : { had: false, value: null };
-    baseLp = saved.value ? (JSON.parse(saved.value) as Record<string, unknown>) : {};
-    const rs = await c.execute("select value from settings where key = 'shop'");
-    savedShop = rs.rows.length ? { had: true, value: String(rs.rows[0].value) } : { had: false, value: null };
-    baseShop = savedShop.value ? (JSON.parse(savedShop.value) as Record<string, unknown>) : {};
+    for (const slug of [markerSlug, ...slugs]) {
+      const taken = await c.execute({ sql: "select id from lp_pages where slug = ?", args: [slug] });
+      if (taken.rows.length) throw new Error(`URL 名「${slug}」のページが、すでにある。上書きも削除もしない(前の実行が途中で止まったのなら、そのページを手で消す)`);
+    }
+    run.saved = await readSetting(c, "lp");
+    run.baseLp = run.saved.value ? (JSON.parse(run.saved.value) as Record<string, unknown>) : {};
+    run.savedShop = await readSetting(c, "shop");
+    run.baseShop = run.savedShop.value ? (JSON.parse(run.savedShop.value) as Record<string, unknown>) : {};
     // メインビジュアルの無いページ(キャッチコピーはサイトの説明から取る)
     const doc = JSON.stringify(normalizeLpDoc({ sections: [{ id: "t", type: "text", props: {} }] }));
     // 目印: 「p9a-og-」で始まる既存のページ(このテストの対象ではない)。終わりに行ごと同じで残っていることを確かめてから消す
-    markerId = await insertPage(c, "p9a og 既存の目印", MARKER_SLUG, doc);
-    for (const k of CASES) createdIds.push(await insertPage(c, "p9a og", slugOf(k.id), doc));
-    othersBefore = await othersSnapshot();
+    run.markerId = await insertPage(c, "p9a og 既存の目印", markerSlug, doc);
+    for (const slug of slugs) run.createdIds.push(await insertPage(c, "p9a og", slug, doc));
+    run.othersBefore = await othersSnapshot(run);
+    if (opts.failAtEnd) throw new Error("確かめ用に、準備の最後で落とした");
   } finally {
     c.close();
   }
+}
+
+/** 後片付け。準備がどこまで進んでいても、進んだ分だけを戻す。途中の確認が失敗しても、削除と設定の復元は最後まで走らせ、そのあとで失敗を報告する */
+async function cleanup(run: Run, markerSlug: string): Promise<void> {
+  const restoreKey = (key: "lp" | "shop", saved: Saved | null): [string, () => Promise<void>] => [
+    `設定 ${key} の復元`,
+    async () => {
+      if (!saved) return; // 準備が控えを取る前に落ちた。何も変えていない
+      const c = await openDb();
+      try {
+        if (saved.had) await c.execute({ sql: "insert into settings (key, value) values (?, ?) on conflict(key) do update set value = excluded.value", args: [key, saved.value] });
+        else await c.execute({ sql: "delete from settings where key = ?", args: [key] });
+        expect(await readSetting(c, key), `設定 ${key} が始める前と同じに戻っている`).toEqual(saved);
+      } finally {
+        c.close();
+      }
+    },
+  ];
+  await runAll([
+    ["作ったページの削除", () => dropCreated(run.createdIds)],
+    [
+      "同じ文字で始まる既存のページの確認",
+      async () => {
+        if (run.othersBefore === null) return; // 準備が控えを取る前に落ちた。比べる控えが無い
+        const after = await othersSnapshot(run);
+        expect(after, "p9a-og- で始まる既存のページが、始める前と 1 字も変わらない").toBe(run.othersBefore);
+        expect(after, "目印のページが残っている").toContain(markerSlug);
+      },
+    ],
+    ["目印のページの削除", () => (run.markerId ? dropCreated([run.markerId]) : Promise.resolve())],
+    restoreKey("lp", run.saved),
+    restoreKey("shop", run.savedShop),
+  ]);
+}
+
+test.beforeAll(async () => {
+  await prepare(R, CASES.map((k) => slugOf(k.id)), MARKER_SLUG);
 });
 test.afterAll(async () => {
-  // 作ったページだけを消す。同じ文字で始まる既存のページ(目印を含む)は、始める前と同じ行のまま残っている
-  await dropCreated(createdIds);
-  if (markerId) {
-    const after = await othersSnapshot();
-    expect(after, "p9a-og- で始まる既存のページが、始める前と 1 字も変わらない").toBe(othersBefore);
-    expect(after, "目印のページが残っている").toContain(MARKER_SLUG);
-    await dropCreated([markerId]);
-  }
-  const c = await openDb();
-  try {
-    if (saved.had) await c.execute({ sql: "insert into settings (key, value) values ('lp', ?) on conflict(key) do update set value = excluded.value", args: [saved.value] });
-    else await c.execute("delete from settings where key = 'lp'");
-    const r = await c.execute("select value from settings where key = 'lp'");
-    expect(r.rows.length ? String(r.rows[0].value) : null, "設定 lp が始める前と同じに戻っている").toBe(saved.had ? saved.value : null);
-    if (savedShop.had) await c.execute({ sql: "insert into settings (key, value) values ('shop', ?) on conflict(key) do update set value = excluded.value", args: [savedShop.value] });
-    else await c.execute("delete from settings where key = 'shop'");
-    const rs = await c.execute("select value from settings where key = 'shop'");
-    expect(rs.rows.length ? String(rs.rows[0].value) : null, "設定 shop が始める前と同じに戻っている").toBe(savedShop.had ? savedShop.value : null);
-  } finally {
-    c.close();
-  }
+  await cleanup(R, MARKER_SLUG);
 });
 
 const headOf = (page: Page) =>
@@ -285,11 +307,53 @@ for (const c of CASES) {
   });
 }
 
+// 後片付けの確かめ(修正 4)。準備が途中で落ちても、後片付けを通ると、ページ(下書き・公開版・日時・版の履歴)・素材・設定の全部が、始める前と同じ
+test.describe("準備が失敗したあとの後片付け", () => {
+  const nest = () => {
+    const tag = Math.random().toString(36).slice(2, 8);
+    return { slugs: [`p9a-og-nest-${tag}-1`, `p9a-og-nest-${tag}-2`], marker: `p9a-og-nest-${tag}-existing` };
+  };
+  test("同じ URL 名の既存のページがあると、準備は何も作らずに失敗し、後片付けのあとも全部同じ", async () => {
+    const n = nest();
+    const existingId = await plantExisting(n.slugs[1]); // 公開済み・版の履歴・素材つきの既存のページ
+    const before = await dumpDb();
+    const run = newRun();
+    try {
+      await expect(prepare(run, n.slugs, n.marker)).rejects.toThrow(/すでにある/);
+      expect(run.markerId, "目印も作っていない").toBe(0);
+      expect(run.createdIds).toEqual([]);
+      await cleanup(run, n.marker); // 控えが取れていない状態でも、確認で失敗せず最後まで走る
+      expect(await dumpDb(), "ページ・版の履歴・素材・設定の全部が、始める前と同じ").toBe(before);
+    } finally {
+      await dropCreated([existingId]);
+    }
+  });
+  test("準備が作ったあとの最後で落ちても、後片付けのあと全部同じ", async () => {
+    const n = nest();
+    const before = await dumpDb();
+    const run = newRun();
+    await expect(prepare(run, n.slugs, n.marker, { failAtEnd: true })).rejects.toThrow(/確かめ用/);
+    expect(await dumpDb(), "準備は実際に途中まで進んでいる").not.toBe(before);
+    await cleanup(run, n.marker);
+    expect(await dumpDb(), "ページ・版の履歴・素材・設定の全部が、始める前と同じ").toBe(before);
+  });
+  test("後片付けの途中の確認が失敗しても、削除と設定の復元は最後まで走り、そのあとで失敗を報告する", async () => {
+    const n = nest();
+    const before = await dumpDb();
+    const run = newRun();
+    await prepare(run, n.slugs, n.marker);
+    expect(await dumpDb()).not.toBe(before);
+    run.othersBefore = "[]"; // 「既存のページの確認」を、わざと失敗させる
+    await expect(cleanup(run, n.marker)).rejects.toThrow(/既存のページの確認/);
+    expect(await dumpDb(), "確認が失敗しても、全部戻っている(作ったページ・目印の削除と設定の復元は走った)").toBe(before);
+  });
+});
+
 // 最後に置く。ここまでのテストで、同じ文字(p9a-og-)で始まる既存のページ(目印)が、1 字も変わらず残っている
 test("同じ文字で始まる既存のページは、テストの前後で変わらない", async () => {
-  expect(markerId, "目印のページを置いた").toBeGreaterThan(0);
-  const now = await othersSnapshot();
-  expect(now, "p9a-og- で始まる既存のページが、始める前と 1 字も変わらない").toBe(othersBefore);
+  expect(R.markerId, "目印のページを置いた").toBeGreaterThan(0);
+  const now = await othersSnapshot(R);
+  expect(now, "p9a-og- で始まる既存のページが、始める前と 1 字も変わらない").toBe(R.othersBefore);
   expect(now).toContain(MARKER_SLUG);
   // 作ったページの URL 名は、実行ごとの印が入っていて、目印と重ならない
   expect(CASES.map((k) => slugOf(k.id))).not.toContain(MARKER_SLUG);
