@@ -189,7 +189,9 @@ test.describe("公開ページ: 外部の表示(カード並び)", () => {
     await page.locator(".lp-sns").scrollIntoViewIfNeeded();
     expect(f.seen, "狭いときは、Threads へ通信しない").toEqual([]);
     await shot(page.locator(".lp-sns"), "threads-390-link.png");
-    // 幅 1100: 広いカード → 埋め込み
+    expect(f.seen, "写真を撮ったあとも、狭いときは Threads へ通信しない").toEqual([]);
+    // 幅 1100: 広いカード → 埋め込み。画面を広げると、開いたままのページはその場で読み込みを始める(正しい動き)ので、先に空のページへ移ってから広げる
+    await page.goto("about:blank");
     await page.setViewportSize({ width: 1100, height: 800 });
     await page.goto(`/${slug("threads")}`);
     await emb(page, "threads").scrollIntoViewIfNeeded();
