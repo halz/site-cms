@@ -33,7 +33,7 @@ function Converted({ id, url }: { id: string; url: string }) {
       <span className="min-w-0 break-all">
         行き先: <span className="font-mono">{url}</span>
       </span>
-      <a href={url} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center text-[13px] text-primary underline underline-offset-2">
+      <a href={url} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center text-[13px] text-foreground underline underline-offset-2">
         開いて確かめる ↗<span className="sr-only">（新しいタブで開きます）</span>
       </a>
     </div>
@@ -192,7 +192,7 @@ export function LpSnsSettingsForm({ value, instagramHandle, pages, canEdit }: { 
                 "まだ登録されていません"
               )}
             </p>
-            <Link href="/admin/settings/instagram" className="inline-flex min-h-11 items-center text-[13px] text-primary underline underline-offset-2">
+            <Link href="/admin/settings/instagram" className="inline-flex min-h-11 items-center text-[13px] text-foreground underline underline-offset-2">
               Instagram 連携の設定で変える
             </Link>
           </div>
@@ -252,7 +252,7 @@ export function LpSnsSettingsForm({ value, instagramHandle, pages, canEdit }: { 
           </p>
         )}
         {canEdit ? (
-          <SubmitButton className="btn-primary" pendingText="保存中…">
+          <SubmitButton className="btn-primary min-h-11" pendingText="保存中…">
             保存
           </SubmitButton>
         ) : (
