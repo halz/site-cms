@@ -29,7 +29,7 @@ const ANCHOR_ID: Record<string, string> = {
   shareImage: "seo-shareImage",
   googleVerification: "seo-googleVerification",
 };
-export const seoAnchorId = (anchor: string | null): string | null => (anchor ? (ANCHOR_ID[anchor] ?? null) : null);
+export const seoAnchorId = (anchor: string | null): string | null => (anchor && Object.hasOwn(ANCHOR_ID, anchor) ? ANCHOR_ID[anchor] : null);
 
 /** 編集画面へ直接飛ぶ指定(?fix=)。詳細の画面の「直す」が作る */
 export function editorFixParam(fix: SeoFix): string | null {

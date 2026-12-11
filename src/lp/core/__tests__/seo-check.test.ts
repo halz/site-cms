@@ -196,6 +196,7 @@ describe("map / sns", () => {
   });
   it("sns: Instagram があれば良い(LINE だけでは良くならない)", () => {
     expect(get("sns").ok).toBe(false);
+    expect(get("sns").fix).toEqual({ kind: "settings", to: "instagram", anchor: null });
     expect(get("sns", { data: { ...input().data, instagram: { username: "rota", profileUrl: "https://www.instagram.com/rota/", connected: false, posts: [] } } }).ok).toBe(true);
   });
 });
