@@ -39,6 +39,8 @@ export const CHAPTERS: Record<LpSectionType, LpChapterRule> = {
   cta: { label: null, numbered: false },
   campaign: { label: "CAMPAIGN", numbered: false },
   instagram: { label: "INSTAGRAM", numbered: false },
+  // SNS・動画(P10): 英字ラベルは補うが、章の番号は振らない(Instagram と同じ。外部の表示が主役のため)
+  sns: { label: "SNS", numbered: false },
   // 業種向け(P7a): 4 種類とも英字ラベルを補い、章の番号を振る
   service: { label: "SERVICE", numbered: true },
   notes: { label: "NOTICE", numbered: true },

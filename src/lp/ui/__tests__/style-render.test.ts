@@ -8,7 +8,7 @@ import { join } from "node:path";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { ALL_CASES, allTypesDoc, EMPTY_DATA, FULL_DATA, INDUSTRY_TYPES, NEW_TYPES_C, NEW_TYPES_D, richSection } from "@/lp/core/__tests__/fixtures";
+import { ALL_CASES, allTypesDoc, EMPTY_DATA, FULL_DATA, INDUSTRY_TYPES, NEW_TYPES_C, NEW_TYPES_D, NEW_TYPES_E, richSection } from "@/lp/core/__tests__/fixtures";
 import { contrast } from "@/lp/core/color";
 import { DEFAULT_LP_THEME, type LpDoc, type LpSection, LP_PALETTE_IDS } from "@/lp/core/doc";
 import { LP_DENSITY_IDS, LP_STYLE_IDS, LP_STYLES, type LpStyleId, resolveTheme } from "@/lp/core/style";
@@ -22,10 +22,12 @@ const view = (s: LpSection, styled: boolean, editing = false, data = FULL_DATA) 
 
 /** 全部の種類の全部のデザイン案を 1 ページに並べた内容 */
 /** 要約の保存済みの値(スナップショット)は、業種向けの 4 種類(P7a)を足す前の 21 種類の分。業種向けは、下の別の要約で固定する(既存の種類の出力が変わっていないことを、そのまま確かめられる) */
-const CASES_BEFORE_INDUSTRY = ALL_CASES.filter((c) => !INDUSTRY_TYPES.includes(c.type));
+const CASES_BEFORE_INDUSTRY = ALL_CASES.filter((c) => !INDUSTRY_TYPES.includes(c.type) && !NEW_TYPES_E.includes(c.type));
 const CASES_INDUSTRY = ALL_CASES.filter((c) => NEW_TYPES_C.includes(c.type));
 /** 業種向けの後半 2 種類(P7b: 施工事例・年表)。別の要約で固定する(P7a の 4 種類の要約は、そのまま) */
 const CASES_INDUSTRY_B = ALL_CASES.filter((c) => NEW_TYPES_D.includes(c.type));
+/** SNS・動画(P10)。別の要約で固定する(これまでの種類の要約は、そのまま) */
+const CASES_SNS = ALL_CASES.filter((c) => NEW_TYPES_E.includes(c.type));
 function everyCaseDoc(theme: Partial<LpDoc["theme"]>, cases = CASES_BEFORE_INDUSTRY): LpDoc {
   const base = allTypesDoc();
   return { ...base, theme: { ...base.theme, ...theme }, sections: cases.map(({ type, variant }, i) => richSection(type, variant, `c${i}`)), header: { ...base.header, links: [] } };
@@ -136,6 +138,14 @@ describe("スタイルあり", () => {
         public: digest(render(doc)),
         empty: digest(render(doc, EMPTY_DATA)),
         editing: digest(CASES_INDUSTRY_B.map(({ type, variant }) => view(richSection(type, variant, "x1"), true, true)).join("")),
+      }).toMatchSnapshot();
+    });
+    it.each(LP_DENSITY_IDS)("SNS・動画(P10): 密度 %s", (density) => {
+      const doc = everyCaseDoc(styledTheme(style, density), CASES_SNS);
+      expect({
+        public: digest(render(doc)),
+        empty: digest(render(doc, EMPTY_DATA)),
+        editing: digest(CASES_SNS.map(({ type, variant }) => view(richSection(type, variant, "x1"), true, true)).join("")),
       }).toMatchSnapshot();
     });
   });

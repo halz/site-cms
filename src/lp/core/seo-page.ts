@@ -2,6 +2,7 @@
 import type { LpData, LpDoc } from "./doc";
 import { lpMeta } from "./doc";
 import { resolveContacts } from "./contacts";
+import { snsAccountLinks } from "./sns";
 import { canonicalUrl, siteOrigin } from "./seo-files";
 import { buildHeadMeta, shortHash, type HeadMeta } from "./seo-head";
 import { pageJsonLd } from "./seo-jsonld";
@@ -37,13 +38,17 @@ export function ogCatchphrase(doc: LpDoc, siteDescription: string): string {
   return title || siteDescription.trim();
 }
 
-/** sameAs は「お店の Instagram」だけ(プロフィールの URL が分かるもの)。LINE など、プロフィールではないリンクは入れない。検索のチェックの「SNS のアカウント」も、これを使う */
-export function shopSameAs(data: Pick<LpData, "shop" | "booking" | "instagram" | "contacts">): string[] {
+/**
+ * sameAs は「お店の Instagram」(プロフィールの URL が分かるもの)と、設定の「SNS・連絡先」に登録した X・YouTube・TikTok・Facebook・Threads のアカウント。
+ * LINE など、プロフィールではないリンクは入れない。何も登録していなければ従来と同じ。検索のチェックの「SNS のアカウント」も、これを使う
+ */
+export function shopSameAs(data: Pick<LpData, "shop" | "booking" | "instagram" | "contacts"> & Partial<Pick<LpData, "sns">>): string[] {
   return [
     ...(data.instagram?.profileUrl ? [data.instagram.profileUrl] : []),
     ...resolveContacts(data)
       .filter((c) => c.kind === "instagram")
       .map((c) => c.href),
+    ...snsAccountLinks(data.sns).map((l) => l.href),
   ];
 }
 

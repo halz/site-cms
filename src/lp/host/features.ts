@@ -3,7 +3,7 @@
 import type { LpFeatures } from "@/lp/core/ports";
 import type { LpSourceName } from "@/lp/core/sources";
 
-const SOURCES: readonly LpSourceName[] = ["shop", "booking", "map", "instagram", "googleReviews"];
+const SOURCES: readonly LpSourceName[] = ["shop", "booking", "map", "instagram", "googleReviews", "sns"];
 
 export function lpFeatures(): LpFeatures {
   return { alwaysOn: true, sources: SOURCES, webBooking: false };

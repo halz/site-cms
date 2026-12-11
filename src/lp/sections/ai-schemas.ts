@@ -30,6 +30,7 @@ import { menuAi } from "./salon/menu/ai-schema";
 import { staffAi } from "./salon/staff/ai-schema";
 import { instagramAi } from "./social/instagram/ai-schema";
 import { reviewsAi } from "./social/reviews/ai-schema";
+import { snsAi } from "./social/sns/ai-schema";
 
 /** 種類ごとの、AI が変えてよい項目。登録した種類(defs.ts)に形が無いと、ここで型のエラーになる */
 export const SECTION_AI_FIELDS: { [T in LpSectionType]: z.ZodRawShape } = {
@@ -42,6 +43,7 @@ export const SECTION_AI_FIELDS: { [T in LpSectionType]: z.ZodRawShape } = {
   gallery: galleryAi,
   instagram: instagramAi,
   reviews: reviewsAi,
+  sns: snsAi,
   map: mapAi,
   voices: voicesAi,
   faq: faqAi,

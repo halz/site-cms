@@ -40,7 +40,7 @@ export type SeoFix =
   | { kind: "input"; field: "title" | "description" }
   | { kind: "section"; sectionId: string; path: string | null }
   | { kind: "add"; type: LpSectionType }
-  | { kind: "settings"; to: "shop" | "search" | "instagram"; anchor: string | null }
+  | { kind: "settings"; to: "shop" | "search" | "instagram" | "sns"; anchor: string | null }
   | { kind: "gbp" }
   | { kind: "info" };
 
@@ -62,7 +62,7 @@ export type SeoCheckInput = {
   /** ページの名前(タイトルが空のときの自動のタイトルに使う) */
   pageTitle: string;
   /** お店のデータ。ボタンの行き先・SNS・今日の日付(お知らせの写真)に使う */
-  data: Pick<LpData, "shop" | "booking" | "instagram" | "contacts" | "map" | "today">;
+  data: Pick<LpData, "shop" | "booking" | "instagram" | "contacts" | "map" | "today" | "sns">;
   seo: SeoCheckSettings;
   gbpCheck: GbpCheck | null;
   /** 同じサイトの、ほかの公開中のページの実際のタイトル(重複の判定) */
@@ -258,7 +258,7 @@ export function seoCheck(i: SeoCheckInput): SeoItem[] {
     mk("nap", checkNap(i)),
     mk("gbp", checkGbp(i)),
     mk("map", { ok: place, reason: place ? "お店の場所が分かるセクションがあります。" : "お店の場所が分かるセクションがありません。アクセスや地図を載せます。", fix: { kind: "add", type: "access" } }),
-    mk("sns", { ok: shopSameAs(i.data).length > 0, reason: shopSameAs(i.data).length > 0 ? "Instagram のアカウントが登録されています。" : "Instagram のアカウントが登録されていません。登録すると、ページの下や、検索への情報にも使われます。", fix: { kind: "settings", to: "instagram", anchor: "instagram" } }),
+    mk("sns", { ok: shopSameAs(i.data).length > 0, reason: shopSameAs(i.data).length > 0 ? "SNS のアカウントが登録されています。" : "SNS のアカウントが登録されていません。登録すると、ページの下や、検索への情報にも使われます。", fix: { kind: "settings", to: "sns", anchor: "sns" } }),
     mk("index", { ok: i.seo.indexable, reason: i.seo.indexable ? "検索サービスに載せる設定です。" : "検索に載せない設定になっています。オフの間、検索にお店のページが出ません。", fix: { kind: "settings", to: "search", anchor: "indexable" } }),
     mk("share", { ...checkShare(i), fix: { kind: "settings", to: "search", anchor: "shareImage" } }),
     mk("register", { ok: registered, reason: registered ? "所有確認コードが入っています(登録の完了は、各サービスの画面で確認します)。" : "Google と Bing に、サイトの持ち主であることを知らせると、検索での表示の様子を無料で確認できます。", fix: { kind: "settings", to: "search", anchor: "googleVerification" } }),

@@ -72,9 +72,15 @@ export function LpSiteFooter({ content: c }: { content: LpFooterContent }) {
       <ul className={`flex flex-wrap gap-2 ${form === "simple" ? "justify-center" : ""}`}>
         {c.sns.map((s) => (
           <li key={s.kind}>
-            <a href={s.href} target="_blank" rel="noopener noreferrer" aria-label={`${s.label}（新しいタブで開きます）`} className="inline-flex size-11 items-center justify-center rounded-full border border-(--lp-line)">
-              <Instagram />
-            </a>
+            {s.kind === "instagram" ? (
+              <a href={s.href} target="_blank" rel="noopener noreferrer" aria-label={`${s.label}（新しいタブで開きます）`} className="inline-flex size-11 items-center justify-center rounded-full border border-(--lp-line)">
+                <Instagram />
+              </a>
+            ) : (
+              <a href={s.href} target="_blank" rel="noopener noreferrer" aria-label={`${s.label}（新しいタブで開きます）`} className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-full border border-(--lp-line) px-3.5 text-[13px] leading-none">
+                {s.label}
+              </a>
+            )}
           </li>
         ))}
       </ul>

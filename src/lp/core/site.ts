@@ -9,6 +9,7 @@
 // - 公開ページが 1 つ(ナビに出るページがホームだけ)のときは、これまでと同じ「ページ内のリンク」(mode = "anchors")
 
 import { DEFAULT_LP_HEADER, type LpHeader, type LpSiteHeader, normalizeSiteHeader, siteHeaderOf } from "./doc";
+import { lineIdUrl, type LpSns, SNS_LABEL, snsAccountLinks } from "./sns";
 import type { LpData } from "./sources";
 
 // ---- 型・上限 ----
@@ -328,7 +329,8 @@ export function rebaseNavForHome(site: LpSite, change: { oldHome: Pick<LpNavPage
 
 // ---- フッター ----
 
-export type LpFooterSns = { kind: "instagram"; label: string; href: string };
+/** フッターの SNS。Instagram は今までどおりアイコン、ほかは名前の文字のバッジ(会社のロゴは使わない) */
+export type LpFooterSns = { kind: "instagram" | "x" | "youtube" | "tiktok" | "facebook" | "threads" | "line"; label: string; href: string };
 
 /** フッターに出す中身(出すものだけが入る。pages / sns / hours が null・空なら、その塊は出さない) */
 export type LpFooterContent = {
@@ -354,7 +356,7 @@ export function hoursText(shop: Pick<LpData["shop"], "openMin" | "closeMin" | "c
 /** お店の営業時間が入っているか(開店より閉店が遅い) */
 export const hasShopHours = (shop: Pick<LpData["shop"], "openMin" | "closeMin">) => shop.closeMin > shop.openMin;
 
-export type FooterData = { shop: LpData["shop"]; instagram: { profileUrl: string } | null };
+export type FooterData = { shop: LpData["shop"]; instagram: { profileUrl: string } | null; sns?: LpSns | null };
 
 /**
  * フッターの中身を決める(ページ一覧は、ページ間のナビのときだけ)。出すものが何も無ければ null(フッターごと出さない)。
@@ -363,7 +365,13 @@ export type FooterData = { shop: LpData["shop"]; instagram: { profileUrl: string
 export function resolveFooter(f: LpSite["footer"], nav: LpNavResolved, data: FooterData): LpFooterContent | null {
   const shop = data.shop;
   const pages = f.pages && nav.mode === "pages" && nav.items.length >= 2 ? nav.items : null;
-  const sns: LpFooterSns[] = f.sns && data.instagram?.profileUrl ? [{ kind: "instagram", label: "Instagram", href: data.instagram.profileUrl }] : [];
+  // Instagram(従来どおり)→ 設定の「SNS・連絡先」に登録したアカウント(X・YouTube・TikTok・Facebook・Threads・LINE の順)
+  const sns: LpFooterSns[] = [];
+  if (f.sns) {
+    if (data.instagram?.profileUrl) sns.push({ kind: "instagram", label: "Instagram", href: data.instagram.profileUrl });
+    for (const l of snsAccountLinks(data.sns)) sns.push(l);
+    if (data.sns?.lineId) sns.push({ kind: "line", label: SNS_LABEL.line, href: lineIdUrl(data.sns.lineId) });
+  }
   const c: LpFooterContent = {
     name: shop.name.trim(),
     note: f.note.trim(),

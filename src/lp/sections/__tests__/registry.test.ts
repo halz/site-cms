@@ -8,7 +8,7 @@ import { corePack, industryPack, LP_SECTION_ORDER, LP_STARTER_SECTIONS, salonPac
 
 type AnyDef = SectionDef<string, Record<string, unknown>, LpSourceName>;
 const defs = Object.entries(SECTION_DEFS) as unknown as [string, AnyDef][];
-const SOURCES: LpSourceName[] = ["shop", "menus", "staff", "booking", "map", "instagram", "googleReviews", "promotions"];
+const SOURCES: LpSourceName[] = ["shop", "menus", "staff", "booking", "map", "instagram", "googleReviews", "promotions", "sns"];
 
 describe("セクションの登録", () => {
   it("登録の名前と、定義の type が同じ", () => {
@@ -116,8 +116,8 @@ describe("ページが使っているお店のデータ(neededSources)", () => {
 });
 
 describe("このアプリで使えるセクション(availableSectionTypes)", () => {
-  const ALL: LpSourceName[] = ["shop", "booking", "map", "instagram", "googleReviews", "menus", "staff", "promotions"];
-  const CMS: LpSourceName[] = ["shop", "booking", "map", "instagram", "googleReviews"];
+  const ALL: LpSourceName[] = ["shop", "booking", "map", "instagram", "googleReviews", "menus", "staff", "promotions", "sns"];
+  const CMS: LpSourceName[] = ["shop", "booking", "map", "instagram", "googleReviews", "sns"];
 
   it("お店のデータがすべてそろうアプリ(サロンの管理画面)では、すべての種類を並び順のまま使える", () => {
     expect(availableSectionTypes(ALL)).toEqual(LP_SECTION_TYPES);

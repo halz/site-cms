@@ -8,6 +8,7 @@ import { type LpColor, type LpDensity, type LpStyleId, normalizeFont, normalizeS
 import { bool, image, type LpButton, type LpVariant, normalizeButton, obj, safeUrl, str, strc } from "./kit";
 import { DEFAULT_LP_FIXED_CTA, type LpContactMethod, type LpFixedCta, normalizeContacts, normalizeFixedCta } from "./contacts";
 import { type GbpCheck, normalizeGbpCheck } from "./seo-gbp";
+import { DEFAULT_LP_SNS, type LpSns, normalizeSns } from "./sns";
 import { DEFAULT_SEO_SETTINGS, type LpSeoSettings, normalizeSeoSettings } from "./seo-settings";
 import { mapRichStrings, normalizeRich, parseRich } from "./rich";
 import { type LpSample, normalizeSample } from "./sample";
@@ -615,12 +616,13 @@ export type LpSettings = {
   bookingUrl: string | null; // 予約ボタンの行き先(外部の予約サイト)。空なら、電話のボタンになる
   contacts: LpContactMethod[]; // 連絡手段(LINE・メール・ほかの電話など)。予約・問い合わせのセクションと固定のボタンが、ここから選ぶ
   gbpCheck: GbpCheck | null; // Google ビジネスプロフィールと同じ表記か、確かめた記録(検索のチェック。core/seo-gbp.ts)
+  sns: LpSns; // SNS・連絡先のアカウント(core/sns.ts)。フッター・検索への情報・セクション「SNS・動画」が使う
 } & LpSeoSettings; // 「検索と AI への表示」(core/seo-settings.ts)
 
 /** 業種の文字数の上限 */
 export const LP_BUSINESS_KIND_MAX = 20;
 
-export const DEFAULT_LP_SETTINGS: LpSettings = { enabled: false, offRedirect: false, offRedirectUrl: null, adminOrigin: null, businessKind: "", bookingUrl: null, contacts: [], gbpCheck: null, ...DEFAULT_SEO_SETTINGS };
+export const DEFAULT_LP_SETTINGS: LpSettings = { enabled: false, offRedirect: false, offRedirectUrl: null, adminOrigin: null, businessKind: "", bookingUrl: null, contacts: [], gbpCheck: null, sns: DEFAULT_LP_SNS, ...DEFAULT_SEO_SETTINGS };
 
 const httpUrl = (v: unknown): string | null => {
   const s = typeof v === "string" ? v.trim() : "";
@@ -645,6 +647,7 @@ export function normalizeLpSettings(v: unknown): LpSettings {
     bookingUrl: httpUrl(o.bookingUrl),
     contacts: normalizeContacts(o.contacts),
     gbpCheck: normalizeGbpCheck(o.gbpCheck),
+    sns: normalizeSns(o.sns),
     ...normalizeSeoSettings(o),
   };
 }

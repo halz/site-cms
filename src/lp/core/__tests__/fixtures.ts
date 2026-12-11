@@ -1,5 +1,6 @@
 // LP のテストで共通に使う見本(お店のデータと、内容を入れたセクション)。
 // 「いまの動きを固定する」テスト(lp-golden・lp-render)が使う。値を変えるとスナップショットも変わる
+import { DEFAULT_LP_SNS } from "../sns";
 import { LP_SECTION_TYPES, LP_SECTIONS, type LpData, type LpDoc, type LpSection, type LpSectionProps, type LpSectionType, DEFAULT_LP_HEADER, DEFAULT_LP_THEME, newSection } from "../doc";
 
 /** 連携も含めて、ひととおり入っているお店 */
@@ -44,6 +45,7 @@ export const FULL_DATA: LpData = {
     { id: "line1", kind: "line", label: "LINE で相談", value: "https://lin.ee/sample" },
     { id: "mail1", kind: "mail", label: "", value: "info@example.com" },
   ],
+  sns: DEFAULT_LP_SNS,
   today: "2026-03-10",
 };
 
@@ -58,6 +60,7 @@ export const EMPTY_DATA: LpData = {
   googleReviews: null,
   promotions: [],
   contacts: [],
+  sns: DEFAULT_LP_SNS,
   today: "2026-03-10",
 };
 
@@ -67,6 +70,7 @@ const IMG = (n: number) => `/site-assets/${String(n).padStart(32, "0")}`;
 const RICH: { [T in LpSectionType]: Partial<LpSectionProps[T]> } = {
   hero: { image: IMG(1), button: { label: "ご予約はこちら", kind: "booking", url: "" } },
   concept: { image: IMG(2) },
+  sns: { items: [{ kind: "youtube", url: "https://www.youtube.com/watch?v=abcdefghijk", title: "店内のようす" }, { kind: "x", url: "https://x.com/sample_shop/status/1234567890", title: "" }] },
   reasons: { lead: "3 つのこだわり" },
   menu: { lead: "すべて税込です", hiddenMenuIds: [3], showDuration: true },
   campaign: { body: "この季節だけのセットです。", period: "12月31日まで", image: IMG(3), hiddenPromotionIds: [2], button: { label: "電話で予約", kind: "tel", url: "" } },
@@ -222,6 +226,9 @@ export const NEW_TYPES_C: LpSectionType[] = ["service", "notes", "area", "client
 /** 段階 2D(後半)で足した 2 種類 */
 export const NEW_TYPES_D: LpSectionType[] = ["works", "timeline"];
 /** 段階 2D の 6 種類すべて */
+/** SNS・動画(P10。既存の種類の出力が変わらないことを確かめるため、スナップショットは別の要約で固定する) */
+export const NEW_TYPES_E: LpSectionType[] = ["sns"];
+
 export const INDUSTRY_TYPES: LpSectionType[] = [...NEW_TYPES_C, ...NEW_TYPES_D];
 
 /** 14 種類を 1 つずつ(先頭のデザイン案で)並べたページ */
