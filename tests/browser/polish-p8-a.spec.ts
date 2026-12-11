@@ -251,10 +251,11 @@ for (const style of LP_STYLE_IDS) {
     }
   });
 
-  // 年は、全角 4 字(◯◯◯◯)・「2024」が 1 行(幅 1100・768・390)。6 字までの年(令和6年・2024年春・2024年4月)は、折り返しても年の列・項目からはみ出さない
+  // 年は、全角 4 字(令和六年)・「2024」が 1 行(幅 1100・768・390)。
+  // 「◯」(U+25EF)は、日本語の書体の無い環境(CI の Linux)で DejaVu Sans に代わり、1 字が約 26.9px(24px の約 1.12 倍)になって 4 字が 104px の列に入らないので、テストの字には使わない(本物の全角の字は 1 字 24px で 1 行に入る)。6 字までの年(令和6年・2024年春・2024年4月)は、折り返しても年の列・項目からはみ出さない
   test(`F4. ${style}・幅 1100/768/390: 4 字の年は 1 行・6 字までの年は列からはみ出さない`, async ({ page }) => {
     await resetPage("styleAll");
-    const years = ["2024", "◯◯◯◯", "令和6年", "2024年春", "2024年4月", "令和6年4月"];
+    const years = ["2024", "令和六年", "令和6年", "2024年春", "2024年4月", "令和6年4月"];
     const items = years.map((y, i) => ({ ...tlItem(i), year: y }));
     await install("styleAll", [sec("hero", "h", "center"), timelineSec("vertical", 6, "t6", { items }), timelineSec("vertical", 8, "t8", { items: [...items, ...items.slice(0, 2)] })], THEME(style));
     for (const width of [1100, 768, 390]) {
