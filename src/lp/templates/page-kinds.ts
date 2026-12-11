@@ -8,8 +8,8 @@
 
 import { DEFAULT_LP_FIXED_CTA, DEFAULT_LP_HEADER, DEFAULT_LP_THEME, defaultHeaderLinks, type LpDoc, type LpSectionType, LP_SECTION_TYPES, LP_SECTIONS, newSectionId } from "@/lp/core/doc";
 import { setTheme } from "@/lp/core/edit";
-import { buildTemplateDoc } from "./build";
-import { type LpTemplate, type LpTemplateSection, NO_LINKS, templateSection } from "./types";
+import { buildDocFrom } from "./build";
+import { type LpTemplateSection, NO_LINKS, templateSection } from "./types";
 
 export type LpPageKindId = "menu" | "about" | "access" | "news" | "gallery" | "blank";
 
@@ -154,21 +154,9 @@ export const pageKindChips = (kind: LpPageKind, allowed: readonly LpSectionType[
  */
 export function buildPageKindDoc(kind: LpPageKind, home: LpDoc | null, ids: () => string = newSectionId, allowed: readonly LpSectionType[] = LP_SECTION_TYPES): LpDoc {
   const theme = home?.theme ?? DEFAULT_LP_THEME;
-  const shell: LpTemplate = {
-    id: `kind-${kind.id}`,
-    industry: "salon",
-    label: kind.label,
-    summary: kind.summary,
-    tags: [],
-    theme: { palette: theme.palette, font: theme.font, motion: theme.motion, layout: theme.layout === "parallax" ? DEFAULT_LP_THEME.layout : theme.layout },
-    fixedCta: home?.fixedCta.mode ?? DEFAULT_LP_FIXED_CTA.mode,
-    header: {},
-    headerLinks: [],
-    design: { style: "minimal", color: { kind: "preset", id: theme.palette }, density: "normal", fixedCta: "none" },
-    sections: kind.sections,
-    sampleShop: { name: "", address: "", phone: "", openMin: 0, closeMin: 0, closedWeekdays: [] },
-  };
-  const doc = buildTemplateDoc(shell, ids, allowed);
+  const shell = { id: `kind-${kind.id}`, header: {}, headerLinks: [], sections: kind.sections };
+  const legacyTheme = { ...DEFAULT_LP_THEME, palette: theme.palette, font: theme.font, motion: theme.motion, layout: theme.layout === "parallax" ? DEFAULT_LP_THEME.layout : theme.layout };
+  const doc = buildDocFrom(shell, legacyTheme, { ...DEFAULT_LP_FIXED_CTA, mode: home?.fixedCta.mode ?? DEFAULT_LP_FIXED_CTA.mode }, ids, allowed);
   const header = { ...(home?.header ?? DEFAULT_LP_HEADER), links: [] as LpDoc["header"]["links"] };
   header.links = defaultHeaderLinks(doc.sections);
   // スタイル・色の決め方・密度も、ホームと同じにする(従来方式のホームなら、どれも付けない)

@@ -428,28 +428,54 @@
    あとに書いたものが勝つ(merge は short のあと、compact は最後) */
 :where([data-lp-style] [data-lp-k~="sec"]) {
   padding-block: var(--lp-sec-y-sp);
+  padding-top: max(var(--lp-sec-y-sp), var(--lp-first-min, 0px));
 }
 :where([data-lp-style] [data-lp-k~="sec"][data-lp-size="s"]) {
   padding-block: calc(var(--lp-sec-y-sp) * 0.75);
+  padding-top: max(calc(var(--lp-sec-y-sp) * 0.75), var(--lp-first-min, 0px));
 }
 :where([data-lp-style] [data-lp-k~="sec"][data-lp-merge]) {
-  padding-top: calc(var(--lp-sec-y-sp) * 0.4);
+  padding-top: max(calc(var(--lp-sec-y-sp) * 0.4), var(--lp-first-min, 0px));
 }
 :where([data-lp-style] [data-lp-k~="sec"][data-lp-compact]) {
   padding-block: calc(var(--lp-sec-y-sp) * 0.6);
+  padding-top: max(calc(var(--lp-sec-y-sp) * 0.6), var(--lp-first-min, 0px));
 }
 @container (min-width: 48rem) {
   :where([data-lp-style] [data-lp-k~="sec"]) {
     padding-block: var(--lp-sec-y-pc);
+    padding-top: max(var(--lp-sec-y-pc), var(--lp-first-min, 0px));
   }
   :where([data-lp-style] [data-lp-k~="sec"][data-lp-size="s"]) {
     padding-block: calc(var(--lp-sec-y-pc) * 0.75);
+    padding-top: max(calc(var(--lp-sec-y-pc) * 0.75), var(--lp-first-min, 0px));
   }
   :where([data-lp-style] [data-lp-k~="sec"][data-lp-merge]) {
-    padding-top: calc(var(--lp-sec-y-pc) * 0.4);
+    padding-top: max(calc(var(--lp-sec-y-pc) * 0.4), var(--lp-first-min, 0px));
   }
   :where([data-lp-style] [data-lp-k~="sec"][data-lp-compact]) {
     padding-block: calc(var(--lp-sec-y-pc) * 0.6);
+    padding-top: max(calc(var(--lp-sec-y-pc) * 0.6), var(--lp-first-min, 0px));
+  }
+}
+
+/* P8(M3): 「いつも」出すヘッダーは、最初のセクションの上に重なる(ページ間のナビのときだけ、同じ高さの余白 .lp-header-spacer が入る)。
+   余白が小さい密度(詰め)では、最初の英字・見出しがヘッダーに隠れるので、最初のセクションの上の余白を、ヘッダーの下端より下にする
+   (帯: ヘッダーの高さ 56px(幅 48rem から 64px)+ 6px。浮かせる: 下端は 66px(同 78px)で、スペーサーと同じ 68px(同 80px)。
+   これ以上広げると、メインビジュアルの次のセクションが最初の画面に 120px 見える目標(hero-height.spec.ts)に届かない)。元の余白がそれ以上なら変わらない。
+   上の max()(セクションの余白・メインビジュアルの余白)が、この値(--lp-first-min。中の要素へ引き継がれる)を読む。切り替えは 48rem だけ */
+:where([data-lp-style]:has(> [data-lp-header-wrap]):not(:has(> .lp-header-spacer)) > section:first-of-type, [data-lp-style]:has(> [data-lp-header-wrap]):not(:has(> .lp-header-spacer)) > main > section:first-of-type) {
+  --lp-first-min: 62px;
+}
+:where([data-lp-style]:has(> [data-lp-header-wrap] > .lp-header[data-style="float"]):not(:has(> .lp-header-spacer)) > section:first-of-type, [data-lp-style]:has(> [data-lp-header-wrap] > .lp-header[data-style="float"]):not(:has(> .lp-header-spacer)) > main > section:first-of-type) {
+  --lp-first-min: 68px;
+}
+@container (min-width: 48rem) {
+  :where([data-lp-style]:has(> [data-lp-header-wrap]):not(:has(> .lp-header-spacer)) > section:first-of-type, [data-lp-style]:has(> [data-lp-header-wrap]):not(:has(> .lp-header-spacer)) > main > section:first-of-type) {
+    --lp-first-min: 70px;
+  }
+  :where([data-lp-style]:has(> [data-lp-header-wrap] > .lp-header[data-style="float"]):not(:has(> .lp-header-spacer)) > section:first-of-type, [data-lp-style]:has(> [data-lp-header-wrap] > .lp-header[data-style="float"]):not(:has(> .lp-header-spacer)) > main > section:first-of-type) {
+    --lp-first-min: 80px;
   }
 }
 
@@ -520,6 +546,7 @@
 /* スマホは上下の余白を、これまでより 8px 減らす(P6b。G1。最初の画面に次のセクションを見せる) */
 :where([data-lp-style] :is([data-lp-k~="hero"], [data-lp-k~="heroPad"])) {
   padding-block: calc(var(--lp-sec-y-sp) * 0.9 - 8px);
+  padding-top: max(calc(var(--lp-sec-y-sp) * 0.9 - 8px), var(--lp-first-min, 0px));
 }
 /* メインビジュアルの要約の最大幅は、これまでどおり 36rem(max-w-xl)のまま(上の --lp-measure で広がらない) */
 :where([data-lp-style] [data-lpm-hero] :is(.lp-lead, .lp-body)) {
@@ -554,6 +581,7 @@
   }
   :where([data-lp-style] :is([data-lp-k~="hero"], [data-lp-k~="heroPad"])) {
     padding-block: calc(var(--lp-sec-y-pc) * 0.8);
+    padding-top: max(calc(var(--lp-sec-y-pc) * 0.8), var(--lp-first-min, 0px));
   }
   :where([data-lp-style] [data-lp-k~="heroPhoto"]) {
     min-height: min(600px, calc(100svh - 120px));
@@ -737,6 +765,59 @@
   border-radius: var(--lp-r-btn);
   font-family: var(--lp-font-head);
   font-weight: var(--lp-fw-strong);
+}
+/*
+ * P8: セクションの中の、ひとつで置かれた押す部品(情報の表の電話・メール・リンク、電話の面の電話、地図の「経路を見る」)を、触る場所の目標 44px にする。
+ * 文の途中のリンク(リッチテキスト)は、これらの形ではないので変わらない。文字の大きさ・色・下線は変えない。
+ * 押せる範囲は、リンクの箱を 44px にして作る。そのままだと行が高くなり、文字が下へずれる(隣の見出しとそろわない)ので、
+ * 足した上下の余白(padding)と同じ大きさの負の余白(margin)を付け、まわりの配置は 44px にする前と同じにする(行の高さ・文字の位置は変わらない)。
+ * 押せる範囲は、行の上下の余白へはみ出す。1lh(リンク自身の 1 行の高さ)が使えない古いブラウザは、min-height だけ(押せる範囲は同じで、行が高くなる)。
+ */
+:where([data-lp-style] dd > a.underline[href]) {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+:where([data-lp-style] p[class*="[clamp"] > a.underline[href]) {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+:where([data-lp-style] a[href^="tel:"][class*="[clamp"]) {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+:where([data-lp-style] a.self-start.underline[href]) {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+@supports (padding-block: 1lh) {
+  :where([data-lp-style] dd > a.underline[href]) {
+    padding-block: max(0px, calc((44px - 1lh) / 2));
+    margin-block: min(0px, calc((1lh - 44px) / 2));
+  }
+  :where([data-lp-style] p[class*="[clamp"] > a.underline[href]) {
+    padding-block: max(0px, calc((44px - 1lh) / 2));
+    margin-block: min(0px, calc((1lh - 44px) / 2));
+  }
+  :where([data-lp-style] a[href^="tel:"][class*="[clamp"]) {
+    padding-block: max(0px, calc((44px - 1lh) / 2));
+    margin-block: min(0px, calc((1lh - 44px) / 2));
+  }
+  :where([data-lp-style] a.self-start.underline[href]) {
+    padding-block: max(0px, calc((44px - 1lh) / 2));
+    margin-block: min(0px, calc((1lh - 44px) / 2));
+  }
+}
+/* 情報の表の電話の行: 番号(17px)は見出し(15px)より大きく、上でそろえると文字の基準線が 2px ずれる。基準線でそろえる(見出しの文字の高さと番号の文字の高さが同じになる) */
+:where([data-lp-style] dl > div:has(> dd > a[href^="tel:"])) {
+  align-items: baseline;
+}
+/* ページ間のナビのフッターのリンク(「ホーム」など)は、高さ 44px のまま、幅も 44px 以上にする */
+:where([data-lp-style] [data-lp-footer] a) {
+  min-width: 44px;
 }
 :where([data-lp-style] .lp-fixed-btn),
 :where([data-lp-style] .lp-fixed-side) {
