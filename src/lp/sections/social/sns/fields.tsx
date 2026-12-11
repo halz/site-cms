@@ -20,7 +20,7 @@ const PLACEHOLDER: Record<Exclude<SnsKind, "line">, string> = {
 /** 注意・理由の行(色だけに頼らず、記号と文字で伝える。赤は使わない) */
 function Amber({ children }: { children: React.ReactNode }) {
   return (
-    <p className="flex items-start gap-1.5 text-[12px] leading-relaxed text-warning">
+    <p className="flex items-start gap-1.5 text-[12px] leading-relaxed text-[var(--tag-amber-text)]">
       <span aria-hidden>△</span>
       <span>{children}</span>
     </p>

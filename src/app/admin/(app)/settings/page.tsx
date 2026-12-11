@@ -6,7 +6,8 @@ import { PageHeader } from "@/components/page-header";
 import { InstagramIcon, MapPinIcon } from "@/components/editor-icons";
 import { getFaviconVersion, getSettings } from "@/lib/settings";
 import { socialAccess } from "@/lib/social/access";
-import { getLpSettings, LpFromBack, LpSiteSettingsForm } from "@/lp/public";
+import { getSocialSettings } from "@/lib/social/store";
+import { getLpSettings, LpFromBack, LpSiteSettingsForm, LpSnsSettingsCard } from "@/lp/public";
 import { FaviconForm } from "./favicon-form";
 import { SettingsForm } from "./settings-form";
 
@@ -15,7 +16,7 @@ export const metadata: Metadata = { title: "設定" };
 export default async function SettingsPage({ searchParams }: PageProps<"/admin/settings">) {
   // DB の最新状態を毎回表示する(ビルド時に静的生成させない)
   await connection();
-  const [s, lp, iconVersion, lpSettings, sp] = await Promise.all([getSettings(), socialAccess(), getFaviconVersion(), getLpSettings(), searchParams]);
+  const [s, lp, iconVersion, lpSettings, sp, social] = await Promise.all([getSettings(), socialAccess(), getFaviconVersion(), getLpSettings(), searchParams, getSocialSettings()]);
   return (
     <div className="mx-auto max-w-3xl space-y-4">
       <PageHeader title="設定" />
@@ -50,6 +51,8 @@ export default async function SettingsPage({ searchParams }: PageProps<"/admin/s
       <FaviconForm current={iconVersion ? `/api/favicon?v=${encodeURIComponent(iconVersion)}` : "/icon.svg"} custom={Boolean(iconVersion)} />
       {/* サイトの設定(業種・予約ボタンの行き先) */}
       <LpSiteSettingsForm value={lpSettings} webBooking={false} canEdit={lp.manage} />
+      {/* SNS・連絡先(X・YouTube・LINE など。Instagram は連携の設定を読むだけ) */}
+      <LpSnsSettingsCard instagramHandle={social.instagramHandle || null} canEdit={lp.manage} />
       <SettingsForm settings={s} />
     </div>
   );
