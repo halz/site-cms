@@ -227,13 +227,19 @@ test.describe("アクセシビリティ(プレビュー = 公開と同じ描き�
     for (let i = 0; i < 3; i++) expect((await sums.nth(i).boundingBox())!.height, `見出し ${i + 1} の高さ`).toBeGreaterThanOrEqual(48);
   });
 
-  test("画像: 写真は alt が空(飾り)・ロゴは alt が取引先の名前", async ({ page }) => {
+  test("画像: 写真の alt は近くの文字(名前)・ロゴは alt が取引先の名前", async ({ page }) => {
     await resetPage("styleAll");
     await install("styleAll", [sec("hero", "h", "center"), ...matrix()], THEME("natural"));
     await preview(page, "styleAll", 1100);
     const photo = page.locator("section.lp-ind-service").filter({ hasText: "T-service-photo" }).locator("img");
     expect(await photo.count()).toBeGreaterThan(0);
-    for (const alt of await photo.evaluateAll((els) => els.map((e) => e.getAttribute("alt")))) expect(alt).toBe("");
+    // 中身の写真の alt は、自分の説明がなければ近くの文字(サービスの名前)。空にならない(P9b)
+    const names = await page.locator("section.lp-ind-service").filter({ hasText: "T-service-photo" }).locator("h3, h4, .lp-ind-sname").allTextContents();
+    for (const alt of await photo.evaluateAll((els) => els.map((e) => e.getAttribute("alt")))) {
+      expect(alt).not.toBe("");
+      expect(alt!.length).toBeLessThanOrEqual(80);
+      expect(names.some((n) => n.includes(alt!)), `alt「${alt}」が近くの名前のどれかと同じ`).toBe(true);
+    }
     const logos = page.locator("section.lp-ind-clients").filter({ hasText: "T-clients-logos" }).locator("img.lp-ind-logo");
     expect(await logos.evaluateAll((els) => els.map((e) => e.getAttribute("alt")))).toEqual(["お取引先 1", "お取引先 3", "お取引先 5", "お取引先 7"]);
   });

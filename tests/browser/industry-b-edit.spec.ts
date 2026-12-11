@@ -221,7 +221,7 @@ test.describe("セクションを追加する画面", () => {
 });
 
 test.describe("アクセシビリティ(プレビュー = 公開と同じ描き方)", () => {
-  test("一覧表は本物の表(見出しの行・行の見出し)・年表は順序つきの一覧・写真は alt が空(飾り)", async ({ page }) => {
+  test("一覧表は本物の表(見出しの行・行の見出し)・年表は順序つきの一覧・写真の alt は近くの文字(題)", async ({ page }) => {
     await resetPage("styleAll");
     await install("styleAll", [sec("hero", "h", "center"), worksSec("table", 3, "wt"), worksSec("grid", 3, "wg"), timelineSec("vertical", 9, "tv"), timelineSec("photo", 3, "tp")], THEME("natural"));
     await preview(page, "styleAll", 390);
@@ -234,11 +234,14 @@ test.describe("アクセシビリティ(プレビュー = 公開と同じ描き�
     await expect(tv.locator("ol")).toHaveCount(2);
     await expect(tv.locator("ol").nth(1)).toHaveAttribute("start", "6");
     await expect(tv.locator("ol li")).toHaveCount(9);
-    // 写真(飾り): alt が空
+    // 写真: alt は自分の説明がなければ近くの文字(題)。空にならない・80 字まで(P9b)
     for (const sel of ["section.lp-ind-works img", "section.lp-ind-timeline img"]) {
       const alts = await page.locator(sel).evaluateAll((els) => els.map((e) => e.getAttribute("alt")));
       expect(alts.length).toBeGreaterThan(0);
-      for (const alt of alts) expect(alt).toBe("");
+      for (const alt of alts) {
+        expect(alt).not.toBe("");
+        expect(alt!.length).toBeLessThanOrEqual(80);
+      }
     }
     // 年表の点は読み上げない
     expect(await page.locator("section.lp-ind-timeline .lp-ind-tdot").evaluateAll((els) => els.every((e) => e.getAttribute("aria-hidden") === "true"))).toBe(true);
