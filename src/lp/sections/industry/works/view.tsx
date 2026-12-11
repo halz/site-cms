@@ -105,9 +105,12 @@ export function Works({ section: s, text, editing = false, look: k = LEGACY_LOOK
         <Tag k={k}>{text({ sectionId: s.id, path: `items.${i}.${key}`, value: v, as: "span" })}</Tag>
       </li>
     ) : null;
-  const tags = (i: number, it: WorksItem) => {
-    const a = tag(i, "tagA", it.tagA);
-    const b = tag(i, "tagB", it.tagB);
+  // 写真が無い事例(面に番号と種類名を出す)の札は、最初の軸(業種)だけ。種類(面に出す字)を札でくり返さない(新方式の公開ページ・プレビューだけ。従来方式の HTML は変えない。編集画面は、どちらの欄も直せるよう両方出す)
+  const tags = (i: number, it: WorksItem, plateOnly = false) => {
+    const plate = plateOnly && k.styled;
+    const kindOnPlate = (it.tagB.trim() || it.tagA.trim()) || "";
+    const a = tag(i, "tagA", plate && !editing && it.tagA.trim() === kindOnPlate ? "" : it.tagA);
+    const b = tag(i, "tagB", plate && !editing ? "" : it.tagB);
     return a || b ? (
       <ul className="lp-ind-tags">
         {a}
@@ -199,7 +202,7 @@ export function Works({ section: s, text, editing = false, look: k = LEGACY_LOOK
                 <div className="lp-ind-wbody">
                   {hasPhoto && no(kk)}
                   {title(i, it.title)}
-                  {tags(i, it)}
+                  {tags(i, it, !hasPhoto)}
                   <Spec c={c} i={i} it={it} labels={p.specLabels} />
                 </div>
               </li>
@@ -216,14 +219,14 @@ export function Works({ section: s, text, editing = false, look: k = LEGACY_LOOK
       {empty}
       {shown.length > 0 && (
         <div className="lp-works" data-v={variant} data-editing={editing ? "" : undefined}>
-          {filter && <Filter sectionId={s.id} axes={axes} labels={p.axisLabels} editing={editing} />}
+          {filter && <Filter sectionId={s.id} axes={axes} labels={p.axisLabels} editing={editing} styled={k.styled} />}
           {body}
           {more > 0 && (
             <>
               <input className="lp-wf-more-in sr-only" type="checkbox" id={`m-${s.id}`} />
               <label className="lp-wf-more" htmlFor={`m-${s.id}`} {...k.at("btn")}>
                 <span className="lp-wf-more-on">ほかの事例も見る（{more} 件）</span>
-                <span className="lp-wf-more-off">最初の {initial} 件だけにもどす</span>
+                <span className="lp-wf-more-off">{k.styled ? "表示を減らす" : <>最初の {initial} 件だけにもどす</>}</span>
               </label>
             </>
           )}
@@ -237,7 +240,7 @@ export function Works({ section: s, text, editing = false, look: k = LEGACY_LOOK
  * 絞り込みの札(ラジオ)。ラジオは見えない。札(label)と同じ高さ(輪郭の分だけ上下に広い)・幅 1px で、札の中央に重ねる(lp-wf-c)。矢印キーで札を移ると、ブラウザが焦点のラジオまで行をスクロールする(スクリプトなし)。✓ は選んだ札の左の余白に重ねるので、選んでも札の幅は変わらない。「すべて」は最初の行に置く。1 つのグループ(name = f-セクション ID)なので、選べるのは 1 つだけ(軸をまたいで 1 つ。矢印キーで移れる)。
  * 編集画面は動かさず(絞り込みで、編集中の事例が消えないように)、押せない見本と案内を出す
  */
-function Filter({ sectionId, axes, labels, editing }: { sectionId: string; axes: WorksAxes; labels: string[]; editing: boolean }) {
+function Filter({ sectionId, axes, labels, editing, styled }: { sectionId: string; axes: WorksAxes; labels: string[]; editing: boolean; styled: boolean }) {
   const name = `f-${sectionId}`;
   const rows = ([["a", axes.a, labels[0]], ["b", axes.b, labels[1]]] as const).filter(([, vals]) => vals.length > 0);
   if (editing) {
@@ -264,11 +267,12 @@ function Filter({ sectionId, axes, labels, editing }: { sectionId: string; axes:
     <fieldset className="lp-wf">
       <legend className="sr-only">事例を絞り込む</legend>
       {rows.map(([key, vals, label], ri) => (
-        <div key={key} className="lp-wf-row" role="group" aria-label={label.trim() || "絞り込み"}>
+        // 新方式(P8 の前の修正 F10): 名前は、札の横スクロールの列(lp-wf-chips)につける「{軸の名前}でしぼりこむ」(軸の名前が空なら「しぼりこむ」)。従来方式は、これまでのまま(行に付ける)
+        <div key={key} className="lp-wf-row" {...(styled ? null : { role: "group", "aria-label": label.trim() || "絞り込み" })}>
           <span className="lp-wf-k" aria-hidden>
             {label.trim()}
           </span>
-          <div className="lp-wf-chips">
+          <div className="lp-wf-chips" {...(styled ? { role: "group", "aria-label": label.trim() ? `${label.trim()}でしぼりこむ` : "しぼりこむ" } : null)}>
             {ri === 0 && (
               <span className="lp-wf-c">
                 <input className="lp-wf-in" type="radio" name={name} id={`${name}-all`} data-f="all" defaultChecked />

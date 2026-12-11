@@ -51,7 +51,11 @@ export function splitPlaces(v: string): string[] {
 // ---- 取引先: 種別でまとめる ----
 
 /** 取引先の項目を、種別でまとめる(最初に出てきた順。種別が空の項目は、見出しの無いグループとして最後)。kind = "" が見出しの無いグループ */
-export function groupByKind<T extends { kind: string }>(items: readonly { item: T; i: number }[]): { kind: string; items: { item: T; i: number }[] }[] {
+export function groupByKind<T extends { kind: string }>(
+  items: readonly { item: T; i: number }[],
+  /** P8 の前の修正 F14(新方式): 名前が「その他」(前後の空白を除いて一致)の組があるとき、種別なしの項目をその組の末尾に入れる(見出し「その他」が 2 つ出ない)。組の順は変えない */
+  mergeNoneInto?: string,
+): { kind: string; items: { item: T; i: number }[] }[] {
   const order: string[] = [];
   const map = new Map<string, { item: T; i: number }[]>();
   for (const x of items) {
@@ -64,6 +68,8 @@ export function groupByKind<T extends { kind: string }>(items: readonly { item: 
   }
   const out = order.map((kind) => ({ kind, items: map.get(kind)! }));
   const none = map.get("");
-  if (none) out.push({ kind: "", items: none });
+  const into = mergeNoneInto === undefined ? undefined : out.find((g) => g.kind === mergeNoneInto);
+  if (none && into) into.items = [...into.items, ...none];
+  else if (none) out.push({ kind: "", items: none });
   return out;
 }

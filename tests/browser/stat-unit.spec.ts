@@ -1,6 +1,6 @@
 // 「数字で見る」: 数字と単位は 1 行に収まる(P6b 2 回目 B-1・B-7)。
 //  ・いちばん長い入力(数字 6 字 + 単位 2 字)× 2〜5 個 × 幅 320・390・1100・1920 × 5 スタイル × 書体 3 通り(スタイルの書体・端末のゴシック・端末の明朝):
-//    はみ出さない・単位が 2 行目に落ちない(単位の中心が数字の行の中にある)。単位は 12px(1 つだけは 20px)より小さくならない
+//    はみ出さない・単位が数字の同じ行か、数字の下・中央(F1。数字が 14px の下限に達したとき)。斜め・離れた位置には落ちない。単位は 12px(1 つだけは 20px)より小さくならない
 //  ・数字の長さがまちまち(2・1,200・98.5・12,345)なときは、セクション全体で 1 つの大きさ(いちばん広い数字で決める)
 // 測った大きさは、STAT_STRICT_OUT(ファイルの名前)があれば JSON で書き出す(PR の表に使う)
 import { writeFileSync } from "node:fs";
@@ -61,7 +61,10 @@ async function measure(page: Page): Promise<Row[]> {
           // (数字が単位の下限 12px より小さく縮むと、数字の箱のほうが低くなるので、中心の位置では比べない)
           if (uEl) {
             const overlap = Math.min(u.bottom, v.bottom) - Math.max(u.top, v.top);
-            if (!(overlap >= Math.min(u.height, v.height) / 2 && u.left >= v.right - 0.5)) unitInLine = false;
+            const inLine = overlap >= Math.min(u.height, v.height) / 2 && u.left >= v.right - 0.5;
+            // P8 の前の修正 F1: 数字が 14px の下限に達しても 1 行に入らないときは、単位が数字の下・中央(中心の差 2px 以内)に出る
+            const below = u.top >= v.bottom - 0.5 && Math.abs((u.left + u.right) / 2 - (v.left + v.right) / 2) <= 2;
+            if (!(inLine || below)) unitInLine = false;
             unitPx = Math.min(unitPx, parseFloat(getComputedStyle(uEl).fontSize));
             unitLines = Math.max(unitLines, lineCount(uEl));
           }
@@ -100,7 +103,7 @@ test.describe("「数字で見る」: 数字と単位は 1 行・はみ出さな
             for (const r of rows) {
               const tag = `${style} ${font} ${width}px ${w.name} ${r.n} 個`;
               expect(r.over, `${tag}: はみ出さない`).toBeLessThanOrEqual(0.5);
-              expect(r.unitInLine, `${tag}: 単位が数字と同じ行(2 行目に落ちない)`).toBe(true);
+              expect(r.unitInLine, `${tag}: 単位が数字と同じ行、または数字の下・中央`).toBe(true);
               expect(r.valueLines, `${tag}: 数字の文字が 1 行`).toBe(1);
               expect(r.unitLines, `${tag}: 単位の文字が 1 行`).toBe(1);
               expect(r.unitPx, `${tag}: 単位は 12px 以上`).toBeGreaterThanOrEqual(11.99);
@@ -198,8 +201,11 @@ test.describe("「数字で見る」: 数字と単位は 1 行・はみ出さな
           rows.forEach((r, i) => {
             const tag = `${style} ${font} ${width}px ${WIDE_CASES[Math.floor(i / 2)].name} ${r.n} 個`;
             expect(r.over, `${tag}: はみ出さない`).toBeLessThanOrEqual(0.5);
-            expect(r.unitInLine, `${tag}: 単位が数字と同じ行`).toBe(true);
-            expect(r.valueLines, `${tag}: 数字の文字が 1 行`).toBe(1);
+            expect(r.unitInLine, `${tag}: 単位が数字と同じ行、または数字の下・中央`).toBe(true);
+            // 数字は 1 行。ただし 14px まで下げても列に入らない入力(⬳×6 など)だけは、14px のまま枠の中で折り返す(単位は下の中央。上の over・unitInLine で見ている)
+            if (r.px > 14.01) expect(r.valueLines, `${tag}: 数字の文字が 1 行`).toBe(1);
+            else expect(r.valueLines, `${tag}: 14px のまま折り返しても 3 行まで`).toBeLessThanOrEqual(3);
+            expect(r.px, `${tag}: 数字は 14px 未満にならない`).toBeGreaterThanOrEqual(14 - 0.01);
             expect(r.unitLines, `${tag}: 単位の文字が 1 行`).toBe(1);
             expect(r.unitPx, `${tag}: 単位は 12px 以上`).toBeGreaterThanOrEqual(11.99);
             strict[`${style} | ${font} | ${width} | 広い記号 ${WIDE_CASES[Math.floor(i / 2)].name} | ${r.n} 個`] = Math.round(r.px * 10) / 10;
@@ -220,7 +226,7 @@ test.describe("「数字で見る」: 数字と単位は 1 行・はみ出さな
           const [r] = await measure(page);
           const tag = `${style} ${font} ${width}px 1 個`;
           expect(r.over, `${tag}: はみ出さない`).toBeLessThanOrEqual(0.5);
-          expect(r.unitInLine, `${tag}: 単位が数字と同じ行`).toBe(true);
+          expect(r.unitInLine, `${tag}: 単位が数字と同じ行、または数字の下・中央`).toBe(true);
           expect(r.unitPx, `${tag}: 単位は 20px 以上`).toBeGreaterThanOrEqual(19.99);
           strict[`${style} | ${font} | ${width} | 1 個`] = Math.round(r.px * 10) / 10;
         }
@@ -259,7 +265,7 @@ test.describe("単位の長さが違う項目を混ぜたとき: 数字と単位
               expect(r.over, `${tag}: はみ出さない`).toBeLessThanOrEqual(0.5);
               expect(r.valueLines, `${tag}: 数字の文字が 1 行`).toBe(1);
               expect(r.unitLines, `${tag}: 単位の文字が 1 行`).toBe(1);
-              expect(r.unitInLine, `${tag}: 単位が数字と同じ行`).toBe(true);
+              expect(r.unitInLine, `${tag}: 単位が数字と同じ行、または数字の下・中央`).toBe(true);
               expect(r.sameSize, `${tag}: どの項目も同じ大きさ`).toBe(true);
               strict[`${style} | ${font} | ${width} | 混在: ${c.name} | ${r.n} 個`] = Math.round(r.px * 10) / 10;
             }
@@ -294,7 +300,7 @@ test.describe("数字の長さがまちまち(2・1,200・98.5・12,345)なと�
           const tag = `${style} ${width}px ${r.n} 個`;
           expect(r.sameSize, `${tag}: 全部同じ大きさ`).toBe(true);
           expect(r.over, `${tag}: はみ出さない`).toBeLessThanOrEqual(0.5);
-          expect(r.unitInLine, `${tag}: 単位が数字と同じ行`).toBe(true);
+          expect(r.unitInLine, `${tag}: 単位が数字と同じ行、または数字の下・中央`).toBe(true);
           mixedSizes[`${style} | ${width} | ${r.n} 個`] = Math.round(r.px * 10) / 10;
         }
       }

@@ -7,7 +7,7 @@
 
 import type { LpFontId } from "./doc";
 import { NUM_K, STAT_FLOOR } from "./stat-fit";
-import { accentBandIsInverted, accentCard, type LpBaseColors, type LpColors, finalizePalette, HL, linkTextColor, mix, needsButtonEdge, paletteFromBrand } from "./color";
+import { accentBandIsInverted, accentCard, accentIsNeutral, type LpBaseColors, type LpColors, finalizePalette, HL, linkTextColor, mix, needsButtonEdge, paletteFromBrand } from "./color";
 import { LP_FONTS, LP_PALETTES, type LpPaletteId } from "./palette";
 import { lpWebFontCssHref, lpWebPlan } from "./fonts";
 
@@ -115,7 +115,7 @@ export const LP_STYLES: Record<LpStyleId, LpStyleDef> = {
     fonts: { head: "gothic", body: "gothic", latin: "latinSans" },
     web: { head: "Zen Kaku Gothic New", body: "Noto Sans JP", latin: "Jost" },
     weight: { head: 500, body: 400, strong: 700, latin: 500 },
-    size: { h1: "clamp(28px,6cqw,48px)", h2: "clamp(20px,3.6cqw,28px)", h3: "16px", body: ["15px", "16px"], small: "13px", label: "11px", num: "clamp(36px,8cqw,64px)" },
+    size: { h1: "clamp(28px,6cqw,48px)", h2: "clamp(20px,3.6cqw,28px)", h3: "16px", body: ["15px", "16px"], small: "13px", label: "12px", num: "clamp(36px,8cqw,64px)" },
     track: { h1: "0.08em", h2: "0.12em", body: "0.04em", label: "0.28em" },
     lh: { head: 1.45, body: 1.9 },
     radius: { card: 2, btn: 0, img: 0, chip: 0 },
@@ -374,12 +374,14 @@ export function styleAttrs(style: LpStyleId, density: LpDensity, webFont = false
 
 /**
  * 配色で決まる data-lp-* 属性(ルート)。薄い強調色のときだけ付く(濃い色・スタイルの標準色は何も足さない)。
- * data-lp-edge = ボタンに内側の線を描く(--lp-btn-edge-w が 0 より大きい)/ data-lp-accent-band="inv" = 色帯は強調色でなく反転の色(--lp-inv-*)で描く
+ * data-lp-edge = ボタンに内側の線を描く(--lp-btn-edge-w が 0 より大きい)/ data-lp-accent-band="inv" = 色帯は強調色でなく反転の色(--lp-inv-*)で描く /
+ * data-lp-neutral = 強調色が白・灰・黒など色味のない色(works の選んだ札の縁を文字色にする。P8 の前の修正 F8)
  */
 export function colorAttrs(colors: LpColors): Record<string, string> {
   return {
     ...(needsButtonEdge(colors) ? { "data-lp-edge": "" } : null),
     ...(accentBandIsInverted(colors) ? { "data-lp-accent-band": "inv" } : null),
+    ...(accentIsNeutral(colors) ? { "data-lp-neutral": "" } : null),
   };
 }
 

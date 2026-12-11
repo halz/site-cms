@@ -7,6 +7,7 @@
 import type { CSSProperties, ReactNode } from "react";
 import { autoEyebrow, headTexts, showsEyebrow } from "@/lp/core/chapters";
 import { type LpButton, type LpLinkData, type LpSection, type LpSectionData, type LpSectionOf, type LpSectionType, type LpSources, resolveButton } from "@/lp/core/doc";
+import { withEyebrowJa } from "@/lp/core/eyebrow-ja";
 import type { LpRhythm } from "@/lp/core/rhythm";
 import { richContent } from "./rich";
 
@@ -19,11 +20,11 @@ export type LpTextRender = (t: { sectionId: string; path: string; value: string;
 
 /** 公開ページ用: 空の文章は出さない。改行はそのまま改行にする。rich の欄は、太字・リンクの記号を描く(記号が無い文章は、値そのままで HTML が変わらない) */
 export const plainText: LpTextRender = ({ value, as: As, className = "", rich }) =>
-  value.trim() ? <As className={`whitespace-pre-line ${className}`}>{rich ? richContent(value) : value}</As> : null;
+  value.trim() ? <As className={`whitespace-pre-line ${withEyebrowJa(className, value)}`}>{rich ? richContent(value) : value}</As> : null;
 
 /** plainText の、このサイトのページへのリンク(page:<ID>)を URL に直して描くもの(pageLinks = LpSiteView.pageLinks)。page: を使っていない文章は、plainText と同じ出力 */
 export function plainTextWith(pageLinks: Readonly<Record<number, string>>): LpTextRender {
-  const render: LpTextRender = ({ value, as: As, className = "", rich }) => (value.trim() ? <As className={`whitespace-pre-line ${className}`}>{rich ? richContent(value, pageLinks) : value}</As> : null);
+  const render: LpTextRender = ({ value, as: As, className = "", rich }) => (value.trim() ? <As className={`whitespace-pre-line ${withEyebrowJa(className, value)}`}>{rich ? richContent(value, pageLinks) : value}</As> : null);
   return render;
 }
 
@@ -181,7 +182,7 @@ export function SectionHead({
   const eyebrowEl =
     eyebrow.trim() || editing
       ? text({ sectionId, path: "eyebrow", value: eyebrow, as: "p", className: `text-[12px] leading-none font-semibold tracking-[0.2em] uppercase ${eyebrowColor}${look.cls("lp-eyebrow")}` })
-      : hasAny && <p className={`text-[12px] leading-none font-semibold tracking-[0.2em] uppercase ${eyebrowColor}${look.cls("lp-eyebrow")}`}>{autoEyebrow}</p>;
+      : hasAny && <p className={withEyebrowJa(`text-[12px] leading-none font-semibold tracking-[0.2em] uppercase ${eyebrowColor}${look.cls("lp-eyebrow")}`, autoEyebrow)}>{autoEyebrow}</p>;
   const headingEl = text({ sectionId, path: "heading", value: heading, as: "h2", className: h2 });
   const leadEl = text({ sectionId, path: "lead", value: lead, as: "p", className: `max-w-xl text-[15px] leading-[1.9] ${leadColor}${look.cls("lp-lead")}` });
   // 従来方式(スタイルなし)は、もとの 3 要素だけを描く。LeadHint を子に置くと、中身が null でも flight(画面を送る形)に空きが残るため、この道には載せない
@@ -222,7 +223,7 @@ export function Headline({ section, look, children, head = false, text, editing 
   const labelClass = `text-[12px] leading-none font-semibold tracking-[0.2em] uppercase text-(--lp-accent)${look.cls("lp-eyebrow")}`;
   return (
     <div className={label ? "flex flex-col [align-items:inherit] gap-3" : "contents"} {...(head && label ? look.at("head") : null)}>
-      {label ? editing ? text({ sectionId: section.id, path: "eyebrow", value: own, as: "p", className: labelClass }) : <p className={labelClass}>{label}</p> : null}
+      {label ? editing ? text({ sectionId: section.id, path: "eyebrow", value: own, as: "p", className: labelClass }) : <p className={withEyebrowJa(labelClass, label)}>{label}</p> : null}
       {children}
     </div>
   );

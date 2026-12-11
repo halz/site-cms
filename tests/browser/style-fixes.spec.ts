@@ -70,7 +70,8 @@ test.describe("項目の見出し・数字の文字の大きさは、スタイ�
             fwStrong: rv("--lp-fw-strong"),
             fontHead: rv("--lp-font-head"),
             h3Sizes: sizes(".lp-h3"),
-            h3Weights: weights(".lp-h3"),
+            // 沿革(timeline)の題(.lp-ind-tc の h3)は、P8 の前の修正 F4 で太さ 600 と決まっている
+            h3Weights: weights(".lp-h3:not(.lp-ind-tc > h3)"),
             h3Fams: fams(".lp-h3"),
             statSizes: sizes(".lp-stat"),
             // 数字の大きさの期待値 = min(max(スタイルの大きさ, 下限), 列に収まる大きさ)(CSS の計算結果を、枠の中の見えない要素の font-size で読む)

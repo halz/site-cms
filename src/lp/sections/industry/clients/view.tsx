@@ -50,7 +50,7 @@ export function Clients({ section: s, text, editing = false, look: k = LEGACY_LO
       </ul>
     );
   } else if (s.variant === "kinds") {
-    const groups = groupByKind(shown);
+    const groups = groupByKind(shown, k.styled ? "その他" : undefined);
     // 種別の数(見出しのある種別): 新方式は counts(打っている間は固定)
     const hasKinds = groups.some((g) => g.kind);
     const kinds = k.styled ? (k.counts?.[1] ?? new Set(pub.map((x) => x.kind.trim()).filter(Boolean)).size) : groups.filter((g) => g.kind).length;

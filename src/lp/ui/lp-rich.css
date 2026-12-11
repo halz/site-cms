@@ -24,3 +24,31 @@
 [class*="bg-(--lp-accent-fg)"] .lp-rich-link {
   color: inherit;
 }
+
+/* P8 の前の修正 F13: 編集画面のキャンバスだけ。消えたページへのリンク(rich-dom.ts が .lp-rich-dead の span で描く)は、文字はそのまま、波線の下線 2px と末尾の ⚠(0.8em)で見分ける。
+   どの規則も :where()(詳細度 0)。色(--lp-dead。波線と ⚠。地に対して 3:1 以上):
+   - 明るい地(ふつうの地・面): #dc2626(白地で 4.8:1、面で 4.17:1 以上)
+   - 強調色の帯・ボタンの上: 赤は、灰・橙・黄などの地では 3:1 に届かない(測ると 1.2〜2.0)ので、周りの文字の色(currentColor。帯の文字は、帯と 4.5:1 以上)にする。
+     相対色(oklch(from …))が使えるブラウザでは、文字が明るい(白に近い)帯 = 濃い地だけ、明るい薄い赤(L 0.9。濃い地に対して 3:1 以上)にして、赤の目印を残す。使えないブラウザは、currentColor のまま
+   ⚠ は文字の形(\FE0E)で出し、色が付くようにする。公開ページには出ない(リンクを外した文字だけ) */
+:where(.lp-rich-dead) {
+  --lp-dead: #dc2626;
+  text-decoration: underline wavy var(--lp-dead) 2px;
+  text-underline-offset: 3px;
+}
+:where(:is([class~="bg-(--lp-accent)"], [class~="bg-(--lp-accent-fg)"]) .lp-rich-dead) {
+  --lp-dead: currentColor;
+}
+@supports (color: oklch(from red l c h)) {
+  :where(:is([class~="bg-(--lp-accent)"], [class~="bg-(--lp-accent-fg)"]) .lp-rich-dead) {
+    --lp-dead: oklch(from currentColor calc(l + clamp(0, (l - 0.6) * 1000, 1) * (0.9 - l)) calc(c + clamp(0, (l - 0.6) * 1000, 1) * (0.06 - c)) calc(h + clamp(0, (l - 0.6) * 1000, 1) * (27 - h)));
+  }
+}
+:where(.lp-rich-dead)::after {
+  content: "\26A0\FE0E";
+  display: inline-block;
+  margin-inline-start: 0.15em;
+  font-size: 0.8em;
+  color: var(--lp-dead);
+  text-decoration: none;
+}
