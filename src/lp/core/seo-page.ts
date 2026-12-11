@@ -37,6 +37,16 @@ export function ogCatchphrase(doc: LpDoc, siteDescription: string): string {
   return title || siteDescription.trim();
 }
 
+/** sameAs は「お店の Instagram」だけ(プロフィールの URL が分かるもの)。LINE など、プロフィールではないリンクは入れない。検索のチェックの「SNS のアカウント」も、これを使う */
+export function shopSameAs(data: Pick<LpData, "shop" | "booking" | "instagram" | "contacts">): string[] {
+  return [
+    ...(data.instagram?.profileUrl ? [data.instagram.profileUrl] : []),
+    ...resolveContacts(data)
+      .filter((c) => c.kind === "instagram")
+      .map((c) => c.href),
+  ];
+}
+
 export function buildPageSeo(i: PageSeoInput): PageSeo {
   const meta = lpMeta(i.doc, i.pageTitle, i.data.shop.name);
   const siteName = siteNameOf(i.seo, i.data.shop.name);
@@ -53,13 +63,7 @@ export function buildPageSeo(i: PageSeoInput): PageSeo {
     auto: og ? { slug: i.page.slug, version: shortHash(`${OG_RENDER_VERSION}\n${og.name}\n${og.catchphrase}`) } : null,
     forceNoindex: i.forceNoindex,
   });
-  // sameAs は「お店の Instagram」だけ(プロフィールの URL が分かるもの)。LINE など、プロフィールではないリンクは入れない
-  const sameAs = [
-    ...(i.data.instagram?.profileUrl ? [i.data.instagram.profileUrl] : []),
-    ...resolveContacts(i.data)
-      .filter((c) => c.kind === "instagram")
-      .map((c) => c.href),
-  ];
+  const sameAs = shopSameAs(i.data);
   const home = { slug: "", isHome: true };
   const jsonLd = pageJsonLd({
     shop: {
