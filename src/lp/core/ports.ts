@@ -40,6 +40,8 @@ export interface LpHost {
     access(): Promise<LpAccess>;
     /** 履歴・操作の記録に残す「だれが」(owner / staff) */
     actor(): Promise<string>;
+    /** サイトの提供側(Godmode)の人か。「検索での見つかりやすさ」の、提供側の項目(お店専用のドメイン)を出すかどうかに使う */
+    isProvider(): Promise<boolean>;
   };
   audit: {
     /** pageId = どの LP の操作か(LP 全体の設定なら null) */

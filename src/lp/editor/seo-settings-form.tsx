@@ -36,6 +36,7 @@ function Switch({ name, label, help, checked, onChange, disabled, note }: { name
       </div>
       <input type="hidden" name={name} value={checked ? "on" : "off"} />
       <button
+        id={`${id}-switch`}
         type="button"
         role="switch"
         aria-checked={checked}

@@ -12,3 +12,6 @@ export const lpSite: LpSite = {
     google: { href: "/admin/settings/google", label: "設定 → Google 連携" },
   },
 };
+
+/** 「検索での見つかりやすさ」の「直す」で開く設定の画面(店舗情報・検索と AI への表示・Instagram 連携) */
+export const lpSettingsPath = { shop: lpSite.adminLinks.shop.href, search: "/admin/settings/search", instagram: lpSite.adminLinks.instagram.href } as const;

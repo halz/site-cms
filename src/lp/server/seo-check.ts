@@ -1,6 +1,6 @@
 import "server-only";
 import { lpMeta, type LpData } from "@/lp/core/doc";
-import { hasPlaceSection, type SeoCheckInput, seoCheck, seoSummary } from "@/lp/core/seo-check";
+import { hasPlaceSection, pickSeoSettings, type SeoCheckInput, seoCheck, type SeoContext, seoSummary } from "@/lp/core/seo-check";
 import { lpHost } from "@/lp/host/server";
 import { getLpSettings, lpHosts } from "@/lp/server/settings";
 import { listLpPages, type LpPage } from "@/lp/server/store";
@@ -9,8 +9,6 @@ import { listLpPages, type LpPage } from "@/lp/server/store";
 
 /** ページごとに変わらない入力(サイトの設定・お店のデータ・環境)。編集画面のブラウザへも渡すので、JSON にできる値だけ・小さく */
 export type SeoBase = Pick<SeoCheckInput, "seo" | "gbpCheck" | "includeProvider" | "lpHostSet"> & { data: SeoCheckInput["data"] };
-/** 1 ページぶんの入力のうち、下書き(doc)以外 */
-export type SeoContext = Omit<SeoCheckInput, "doc">;
 
 /** チェックに要る分だけに絞ったお店のデータ(Instagram の投稿一覧など、大きいものは入れない) */
 const slimData = (d: LpData): SeoBase["data"] => ({
@@ -24,7 +22,7 @@ const slimData = (d: LpData): SeoBase["data"] => ({
 
 export async function loadSeoBase(opts: { includeProvider: boolean; data?: LpData }): Promise<SeoBase> {
   const [settings, data] = await Promise.all([getLpSettings(), opts.data ? Promise.resolve(opts.data) : lpHost.data.load({ live: false })]);
-  return { seo: settings, gbpCheck: settings.gbpCheck, includeProvider: opts.includeProvider, lpHostSet: lpHosts().length > 0, data: slimData(data) };
+  return { seo: pickSeoSettings(settings), gbpCheck: settings.gbpCheck, includeProvider: opts.includeProvider, lpHostSet: lpHosts().length > 0, data: slimData(data) };
 }
 
 /** そのページのチェックの入力(doc 以外)。pages = いまある全ページ */

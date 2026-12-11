@@ -6,6 +6,7 @@ import { LP_STATUS_LABELS, lpStatus } from "@/lp/core/doc";
 import { lpPublicUrl } from "@/lp/core/routing";
 import { LpSiteSettingsForm } from "@/lp/editor/site-settings-form";
 import { lpHost } from "@/lp/host/server";
+import { seoSummaries } from "@/lp/server/seo-check";
 import { requireLpView } from "@/lp/server/guards";
 import { getLpSettings } from "@/lp/server/settings";
 import { lpUrlOptions } from "@/lp/server/origin";
@@ -16,7 +17,9 @@ const dateTime = (iso: string) => new Date(iso).toLocaleString("ja-JP", { timeZo
 
 export default async function LpListPage() {
   const access = await requireLpView();
-  const [pages, urlOpts, settings] = await Promise.all([listLpPages(), lpUrlOptions(), getLpSettings()]);
+  const [pages, urlOpts, settings, god] = await Promise.all([listLpPages(), lpUrlOptions(), getLpSettings(), lpHost.auth.isProvider()]);
+  // 「検索: 要改善 N」の札(詳細のカード・編集画面のパネルと同じ計算。0 件なら出さない)
+  const seo = await seoSummaries(god);
   // サイトの設定(業種・予約ボタンの行き先)。「設定 → 店舗情報」の画面に出す
   const features = lpHost.features();
   const siteSettingsHere = !features.alwaysOn;
@@ -101,6 +104,13 @@ export default async function LpListPage() {
                     )}
                     ・更新 {dateTime(p.updatedAt)}
                   </p>
+                  {(seo.get(p.id)?.open ?? 0) > 0 && (
+                    <Link href={`/admin/lp/${p.id}#seo`} className="inline-flex min-h-11 items-center" data-seo-badge={seo.get(p.id)!.open}>
+                      <Tag tone="amber">
+                        <span aria-hidden>! </span>検索: 要改善 {seo.get(p.id)!.open}
+                      </Tag>
+                    </Link>
+                  )}
                 </div>
                 <div className="flex items-center gap-1.5">
                   <Link href={`/admin/lp-preview/${p.id}`} target="_blank" className="btn-secondary">

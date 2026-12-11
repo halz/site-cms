@@ -462,3 +462,9 @@
     box-shadow: none;
   }
 }
+
+/* 「検索での見つかりやすさ」の「直す」で飛んだ欄を、3 秒だけ囲む(動かないので、動きを減らす設定でもそのまま) */
+.seo-hl {
+  outline: 2px dashed var(--tag-amber-text);
+  outline-offset: 2px;
+}

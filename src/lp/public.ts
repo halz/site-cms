@@ -13,6 +13,8 @@ export { currentAdminOrigin } from "./server/origin";
 export { invalidateLpInAction, invalidateLpInRoute } from "./server/cache";
 // LP 全体の設定(業種・予約ボタンの行き先)のフォーム。「設定 → 店舗情報」の画面に出す
 export { LpSiteSettingsForm } from "./editor/site-settings-form";
+// 「検索での見つかりやすさ」の「直す」で設定の画面へ来たときの、元の場所へ戻る札
+export { LpFromBack } from "./editor/from-back";
 // 「検索と AI への表示」の設定のフォームと、登録の案内。「設定 → 検索と AI への表示」の画面に出す
 export { LpSearchRegistrationCard, LpSeoSettingsForm, type LpSeoFormValue } from "./editor/seo-settings-form";
 

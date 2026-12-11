@@ -4,10 +4,13 @@ import { notFound } from "next/navigation";
 import { CopyButton, PageHeader, SubmitButton, Tag } from "@/lp/host/ui";
 import { sampleLeft } from "@/lp/core/sample";
 import { lpHost } from "@/lp/host/server";
-import { getLpPage, listLpNavPages } from "@/lp/server/store";
+import { getLpPage, listLpNavPages, listLpPages } from "@/lp/server/store";
+import { seoCheck } from "@/lp/core/seo-check";
+import { loadSeoBase, seoContextFor } from "@/lp/server/seo-check";
+import { SeoCard } from "@/lp/editor/seo-card";
 import { getLpSite } from "@/lp/server/site";
 import { LP_NAV_MAX, navUse, sharedNoticeText } from "@/lp/core/site";
-import { LP_SECTIONS, LP_STATUS_LABELS, lpStatus, sectionsWithHiddenButton } from "@/lp/core/doc";
+import { LP_SECTIONS, LP_STATUS_LABELS, lpMeta, lpStatus, sectionsWithHiddenButton } from "@/lp/core/doc";
 import { lpPublicUrl } from "@/lp/core/routing";
 import { requireLpView } from "@/lp/server/guards";
 import { publishLp, setLpHomePage } from "../actions";
@@ -24,7 +27,11 @@ export default async function LpDetailPage({ params, searchParams }: PageProps<"
   const { id } = await params;
   const page = await getLpPage(Number(id));
   if (!page) notFound();
-  const [urlOpts, data, lpSite, navPages] = await Promise.all([lpUrlOptions(), lpHost.data.load({ live: true }), getLpSite(), listLpNavPages()]);
+  const [urlOpts, data, lpSite, navPages, allPages, god] = await Promise.all([lpUrlOptions(), lpHost.data.load({ live: true }), getLpSite(), listLpNavPages(), listLpPages(), lpHost.auth.isProvider()]);
+  // 「検索での見つかりやすさ」(編集画面のパネル・一覧の札と同じ計算)。提供側の項目(お店専用のドメイン)は Godmode の人にだけ
+  const seoBase = await loadSeoBase({ includeProvider: god, data });
+  const seoItems = seoCheck({ ...seoContextFor(seoBase, allPages, page), doc: page.draft });
+  const meta = lpMeta(page.draft, page.title, data.shop.name);
   // ナビに出ているページか(出ているなら、非公開・削除の前に確かめる)。ホームは、公開しているページが 2 つ以上あるときだけナビに出る
   const use = navUse(lpSite, navPages, page.id);
   const otherPublished = navPages.some((p) => p.published && p.id !== page.id);
@@ -135,6 +142,15 @@ export default async function LpDetailPage({ params, searchParams }: PageProps<"
           <p className="text-[12px] text-subtle">公開・非公開・削除は、権限のある人だけができます（設定 → 権限）。</p>
         )}
       </section>
+
+      <SeoCard
+        pageId={page.id}
+        items={seoItems}
+        preview={{ title: meta.title, description: meta.description, url }}
+        shop={{ name: data.shop.name, address: data.shop.address, phone: data.shop.phone }}
+        canEdit={access.edit}
+        canPublish={access.publish}
+      />
 
       <LpInfoForm page={{ id: page.id, title: page.title, slug: page.slug, metaTitle: page.draft.meta.title, metaDescription: page.draft.meta.description }} canEdit={access.edit} />
 

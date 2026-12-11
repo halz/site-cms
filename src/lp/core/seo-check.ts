@@ -9,6 +9,20 @@ import { ogText } from "./seo-og";
 import { ogCatchphrase, shopSameAs } from "./seo-page";
 import { charLength, siteNameOf, type LpSeoSettings } from "./seo-settings";
 
+/** チェックに使うサイトの設定(ブラウザへも渡すので、必要な分だけ。IndexNow のキーなどは入れない) */
+export type SeoCheckSettings = Pick<LpSeoSettings, "siteName" | "siteDescription" | "shareImage" | "shareImageWidth" | "shareImageHeight" | "indexable" | "googleVerification" | "bingVerification">;
+
+export const pickSeoSettings = (s: SeoCheckSettings): SeoCheckSettings => ({
+  siteName: s.siteName,
+  siteDescription: s.siteDescription,
+  shareImage: s.shareImage,
+  shareImageWidth: s.shareImageWidth,
+  shareImageHeight: s.shareImageHeight,
+  indexable: s.indexable,
+  googleVerification: s.googleVerification,
+  bingVerification: s.bingVerification,
+});
+
 export type SeoCheckId = "title" | "description" | "headline" | "alt" | "button" | "faq" | "nap" | "gbp" | "map" | "sns" | "index" | "share" | "register" | "domain";
 export type SeoGroup = "page" | "shop" | "site";
 export type SeoPriority = "high" | "recommend";
@@ -49,7 +63,7 @@ export type SeoCheckInput = {
   pageTitle: string;
   /** お店のデータ。ボタンの行き先・SNS・今日の日付(お知らせの写真)に使う */
   data: Pick<LpData, "shop" | "booking" | "instagram" | "contacts" | "map" | "today">;
-  seo: LpSeoSettings;
+  seo: SeoCheckSettings;
   gbpCheck: GbpCheck | null;
   /** 同じサイトの、ほかの公開中のページの実際のタイトル(重複の判定) */
   otherTitles: readonly string[];
@@ -60,6 +74,9 @@ export type SeoCheckInput = {
   /** 独自ドメイン(環境変数 LP_HOST)が設定されているか */
   lpHostSet: boolean;
 };
+
+/** doc 以外の入力(ページごとに、サーバーが用意する。編集画面のブラウザへも渡す) */
+export type SeoContext = Omit<SeoCheckInput, "doc">;
 
 export const TITLE_GOOD = { min: 10, max: 40, hardMax: 70 } as const;
 export const DESC_GOOD = { min: 50, max: 140, hardMax: 200 } as const;
