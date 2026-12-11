@@ -54,6 +54,7 @@ export const getPageSeo = cache(async (slug: string | null): Promise<PageSeoLoad
     data: lp.data,
     page: { slug: page.slug, isHome: page.isHome },
     publishedCount: lp.pages.length,
+    homePublished: lp.pages.some((p) => p.isHome),
     homeLabel: lp.site.nav.homeLabel,
     opts,
     // 独自ドメインがあるのに管理画面のドメインから開かれたとき: 正規の URL は独自ドメイン側なので、こちらは検索に載せない

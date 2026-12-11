@@ -1,23 +1,48 @@
+# シェア用の画像の書体(NotoSansJP-Bold-subset.woff)を作る手順。実行は手元だけ(アプリは実行時に使わない)。
+#
+#   python3 -m venv venv && venv/bin/pip install fonttools brotli
+#   curl -L -o NotoSansJP.ttf "https://github.com/google/fonts/raw/main/ofl/notosansjp/NotoSansJP%5Bwght%5D.ttf"   # Google Fonts の Noto Sans JP(OFL 1.1)
+#   venv/bin/python build-subset.py.txt NotoSansJP.ttf NotoSansJP-Bold-subset.woff src/lp/core/seo-og-coverage.ts
+#
+# 入れる字: 元の書体の cmap にある字を全部(Latin-1 補助・Latin 拡張・ギリシャ・キリル・一般の記号・かな・半角全角形・
+# CJK 統合漢字・拡張 A・拡張 B・互換漢字など 16,732 字。「𠮷」「髙」「﨑」を含む)。制御文字(U+0000〜001F・007F〜009F)は入れない。太さは 700 だけ。
+# 出す書体の字の一覧(範囲)は、アプリが「描ける字」の判定に使う src/lp/core/seo-og-coverage.ts にも書き出す。
+# src/lp/server/__tests__/og-font.test.ts が、この書体の cmap と判定が 1 字ずつ一致することを確かめる。
 import sys
 from fontTools.ttLib import TTFont
 from fontTools.varLib import instancer
 from fontTools import subset
-wght=int(sys.argv[1]); out=sys.argv[2]; flavor=sys.argv[3] if len(sys.argv)>3 else None
-f=TTFont("NotoSansJP.ttf")
-f=instancer.instantiateVariableFont(f,{"wght":wght})
-chars=set(chr(c) for c in range(0x20,0x7f))
-# JIS X 0208 全体
-for hi in range(0xA1,0xFF):
-    for lo in range(0xA1,0xFF):
-        try:
-            chars.add(bytes([hi,lo]).decode("euc_jp"))
-        except Exception: pass
-chars.update(chr(int(x)) for x in open("/tmp/p9a/cov.txt").read().strip().split(","))
-# 半角カナ
-chars.update(chr(c) for c in range(0xFF61,0xFFA0))
-chars.update(" 　ー―−～〜—…")
-opts=subset.Options(); opts.layout_features=["kern","palt","vert"]; opts.name_IDs=[0,1,2,3,4,6,13,14]; opts.notdef_outline=True
-opts.flavor=flavor
-s=subset.Subsetter(opts); s.populate(unicodes=[ord(c) for c in chars]); s.subset(f)
-f.flavor=flavor; f.save(out)
-print(len(chars))
+
+src, out, ranges_out = sys.argv[1], sys.argv[2], sys.argv[3]
+f = TTFont(src)
+f = instancer.instantiateVariableFont(f, {"wght": 700})
+chars = sorted(c for c in f.getBestCmap() if not (c < 0x20 or 0x7F <= c <= 0x9F))
+opts = subset.Options()
+opts.layout_features = ["kern", "palt", "vert"]
+opts.name_IDs = [0, 1, 2, 3, 4, 6, 13, 14]
+opts.notdef_outline = True
+opts.flavor = "woff"
+s = subset.Subsetter(opts)
+s.populate(unicodes=chars)
+s.subset(f)
+f.flavor = "woff"
+f.save(out)
+
+# 出来た書体から、字の一覧(16 進の範囲)を読み直して書き出す
+cm = sorted(TTFont(out).getBestCmap())
+runs, a = [], cm[0]
+p = a
+for c in cm[1:]:
+    if c != p + 1:
+        runs.append((a, p))
+        a = c
+    p = c
+runs.append((a, p))
+text = ",".join(f"{x:x}" if x == y else f"{x:x}-{y:x}" for x, y in runs)
+open(ranges_out, "w").write(
+    "// 自動で作る画像の書体(src/lp/server/og/NotoSansJP-Bold-subset.woff)にある字の一覧。build-subset.py.txt が書き出す(手で直さない)。\n"
+    "// 16 進の範囲を , で区切ったもの(例: 20-7e,a0-ff)。判定との一致は src/lp/server/__tests__/og-font.test.ts が書体の cmap と照らして確かめる。\n"
+    f"export const OG_FONT_RANGES = \"{text}\";\n"
+    f"export const OG_FONT_GLYPH_COUNT = {len(cm)};\n"
+)
+print(len(cm), "chars,", len(runs), "ranges")

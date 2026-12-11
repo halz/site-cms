@@ -6,7 +6,7 @@
 // 設定(settings の lp・shop・lp-share-image・permissions・favicon・favicon_version)とこのテストで作ったページ(URL 名 p9a- で始まる)は、終わりに元へ戻す。
 // 共有のホーム用ページ(input)は、始める前の行(下書き・公開版・公開日時・ホームの印)と版の履歴をそのまま控え、終わりにそのとおりに戻す(始める前が公開済みでも未公開でも)。外へは通信しない
 import { type ChildProcess, spawn } from "node:child_process";
-import { mkdirSync } from "node:fs";
+import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { type APIRequestContext, type Page, request as pwRequest } from "@playwright/test";
 import { contrast } from "@/lp/core/color";
@@ -236,6 +236,51 @@ test.describe("公開ページの <head> と JSON-LD", () => {
     const crumbs = parsed.find((p) => p["@type"] === "BreadcrumbList")!.itemListElement as { position: number; item: string }[];
     expect(crumbs.length).toBeGreaterThanOrEqual(2);
     expect(crumbs.at(-1)!.item).toBe(`${BASE()}/p9a-menu`);
+  });
+
+  test("ホームを公開していないとき: 店の url は、そのページ自身の URL。パンくずは出さない。指す URL は 200", async ({ page }) => {
+    // 公開ページのキャッシュは設定の保存で消える。ホームの公開を外す前と戻したあとで、設定を保存して(値は変えない)から読む
+    const c = await openDb();
+    let before: { id: number; published: unknown; publishedAt: unknown } | null = null;
+    try {
+      const r = await c.execute("select id, published, published_at from lp_pages where is_home = 1");
+      expect(r.rows.length, "ホーム用のページが 1 つ").toBe(1);
+      before = { id: Number(r.rows[0].id), published: r.rows[0].published, publishedAt: r.rows[0].published_at };
+      await c.execute({ sql: "update lp_pages set published = null, published_at = null where id = ?", args: [before.id] });
+    } finally {
+      c.close();
+    }
+    try {
+      await page.goto("/admin/settings/search");
+      await save(page);
+      const h = await head(page, "/p9a-menu");
+      const parsed = h.jsonLd.map((t) => JSON.parse(t) as Record<string, unknown>);
+      const shop = parsed.find((p) => p["@type"] === "BeautySalon")!;
+      if (SHOTS) {
+        mkdirSync(SHOTS, { recursive: true });
+        writeFileSync(join(SHOTS, "jsonld-no-home.json"), `${JSON.stringify(parsed, null, 2)}\n`);
+      }
+      expect(h.canonical).toBe(`${BASE()}/p9a-menu`);
+      expect(shop.url, "店の url は、そのページ自身の canonical").toBe(h.canonical);
+      expect(parsed.map((p) => p["@type"]), "ホームが無いのでパンくずは出さない").not.toContain("BreadcrumbList");
+      expect((await get(page, new URL(shop.url as string).pathname)).status(), "店の url が指す先は 200").toBe(200);
+    } finally {
+      if (before) {
+        const c2 = await openDb();
+        try {
+          await c2.execute({ sql: "update lp_pages set published = ?, published_at = ? where id = ?", args: [before.published as string | null, before.publishedAt as string | null, before.id] });
+        } finally {
+          c2.close();
+        }
+      }
+    }
+    await page.goto("/admin/settings/search");
+    await save(page);
+    const back = await head(page, "/p9a-menu");
+    const parsedBack = back.jsonLd.map((t) => JSON.parse(t) as Record<string, unknown>);
+    if (SHOTS) writeFileSync(join(SHOTS, "jsonld-with-home.json"), `${JSON.stringify(parsedBack, null, 2)}\n`);
+    expect(parsedBack.find((p) => p["@type"] === "BeautySalon")!.url, "ホームを戻すと、店の url はホーム(/)").toBe(`${BASE()}/`);
+    expect(parsedBack.map((p) => p["@type"])).toContain("BreadcrumbList");
   });
 
   test("ホーム(/)の canonical は、サイトの URL そのもの", async ({ page }) => {

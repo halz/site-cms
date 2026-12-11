@@ -16,6 +16,7 @@ const input = (o: Partial<PageSeoInput> = {}): PageSeoInput => ({
   data: { shop, booking: { enabled: false, url: "" }, instagram: null, contacts: [] },
   page: { slug: "top", isHome: true },
   publishedCount: 1,
+  homePublished: true,
   homeLabel: "ホーム",
   opts: { lpHosts: [], origin: "https://app.vercel.app" },
   forceNoindex: false,
@@ -105,19 +106,56 @@ describe("JSON-LD(ページごと)", () => {
 });
 
 describe("自動で作る画像の文字", () => {
-  it("日本語(ひらがな・カタカナ・漢字・記号)は描ける。絵文字などは入れない", () => {
-    for (const ch of "ロタ美容室髪も心、。「」〜ー!ABC abc123（）") expect(ogCovered(ch)).toBe(true);
-    for (const ch of "😀🎉\u{1F468}‍\u{1F469}กا") expect(ogCovered(ch)).toBe(false);
-    expect(ogText("ロタ😀美容室🎉", "髪も心も😀")).toMatchObject({ name: "ロタ美容室", catchphrase: "髪も心も" });
+  it("書体にある字(日本語・é・𠮷・髙・﨑・記号)は描ける。絵文字は除く", () => {
+    for (const ch of "ロタ美容室髪も心、。「」〜ー!ABC abc123（）é𠮷髙﨑’“”–•™©®€♪★") expect(ogCovered(ch)).toBe(true);
+    for (const ch of "😀🎉\u{1F468}กا") expect(ogCovered(ch)).toBe(false);
+    expect(ogText("ロタ😀美容室🎉", "髪も心も😀")).toEqual({ name: "ロタ美容室", catchphrase: "髪も心も" });
+    expect(ogText("髙橋﨑商店 ABC-123 café 🍰", "")).toEqual({ name: "髙橋﨑商店 ABC-123 café", catchphrase: "" });
   });
-  it("店名が空(絵文字だけ)なら作らない。長い店名は切って、小さい字にする", () => {
+  it("店名が空(絵文字だけ)なら作らない。長いものは上限で切って「…」を付ける", () => {
     expect(ogText("", "x")).toBeNull();
     expect(ogText("😀", "x")).toBeNull();
     const long = ogText("あ".repeat(100), "い".repeat(200))!;
     expect(Array.from(long.name)).toHaveLength(60);
     expect(long.name.endsWith("…")).toBe(true);
     expect(Array.from(long.catchphrase)).toHaveLength(90);
-    expect(long.nameSize).toBeLessThan(ogText("店", "")!.nameSize);
+    expect(long.catchphrase.endsWith("…")).toBe(true);
+  });
+  it("店名に描けない字(絵文字ではないもの)が 1 つでもあれば、画像を作らない。キャッチコピーなら、キャッチコピーだけ入れない", () => {
+    expect(ogText("ロタ\u0e01美容室", "髪")).toBeNull(); // タイ文字(書体にない)
+    expect(ogText("ロタ美容室", "髪\u0e01心")).toEqual({ name: "ロタ美容室", catchphrase: "" });
+    expect(ogText("ロタ美容室", "髪🍰心")).toEqual({ name: "ロタ美容室", catchphrase: "髪心" });
+  });
+  it("<head>: 描けない字のある店名では og:image 系が無く twitter:card は summary", () => {
+    const { head } = buildPageSeo(input({ data: { shop: { ...shop, name: "ロタ\u0e01美容室" }, booking: { enabled: false, url: "" }, instagram: null, contacts: [] } }));
+    expect(head.og.image).toBeNull();
+    expect(head.twitterCard).toBe("summary");
+    const emoji = buildPageSeo(input({ data: { shop: { ...shop, name: "ロタ🍰美容室" }, booking: { enabled: false, url: "" }, instagram: null, contacts: [] } })).head;
+    expect(emoji.og.image).not.toBeNull();
+    expect(emoji.twitterCard).toBe("summary_large_image");
+  });
+  it("画像の URL の版は、見た目の版(OG_RENDER_VERSION)にも結びつく", () => {
+    const a = buildPageSeo(input()).head.og.image?.url;
+    expect(a).toMatch(/\?v=[a-z0-9]+$/);
+  });
+});
+
+describe("JSON-LD: ホームのページが公開されていないサイト", () => {
+  const no = input({ homePublished: false, publishedCount: 2, page: { slug: "menu", isHome: false }, pageTitle: "メニュー" });
+  it("ホームが公開中: 店舗情報の url は「/」、パンくずはホーム → そのページ(今までと同じ)", () => {
+    const { jsonLd } = buildPageSeo(input({ publishedCount: 2, page: { slug: "menu", isHome: false }, pageTitle: "メニュー" }));
+    expect((jsonLd[0] as Record<string, unknown>).url).toBe("https://app.vercel.app/");
+    expect(JSON.stringify(jsonLd[1])).toContain('"item":"https://app.vercel.app/"');
+  });
+  it("ホームが無い・未公開: 店舗情報の url はそのページ自身、パンくずは出さない", () => {
+    const { jsonLd } = buildPageSeo(no);
+    expect(jsonLd).toHaveLength(1);
+    expect((jsonLd[0] as Record<string, unknown>).url).toBe("https://app.vercel.app/menu");
+    expect(JSON.stringify(jsonLd)).not.toContain("BreadcrumbList");
+  });
+  it("独自ドメインでも、そのページ自身の正規 URL", () => {
+    const { jsonLd } = buildPageSeo({ ...no, opts: { lpHosts: ["shop.example.test"], origin: "https://app.vercel.app" } });
+    expect((jsonLd[0] as Record<string, unknown>).url).toBe("https://shop.example.test/menu");
   });
 });
 

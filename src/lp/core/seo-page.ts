@@ -5,7 +5,7 @@ import { resolveContacts } from "./contacts";
 import { canonicalUrl, siteOrigin } from "./seo-files";
 import { buildHeadMeta, shortHash, type HeadMeta } from "./seo-head";
 import { pageJsonLd } from "./seo-jsonld";
-import { ogText } from "./seo-og";
+import { OG_RENDER_VERSION, ogText } from "./seo-og";
 import { resolveSchemaType, siteNameOf, type LpSeoSettings } from "./seo-settings";
 
 export type PageSeoInput = {
@@ -17,6 +17,8 @@ export type PageSeoInput = {
   page: { slug: string; isHome: boolean };
   /** 公開中のページの数(2 つ以上でパンくず) */
   publishedCount: number;
+  /** 公開中のホームのページがあるか。無いサイトでは、店舗情報の url はそのページ自身、パンくずは出さない(「/」が 404 や管理画面になるため) */
+  homePublished: boolean;
   homeLabel: string;
   opts: { lpHosts: string[]; origin: string };
   forceNoindex: boolean;
@@ -48,7 +50,7 @@ export function buildPageSeo(i: PageSeoInput): PageSeo {
     origin,
     siteName,
     seo: i.seo,
-    auto: og ? { slug: i.page.slug, version: shortHash(`${og.name}\n${og.catchphrase}`) } : null,
+    auto: og ? { slug: i.page.slug, version: shortHash(`${OG_RENDER_VERSION}\n${og.name}\n${og.catchphrase}`) } : null,
     forceNoindex: i.forceNoindex,
   });
   // sameAs は「お店の Instagram」だけ(プロフィールの URL が分かるもの)。LINE など、プロフィールではないリンクは入れない
@@ -65,14 +67,14 @@ export function buildPageSeo(i: PageSeoInput): PageSeo {
       name: siteName,
       address: i.data.shop.address,
       phone: i.data.shop.phone,
-      url: canonicalUrl(home, i.opts),
+      url: i.homePublished ? canonicalUrl(home, i.opts) : canonical,
       shop: i.data.shop,
       sameAs,
       logo: i.logoPath ? `${origin}${i.logoPath}` : null,
       menuUrl: i.menuPage ? canonicalUrl(i.menuPage, i.opts) : null,
     },
     isHome: i.page.isHome,
-    multiPage: i.publishedCount >= 2,
+    multiPage: i.publishedCount >= 2 && i.homePublished,
     homeName: i.homeLabel,
     homeUrl: canonicalUrl(home, i.opts),
     pageName: i.pageTitle,
