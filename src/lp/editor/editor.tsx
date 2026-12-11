@@ -12,7 +12,7 @@ import { createCheckpoint, publishDraft, saveDraft } from "./actions";
 import type { AiInfo } from "./ai-panel";
 import { Canvas, sampleClass } from "./canvas";
 import { SampleBanner, SamplePublishDialog, useGoToNextSample } from "./sample-ui";
-import { type EditorOps, FIXED_CTA_ID, HEADER_ID, type NotifyOptions, SEO_ID, Sidebar, type Tab } from "./sidebar";
+import { type EditorOps, FIXED_CTA_ID, HEADER_ID, type NotifyAction, type NotifyOptions, SEO_ID, Sidebar, type Tab } from "./sidebar";
 import { type SeoContext, type SeoFix, seoCheck, seoSummary } from "@/lp/core/seo-check";
 import { fieldDomId } from "@/lp/core/seo-alt";
 import { parseEditorFix } from "@/lp/core/seo-from";
@@ -32,7 +32,7 @@ const AUTOSAVE_MS = 800;
 type Phase = "idle" | "saving" | "error" | "conflict";
 
 /** 画面の下の通知。undoOf = 「元に戻す」を出すときの、その操作の直後の内容(いまの内容と違えば、別の操作が入ったので出さない) */
-type Notice = { id: number; text: string; ms: number; action?: { label: string; run: () => void }; undoOf?: LpDoc };
+type Notice = { id: number; text: string; ms: number; actions?: NotifyAction[]; undoOf?: LpDoc };
 
 export function LpEditor({
   page,
@@ -155,7 +155,8 @@ export function LpEditor({
   const noticeHeld = useRef(false);
   const notify = useCallback((text: string, opts?: NotifyOptions) => {
     // undo = 直前の操作を元に戻す。いまの内容(その操作の直後)を覚えておき、別の操作が入ったら出さない
-    setNotice({ id: ++noticeSeq.current, text, action: opts?.action, undoOf: opts?.undo ? histRef.current.present : undefined, ms: opts?.ms ?? (opts?.undo || opts?.action ? 6000 : 2800) });
+    const actions = opts?.actions ?? (opts?.action ? [opts.action] : undefined);
+    setNotice({ id: ++noticeSeq.current, text, actions, undoOf: opts?.undo ? histRef.current.present : undefined, ms: opts?.ms ?? (opts?.undo || actions ? 6000 : 2800) });
   }, []);
   useEffect(() => {
     if (!notice) return;
@@ -422,12 +423,15 @@ export function LpEditor({
         setSavedDoc(target);
         setPublished(target);
         setPhase("idle");
-        // 検索の確認(公開は止めない。要改善が 0 件なら足さない)。パネルと同じ計算
+        // 検索の確認(公開は止めない。要改善が 0 件なら足さない)。パネルと同じ計算。2 行目に分け、どの分岐でも「見る」を出す
         const seoOpen = seoSummary(seoCheck({ ...seo, doc: target })).open;
-        const seoLine = seoOpen > 0 ? ` 検索の確認: 要改善 ${seoOpen} 件` : "";
+        const seoLine = seoOpen > 0 ? `\n検索の確認: 要改善 ${seoOpen} 件` : "";
+        const seeSeo: NotifyAction[] = seoOpen > 0 ? [{ label: "見る", run: () => ops.select(SEO_ID) }] : [];
+        // 検索の確認の行があるときは、読む時間のため 8 秒以上出す(マウス・フォーカスがある間は消えない)
+        const seoMs = seoOpen > 0 ? 8000 : undefined;
         if (r.navShared) {
-          // 共通のヘッダー・ナビ・フッターに切り替わったお知らせ。長めに出し、「ナビ・フッター」へ行けるボタンを付ける(ボタンは 1 つだけなので、検索の確認は文だけ)
-          notify(`${sharedNoticeText("publish", r.navShared)}変更は「ナビ・フッター」で。${seoLine}`, { action: { label: "ナビ・フッターを開く", run: () => ops.openSite("nav") }, ms: 15000 });
+          // 共通のヘッダー・ナビ・フッターに切り替わったお知らせ。長めに出し、「ナビ・フッター」へ行けるボタンと(要改善があれば)「見る」を付ける
+          notify(`${sharedNoticeText("publish", r.navShared)}変更は「ナビ・フッター」で。${seoLine}`, { actions: [{ label: "ナビ・フッターを開く", run: () => ops.openSite("nav") }, ...seeSeo], ms: 15000 });
         } else {
           notify(
             (r.navAdded
@@ -435,7 +439,7 @@ export function LpEditor({
               : r.navFull
                 ? "公開しました。ナビがいっぱいのため、ナビには追加していません。「ナビ・フッター」で入れ替えられます"
                 : "公開しました。お客様のページに反映されています") + seoLine,
-            seoOpen > 0 ? { action: { label: "見る", run: () => ops.select(SEO_ID) } } : undefined,
+            seeSeo.length ? { actions: seeSeo, ms: seoMs } : undefined,
           );
         }
       } else if ("conflict" in r) {
@@ -662,20 +666,33 @@ export function LpEditor({
         onBlur={() => (noticeHeld.current = false)}
       >
         {notice && (
-          <div className="flex items-center gap-2 rounded-3xl bg-foreground py-2 pr-2 pl-4 text-[13px] text-background shadow-overlay" data-lp-notice>
-            <span className="min-w-0 [overflow-wrap:anywhere]">{notice.text}</span>
-            {(notice.action || (notice.undoOf && notice.undoOf === hist.present)) && (
+          <div className="flex flex-wrap items-center justify-end gap-x-2 gap-y-1 rounded-3xl bg-foreground py-2 pr-2 pl-4 text-[13px] text-background shadow-overlay" data-lp-notice>
+            <span className="min-w-0 flex-1 basis-48 whitespace-pre-line [overflow-wrap:anywhere]">{notice.text}</span>
+            {notice.actions?.map((a) => (
               <button
+                key={a.label}
                 type="button"
-                className="min-h-9 shrink-0 rounded-full px-3 text-[13px] font-medium text-background underline decoration-background/50 underline-offset-2 hover:bg-background/15 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-background"
+                className="min-h-11 shrink-0 rounded-full px-3 text-[13px] font-medium text-background underline decoration-background/50 underline-offset-2 hover:bg-background/15 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-background"
                 onClick={() => {
-                  if (notice.action) notice.action.run();
-                  else update(undo);
+                  a.run();
                   setNotice(null);
                   restoreFocus();
                 }}
               >
-                {notice.action?.label ?? "元に戻す"}
+                {a.label}
+              </button>
+            ))}
+            {!notice.actions && notice.undoOf && notice.undoOf === hist.present && (
+              <button
+                type="button"
+                className="min-h-11 shrink-0 rounded-full px-3 text-[13px] font-medium text-background underline decoration-background/50 underline-offset-2 hover:bg-background/15 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-background"
+                onClick={() => {
+                  update(undo);
+                  setNotice(null);
+                  restoreFocus();
+                }}
+              >
+                元に戻す
               </button>
             )}
           </div>

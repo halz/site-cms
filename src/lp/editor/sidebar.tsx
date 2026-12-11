@@ -38,7 +38,8 @@ import { StylePanel } from "./style-panel";
 import { type Device, SectionThumb } from "./thumb";
 
 /** 通知(画面の下)。undo = 直前の操作を元に戻すボタンを出す(その操作が直前の 1 手のときだけ有効) / action = 別の操作のボタン(「もう一度」など) / ms = 出す長さ */
-export type NotifyOptions = { undo?: boolean; action?: { label: string; run: () => void }; ms?: number };
+export type NotifyAction = { label: string; run: () => void };
+export type NotifyOptions = { undo?: boolean; action?: NotifyAction; /** 操作を 2 つ以上出すとき(action より優先) */ actions?: NotifyAction[]; ms?: number };
 
 export type EditorOps = {
   /** 内容を変える(履歴に 1 手として残る。key が同じ入力は続けて 1 手にまとまる)。何も変わらなかったときは false */

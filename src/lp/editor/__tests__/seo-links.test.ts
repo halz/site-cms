@@ -11,7 +11,7 @@ describe("seo-links: 「直す」の行き先", () => {
   });
   it("種類ごとの行き先", () => {
     const fix = (f: SeoFix) => seoFixHref(f, 4, from);
-    expect(fix({ kind: "settings", to: "instagram", anchor: null })).toBe("/admin/settings/instagram?from=lp-4");
+    expect(fix({ kind: "settings", to: "instagram", anchor: "instagram" })).toBe("/admin/settings/instagram?from=lp-4#instagramHandle");
     expect(fix({ kind: "section", sectionId: "s1", path: "title" })).toBe("/admin/lp-editor/4?fix=section%3As1%3Atitle");
     expect(fix({ kind: "add", type: "faq" })).toBe("/admin/lp-editor/4?fix=add%3Afaq");
     expect(fix({ kind: "gbp" })).toBeNull();

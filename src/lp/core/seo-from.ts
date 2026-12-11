@@ -28,6 +28,7 @@ const ANCHOR_ID: Record<string, string> = {
   indexable: "seo-indexable-switch",
   shareImage: "seo-shareImage",
   googleVerification: "seo-googleVerification",
+  instagram: "instagramHandle",
 };
 export const seoAnchorId = (anchor: string | null): string | null => (anchor && Object.hasOwn(ANCHOR_ID, anchor) ? ANCHOR_ID[anchor] : null);
 

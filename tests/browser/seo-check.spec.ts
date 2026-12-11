@@ -4,7 +4,7 @@
 //  ・?from= は決まった形(lp-数字・lpd-数字)だけ。ほかは戻る札を出さない
 //  ・権限(公開できない人は、gbp の記録を残せない)・幅 390 でのはみ出しと 44px・明るい/暗い両方の文字の対比
 //  ・写真の説明の欄(80 文字まで)
-// 触る設定(shop・lp・permissions)は、終わりに元へ戻す。作るページ(URL 名 p9b-a・p9b-b)は、作ったときの id だけを消す(前方一致のまとめ消しはしない。同じ URL 名が既にあれば、上書きも削除もせず、はっきり失敗する)。
+// 触る設定(shop・lp・lp-site・lp-share-image・permissions。key の一覧は settings-baseline.ts)は、あったか・値まで控えて、終わりに(途中で失敗しても)元へ戻す。作るページ(URL 名 p9b-a・p9b-b)は、作ったときの id だけを消す(前方一致のまとめ消しはしない。同じ URL 名が既にあれば、上書きも削除もせず、はっきり失敗する)。
 // 共有のホーム用ページ(input)は触らない。外へは通信しない
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -13,6 +13,7 @@ import { contrast } from "@/lp/core/color";
 import { normalizeLpDoc } from "@/lp/core/doc";
 import { expect, openDb, test, waitSaved } from "./fixtures";
 import { PIXEL_URL } from "./pixel";
+import { readSetting, restoreSteps, SEO_CHECK_SETTING_KEYS, type SavedSetting, takeBaseline, writeSetting } from "./settings-baseline";
 import { runAll } from "./teardown";
 
 const SHOTS = process.env.P9B_SHOTS ?? "";
@@ -22,39 +23,11 @@ const shot = async (page: Page, name: string, full = true) => {
   await page.screenshot({ path: join(SHOTS, name), fullPage: full });
 };
 
-type Saved = { had: boolean; value: string | null };
-const KEYS = ["shop", "lp", "permissions"] as const;
-const baseline: Record<(typeof KEYS)[number], Saved> = { shop: { had: false, value: null }, lp: { had: false, value: null }, permissions: { had: false, value: null } };
-let baselineTaken = false;
+const KEYS = SEO_CHECK_SETTING_KEYS;
+let baseline: Record<(typeof KEYS)[number], SavedSetting> | null = null;
 const createdIds: number[] = [];
 const ID: { a: number; b: number } = { a: 0, b: 0 };
 
-async function readSetting(key: string): Promise<Saved> {
-  const c = await openDb();
-  try {
-    const r = await c.execute({ sql: "select value from settings where key = ?", args: [key] });
-    return r.rows.length ? { had: true, value: String(r.rows[0].value) } : { had: false, value: null };
-  } finally {
-    c.close();
-  }
-}
-async function writeSetting(key: string, value: unknown) {
-  const c = await openDb();
-  try {
-    await c.execute({ sql: "insert into settings (key, value) values (?, ?) on conflict(key) do update set value = excluded.value", args: [key, JSON.stringify(value)] });
-  } finally {
-    c.close();
-  }
-}
-async function restoreSetting(key: string, saved: Saved) {
-  const c = await openDb();
-  try {
-    if (saved.had) await c.execute({ sql: "insert into settings (key, value) values (?, ?) on conflict(key) do update set value = excluded.value", args: [key, saved.value] });
-    else await c.execute({ sql: "delete from settings where key = ?", args: [key] });
-  } finally {
-    c.close();
-  }
-}
 async function insertPage(slug: string, title: string, doc: object, published: boolean): Promise<number> {
   const c = await openDb();
   try {
@@ -107,11 +80,12 @@ test.beforeAll(async () => {
   } finally {
     c.close();
   }
-  for (const k of KEYS) baseline[k] = await readSetting(k);
-  baselineTaken = true;
-  const shop = baseline.shop.value ? (JSON.parse(baseline.shop.value) as object) : {};
+  // 書くかもしれない設定の key を全部、あったか・値まで控える(終わりに必ず戻す。key の一覧と理由は settings-baseline.ts)
+  const base = await takeBaseline(KEYS);
+  baseline = base;
+  const shop = base.shop.value ? (JSON.parse(base.shop.value) as object) : {};
   await writeSetting("shop", { ...shop, shopName: "テスト美容室", shopPhone: "03-1234-5678", shopAddress: "東京都千代田区1-1" });
-  const lp = baseline.lp.value ? (JSON.parse(baseline.lp.value) as Record<string, unknown>) : {};
+  const lp = base.lp.value ? (JSON.parse(base.lp.value) as Record<string, unknown>) : {};
   const { gbpCheck: _g, ...rest } = lp;
   void _g;
   await writeSetting("lp", { ...rest, indexable: true, googleVerification: "", bingVerification: "" });
@@ -137,14 +111,7 @@ test.afterAll(async () => {
         }
       },
     ],
-    ...KEYS.map((k): [string, () => Promise<void>] => [
-      `設定 ${k} の復元`,
-      async () => {
-        if (!baselineTaken) return;
-        await restoreSetting(k, baseline[k]);
-        expect(await readSetting(k), `設定 ${k} が、始める前と同じに戻っている`).toEqual(baseline[k]);
-      },
-    ]),
+    ...restoreSteps(KEYS, () => baseline),
   ]);
 });
 
@@ -345,7 +312,10 @@ test.describe("「直す」の動き", () => {
   test("設定の画面へ: ?from= つきで行き、戻る札で戻る(詳細 / 編集画面)", async ({ page }) => {
     await page.goto(`/admin/lp/${ID.a}`);
     await page.locator("[data-seo-card] [data-seo-fix='sns']").click();
-    await expect(page).toHaveURL(new RegExp(`/admin/settings/instagram\\?from=lpd-${ID.a}$`));
+    await expect(page).toHaveURL(new RegExp(`/admin/settings/instagram\\?from=lpd-${ID.a}#instagramHandle$`));
+    // 行き先の Instagram のアカウントの欄にフォーカスが移り、ほかの設定の欄と同じ囲みが出る(K4)
+    await expect(page.locator("#instagramHandle")).toBeFocused();
+    await expect(page.locator("#instagramHandle")).toHaveClass(/seo-hl/);
     const back = page.locator("[data-seo-from-back]");
     await expect(back).toHaveText("← 検索のチェックに戻る");
     expect((await back.boundingBox())!.height).toBeGreaterThanOrEqual(43.5);
@@ -357,7 +327,8 @@ test.describe("「直す」の動き", () => {
     await page.goto(`/admin/lp-editor/${ID.a}`);
     await page.locator("[data-open-seo]").click();
     await page.locator("[data-seo-panel] [data-seo-fix='sns']").click();
-    await expect(page).toHaveURL(new RegExp(`/admin/settings/instagram\\?from=lp-${ID.a}$`));
+    await expect(page).toHaveURL(new RegExp(`/admin/settings/instagram\\?from=lp-${ID.a}#instagramHandle$`));
+    await expect(page.locator("#instagramHandle")).toBeFocused();
     await expect(page.locator("[data-seo-from-back]")).toHaveText("← ページの編集に戻る");
     await page.locator("[data-seo-from-back]").click();
     await expect(page).toHaveURL(new RegExp(`/admin/lp-editor/${ID.a}$`));
@@ -389,6 +360,8 @@ test.describe("「直す」の動き", () => {
     await expect(page.locator("#seo-googleVerification")).toBeFocused();
     await page.goto(`/admin/settings/search?from=lp-${ID.a}#seo-indexable-switch`);
     await expect(page.locator("#seo-indexable-switch")).toBeFocused();
+    await page.goto(`/admin/settings/instagram?from=lp-${ID.a}#instagramHandle`);
+    await expect(page.locator("#instagramHandle")).toBeFocused();
   });
 });
 

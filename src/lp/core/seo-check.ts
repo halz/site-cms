@@ -184,7 +184,7 @@ function checkButton(i: SeoCheckInput): { ok: boolean; reason: string; fix: SeoF
   const kind = (first.props as { button: { kind: string } }).button.kind;
   const names = [...new Set(hidden.map((s) => sectionDef(s.type).label))].slice(0, 3).join("・");
   const reason = `${names}のボタンが表示されません。${BUTTON_CAUSE[kind] ?? BUTTON_CAUSE.url}`;
-  const fix: SeoFix = kind === "booking" || kind === "tel" ? { kind: "settings", to: "shop", anchor: "shopPhone" } : kind === "instagram" ? { kind: "settings", to: "instagram", anchor: null } : { kind: "section", sectionId: first.id, path: null };
+  const fix: SeoFix = kind === "booking" || kind === "tel" ? { kind: "settings", to: "shop", anchor: "shopPhone" } : kind === "instagram" ? { kind: "settings", to: "instagram", anchor: "instagram" } : { kind: "section", sectionId: first.id, path: null };
   return { ok: false, reason, fix };
 }
 
@@ -222,7 +222,7 @@ function checkShare(i: SeoCheckInput): { ok: boolean; reason: string } {
     return { ok: true, reason: "シェアしたときの画像を設定しています。" };
   }
   const name = siteNameOf(i.seo, i.data.shop.name);
-  if (name && ogText(name, ogCatchphrase(i.doc, i.seo.siteDescription)) === null) return { ok: false, reason: "お店の名前に、画像に描けない文字があるため、シェアしたときの画像を自動で作れません。画像を設定します。" };
+  if (name && ogText(name, ogCatchphrase(i.doc, i.seo.siteDescription)) === null) return { ok: false, reason: "お店の名前に使われている文字の関係で、シェアしたときの画像を自動で作れません。画像を選んでください。" };
   return { ok: true, reason: "店名とキャッチコピーから、自動で作ります。" };
 }
 
@@ -258,7 +258,7 @@ export function seoCheck(i: SeoCheckInput): SeoItem[] {
     mk("nap", checkNap(i)),
     mk("gbp", checkGbp(i)),
     mk("map", { ok: place, reason: place ? "お店の場所が分かるセクションがあります。" : "お店の場所が分かるセクションがありません。アクセスや地図を載せます。", fix: { kind: "add", type: "access" } }),
-    mk("sns", { ok: shopSameAs(i.data).length > 0, reason: shopSameAs(i.data).length > 0 ? "SNS のアカウントが登録されています。" : "SNS のアカウントが登録されていません。登録すると、ページの下や、検索への情報にも使われます。", fix: { kind: "settings", to: "instagram", anchor: null } }),
+    mk("sns", { ok: shopSameAs(i.data).length > 0, reason: shopSameAs(i.data).length > 0 ? "Instagram のアカウントが登録されています。" : "Instagram のアカウントが登録されていません。登録すると、ページの下や、検索への情報にも使われます。", fix: { kind: "settings", to: "instagram", anchor: "instagram" } }),
     mk("index", { ok: i.seo.indexable, reason: i.seo.indexable ? "検索サービスに載せる設定です。" : "検索に載せない設定になっています。オフの間、検索にお店のページが出ません。", fix: { kind: "settings", to: "search", anchor: "indexable" } }),
     mk("share", { ...checkShare(i), fix: { kind: "settings", to: "search", anchor: "shareImage" } }),
     mk("register", { ok: registered, reason: registered ? "所有確認コードが入っています(登録の完了は、各サービスの画面で確認します)。" : "Google と Bing に、サイトの持ち主であることを知らせると、検索での表示の様子を無料で確認できます。", fix: { kind: "settings", to: "search", anchor: "googleVerification" } }),

@@ -146,6 +146,12 @@ describe("button", () => {
     expect(r.reason).toBe("メインビジュアルのボタンが表示されません。予約ボタンの行き先も、お店の電話番号も未設定のためです。");
     expect(r.fix).toEqual({ kind: "settings", to: "shop", anchor: "shopPhone" });
   });
+  it("行き先が Instagram でアカウントが未設定 = Instagram のアカウントの欄へ(K4)", () => {
+    const r = get("button", { doc: mkDoc([sec("h1", "hero", { title: "あ", button: { label: "フォロー", kind: "instagram", url: "" } })]) });
+    expect(r.ok).toBe(false);
+    expect(r.reason).toContain("Instagram のアカウントが未設定");
+    expect(r.fix).toEqual({ kind: "settings", to: "instagram", anchor: "instagram" });
+  });
 });
 
 describe("faq", () => {
@@ -196,8 +202,10 @@ describe("map / sns", () => {
   });
   it("sns: Instagram があれば良い(LINE だけでは良くならない)", () => {
     expect(get("sns").ok).toBe(false);
-    expect(get("sns").fix).toEqual({ kind: "settings", to: "instagram", anchor: null });
+    expect(get("sns").fix).toEqual({ kind: "settings", to: "instagram", anchor: "instagram" });
+    expect(get("sns").reason).toBe("Instagram のアカウントが登録されていません。登録すると、ページの下や、検索への情報にも使われます。");
     expect(get("sns", { data: { ...input().data, instagram: { username: "rota", profileUrl: "https://www.instagram.com/rota/", connected: false, posts: [] } } }).ok).toBe(true);
+    expect(get("sns", { data: { ...input().data, instagram: { username: "rota", profileUrl: "https://www.instagram.com/rota/", connected: false, posts: [] } } }).reason).toBe("Instagram のアカウントが登録されています。");
   });
 });
 
@@ -217,7 +225,7 @@ describe("index / share / register / domain", () => {
     const r = get("share", { data: { ...input().data, shop: { ...shop, name: "\u{1D7D8}\u{E000}店" } } });
     expect(r.ok).toBe(false);
     expect(r.priority).toBe("recommend");
-    expect(r.reason).toContain("画像に描けない文字");
+    expect(r.reason).toBe("お店の名前に使われている文字の関係で、シェアしたときの画像を自動で作れません。画像を選んでください。");
     // 画像を設定すれば良い
     expect(get("share", { data: { ...input().data, shop: { ...shop, name: "\u{1D7D8}\u{E000}店" } }, seo: { ...DEFAULT_SEO_SETTINGS, shareImage: "/site-assets/share/abcd1234", shareImageWidth: 1200, shareImageHeight: 630 } }).ok).toBe(true);
   });

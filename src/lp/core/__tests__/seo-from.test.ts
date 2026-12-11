@@ -26,6 +26,7 @@ describe("seoAnchorId", () => {
     expect(seoAnchorId("shopName")).toBe("shopName");
     expect(seoAnchorId("indexable")).toBe("seo-indexable-switch");
     expect(seoAnchorId("shareImage")).toBe("seo-shareImage");
+    expect(seoAnchorId("instagram")).toBe("instagramHandle");
     expect(seoAnchorId("googleVerification")).toBe("seo-googleVerification");
     expect(seoAnchorId("constructor")).toBeNull();
     expect(seoAnchorId("<script>")).toBeNull();

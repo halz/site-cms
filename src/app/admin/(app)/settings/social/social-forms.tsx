@@ -246,7 +246,7 @@ export function InstagramHandleForm({ handle, disabled }: { handle: string | nul
     <KeepForm action={action} className="space-y-2">
       <label className="flex items-center gap-2 text-[14px]">
         <span className="text-subtle">@</span>
-        <input name="instagramHandle" defaultValue={handle ?? ""} className="field min-w-0 flex-1 font-mono" placeholder="アカウント名（例: rota.hair）" aria-label="お店の Instagram のアカウント名" disabled={disabled} />
+        <input id="instagramHandle" name="instagramHandle" defaultValue={handle ?? ""} className="field min-w-0 flex-1 font-mono" placeholder="アカウント名（例: rota.hair）" aria-label="お店の Instagram のアカウント名" disabled={disabled} />
       </label>
       <SubmitButton disabled={disabled}>保存</SubmitButton>
       <Result state={state} />
