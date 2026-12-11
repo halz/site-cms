@@ -33,7 +33,7 @@ const noBaseline = (): Baseline => ({ lp: none(), shop: none(), "lp-share-image"
 type Run = { createdIds: number[]; markerId: number; markerSlug: string; othersBefore: string | null; homeBefore: PageSnapshot | null; baseline: Baseline; baselineTaken: boolean; draftId: number };
 const newRun = (): Run => ({ createdIds: [], markerId: 0, markerSlug: "", othersBefore: null, homeBefore: null, baseline: noBaseline(), baselineTaken: false, draftId: 0 });
 const R = newRun(); // このファイル全体の準備・後片付けの状態
-const baseline = R.baseline;
+
 async function readSetting(key: string): Promise<Saved> {
   const c = await openDb();
   try {
