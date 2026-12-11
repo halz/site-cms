@@ -200,7 +200,7 @@ const titleBox = (page: Page) => page.locator("#lp-seo-title");
 const descBox = (page: Page) => page.locator("#lp-seo-description");
 const draftBtn = (page: Page, kind: "title" | "description") => page.locator(`[data-ai-draft='${kind}'] button`);
 const altBtn = (page: Page, n = 1) => page.getByRole("button", { name: new RegExp(`^(AI で下書き|作っています…)（写真 ${n} の写真の説明）$`) });
-const altBox = (page: Page, n = 1) => page.getByLabel(`写真 ${n} の読み上げ用の説明`);
+const altBox = (page: Page, n = 1) => page.getByLabel(`写真 ${n} の写真の説明`, { exact: true });
 const insertedNotice = (page: Page) => page.getByRole("status").filter({ hasText: "AI の下書きを入れました。内容を確かめてください" });
 
 async function openSeoPanel(page: Page, id = ID.a) {
