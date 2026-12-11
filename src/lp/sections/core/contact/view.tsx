@@ -5,10 +5,11 @@
 // 行き先は resolveContacts が作る tel: / mailto: / http(s) だけ。外のサイトは新しいタブ(noopener noreferrer)
 import type { ReactNode } from "react";
 import { cardCols } from "@/lp/core/columns";
+import { altFor } from "@/lp/core/seo-alt";
 import { type LpContactLink, resolveContacts } from "@/lp/core/doc";
 import { ContactIcon, CONTACT_ACTIONS } from "@/lp/ui/contact-icons";
 import { EmptyHint, itemAttrs, LEGACY_LOOK, Photo, SectionHead, sectionPad, type SectionProps, wrap } from "@/lp/ui/section-kit";
-import type { ContactMethodItem } from "./def";
+import { contact as def, type ContactMethodItem } from "./def";
 
 type Row = { item: ContactMethodItem; i: number; link: LpContactLink | null; primary: boolean };
 
@@ -104,7 +105,7 @@ export function Contact({ section: s, data, text, editing = false, look: k = LEG
       <div className="flex min-w-0 flex-col gap-6 overflow-hidden rounded-2xl bg-(--lp-surface)" {...k.at("flush")}>
         {(p.image || editing) && (
           <div className="aspect-[16/9] w-full">
-            <Photo src={p.image} editing={editing} path="image" label="左の写真" />
+            <Photo src={p.image} editing={editing} path="image" label="左の写真" alt={altFor(def.photos!(p, s.variant), "image")} />
           </div>
         )}
         <div className={`px-6 pb-8 ${p.image || editing ? "" : "pt-8"}`}>{head("left")}</div>

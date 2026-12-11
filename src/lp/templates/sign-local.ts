@@ -48,12 +48,12 @@ export const SIGN_LOCAL: LpTemplate = {
       axisLabels: ["業種", "看板の種類"],
       specLabels: ["お客様", "エリア", "内容", "工期"],
       items: [
-        { title: "駅前の飲食店の袖看板", tagA: "飲食店", tagB: "袖看板", spec: ["◯◯◯◯", "◯◯市", "電飾の袖看板を新設", "◯日"], image: null, imageBefore: null, no: "" },
-        { title: "商店街の洋菓子店の壁面サイン", tagA: "小売店", tagB: "壁面サイン", spec: ["◯◯◯◯", "◯◯市", "立体文字の壁面サイン", "◯日"], image: null, imageBefore: null, no: "" },
-        { title: "医院の入口まわりのサイン", tagA: "医院", tagB: "室内サイン", spec: ["◯◯◯◯", "◯◯区", "案内板とピクトの一式", "◯日"], image: null, imageBefore: null, no: "" },
-        { title: "不動産店の大きな看板", tagA: "不動産", tagB: "電飾看板", spec: ["◯◯◯◯", "◯◯区", "屋上の大型看板", "◯日"], image: null, imageBefore: null, no: "" },
-        { title: "カフェの置き型メニュー看板", tagA: "飲食店", tagB: "立て看板", spec: ["◯◯◯◯", "◯◯町", "屋外用の置き看板", "◯日"], image: null, imageBefore: null, no: "" },
-        { title: "工場の社名サイン", tagA: "工場", tagB: "壁面サイン", spec: ["◯◯◯◯", "◯◯市", "外壁の社名サイン", "◯日"], image: null, imageBefore: null, no: "" },
+        { title: "駅前の飲食店の袖看板", tagA: "飲食店", tagB: "袖看板", spec: ["◯◯◯◯", "◯◯市", "電飾の袖看板を新設", "◯日"], image: null, imageAlt: "", imageBefore: null, imageBeforeAlt: "", no: "" },
+        { title: "商店街の洋菓子店の壁面サイン", tagA: "小売店", tagB: "壁面サイン", spec: ["◯◯◯◯", "◯◯市", "立体文字の壁面サイン", "◯日"], image: null, imageAlt: "", imageBefore: null, imageBeforeAlt: "", no: "" },
+        { title: "医院の入口まわりのサイン", tagA: "医院", tagB: "室内サイン", spec: ["◯◯◯◯", "◯◯区", "案内板とピクトの一式", "◯日"], image: null, imageAlt: "", imageBefore: null, imageBeforeAlt: "", no: "" },
+        { title: "不動産店の大きな看板", tagA: "不動産", tagB: "電飾看板", spec: ["◯◯◯◯", "◯◯区", "屋上の大型看板", "◯日"], image: null, imageAlt: "", imageBefore: null, imageBeforeAlt: "", no: "" },
+        { title: "カフェの置き型メニュー看板", tagA: "飲食店", tagB: "立て看板", spec: ["◯◯◯◯", "◯◯町", "屋外用の置き看板", "◯日"], image: null, imageAlt: "", imageBefore: null, imageBeforeAlt: "", no: "" },
+        { title: "工場の社名サイン", tagA: "工場", tagB: "壁面サイン", spec: ["◯◯◯◯", "◯◯市", "外壁の社名サイン", "◯日"], image: null, imageAlt: "", imageBefore: null, imageBeforeAlt: "", no: "" },
       ],
     }),
     sec("service", "cards", {
@@ -62,10 +62,10 @@ export const SIGN_LOCAL: LpTemplate = {
       lead: "看板のほか、車や室内のサインまで幅広く承ります。",
       footnote: "",
       items: [
-        { name: "看板の製作・取り付け", desc: "袖看板・壁面・立て看板まで、設置場所に合わせて設計します。", tags: ["新設", "交換", "", ""], image: null },
-        { name: "電飾・LED看板", desc: "夜も目立つ光る看板を、省エネの LED で製作します。", tags: ["LED", "", "", ""], image: null },
-        { name: "車両ラッピング", desc: "営業車や配送車に、お店の名前や連絡先を大きく入れます。", tags: ["車両", "", "", ""], image: null },
-        { name: "室内サイン・案内板", desc: "受付や店内の案内を、見やすい文字と色でまとめます。", tags: ["室内", "", "", ""], image: null },
+        { name: "看板の製作・取り付け", desc: "袖看板・壁面・立て看板まで、設置場所に合わせて設計します。", tags: ["新設", "交換", "", ""], image: null, imageAlt: "" },
+        { name: "電飾・LED看板", desc: "夜も目立つ光る看板を、省エネの LED で製作します。", tags: ["LED", "", "", ""], image: null, imageAlt: "" },
+        { name: "車両ラッピング", desc: "営業車や配送車に、お店の名前や連絡先を大きく入れます。", tags: ["車両", "", "", ""], image: null, imageAlt: "" },
+        { name: "室内サイン・案内板", desc: "受付や店内の案内を、見やすい文字と色でまとめます。", tags: ["室内", "", "", ""], image: null, imageAlt: "" },
       ],
     }),
     sec("price", "list", {
@@ -77,17 +77,17 @@ export const SIGN_LOCAL: LpTemplate = {
           name: "看板",
           note: "例: 製作・取り付けの目安",
           rows: [
-            { name: "立て看板", price: "¥◯◯,◯◯◯", from: true, unit: "", duration: "", desc: "例: 屋外用の置き型。デザイン代を含みます。", tag: "", photo: null },
-            { name: "壁面サイン", price: "¥◯◯,◯◯◯", from: true, unit: "", duration: "", desc: "切り文字や板面の取り付けまで。", tag: "", photo: null },
-            { name: "電飾の袖看板", price: "¥◯◯◯,◯◯◯", from: true, unit: "", duration: "", desc: "例: 電気工事を含む場合は別途見積もりです。", tag: "", photo: null },
+            { name: "立て看板", price: "¥◯◯,◯◯◯", from: true, unit: "", duration: "", desc: "例: 屋外用の置き型。デザイン代を含みます。", tag: "", photo: null, photoAlt: "" },
+            { name: "壁面サイン", price: "¥◯◯,◯◯◯", from: true, unit: "", duration: "", desc: "切り文字や板面の取り付けまで。", tag: "", photo: null, photoAlt: "" },
+            { name: "電飾の袖看板", price: "¥◯◯◯,◯◯◯", from: true, unit: "", duration: "", desc: "例: 電気工事を含む場合は別途見積もりです。", tag: "", photo: null, photoAlt: "" },
           ],
         },
         {
           name: "そのほか",
           note: "",
           rows: [
-            { name: "車両ラッピング", price: "¥◯◯,◯◯◯", from: true, unit: "", duration: "", desc: "文字入れのみから全面ラッピングまで。", tag: "", photo: null },
-            { name: "現地の下見・見積もり", price: "¥◯,◯◯◯", from: false, unit: "", duration: "", desc: "対応エリアによって、費用が変わる場合があります。", tag: "", photo: null },
+            { name: "車両ラッピング", price: "¥◯◯,◯◯◯", from: true, unit: "", duration: "", desc: "文字入れのみから全面ラッピングまで。", tag: "", photo: null, photoAlt: "" },
+            { name: "現地の下見・見積もり", price: "¥◯,◯◯◯", from: false, unit: "", duration: "", desc: "対応エリアによって、費用が変わる場合があります。", tag: "", photo: null, photoAlt: "" },
           ],
         },
       ],
@@ -99,10 +99,10 @@ export const SIGN_LOCAL: LpTemplate = {
       heading: "ご依頼の流れ",
       lead: "ご相談から取り付けまで、担当がずっとご一緒します。",
       steps: [
-        { title: "ご相談", body: "お電話かフォームで、ご希望をお聞かせください。", duration: "", image: null },
-        { title: "現地の下見", body: "設置場所の大きさや周りの環境を確認します。", duration: "◯日", image: null },
-        { title: "デザイン・見積もり", body: "デザイン案と費用をご確認いただき、内容を決めます。", duration: "◯日", image: null },
-        { title: "製作・取り付け", body: "製作から取り付けまでを、自社の職人が行います。", duration: "◯日", image: null },
+        { title: "ご相談", body: "お電話かフォームで、ご希望をお聞かせください。", duration: "", image: null, imageAlt: "" },
+        { title: "現地の下見", body: "設置場所の大きさや周りの環境を確認します。", duration: "◯日", image: null, imageAlt: "" },
+        { title: "デザイン・見積もり", body: "デザイン案と費用をご確認いただき、内容を決めます。", duration: "◯日", image: null, imageAlt: "" },
+        { title: "製作・取り付け", body: "製作から取り付けまでを、自社の職人が行います。", duration: "◯日", image: null, imageAlt: "" },
       ],
     }),
     sec("clients", "names", {
@@ -170,9 +170,9 @@ export const SIGN_LOCAL: LpTemplate = {
       limit: 3,
       staleDays: 180,
       items: [
-        { date: "", title: "例: 年末年始の営業と取り付けのご案内", body: "お休みの期間と、年内の取り付けの受付についてお知らせします。", tag: "営業", url: "", image: null },
-        { date: "", title: "例: 新しい施工事例を追加しました", body: "最近の施工事例を、事例のページに追加しました。", tag: "事例", url: "", image: null },
-        { date: "", title: "例: LED 看板のご相談が増えています", body: "省エネで長持ちする LED 看板のご相談を、受け付けています。", tag: "新着", url: "", image: null },
+        { date: "", title: "例: 年末年始の営業と取り付けのご案内", body: "お休みの期間と、年内の取り付けの受付についてお知らせします。", tag: "営業", url: "", image: null, imageAlt: "" },
+        { date: "", title: "例: 新しい施工事例を追加しました", body: "最近の施工事例を、事例のページに追加しました。", tag: "事例", url: "", image: null, imageAlt: "" },
+        { date: "", title: "例: LED 看板のご相談が増えています", body: "省エネで長持ちする LED 看板のご相談を、受け付けています。", tag: "新着", url: "", image: null, imageAlt: "" },
       ],
     }),
     sec("contact", "cards", {
@@ -183,7 +183,7 @@ export const SIGN_LOCAL: LpTemplate = {
         { ref: "auto:booking", label: "見積もりを相談する", note: "", primary: true },
         { ref: "auto:tel", label: "", note: "受付 ◯:◯◯〜◯◯:◯◯", primary: false },
       ],
-      image: null,
+      image: null, imageAlt: "",
     }),
   ],
 };

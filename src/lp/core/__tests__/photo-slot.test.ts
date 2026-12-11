@@ -273,7 +273,7 @@ describe("写真の入れ先を、起きた操作で追いかける", () => {
   });
 
   it("入れ子の一覧(料金表): 親のカテゴリを動かすと、動いた先の行へ(再現 ①)。親を消したら入れない。ほかのカテゴリの行を消す・足すと番号がずれる", () => {
-    const row = (name: string, photo: string | null) => ({ name, price: "¥1,000", from: false, unit: "", duration: "", desc: "", tag: "", photo });
+    const row = (name: string, photo: string | null) => ({ name, price: "¥1,000", from: false, unit: "", duration: "", desc: "", tag: "", photo, photoAlt: "" });
     const cat = (name: string, rows: ReturnType<typeof row>[]) => ({ name, note: "", rows });
     const base = setSectionProp(docOf(sec("price", "p")), "p", "categories", [cat("A", [row("a1", url("pa")), row("a2", url("pa2"))]), cat("B", [row("b1", url("pb"))])]);
     const mk = () => new Sim(base);
@@ -309,7 +309,7 @@ describe("写真の入れ先を、起きた操作で追いかける", () => {
   });
 
   it("同じ中身の行が別のカテゴリにあっても(中身では区別できない)、操作で追うので、動かした方に入る", () => {
-    const row = { name: "同じ", price: "¥1", from: false, unit: "", duration: "", desc: "", tag: "", photo: url("same") };
+    const row = { name: "同じ", price: "¥1", from: false, unit: "", duration: "", desc: "", tag: "", photo: url("same"), photoAlt: "" };
     const base = setSectionProp(docOf(sec("price", "p")), "p", "categories", [
       { name: "A", note: "", rows: [row] },
       { name: "B", note: "", rows: [row] },

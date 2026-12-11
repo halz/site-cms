@@ -2,6 +2,7 @@
 // src/lp/sections/defs.ts でまとめて登録する。種類を足すときは、定義(def.ts)・表示(view.tsx)・編集フォーム(fields.tsx)・
 // AI の答えの形(ai-schema.ts)の 4 つを足して、それぞれの対応表に 1 行足す(足し忘れは型のエラーになる)。
 // ここ(def.ts)は純粋な処理だけ。画面の部品や zod は置かない(公開ページに編集用のコードを入れないため)
+import type { PhotoSpot } from "./seo-alt";
 import type { LpVariant } from "./kit";
 import type { LpAdminLink, LpSourceName, LpSources } from "./sources";
 
@@ -47,6 +48,11 @@ export type SectionDef<T extends string, P, N extends LpSourceName = never> = {
   hasButton?: true;
   /** パララックスの背景にする写真(ページの最初のセクションのとき)。無ければ null */
   backdropImage?: (p: P) => string | null;
+  /**
+   * 表示される中身の写真(背景・飾りは含めない)の一覧。写真があるものだけ・表示される項目だけ、デザイン案ごとに返す。
+   * alt = 公開ページに出す説明(core/seo-alt.ts の resolveAlt)。表示(view)も検索のチェックも、同じこの値を使う
+   */
+  photos?: (p: P, variant: string) => PhotoSpot[];
   /** 検索結果などに出す説明(ページの説明が未入力のときに使う) */
   metaDescription?: (p: P) => string;
   /** 写真を使うデザイン案か(写真が未設定なら、編集画面で写真を選ぶよう案内する) */

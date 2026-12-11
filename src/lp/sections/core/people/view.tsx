@@ -4,8 +4,9 @@
 // 写真が無い人は、名前の 1 文字目の面。名前が空の人は公開ページでは出さない(肩書だけの人も出さない)
 // 札(経験年数・資格)・SNS のリンクは、空なら出さない。SNS は http(s) のリンクだけ(新しいタブで開く)
 import { peopleCols } from "@/lp/core/columns";
+import { altFor } from "@/lp/core/seo-alt";
 import { EmptyHint, itemAttrs, LEGACY_LOOK, Photo, photoAttrs, SectionHead, sectionPad, type SectionProps, shownItems, wrap } from "@/lp/ui/section-kit";
-import { PEOPLE_LINK_LABELS, type PeopleItem } from "./def";
+import { people as def, PEOPLE_LINK_LABELS, type PeopleItem } from "./def";
 
 type Shown = { item: PeopleItem; i: number };
 
@@ -20,6 +21,7 @@ const W = {
 
 export function People({ section: s, text, editing = false, look: k = LEGACY_LOOK }: SectionProps<"people">) {
   const p = s.props;
+  const spots = def.photos!(p, s.variant);
   const people = shownItems(p.items, editing, (x) => Boolean(x.name.trim()));
   if (!people.length && !editing) return null;
   // 列数を決める人数(n): 新方式は「公開ページに出る人数」(core/rhythm.ts の counts。編集画面で打っている間は固定)。従来方式は、画面に並ぶ人数のまま
@@ -64,7 +66,7 @@ export function People({ section: s, text, editing = false, look: k = LEGACY_LOO
   const avatar = (it: PeopleItem, i: number, size: string) =>
     it.photo ? (
       <div className={`${size} shrink-0 overflow-hidden rounded-full`} {...k.at("img")}>
-        <Photo src={it.photo} editing={editing} path={`items.${i}.photo`} label={`${i + 1} 人目`} />
+        <Photo src={it.photo} editing={editing} path={`items.${i}.photo`} label={`${i + 1} 人目`} alt={altFor(spots, `items.${i}.photo`)} />
       </div>
     ) : (
       // カード・小さなカードは地の色が面なので、丸は地の色(--lp-bg)で出す(同じ色だと丸が見えない)
@@ -131,7 +133,7 @@ export function People({ section: s, text, editing = false, look: k = LEGACY_LOO
               <div className="mx-auto grid w-full max-w-4xl items-center gap-6 @3xl:grid-cols-2 @3xl:gap-10" {...itemAttrs(editing, "items", first.i, "人")}>
                 <div className="relative aspect-[4/3] w-full overflow-hidden rounded-2xl bg-(--lp-surface)" {...k.at("img")}>
                   {f.photo ? (
-                    <Photo src={f.photo} editing={editing} path={`items.${first.i}.photo`} label={`${first.i + 1} 人目`} />
+                    <Photo src={f.photo} editing={editing} path={`items.${first.i}.photo`} label={`${first.i + 1} 人目`} alt={altFor(spots, `items.${first.i}.photo`)} />
                   ) : (
                     <span className="flex size-full items-center justify-center bg-[linear-gradient(135deg,var(--lp-surface),var(--lp-line))] text-[clamp(64px,14cqw,120px)] leading-none font-semibold text-(--lp-muted)" {...(editing ? photoAttrs(`items.${first.i}.photo`, `${first.i + 1} 人目`, true) : { "aria-hidden": true })}>
                       {f.name.trim().slice(0, 1) || "・"}

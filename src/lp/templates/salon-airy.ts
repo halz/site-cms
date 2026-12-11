@@ -45,24 +45,24 @@ export const SALON_AIRY: LpTemplate = {
           name: "カット",
           note: "",
           rows: [
-            { name: "カット", price: "¥◯,◯◯◯", from: false, unit: "", duration: "約◯分", desc: "動きの出やすい、軽い形に整えます。", tag: "", photo: null },
-            { name: "カット + 眉整え", price: "¥◯,◯◯◯", from: false, unit: "", duration: "約◯分", desc: "顔まわりの印象を、まとめて整えます。", tag: "", photo: null },
+            { name: "カット", price: "¥◯,◯◯◯", from: false, unit: "", duration: "約◯分", desc: "動きの出やすい、軽い形に整えます。", tag: "", photo: null, photoAlt: "" },
+            { name: "カット + 眉整え", price: "¥◯,◯◯◯", from: false, unit: "", duration: "約◯分", desc: "顔まわりの印象を、まとめて整えます。", tag: "", photo: null, photoAlt: "" },
           ],
         },
         {
           name: "カラー",
           note: "",
           rows: [
-            { name: "透明感カラー", price: "¥◯,◯◯◯", from: false, unit: "", duration: "約◯分", desc: "赤みを抑えた、くすみのある色合いに。", tag: "人気", photo: null },
-            { name: "ハイライト", price: "¥◯,◯◯◯", from: true, unit: "", duration: "約◯分", desc: "ふんわりと立体感を出します。", tag: "", photo: null },
+            { name: "透明感カラー", price: "¥◯,◯◯◯", from: false, unit: "", duration: "約◯分", desc: "赤みを抑えた、くすみのある色合いに。", tag: "人気", photo: null, photoAlt: "" },
+            { name: "ハイライト", price: "¥◯,◯◯◯", from: true, unit: "", duration: "約◯分", desc: "ふんわりと立体感を出します。", tag: "", photo: null, photoAlt: "" },
           ],
         },
         {
           name: "ケア",
           note: "",
           rows: [
-            { name: "トリートメント", price: "¥◯,◯◯◯", from: false, unit: "", duration: "約◯分", desc: "さらりとした手ざわりに整えます。", tag: "", photo: null },
-            { name: "ヘッドスパ", price: "¥◯,◯◯◯", from: false, unit: "", duration: "約◯分", desc: "頭のこりを、気持ちよくほぐします。", tag: "", photo: null },
+            { name: "トリートメント", price: "¥◯,◯◯◯", from: false, unit: "", duration: "約◯分", desc: "さらりとした手ざわりに整えます。", tag: "", photo: null, photoAlt: "" },
+            { name: "ヘッドスパ", price: "¥◯,◯◯◯", from: false, unit: "", duration: "約◯分", desc: "頭のこりを、気持ちよくほぐします。", tag: "", photo: null, photoAlt: "" },
           ],
         },
       ],
@@ -75,9 +75,9 @@ export const SALON_AIRY: LpTemplate = {
       heading: "スタッフ",
       lead: "",
       items: [
-        { name: "オーナー ◯◯", role: "オーナー・スタイリスト", bio: "軽やかな動きのあるスタイルが好きです。お気軽にご相談ください。", facts: ["", "", ""], photo: null, links: [...NO_LINKS] },
-        { name: "スタイリスト ◯◯", role: "スタイリスト", bio: "透明感のあるカラーを得意としています。", facts: ["", "", ""], photo: null, links: [...NO_LINKS] },
-        { name: "アシスタント ◯◯", role: "アシスタント", bio: "シャンプーを担当します。気軽に声をかけてください。", facts: ["", "", ""], photo: null, links: [...NO_LINKS] },
+        { name: "オーナー ◯◯", role: "オーナー・スタイリスト", bio: "軽やかな動きのあるスタイルが好きです。お気軽にご相談ください。", facts: ["", "", ""], photo: null, photoAlt: "", links: [...NO_LINKS] },
+        { name: "スタイリスト ◯◯", role: "スタイリスト", bio: "透明感のあるカラーを得意としています。", facts: ["", "", ""], photo: null, photoAlt: "", links: [...NO_LINKS] },
+        { name: "アシスタント ◯◯", role: "アシスタント", bio: "シャンプーを担当します。気軽に声をかけてください。", facts: ["", "", ""], photo: null, photoAlt: "", links: [...NO_LINKS] },
       ],
     }),
     sec("flow", "vertical", {
@@ -85,10 +85,10 @@ export const SALON_AIRY: LpTemplate = {
       heading: "ご来店の流れ",
       lead: "",
       steps: [
-        { title: "ご予約", body: "ボタンまたはお電話で、日時をお知らせください。", duration: "", image: null },
-        { title: "カウンセリング", body: "気になるところと、なりたい雰囲気をうかがいます。", duration: "約◯分", image: null },
-        { title: "施術", body: "ドリンクをお出しします。気楽にお過ごしください。", duration: "約◯分", image: null },
-        { title: "お見送り", body: "お家でのお手入れを、簡単にお伝えします。", duration: "", image: null },
+        { title: "ご予約", body: "ボタンまたはお電話で、日時をお知らせください。", duration: "", image: null, imageAlt: "" },
+        { title: "カウンセリング", body: "気になるところと、なりたい雰囲気をうかがいます。", duration: "約◯分", image: null, imageAlt: "" },
+        { title: "施術", body: "ドリンクをお出しします。気楽にお過ごしください。", duration: "約◯分", image: null, imageAlt: "" },
+        { title: "お見送り", body: "お家でのお手入れを、簡単にお伝えします。", duration: "", image: null, imageAlt: "" },
       ],
     }),
     sec("faq", "list", {
@@ -119,7 +119,7 @@ export const SALON_AIRY: LpTemplate = {
         { ref: "auto:booking", label: "", note: "", primary: true },
         { ref: "auto:tel", label: "", note: "受付 ◯:◯◯〜◯:◯◯", primary: false },
       ],
-      image: null,
+      image: null, imageAlt: "",
     }),
   ],
 };

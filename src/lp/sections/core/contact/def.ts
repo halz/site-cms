@@ -1,5 +1,6 @@
 import { bool, image, list, LP_LIST_MAX, str } from "@/lp/core/kit";
 import { defineSection } from "@/lp/core/section-def";
+import { ALT_MAX, resolveAlt } from "@/lp/core/seo-alt";
 
 /** 入力の上限(デザイン仕様 2.7)。label = ボタン・手段の名前(空なら手段の既定の名前)/ note = 受付時間などの一言 */
 export const CONTACT_SECTION_LIMITS = { eyebrow: 24, heading: 24, lead: 60, label: 12, note: 30 } as const;
@@ -9,7 +10,7 @@ export const CONTACT_SECTION_LIMITS = { eyebrow: 24, heading: 24, lead: 60, labe
  * (1 か所で直せば全部に反映され、AI も触れない)。primary = 主なボタン(塗る。複数あれば先頭だけ。無ければ先頭)
  */
 export type ContactMethodItem = { ref: string; label: string; note: string; primary: boolean };
-export type ContactProps = { eyebrow: string; heading: string; lead: string; methods: ContactMethodItem[]; image: string | null };
+export type ContactProps = { eyebrow: string; heading: string; lead: string; methods: ContactMethodItem[]; image: string | null; imageAlt: string };
 
 export const newContactMethod = (ref = ""): ContactMethodItem => ({ ref, label: "", note: "", primary: false });
 
@@ -33,6 +34,7 @@ export const contact = defineSection<"contact", ContactProps>({
       { ref: "auto:tel", label: "", note: "受付 ◯:◯◯〜◯:◯◯", primary: false },
     ],
     image: null,
+    imageAlt: "",
   }),
   normalize: (o, d) => ({
     eyebrow: str(o.eyebrow, CONTACT_SECTION_LIMITS.eyebrow, d.eyebrow),
@@ -47,12 +49,15 @@ export const contact = defineSection<"contact", ContactProps>({
         }))
       : d.methods,
     image: image(o.image),
+    imageAlt: str(o.imageAlt, ALT_MAX),
   }),
   needs: [],
   lists: [
     { path: "methods", label: "連絡手段", max: LP_LIST_MAX.contactMethods, create: () => newContactMethod() },
   ],
   rich: ["lead"],
+  // 写真の説明(alt): 自分の説明 → (写真は 1 枚だけなので)見出し。左右だけ
+  photos: (p, variant) => (variant === "split" && p.image ? [{ path: "image", altPath: "imageAlt", alt: resolveAlt(p.imageAlt, "", p.heading), label: "左の写真" }] : []),
   headerLinkLabel: "ご予約",
   usesImage: (variant) => variant === "split",
   ai: {

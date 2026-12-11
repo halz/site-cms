@@ -1,7 +1,7 @@
 "use client";
 
 import { AdminLink, type FieldsProps } from "@/lp/editor/field-kit";
-import { ButtonField, ImageField, TextField, Toggle } from "@/lp/editor/fields";
+import { ButtonField, ImageField, PhotoAltField, TextField, Toggle } from "@/lp/editor/fields";
 import { yen } from "@/lp/host/format";
 
 /** 編集画面の「内容」の欄 */
@@ -16,7 +16,10 @@ export function CampaignFields({ section, data, pageId, set }: FieldsProps<"camp
       <TextField label="説明文（任意）" value={p.body} multiline rows={4} maxLength={600} onChange={(v) => set("body", v)} />
       <ButtonField value={p.button} data={data} onChange={(k, v) => set(`button.${k}`, v, k !== "kind")} />
       {section.variant === "image" ? (
-        <ImageField pageId={pageId} value={p.image} onChange={(url) => set("image", url, false)} hint="写真は文章の横（スマホでは上）に出ます。" />
+        <>
+          <ImageField pageId={pageId} value={p.image} onChange={(url) => set("image", url, false)} hint="写真は文章の横（スマホでは上）に出ます。" />
+          {p.image && <PhotoAltField sectionId={section.id} path="imageAlt" value={p.imageAlt} onChange={(v) => set("imageAlt", v)} />}
+        </>
       ) : (
         <p className="text-[12px] text-soft">写真を載せるには、デザインを「写真と並べる」にしてください。</p>
       )}

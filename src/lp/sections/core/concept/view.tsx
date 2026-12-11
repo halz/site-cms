@@ -1,5 +1,7 @@
 // コンセプト
+import { altFor } from "@/lp/core/seo-alt";
 import { Headline, h2, LEGACY_LOOK, Photo, sectionPad, type SectionProps, wrap } from "@/lp/ui/section-kit";
+import { concept as def } from "./def";
 
 export function Concept({ section: s, text, editing, look: k = LEGACY_LOOK }: SectionProps<"concept">) {
   const p = s.props;
@@ -15,7 +17,7 @@ export function Concept({ section: s, text, editing, look: k = LEGACY_LOOK }: Se
       <section className={sectionPad} {...k.at("sec")}>
         <div className={`${wrap} grid items-center gap-8 @3xl:grid-cols-2 @3xl:gap-14`}>
           <div className="aspect-[4/3] overflow-hidden rounded-2xl @3xl:aspect-[4/5]" {...k.at("img")}>
-            <Photo src={p.image} editing={editing} path="image" label="コンセプトの写真" />
+            <Photo src={p.image} editing={editing} path="image" label="コンセプトの写真" alt={altFor(def.photos!(p, s.variant), "image")} />
           </div>
           <div className="flex flex-col gap-6">
             {heading}

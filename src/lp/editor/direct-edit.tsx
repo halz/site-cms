@@ -607,7 +607,7 @@ export function useDirectEdit({
       latest.current.ops.apply(
         (d) => {
           box.len = countIn(d);
-          const out = addListItems(d, sectionId, list, box.len, urls.map((src) => ({ src, caption: "" })));
+          const out = addListItems(d, sectionId, list, box.len, urls.map((src) => ({ src, caption: "", alt: "" })));
           box.added = countIn(out) - box.len;
           return out;
         },

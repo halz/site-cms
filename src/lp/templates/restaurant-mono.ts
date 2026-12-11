@@ -33,18 +33,18 @@ export const RESTAURANT_MONO: LpTemplate = {
           name: "料理",
           note: "例: 料理名と内容は見本です。",
           rows: [
-            { name: "本日の前菜", price: "¥◯,◯◯◯", from: false, unit: "", duration: "", desc: "季節の野菜を、シンプルに。", tag: "", photo: null },
-            { name: "◯◯のロースト", price: "¥◯,◯◯◯", from: false, unit: "", duration: "", desc: "塩と香草だけで、じっくり焼き上げます。", tag: "人気", photo: null },
-            { name: "チーズの盛り合わせ", price: "¥◯,◯◯◯", from: false, unit: "", duration: "", desc: "お酒に合わせて、◯種を。", tag: "", photo: null },
+            { name: "本日の前菜", price: "¥◯,◯◯◯", from: false, unit: "", duration: "", desc: "季節の野菜を、シンプルに。", tag: "", photo: null, photoAlt: "" },
+            { name: "◯◯のロースト", price: "¥◯,◯◯◯", from: false, unit: "", duration: "", desc: "塩と香草だけで、じっくり焼き上げます。", tag: "人気", photo: null, photoAlt: "" },
+            { name: "チーズの盛り合わせ", price: "¥◯,◯◯◯", from: false, unit: "", duration: "", desc: "お酒に合わせて、◯種を。", tag: "", photo: null, photoAlt: "" },
           ],
         },
         {
           name: "お酒",
           note: "例: お酒の名前と内容は見本です。",
           rows: [
-            { name: "ワイン(グラス)", price: "¥◯,◯◯◯", from: true, unit: "", duration: "", desc: "赤・白・泡を、日替わりでご用意。", tag: "", photo: null },
-            { name: "ウイスキー", price: "¥◯,◯◯◯", from: true, unit: "", duration: "", desc: "好みをうかがい、一杯をお選びします。", tag: "", photo: null },
-            { name: "ノンアルコール", price: "¥◯◯◯", from: true, unit: "", duration: "", desc: "果実とハーブで、一杯ずつつくります。", tag: "", photo: null },
+            { name: "ワイン(グラス)", price: "¥◯,◯◯◯", from: true, unit: "", duration: "", desc: "赤・白・泡を、日替わりでご用意。", tag: "", photo: null, photoAlt: "" },
+            { name: "ウイスキー", price: "¥◯,◯◯◯", from: true, unit: "", duration: "", desc: "好みをうかがい、一杯をお選びします。", tag: "", photo: null, photoAlt: "" },
+            { name: "ノンアルコール", price: "¥◯◯◯", from: true, unit: "", duration: "", desc: "果実とハーブで、一杯ずつつくります。", tag: "", photo: null, photoAlt: "" },
           ],
         },
       ],
@@ -56,7 +56,7 @@ export const RESTAURANT_MONO: LpTemplate = {
       heading: "お店の人",
       lead: "",
       items: [
-        { name: "店主 ◯◯", role: "バーテンダー・料理", bio: "◯◯年、バーで修業。一杯ずつ、静かにお出しします。お酒に詳しくなくても大丈夫です。好みや気分を、ひとことお伝えください。", facts: ["", "", ""], photo: null, links: [...NO_LINKS] },
+        { name: "店主 ◯◯", role: "バーテンダー・料理", bio: "◯◯年、バーで修業。一杯ずつ、静かにお出しします。お酒に詳しくなくても大丈夫です。好みや気分を、ひとことお伝えください。", facts: ["", "", ""], photo: null, photoAlt: "", links: [...NO_LINKS] },
       ],
     }),
     sec("news", "list", {
@@ -66,8 +66,8 @@ export const RESTAURANT_MONO: LpTemplate = {
       limit: 3,
       staleDays: 180,
       items: [
-        { date: "", title: "例: 新しいお酒が入りました", body: "◯◯産のワインが入荷しました。", tag: "新着", url: "", image: null },
-        { date: "", title: "例: ◯月の休業日のお知らせ", body: "お休みの日を、お知らせします。", tag: "営業", url: "", image: null },
+        { date: "", title: "例: 新しいお酒が入りました", body: "◯◯産のワインが入荷しました。", tag: "新着", url: "", image: null, imageAlt: "" },
+        { date: "", title: "例: ◯月の休業日のお知らせ", body: "お休みの日を、お知らせします。", tag: "営業", url: "", image: null, imageAlt: "" },
       ],
     }),
     sec("info", "table", {
@@ -91,7 +91,7 @@ export const RESTAURANT_MONO: LpTemplate = {
         { ref: "auto:booking", label: "", note: "", primary: true },
         { ref: "auto:tel", label: "", note: "受付 ◯◯:◯◯〜◯◯:◯◯", primary: false },
       ],
-      image: null,
+      image: null, imageAlt: "",
     }),
   ],
 };

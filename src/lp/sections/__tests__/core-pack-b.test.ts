@@ -103,6 +103,7 @@ describe("正規化(上限・空・壊れた値)", () => {
       desc: x(PRICE_LIMITS.desc),
       tag: x(PRICE_LIMITS.tag),
       photo: IMG,
+      photoAlt: "",
     });
   });
 
@@ -130,7 +131,7 @@ describe("正規化(上限・空・壊れた値)", () => {
   it("流れ: 上限・ステップの数・写真", () => {
     const s = norm("flow", { steps: Array.from({ length: 20 }, () => ({ title: x(50), body: x(300), duration: x(30), image: IMG })) }, "photo");
     expect(s.props.steps).toHaveLength(LP_LIST_MAX.flowSteps);
-    expect(s.props.steps[0]).toEqual({ title: x(FLOW_LIMITS.title), body: x(FLOW_LIMITS.body), duration: x(FLOW_LIMITS.duration), image: IMG });
+    expect(s.props.steps[0]).toEqual({ title: x(FLOW_LIMITS.title), body: x(FLOW_LIMITS.body), duration: x(FLOW_LIMITS.duration), image: IMG, imageAlt: "" });
   });
 
   it.each(TYPES)("%s: 壊れた値・足りない値は、既定の内容や空の値に直る", (type) => {
@@ -487,7 +488,7 @@ describe("AI 編集", () => {
     expect(st2.props.items[0]).toEqual({ value: "12", unit: "年", label: "新ラベル", caption: "新補足" });
     const fl = sec("flow", "vertical", { steps: [{ title: "一", body: "b", duration: "約 5 分", image: IMG }] });
     const fl2 = applyProposal(fl, { steps: [{ title: "新", body: "新説明", duration: "9 日", image: "x" }] }, null) as LpSectionOf<"flow">;
-    expect(fl2.props.steps[0]).toEqual({ title: "新", body: "新説明", duration: "約 5 分", image: IMG });
+    expect(fl2.props.steps[0]).toEqual({ title: "新", body: "新説明", duration: "約 5 分", image: IMG, imageAlt: "" });
   });
 
   it("基本情報: 電話・メール・URL の行の内容は AI に見せず、書き直させない(文章の行の内容と、全部の行の項目名だけが対象)", () => {

@@ -92,7 +92,7 @@ describe("正規化と文字数の上限(画面の入力・保存で同じ)", ()
     const s = norm("news", { limit: 99, staleDays: -5, items: [{ date: "2026-02-30", title: x(50), body: x(200), tag: x(20), url: "javascript:alert(1)", image: "javascript:x" }] });
     expect(s.props.limit).toBe(5);
     expect(s.props.staleDays).toBe(0);
-    expect(s.props.items[0]).toEqual({ date: "", title: x(NEWS_LIMITS.title), body: x(NEWS_LIMITS.body), tag: x(NEWS_LIMITS.tag), url: "", image: null });
+    expect(s.props.items[0]).toEqual({ date: "", title: x(NEWS_LIMITS.title), body: x(NEWS_LIMITS.body), tag: x(NEWS_LIMITS.tag), url: "", image: null, imageAlt: "" });
     expect(norm("news", { limit: 0, staleDays: 99999 }).props).toMatchObject({ limit: 1, staleDays: 3650 });
     expect(norm("news", { limit: "3", staleDays: null }).props).toMatchObject({ limit: 3, staleDays: 180 }); // 数でない値は既定
     expect(norm("news", { items: Array.from({ length: 30 }, () => newsItem("t")) }).props.items).toHaveLength(LP_LIST_MAX.news);

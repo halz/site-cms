@@ -3129,6 +3129,7 @@ exports[`セクションの種類ごとの決まり > campaign: 名前・デザ�
     "eyebrow": "CAMPAIGN",
     "hiddenPromotionIds": [],
     "image": null,
+    "imageAlt": "",
     "period": "",
     "showPromotions": true,
     "title": "期間限定キャンペーン",
@@ -3285,6 +3286,7 @@ exports[`セクションの種類ごとの決まり > concept: 名前・デザ�
     "eyebrow": "",
     "heading": "コンセプト",
     "image": null,
+    "imageAlt": "",
   },
   "headerLabel": "コンセプト",
   "textParts": [
@@ -3338,6 +3340,7 @@ exports[`セクションの種類ごとの決まり > contact: 名前・デザ�
     "eyebrow": "CONTACT",
     "heading": "ご予約・お問い合わせ",
     "image": null,
+    "imageAlt": "",
     "lead": "ご希望の方法でお気軽にご連絡ください。",
     "methods": [
       {
@@ -3522,24 +3525,28 @@ exports[`セクションの種類ごとの決まり > flow: 名前・デザイ�
         "body": "お電話またはこのページのボタンから、ご希望をお知らせください。",
         "duration": "約◯分",
         "image": null,
+        "imageAlt": "",
         "title": "お問い合わせ",
       },
       {
         "body": "内容をうかがい、費用と日程をご案内します。",
         "duration": "◯営業日",
         "image": null,
+        "imageAlt": "",
         "title": "ご相談・お見積り",
       },
       {
         "body": "内容にご納得いただけたら、日程を確定します。",
         "duration": "",
         "image": null,
+        "imageAlt": "",
         "title": "ご確認・お申し込み",
       },
       {
         "body": "当日は、ご案内のとおりにお越しください。",
         "duration": "約◯分",
         "image": null,
+        "imageAlt": "",
         "title": "ご利用・お引き渡し",
       },
     ],
@@ -3969,6 +3976,7 @@ exports[`セクションの種類ごとの決まり > news: 名前・デザイ�
         "body": "◯月◯日〜◯日は休業いたします。◯日から通常どおり営業します。",
         "date": "",
         "image": null,
+        "imageAlt": "",
         "tag": "営業",
         "title": "年末年始の営業について（◯月◯日〜◯日はお休みです）",
         "url": "",
@@ -3977,6 +3985,7 @@ exports[`セクションの種類ごとの決まり > news: 名前・デザイ�
         "body": "",
         "date": "",
         "image": null,
+        "imageAlt": "",
         "tag": "新着",
         "title": "新メニュー「◯◯◯◯」のご案内",
         "url": "",
@@ -4122,6 +4131,7 @@ exports[`セクションの種類ごとの決まり > people: 名前・デザイ
         ],
         "name": "お名前 ◯◯",
         "photo": null,
+        "photoAlt": "",
         "role": "代表",
       },
       {
@@ -4143,6 +4153,7 @@ exports[`セクションの種類ごとの決まり > people: 名前・デザイ
         ],
         "name": "お名前 ◯◯",
         "photo": null,
+        "photoAlt": "",
         "role": "スタッフ",
       },
       {
@@ -4164,6 +4175,7 @@ exports[`セクションの種類ごとの決まり > people: 名前・デザイ
         ],
         "name": "お名前 ◯◯",
         "photo": null,
+        "photoAlt": "",
         "role": "スタッフ",
       },
     ],
@@ -4229,6 +4241,7 @@ exports[`セクションの種類ごとの決まり > price: 名前・デザイ�
             "from": false,
             "name": "メニュー名 A",
             "photo": null,
+            "photoAlt": "",
             "price": "¥◯,◯◯◯",
             "tag": "",
             "unit": "",
@@ -4239,6 +4252,7 @@ exports[`セクションの種類ごとの決まり > price: 名前・デザイ�
             "from": true,
             "name": "メニュー名 B",
             "photo": null,
+            "photoAlt": "",
             "price": "¥◯,◯◯◯",
             "tag": "",
             "unit": "",
@@ -4249,6 +4263,7 @@ exports[`セクションの種類ごとの決まり > price: 名前・デザイ�
             "from": false,
             "name": "メニュー名 C",
             "photo": null,
+            "photoAlt": "",
             "price": "¥◯,◯◯◯",
             "tag": "",
             "unit": "",
@@ -4443,6 +4458,7 @@ exports[`セクションの種類ごとの決まり > service: 名前・デザ�
       {
         "desc": "どんなサービスか、1〜2 文で書きます。",
         "image": null,
+        "imageAlt": "",
         "name": "サービス A",
         "tags": [
           "◯◯",
@@ -4454,6 +4470,7 @@ exports[`セクションの種類ごとの決まり > service: 名前・デザ�
       {
         "desc": "どんなサービスか、1〜2 文で書きます。",
         "image": null,
+        "imageAlt": "",
         "name": "サービス B",
         "tags": [
           "◯◯",
@@ -4465,6 +4482,7 @@ exports[`セクションの種類ごとの決まり > service: 名前・デザ�
       {
         "desc": "どんなサービスか、1〜2 文で書きます。",
         "image": null,
+        "imageAlt": "",
         "name": "サービス C",
         "tags": [
           "◯◯",
@@ -4657,18 +4675,21 @@ exports[`セクションの種類ごとの決まり > timeline: 名前・デザ�
       {
         "body": "◯◯について書きます。",
         "image": null,
+        "imageAlt": "",
         "title": "創業",
         "year": "◯◯◯◯",
       },
       {
         "body": "◯◯について書きます。",
         "image": null,
+        "imageAlt": "",
         "title": "移転",
         "year": "◯◯◯◯",
       },
       {
         "body": "◯◯について書きます。",
         "image": null,
+        "imageAlt": "",
         "title": "現在",
         "year": "◯◯◯◯",
       },
@@ -4776,7 +4797,9 @@ exports[`セクションの種類ごとの決まり > works: 名前・デザイ�
     "items": [
       {
         "image": null,
+        "imageAlt": "",
         "imageBefore": null,
+        "imageBeforeAlt": "",
         "no": "",
         "spec": [
           "◯◯◯◯",
@@ -4790,7 +4813,9 @@ exports[`セクションの種類ごとの決まり > works: 名前・デザイ�
       },
       {
         "image": null,
+        "imageAlt": "",
         "imageBefore": null,
+        "imageBeforeAlt": "",
         "no": "",
         "spec": [
           "◯◯◯◯",
@@ -4804,7 +4829,9 @@ exports[`セクションの種類ごとの決まり > works: 名前・デザイ�
       },
       {
         "image": null,
+        "imageAlt": "",
         "imageBefore": null,
+        "imageBeforeAlt": "",
         "no": "",
         "spec": [
           "◯◯◯◯",
@@ -5021,6 +5048,7 @@ exports[`ページ全体 > 内容を入れた 14 種類のページは、正規�
         "eyebrow": "",
         "heading": "コンセプト",
         "image": "/site-assets/00000000000000000000000000000002",
+        "imageAlt": "",
       },
       "type": "concept",
       "variant": "center",
@@ -5081,6 +5109,7 @@ exports[`ページ全体 > 内容を入れた 14 種類のページは、正規�
           2,
         ],
         "image": "/site-assets/00000000000000000000000000000003",
+        "imageAlt": "",
         "period": "12月31日まで",
         "showPromotions": true,
         "title": "期間限定キャンペーン",
@@ -5121,14 +5150,17 @@ exports[`ページ全体 > 内容を入れた 14 種類のページは、正規�
         "heading": "ギャラリー",
         "images": [
           {
+            "alt": "",
             "caption": "ショートボブ",
             "src": "/site-assets/00000000000000000000000000000005",
           },
           {
+            "alt": "",
             "caption": "",
             "src": "/site-assets/00000000000000000000000000000006",
           },
           {
+            "alt": "",
             "caption": "ハイライト",
             "src": "/site-assets/00000000000000000000000000000007",
           },
@@ -5332,6 +5364,7 @@ exports[`ページ全体 > 壊れた値・古い値を入れたページの正�
         "eyebrow": "E",
         "heading": "コンセプト",
         "image": null,
+        "imageAlt": "",
       },
       "type": "concept",
       "variant": "center",
@@ -5391,6 +5424,7 @@ exports[`ページ全体 > 壊れた値・古い値を入れたページの正�
         "eyebrow": "E",
         "hiddenPromotionIds": [],
         "image": null,
+        "imageAlt": "",
         "period": "",
         "showPromotions": false,
         "title": "tttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt",
@@ -5431,6 +5465,7 @@ exports[`ページ全体 > 壊れた値・古い値を入れたページの正�
         "heading": "ギャラリー",
         "images": [
           {
+            "alt": "",
             "caption": "",
             "src": "/ok.jpg",
           },
@@ -5642,6 +5677,7 @@ exports[`ページ全体 > 新しく作ったページ 1`] = `
         "eyebrow": "",
         "heading": "コンセプト",
         "image": null,
+        "imageAlt": "",
       },
       "type": "concept",
       "variant": "center",

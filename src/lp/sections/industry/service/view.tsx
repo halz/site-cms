@@ -3,12 +3,14 @@
 // 列数は core/columns.ts の serviceCols(新方式は、公開ページに出る件数 = core/rhythm.ts の counts。編集画面で打っている間は固定)。
 // 名前も説明も空の項目は公開ページでは出さない(件数・列数も数え直す)。名前が空で説明だけの項目は、説明だけ。頭文字は名前の先頭の 1 文字(名前が空ならマークなし)。札・注・写真は、空なら出さない
 import { serviceCols, serviceListCols } from "@/lp/core/columns";
+import { altFor } from "@/lp/core/seo-alt";
 import { Face, Footnote, IndSection, Mark, Tag } from "@/lp/ui/industry-kit";
 import { EmptyHint, itemAttrs, LEGACY_LOOK, SectionHead, type SectionProps, shownCount, shownItems } from "@/lp/ui/section-kit";
-import { type ServiceItem, serviceFilled } from "./def";
+import { service as def, type ServiceItem, serviceFilled } from "./def";
 
 export function Service({ section: s, text, editing = false, look: k = LEGACY_LOOK }: SectionProps<"service">) {
   const p = s.props;
+  const spots = def.photos!(p, s.variant);
   const shown = shownItems(p.items, editing, serviceFilled);
   if (!shown.length && !editing) return null;
   // 列数を決める件数(n): 新方式は公開ページに出る件数(編集画面で打っている間は固定)。従来方式は、画面に並ぶ件数
@@ -77,7 +79,7 @@ export function Service({ section: s, text, editing = false, look: k = LEGACY_LO
           {shown.map(({ item: it, i }, kk) =>
             photo ? (
               <li key={i} className="lp-ind-scard lp-ind-pcard overflow-hidden rounded-2xl bg-(--lp-surface)" {...k.at("flush")} {...itemAttrs(editing, "items", i, "サービス")}>
-                <Face src={it.image} name={it.name} k={k} strip={!anyPhoto} editing={editing} path={`items.${i}.image`} label={`サービス ${kk + 1} 番目`} />
+                <Face src={it.image} name={it.name} k={k} strip={!anyPhoto} editing={editing} path={`items.${i}.image`} label={`サービス ${kk + 1} 番目`} alt={altFor(spots, `items.${i}.image`)} />
                 <div className="p-5">{text3(i, it)}</div>
               </li>
             ) : (

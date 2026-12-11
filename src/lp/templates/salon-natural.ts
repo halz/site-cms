@@ -45,24 +45,24 @@ export const SALON_NATURAL: LpTemplate = {
           name: "カット",
           note: "",
           rows: [
-            { name: "カット", price: "¥◯,◯◯◯", from: false, unit: "", duration: "約◯分", desc: "お悩みを聞いて、扱いやすい形に整えます。", tag: "人気", photo: null },
-            { name: "前髪カット", price: "¥◯,◯◯◯", from: false, unit: "", duration: "約◯分", desc: "伸びてきたときの、ちょっとした調整に。", tag: "", photo: null },
+            { name: "カット", price: "¥◯,◯◯◯", from: false, unit: "", duration: "約◯分", desc: "お悩みを聞いて、扱いやすい形に整えます。", tag: "人気", photo: null, photoAlt: "" },
+            { name: "前髪カット", price: "¥◯,◯◯◯", from: false, unit: "", duration: "約◯分", desc: "伸びてきたときの、ちょっとした調整に。", tag: "", photo: null, photoAlt: "" },
           ],
         },
         {
           name: "カラー",
           note: "",
           rows: [
-            { name: "カラー", price: "¥◯,◯◯◯", from: false, unit: "", duration: "約◯分", desc: "やわらかな色合いで、肌なじみよく仕上げます。", tag: "", photo: null },
-            { name: "ハーブカラー", price: "¥◯,◯◯◯", from: true, unit: "", duration: "約◯分", desc: "頭皮にやさしい植物由来の染料で、自然なつやを出します。", tag: "", photo: null },
+            { name: "カラー", price: "¥◯,◯◯◯", from: false, unit: "", duration: "約◯分", desc: "やわらかな色合いで、肌なじみよく仕上げます。", tag: "", photo: null, photoAlt: "" },
+            { name: "ハーブカラー", price: "¥◯,◯◯◯", from: true, unit: "", duration: "約◯分", desc: "頭皮にやさしい植物由来の染料で、自然なつやを出します。", tag: "", photo: null, photoAlt: "" },
           ],
         },
         {
           name: "ケア",
           note: "",
           rows: [
-            { name: "トリートメント", price: "¥◯,◯◯◯", from: false, unit: "", duration: "約◯分", desc: "乾燥やパサつきが気になる方に。", tag: "", photo: null },
-            { name: "ヘッドスパ", price: "¥◯,◯◯◯", from: false, unit: "", duration: "約◯分", desc: "香りを選んで、ゆっくり頭をほぐします。", tag: "", photo: null },
+            { name: "トリートメント", price: "¥◯,◯◯◯", from: false, unit: "", duration: "約◯分", desc: "乾燥やパサつきが気になる方に。", tag: "", photo: null, photoAlt: "" },
+            { name: "ヘッドスパ", price: "¥◯,◯◯◯", from: false, unit: "", duration: "約◯分", desc: "香りを選んで、ゆっくり頭をほぐします。", tag: "", photo: null, photoAlt: "" },
           ],
         },
       ],
@@ -84,9 +84,9 @@ export const SALON_NATURAL: LpTemplate = {
       heading: "スタッフ紹介",
       lead: "",
       items: [
-        { name: "オーナー ◯◯", role: "オーナー・スタイリスト", bio: "やわらかい雰囲気の髪が得意です。気になることは、何でもお話しください。", facts: ["経験 ◯ 年", "得意: ◯◯", ""], photo: null, links: [...NO_LINKS] },
-        { name: "スタイリスト ◯◯", role: "スタイリスト", bio: "ショートからボブまで、動きのあるカットを心がけています。", facts: ["経験 ◯ 年", "", ""], photo: null, links: [...NO_LINKS] },
-        { name: "アシスタント ◯◯", role: "アシスタント", bio: "シャンプーとお見送りを担当します。笑顔でお迎えします。", facts: ["", "", ""], photo: null, links: [...NO_LINKS] },
+        { name: "オーナー ◯◯", role: "オーナー・スタイリスト", bio: "やわらかい雰囲気の髪が得意です。気になることは、何でもお話しください。", facts: ["経験 ◯ 年", "得意: ◯◯", ""], photo: null, photoAlt: "", links: [...NO_LINKS] },
+        { name: "スタイリスト ◯◯", role: "スタイリスト", bio: "ショートからボブまで、動きのあるカットを心がけています。", facts: ["経験 ◯ 年", "", ""], photo: null, photoAlt: "", links: [...NO_LINKS] },
+        { name: "アシスタント ◯◯", role: "アシスタント", bio: "シャンプーとお見送りを担当します。笑顔でお迎えします。", facts: ["", "", ""], photo: null, photoAlt: "", links: [...NO_LINKS] },
       ],
     }),
     sec("gallery", "grid", { heading: "スタイルギャラリー", lead: "", images: [] }),
@@ -95,10 +95,10 @@ export const SALON_NATURAL: LpTemplate = {
       heading: "ご来店の流れ",
       lead: "",
       steps: [
-        { title: "ご予約", body: "ボタンやお電話で、ご希望の日時をお知らせください。", duration: "", image: null },
-        { title: "カウンセリング", body: "お悩みやお好みを、ゆっくりうかがいます。", duration: "約◯分", image: null },
-        { title: "施術", body: "お茶をお出ししながら、ていねいに進めます。", duration: "約◯分", image: null },
-        { title: "お見送り", body: "お手入れのコツをお伝えして、次回の目安をご案内します。", duration: "", image: null },
+        { title: "ご予約", body: "ボタンやお電話で、ご希望の日時をお知らせください。", duration: "", image: null, imageAlt: "" },
+        { title: "カウンセリング", body: "お悩みやお好みを、ゆっくりうかがいます。", duration: "約◯分", image: null, imageAlt: "" },
+        { title: "施術", body: "お茶をお出ししながら、ていねいに進めます。", duration: "約◯分", image: null, imageAlt: "" },
+        { title: "お見送り", body: "お手入れのコツをお伝えして、次回の目安をご案内します。", duration: "", image: null, imageAlt: "" },
       ],
     }),
     sec("voices", "cards", {
@@ -137,8 +137,8 @@ export const SALON_NATURAL: LpTemplate = {
       limit: 3,
       staleDays: 0,
       items: [
-        { date: "", title: "例: 春の新メニューをはじめます", body: "例: 季節のヘアケアを、期間限定でご用意しました。", tag: "お知らせ", url: "", image: null },
-        { date: "", title: "例: 営業時間のお知らせ", body: "例: ◯月◯日は、お休みをいただきます。", tag: "営業", url: "", image: null },
+        { date: "", title: "例: 春の新メニューをはじめます", body: "例: 季節のヘアケアを、期間限定でご用意しました。", tag: "お知らせ", url: "", image: null, imageAlt: "" },
+        { date: "", title: "例: 営業時間のお知らせ", body: "例: ◯月◯日は、お休みをいただきます。", tag: "営業", url: "", image: null, imageAlt: "" },
       ],
     }),
     sec("info", "panel", {
@@ -161,7 +161,7 @@ export const SALON_NATURAL: LpTemplate = {
         { ref: "auto:tel", label: "", note: "受付 ◯:◯◯〜◯:◯◯", primary: false },
         { ref: "auto:instagram", label: "", note: "スタイルの写真を見られます", primary: false },
       ],
-      image: null,
+      image: null, imageAlt: "",
     }),
   ],
 };

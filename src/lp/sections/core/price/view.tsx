@@ -4,8 +4,9 @@
 // 色は --lp-*、余白は他のセクションと同じ(sectionPad)。スタイルがあるページ(新方式)では、役割の印(look)から lp-style.css が値をトークンで決める
 import type { ReactNode } from "react";
 import { EmptyHint, itemAttrs, LEGACY_LOOK, type LpLook, Photo, SectionHead, sectionPad, type SectionProps, wrap } from "@/lp/ui/section-kit";
-import { isPriceRowShown, type PriceRow, type ShownPriceCategory, shownPriceCategories } from "./def";
+import { isPriceRowShown, price as def, type PriceRow, type ShownPriceCategory, shownPriceCategories } from "./def";
 import { priceListCols, pricePhotoCols } from "@/lp/core/columns";
+import { altFor } from "@/lp/core/seo-alt";
 
 type Text = SectionProps<"price">["text"];
 type Shown = ShownPriceCategory;
@@ -55,6 +56,7 @@ function CategoryHead({ sectionId, text, c, editing, look: k }: { sectionId: str
 
 export function Price({ section: s, text, editing = false, look: k = LEGACY_LOOK }: SectionProps<"price">) {
   const p = s.props;
+  const spots = def.photos!(p, s.variant);
   const cats = shownPriceCategories(p.categories, editing); // 表示する行を選ぶ関数は def.ts(余白・帯の判定 core/rhythm.ts と同じ)
   const total = cats.reduce((n, c) => n + c.rows.length, 0);
   if (!total && !editing) return null;
@@ -93,7 +95,7 @@ export function Price({ section: s, text, editing = false, look: k = LEGACY_LOOK
                   {c.rows.map((r, ri) => (
                     <div key={r.ri} className={`flex items-start gap-4 rounded-2xl bg-(--lp-surface) p-4${k.styled && pubOf(c) >= 3 && c.rows.length % 2 === 1 && ri === c.rows.length - 1 ? " @3xl:col-span-2 @3xl:w-[calc((100%-1rem)/2)] @3xl:justify-self-center" : ""}`} {...k.at("card")} {...itemAttrs(editing, `categories.${c.ci}.rows`, r.ri, "品目")}>
                       <div className="size-[72px] shrink-0 overflow-hidden rounded-xl @3xl:size-[88px]" {...k.at("img")}>
-                        <Photo src={r.row.photo} editing={editing} path={`${rowPath(c, r)}.photo`} label={`${r.ri + 1} 行目`} />
+                        <Photo src={r.row.photo} editing={editing} path={`${rowPath(c, r)}.photo`} label={`${r.ri + 1} 行目`} alt={altFor(spots, `${rowPath(c, r)}.photo`)} />
                       </div>
                       <div className="min-w-0 flex-1">
                         <div className="flex items-baseline justify-between gap-3">

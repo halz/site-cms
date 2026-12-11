@@ -2,7 +2,7 @@
 
 import { contactChoices, sectionList } from "@/lp/core/doc";
 import { AdminLink, type FieldsProps } from "@/lp/editor/field-kit";
-import { EyebrowField, ImageField, ListEditor, SelectField, TextField, Toggle } from "@/lp/editor/fields";
+import { EyebrowField, ImageField, ListEditor, PhotoAltField, SelectField, TextField, Toggle } from "@/lp/editor/fields";
 import { CONTACT_SECTION_LIMITS, newContactMethod } from "./def";
 
 const L = CONTACT_SECTION_LIMITS;
@@ -46,7 +46,12 @@ export function ContactFields({ section, set, data, pageId }: FieldsProps<"conta
           );
         }}
       />
-      {section.variant === "split" && <ImageField pageId={pageId} value={p.image} onChange={(url) => set("image", url, false)} hint="写真は任意です。無いときは、色の面に見出しを置きます。" />}
+      {section.variant === "split" && (
+        <>
+          <ImageField pageId={pageId} value={p.image} onChange={(url) => set("image", url, false)} hint="写真は任意です。無いときは、色の面に見出しを置きます。" />
+          {p.image && <PhotoAltField sectionId={section.id} path="imageAlt" value={p.imageAlt} onChange={(v) => set("imageAlt", v)} />}
+        </>
+      )}
       <p className="text-[12px] leading-relaxed text-soft">連絡手段・電話番号・URL・受付時間は、AI では書き直しません（見出しと要約だけが対象です）。</p>
     </div>
   );

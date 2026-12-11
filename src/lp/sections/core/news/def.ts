@@ -1,5 +1,6 @@
 import { image, list, LP_LIST_MAX, safeUrl, str } from "@/lp/core/kit";
 import { defineSection } from "@/lp/core/section-def";
+import { ALT_MAX, type PhotoSpot, resolveAlt } from "@/lp/core/seo-alt";
 
 /** 入力の上限(デザイン仕様 2.6)。body の推奨: 一覧は 80 字・カードと「最新を大きく」は 100 字 */
 export const NEWS_LIMITS = { eyebrow: 24, heading: 24, lead: 60, title: 30, body: 100, tag: 6 } as const;
@@ -12,10 +13,10 @@ export const NEWS_STALE_DEFAULT = 180;
 export const NEWS_STALE_MAX = 3650;
 
 /** date = YYYY-MM-DD(空 = 日付なし。古さを判定せず出す)/ url = 詳しいページ(任意。http(s) か サイト内)/ image = 「最新を大きく」で使う写真 */
-export type NewsItem = { date: string; title: string; body: string; tag: string; url: string; image: string | null };
+export type NewsItem = { date: string; title: string; body: string; tag: string; url: string; image: string | null; imageAlt: string };
 export type NewsProps = { eyebrow: string; heading: string; lead: string; limit: number; staleDays: number; items: NewsItem[] };
 
-export const newNewsItem = (): NewsItem => ({ date: "", title: "", body: "", tag: "", url: "", image: null });
+export const newNewsItem = (): NewsItem => ({ date: "", title: "", body: "", tag: "", url: "", image: null, imageAlt: "" });
 
 /** 実在する YYYY-MM-DD だけ(2026-02-30 のような日は空にする) */
 export function newsDate(v: unknown): string {
@@ -46,8 +47,8 @@ export const news = defineSection<"news", NewsProps>({
     limit: NEWS_SHOW.default,
     staleDays: NEWS_STALE_DEFAULT,
     items: [
-      { date: "", title: "年末年始の営業について（◯月◯日〜◯日はお休みです）", body: "◯月◯日〜◯日は休業いたします。◯日から通常どおり営業します。", tag: "営業", url: "", image: null },
-      { date: "", title: "新メニュー「◯◯◯◯」のご案内", body: "", tag: "新着", url: "", image: null },
+      { date: "", title: "年末年始の営業について（◯月◯日〜◯日はお休みです）", body: "◯月◯日〜◯日は休業いたします。◯日から通常どおり営業します。", tag: "営業", url: "", image: null, imageAlt: "" },
+      { date: "", title: "新メニュー「◯◯◯◯」のご案内", body: "", tag: "新着", url: "", image: null, imageAlt: "" },
     ],
   }),
   normalize: (o, d) => ({
@@ -64,10 +65,11 @@ export const news = defineSection<"news", NewsProps>({
           tag: str(x.tag, NEWS_LIMITS.tag),
           url: safeUrl(x.url),
           image: image(x.image),
+          imageAlt: str(x.imageAlt, ALT_MAX),
         }))
       : [
-          { date: "", title: "お知らせのタイトル（例: 年末年始の営業について）", body: "お知らせの内容を、短く書きます。", tag: "営業", url: "", image: null },
-          { date: "", title: "お知らせのタイトル（例: 新メニューのご案内）", body: "", tag: "新着", url: "", image: null },
+          { date: "", title: "お知らせのタイトル（例: 年末年始の営業について）", body: "お知らせの内容を、短く書きます。", tag: "営業", url: "", image: null, imageAlt: "" },
+          { date: "", title: "お知らせのタイトル（例: 新メニューのご案内）", body: "", tag: "新着", url: "", image: null, imageAlt: "" },
         ], // 保存済みのページで items が欠けていたときは、これまでの既定のまま(新しい既定の文章を直しても、保存済みの表示は変えない)
   }),
   needs: [],
@@ -75,6 +77,7 @@ export const news = defineSection<"news", NewsProps>({
     { path: "items", label: "お知らせ", max: LP_LIST_MAX.news, create: newNewsItem },
   ],
   rich: ["lead", "items.*.body"],
+  photos: (p, variant) => newsPhotos(p, variant),
   headerLinkLabel: "お知らせ",
   usesImage: (variant) => variant === "latest",
   ai: {
@@ -87,6 +90,17 @@ export const news = defineSection<"news", NewsProps>({
     note: "お知らせの日付・見出し・本文・リンクは、AI は変えません（セクションの見出しと要約だけを書き直します）。",
   },
 });
+
+/**
+ * 表示される写真(「最新を大きく」の先頭 1 件だけ)。説明(alt)の順: 自分の説明 → お知らせの見出し → セクションの見出し。
+ * today = 今日の日付(表示側が渡す。古いお知らせを隠した上での先頭を決める。検索のチェックは渡さなくてよい = 日付で隠さない)
+ */
+export function newsPhotos(p: NewsProps, variant: string, today?: string): PhotoSpot[] {
+  if (variant !== "latest") return [];
+  const first = visibleNews(p, today)[0];
+  if (!first?.item.image) return [];
+  return [{ path: `items.${first.i}.image`, altPath: `items.${first.i}.imageAlt`, alt: resolveAlt(first.item.imageAlt, first.item.title, p.heading), label: "お知らせの写真" }];
+}
 
 // ---- いま公開ページに出すお知らせ(純関数。今日の日付は呼ぶ側が渡す) ----
 

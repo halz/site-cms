@@ -2,7 +2,7 @@
 
 import { sectionList } from "@/lp/core/doc";
 import { type FieldsProps } from "@/lp/editor/field-kit";
-import { EyebrowField, ImageField, ListEditor, TextField } from "@/lp/editor/fields";
+import { EyebrowField, ImageField, ListEditor, PhotoAltField, TextField } from "@/lp/editor/fields";
 import { newServiceItem, SERVICE_LIMITS, SERVICE_TAGS } from "./def";
 
 const L = SERVICE_LIMITS;
@@ -36,7 +36,12 @@ export function ServiceFields({ section, set, pageId }: FieldsProps<"service">) 
                 <TextField key={k} label={`札 ${k + 1}`} value={t} maxLength={L.tag} placeholder={k === 0 ? "例: 出張可" : k === 1 ? "例: 要予約" : "例: 法人向け"} onChange={(v) => set(`items.${i}.tags.${k}`, v)} />
               ))}
             </div>
-            {section.variant === "photo" && <ImageField pageId={pageId} value={it.image} onChange={(url) => set(`items.${i}.image`, url, false)} compact hint="写真は任意です。無い項目は、名前の 1 文字目の面になります。" />}
+            {section.variant === "photo" && (
+              <>
+                <ImageField pageId={pageId} value={it.image} onChange={(url) => set(`items.${i}.image`, url, false)} compact hint="写真は任意です。無い項目は、名前の 1 文字目の面になります。" />
+                {it.image && <PhotoAltField sectionId={section.id} path={`items.${i}.imageAlt`} value={it.imageAlt} onChange={(v) => set(`items.${i}.imageAlt`, v)} />}
+              </>
+            )}
           </>
         )}
       />

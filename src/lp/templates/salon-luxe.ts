@@ -34,24 +34,24 @@ export const SALON_LUXE: LpTemplate = {
           name: "カット",
           note: "シャンプー・ブロー込み(例)",
           rows: [
-            { name: "カット", price: "¥◯,◯◯◯", from: false, unit: "", duration: "約◯分", desc: "骨格と髪質を見て、ひとつひとつ整えます。", tag: "", photo: null },
-            { name: "ドライカット", price: "¥◯,◯◯◯", from: false, unit: "", duration: "約◯分", desc: "乾いた状態で、くせや量を見ながら仕上げます。", tag: "", photo: null },
+            { name: "カット", price: "¥◯,◯◯◯", from: false, unit: "", duration: "約◯分", desc: "骨格と髪質を見て、ひとつひとつ整えます。", tag: "", photo: null, photoAlt: "" },
+            { name: "ドライカット", price: "¥◯,◯◯◯", from: false, unit: "", duration: "約◯分", desc: "乾いた状態で、くせや量を見ながら仕上げます。", tag: "", photo: null, photoAlt: "" },
           ],
         },
         {
           name: "カラー",
           note: "",
           rows: [
-            { name: "リタッチ", price: "¥◯,◯◯◯", from: false, unit: "", duration: "約◯分", desc: "根元の伸びた部分を、自然に染めます。", tag: "", photo: null },
-            { name: "フルカラー", price: "¥◯,◯◯◯", from: true, unit: "", duration: "約◯分", desc: "深みのある色を、髪の長さに合わせて調合します。", tag: "", photo: null },
+            { name: "リタッチ", price: "¥◯,◯◯◯", from: false, unit: "", duration: "約◯分", desc: "根元の伸びた部分を、自然に染めます。", tag: "", photo: null, photoAlt: "" },
+            { name: "フルカラー", price: "¥◯,◯◯◯", from: true, unit: "", duration: "約◯分", desc: "深みのある色を、髪の長さに合わせて調合します。", tag: "", photo: null, photoAlt: "" },
           ],
         },
         {
           name: "ケア",
           note: "",
           rows: [
-            { name: "トリートメント", price: "¥◯,◯◯◯", from: false, unit: "", duration: "約◯分", desc: "傷みの度合いに合わせて、内容をお選びいただけます。", tag: "", photo: null },
-            { name: "ヘッドスパ", price: "¥◯,◯◯◯", from: false, unit: "", duration: "約◯分", desc: "静かな空間で、頭皮をじっくりほぐします。", tag: "", photo: null },
+            { name: "トリートメント", price: "¥◯,◯◯◯", from: false, unit: "", duration: "約◯分", desc: "傷みの度合いに合わせて、内容をお選びいただけます。", tag: "", photo: null, photoAlt: "" },
+            { name: "ヘッドスパ", price: "¥◯,◯◯◯", from: false, unit: "", duration: "約◯分", desc: "静かな空間で、頭皮をじっくりほぐします。", tag: "", photo: null, photoAlt: "" },
           ],
         },
       ],
@@ -62,9 +62,9 @@ export const SALON_LUXE: LpTemplate = {
       heading: "スタイリスト",
       lead: "少人数で、ていねいにお迎えします。",
       items: [
-        { name: "オーナー ◯◯", role: "オーナー・スタイリスト", bio: "落ち着いた雰囲気のなかで、お客様の「いつもの」を大切にしています。お悩みは、ゆっくりお話しください。", facts: ["経験 ◯ 年", "得意: ◯◯", ""], photo: null, links: [...NO_LINKS] },
-        { name: "スタイリスト ◯◯", role: "スタイリスト", bio: "ミディアムからロングの、やわらかな質感づくりが得意です。", facts: ["経験 ◯ 年", "", ""], photo: null, links: [...NO_LINKS] },
-        { name: "アシスタント ◯◯", role: "アシスタント", bio: "シャンプーとヘッドスパを担当します。静かにお過ごしいただけるよう努めます。", facts: ["", "", ""], photo: null, links: [...NO_LINKS] },
+        { name: "オーナー ◯◯", role: "オーナー・スタイリスト", bio: "落ち着いた雰囲気のなかで、お客様の「いつもの」を大切にしています。お悩みは、ゆっくりお話しください。", facts: ["経験 ◯ 年", "得意: ◯◯", ""], photo: null, photoAlt: "", links: [...NO_LINKS] },
+        { name: "スタイリスト ◯◯", role: "スタイリスト", bio: "ミディアムからロングの、やわらかな質感づくりが得意です。", facts: ["経験 ◯ 年", "", ""], photo: null, photoAlt: "", links: [...NO_LINKS] },
+        { name: "アシスタント ◯◯", role: "アシスタント", bio: "シャンプーとヘッドスパを担当します。静かにお過ごしいただけるよう努めます。", facts: ["", "", ""], photo: null, photoAlt: "", links: [...NO_LINKS] },
       ],
     }),
     sec("gallery", "scroll", { heading: "スタイルギャラリー", lead: "", images: [] }),
@@ -73,10 +73,10 @@ export const SALON_LUXE: LpTemplate = {
       heading: "ご来店の流れ",
       lead: "はじめての方も、落ち着いてお過ごしいただけます。",
       steps: [
-        { title: "ご予約", body: "ボタンまたはお電話で、ご希望の日時とメニューをお知らせください。", duration: "", image: null },
-        { title: "カウンセリング", body: "髪の状態とお好みをうかがい、施術の内容と料金をご案内します。", duration: "約◯分", image: null },
-        { title: "施術", body: "お飲み物をご用意します。静かな音楽とともに、ゆったりとお過ごしください。", duration: "約◯分", image: null },
-        { title: "お会計・お見送り", body: "ご自宅でのお手入れをお伝えし、次回の目安もご案内します。", duration: "", image: null },
+        { title: "ご予約", body: "ボタンまたはお電話で、ご希望の日時とメニューをお知らせください。", duration: "", image: null, imageAlt: "" },
+        { title: "カウンセリング", body: "髪の状態とお好みをうかがい、施術の内容と料金をご案内します。", duration: "約◯分", image: null, imageAlt: "" },
+        { title: "施術", body: "お飲み物をご用意します。静かな音楽とともに、ゆったりとお過ごしください。", duration: "約◯分", image: null, imageAlt: "" },
+        { title: "お会計・お見送り", body: "ご自宅でのお手入れをお伝えし、次回の目安もご案内します。", duration: "", image: null, imageAlt: "" },
       ],
     }),
     sec("faq", "accordion", {
@@ -118,7 +118,7 @@ export const SALON_LUXE: LpTemplate = {
         { ref: "auto:booking", label: "", note: "", primary: true },
         { ref: "auto:tel", label: "", note: "受付 ◯:◯◯〜◯:◯◯", primary: false },
       ],
-      image: null,
+      image: null, imageAlt: "",
     }),
   ],
 };

@@ -1,8 +1,10 @@
 // キャンペーン(自由に書く告知 + 「プロモーション」のセット価格)
 import { autoEyebrow, showsEyebrow } from "@/lp/core/chapters";
 import { withEyebrowJa } from "@/lp/core/eyebrow-ja";
+import { altFor } from "@/lp/core/seo-alt";
 import { yen } from "@/lp/host/format";
 import { balance, Button, LEGACY_LOOK, Photo, sectionPad, type SectionProps, wrap } from "@/lp/ui/section-kit";
+import { campaign as def } from "./def";
 
 export function Campaign({ section: s, data, text, editing, look: k = LEGACY_LOOK }: SectionProps<"campaign">) {
   const p = s.props;
@@ -60,7 +62,7 @@ export function Campaign({ section: s, data, text, editing, look: k = LEGACY_LOO
       <section className={sectionPad} {...k.at("sec")}>
         <div className={`${wrap} grid items-center gap-8 @3xl:grid-cols-2 @3xl:gap-14`}>
           <div className="aspect-[4/3] overflow-hidden rounded-2xl @3xl:aspect-square" {...k.at("img")}>
-            <Photo src={p.image} editing={editing} path="image" label="キャンペーンの写真" />
+            <Photo src={p.image} editing={editing} path="image" label="キャンペーンの写真" alt={altFor(def.photos!(p, s.variant), "image")} />
           </div>
           {copy("items-start text-left")}
         </div>

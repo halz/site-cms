@@ -37,12 +37,12 @@ export const SIGN_BRAND: LpTemplate = {
       axisLabels: ["業種", "看板の種類"],
       specLabels: ["お客様", "エリア", "内容", "工期"],
       items: [
-        { title: "ブランドを映す店頭サイン", tagA: "飲食店", tagB: "袖看板", spec: ["◯◯◯◯", "◯◯区", "真鍮文字と間接照明", "◯日"], image: null, imageBefore: null, no: "" },
-        { title: "静かな色味のクリニックサイン", tagA: "医療", tagB: "壁面サイン", spec: ["◯◯◯◯", "◯◯市", "くすんだ色の切り文字", "◯日"], image: null, imageBefore: null, no: "" },
-        { title: "ホテルのエントランスサイン", tagA: "宿泊", tagB: "自立看板", spec: ["◯◯◯◯", "◯◯市", "石材と金属の組み合わせ", "◯日"], image: null, imageBefore: null, no: "" },
-        { title: "オフィスの受付サイン", tagA: "オフィス", tagB: "室内サイン", spec: ["◯◯◯◯", "◯◯区", "受付壁面のロゴ立体化", "◯日"], image: null, imageBefore: null, no: "" },
-        { title: "ブティックのファサード", tagA: "小売店", tagB: "壁面サイン", spec: ["◯◯◯◯", "◯◯区", "外装全体のサイン計画", "◯日"], image: null, imageBefore: null, no: "" },
-        { title: "ギャラリーの案内サイン", tagA: "文化施設", tagB: "室内サイン", spec: ["◯◯◯◯", "◯◯市", "控えめな誘導サイン", "◯日"], image: null, imageBefore: null, no: "" },
+        { title: "ブランドを映す店頭サイン", tagA: "飲食店", tagB: "袖看板", spec: ["◯◯◯◯", "◯◯区", "真鍮文字と間接照明", "◯日"], image: null, imageAlt: "", imageBefore: null, imageBeforeAlt: "", no: "" },
+        { title: "静かな色味のクリニックサイン", tagA: "医療", tagB: "壁面サイン", spec: ["◯◯◯◯", "◯◯市", "くすんだ色の切り文字", "◯日"], image: null, imageAlt: "", imageBefore: null, imageBeforeAlt: "", no: "" },
+        { title: "ホテルのエントランスサイン", tagA: "宿泊", tagB: "自立看板", spec: ["◯◯◯◯", "◯◯市", "石材と金属の組み合わせ", "◯日"], image: null, imageAlt: "", imageBefore: null, imageBeforeAlt: "", no: "" },
+        { title: "オフィスの受付サイン", tagA: "オフィス", tagB: "室内サイン", spec: ["◯◯◯◯", "◯◯区", "受付壁面のロゴ立体化", "◯日"], image: null, imageAlt: "", imageBefore: null, imageBeforeAlt: "", no: "" },
+        { title: "ブティックのファサード", tagA: "小売店", tagB: "壁面サイン", spec: ["◯◯◯◯", "◯◯区", "外装全体のサイン計画", "◯日"], image: null, imageAlt: "", imageBefore: null, imageBeforeAlt: "", no: "" },
+        { title: "ギャラリーの案内サイン", tagA: "文化施設", tagB: "室内サイン", spec: ["◯◯◯◯", "◯◯市", "控えめな誘導サイン", "◯日"], image: null, imageAlt: "", imageBefore: null, imageBeforeAlt: "", no: "" },
       ],
     }),
     sec("reasons", "split", {
@@ -61,9 +61,9 @@ export const SIGN_BRAND: LpTemplate = {
       lead: "計画から施工まで、ひとつのチームで進めます。",
       footnote: "",
       items: [
-        { name: "サイン計画", desc: "建物全体のサインを、位置や大きさまで含めて設計します。", tags: ["計画", "設計", "", ""], image: null },
-        { name: "ロゴ・ブランドデザイン", desc: "看板に展開しやすいロゴや色のルールを、一緒に整えます。", tags: ["ロゴ", "", "", ""], image: null },
-        { name: "製作・施工", desc: "自社と提携の工房で、素材の質感まで丁寧に仕上げます。", tags: ["製作", "施工", "", ""], image: null },
+        { name: "サイン計画", desc: "建物全体のサインを、位置や大きさまで含めて設計します。", tags: ["計画", "設計", "", ""], image: null, imageAlt: "" },
+        { name: "ロゴ・ブランドデザイン", desc: "看板に展開しやすいロゴや色のルールを、一緒に整えます。", tags: ["ロゴ", "", "", ""], image: null, imageAlt: "" },
+        { name: "製作・施工", desc: "自社と提携の工房で、素材の質感まで丁寧に仕上げます。", tags: ["製作", "施工", "", ""], image: null, imageAlt: "" },
       ],
     }),
     sec("price", "list", {
@@ -75,9 +75,9 @@ export const SIGN_BRAND: LpTemplate = {
           name: "デザイン・製作",
           note: "例: 目安の金額です",
           rows: [
-            { name: "サイン計画の立案", price: "¥◯◯◯,◯◯◯", from: true, unit: "", duration: "", desc: "現地の確認と、デザイン案のご提案まで。", tag: "", photo: null },
-            { name: "看板の製作・取り付け", price: "¥◯◯◯,◯◯◯", from: true, unit: "", duration: "", desc: "素材と大きさに応じて変わります。", tag: "", photo: null },
-            { name: "ロゴ制作", price: "¥◯◯◯,◯◯◯", from: true, unit: "", duration: "", desc: "例: 展開のルールを含みます。", tag: "", photo: null },
+            { name: "サイン計画の立案", price: "¥◯◯◯,◯◯◯", from: true, unit: "", duration: "", desc: "現地の確認と、デザイン案のご提案まで。", tag: "", photo: null, photoAlt: "" },
+            { name: "看板の製作・取り付け", price: "¥◯◯◯,◯◯◯", from: true, unit: "", duration: "", desc: "素材と大きさに応じて変わります。", tag: "", photo: null, photoAlt: "" },
+            { name: "ロゴ制作", price: "¥◯◯◯,◯◯◯", from: true, unit: "", duration: "", desc: "例: 展開のルールを含みます。", tag: "", photo: null, photoAlt: "" },
           ],
         },
       ],
@@ -89,10 +89,10 @@ export const SIGN_BRAND: LpTemplate = {
       heading: "進め方",
       lead: "",
       steps: [
-        { title: "ヒアリング", body: "お考えやご予算をうかがいます。", duration: "", image: null },
-        { title: "デザイン提案", body: "複数の案を、図と素材見本でご説明します。", duration: "◯日", image: null },
-        { title: "製作", body: "素材を選び、工房で丁寧に仕上げます。", duration: "◯日", image: null },
-        { title: "施工・お引き渡し", body: "現地に設置し、夜の見え方まで確認します。", duration: "◯日", image: null },
+        { title: "ヒアリング", body: "お考えやご予算をうかがいます。", duration: "", image: null, imageAlt: "" },
+        { title: "デザイン提案", body: "複数の案を、図と素材見本でご説明します。", duration: "◯日", image: null, imageAlt: "" },
+        { title: "製作", body: "素材を選び、工房で丁寧に仕上げます。", duration: "◯日", image: null, imageAlt: "" },
+        { title: "施工・お引き渡し", body: "現地に設置し、夜の見え方まで確認します。", duration: "◯日", image: null, imageAlt: "" },
       ],
     }),
     sec("clients", "logos", {
@@ -148,7 +148,7 @@ export const SIGN_BRAND: LpTemplate = {
         { ref: "auto:booking", label: "相談を申し込む", note: "", primary: true },
         { ref: "auto:tel", label: "", note: "受付 ◯:◯◯〜◯◯:◯◯", primary: false },
       ],
-      image: null,
+      image: null, imageAlt: "",
     }),
   ],
 };

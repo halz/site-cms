@@ -1,5 +1,6 @@
 import { image, list, LP_LIST_MAX, pickItems, safeUrl, str } from "@/lp/core/kit";
 import { defineSection } from "@/lp/core/section-def";
+import { ALT_MAX, resolveAlt } from "@/lp/core/seo-alt";
 
 /** 入力の上限(デザイン仕様 2.5)。bio = 紹介文(推奨: カード 80 字・1 人を大きく 140 字・一覧 60 字。表示が長いときは行数で省略する) */
 export const PEOPLE_LIMITS = { eyebrow: 24, heading: 24, lead: 60, name: 12, role: 14, bio: 140, fact: 12 } as const;
@@ -15,7 +16,7 @@ export const PEOPLE_LINK_LABELS: Record<PeopleLinkKind, string> = { instagram: "
 
 export type PeopleLink = { kind: PeopleLinkKind; url: string };
 /** facts = 札(いつも PEOPLE_FACTS 個。空は出さない)/ links = SNS など(いつも PEOPLE_LINKS 個。URL が空は出さない) */
-export type PeopleItem = { name: string; role: string; bio: string; facts: string[]; photo: string | null; links: PeopleLink[] };
+export type PeopleItem = { name: string; role: string; bio: string; facts: string[]; photo: string | null; photoAlt: string; links: PeopleLink[] };
 export type PeopleProps = { eyebrow: string; heading: string; lead: string; items: PeopleItem[] };
 
 export const newPeopleLink = (): PeopleLink => ({ kind: "instagram", url: "" });
@@ -25,6 +26,7 @@ export const newPeopleItem = (): PeopleItem => ({
   bio: "",
   facts: Array.from({ length: PEOPLE_FACTS }, () => ""),
   photo: null,
+  photoAlt: "",
   links: Array.from({ length: PEOPLE_LINKS }, newPeopleLink),
 });
 
@@ -52,9 +54,9 @@ export const people = defineSection<"people", PeopleProps>({
     heading: "スタッフ紹介",
     lead: "ご相談をうかがうスタッフです。気軽にお声がけください。",
     items: [
-      { name: "お名前 ◯◯", role: "代表", bio: "ご来店・ご依頼の窓口をしています。まずはお気軽にご相談ください。", facts: ["経験 ◯ 年", "", ""], photo: null, links: [{ kind: "instagram", url: "" }, { kind: "x", url: "" }] },
-      { name: "お名前 ◯◯", role: "スタッフ", bio: "丁寧な対応を心がけています。", facts: ["◯◯資格", "", ""], photo: null, links: [{ kind: "instagram", url: "" }, { kind: "x", url: "" }] },
-      { name: "お名前 ◯◯", role: "スタッフ", bio: "お客様のご要望を、いちばんに考えます。", facts: ["", "", ""], photo: null, links: [{ kind: "instagram", url: "" }, { kind: "x", url: "" }] },
+      { name: "お名前 ◯◯", role: "代表", bio: "ご来店・ご依頼の窓口をしています。まずはお気軽にご相談ください。", facts: ["経験 ◯ 年", "", ""], photo: null, photoAlt: "", links: [{ kind: "instagram", url: "" }, { kind: "x", url: "" }] },
+      { name: "お名前 ◯◯", role: "スタッフ", bio: "丁寧な対応を心がけています。", facts: ["◯◯資格", "", ""], photo: null, photoAlt: "", links: [{ kind: "instagram", url: "" }, { kind: "x", url: "" }] },
+      { name: "お名前 ◯◯", role: "スタッフ", bio: "お客様のご要望を、いちばんに考えます。", facts: ["", "", ""], photo: null, photoAlt: "", links: [{ kind: "instagram", url: "" }, { kind: "x", url: "" }] },
     ],
   }),
   normalize: (o, d) => ({
@@ -68,6 +70,7 @@ export const people = defineSection<"people", PeopleProps>({
           bio: str(x.bio, PEOPLE_LIMITS.bio),
           facts: Array.from({ length: PEOPLE_FACTS }, (_, i) => str(arr(x.facts)[i], PEOPLE_LIMITS.fact)),
           photo: image(x.photo),
+          photoAlt: str(x.photoAlt, ALT_MAX),
           links: Array.from({ length: PEOPLE_LINKS }, (_, i) => {
             const l = (arr(x.links)[i] ?? {}) as Record<string, unknown>;
             return { kind: (PEOPLE_LINK_KINDS as readonly unknown[]).includes(l.kind) ? (l.kind as PeopleLinkKind) : "instagram", url: snsUrl(l.url) };
@@ -80,6 +83,11 @@ export const people = defineSection<"people", PeopleProps>({
     { path: "items", label: "スタッフ", max: LP_LIST_MAX.people, create: newPeopleItem },
   ],
   rich: ["lead", "items.*.bio"],
+  // 写真の説明(alt): 自分の説明 → 名前。一覧(list)は写真なし。名前が空の人は公開ページに出ない(名前があるので見出しは使わない)
+  photos: (p, variant) =>
+    variant === "list"
+      ? []
+      : p.items.flatMap((it, i) => (it.name.trim() && it.photo ? [{ path: `items.${i}.photo`, altPath: `items.${i}.photoAlt`, alt: resolveAlt(it.photoAlt, it.name), label: `${i + 1} 人目` }] : [])),
   headerLinkLabel: "スタッフ",
   usesImage: (variant) => variant !== "list",
   ai: {

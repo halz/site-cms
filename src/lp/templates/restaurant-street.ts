@@ -53,25 +53,25 @@ export const RESTAURANT_STREET: LpTemplate = {
           name: "おすすめ料理",
           note: "例: 料理名と内容は見本です。",
           rows: [
-            { name: "名物 ◯◯の唐揚げ", price: "¥◯◯◯", from: false, unit: "", duration: "", desc: "外はカリッ、中はジューシー！", tag: "人気", photo: null },
-            { name: "◯◯の串盛り", price: "¥◯◯◯", from: false, unit: "", duration: "", desc: "炭火でじっくり焼きました。", tag: "", photo: null },
-            { name: "山盛りポテト", price: "¥◯◯◯", from: false, unit: "", duration: "", desc: "シェアして食べるのがおすすめ。", tag: "", photo: null },
+            { name: "名物 ◯◯の唐揚げ", price: "¥◯◯◯", from: false, unit: "", duration: "", desc: "外はカリッ、中はジューシー！", tag: "人気", photo: null, photoAlt: "" },
+            { name: "◯◯の串盛り", price: "¥◯◯◯", from: false, unit: "", duration: "", desc: "炭火でじっくり焼きました。", tag: "", photo: null, photoAlt: "" },
+            { name: "山盛りポテト", price: "¥◯◯◯", from: false, unit: "", duration: "", desc: "シェアして食べるのがおすすめ。", tag: "", photo: null, photoAlt: "" },
           ],
         },
         {
           name: "ドリンク",
           note: "例: ドリンクの名前と内容は見本です。",
           rows: [
-            { name: "生ビール", price: "¥◯◯◯", from: false, unit: "", duration: "", desc: "キンキンに冷えてます！", tag: "", photo: null },
-            { name: "サワー各種", price: "¥◯◯◯", from: true, unit: "", duration: "", desc: "果実たっぷり、◯種類。", tag: "", photo: null },
-            { name: "ソフトドリンク", price: "¥◯◯◯", from: true, unit: "", duration: "", desc: "お酒が苦手な人もどうぞ！", tag: "", photo: null },
+            { name: "生ビール", price: "¥◯◯◯", from: false, unit: "", duration: "", desc: "キンキンに冷えてます！", tag: "", photo: null, photoAlt: "" },
+            { name: "サワー各種", price: "¥◯◯◯", from: true, unit: "", duration: "", desc: "果実たっぷり、◯種類。", tag: "", photo: null, photoAlt: "" },
+            { name: "ソフトドリンク", price: "¥◯◯◯", from: true, unit: "", duration: "", desc: "お酒が苦手な人もどうぞ！", tag: "", photo: null, photoAlt: "" },
           ],
         },
         {
           name: "宴会コース",
           note: "例: 要予約・◯名様から",
           rows: [
-            { name: "飲み放題付きコース", price: "¥◯,◯◯◯", from: false, unit: "", duration: "", desc: "料理◯品と、◯時間の飲み放題。", tag: "お得", photo: null },
+            { name: "飲み放題付きコース", price: "¥◯,◯◯◯", from: false, unit: "", duration: "", desc: "料理◯品と、◯時間の飲み放題。", tag: "お得", photo: null, photoAlt: "" },
           ],
         },
       ],
@@ -83,9 +83,9 @@ export const RESTAURANT_STREET: LpTemplate = {
       heading: "お店のみんな",
       lead: "元気にお迎えします！",
       items: [
-        { name: "店長 ◯◯", role: "焼き場担当", bio: "とにかく焼くのが大好き。串の焼き加減はおまかせください！", facts: ["", "", ""], photo: null, links: [...NO_LINKS] },
-        { name: "ホール ◯◯", role: "接客担当", bio: "笑顔で声をかけます。気軽に話しかけてください！", facts: ["", "", ""], photo: null, links: [...NO_LINKS] },
-        { name: "料理長 ◯◯", role: "厨房担当", bio: "名物の唐揚げは、いつも私が揚げています。", facts: ["", "", ""], photo: null, links: [...NO_LINKS] },
+        { name: "店長 ◯◯", role: "焼き場担当", bio: "とにかく焼くのが大好き。串の焼き加減はおまかせください！", facts: ["", "", ""], photo: null, photoAlt: "", links: [...NO_LINKS] },
+        { name: "ホール ◯◯", role: "接客担当", bio: "笑顔で声をかけます。気軽に話しかけてください！", facts: ["", "", ""], photo: null, photoAlt: "", links: [...NO_LINKS] },
+        { name: "料理長 ◯◯", role: "厨房担当", bio: "名物の唐揚げは、いつも私が揚げています。", facts: ["", "", ""], photo: null, photoAlt: "", links: [...NO_LINKS] },
       ],
     }),
     sec("voices", "bubbles", {
@@ -104,9 +104,9 @@ export const RESTAURANT_STREET: LpTemplate = {
       limit: 3,
       staleDays: 180,
       items: [
-        { date: "", title: "例: 新メニュー登場！", body: "新しい名物料理が仲間入りしました！", tag: "新着", url: "", image: null },
-        { date: "", title: "例: ◯月の休業日のお知らせ", body: "お休みの日を、お知らせします。", tag: "営業", url: "", image: null },
-        { date: "", title: "例: 宴会コース受付中", body: "歓送迎会のご予約を受け付けています！", tag: "宴会", url: "", image: null },
+        { date: "", title: "例: 新メニュー登場！", body: "新しい名物料理が仲間入りしました！", tag: "新着", url: "", image: null, imageAlt: "" },
+        { date: "", title: "例: ◯月の休業日のお知らせ", body: "お休みの日を、お知らせします。", tag: "営業", url: "", image: null, imageAlt: "" },
+        { date: "", title: "例: 宴会コース受付中", body: "歓送迎会のご予約を受け付けています！", tag: "宴会", url: "", image: null, imageAlt: "" },
       ],
     }),
     sec("faq", "accordion", {
@@ -138,7 +138,7 @@ export const RESTAURANT_STREET: LpTemplate = {
         { ref: "auto:booking", label: "", note: "", primary: true },
         { ref: "auto:tel", label: "", note: "受付 ◯◯:◯◯〜◯◯:◯◯", primary: false },
       ],
-      image: null,
+      image: null, imageAlt: "",
     }),
   ],
 };

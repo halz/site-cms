@@ -13,7 +13,7 @@ export function GalleryFields({ section, doc, data, pageId, set }: FieldsProps<"
       {doc.theme.style !== undefined && <EyebrowField type={section.type} value={p.eyebrow} onChange={(v) => set("eyebrow", v)} />}
       <TextField label="見出し" value={p.heading} maxLength={80} onChange={(v) => set("heading", v)} />
       <TextField label="説明文（任意）" value={p.lead} multiline rows={2} maxLength={400} onChange={(v) => set("lead", v)} />
-      <GalleryField pageId={pageId} images={p.images} max={max} onCaption={(i, v) => set(`images.${i}.caption`, v)} onImages={(images) => set("images", images, false)} />
+      <GalleryField pageId={pageId} sectionId={section.id} images={p.images} max={max} onCaption={(i, v) => set(`images.${i}.caption`, v)} onAlt={(i, v) => set(`images.${i}.alt`, v)} onImages={(images) => set("images", images, false)} />
       <InstagramPicker
         posts={data.instagram?.posts ?? []}
         current={p.images.map((im) => im.src)}

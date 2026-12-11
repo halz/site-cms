@@ -87,7 +87,7 @@ describe("一覧のあるセクション", () => {
   it("ギャラリー: 説明だけを変え、写真の URL は変えない", () => {
     const g = { ...newSection("gallery", "g"), props: { heading: "h", lead: "", images: [{ src: "/site-assets/a", caption: "" }] } } as LpSectionOf<"gallery">;
     const next = applyProposal(g, { images: [{ caption: "春のボブ", src: "javascript:x" }] }, null) as LpSectionOf<"gallery">;
-    expect(next.props.images).toEqual([{ src: "/site-assets/a", caption: "春のボブ" }]);
+    expect(next.props.images).toEqual([{ src: "/site-assets/a", caption: "春のボブ", alt: "" }]);
   });
 
   it("お客様の声: ご感想は AI に見せず、変えない(見出しだけ)", () => {

@@ -6,6 +6,7 @@ import { describe, expect, it } from "vitest";
 import { buildTemplateDoc, LP_TEMPLATES } from "@/lp/templates";
 import { type LpDoc, normalizeLpDoc } from "../doc";
 import { sampleLeft } from "../sample";
+import { ALT_KEYS } from "./alt-keys";
 import legacy from "./fixtures/main-4e0cf49-docs.json";
 
 const EYEBROW_ADDED = new Set(["concept", "reasons", "faq", "access", "gallery", "map", "voices", "menu", "staff", "reviews", "instagram"]);
@@ -38,7 +39,7 @@ describe("eyebrow を必須の文字列にした互換", () => {
       const got = read.sections[i];
       const props = s.props as Record<string, unknown>;
       expect(got.props, `${s.type}: 保存値の項目は、そのまま残る`).toMatchObject(props);
-      const extra = Object.keys(got.props as object).filter((k) => !(k in props));
+      const extra = Object.keys(got.props as object).filter((k) => !(k in props) && !ALT_KEYS.has(k)); // 写真の説明の欄(空)は別
       expect(extra, `${s.type}: 加わる項目`).toEqual(EYEBROW_ADDED.has(s.type) && !("eyebrow" in props) ? ["eyebrow"] : []);
       if (extra.length) expect((got.props as Record<string, unknown>).eyebrow).toBe("");
     }

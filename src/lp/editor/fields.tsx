@@ -7,6 +7,7 @@ import type { LpButton, LpLinkData, LpSectionType } from "@/lp/core/doc";
 import { EYEBROW_MAX } from "@/lp/core/kit";
 import type { ListDef } from "@/lp/core/section-def";
 import { pageHrefId, parseRich } from "@/lp/core/rich";
+import { ALT_MAX, fieldDomId } from "@/lp/core/seo-alt";
 import { uploadImage } from "./actions";
 import type { LinkPage } from "./rich-toolbar";
 
@@ -66,6 +67,7 @@ export function TextField({
   placeholder,
   maxLength,
   hint,
+  fieldId,
 }: {
   label: string;
   value: string;
@@ -75,8 +77,11 @@ export function TextField({
   placeholder?: string;
   maxLength?: number;
   hint?: string;
+  /** 「直す」で、この欄に直接フォーカスを当てるための id(fieldDomId)。省略すると自動の id */
+  fieldId?: string;
 }) {
-  const id = useId();
+  const auto = useId();
+  const id = fieldId ?? auto;
   return (
     <div>
       <label className="label" htmlFor={id}>
@@ -91,6 +96,11 @@ export function TextField({
       {hint && <p className="mt-1.5 text-[12px] leading-relaxed text-soft">{hint}</p>}
     </div>
   );
+}
+
+/** 写真の説明の欄(写真の下に置く)。空のままなら、近くの文字(名前・見出しなど)を使う。path = 内容(props)の中の場所(例: "items.2.imageAlt") */
+export function PhotoAltField({ sectionId, path, value, onChange }: { sectionId: string; path: string; value: string; onChange: (v: string) => void }) {
+  return <TextField label="写真の説明" value={value} maxLength={ALT_MAX} placeholder="例: 窓際の席" hint="検索や読み上げのために使います。空のままなら、近くの文字を使います" fieldId={fieldDomId(sectionId, path)} onChange={onChange} />;
 }
 
 export function Toggle({ label, checked, onChange, hint }: { label: string; checked: boolean; onChange: (v: boolean) => void; hint?: string }) {
@@ -364,16 +374,21 @@ export function ListEditor<T extends Record<string, unknown>>({
 /** ギャラリーの写真(複数をまとめて追加・説明・並べ替え・削除) */
 export function GalleryField({
   pageId,
+  sectionId,
   images,
   max,
   onCaption,
+  onAlt,
   onImages,
 }: {
   pageId: number;
-  images: { src: string; caption: string }[];
+  /** 写真の説明の欄の id(fieldDomId)に使う */
+  sectionId: string;
+  images: { src: string; caption: string; alt: string }[];
   max: number;
   onCaption: (i: number, v: string) => void;
-  onImages: (images: { src: string; caption: string }[]) => void;
+  onAlt: (i: number, v: string) => void;
+  onImages: (images: { src: string; caption: string; alt: string }[]) => void;
 }) {
   const input = useRef<HTMLInputElement>(null);
   const { busy, error, uploadAll } = useLpImageUpload(pageId);
@@ -392,6 +407,7 @@ export function GalleryField({
           <img src={im.src} alt="" className="size-20 shrink-0 rounded-md object-cover" />
           <div className="min-w-0 flex-1 space-y-1.5">
             <input className="field" aria-label={`写真 ${i + 1} の説明`} value={im.caption} maxLength={80} placeholder="説明（任意）" onChange={(e) => onCaption(i, e.target.value)} />
+            <input id={fieldDomId(sectionId, `images.${i}.alt`)} className="field" aria-label={`写真 ${i + 1} の写真の説明`} value={im.alt} maxLength={ALT_MAX} placeholder="写真の説明（例: 窓際の席）" onChange={(e) => onAlt(i, e.target.value)} />
             <div className="flex items-center gap-1">
               <button type="button" className="btn-icon-ghost" aria-label={`写真 ${i + 1} を前へ`} disabled={i === 0} onClick={() => move(i, -1)}>
                 <ChevronUp />
@@ -423,7 +439,7 @@ export function GalleryField({
           let acc = images;
           if (files.length)
             void uploadAll(files, (url) => {
-              acc = [...acc, { src: url, caption: "" }];
+              acc = [...acc, { src: url, caption: "", alt: "" }];
               onImages(acc);
             }).finally(() => {
               if (input.current) input.current.value = "";
@@ -448,7 +464,7 @@ export function InstagramPicker({
   posts: { id: string; src: string; alt: string }[];
   current: string[];
   room: number;
-  onAdd: (items: { src: string; caption: string }[]) => void;
+  onAdd: (items: { src: string; caption: string; alt: string }[]) => void;
 }) {
   const [open, setOpen] = useState(false);
   const [picked, setPicked] = useState<string[]>([]);
@@ -493,7 +509,7 @@ export function InstagramPicker({
           className="btn-primary flex-1"
           disabled={!picked.length}
           onClick={() => {
-            onAdd(picked.map((src) => ({ src, caption: "" })));
+            onAdd(picked.map((src) => ({ src, caption: "", alt: "" })));
             setPicked([]);
             setOpen(false);
           }}

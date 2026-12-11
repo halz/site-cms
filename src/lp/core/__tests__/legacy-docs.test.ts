@@ -4,6 +4,7 @@
 // 空の文字列・空の配列は「入力された値」なので、そのまま残る
 import { describe, expect, it } from "vitest";
 import { defaultProps, LP_SECTION_TYPES, type LpDoc, normalizeLpDoc } from "../doc";
+import { withoutEmptyAlt } from "./alt-keys";
 import legacy from "./fixtures/main-4e0cf49-docs.json";
 
 /** P6b で英字の小見出し(eyebrow)の項目が足された従来の種類(それまで eyebrow を持たなかったもの) */
@@ -32,7 +33,8 @@ describe("main(段階 1A より前)で作った文書", () => {
     // 変わるのは、段階 1B(後半)で足した「固定ボタン」の設定と、P6b で足した「英字の小見出し」(eyebrow。従来の種類のうち見出しを持つもの。空 = 自動)だけ。
     // 保存済みのページは「出さない」・空(見た目は変わらない。従来方式は eyebrow を使わない)
     const withEyebrow = { ...doc, sections: doc.sections.map((s) => (EYEBROW_ADDED.has(s.type) ? { ...s, props: { eyebrow: "", ...s.props } } : s)) };
-    expect(normalizeLpDoc(doc)).toEqual({ ...withEyebrow, fixedCta: { mode: "none", items: [] } });
+    // 写真の説明(alt)の欄は空で加わるだけ(それを除くと 1 文字も変わらない)
+    expect(withoutEmptyAlt(normalizeLpDoc(doc))).toEqual({ ...withEyebrow, fixedCta: { mode: "none", items: [] } });
   });
 
   it("旧い既定の文は、新しい既定の文に置き換わらない", () => {
