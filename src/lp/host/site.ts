@@ -10,8 +10,9 @@ export const lpSite: LpSite = {
     promotions: { href: "/admin/settings", label: "設定" },
     instagram: { href: "/admin/settings/instagram", label: "設定 → Instagram 連携" },
     google: { href: "/admin/settings/google", label: "設定 → Google 連携" },
+    sns: { href: "/admin/settings#sns", label: "設定 → SNS・連絡先" },
   },
 };
 
 /** 「検索での見つかりやすさ」の「直す」で開く設定の画面(店舗情報・検索と AI への表示・Instagram 連携) */
-export const lpSettingsPath = { shop: lpSite.adminLinks.shop.href, search: "/admin/settings/search", instagram: lpSite.adminLinks.instagram.href } as const;
+export const lpSettingsPath = { shop: lpSite.adminLinks.shop.href, search: "/admin/settings/search", instagram: lpSite.adminLinks.instagram.href, sns: "/admin/settings" } as const;

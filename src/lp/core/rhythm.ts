@@ -18,6 +18,7 @@ import { worksFilled } from "@/lp/sections/industry/works/def";
 import { visibleNews } from "@/lp/sections/core/news/def";
 import { shownPriceCategories } from "@/lp/sections/core/price/def";
 import { pickReviews } from "@/lp/sections/social/reviews/def";
+import { showableSnsItems } from "./sns";
 
 // ---- 数え方 ----
 
@@ -87,6 +88,11 @@ export function sectionMetrics(s: LpSection, data: LpData): LpMetrics {
       const posts = (data.instagram?.posts ?? []).slice(0, s.props.count).length;
       const followOnly = Boolean(data.instagram) && s.props.showButton && s.props.buttonLabel.trim() !== "";
       return posts || followOnly ? m(posts, 0, { media: posts > 0 }) : NONE;
+    }
+    case "sns": {
+      // 公開ページに出る項目(URL が読めるもの・LINE は登録があるもの)。埋め込むのは、案 B 以外
+      const xs = showableSnsItems(s.props.items, data.sns, data.contacts);
+      return xs.length ? m(xs.length, 0, { media: s.variant !== "links" && xs.some((x) => x.embed !== null) }) : NONE;
     }
     case "reviews": {
       const g = data.googleReviews;

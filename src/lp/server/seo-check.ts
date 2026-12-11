@@ -16,6 +16,7 @@ const slimData = (d: LpData): SeoBase["data"] => ({
   booking: d.booking,
   instagram: d.instagram ? { ...d.instagram, posts: [] } : null,
   contacts: d.contacts,
+  sns: d.sns,
   map: d.map,
   today: d.today,
 });

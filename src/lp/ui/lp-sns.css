@@ -1,0 +1,477 @@
+/*
+ * SNS・動画セクション(P10 sns)の見た目。クラスは lp-sns-*。表示(sections/social/sns/view.tsx・ui/sns-embed.tsx)は、クラスと data-* を付けるだけで、値はここに置く。
+ *
+ * 書き方の約束(lp-style.css・lp-industry.css と同じ): セレクタ全体を 1 つの :where() で包み、詳しさを 0 にする。このファイルは lp-style.css の後に読む(globals.css)。
+ * 幅の切り替えは 768px(@container (min-width: 48rem) = LpRoot が基準)だけ。position: fixed は使わない。
+ * 例外: Threads は幅 368px 未満では埋め込みを出さずリンクだけにする(Threads の埋め込みが要る幅)。Threads のカードだけを container にして、カードの幅で決める。
+ *
+ * 色・角丸・余白は、スタイルのトークンから。従来方式(スタイル無し)のトークンは --lp-bg・--lp-surface・--lp-fg・--lp-muted・--lp-line・--lp-accent・--lp-accent-fg だけなので、
+ * 足りないものは var(--lp-x, 代わりの値) で補う。強調色は「文字」には使わない(読めなくなるため)
+ */
+:where(.lp-sns) {
+  --s-acc-text: var(--lp-accent-text, var(--lp-fg));
+  --s-line: var(--lp-line, rgb(0 0 0 / 0.12));
+  --s-card: var(--lp-card-bg, var(--lp-surface));
+  --s-r-card: var(--lp-r-card, 1rem);
+  --s-r-btn: var(--lp-r-btn, 9999px);
+  --s-gap: var(--lp-gap-sp, 1.25rem);
+  --s-small: var(--lp-fs-small, 13px);
+  --s-strong: var(--lp-fw-strong, 600);
+}
+@container (min-width: 48rem) {
+  :where(.lp-sns) {
+    --s-gap: var(--lp-gap-pc, 1.5rem);
+  }
+}
+
+/* ---- 並べ方: スマホ 1 列 / PC は件数で決める(1 = 中央に最大 560px・2 = 2 列・3 = 3 列・4 = 2×2・5〜6 = 3 列)。上をそろえる ---- */
+:where(.lp-sns-grid) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: var(--s-gap);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+@container (min-width: 48rem) {
+  :where(.lp-sns-grid[data-n="1"]) {
+    grid-template-columns: minmax(0, 560px);
+    justify-content: center;
+  }
+  :where(.lp-sns-grid:is([data-n="2"], [data-n="4"])) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  :where(.lp-sns-grid:is([data-n="3"], [data-n="5"], [data-n="6"])) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+:where(.lp-sns-grid > li) {
+  min-width: 0;
+}
+
+/* ---- 部品: 文字のタイル(会社のロゴは使わない) ---- */
+:where(.lp-sns-tile) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background: var(--lp-fg);
+  color: var(--lp-bg);
+  font: 700 13px/1 system-ui, sans-serif;
+  letter-spacing: 0;
+}
+:where(.lp-sns-name) {
+  display: block;
+  color: var(--lp-fg);
+  font-size: 15px;
+  font-weight: var(--s-strong);
+  line-height: 1.4;
+}
+:where(.lp-sns-sub) {
+  display: block;
+  color: var(--lp-muted);
+  font-size: var(--s-small);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+:where(.lp-sns-sub > *) {
+  margin: 0;
+}
+
+/* ---- 案 A・C: 埋め込みのカード(上の帯 + 下に埋め込みの場所) ---- */
+:where(.lp-sns-card) {
+  display: block;
+  overflow: hidden;
+  padding: 0;
+}
+:where(.lp-sns-hd) {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 56px;
+  padding: 6px 6px 6px 12px;
+}
+:where(.lp-sns-hd > .lp-sns-hdtext) {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+:where(.lp-sns-open) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  min-width: 44px;
+  min-height: 44px;
+  color: var(--s-acc-text);
+  text-decoration: none;
+}
+:where([data-lp-root]:not([data-lp-style]) .lp-sns-open) {
+  color: var(--lp-fg);
+}
+:where(.lp-sns-open svg) {
+  width: 20px;
+  height: 20px;
+}
+:where(.lp-sns-body) {
+  border-top: 1px solid var(--s-line);
+}
+
+/* 埋め込みの場所。高さは種類ごとの定数(core/sns.ts)を style で渡す。読み込み中・失敗・押す前でも同じ高さを取り、表示が動かないようにする */
+:where(.lp-sns-emb) {
+  position: relative;
+  width: 100%;
+  overflow: hidden;
+  background: var(--lp-bg);
+}
+:where(.lp-sns-emb[data-state="failed"]) {
+  min-height: 120px;
+}
+:where(.lp-sns-emb[data-kind="youtube"]) {
+  aspect-ratio: 16 / 9;
+}
+:where(.lp-sns-emb[data-kind="youtube"][data-state="failed"]) {
+  aspect-ratio: auto;
+}
+:where(.lp-sns-emb iframe) {
+  display: block;
+  width: 100%;
+  border: 0;
+}
+:where(.lp-sns-emb[data-kind="youtube"] iframe) {
+  height: 100%;
+}
+:where(.lp-sns-emb[data-kind="tiktok"] iframe) {
+  max-width: 325px;
+  margin-inline: auto;
+}
+:where(.lp-sns-emb[data-kind="tiktok"]) {
+  display: flex;
+  justify-content: center;
+}
+:where(.lp-sns-emb[data-state="ready"] > .lp-sns-slot) {
+  min-height: 0;
+}
+:where(.lp-sns-slot) {
+  width: 100%;
+}
+:where(.lp-sns-slot[hidden]) {
+  display: none;
+}
+
+/* 読み込み中: 淡い面が流れる(動きを減らす設定では止める) */
+:where(.lp-sns-load) {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 12px;
+  background: linear-gradient(100deg, var(--lp-surface) 30%, var(--lp-bg) 50%, var(--lp-surface) 70%);
+  background-size: 300% 100%;
+  color: var(--lp-muted);
+  font-size: var(--s-small);
+  text-align: center;
+  line-height: 1.7;
+}
+@media (prefers-reduced-motion: no-preference) {
+  :where(.lp-sns-load) {
+    animation: lp-sns-shimmer 1.6s linear infinite;
+  }
+}
+@keyframes lp-sns-shimmer {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: 0 0;
+  }
+}
+
+/* 押す前(リンクだけ・確認)と、失敗のときの中身 */
+:where(.lp-sns-fb) {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: inherit;
+  height: 100%;
+  padding: 16px;
+  text-align: center;
+}
+:where(.lp-sns-fb > p) {
+  margin: 0;
+  color: var(--lp-muted);
+  font-size: var(--s-small);
+  line-height: 1.7;
+}
+:where(.lp-sns-fb .lp-sns-small) {
+  font-size: 12px;
+}
+:where(.lp-sns-btn) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 8px 20px;
+  border-radius: var(--s-r-btn);
+  border: var(--lp-bw, 1px) solid var(--lp-accent);
+  background: var(--lp-accent);
+  color: var(--lp-accent-fg);
+  font-size: 14px;
+  font-weight: var(--s-strong);
+  line-height: 1.3;
+  text-decoration: none;
+  cursor: pointer;
+}
+:where(.lp-sns-btn[data-quiet]) {
+  background: transparent;
+  color: var(--lp-fg);
+  border-color: var(--s-line);
+}
+:where(.lp-sns-textlink) {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--s-acc-text);
+  font-size: var(--s-small);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+:where([data-lp-root]:not([data-lp-style]) .lp-sns-textlink) {
+  color: var(--lp-fg);
+}
+
+/* iframe の種類(YouTube・TikTok)で、枠は読み込めたが中身は確かめられないとき: 枠の下に、いつも 1 行の逃げ道を出す */
+:where(.lp-sns-shown) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  column-gap: 0.4em;
+  margin: 0;
+  padding: 0 12px;
+  color: var(--lp-muted);
+  font-size: var(--s-small);
+  line-height: 1.7;
+  text-align: center;
+}
+
+/* Threads: カードの幅が 368px 未満のときは、埋め込みを出さず、リンクだけにする */
+:where(.lp-sns-card[data-kind="threads"]) {
+  container-type: inline-size;
+  container-name: lp-sns-card;
+}
+:where(.lp-sns-narrow) {
+  display: flex;
+  justify-content: center;
+  padding: 12px;
+  text-align: center;
+}
+@container lp-sns-card (min-width: 368px) {
+  :where(.lp-sns-narrow) {
+    display: none;
+  }
+}
+@container lp-sns-card (max-width: 367.98px) {
+  :where(.lp-sns-card[data-kind="threads"] .lp-sns-emb) {
+    display: none;
+  }
+}
+
+/* LINE: 自前のボタン(公式の緑 #06C755 の地・文字は #161616) */
+:where(.lp-sns-line) {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 12px 20px;
+}
+:where(.lp-sns-linebtn) {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+  padding: 6px 20px 6px 8px;
+  border-radius: 999px;
+  background: #06c755;
+  color: #161616;
+  font-size: 15px;
+  font-weight: 700;
+  text-decoration: none;
+}
+:where(.lp-sns-linebtn .lp-sns-tile) {
+  background: #161616;
+  color: #06c755;
+  border-radius: 999px;
+}
+:where(.lp-sns-qr) {
+  display: none;
+  width: 132px;
+  height: 132px;
+  border: 2px solid #06c755;
+  border-radius: 8px;
+  background: #fff;
+  object-fit: contain;
+}
+:where(.lp-sns-qrcap) {
+  display: none;
+  margin: -4px 0 0;
+  color: var(--lp-muted);
+  font-size: var(--s-small);
+  line-height: 1.7;
+  text-align: center;
+}
+@container (min-width: 48rem) {
+  :where(.lp-sns-qr) {
+    display: block;
+  }
+  :where(.lp-sns-qrcap) {
+    display: block;
+  }
+}
+
+/* ---- 案 B: リンクカード(カード全体がリンク) ---- */
+:where(.lp-sns-link) {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 64px;
+  padding: 12px 14px;
+  color: inherit;
+  text-decoration: none;
+}
+:where(.lp-sns-link > .lp-sns-hdtext) {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+:where(.lp-sns-go) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  min-width: 44px;
+  min-height: 44px;
+  color: var(--s-acc-text);
+}
+:where([data-lp-root]:not([data-lp-style]) .lp-sns-go) {
+  color: var(--lp-fg);
+}
+:where(.lp-sns-go svg) {
+  width: 20px;
+  height: 20px;
+}
+:where(.lp-sns-host) {
+  display: block;
+  color: var(--lp-muted);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+/* ---- 案 C: 1 本を大きく(先頭を大きなカード・残りは札) ---- */
+:where(.lp-sns-feature) {
+  max-width: 720px;
+  margin-inline: auto;
+}
+:where(.lp-sns-chips) {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+  margin: 20px 0 0;
+  padding: 0;
+  list-style: none;
+}
+:where(.lp-sns-chip) {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 4px 14px 4px 6px;
+  border-radius: 999px;
+  background: var(--lp-surface);
+  color: var(--lp-fg);
+  font-size: var(--s-small);
+  font-weight: var(--s-strong);
+  text-decoration: none;
+}
+:where(.lp-sns-chip .lp-sns-tile) {
+  width: 32px;
+  height: 32px;
+  border-radius: 999px;
+}
+
+/* ---- 注意書き(外部の表示があるときだけ) ---- */
+:where(.lp-sns-privacy) {
+  margin: 20px 0 0;
+  color: var(--lp-muted);
+  font-size: 12px;
+  line-height: 1.8;
+  text-align: center;
+}
+@container (min-width: 48rem) {
+  :where(.lp-sns-privacy) {
+    margin-top: 24px;
+  }
+}
+:where(.lp-sns-plink:not(:has(a))) {
+  display: none;
+}
+:where(.lp-sns-plink a) {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--s-acc-text);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+:where([data-lp-root]:not([data-lp-style]) .lp-sns-plink a) {
+  color: var(--lp-fg);
+}
+
+/* 文字だけのタイル(LINE など長いもの)は、文字を小さく */
+:where(.lp-sns-tile[data-kind="line"]) {
+  font-size: 10px;
+}
+:where(.lp-sns-link) {
+  position: relative;
+}
+
+/* ---- 編集画面: 外部は読み込まない。同じ大きさの目印の枠と、表示されない項目の理由 ---- */
+:where(.lp-sns-ph) {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  width: 100%;
+  background: var(--lp-bg);
+  color: var(--lp-muted);
+  font-size: var(--s-small);
+  text-align: center;
+}
+:where(.lp-sns-ph[data-kind="youtube"]) {
+  aspect-ratio: 16 / 9;
+}
+:where(.lp-sns-off) {
+  margin: 0;
+  padding: 0 12px 10px;
+  color: var(--lp-muted);
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+/* 読み上げ専用(画面には出さない) */
+:where(.lp-sns-sr) {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}

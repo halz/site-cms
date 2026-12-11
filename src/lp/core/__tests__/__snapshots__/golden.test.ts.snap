@@ -2451,6 +2451,116 @@ exports[`AI 編集 > service: AI の答えの形・今の内容・直せる場�
 }
 `;
 
+exports[`AI 編集 > sns: AI の答えの形・今の内容・直せる場所 1`] = `
+{
+  "current": {
+    "heading": "SNS・動画",
+    "items": [
+      {
+        "title": "店内のようす",
+      },
+      {
+        "title": "",
+      },
+    ],
+    "lead": "",
+    "variant": "cards",
+  },
+  "parts": [
+    {
+      "label": "見出し",
+      "path": "heading",
+    },
+    {
+      "label": "要約",
+      "path": "lead",
+    },
+    {
+      "label": "項目 1 の見出し",
+      "path": "items.0.title",
+    },
+    {
+      "label": "項目 2 の見出し",
+      "path": "items.1.title",
+    },
+  ],
+  "schema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "proposals": {
+        "description": "3 つの案",
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "fields": {
+              "additionalProperties": false,
+              "properties": {
+                "heading": {
+                  "description": "見出し(16 文字程度)",
+                  "type": "string",
+                },
+                "items": {
+                  "description": "項目。今の項目と同じ数・同じ順番で返す",
+                  "items": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "title": {
+                        "description": "項目の見出し(20 文字以内。空でもよい)",
+                        "type": "string",
+                      },
+                    },
+                    "required": [
+                      "title",
+                    ],
+                    "type": "object",
+                  },
+                  "type": "array",
+                },
+                "lead": {
+                  "description": "1 行の要約(60 文字以内。空でもよい)",
+                  "type": "string",
+                },
+                "variant": {
+                  "description": "デザイン案の ID",
+                  "enum": [
+                    "cards",
+                    "links",
+                    "feature",
+                  ],
+                  "type": "string",
+                },
+              },
+              "required": [
+                "variant",
+                "heading",
+                "lead",
+                "items",
+              ],
+              "type": "object",
+            },
+            "summary": {
+              "description": "この案の特徴を 20 文字程度で(例: 短く言い切る)",
+              "type": "string",
+            },
+          },
+          "required": [
+            "summary",
+            "fields",
+          ],
+          "type": "object",
+        },
+        "type": "array",
+      },
+    },
+    "required": [
+      "proposals",
+    ],
+    "type": "object",
+  },
+}
+`;
+
 exports[`AI 編集 > staff: AI の答えの形・今の内容・直せる場所 1`] = `
 {
   "current": {
@@ -4522,6 +4632,60 @@ exports[`セクションの種類ごとの決まり > service: 名前・デザ�
 }
 `;
 
+exports[`セクションの種類ごとの決まり > sns: 名前・デザイン案・既定値・ヘッダーの名前・AI に直してもらえる場所 1`] = `
+{
+  "def": {
+    "description": "YouTube・X・TikTok・Instagram・Facebook・Threads の投稿や動画を、URL を貼って並べる(LINE の友だち追加も)",
+    "label": "SNS・動画",
+    "variants": [
+      {
+        "id": "cards",
+        "label": "カード並び(埋め込み)",
+      },
+      {
+        "id": "links",
+        "label": "リンクカード(埋め込みなし)",
+      },
+      {
+        "id": "feature",
+        "label": "1 本を大きく",
+      },
+    ],
+  },
+  "defaults": {
+    "eyebrow": "",
+    "heading": "SNS・動画",
+    "items": [],
+    "lead": "",
+  },
+  "headerLabel": "SNS",
+  "textParts": [
+    {
+      "label": "見出し",
+      "path": "heading",
+    },
+    {
+      "label": "要約",
+      "path": "lead",
+    },
+  ],
+  "usesImage": [
+    [
+      "cards",
+      false,
+    ],
+    [
+      "links",
+      false,
+    ],
+    [
+      "feature",
+      false,
+    ],
+  ],
+}
+`;
+
 exports[`セクションの種類ごとの決まり > staff: 名前・デザイン案・既定値・ヘッダーの名前・AI に直してもらえる場所 1`] = `
 {
   "def": {
@@ -4899,6 +5063,7 @@ exports[`セクションの種類ごとの決まり > 種類の並び順(追加�
   "gallery",
   "instagram",
   "reviews",
+  "sns",
   "map",
   "area",
   "voices",

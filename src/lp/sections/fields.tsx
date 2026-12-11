@@ -32,6 +32,7 @@ import { MenuFields } from "./salon/menu/fields";
 import { StaffFields } from "./salon/staff/fields";
 import { InstagramFields } from "./social/instagram/fields";
 import { ReviewsFields } from "./social/reviews/fields";
+import { SnsFields } from "./social/sns/fields";
 
 /** 種類ごとの編集フォーム。登録した種類(defs.ts)に編集フォームが無いと、ここで型のエラーになる */
 export const SECTION_FIELDS: { [T in LpSectionType]: ComponentType<FieldsProps<T>> } = {
@@ -44,6 +45,7 @@ export const SECTION_FIELDS: { [T in LpSectionType]: ComponentType<FieldsProps<T
   gallery: GalleryFields,
   instagram: InstagramFields,
   reviews: ReviewsFields,
+  sns: SnsFields,
   map: MapFields,
   voices: VoicesFields,
   faq: FaqFields,

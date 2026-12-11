@@ -32,6 +32,7 @@ import { Menu } from "./salon/menu/view";
 import { Staff } from "./salon/staff/view";
 import { Instagram } from "./social/instagram/view";
 import { GoogleReviews } from "./social/reviews/view";
+import { Sns } from "./social/sns/view";
 
 /** 種類ごとの表示。登録した種類(defs.ts)に表示が無いと、ここで型のエラーになる */
 export const SECTION_VIEWS: { [T in LpSectionType]: ComponentType<SectionProps<T>> } = {
@@ -44,6 +45,7 @@ export const SECTION_VIEWS: { [T in LpSectionType]: ComponentType<SectionProps<T
   gallery: Gallery,
   instagram: Instagram,
   reviews: GoogleReviews,
+  sns: Sns,
   map: GoogleMap,
   voices: Voices,
   faq: Faq,

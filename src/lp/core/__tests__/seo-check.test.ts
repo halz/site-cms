@@ -3,6 +3,7 @@ import { type LpDoc, normalizeLpDoc } from "../doc";
 import { gbpKey } from "../seo-gbp";
 import { seoCheck, type SeoCheckId, type SeoCheckInput, seoOpenItems, seoSummary } from "../seo-check";
 import { DEFAULT_SEO_SETTINGS } from "../seo-settings";
+import { DEFAULT_LP_SNS } from "../sns";
 
 const shop = { name: "ロタ美容室", phone: "03-1234-5678", address: "東京都渋谷区神南 1-2-3", openMin: 600, closeMin: 1140, closedWeekdays: [] as number[] };
 const sec = (id: string, type: string, props: Record<string, unknown> = {}, extra: Record<string, unknown> = {}) => ({ id, type, props, ...extra });
@@ -11,7 +12,7 @@ const heroOk = sec("h1", "hero", { title: "髪も心も、ほどける場所。"
 const input = (o: Partial<SeoCheckInput> = {}): SeoCheckInput => ({
   doc: mkDoc([heroOk]),
   pageTitle: "ホーム",
-  data: { shop, booking: { enabled: false, url: "" }, instagram: null, contacts: [], map: { embedUrl: null, directionsUrl: null, live: true }, today: "2026-03-10" },
+  data: { shop, booking: { enabled: false, url: "" }, instagram: null, contacts: [], sns: DEFAULT_LP_SNS, map: { embedUrl: null, directionsUrl: null, live: true }, today: "2026-03-10" },
   seo: DEFAULT_SEO_SETTINGS,
   gbpCheck: null,
   otherTitles: [],
@@ -55,7 +56,7 @@ describe("title", () => {
   it("10〜40 文字・店名を含む・重複なし = 良い", () => expect(get("title", withTitle("ロタ美容室 | 渋谷の美容室")).ok).toBe(true));
   it("① 店名なし(店名が未設定なら免除)", () => {
     expect(get("title", withTitle("渋谷の小さな美容室のご案内ページ")).reason).toContain("お店の名前が入っていません");
-    const noShop = { shop: { ...shop, name: "" }, booking: { enabled: false, url: "" }, instagram: null, contacts: [], map: null as never, today: "2026-03-10" };
+    const noShop = { shop: { ...shop, name: "" }, booking: { enabled: false, url: "" }, instagram: null, contacts: [], sns: DEFAULT_LP_SNS, map: null as never, today: "2026-03-10" };
     expect(get("title", { ...withTitle("渋谷の小さな美容室のご案内ページ"), data: noShop }).ok).toBe(true);
   });
   it("② 41 文字以上は長い(文字数つき)", () => {
@@ -200,12 +201,14 @@ describe("map / sns", () => {
     expect(get("map", { otherPagesHavePlace: true }).ok).toBe(true);
     expect(get("map", { doc: mkDoc([heroOk, sec("a1", "access", {}, { hidden: true })]) }).ok).toBe(false);
   });
-  it("sns: Instagram があれば良い(LINE だけでは良くならない)", () => {
+  it("sns: SNS のアカウント(Instagram・X・YouTube など)が 1 つでもあれば良い(LINE だけでは良くならない)", () => {
     expect(get("sns").ok).toBe(false);
-    expect(get("sns").fix).toEqual({ kind: "settings", to: "instagram", anchor: "instagram" });
-    expect(get("sns").reason).toBe("Instagram のアカウントが登録されていません。登録すると、ページの下や、検索への情報にも使われます。");
+    expect(get("sns").fix).toEqual({ kind: "settings", to: "sns", anchor: "sns" });
+    expect(get("sns").reason).toBe("SNS のアカウントが登録されていません。登録すると、ページの下や、検索への情報にも使われます。");
+    expect(get("sns", { data: { ...input().data, sns: { ...DEFAULT_LP_SNS, lineId: "@shop" } } }).ok).toBe(false);
+    expect(get("sns", { data: { ...input().data, sns: { ...DEFAULT_LP_SNS, x: "https://x.com/rota" } } }).ok).toBe(true);
     expect(get("sns", { data: { ...input().data, instagram: { username: "rota", profileUrl: "https://www.instagram.com/rota/", connected: false, posts: [] } } }).ok).toBe(true);
-    expect(get("sns", { data: { ...input().data, instagram: { username: "rota", profileUrl: "https://www.instagram.com/rota/", connected: false, posts: [] } } }).reason).toBe("Instagram のアカウントが登録されています。");
+    expect(get("sns", { data: { ...input().data, instagram: { username: "rota", profileUrl: "https://www.instagram.com/rota/", connected: false, posts: [] } } }).reason).toBe("SNS のアカウントが登録されています。");
   });
 });
 

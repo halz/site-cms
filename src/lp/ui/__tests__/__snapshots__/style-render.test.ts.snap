@@ -1,5 +1,29 @@
 // Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
 
+exports[`スタイルあり > bold > SNS・動画(P10): 密度 airy 1`] = `
+{
+  "editing": "6555 ed1ed6c4aff71c4d",
+  "empty": "9741 42bda63901f574bb",
+  "public": "11094 cdad3eff453bc8a4",
+}
+`;
+
+exports[`スタイルあり > bold > SNS・動画(P10): 密度 normal 1`] = `
+{
+  "editing": "6555 ed1ed6c4aff71c4d",
+  "empty": "9743 28ce0b5dfc0e9acd",
+  "public": "11096 6bb7a71120e12f2b",
+}
+`;
+
+exports[`スタイルあり > bold > SNS・動画(P10): 密度 tight 1`] = `
+{
+  "editing": "6555 ed1ed6c4aff71c4d",
+  "empty": "9742 1930ecc3ab91b4ed",
+  "public": "11095 b7e7f75900ae511c",
+}
+`;
+
 exports[`スタイルあり > bold > 密度 airy 1`] = `
 {
   "editing": "178523 1516445cd4adf02f",
@@ -69,6 +93,30 @@ exports[`スタイルあり > bold > 業種向け 4 種類: 密度 tight 1`] = `
   "editing": "28964 c5332dacefbd4e01",
   "empty": "23605 a70cab65d4235269",
   "public": "24958 c9bac71444dc1bd9",
+}
+`;
+
+exports[`スタイルあり > classic > SNS・動画(P10): 密度 airy 1`] = `
+{
+  "editing": "6555 ed1ed6c4aff71c4d",
+  "empty": "9554 a2066d3089af01ad",
+  "public": "10907 087ef5f602397047",
+}
+`;
+
+exports[`スタイルあり > classic > SNS・動画(P10): 密度 normal 1`] = `
+{
+  "editing": "6555 ed1ed6c4aff71c4d",
+  "empty": "9556 5806121a66c717c7",
+  "public": "10909 e5ed4d90e9309dd2",
+}
+`;
+
+exports[`スタイルあり > classic > SNS・動画(P10): 密度 tight 1`] = `
+{
+  "editing": "6555 ed1ed6c4aff71c4d",
+  "empty": "9555 6fb239e50f19d102",
+  "public": "10908 900403b71d161fc0",
 }
 `;
 
@@ -144,6 +192,30 @@ exports[`スタイルあり > classic > 業種向け 4 種類: 密度 tight 1`] 
 }
 `;
 
+exports[`スタイルあり > minimal > SNS・動画(P10): 密度 airy 1`] = `
+{
+  "editing": "6555 ed1ed6c4aff71c4d",
+  "empty": "9718 54fe2206fdff2680",
+  "public": "11071 b4e3ad8fa3e42b79",
+}
+`;
+
+exports[`スタイルあり > minimal > SNS・動画(P10): 密度 normal 1`] = `
+{
+  "editing": "6555 ed1ed6c4aff71c4d",
+  "empty": "9720 67a78adf8fce004d",
+  "public": "11073 eff106c3943da6db",
+}
+`;
+
+exports[`スタイルあり > minimal > SNS・動画(P10): 密度 tight 1`] = `
+{
+  "editing": "6555 ed1ed6c4aff71c4d",
+  "empty": "9719 6bdaa735b8150334",
+  "public": "11072 a23373d1ac61ff14",
+}
+`;
+
 exports[`スタイルあり > minimal > 密度 airy 1`] = `
 {
   "editing": "178523 1516445cd4adf02f",
@@ -216,6 +288,30 @@ exports[`スタイルあり > minimal > 業種向け 4 種類: 密度 tight 1`] 
 }
 `;
 
+exports[`スタイルあり > natural > SNS・動画(P10): 密度 airy 1`] = `
+{
+  "editing": "6555 ed1ed6c4aff71c4d",
+  "empty": "9632 bbfe4916ac64d8ad",
+  "public": "10985 85e83c96cfcf2e2c",
+}
+`;
+
+exports[`スタイルあり > natural > SNS・動画(P10): 密度 normal 1`] = `
+{
+  "editing": "6555 ed1ed6c4aff71c4d",
+  "empty": "9634 63e9ffe291674c66",
+  "public": "10987 b265418ad12cbfae",
+}
+`;
+
+exports[`スタイルあり > natural > SNS・動画(P10): 密度 tight 1`] = `
+{
+  "editing": "6555 ed1ed6c4aff71c4d",
+  "empty": "9633 5552e6cb85407b3c",
+  "public": "10986 23d38a0f2cea9bfe",
+}
+`;
+
 exports[`スタイルあり > natural > 密度 airy 1`] = `
 {
   "editing": "178523 1516445cd4adf02f",
@@ -285,6 +381,30 @@ exports[`スタイルあり > natural > 業種向け 4 種類: 密度 tight 1`] 
   "editing": "28964 c5332dacefbd4e01",
   "empty": "23496 65bb22bd528fc0c3",
   "public": "24849 051f8f169807a431",
+}
+`;
+
+exports[`スタイルあり > pop > SNS・動画(P10): 密度 airy 1`] = `
+{
+  "editing": "6555 ed1ed6c4aff71c4d",
+  "empty": "9892 6788d0e4ca92e0f9",
+  "public": "11245 e136b483a14dee59",
+}
+`;
+
+exports[`スタイルあり > pop > SNS・動画(P10): 密度 normal 1`] = `
+{
+  "editing": "6555 ed1ed6c4aff71c4d",
+  "empty": "9894 80c7054dfe4dc4aa",
+  "public": "11247 b4543a4edffd05ca",
+}
+`;
+
+exports[`スタイルあり > pop > SNS・動画(P10): 密度 tight 1`] = `
+{
+  "editing": "6555 ed1ed6c4aff71c4d",
+  "empty": "9893 c67ec64b78a860c6",
+  "public": "11246 853b20d3a46f2f79",
 }
 `;
 

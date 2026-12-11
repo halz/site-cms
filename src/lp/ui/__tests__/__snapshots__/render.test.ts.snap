@@ -567,6 +567,33 @@ exports[`セクションの表示(種類 × デザイン案) > service / photo 1
 }
 `;
 
+exports[`セクションの表示(種類 × デザイン案) > sns / cards 1`] = `
+{
+  "editing": "2283 027bdf20130ab21b",
+  "emptyEditing": "511 3d32ede819e4e156",
+  "emptyPublic": "0 e3b0c44298fc1c14",
+  "public": "2603 f472418f354d4a27",
+}
+`;
+
+exports[`セクションの表示(種類 × デザイン案) > sns / feature 1`] = `
+{
+  "editing": "1743 718f2a88182bdce7",
+  "emptyEditing": "511 3d32ede819e4e156",
+  "emptyPublic": "0 e3b0c44298fc1c14",
+  "public": "1939 571f2bd21024c2d3",
+}
+`;
+
+exports[`セクションの表示(種類 × デザイン案) > sns / links 1`] = `
+{
+  "editing": "1763 42b75e73115094e1",
+  "emptyEditing": "511 3d32ede819e4e156",
+  "emptyPublic": "0 e3b0c44298fc1c14",
+  "public": "1884 c6656e7484f730ff",
+}
+`;
+
 exports[`セクションの表示(種類 × デザイン案) > staff / cards 1`] = `
 {
   "editing": "1794 433d7638ec37d197",

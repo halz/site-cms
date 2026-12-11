@@ -369,7 +369,7 @@ function Preview({ tab, draft, pages, preview, head }: { tab: "nav" | "header" |
   const view = headerView(head, preview.data);
   const fit = navFit(real.items.map((i) => i.label));
   const anchors = draft.nav.kind === "anchors";
-  const footer = resolveFooter(draft.footer, real, { shop: preview.data.shop, instagram: preview.data.instagram });
+  const footer = resolveFooter(draft.footer, real, { shop: preview.data.shop, instagram: preview.data.instagram, sns: preview.data.sns });
   return (
     <section className="card space-y-2" aria-label="見た目の確認">
       <h2 className="section-title">見た目の確認</h2>
