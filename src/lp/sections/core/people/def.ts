@@ -1,4 +1,4 @@
-import { image, list, LP_LIST_MAX, pickItems, safeUrl, str } from "@/lp/core/kit";
+import { image, list, LP_LIST_MAX, pickItems, safeUrl, str, strc } from "@/lp/core/kit";
 import { defineSection } from "@/lp/core/section-def";
 import { ALT_MAX, resolveAlt } from "@/lp/core/seo-alt";
 
@@ -70,7 +70,7 @@ export const people = defineSection<"people", PeopleProps>({
           bio: str(x.bio, PEOPLE_LIMITS.bio),
           facts: Array.from({ length: PEOPLE_FACTS }, (_, i) => str(arr(x.facts)[i], PEOPLE_LIMITS.fact)),
           photo: image(x.photo),
-          photoAlt: str(x.photoAlt, ALT_MAX),
+          photoAlt: strc(x.photoAlt, ALT_MAX),
           links: Array.from({ length: PEOPLE_LINKS }, (_, i) => {
             const l = (arr(x.links)[i] ?? {}) as Record<string, unknown>;
             return { kind: (PEOPLE_LINK_KINDS as readonly unknown[]).includes(l.kind) ? (l.kind as PeopleLinkKind) : "instagram", url: snsUrl(l.url) };

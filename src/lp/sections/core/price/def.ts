@@ -1,4 +1,4 @@
-import { bool, image, list, LP_LIST_MAX, pickItems, str } from "@/lp/core/kit";
+import { bool, image, list, LP_LIST_MAX, pickItems, str, strc } from "@/lp/core/kit";
 import { defineSection } from "@/lp/core/section-def";
 import { ALT_MAX, resolveAlt } from "@/lp/core/seo-alt";
 
@@ -96,7 +96,7 @@ export const price = defineSection<"price", PriceProps>({
             desc: str(r.desc, PRICE_LIMITS.desc),
             tag: str(r.tag, PRICE_LIMITS.tag),
             photo: image(r.photo),
-            photoAlt: str(r.photoAlt, ALT_MAX),
+            photoAlt: strc(r.photoAlt, ALT_MAX),
           })),
         }))
       : FALLBACK_CATEGORIES(),

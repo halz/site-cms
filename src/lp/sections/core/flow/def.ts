@@ -1,4 +1,4 @@
-import { image, list, LP_LIST_MAX, pickItems, str } from "@/lp/core/kit";
+import { image, list, LP_LIST_MAX, pickItems, str, strc } from "@/lp/core/kit";
 import { defineSection } from "@/lp/core/section-def";
 import { ALT_MAX, resolveAlt } from "@/lp/core/seo-alt";
 
@@ -43,7 +43,7 @@ export const flow = defineSection<"flow", FlowProps>({
           body: str(x.body, FLOW_LIMITS.body),
           duration: str(x.duration, FLOW_LIMITS.duration),
           image: image(x.image),
-          imageAlt: str(x.imageAlt, ALT_MAX),
+          imageAlt: strc(x.imageAlt, ALT_MAX),
         }))
       : d.steps,
   }),

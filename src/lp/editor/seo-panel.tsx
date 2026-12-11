@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { LpDoc } from "@/lp/core/doc";
 import { DESC_GOOD, seoOpenItems, type SeoFix, type SeoItem, seoSummary, TITLE_GOOD } from "@/lp/core/seo-check";
-import { charLength } from "@/lp/core/seo-settings";
+import { charLength, clipChars } from "@/lp/core/seo-settings";
 import type { EditorOps } from "./sidebar";
 import { SEO_BTN, SeoFixText, SeoItemRow, SeoSummaryRow } from "./seo-view";
 
@@ -56,9 +56,9 @@ export function SeoPanel({ doc, items, pageTitle, shopName, ops, onFix }: { doc:
             {isTitle ? "検索結果に出すタイトル" : "検索結果に出す説明"}
           </label>
           {isTitle ? (
-            <input id={id} className="field" value={value} maxLength={hardMax} onChange={(e) => setMeta("title", e.target.value)} placeholder="空なら「ページの名前 | 店名」" />
+            <input id={id} className="field" value={value} onChange={(e) => setMeta("title", clipChars(e.target.value, hardMax))} placeholder="空なら「ページの名前 | 店名」" />
           ) : (
-            <textarea id={id} className="field" rows={3} value={value} maxLength={hardMax} onChange={(e) => setMeta("description", e.target.value)} placeholder="空なら、ページの先頭の文章を使います" />
+            <textarea id={id} className="field" rows={3} value={value} onChange={(e) => setMeta("description", clipChars(e.target.value, hardMax))} placeholder="空なら、ページの先頭の文章を使います" />
           )}
           <p className="text-[12px] text-soft" aria-live="off" data-seo-count>
             {n} / {hardMax} 文字・目安は {good.min}〜{good.max} 文字

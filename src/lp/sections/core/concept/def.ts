@@ -1,4 +1,4 @@
-import { EYEBROW_MAX, image, str } from "@/lp/core/kit";
+import { EYEBROW_MAX, image, str, strc } from "@/lp/core/kit";
 import { defineSection } from "@/lp/core/section-def";
 import { ALT_MAX, resolveAlt } from "@/lp/core/seo-alt";
 
@@ -21,7 +21,7 @@ export const concept = defineSection<"concept", ConceptProps>({
     image: null,
     imageAlt: "",
   }),
-  normalize: (o, d) => ({ eyebrow: str(o.eyebrow, EYEBROW_MAX, d.eyebrow), heading: str(o.heading, 80, d.heading), body: str(o.body, 2000, d.body), image: image(o.image), imageAlt: str(o.imageAlt, ALT_MAX) }),
+  normalize: (o, d) => ({ eyebrow: str(o.eyebrow, EYEBROW_MAX, d.eyebrow), heading: str(o.heading, 80, d.heading), body: str(o.body, 2000, d.body), image: image(o.image), imageAlt: strc(o.imageAlt, ALT_MAX) }),
   needs: [],
   rich: ["body"],
   // 写真の説明(alt): 自分の説明 → (写真は 1 枚だけなので)見出し。写真付きだけ

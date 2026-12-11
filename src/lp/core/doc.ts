@@ -5,7 +5,7 @@
 import { LP_SECTION_ORDER, LP_STARTER_SECTIONS, SECTION_DEFS } from "@/lp/sections/defs";
 import { LP_PALETTE_IDS, type LpDeviceFontId, type LpPaletteId } from "./palette";
 import { type LpColor, type LpDensity, type LpStyleId, normalizeFont, normalizeStyleFields } from "./style";
-import { bool, image, type LpButton, type LpVariant, normalizeButton, obj, safeUrl, str } from "./kit";
+import { bool, image, type LpButton, type LpVariant, normalizeButton, obj, safeUrl, str, strc } from "./kit";
 import { DEFAULT_LP_FIXED_CTA, type LpContactMethod, type LpFixedCta, normalizeContacts, normalizeFixedCta } from "./contacts";
 import { type GbpCheck, normalizeGbpCheck } from "./seo-gbp";
 import { DEFAULT_SEO_SETTINGS, type LpSeoSettings, normalizeSeoSettings } from "./seo-settings";
@@ -475,7 +475,7 @@ export function normalizeLpDoc(v: unknown): LpDoc {
   const sample = normalizeSample(o.sample, used);
   return {
     v: 1,
-    meta: { title: str(meta.title, 70), description: str(meta.description, 200) },
+    meta: { title: strc(meta.title, 70), description: strc(meta.description, 200) },
     theme: {
       palette: (LP_PALETTE_IDS as string[]).includes(theme.palette as string) ? (theme.palette as LpPaletteId) : DEFAULT_LP_THEME.palette,
       font: normalizeFont(theme.font, styleFields.style !== undefined),

@@ -2,7 +2,14 @@
 
 import { useActionState, useTransition } from "react";
 import { FormError, KeepForm, SubmitButton, TrashIcon } from "@/lp/host/ui";
+import { clipChars } from "@/lp/core/kit";
 import { deleteLp, saveLpInfo, type LpFormState, unpublishLp } from "./actions";
+
+/** 入力の上限は、文字単位(「𠮷」や絵文字を 2 と数えない。maxLength は使わない) */
+function clipInput(el: HTMLInputElement | HTMLTextAreaElement, max: number) {
+  const v = clipChars(el.value, max);
+  if (v !== el.value) el.value = v;
+}
 
 export const SLUG_HINT = "半角の英小文字・数字・ハイフン（例: spring-campaign）。ページの URL の最後に付きます。";
 
@@ -29,13 +36,13 @@ export function LpInfoForm({ page, canEdit }: { page: { id: number; title: strin
           <label className="label" htmlFor="metaTitle">
             検索結果に出すタイトル（任意）
           </label>
-          <input id="metaTitle" name="metaTitle" className="field" maxLength={70} defaultValue={page.metaTitle} placeholder="空なら「LP の名前 | 店名」" />
+          <input id="metaTitle" name="metaTitle" className="field" onInput={(e) => clipInput(e.currentTarget, 70)} defaultValue={page.metaTitle} placeholder="空なら「LP の名前 | 店名」" />
         </div>
         <div>
           <label className="label" htmlFor="metaDescription">
             検索結果に出す説明（任意）
           </label>
-          <textarea id="metaDescription" name="metaDescription" className="field" rows={3} maxLength={200} defaultValue={page.metaDescription} placeholder="空ならメインビジュアルの文章を使います" />
+          <textarea id="metaDescription" name="metaDescription" className="field" rows={3} onInput={(e) => clipInput(e.currentTarget, 200)} defaultValue={page.metaDescription} placeholder="空ならメインビジュアルの文章を使います" />
           <p className="mt-1.5 text-[12px] text-soft">タイトルと説明は、次に公開したときにお客様側へ反映されます。</p>
         </div>
       </fieldset>

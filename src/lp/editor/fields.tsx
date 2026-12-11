@@ -4,7 +4,7 @@ import { createContext, type ReactNode, useContext, useId, useRef, useState } fr
 import { ChevronDown, ChevronUp, ImageIcon, PlusIcon, resizeImage, TrashIcon } from "@/lp/host/ui";
 import { autoEyebrow } from "@/lp/core/chapters";
 import type { LpButton, LpLinkData, LpSectionType } from "@/lp/core/doc";
-import { EYEBROW_MAX } from "@/lp/core/kit";
+import { clipChars, EYEBROW_MAX } from "@/lp/core/kit";
 import type { ListDef } from "@/lp/core/section-def";
 import { pageHrefId, parseRich } from "@/lp/core/rich";
 import { ALT_MAX, fieldDomId } from "@/lp/core/seo-alt";
@@ -66,6 +66,7 @@ export function TextField({
   rows = 3,
   placeholder,
   maxLength,
+  maxChars,
   hint,
   fieldId,
 }: {
@@ -76,21 +77,24 @@ export function TextField({
   rows?: number;
   placeholder?: string;
   maxLength?: number;
+  /** 文字単位の上限(「𠮷」や絵文字を 2 と数えない。超えた分は入れない)。maxLength の代わりに使う */
+  maxChars?: number;
   hint?: string;
   /** 「直す」で、この欄に直接フォーカスを当てるための id(fieldDomId)。省略すると自動の id */
   fieldId?: string;
 }) {
   const auto = useId();
   const id = fieldId ?? auto;
+  const change = (v: string) => onChange(maxChars === undefined ? v : clipChars(v, maxChars));
   return (
     <div>
       <label className="label" htmlFor={id}>
         {label}
       </label>
       {multiline ? (
-        <textarea id={id} className="field" rows={rows} value={value} maxLength={maxLength} placeholder={placeholder} onChange={(e) => onChange(e.target.value)} />
+        <textarea id={id} className="field" rows={rows} value={value} maxLength={maxLength} placeholder={placeholder} onChange={(e) => change(e.target.value)} />
       ) : (
-        <input id={id} className="field" value={value} maxLength={maxLength} placeholder={placeholder} onChange={(e) => onChange(e.target.value)} />
+        <input id={id} className="field" value={value} maxLength={maxLength} placeholder={placeholder} onChange={(e) => change(e.target.value)} />
       )}
       {multiline && <PageLinkList value={value} />}
       {hint && <p className="mt-1.5 text-[12px] leading-relaxed text-soft">{hint}</p>}
@@ -100,7 +104,7 @@ export function TextField({
 
 /** 写真の説明の欄(写真の下に置く)。空のままなら、近くの文字(名前・見出しなど)を使う。path = 内容(props)の中の場所(例: "items.2.imageAlt") */
 export function PhotoAltField({ sectionId, path, value, onChange }: { sectionId: string; path: string; value: string; onChange: (v: string) => void }) {
-  return <TextField label="写真の説明" value={value} maxLength={ALT_MAX} placeholder="例: 窓際の席" hint="検索や読み上げのために使います。空のままなら、近くの文字を使います" fieldId={fieldDomId(sectionId, path)} onChange={onChange} />;
+  return <TextField label="写真の説明" value={value} maxChars={ALT_MAX} placeholder="例: 窓際の席" hint="検索や読み上げのために使います。空のままなら、近くの文字を使います" fieldId={fieldDomId(sectionId, path)} onChange={onChange} />;
 }
 
 export function Toggle({ label, checked, onChange, hint }: { label: string; checked: boolean; onChange: (v: boolean) => void; hint?: string }) {
@@ -407,7 +411,7 @@ export function GalleryField({
           <img src={im.src} alt="" className="size-20 shrink-0 rounded-md object-cover" />
           <div className="min-w-0 flex-1 space-y-1.5">
             <input className="field" aria-label={`写真 ${i + 1} の説明`} value={im.caption} maxLength={80} placeholder="説明（任意）" onChange={(e) => onCaption(i, e.target.value)} />
-            <input id={fieldDomId(sectionId, `images.${i}.alt`)} className="field" aria-label={`写真 ${i + 1} の写真の説明`} value={im.alt} maxLength={ALT_MAX} placeholder="写真の説明（例: 窓際の席）" onChange={(e) => onAlt(i, e.target.value)} />
+            <input id={fieldDomId(sectionId, `images.${i}.alt`)} className="field" aria-label={`写真 ${i + 1} の写真の説明`} value={im.alt} placeholder="写真の説明（例: 窓際の席）" onChange={(e) => onAlt(i, clipChars(e.target.value, ALT_MAX))} />
             <div className="flex items-center gap-1">
               <button type="button" className="btn-icon-ghost" aria-label={`写真 ${i + 1} を前へ`} disabled={i === 0} onClick={() => move(i, -1)}>
                 <ChevronUp />

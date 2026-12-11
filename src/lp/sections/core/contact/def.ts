@@ -1,4 +1,4 @@
-import { bool, image, list, LP_LIST_MAX, str } from "@/lp/core/kit";
+import { bool, image, list, LP_LIST_MAX, str, strc } from "@/lp/core/kit";
 import { defineSection } from "@/lp/core/section-def";
 import { ALT_MAX, resolveAlt } from "@/lp/core/seo-alt";
 
@@ -49,7 +49,7 @@ export const contact = defineSection<"contact", ContactProps>({
         }))
       : d.methods,
     image: image(o.image),
-    imageAlt: str(o.imageAlt, ALT_MAX),
+    imageAlt: strc(o.imageAlt, ALT_MAX),
   }),
   needs: [],
   lists: [

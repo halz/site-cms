@@ -1,4 +1,4 @@
-import { image, list, LP_LIST_MAX, safeUrl, str } from "@/lp/core/kit";
+import { image, list, LP_LIST_MAX, safeUrl, str, strc } from "@/lp/core/kit";
 import { defineSection } from "@/lp/core/section-def";
 import { ALT_MAX, type PhotoSpot, resolveAlt } from "@/lp/core/seo-alt";
 
@@ -65,7 +65,7 @@ export const news = defineSection<"news", NewsProps>({
           tag: str(x.tag, NEWS_LIMITS.tag),
           url: safeUrl(x.url),
           image: image(x.image),
-          imageAlt: str(x.imageAlt, ALT_MAX),
+          imageAlt: strc(x.imageAlt, ALT_MAX),
         }))
       : [
           { date: "", title: "お知らせのタイトル（例: 年末年始の営業について）", body: "お知らせの内容を、短く書きます。", tag: "営業", url: "", image: null, imageAlt: "" },

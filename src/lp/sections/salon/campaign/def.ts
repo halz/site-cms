@@ -1,4 +1,4 @@
-import { bool, BOOKING_BUTTON, ids, image, type LpButton, normalizeButton, str } from "@/lp/core/kit";
+import { BOOKING_BUTTON, bool, ids, image, type LpButton, normalizeButton, str, strc } from "@/lp/core/kit";
 import { defineSection } from "@/lp/core/section-def";
 import { ALT_MAX, resolveAlt } from "@/lp/core/seo-alt";
 
@@ -32,7 +32,7 @@ export const campaign = defineSection<"campaign", CampaignProps, "promotions">({
     period: str(o.period, 80, d.period),
     button: normalizeButton(o.button, d.button),
     image: image(o.image),
-    imageAlt: str(o.imageAlt, ALT_MAX),
+    imageAlt: strc(o.imageAlt, ALT_MAX),
     showPromotions: bool(o.showPromotions, d.showPromotions),
     hiddenPromotionIds: ids(o.hiddenPromotionIds),
   }),

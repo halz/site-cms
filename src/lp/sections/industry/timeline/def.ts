@@ -1,5 +1,5 @@
 import { INDUSTRY_HEAD } from "@/lp/core/industry";
-import { image, list, LP_LIST_MAX, pickItems, str } from "@/lp/core/kit";
+import { image, list, LP_LIST_MAX, pickItems, str, strc } from "@/lp/core/kit";
 import { richPlain } from "@/lp/core/rich";
 import { defineSection } from "@/lp/core/section-def";
 import { ALT_MAX, resolveAlt } from "@/lp/core/seo-alt";
@@ -53,7 +53,7 @@ export const timeline = defineSection<"timeline", TimelineProps>({
           title: str(x.title, TIMELINE_LIMITS.title),
           body: str(x.body, TIMELINE_LIMITS.body),
           image: image(x.image),
-          imageAlt: str(x.imageAlt, ALT_MAX),
+          imageAlt: strc(x.imageAlt, ALT_MAX),
         }))
       : d.items,
   }),

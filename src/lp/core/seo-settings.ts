@@ -1,6 +1,8 @@
 // 「検索と AI への表示」の設定(P9a)。LpSettings に足すキーの型・既定値・読み込み・入力の検査(純関数。DB・環境には触らない)。
 // 仕様: spec/p9a-brief.md、design/design-spec-next-3-seo-sns-setup.md 6.5〜6.9
-import { obj } from "./kit";
+import { clipChars, obj } from "./kit";
+
+export { clipChars };
 
 /** お店の種類(schema.org の型)。画面の選択肢は 6 つ */
 export const SCHEMA_TYPES = ["HairSalon", "NailSalon", "BeautySalon", "Restaurant", "CafeOrCoffeeShop", "LocalBusiness"] as const;
@@ -63,10 +65,6 @@ export const DEFAULT_SEO_SETTINGS: LpSeoSettings = {
  * UTF-16 の slice や input の maxLength は、「𠮷」のような文字を 2 と数え、途中で切ると文字が壊れるので使わない
  */
 export const charLength = (s: string): number => Array.from(s).length;
-export const clipChars = (s: string, max: number): string => {
-  const chars = Array.from(s);
-  return chars.length > max ? chars.slice(0, max).join("") : s;
-};
 
 const rawText = (v: unknown): string => (typeof v === "string" ? v : "");
 const oneLine = (v: unknown, max: number) => clipChars(clipChars(rawText(v), max * 4).replace(/[\r\n\t]+/g, " ").replace(/\s+/g, " ").trim(), max);

@@ -1,4 +1,4 @@
-import { EYEBROW_MAX, image, list, LP_LIST_MAX, pickItems, str } from "@/lp/core/kit";
+import { EYEBROW_MAX, image, list, LP_LIST_MAX, pickItems, str, strc } from "@/lp/core/kit";
 import { defineSection } from "@/lp/core/section-def";
 import { ALT_MAX, resolveAlt } from "@/lp/core/seo-alt";
 
@@ -21,7 +21,7 @@ export const gallery = defineSection<"gallery", GalleryProps>({
     lead: str(o.lead, 400, d.lead),
     images: list(o.images, LP_LIST_MAX.gallery, (x) => {
       const src = image(x.src);
-      return src ? { src, caption: str(x.caption, 80), alt: str(x.alt, ALT_MAX) } : null;
+      return src ? { src, caption: str(x.caption, 80), alt: strc(x.alt, ALT_MAX) } : null;
     }),
   }),
   needs: [],

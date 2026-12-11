@@ -1,5 +1,5 @@
 import { INDUSTRY_HEAD } from "@/lp/core/industry";
-import { image, list, LP_LIST_MAX, pickItems, str } from "@/lp/core/kit";
+import { image, list, LP_LIST_MAX, pickItems, str, strc } from "@/lp/core/kit";
 import { defineSection } from "@/lp/core/section-def";
 import { ALT_MAX, resolveAlt } from "@/lp/core/seo-alt";
 
@@ -71,9 +71,9 @@ export const works = defineSection<"works", WorksProps>({
           tagB: str(x.tagB, WORKS_LIMITS.tag),
           spec: Array.from({ length: WORKS_SPEC_ROWS }, (_, i) => str(Array.isArray(x.spec) ? x.spec[i] : undefined, WORKS_LIMITS.spec)),
           image: image(x.image),
-          imageAlt: str(x.imageAlt, ALT_MAX),
+          imageAlt: strc(x.imageAlt, ALT_MAX),
           imageBefore: image(x.imageBefore),
-          imageBeforeAlt: str(x.imageBeforeAlt, ALT_MAX),
+          imageBeforeAlt: strc(x.imageBeforeAlt, ALT_MAX),
           no: str(x.no, WORKS_LIMITS.no),
         }))
       : d.items,
