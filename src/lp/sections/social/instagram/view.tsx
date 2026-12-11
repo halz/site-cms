@@ -12,7 +12,7 @@ export function Instagram({ section: s, data, text, editing, look: k = LEGACY_LO
   const tile = (post: (typeof posts)[number]) =>
     post.src === null ? (
       // 画像の URL が返らなかった動画(著作権のある音源つきなど)の代わりのタイル。投稿へのリンクにする
-      <a href={post.permalink} target="_blank" rel="noopener noreferrer" className="lp-ig-ph block aspect-square overflow-hidden rounded-xl bg-(--lp-surface)" {...k.at("img")} aria-label="Instagram の動画を開く">
+      <a href={post.permalink} target="_blank" rel="noopener noreferrer" className="lp-ig-ph block aspect-square overflow-hidden rounded-xl bg-(--lp-surface)" {...k.at("img")} aria-label={post.alt ? `Instagram の動画を開く: ${post.alt}` : "Instagram の動画を開く"}>
         <span className="lp-ig-ph-play" aria-hidden="true">
           <svg viewBox="0 0 24 24" width="20" height="20" focusable="false">
             <path d="M8 5.5v13l11-6.5z" fill="currentColor" />

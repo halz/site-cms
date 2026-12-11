@@ -5,10 +5,35 @@ import { rmSync } from "node:fs";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { sql } from "drizzle-orm";
 
-const hoisted = vi.hoisted(() => ({ dir: "", lpEnabled: true }));
+const hoisted = vi.hoisted(() => ({
+  dir: "",
+  lpEnabled: true,
+  // 管理画面の操作(返信・AI の下書き)から外へ出るもの。本物は呼ばず、呼ばれた数だけ数える
+  reply: vi.fn(async () => {}),
+  ai: vi.fn(async () => ({ reply: "ありがとうございました" })),
+  audit: vi.fn(async () => {}),
+  aiCount: vi.fn(async () => 0),
+}));
 
 vi.mock("server-only", () => ({}));
-vi.mock("@/lp/public", () => ({ getLpSettings: async () => ({ enabled: hoisted.lpEnabled }) }));
+vi.mock("@/lp/public", () => ({ getLpSettings: async () => ({ enabled: hoisted.lpEnabled }), lpAiPersona: async () => "" }));
+vi.mock("next/cache", () => ({ revalidatePath: () => {}, unstable_cache: (fn: unknown) => fn }));
+vi.mock("next/navigation", () => ({ redirect: (to: string) => { throw new Error(`redirect:${to}`); } }));
+vi.mock("next/server", () => ({ connection: async () => {}, after: () => {} }));
+vi.mock("@/lib/social/access", () => ({ requireSocialManage: async () => {}, socialAccess: async () => ({ view: true, manage: true }) }));
+vi.mock("@/lib/data/audit", () => ({ audit: hoisted.audit }));
+vi.mock("@/lib/data/ai-usage", () => ({ countLpAiThisMonth: hoisted.aiCount }));
+vi.mock("@/lib/ai/client", () => ({ AiError: class AiError extends Error {}, generateJson: hoisted.ai }));
+vi.mock("@/lib/ai/settings", () => ({
+  getAiSettings: async () => ({ lpAi: { enabled: true, monthlyLimit: null }, features: { lp: { provider: "fake", model: "fake" } } }),
+  isAiFeatureReady: async () => true,
+}));
+vi.mock("@/lib/settings", () => ({ getSettings: async () => ({ shopName: "架空のお店" }) }));
+vi.mock("@/lib/social/google", async (orig) => ({
+  ...(await orig<typeof import("@/lib/social/google")>()),
+  replyToReview: hoisted.reply, // Google へは送らない(呼ばれた数だけ数える)
+  fetchGoogleMetrics: async () => [], // 実績の API も呼ばない
+}));
 vi.mock("@/db/client", async () => {
   const { mkdtempSync: mk } = await import("node:fs");
   const { tmpdir: tmp } = await import("node:os");
@@ -28,6 +53,9 @@ import { db } from "@/db/client";
 import { reviewCutoff, REVIEW_KEEP_DAYS } from "@/lib/domain/social";
 import { GET as igImageRoute } from "@/app/site-assets/ig/[id]/route";
 import { runDailySocial } from "../daily";
+import MarketingPage from "@/app/admin/(app)/marketing/page";
+import { deleteReply, draftReply, replyReview } from "@/app/admin/(app)/marketing/reviews/actions";
+import { renderToStaticMarkup } from "react-dom/server";
 import { syncGoogleReviews } from "../google";
 import { syncInstagram } from "../instagram";
 import { loadSocialLpData } from "../lp-data";
@@ -40,6 +68,7 @@ import {
   latestReviewsWithText,
   listInstagramPosts,
   listReviews,
+  markReviewsSeen,
   pruneReviews,
   reviewSummary,
   saveConnection,
@@ -89,6 +118,10 @@ beforeEach(async () => {
   stray = [];
   seen = [];
   hoisted.lpEnabled = true;
+  hoisted.reply.mockClear();
+  hoisted.ai.mockClear();
+  hoisted.audit.mockClear();
+  hoisted.aiCount.mockClear();
   await wipe();
 });
 afterEach(() => {
@@ -397,7 +430,7 @@ describe("B. 取り込みの直後・毎朝の定期処理で消える", () => {
     expect(await syncGoogleReviews({ force: true, now: NOW })).toEqual({ ok: true, count: 1 });
     expect(await reviewIds()).toEqual(["fresh", "old31"]);
     expect((await latestReviewsWithText(20, NOW)).map((r) => r.id)).toEqual(["fresh"]); // 読む側が古い行を使わない
-    expect((await getReview("old31"))?.id).toBe("old31");
+    expect(await getReview("old31", NOW)).toBeNull(); // 行は残っていても、1 件を読むときも使わない
   });
 });
 
@@ -424,5 +457,121 @@ describe("B. 平均・件数(連携の meta)は、最後に取り込めた日時
     await connectGoogle({ meta: {} });
     const g = (await loadSocialLpData(shop, NOW)).googleReviews;
     expect(g).toMatchObject({ average: null, total: 0, items: [] });
+  });
+  it("取り込みの日時が空でも meta に値が入っていた(1 ページ目だけ読んで失敗した)ときは、meta は使わず、30 日以内の行の集計にする", async () => {
+    await connectGoogle(); // meta に平均 4.6・件数 12 があり、last_sync_at は空
+    const g = (await loadSocialLpData(shop, NOW)).googleReviews;
+    expect(g).toMatchObject({ average: null, total: 0, items: [] });
+    await upsertReviews([review("a", { stars: 2 }), review("b", { stars: 4 })], NOW);
+    expect((await loadSocialLpData(shop, NOW)).googleReviews).toMatchObject({ average: 3, total: 2 });
+  });
+});
+
+// ---- 修正 1 / M1: 1 件を読む・返信・返信の削除・AI の下書き・新着の印 ----
+
+const NOT_FOUND = "口コミが見つかりません。画面を開き直してください";
+const form = (id: string, comment = "ありがとうございます") => {
+  const fd = new FormData();
+  fd.set("id", id);
+  fd.set("comment", comment);
+  return fd;
+};
+/** 画面の操作は「いまの時刻」で動くので、保存した日はいまからの日数で置く(31 日・30 日ちょうど・29 日) */
+const real = (days: number) => new Date(Date.now() - days * DAY);
+
+describe("M1. 1 件を読む・返信・返信の削除・AI の下書き・新着の印も、保存から 30 日以内の行だけ", () => {
+  it("getReview: 30 日以内は読める・ちょうど 30 日は読める・31 日前は読めない(一覧・集計と同じ境目)", async () => {
+    await threeAges();
+    expect((await getReview("new29", NOW))?.id).toBe("new29");
+    expect((await getReview("edge30", NOW))?.id).toBe("edge30");
+    expect(await getReview("old31", NOW)).toBeNull();
+    expect(await getReview("ない", NOW)).toBeNull();
+    expect(await getReview("edge30", new Date(NOW.getTime() + 1))).toBeNull(); // 1 ミリ秒すぎると読めない
+    expect(await reviewIds()).toContain("old31"); // 行そのものは消えていなくても
+  });
+  it("replyReview: 古い行は、Google へ送らず・書き込まず・記録せず、「見つかりません」", async () => {
+    await upsertReviews([review("old", { replyComment: null })], real(31));
+    expect(await replyReview(null, form("old"))).toEqual({ error: NOT_FOUND });
+    expect(hoisted.reply).not.toHaveBeenCalled();
+    expect(hoisted.audit).not.toHaveBeenCalled();
+    expect((await db.all<{ r: string | null }>(sql`select reply_comment as r from google_reviews where id = 'old'`))[0].r).toBeNull();
+  });
+  it("replyReview: 29 日前・30 日ちょうどに近い行は返信できる", async () => {
+    await upsertReviews([review("n29")], real(29));
+    await upsertReviews([review("n30")], new Date(Date.now() - 30 * DAY + 60_000)); // 30 日ちょうどから 1 分あと(テストの実行中に境目を越えない)
+    expect(await replyReview(null, form("n29"))).toEqual({ ok: "返信しました" });
+    expect(await replyReview(null, form("n30"))).toEqual({ ok: "返信しました" });
+    expect(hoisted.reply).toHaveBeenCalledTimes(2);
+  });
+  it("deleteReply: 古い行は「見つかりません」(「返信はありません」ではない)。外へは送らない。新しい行は消せる", async () => {
+    await upsertReviews([review("old", { replyComment: "返信あり" })], real(31));
+    await upsertReviews([review("new", { replyComment: "返信あり" })], real(1));
+    await upsertReviews([review("noreply")], real(1));
+    expect(await deleteReply("old")).toEqual({ error: NOT_FOUND });
+    expect(hoisted.reply).not.toHaveBeenCalled();
+    expect(hoisted.audit).not.toHaveBeenCalled();
+    expect(await deleteReply("noreply")).toEqual({ error: "返信はありません" });
+    expect(await deleteReply("new")).toEqual({ ok: "返信を削除しました" });
+    expect(hoisted.reply).toHaveBeenCalledTimes(1);
+  });
+  it("draftReply: 古い行は、AI を呼ばず・回数も記録せず、「見つかりません」。新しい行は下書きを作る", async () => {
+    await upsertReviews([review("old")], real(31));
+    await upsertReviews([review("new")], real(1));
+    expect(await draftReply("old", "")).toEqual({ error: "口コミが見つかりません" });
+    expect(hoisted.ai).not.toHaveBeenCalled();
+    expect(hoisted.audit).not.toHaveBeenCalled();
+    expect(await draftReply("new", "")).toEqual({ text: "ありがとうございました" });
+    expect(hoisted.ai).toHaveBeenCalledTimes(1);
+  });
+  it("markReviewsSeen: 30 日以内の行だけを「見た」にする。古い行・すでに見た行の日時は変えない", async () => {
+    await threeAges();
+    await db.run(sql`update google_reviews set seen_at = '2026-01-01T00:00:00.000Z' where id = 'new29'`);
+    await markReviewsSeen(NOW);
+    const seenAt = async (id: string) => (await db.all<{ s: string | null }>(sql`select seen_at as s from google_reviews where id = ${id}`))[0].s;
+    expect(await seenAt("old31")).toBeNull();
+    expect(await seenAt("edge30")).not.toBeNull();
+    expect(await seenAt("new29")).toBe("2026-01-01T00:00:00.000Z");
+  });
+});
+
+// ---- 修正 1 / M2: 管理画面「口コミ・集客」の「口コミ N 件」 ----
+
+async function marketingText(): Promise<string> {
+  const el = await MarketingPage();
+  return renderToStaticMarkup(el as never).replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
+}
+const countShown = (html: string) => html.match(/口コミ\s+(\d+)\s*件/)?.[1] ?? null;
+
+describe("M2. 管理画面の「口コミ N 件」は、最後に取り込めた日時が 30 日以内のときだけ Google 全体の件数", () => {
+  it("取り込みが新しい: Google 全体の件数(12)を出す", async () => {
+    await connectGoogle({ lastSyncAt: real(1).toISOString() });
+    await upsertReviews([review("a")], real(1));
+    expect(countShown(await marketingText())).toBe("12");
+  });
+  it("31 日前で、行もすべて古い: 0 件(Google 全体の 12 は出さない)", async () => {
+    await connectGoogle({ lastSyncAt: real(31).toISOString() });
+    await upsertReviews([review("a"), review("b")], real(31));
+    expect(countShown(await marketingText())).toBe("0");
+  });
+  it("31 日前で、30 日以内の行がある: その行の数(2)を出す(12 は出さない)", async () => {
+    await connectGoogle({ lastSyncAt: real(31).toISOString() });
+    await upsertReviews([review("a"), review("b")], real(5));
+    await upsertReviews([review("c")], real(40));
+    expect(countShown(await marketingText())).toBe("2");
+  });
+  it("取り込みが失敗している最中(最後に取り込めたのは 31 日前・エラーあり)も同じ: 行の数", async () => {
+    await connectGoogle({ lastSyncAt: real(31).toISOString() });
+    await updateConnection("google", { lastError: "取り込みに失敗しました" });
+    await upsertReviews([review("a")], real(3));
+    expect(countShown(await marketingText())).toBe("1");
+  });
+  it("取り込みの日時が空(1 度も取り込めていない)で meta に件数が入っていても、使わない(行の数)", async () => {
+    await connectGoogle(); // meta の件数 12・last_sync_at は空
+    expect(countShown(await marketingText())).toBe("0");
+  });
+  it("ちょうど 30 日前: まだ新しい扱い(12)", async () => {
+    // 画面は「いま」で動く。30 日ちょうどの 1 分あとの日時を置く(テストの実行中に境目を越えない)
+    await connectGoogle({ lastSyncAt: new Date(Date.now() - 30 * DAY + 60_000).toISOString() });
+    expect(countShown(await marketingText())).toBe("12");
   });
 });

@@ -5,7 +5,7 @@ import { unstable_cache } from "next/cache";
 import { connection } from "next/server";
 import { PageHeader } from "@/components/page-header";
 import { Section, Tag } from "@/components/ui";
-import { lastMonths, METRIC_GROUP_LABELS, type MetricGroup } from "@/lib/domain/social";
+import { lastMonths, METRIC_GROUP_LABELS, reviewMetaUsable, type MetricGroup } from "@/lib/domain/social";
 import { jstDate } from "@/lib/domain/time";
 import { socialAccess } from "@/lib/social/access";
 import { fetchGoogleMetrics } from "@/lib/social/google";
@@ -24,10 +24,11 @@ export default async function MarketingPage() {
   const access = await socialAccess();
   if (!access.view) redirect("/admin/settings");
   const today = jstDate();
+  const now = new Date();
   const [google, ig, reviews] = await Promise.all([
     getConnection("google"),
     getConnection("instagram"),
-    reviewSummary(),
+    reviewSummary(now),
   ]);
 
   let metrics: Awaited<ReturnType<typeof fetchGoogleMetrics>> | null = null;
@@ -52,7 +53,7 @@ export default async function MarketingPage() {
         ) : (
           <div className="card grid gap-4 sm:grid-cols-4">
             <Stat label="平均の評価" value={reviews.average != null ? `★ ${reviews.average.toFixed(1)}` : "—"} />
-            <Stat label="口コミ" value={`${typeof google.meta?.totalReviewCount === "number" ? google.meta.totalReviewCount : reviews.total} 件`} />
+            <Stat label="口コミ" value={`${reviewMetaUsable(google.lastSyncAt, now) && typeof google.meta?.totalReviewCount === "number" ? google.meta.totalReviewCount : reviews.total} 件`} />
             <Stat label="未返信" value={`${reviews.unreplied} 件`} tone={reviews.unreplied ? "warning" : undefined} />
             <Stat label="新着（未読）" value={`${reviews.unseen} 件`} tone={reviews.unseen ? "warning" : undefined} />
           </div>

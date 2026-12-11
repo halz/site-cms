@@ -19,6 +19,7 @@ import {
   regularHoursDiff,
   reviewAiPrompt,
   reviewCutoff,
+  reviewMetaUsable,
   reviewStatsFresh,
   REVIEW_KEEP_DAYS,
   sourceTable,
@@ -218,5 +219,15 @@ describe("口コミの保存期間(30 日)", () => {
     expect(reviewStatsFresh(null, NOW)).toBe(true);
     expect(reviewStatsFresh(undefined, NOW)).toBe(true);
     expect(reviewStatsFresh("not a date", NOW)).toBe(false);
+  });
+  it("reviewMetaUsable: meta の平均・件数を使ってよいのは、取り込めた日時があり 30 日以内のときだけ(空・31 日前・読めない日付は使わない)", () => {
+    const at = (d: number) => new Date(NOW.getTime() - d * day).toISOString();
+    expect(reviewMetaUsable(at(1), NOW)).toBe(true);
+    expect(reviewMetaUsable(at(30), NOW)).toBe(true);
+    expect(reviewMetaUsable(at(31), NOW)).toBe(false);
+    expect(reviewMetaUsable(null, NOW)).toBe(false);
+    expect(reviewMetaUsable(undefined, NOW)).toBe(false);
+    expect(reviewMetaUsable("", NOW)).toBe(false);
+    expect(reviewMetaUsable("not a date", NOW)).toBe(false);
   });
 });

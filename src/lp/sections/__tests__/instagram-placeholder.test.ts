@@ -16,7 +16,7 @@ const doc = (sections: LpSection[]): LpDoc => ({
   sections,
 });
 const normal = (n: number) => ({ id: `p${n}`, src: `/site-assets/ig/p${n}`, permalink: `https://www.instagram.com/p/p${n}/`, alt: `投稿 ${n}` });
-const reel = (n: number, video = true) => ({ id: `r${n}`, src: null, permalink: `https://www.instagram.com/reel/r${n}/`, alt: "", ...(video ? { video: true } : {}) });
+const reel = (n: number, video = true, alt = "") => ({ id: `r${n}`, src: null, permalink: `https://www.instagram.com/reel/r${n}/`, alt, ...(video ? { video: true } : {}) });
 const withPosts = (posts: NonNullable<LpData["instagram"]>["posts"]): LpData => ({ ...FULL_DATA, instagram: { ...FULL_DATA.instagram!, posts } });
 const render = (variant: string, data: LpData) => renderToStaticMarkup(createElement(LpView, { doc: doc([richSection("instagram", variant, "ig")]), data }));
 
@@ -35,6 +35,12 @@ describe.each(["grid", "scroll"])("instagram(%s): 画像なしの動画のタイ
     expect(html.match(/<img /g)).toHaveLength(2); // 通常の 2 枚だけ
     expect(html).toContain('aria-label="Instagram の投稿: 投稿 1"');
     expect(html).toContain('src="/site-assets/ig/p2"');
+  });
+  it("読み上げ名: 文があれば「Instagram の動画を開く: 文」(ふつうのタイルの「Instagram の投稿: 文」と同じ形)、無ければ「Instagram の動画を開く」", () => {
+    const html = render(variant, withPosts([reel(1, true, "新作のネイルです"), reel(2), normal(1)]));
+    expect(html).toContain('aria-label="Instagram の動画を開く: 新作のネイルです"');
+    expect(html).toContain('aria-label="Instagram の動画を開く"');
+    expect(html).toContain('aria-label="Instagram の投稿: 投稿 1"');
   });
   it("「リール」は動画のときだけ。video が無ければ付けない", () => {
     expect(render(variant, withPosts([reel(1, false)]))).not.toContain("リール");

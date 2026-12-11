@@ -1,5 +1,5 @@
 import "server-only";
-import { directionsUrl, googleMapsPlaceUrl, instagramProfileUrl, mapsEmbedUrl, reviewStatsFresh } from "@/lib/domain/social";
+import { directionsUrl, googleMapsPlaceUrl, instagramProfileUrl, mapsEmbedUrl, reviewMetaUsable, reviewStatsFresh } from "@/lib/domain/social";
 import { type LpData, REVIEW_POOL } from "@/lp/public-edge";
 import { mapsEmbedKey } from "./config";
 import { INSTAGRAM_FETCH_LIMIT } from "./instagram";
@@ -17,6 +17,8 @@ export async function loadSocialLpData(shop: { name: string; address: string }, 
   const meta = google?.meta ?? {};
   // 最後に取り込めた日時が 30 日より前なら、連携に残っている平均・件数は古いので渡さない(口コミの文は、読む側で 30 日以内に絞ってある)
   const fresh = reviewStatsFresh(google?.lastSyncAt, now);
+  // Google 全体の平均・件数(meta)を使うのは、最後に取り込めた日時が 30 日以内のときだけ。それ以外は 30 日以内の行の集計
+  const useMeta = reviewMetaUsable(google?.lastSyncAt, now);
   return {
     map: { embedUrl: mapsEmbedUrl(embedKey, place), directionsUrl: directionsUrl(place), live: true },
     // 接続していればそのアカウント、していなければ設定で入れたアカウント名(リンクだけ)
@@ -32,8 +34,8 @@ export async function loadSocialLpData(shop: { name: string; address: string }, 
         : null,
     googleReviews: connected
       ? {
-          average: !fresh ? null : typeof meta.averageRating === "number" ? Math.round(meta.averageRating * 10) / 10 : (summary?.average ?? null),
-          total: !fresh ? null : typeof meta.totalReviewCount === "number" ? meta.totalReviewCount : (summary?.total ?? null),
+          average: !fresh ? null : useMeta && typeof meta.averageRating === "number" ? Math.round(meta.averageRating * 10) / 10 : (summary?.average ?? null),
+          total: !fresh ? null : useMeta && typeof meta.totalReviewCount === "number" ? meta.totalReviewCount : (summary?.total ?? null),
           url: (meta.mapsUri as string | null | undefined) ?? googleMapsPlaceUrl(place),
           items: reviews.map((r) => ({ id: r.id, stars: r.stars, text: r.comment ?? "", name: r.reviewerName, date: r.createTime })),
         }

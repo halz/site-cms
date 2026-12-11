@@ -1,7 +1,7 @@
 // P10b: Instagram の「画像が取れない動画」の代わりのタイルと、Google の口コミの保存期間(30 日)を、本物の Chromium で確かめる(公開ページ)。
 //  ・外へは通信しない: 外部のホストは fixtures.ts の blocked が全部ふさぎ(試みがあればテストが失敗)、サーバー側の取り込み(公開ページを見ると走る Instagram の取り込み)は、
 //    接続の「最後に取り込んだ日時」を未来にして、走らないようにしてある(本当の Instagram・Google へは行かない)。接続の鍵は架空の文字
-//  ・確かめること: 代わりのタイル(リンク・別のタブ・読み上げ名・正方形・44px の丸・札「リール」・キーボードの輪・はみ出しなし・色の対比)を、2 つの並べ方 × 幅 390・1100 × 5 スタイルで /
+//  ・確かめること: 代わりのタイル(リンク・別のタブ・読み上げ名・正方形・44px の丸・札「リール」・キーボードの輪・はみ出しなし・色の対比)を、2 つの並べ方 × 幅 320・390・1100 × 5 スタイルで /
 //    ふつうのタイルと混ざった並び・全部が代わりのタイル / 画像が後から取れたら、ふつうのタイルに変わる(それまでの /site-assets/ig/[id] は 404) / 保存から 30 日より前の口コミは、公開ページに出ない
 // 触るもの: 接続(social_connections の instagram・google)・Instagram の投稿・口コミは、このテスト用の行だけ(id・provider を指して)消す。始める前に同じ接続が既にあれば、何も書かずに失敗する(上書きも削除もしない)。
 // 作るページ(URL 名 p10b-…)は、作ったときの id だけを消す。外の「いま」を待つことはしない(口コミの保存日時を、30 日より前・後の値で、最初から置く)
@@ -157,13 +157,16 @@ const measured: Record<string, Measure> = {};
 
 const ph = (page: Page) => page.locator("a.lp-ig-ph");
 
-/** 代わりのタイル 1 つの形・リンク・印(幅によらない) */
-async function expectPlaceholder(tile: Locator, permalink: string, label: boolean) {
+/** 幅ごとの丸と札の位置の測定値(証拠用)。key = 並べ方/スタイル/幅 */
+const geometry: Record<string, { tile: number; circle: number; circleBottomWithRing: number; tagTop: number; gap: number }> = {};
+
+/** 代わりのタイル 1 つの形・リンク・印。丸の大きさ・位置はタイルの幅で決まる(広いタイルは 44px で中央・狭いタイルは小さく上寄せ。札と重ならない) */
+async function expectPlaceholder(tile: Locator, permalink: string, label: boolean, caption: string | null, geoKey?: string) {
   await expect(tile).toHaveAttribute("href", permalink);
   await expect(tile).toHaveAttribute("target", "_blank");
   expect(await tile.getAttribute("rel")).toMatch(/noopener/);
   expect(await tile.getAttribute("rel")).toMatch(/noreferrer/);
-  await expect(tile).toHaveAttribute("aria-label", "Instagram の動画を開く");
+  await expect(tile).toHaveAttribute("aria-label", caption ? `Instagram の動画を開く: ${caption}` : "Instagram の動画を開く");
   expect(await tile.locator("img").count(), "画像は無い").toBe(0);
   await expect(tile.locator(".lp-ig-ph-tag")).toHaveCount(label ? 1 : 0);
   const b = (await tile.boundingBox())!;
@@ -171,20 +174,29 @@ async function expectPlaceholder(tile: Locator, permalink: string, label: boolea
   expect(b.width, "押せる大きさ(44px 以上)").toBeGreaterThanOrEqual(44);
   expect(b.height).toBeGreaterThanOrEqual(44);
   const p = (await tile.locator(".lp-ig-ph-play").boundingBox())!;
-  expect(Math.round(p.width)).toBe(44);
-  expect(Math.round(p.height)).toBe(44);
+  const want = Math.min(44, 0.36 * b.width);
+  expect(Math.abs(p.width - want), "丸の大きさ(広いタイルは 44px・狭いタイルは幅の 36%)").toBeLessThanOrEqual(1);
+  expect(Math.abs(p.height - p.width)).toBeLessThanOrEqual(0.5);
   expect(Math.abs(p.x + p.width / 2 - (b.x + b.width / 2)), "丸が中央(横)").toBeLessThanOrEqual(1);
-  expect(Math.abs(p.y + p.height / 2 - (b.y + b.height / 2)), "丸が中央(縦)").toBeLessThanOrEqual(1);
+  expect(p.y - b.y, "丸はタイルの中").toBeGreaterThanOrEqual(0);
+  if (b.width >= 123) {
+    expect(Math.round(p.width), "広いタイルは 44px").toBe(44);
+    expect(Math.abs(p.y + p.height / 2 - (b.y + b.height / 2)), "広いタイルは丸が縦も中央(これまでどおり)").toBeLessThanOrEqual(1);
+  }
   if (label) {
     const t = (await tile.locator(".lp-ig-ph-tag").boundingBox())!;
     expect(t.x - b.x, "札は左下(左 8px)").toBeCloseTo(8, 0);
     expect(b.y + b.height - (t.y + t.height), "札は左下(下 8px)").toBeCloseTo(8, 0);
     await expect(tile.locator(".lp-ig-ph-tag")).toHaveText("リール");
+    // 丸(縁の 2px を含む)の下端と、札の上端のあき。重ならず、6px 以上あける
+    const gap = t.y - (p.y + p.height + 2);
+    expect(gap, "札が丸(縁を含む)に重ならない(6px 以上あく)").toBeGreaterThanOrEqual(6);
+    if (geoKey) geometry[geoKey] = { tile: +b.width.toFixed(1), circle: +p.width.toFixed(1), circleBottomWithRing: +(p.y - b.y + p.height + 2).toFixed(1), tagTop: +(t.y - b.y).toFixed(1), gap: +gap.toFixed(1) };
   }
 }
 
 for (const variant of ["grid", "scroll"] as const) {
-  test(`${variant}: ふつうのタイルと混ざった並び — 5 スタイル × 幅 390・1100(リンク・形・対比・はみ出しなし)`, async ({ page }) => {
+  test(`${variant}: ふつうのタイルと混ざった並び — 5 スタイル × 幅 320・390・1100(リンク・形・対比・はみ出しなし)`, async ({ page }) => {
     await connectIg();
     // 並び(新しい順): 写真・動画・写真・動画・動画・写真・写真・動画・動画
     for (const [n, kind] of [["a", "photo"], ["b", "reel"], ["c", "photo"], ["d", "reel"], ["e", "reel"], ["f", "photo"], ["g", "photo"], ["h", "reel"], ["i", "reel"]] as [string, Kind][]) {
@@ -194,14 +206,14 @@ for (const variant of ["grid", "scroll"] as const) {
     const reels = ["b", "d", "e", "h", "i"];
     for (const style of LP_STYLE_IDS) {
       const path = await mk(`mixed-${variant}-${style}`, igDoc(variant, style));
-      for (const width of [390, 1100]) {
+      for (const width of [320, 390, 1100]) {
         await page.setViewportSize({ width, height: 900 });
         await page.goto(path);
         const tiles = ph(page);
         await expect(tiles).toHaveCount(5);
         // 並び順どおり(動画 5 つ)
         expect(await tiles.evaluateAll((els) => els.map((e) => e.getAttribute("href")))).toEqual(reels.map(reelUrl));
-        for (const [i, n] of reels.entries()) await expectPlaceholder(tiles.nth(i), reelUrl(n), true);
+        for (const [i, n] of reels.entries()) await expectPlaceholder(tiles.nth(i), reelUrl(n), true, `投稿 ${n}`, i === 0 ? `${variant}/${style}/${width}` : undefined);
         // ふつうのタイルは今までどおり: 写真 4 枚、/site-assets/ig/[id]、読み上げ名
         const imgs = page.locator("section img[src^='/site-assets/ig/']");
         await expect(imgs).toHaveCount(4);
@@ -216,10 +228,13 @@ for (const variant of ["grid", "scroll"] as const) {
         await shot(page.locator("section").filter({ has: tiles.first() }), `mixed-${variant}-${style}-${width}.png`);
       }
     }
-    if (SHOTS) writeFileSync(join(SHOTS, `contrast-${variant}.json`), JSON.stringify(measured, null, 2));
+    if (SHOTS) {
+      writeFileSync(join(SHOTS, `contrast-${variant}.json`), JSON.stringify(measured, null, 2));
+      writeFileSync(join(SHOTS, `geometry-${variant}.json`), JSON.stringify(geometry, null, 2));
+    }
   });
 
-  test(`${variant}: 全部が代わりのタイルでも、そのまま並ぶ(幅 390・1100)`, async ({ page }) => {
+  test(`${variant}: 全部が代わりのタイルでも、そのまま並ぶ(幅 320・390・1100)`, async ({ page }) => {
     await connectIg();
     for (const [n, kind] of [["a", "photo"], ["b", "reel"], ["c", "photo"], ["d", "reel"], ["e", "reel"], ["f", "photo"], ["g", "photo"], ["h", "reel"], ["i", "reel"]] as [string, Kind][]) {
       if (!mediaIds.includes(mid(n))) await addMedia(n, kind, 0);
@@ -227,13 +242,13 @@ for (const variant of ["grid", "scroll"] as const) {
     // 新しい 3 件を、動画 3 つにして、3 件だけ並べる
     await setPosted(["b", "d", "e", "a", "c", "f", "g", "h", "i"]);
     const path = await mk(`allph-${variant}`, igDoc(variant, "natural", 3));
-    for (const width of [390, 1100]) {
+    for (const width of [320, 390, 1100]) {
       await page.setViewportSize({ width, height: 900 });
       await page.goto(path);
       const tiles = ph(page);
       await expect(tiles).toHaveCount(3);
       await expect(page.locator("section img[src^='/site-assets/ig/']")).toHaveCount(0);
-      for (const [i, n] of ["b", "d", "e"].entries()) await expectPlaceholder(tiles.nth(i), reelUrl(n), true);
+      for (const [i, n] of ["b", "d", "e"].entries()) await expectPlaceholder(tiles.nth(i), reelUrl(n), true, `投稿 ${n}`, `${variant}/all/${width}`);
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
       await shot(page.locator("section").filter({ has: tiles.first() }), `allph-${variant}-${width}.png`);
     }

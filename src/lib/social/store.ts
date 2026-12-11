@@ -201,8 +201,14 @@ export async function latestReviewsWithText(limit: number, now: Date = new Date(
     .limit(limit);
 }
 
-export async function getReview(id: string): Promise<ReviewRow | null> {
-  return (await db.query.googleReviews.findFirst({ where: eq(googleReviews.id, id) })) ?? null;
+/** 1 件を読む。保存期間(30 日)を過ぎた行は、まだ消えていなくても「ない」として返す(返信・AI の下書きの入り口なので、古い口コミを使わせない) */
+export async function getReview(id: string, now: Date = new Date()): Promise<ReviewRow | null> {
+  const [row] = await db
+    .select()
+    .from(googleReviews)
+    .where(and(eq(googleReviews.id, id), keptSince(now)))
+    .limit(1);
+  return row ?? null;
 }
 
 export async function setReviewReply(id: string, comment: string | null): Promise<void> {
@@ -212,8 +218,9 @@ export async function setReviewReply(id: string, comment: string | null): Promis
     .where(eq(googleReviews.id, id));
 }
 
-export async function markReviewsSeen(): Promise<void> {
-  await db.update(googleReviews).set({ seenAt: nowIso() }).where(isNull(googleReviews.seenAt));
+/** 30 日以内の口コミだけを「見た」にする(古い行は一覧に出ていないので、印も付けない) */
+export async function markReviewsSeen(now: Date = new Date()): Promise<void> {
+  await db.update(googleReviews).set({ seenAt: nowIso() }).where(and(isNull(googleReviews.seenAt), keptSince(now)));
 }
 
 export async function reviewSummary(now: Date = new Date()): Promise<{ total: number; average: number | null; unreplied: number; unseen: number }> {

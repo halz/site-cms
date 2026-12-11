@@ -43,7 +43,8 @@ export async function deleteReply(id: string): Promise<ReplyState> {
   try {
     await requireSocialManage();
     const review = await getReview(id);
-    if (!review?.replyComment) return { error: "返信はありません" };
+    if (!review) return { error: "口コミが見つかりません。画面を開き直してください" };
+    if (!review.replyComment) return { error: "返信はありません" };
     await replyToReview(review.name, null);
     await setReviewReply(review.id, null);
     await audit("social.review_reply_delete", { targetType: "system", details: { reviewId: review.id, stars: review.stars } });
