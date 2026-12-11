@@ -993,12 +993,12 @@ exports[`AI 編集 > gallery: AI の答えの形・今の内容・直せる場�
                   "type": "string",
                 },
                 "images": {
-                  "description": "写真の説明。今の項目と同じ数・同じ順番で返す",
+                  "description": "写真とキャプション。今の項目と同じ数・同じ順番で返す",
                   "items": {
                     "additionalProperties": false,
                     "properties": {
                       "caption": {
-                        "description": "写真の説明(空でもよい)",
+                        "description": "キャプション(写真の下に出る短い文。空でもよい)",
                         "type": "string",
                       },
                     },
