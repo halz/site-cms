@@ -65,7 +65,7 @@ export const timeline = defineSection<"timeline", TimelineProps>({
     if (variant !== "photo") return [];
     const xs = p.items.map((it, i) => ({ it, i })).filter((x) => timelineFilled(x.it) && x.it.image);
     if (p.order === "desc") xs.reverse();
-    return xs.map(({ it, i }, n) => ({ path: `items.${i}.image`, altPath: `items.${i}.imageAlt`, alt: resolveAlt(it.imageAlt, it.title, xs.length === 1 ? p.heading : ""), label: `${n + 1} 枚目` }));
+    return xs.map(({ it, i }, n) => ({ path: `items.${i}.image`, altPath: `items.${i}.imageAlt`, alt: resolveAlt(it.imageAlt, it.title, xs.length === 1 ? p.heading : ""), near: it.title, label: `${n + 1} 枚目` }));
   },
   headerLinkLabel: "沿革",
   usesImage: (variant) => variant === "photo",

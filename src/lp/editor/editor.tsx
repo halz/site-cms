@@ -7,8 +7,9 @@ import { type LpData, type LpDoc, LP_SECTIONS, type LpSection, type LpSectionTyp
 import { ACCENT_BAND_NOTICE_MIN, accentBandIds, newAccentBand } from "@/lp/core/rhythm";
 import { sampleLeft } from "@/lp/core/sample";
 import { type DocOp, opsFor } from "@/lp/core/track";
-import { commit, duplicateSection, type History, initHistory, insertSection, moveSection, moveSectionTo, redo, removeSection, setHidden, undo } from "@/lp/core/edit";
+import { commit, duplicateSection, type History, initHistory, insertSection, moveSection, moveSectionTo, redo, removeSection, setHidden, setSectionProp, undo } from "@/lp/core/edit";
 import { createCheckpoint, publishDraft, saveDraft } from "./actions";
+import { type AiDraftEnv, AiDraftContext } from "./ai-draft";
 import type { AiInfo } from "./ai-panel";
 import { Canvas, sampleClass } from "./canvas";
 import { SampleBanner, SamplePublishDialog, useGoToNextSample } from "./sample-ui";
@@ -250,6 +251,23 @@ export function LpEditor({
     },
     [update, data],
   );
+
+  // 「AI で下書き」(タイトル・説明・写真の説明): AI 連携が使えるとき(ai がある)だけ、欄にボタンを出す。残りの回数は、使うたびにサーバーの答えで更新する
+  const [aiRemaining, setAiRemaining] = useState(ai?.remaining ?? null);
+  const aiDraftEnv: AiDraftEnv | null = ai
+    ? {
+        pageId: page.id,
+        remaining: aiRemaining,
+        getDoc: () => histRef.current.present,
+        // 人が打ったのと同じ扱い(下書きの自動保存に乗る。公開はしない)。続けて打った入力とは別の 1 手にする(「元に戻す」で入れる前の値に戻る)
+        apply: (t, text) =>
+          t.kind === "alt"
+            ? apply((d) => setSectionProp(d, t.sectionId, t.altPath, text), null, [{ k: "leaf", sectionId: t.sectionId }])
+            : apply((d) => ({ ...d, meta: { ...d.meta, [t.kind]: text } }), null),
+        notify: (text, opts) => notify(text, opts),
+        used: setAiRemaining,
+      }
+    : null;
 
   const ops: EditorOps = {
     apply,
@@ -600,6 +618,7 @@ export function LpEditor({
           data-lp-panel
         >
           <LinkPagesContext.Provider value={linkPages ?? null}>
+            <AiDraftContext.Provider value={aiDraftEnv}>
             <Sidebar
               doc={doc}
               data={data}
@@ -638,6 +657,7 @@ export function LpEditor({
                   : null
               }
             />
+            </AiDraftContext.Provider>
           </LinkPagesContext.Provider>
         </aside>
       </div>

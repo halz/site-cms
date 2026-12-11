@@ -30,7 +30,7 @@ export const gallery = defineSection<"gallery", GalleryProps>({
   ],
   rich: ["lead"],
   // 写真の説明(alt): 自分の説明 → キャプション → (写真が 1 枚だけのとき)見出し
-  photos: (p) => p.images.map((im, i) => ({ path: `images.${i}.src`, altPath: `images.${i}.alt`, alt: resolveAlt(im.alt, im.caption, p.images.length === 1 ? p.heading : ""), label: `${i + 1} 枚目` })),
+  photos: (p) => p.images.map((im, i) => ({ path: `images.${i}.src`, altPath: `images.${i}.alt`, alt: resolveAlt(im.alt, im.caption, p.images.length === 1 ? p.heading : ""), near: im.caption, label: `${i + 1} 枚目` })),
   headerLinkLabel: "ギャラリー",
   headerLinkDefault: true,
   ai: {

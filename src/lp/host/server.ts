@@ -15,6 +15,7 @@ import { getFavicon, getFaviconVersion, getPermissionSettings } from "@/lib/sett
 import { lpPersona } from "@/lp/core/doc";
 import type { LpHost } from "@/lp/core/ports";
 import { getLpSettings } from "@/lp/server/settings";
+import { fakeAiGenerate, isFakeAiEnabled } from "./ai-fake";
 import { data } from "./data";
 import { lpFeatures } from "./features";
 import { lpSite } from "./site";
@@ -55,9 +56,11 @@ export const lpHost: LpHost = {
     async status() {
       const [s, used] = await Promise.all([getAiSettings(), countLpAiThisMonth()]);
       const { provider, model } = s.features.lp;
-      return { ready: s.lpAi.enabled && (await isAiFeatureReady("lp", s)), remaining: lpAiRemaining(s, used), provider, providerLabel: AI_PROVIDER_LABELS[provider], model };
+      // 偽の AI(テスト用。サーバー起動時の環境変数 LP_AI_FAKE=1 のときだけ。host/ai-fake.ts)は、接続先の認証情報が無くても「使える」とする。月の上限・オン/オフの設定は本物と同じ
+      const ready = s.lpAi.enabled && (isFakeAiEnabled() || (await isAiFeatureReady("lp", s)));
+      return { ready, remaining: lpAiRemaining(s, used), provider, providerLabel: AI_PROVIDER_LABELS[provider], model };
     },
-    generate: (input) => generateJson({ feature: "lp", ...input }),
+    generate: (input) => (isFakeAiEnabled() ? (fakeAiGenerate(input) as Promise<never>) : generateJson({ feature: "lp", ...input })),
     // サイトの設定の業種。空のときは業種を決めつけず「お店」とする
     persona: async () => lpPersona((await getLpSettings()).businessKind, "お店"),
   },

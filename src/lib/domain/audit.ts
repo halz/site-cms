@@ -150,6 +150,7 @@ export const ACTION_LABELS: Record<string, string> = {
   "lp.edit": "LP の内容を編集",
   "lp.image": "LP に写真を追加",
   "lp.ai_edit": "LP を AI で編集（案を作成）",
+  "lp.ai_draft": "LP のタイトル・説明・写真の説明を AI で下書き",
   "lp.checkpoint": "LP の保存点を作成",
   "lp.restore": "LP を以前の版に戻す（下書き）",
   "lp.publish": "LP を公開",

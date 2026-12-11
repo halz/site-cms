@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import type { LpDoc } from "@/lp/core/doc";
 import { DESC_GOOD, seoOpenItems, type SeoFix, type SeoItem, seoSummary, TITLE_GOOD } from "@/lp/core/seo-check";
 import { charLength, clipChars } from "@/lp/core/seo-settings";
+import { AiDraftButton } from "./ai-draft";
 import type { EditorOps } from "./sidebar";
 import { SEO_BTN, SeoFixText, SeoItemRow, SeoSummaryRow } from "./seo-view";
 
@@ -63,6 +64,7 @@ export function SeoPanel({ doc, items, pageTitle, shopName, ops, onFix }: { doc:
           <p className="text-[12px] text-soft" aria-live="off" data-seo-count>
             {n} / {hardMax} 文字・目安は {good.min}〜{good.max} 文字
           </p>
+          <AiDraftButton target={{ kind: fix.field }} value={value} fieldId={id} what={isTitle ? "ページのタイトル" : "ページの説明"} before={() => setKept((s) => (s.has(fix.field) ? s : new Set(s).add(fix.field)))} />
           {sug && (
             <button type="button" className="btn-secondary h-auto! min-h-11 w-full px-4! py-2! text-left text-[13px]! whitespace-normal" onClick={() => setMeta("title", sug)} data-seo-suggest>
               この名前にする: {sug}

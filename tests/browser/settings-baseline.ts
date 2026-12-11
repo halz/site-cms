@@ -14,6 +14,14 @@ export type SavedSetting = { had: boolean; value: string | null };
  */
 export const SEO_CHECK_SETTING_KEYS = ["shop", "lp", "lp-site", "lp-share-image", "permissions"] as const;
 
+/**
+ * seo-ai-draft.spec.ts(P9c)が書く設定の key。SEO_CHECK_SETTING_KEYS に加えて:
+ *  ai               … AI 連携の設定(LP の AI をオン・月の上限)。テストが書く
+ *  lp-ai-fake       … 偽の AI の答えの指定(host/ai-fake.ts。サーバーが LP_AI_FAKE=1 のときだけ読む)。テストが書く
+ *  lp-ai-fake-last  … 偽の AI が最後に受け取った文。偽の AI が書く
+ */
+export const AI_DRAFT_SETTING_KEYS = [...SEO_CHECK_SETTING_KEYS, "ai", "lp-ai-fake", "lp-ai-fake-last"] as const;
+
 export async function readSetting(key: string): Promise<SavedSetting> {
   const c = await openDb();
   try {

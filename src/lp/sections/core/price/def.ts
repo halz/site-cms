@@ -113,7 +113,7 @@ export const price = defineSection<"price", PriceProps>({
   photos: (p, variant) => {
     if (variant !== "photo") return [];
     const xs = shownPriceCategories(p.categories).flatMap((c) => c.rows.filter((r) => r.row.photo).map((r) => ({ row: r.row, path: `categories.${c.ci}.rows.${r.ri}` })));
-    return xs.map((x, n) => ({ path: `${x.path}.photo`, altPath: `${x.path}.photoAlt`, alt: resolveAlt(x.row.photoAlt, x.row.name, xs.length === 1 ? p.heading : ""), label: `${n + 1} 枚目` }));
+    return xs.map((x, n) => ({ path: `${x.path}.photo`, altPath: `${x.path}.photoAlt`, alt: resolveAlt(x.row.photoAlt, x.row.name, xs.length === 1 ? p.heading : ""), near: x.row.name, label: `${n + 1} 枚目` }));
   },
   headerLinkLabel: "料金",
   usesImage: (variant) => variant === "photo",
