@@ -446,7 +446,7 @@ test.describe("「直す」の動き", () => {
     await page.locator("[data-open-seo]").click();
     await page.locator("[data-seo-panel] [data-seo-fix='alt']").click();
     const cap = page.getByLabel("写真 1 のキャプション");
-    const alt = page.getByLabel("写真 1 の読み上げ用の説明");
+    const alt = page.getByLabel("写真 1 の写真の説明");
     await expect(cap).toBeVisible();
     await expect(alt).toBeVisible();
     await expect(cap).toHaveAttribute("placeholder", "キャプション（任意）");
@@ -465,7 +465,7 @@ test.describe("「直す」の動き", () => {
     await shotEl(page.locator("[data-lp-canvas]"), "gallery-canvas-after.png");
     // 昔の呼び名は残っていない
     await expect(page.getByLabel("写真 1 の説明", { exact: true })).toHaveCount(0);
-    await expect(page.getByLabel("写真 1 の写真の説明")).toHaveCount(0);
+    await expect(page.getByLabel("写真 1 の読み上げ用の説明")).toHaveCount(0);
     await waitSaved(page);
     await setDraft(ID.a, docA()); // 入れた文字を元へ戻す
   });
@@ -861,5 +861,33 @@ test.describe("戻る札・保存・フォーカスの戻り先(P9b 修正 1: K6
     await expect(page.getByText("セクションを追加").first()).toBeVisible();
     const viaButton = await where();
     expect(viaFix, "「直す」で開いたときも、「セクションを追加」で開いたときと同じ行き先(いまは両方とも同じ)").toBe(viaButton);
+  });
+
+  // 詳細のカードの「直す」→ 編集画面の欄 → 戻る札 / Esc。戻ったあと、開いたパネルのその項目の「直す」へフォーカスが入る(M1)
+  const viaDetailCard = async (page: Page, back: "button" | "esc", shot: string) => {
+    for (const [w, h, tag] of [
+      [1280, 800, "pc"],
+      [390, 844, "390"],
+    ] as const) {
+      await page.setViewportSize({ width: w, height: h });
+      await page.goto(`/admin/lp/${ID.a}`);
+      await page.locator("[data-seo-card] [data-seo-fix='headline']").click();
+      await expect(page.locator("#lp-field-h1-title")).toBeFocused();
+      await expect(page.locator("[data-seo-return]")).toBeVisible();
+      if (back === "button") await page.locator("[data-seo-return] button").click();
+      else await page.keyboard.press("Escape");
+      await expect(page.locator("[data-seo-panel]")).toBeVisible();
+      await expect(page.locator("[data-seo-return]")).toHaveCount(0);
+      await expect(page.locator("[data-seo-panel] [data-seo-fix='headline']")).toBeFocused();
+      await shotEl(page.locator("[data-seo-panel] [data-seo-item='headline']"), `m1-${shot}-${tag}.png`);
+    }
+  };
+
+  test("詳細のカードの「直す」→ 欄 → 戻る札で、パネルのその項目の「直す」へフォーカスが戻る(M1)", async ({ page }) => {
+    await viaDetailCard(page, "button", "card-back-button");
+  });
+
+  test("詳細のカードの「直す」→ 欄 → Esc で、パネルのその項目の「直す」へフォーカスが戻る(M1)", async ({ page }) => {
+    await viaDetailCard(page, "esc", "card-esc");
   });
 });
