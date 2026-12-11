@@ -11,7 +11,7 @@ import { audit } from "@/lib/data/audit";
 import { AI_PROVIDER_LABELS, lpAiRemaining } from "@/lib/domain/ai";
 import { mayEditLp, mayPublishLp } from "@/lib/domain/permissions";
 import { getSessionRole, SESSION_COOKIE } from "@/lib/session";
-import { getPermissionSettings } from "@/lib/settings";
+import { getFavicon, getFaviconVersion, getPermissionSettings } from "@/lib/settings";
 import { lpPersona } from "@/lp/core/doc";
 import type { LpHost } from "@/lp/core/ports";
 import { getLpSettings } from "@/lp/server/settings";
@@ -62,6 +62,14 @@ export const lpHost: LpHost = {
   },
 
   data,
+
+  icon: {
+    version: () => getFaviconVersion().catch(() => null),
+    async image() {
+      const f = await getFavicon().catch(() => null);
+      return f ? { contentType: "image/png", data: new Uint8Array(Buffer.from(f.data, "base64")), version: f.updatedAt } : null;
+    },
+  },
 
   site: lpSite,
 

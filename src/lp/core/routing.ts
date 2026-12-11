@@ -8,6 +8,14 @@
 export const LP_BASE_PATH = "/site";
 /** LP の写真(src/app/site-assets/[id])。独自ドメインでも管理画面のドメインでも、ログインなしで開ける */
 export const LP_ASSET_PATH = "/site-assets";
+/**
+ * サイトのアイコン(ファビコン)の URL。設定で変えていれば、写真と同じ /site-assets/ の下の公開用の URL(src/app/site-assets/icon/[v]。
+ * ログイン不要・どのドメインでも 200。管理画面の /api/favicon は robots.txt で拒否していて、独自ドメインでは開けないので、公開ページには使わない)。
+ * 版(更新時刻)を URL の一部にして、変えたらすぐ反映される。設定していなければ、既定の /icon.svg
+ */
+export const LP_ICON_PATH = `${LP_ASSET_PATH}/icon`;
+export const lpIconUrl = (version: string | null): string => (version ? `${LP_ICON_PATH}/${encodeURIComponent(version)}` : "/icon.svg");
+
 /** 検索・AI 向けのファイル(sitemap.xml・robots.txt・llms.txt・IndexNow のキー)を返すルート(src/app/site-seo)。外からは、サイトの根の /sitemap.xml などで開く */
 export const LP_SEO_PATH = "/site-seo";
 /** IndexNow のキーのファイル名(/<32 字の 16 進>.txt) */

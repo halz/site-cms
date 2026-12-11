@@ -3,13 +3,15 @@
 //  ・公開ページの <head>(canonical・OGP・Twitter・robots・所有確認)と JSON-LD。下書きは 404・プレビューは noindex
 //  ・「検索に載せる」をオフにすると、noindex・robots.txt はすべて拒否・sitemap.xml と llms.txt は 404・3 つのスイッチは使えない表示
 //  ・設定画面(/admin/settings/search): スイッチの状態・保存・所有確認コード(タグを貼っても取り出す)・幅 390 で 44px 以上・横にはみ出さない・文字の対比
-// 設定(settings の lp・shop・lp-share-image)とこのテストで作ったページ(URL 名 p9a- で始まる)・ホームの公開状態は、終わりに元へ戻す。外へは通信しない
+// 設定(settings の lp・shop・lp-share-image・permissions・favicon・favicon_version)とこのテストで作ったページ(URL 名 p9a- で始まる)は、終わりに元へ戻す。
+// 共有のホーム用ページ(input)は、始める前の行(下書き・公開版・公開日時・ホームの印)と版の履歴をそのまま控え、終わりにそのとおりに戻す(始める前が公開済みでも未公開でも)。外へは通信しない
+import { type ChildProcess, spawn } from "node:child_process";
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
-import type { Page } from "@playwright/test";
+import { type APIRequestContext, type Page, request as pwRequest } from "@playwright/test";
 import { contrast } from "@/lp/core/color";
 import { buildPageKindDoc, buildTemplateDoc, getPageKind, LP_TEMPLATES } from "@/lp/templates";
-import { expect, openDb, publishDirect, resetPage, test } from "./fixtures";
+import { expect, openDb, publishDirect, restorePage, snapshotPage, test, type PageSnapshot } from "./fixtures";
 import { colorPng } from "./pixel";
 
 const SHOTS = process.env.P9A_SHOTS ?? "";
@@ -21,8 +23,9 @@ const shot = async (page: Page, name: string) => {
 const BASE = () => process.env.BROWSER_TEST_BASE!;
 
 type Saved = { had: boolean; value: string | null };
-const KEYS = ["lp", "shop", "lp-share-image", "permissions"] as const;
-const baseline: Record<(typeof KEYS)[number], Saved> = { lp: { had: false, value: null }, shop: { had: false, value: null }, "lp-share-image": { had: false, value: null }, permissions: { had: false, value: null } };
+const KEYS = ["lp", "shop", "lp-share-image", "permissions", "favicon", "favicon_version"] as const;
+const none = (): Saved => ({ had: false, value: null });
+const baseline: Record<(typeof KEYS)[number], Saved> = { lp: none(), shop: none(), "lp-share-image": none(), permissions: none(), favicon: none(), favicon_version: none() };
 async function readSetting(key: string): Promise<Saved> {
   const c = await openDb();
   try {
@@ -32,7 +35,7 @@ async function readSetting(key: string): Promise<Saved> {
     c.close();
   }
 }
-async function writeSetting(key: string, value: object) {
+async function writeSetting(key: string, value: unknown) {
   const c = await openDb();
   try {
     await c.execute({ sql: "insert into settings (key, value) values (?, ?) on conflict(key) do update set value = excluded.value", args: [key, JSON.stringify(value)] });
@@ -81,7 +84,9 @@ const lpPatch = async (patch: object) => {
 };
 
 let draftId = 0;
+let homeBefore: PageSnapshot;
 test.beforeAll(async () => {
+  homeBefore = await snapshotPage("input");
   for (const k of KEYS) baseline[k] = await readSetting(k);
   await cleanupPages();
   const salon = LP_TEMPLATES.find((t) => t.id === "salon-luxe")!;
@@ -94,7 +99,8 @@ test.beforeAll(async () => {
 });
 test.afterAll(async () => {
   await cleanupPages();
-  await resetPage("input");
+  await restorePage("input", homeBefore);
+  expect(await snapshotPage("input"), "ホーム用のページ(下書き・公開版・公開日時・版の履歴)が、始める前と同じに戻っている").toEqual(homeBefore);
   for (const k of KEYS) await restoreSetting(k, baseline[k]);
   for (const k of KEYS) expect(await readSetting(k), `設定 ${k} が、始める前と同じに戻っている`).toEqual(baseline[k]);
 });
@@ -458,5 +464,177 @@ test.describe("権限が足りない人(スタッフ: LP の編集だけ許可�
     await page.goto("/admin/settings/search");
     await expect(page).toHaveURL(/\/admin(\/settings)?\/?$|\/admin\/[a-z-]+$/);
     await expect(page).not.toHaveURL(/\/settings\/search/);
+  });
+});
+
+// ---- サイトのアイコン(ファビコン): 検索サービスが取れる URL を公開ページが指す ----
+// 公開ページの <head> の icon・apple-touch-icon が指す URL が、(設定した・していない)×(独自ドメインあり・なし)の 4 通りで 200 の画像を返し、
+// その URL が、同じ側の robots.txt の拒否に当たらない。独自ドメインは、LP_HOST を付けた 2 つめのサーバー(同じ DB・同じビルド)へ、x-forwarded-host を付けて確かめる
+const LP_DOMAIN = "shop.example.test";
+/** robots.txt の「User-agent: *」の拒否(Disallow)に、そのパスが当たるか(前方一致。空の Disallow は何も拒否しない) */
+function robotsDisallows(robots: string, path: string): boolean {
+  let inStar = false;
+  let prevWasAgent = false;
+  for (const raw of robots.split("\n")) {
+    const line = raw.trim();
+    const [k, ...rest] = line.split(":");
+    const key = k.trim().toLowerCase();
+    const val = rest.join(":").trim();
+    if (key === "user-agent") {
+      inStar = prevWasAgent ? inStar || val === "*" : val === "*";
+      prevWasAgent = true;
+      continue;
+    }
+    prevWasAgent = false;
+    if (inStar && key === "disallow" && val && path.startsWith(val)) return true;
+  }
+  return false;
+}
+
+test.describe("アイコン: 公開ページが指す URL は、独自ドメインでも 200 で、robots.txt に拒否されない", () => {
+  let lpServer: ChildProcess | null = null;
+  let adminApi: APIRequestContext;
+  let lpApi: APIRequestContext;
+  const ICON = colorPng(200, 30, 60, 16);
+
+  test.beforeAll(async () => {
+    const port = Number(new URL(BASE()).port) + 1;
+    const env = { ...process.env, TURSO_DATABASE_URL: `file:${process.env.BROWSER_TEST_DB}`, LP_HOST: LP_DOMAIN, VERCEL_ENV: "" };
+    lpServer = spawn(process.execPath, [join(process.cwd(), "node_modules", "next", "dist", "bin", "next"), "start", "-p", String(port), "-H", "localhost"], { cwd: process.cwd(), env, stdio: ["ignore", "ignore", "inherit"] });
+    const lpBase = `http://localhost:${port}`;
+    let ready = false;
+    for (let i = 0; i < 120 && !ready; i++) {
+      try {
+        ready = (await fetch(`${lpBase}/admin/login`, { headers: { "x-forwarded-host": "localhost" } })).ok;
+      } catch {
+        await new Promise((r) => setTimeout(r, 500));
+      }
+    }
+    expect(ready, "独自ドメイン用のサーバーが起動した").toBe(true);
+    adminApi = await pwRequest.newContext({ baseURL: BASE() });
+    lpApi = await pwRequest.newContext({ baseURL: lpBase, extraHTTPHeaders: { "x-forwarded-host": LP_DOMAIN } });
+  });
+  test.afterAll(async () => {
+    await adminApi?.dispose();
+    await lpApi?.dispose();
+    lpServer?.kill("SIGTERM");
+    lpServer = null;
+  });
+
+  const linkHref = (html: string, rel: string): string[] =>
+    [...html.matchAll(/<link\b[^>]*>/g)]
+      .map((m) => m[0])
+      .filter((t) => new RegExp(`\\brel="${rel}"`).test(t))
+      .map((t) => /\bhref="([^"]*)"/.exec(t)?.[1] ?? "");
+
+  for (const customDomain of [false, true]) {
+    for (const configured of [true, false]) {
+      test(`${configured ? "アイコンを設定した" : "アイコンを設定していない"}・${customDomain ? "独自ドメイン" : "管理画面のドメイン"}`, async () => {
+        const version = `2026-12-1${customDomain ? 1 : 0}T00:00:0${configured ? 1 : 0}.000Z`;
+        if (configured) {
+          await writeSetting("favicon", { data: ICON.toString("base64"), updatedAt: version });
+          await writeSetting("favicon_version", version);
+        } else {
+          await restoreSetting("favicon", none());
+          await restoreSetting("favicon_version", none());
+        }
+        const api = customDomain ? lpApi : adminApi;
+        // 公開ページ・存在しないページ(404 の画面)のどちらも、同じアイコンを指す
+        for (const path of ["/p9a-a", "/p9a-no-such-page"]) {
+          const res = await api.get(path, { maxRedirects: 0 });
+          expect(res.status(), path).toBe(path === "/p9a-a" ? 200 : 404);
+          const html = await res.text();
+          const icons = linkHref(html, "icon");
+          const apple = linkHref(html, "apple-touch-icon");
+          expect(icons, `${path}: icon が 1 つ以上`).not.toHaveLength(0);
+          if (configured) expect(apple, `${path}: apple-touch-icon`).toHaveLength(1);
+          const robots = await (await api.get("/robots.txt")).text();
+          expect(robots).toContain("Disallow: /api/"); // 拒否は変えていない
+          for (const href of [...icons, ...apple]) {
+            expect(href, "管理画面用の /api/favicon を指さない").not.toContain("/api/");
+            const u = new URL(href, "http://localhost");
+            expect(u.origin, "同じ側(相対の URL)").toBe("http://localhost");
+            const img = await api.get(u.pathname + u.search, { maxRedirects: 0 });
+            expect(img.status(), `${path}: ${href}`).toBe(200);
+            if (configured) {
+              expect(href).toContain("/site-assets/icon/");
+              expect(img.headers()["content-type"]).toBe("image/png");
+              expect((await img.body()).equals(ICON), "設定した画像そのもの").toBe(true);
+            } else {
+              expect(href).toBe("/icon.svg");
+              expect(img.headers()["content-type"]).toContain("image/svg+xml");
+            }
+            expect(robotsDisallows(robots, u.pathname), `${href} は robots.txt で拒否されない`).toBe(false);
+          }
+        }
+        // 管理画面のアイコン(/api/favicon)は、いまのまま(消していない)。ここは拒否のまま
+        if (!customDomain) {
+          const r = await adminApi.get("/api/favicon", { maxRedirects: 0 });
+          if (configured) expect(r.status()).toBe(200);
+          else expect(r.status()).toBe(307); // 未設定は既定の /icon.svg へ
+          expect(robotsDisallows(await (await adminApi.get("/robots.txt")).text(), "/api/favicon")).toBe(true);
+        }
+      });
+    }
+  }
+
+  test("古い版の URL は、画像は返すが長く持たせない。今の版の URL は長く持たせる。設定していないとき、余計な値は返さない", async () => {
+    const v = "2026-12-20T00:00:00.000Z";
+    await writeSetting("favicon", { data: ICON.toString("base64"), updatedAt: v });
+    await writeSetting("favicon_version", v);
+    const now = await adminApi.get(`/site-assets/icon/${encodeURIComponent(v)}`, { maxRedirects: 0 });
+    expect(now.headers()["cache-control"]).toContain("immutable");
+    const old = await adminApi.get(`/site-assets/icon/${encodeURIComponent("2020-01-01T00:00:00.000Z")}`, { maxRedirects: 0 });
+    expect(old.status()).toBe(200);
+    expect(old.headers()["cache-control"]).toBe("no-cache");
+    await restoreSetting("favicon", none());
+    await restoreSetting("favicon_version", none());
+    const gone = await adminApi.get(`/site-assets/icon/${encodeURIComponent(v)}`, { maxRedirects: 0 });
+    expect(gone.status()).toBe(307);
+    expect(gone.headers().location).toContain("/icon.svg");
+  });
+});
+
+test.describe("共有のホーム用ページの控えと復元(始める前が公開済みでも未公開でも、終わりに同じ状態へ戻る)", () => {
+  test("公開済み(版の履歴あり)・未公開(履歴なし)のどちらから始めても、変更したあとに戻すと同じ", async () => {
+    const entry = await snapshotPage("input");
+    const run = async (label: string, setup: () => Promise<void>) => {
+      await setup();
+      const before = await snapshotPage("input");
+      // このテストがするのと同じ変更(公開・版の追加・下書きの書き換え・未公開へ)をして、控えから戻す
+      await publishDirect("input");
+      const c = await openDb();
+      try {
+        await c.execute({ sql: "insert into lp_page_versions (page_id, doc, actor, kind, created_at) values (?, ?, 'owner', 'publish', ?)", args: [before.row.id as number, JSON.stringify({ sections: [] }), new Date().toISOString()] });
+        await c.execute({ sql: "update lp_pages set draft = ?, published = null, published_at = null where id = ?", args: [JSON.stringify({ sections: [] }), before.row.id as number] });
+        await c.execute({ sql: "delete from lp_page_versions where page_id = ? and id = (select min(id) from lp_page_versions where page_id = ?)", args: [before.row.id as number, before.row.id as number] });
+      } finally {
+        c.close();
+      }
+      expect(await snapshotPage("input"), `${label}: 変更した状態は控えと違う`).not.toEqual(before);
+      await restorePage("input", before);
+      expect(await snapshotPage("input"), `${label}: 戻すと始める前と同じ`).toEqual(before);
+    };
+    await run("公開済み", async () => {
+      await restorePage("input", entry);
+      await publishDirect("input");
+      const c = await openDb();
+      try {
+        await c.execute({ sql: "insert into lp_page_versions (page_id, doc, actor, kind, created_at) values (?, ?, 'owner', 'publish', ?)", args: [entry.row.id as number, JSON.stringify({ sections: [], seed: 1 }), new Date().toISOString()] });
+      } finally {
+        c.close();
+      }
+    });
+    await run("未公開", async () => {
+      const c = await openDb();
+      try {
+        await c.execute({ sql: "update lp_pages set published = null, published_at = null where id = ?", args: [entry.row.id as number] });
+        await c.execute({ sql: "delete from lp_page_versions where page_id = ?", args: [entry.row.id as number] });
+      } finally {
+        c.close();
+      }
+    });
+    await restorePage("input", entry);
+    expect(await snapshotPage("input")).toEqual(entry);
   });
 });

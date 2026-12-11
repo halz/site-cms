@@ -1,5 +1,7 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { AI_SEARCH_BOTS, AI_TRAINING_BOTS, buildIndexNowBody, buildLlmsTxt, buildRobotsTxt, buildSitemapXml, canonicalUrl, INDEX_NOW_ENDPOINT, INDEX_NOW_TIMEOUT_MS, indexNowAllowed, isoOrNull, sendIndexNow, siteOrigin } from "../seo-files";
+import { AI_SEARCH_BOTS, AI_TRAINING_BOTS, buildIndexNowBody, buildLlmsTxt, buildRobotsTxt, buildSitemapXml, canonicalUrl, indexNowAllowed, isoOrNull, siteOrigin } from "../seo-files";
 
 const SITEMAP = "https://example.com/sitemap.xml";
 const robots = (aiSearch: boolean, aiTraining: boolean, indexable = true) => buildRobotsTxt({ indexable, aiSearch, aiTraining, sitemapUrl: SITEMAP });
@@ -136,34 +138,9 @@ describe("IndexNow", () => {
   });
 });
 
-describe("IndexNow を送る(本物の通信はしない。作り物の応答だけ)", () => {
-  const body = { host: "e.com", key: "0123456789abcdef0123456789abcdef", keyLocation: "https://e.com/0123456789abcdef0123456789abcdef.txt", urlList: ["https://e.com/"] };
-  it("送り先は決め打ち。POST で JSON を 1 回だけ送り、リダイレクトは辿らない・時間に上限がある", async () => {
-    const calls: { url: string; init: { method: string; body: string; redirect: string; signal: AbortSignal; headers: Record<string, string> } }[] = [];
-    const r = await sendIndexNow(body, async (url, init) => {
-      calls.push({ url, init });
-      return { status: 200 };
-    });
-    expect(r).toEqual({ sent: true, status: 200 });
-    expect(calls).toHaveLength(1);
-    expect(calls[0].url).toBe(INDEX_NOW_ENDPOINT);
-    expect(calls[0].url).toBe("https://api.indexnow.org/indexnow");
-    expect(calls[0].init.method).toBe("POST");
-    expect(JSON.parse(calls[0].init.body)).toEqual(body);
-    expect(calls[0].init.redirect).toBe("error");
-    expect(calls[0].init.signal).toBeInstanceOf(AbortSignal);
-    expect(INDEX_NOW_TIMEOUT_MS).toBeLessThanOrEqual(5000);
-  });
-  it("通信が失敗しても例外を投げない。やり直さない", async () => {
-    let n = 0;
-    const r = await sendIndexNow(body, async () => {
-      n++;
-      throw new Error("network down");
-    });
-    expect(r).toEqual({ sent: false, status: null });
-    expect(n).toBe(1);
-  });
-  it("相手がエラーを返しても例外にしない(状態だけ返す)", async () => {
-    expect(await sendIndexNow(body, async () => ({ status: 403 }))).toEqual({ sent: true, status: 403 });
+describe("core は純粋(通信・時限を持たない)", () => {
+  it("seo-files.ts に fetch・AbortSignal・setTimeout が無い(送る処理は src/lp/server/indexnow-send.ts)", () => {
+    const src = readFileSync(join(__dirname, "..", "seo-files.ts"), "utf8").replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, "");
+    for (const word of ["fetch(", "fetch ", "AbortSignal", "setTimeout", "XMLHttpRequest"]) expect(src.includes(word), word).toBe(false);
   });
 });

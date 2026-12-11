@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState, useEffect, useState } from "react";
-import { SCHEMA_TYPE_LABELS, SCHEMA_TYPES, SEO_LIMITS, type LpSeoSettings, type SchemaType } from "@/lp/core/seo-settings";
+import { charLength, clipChars, SCHEMA_TYPE_LABELS, SCHEMA_TYPES, SEO_LIMITS, type LpSeoSettings, type SchemaType } from "@/lp/core/seo-settings";
 import { FormError, KeepForm, SubmitButton } from "@/lp/host/ui";
 import { type LpSeoSettingsState, saveLpSeoSettings } from "./seo-actions";
 
@@ -126,6 +126,7 @@ export function LpSeoSettingsForm({ value, canEdit }: { value: LpSeoFormValue; c
   const [aiTraining, setAiTraining] = useState(value.aiTraining);
   const [indexNow, setIndexNow] = useState(value.indexNow);
   const [llmsTxt, setLlmsTxt] = useState(value.llmsTxt);
+  const [siteName, setSiteName] = useState(value.siteName);
   const [description, setDescription] = useState(value.siteDescription);
   const off = !indexable;
   return (
@@ -152,7 +153,8 @@ export function LpSeoSettingsForm({ value, canEdit }: { value: LpSeoFormValue; c
           <label className="label" htmlFor="seo-siteName">
             サイト名
           </label>
-          <input id="seo-siteName" name="siteName" className="field touch:min-h-11" maxLength={SEO_LIMITS.siteName} defaultValue={value.siteName} aria-describedby="seo-siteName-help" />
+          {/* 上限は input の maxLength ではなく、保存と同じ「文字単位」で切る(maxLength は「𠮷」を 2 文字と数える) */}
+          <input id="seo-siteName" name="siteName" className="field touch:min-h-11" value={siteName} onChange={(e) => setSiteName(clipChars(e.target.value, SEO_LIMITS.siteName))} aria-describedby="seo-siteName-help" />
           <p id="seo-siteName-help" className="mt-1.5 text-[12px] leading-relaxed text-soft">
             空のときは、「設定 → 店舗情報」の店名を使います。（{SEO_LIMITS.siteName} 文字まで）
           </p>
@@ -167,13 +169,12 @@ export function LpSeoSettingsForm({ value, canEdit }: { value: LpSeoFormValue; c
             name="siteDescription"
             rows={3}
             className="field"
-            maxLength={SEO_LIMITS.siteDescription}
             value={description}
-            onChange={(e) => setDescription(e.target.value)}
+            onChange={(e) => setDescription(clipChars(e.target.value, SEO_LIMITS.siteDescription))}
             aria-describedby="seo-siteDescription-count"
           />
           <p id="seo-siteDescription-count" className="mt-1.5 text-right text-[12px] text-soft" aria-live="polite">
-            {Array.from(description).length} / {SEO_LIMITS.siteDescription} 文字
+            {charLength(description)} / {SEO_LIMITS.siteDescription} 文字
           </p>
         </div>
 

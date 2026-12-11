@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isLpHost, lpPublicUrl, lpRewritePath, normalizeHost, parseLpHosts, seoRewritePath, slugInPath } from "../routing";
+import { isLpHost, LP_ASSET_PATH, lpIconUrl, lpPublicUrl, lpRewritePath, normalizeHost, parseLpHosts, seoRewritePath, slugInPath } from "../routing";
 
 const HOSTS = parseLpHosts("Rota-Hair.jp, www.rota-hair.jp");
 
@@ -79,3 +79,14 @@ describe("検索・AI 向けのファイルのパス", () => {
   });
 });
 
+describe("サイトのアイコンの URL", () => {
+  it("設定していなければ既定の /icon.svg。設定していれば /site-assets/ の下の公開用の URL(版が入る。/api/ ではない)", () => {
+    expect(lpIconUrl(null)).toBe("/icon.svg");
+    const u = lpIconUrl("2026-12-10T00:00:01.000Z");
+    expect(u).toBe("/site-assets/icon/2026-12-10T00%3A00%3A01.000Z");
+    expect(u.startsWith(`${LP_ASSET_PATH}/`)).toBe(true);
+    expect(u).not.toContain("/api/");
+    // 独自ドメインでも、そのまま通る(写真と同じ扱い)
+    expect(lpRewritePath("shop.example.com", u, ["shop.example.com"])).toBe(u);
+  });
+});

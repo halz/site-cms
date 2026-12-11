@@ -1,6 +1,6 @@
 // 「検索と AI への表示」の設定(P9a)。LpSettings に足すキーの型・既定値・読み込み・入力の検査(純関数。DB・環境には触らない)。
 // 仕様: spec/p9a-brief.md、design/design-spec-next-3-seo-sns-setup.md 6.5〜6.9
-import { obj, str } from "./kit";
+import { obj } from "./kit";
 
 /** お店の種類(schema.org の型)。画面の選択肢は 6 つ */
 export const SCHEMA_TYPES = ["HairSalon", "NailSalon", "BeautySalon", "Restaurant", "CafeOrCoffeeShop", "LocalBusiness"] as const;
@@ -58,8 +58,19 @@ export const DEFAULT_SEO_SETTINGS: LpSeoSettings = {
   llmsTxt: false,
 };
 
-const oneLine = (v: unknown, max: number) => str(v, max * 4).replace(/[\r\n\t]+/g, " ").replace(/\s+/g, " ").trim().slice(0, max);
-const multiLine = (v: unknown, max: number) => str(v, max * 4).replace(/\r\n?/g, "\n").trim().slice(0, max);
+/**
+ * 文字数は「文字単位」(Unicode のコードポイント)で数える。保存・読み直し・入力欄の上限をすべてこれでそろえる。
+ * UTF-16 の slice や input の maxLength は、「𠮷」のような文字を 2 と数え、途中で切ると文字が壊れるので使わない
+ */
+export const charLength = (s: string): number => Array.from(s).length;
+export const clipChars = (s: string, max: number): string => {
+  const chars = Array.from(s);
+  return chars.length > max ? chars.slice(0, max).join("") : s;
+};
+
+const rawText = (v: unknown): string => (typeof v === "string" ? v : "");
+const oneLine = (v: unknown, max: number) => clipChars(clipChars(rawText(v), max * 4).replace(/[\r\n\t]+/g, " ").replace(/\s+/g, " ").trim(), max);
+const multiLine = (v: unknown, max: number) => clipChars(clipChars(rawText(v), max * 4).replace(/\r\n?/g, "\n").trim(), max);
 const dim = (v: unknown) => (typeof v === "number" && Number.isInteger(v) && v > 0 && v <= 20000 ? v : 0);
 
 const VERIFICATION_RE = /^[A-Za-z0-9_-]{10,120}$/;

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { DEFAULT_LP_SETTINGS, normalizeLpSettings } from "../doc";
-import { DEFAULT_SEO_SETTINGS, normalizeSeoSettings, parseVerificationCode, resolveSchemaType, siteNameOf } from "../seo-settings";
+import { charLength, clipChars, DEFAULT_SEO_SETTINGS, normalizeSeoSettings, parseVerificationCode, resolveSchemaType, siteNameOf } from "../seo-settings";
 
 describe("検索と AI への表示の設定の読み込み", () => {
   it("足したキーが無い古い保存値は、既定で埋める(既存の値は変わらない)", () => {
@@ -29,6 +29,26 @@ describe("検索と AI への表示の設定の読み込み", () => {
     expect(s.bingVerification).toBe("");
     expect(s.indexNowKey).toBe("");
     expect(s.indexable).toBe(true); // false と書いてあるときだけオフ
+  });
+});
+
+describe("文字数は文字単位(𠮷 のような 2 つ分の文字も 1 文字)", () => {
+  it("上限ちょうどの 𠮷 は、読み直しても同じ文字数・同じ文字", () => {
+    const s = normalizeSeoSettings({ siteName: "𠮷".repeat(40), siteDescription: "𠮷".repeat(120) });
+    expect(s.siteName).toBe("𠮷".repeat(40));
+    expect(s.siteDescription).toBe("𠮷".repeat(120));
+  });
+  it("上限を超えたら、文字の途中ではなく文字の切れ目で切る(壊れた文字が残らない)", () => {
+    const s = normalizeSeoSettings({ siteName: "𠮷".repeat(41), siteDescription: `${"あ".repeat(119)}𠮷𠮷` });
+    expect(Array.from(s.siteName)).toHaveLength(40);
+    expect(s.siteName.isWellFormed()).toBe(true);
+    expect(s.siteDescription).toBe(`${"あ".repeat(119)}𠮷`);
+    expect(charLength(s.siteDescription)).toBe(120);
+  });
+  it("clipChars・charLength", () => {
+    expect(charLength("a𠮷b")).toBe(3);
+    expect(clipChars("a𠮷b", 2)).toBe("a𠮷");
+    expect(clipChars("abc", 5)).toBe("abc");
   });
 });
 

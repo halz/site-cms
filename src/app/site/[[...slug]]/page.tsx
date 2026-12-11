@@ -25,7 +25,8 @@ async function load(params: Props["params"]) {
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params;
   const found = !slug || slug.length <= 1 ? await getPageSeo(slug?.[0] ?? null) : null;
-  // 管理画面の名前(ルートの「… サイト管理」)がお客様のタブに出ないよう、absolute にする
+  // アイコン(icon・apple-touch-icon)は、ルートの layout.tsx が、公開用の /site-assets/icon/<版> として出す(404 の画面も同じ)
+  // 管理画面の名前(ルートの「… サイト管理」)がお客様のタブに出ないよう、title は absolute にする
   if (!found) return { title: { absolute: "ページが見つかりません" }, robots: { index: false, follow: false } };
   const h = found.seo.head;
   return {

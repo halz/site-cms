@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { lpImageProblem, sniffImageType } from "@/lp/core/doc";
 import { imageSize } from "@/lp/core/image-size";
-import { parseVerificationCode, resolveSchemaType, SCHEMA_TYPES, SEO_LIMITS, type LpSeoSettings, type SchemaType } from "@/lp/core/seo-settings";
+import { charLength, parseVerificationCode, resolveSchemaType, SCHEMA_TYPES, SEO_LIMITS, type LpSeoSettings, type SchemaType } from "@/lp/core/seo-settings";
 import { lpHost } from "@/lp/host/server";
 import { invalidateLpInAction } from "@/lp/server/cache";
 import { requireLpPublish } from "@/lp/server/guards";
@@ -12,7 +12,7 @@ import { deleteShareImage, saveShareImage } from "@/lp/server/share-image";
 
 export type LpSeoSettingsState = { error?: string; ok?: string } | null;
 
-const len = (v: string) => Array.from(v).length;
+const len = charLength;
 const on = (fd: FormData, name: string, fallback: boolean) => (fd.has(name) ? fd.get(name) === "on" : fallback);
 
 /**

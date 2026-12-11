@@ -123,23 +123,5 @@ export function indexNowAllowed(env: { VERCEL_ENV?: string | undefined }, seo: {
   return env.VERCEL_ENV === "production" && seo.indexable && seo.indexNow;
 }
 
-/** 通信の待ち時間の上限(ミリ秒)。これを超えたら、やめる(やり直さない) */
+/** 通信の待ち時間の上限(ミリ秒)。これを超えたら、やめる(やり直さない)。時限を作って送る処理は src/lp/server/indexnow-send.ts */
 export const INDEX_NOW_TIMEOUT_MS = 3000;
-
-type Fetch = (url: string, init: { method: string; headers: Record<string, string>; body: string; signal: AbortSignal; redirect: "error" }) => Promise<{ status: number }>;
-
-/** 1 回だけ送る。成功しても失敗しても例外は投げない(結果だけ返す) */
-export async function sendIndexNow(body: { host: string; key: string; keyLocation: string; urlList: string[] }, fetchImpl: Fetch = fetch as unknown as Fetch): Promise<{ sent: boolean; status: number | null }> {
-  try {
-    const res = await fetchImpl(INDEX_NOW_ENDPOINT, {
-      method: "POST",
-      headers: { "Content-Type": "application/json; charset=utf-8" },
-      body: JSON.stringify(body),
-      signal: AbortSignal.timeout(INDEX_NOW_TIMEOUT_MS),
-      redirect: "error",
-    });
-    return { sent: true, status: res.status };
-  } catch {
-    return { sent: false, status: null };
-  }
-}

@@ -102,6 +102,21 @@ describe("saveLpSeoSettings", () => {
     expect((await settings.getLpSettings()).siteDescription).toBe("");
   });
 
+  it("上限ちょうどの 𠮷 を保存し、読み直しても同じ文字数・同じ文字(文字の途中で切れない)", async () => {
+    const name = "𠮷".repeat(40);
+    const desc = "𠮷".repeat(120);
+    expect((await seoActions.saveLpSeoSettings(null, form({ siteName: name, siteDescription: desc })))?.ok).toBe("保存しました");
+    const s = await settings.getLpSettings();
+    expect(Array.from(s.siteName)).toHaveLength(40);
+    expect(s.siteName).toBe(name);
+    expect(Array.from(s.siteDescription)).toHaveLength(120);
+    expect(s.siteDescription).toBe(desc);
+    expect(s.siteName.isWellFormed() && s.siteDescription.isWellFormed()).toBe(true);
+    // 1 文字多いと、保存しない(上限は保存と読み直しで同じ)
+    expect((await seoActions.saveLpSeoSettings(null, form({ siteName: `${name}𠮷` })))?.error).toContain("40");
+    expect((await settings.getLpSettings()).siteName).toBe(name);
+  });
+
   it("所有確認コード: タグを貼ったらコードだけ取り出す。不正な形は保存しない。値は操作の記録に残さない", async () => {
     const r = await seoActions.saveLpSeoSettings(null, form({ googleVerification: '<meta name="google-site-verification" content="abcDEF123_-xyz9876" />', bingVerification: "0123456789ABCDEF" }));
     expect(r?.ok).toBe("保存しました");

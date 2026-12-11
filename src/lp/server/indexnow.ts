@@ -1,6 +1,7 @@
 import "server-only";
 import { after } from "next/server";
-import { buildIndexNowBody, canonicalUrl, indexNowAllowed, sendIndexNow } from "@/lp/core/seo-files";
+import { buildIndexNowBody, canonicalUrl, indexNowAllowed } from "@/lp/core/seo-files";
+import { sendIndexNow } from "@/lp/server/indexnow-send";
 import { getLpSettings, saveLpSettings } from "@/lp/server/settings";
 import { lpUrlOptions } from "@/lp/server/origin";
 

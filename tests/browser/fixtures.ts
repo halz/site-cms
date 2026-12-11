@@ -65,6 +65,38 @@ export async function resetPage(kind: PageKind) {
   c.close();
 }
 
+/** ページの 1 行と、その版の履歴(lp_page_versions)の、そのままの控え。テストの終わりに、始める前の状態へ戻すのに使う */
+export type PageSnapshot = { row: Record<string, unknown>; versions: Record<string, unknown>[] };
+const toObject = (columns: string[], row: Record<string, unknown>) => Object.fromEntries(columns.map((k) => [k, row[k] ?? null]));
+
+/** 下書き・公開版・公開日時・ホームの印・版の履歴など、ページの全部の列をそのまま控える */
+export async function snapshotPage(kind: PageKind): Promise<PageSnapshot> {
+  const c = await openDb();
+  try {
+    const page = await c.execute({ sql: "select * from lp_pages where id = ?", args: [PAGE_ID[kind]] });
+    const versions = await c.execute({ sql: "select * from lp_page_versions where page_id = ? order by id", args: [PAGE_ID[kind]] });
+    return { row: toObject(page.columns, page.rows[0] as unknown as Record<string, unknown>), versions: versions.rows.map((r) => toObject(versions.columns, r as unknown as Record<string, unknown>)) };
+  } finally {
+    c.close();
+  }
+}
+
+/** snapshotPage で控えたとおりに戻す(ページの行は上書き、版の履歴は消して入れ直す) */
+export async function restorePage(kind: PageKind, snap: PageSnapshot) {
+  const c = await openDb();
+  try {
+    const cols = Object.keys(snap.row).filter((k) => k !== "id");
+    await c.execute({ sql: `update lp_pages set ${cols.map((k) => `${k} = ?`).join(", ")} where id = ?`, args: [...cols.map((k) => snap.row[k] as never), PAGE_ID[kind]] });
+    await c.execute({ sql: "delete from lp_page_versions where page_id = ?", args: [PAGE_ID[kind]] });
+    for (const v of snap.versions) {
+      const vc = Object.keys(v);
+      await c.execute({ sql: `insert into lp_page_versions (${vc.join(", ")}) values (${vc.map(() => "?").join(", ")})`, args: vc.map((k) => v[k] as never) });
+    }
+  } finally {
+    c.close();
+  }
+}
+
 /** 保存されている下書きの、セクションの内容(props) */
 export async function savedProps(kind: PageKind, sectionId: string): Promise<Record<string, unknown>> {
   const c = await openDb();
