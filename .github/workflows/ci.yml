@@ -36,7 +36,15 @@ jobs:
         with:
           node-version: 22 # package.json の @types/node(22)に合わせる。Next.js 16 は Node 20.9 以上
           cache: npm
-      - run: npm ci
+      # node_modules そのものを、package-lock.json の中身・OS・Node の版で覚えておく(npm ci に毎回約 1 分かかるため)。
+      # 合えば npm ci を飛ばす。合わなければ(lock が変わったとき・初回)、いつもどおり npm ci して、成功したときだけ覚える。秘密は入らない(node_modules のみ)
+      - id: nm-cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: node_modules
+          key: node-modules-${{ runner.os }}-node22-${{ hashFiles('package-lock.json') }}
+      - if: steps.nm-cache.outputs.cache-hit != 'true'
+        run: npm ci
       - run: npm run typecheck
       - run: npm run lint
       - run: npm test
@@ -45,8 +53,9 @@ jobs:
   # 実ブラウザ(Chromium)での自動テスト。npm test(Vitest)とは別のジョブ: 入力・貼り付け・元に戻す・太字とリンク・直接編集の操作を、本物のブラウザで確かめる。
   # 本番と同じ起動(next start)を、使い捨ての DB(ジョブの一時フォルダー)で立てる。外へは通信しない(テストが localhost 以外を止める)。
   # 手元では、npm run build のあと npm run test:browser(初回だけ npx playwright install chromium)。手元は分けずに全部流れる。
-  # 1 本で約 21〜24 分かかっていたので、5 つの分割(matrix)に分けて同時に流す。どのファイルをどの分割に入れるかは tests/browser/shards.json
-  # (実測の秒数で、5 つの合計がそろうように分けた。4 つのときは最も遅い分割が約 9.5 分だったので、業種向けの spec を足すときに 5 つにした。分割のジョブ全体は約 7〜9 分で、そのうちテスト本体が約 4〜5 分。残りは npm ci・ブラウザの準備・ビルド)。
+  # テスト本体(test:browser の部分だけ)は、5 つの分割の合計が約 25〜26 分(分割ごとは約 4〜6 分)なので、5 つの分割(matrix)に分けて同時に流す。どのファイルをどの分割に入れるかは tests/browser/shards.json
+  # (実測の秒数で、5 つの合計がそろうように分けた。4 つのときは最も遅い分割が約 9.5 分だったので、業種向けの spec を足すときに 5 つにした)。
+  # ジョブ全体(準備を含む)は約 6〜8 分で、テスト本体のほかに、準備が約 1.5〜2 分(node_modules・ブラウザーを復元、ビルド)。キャッシュが無いときは npm ci・ブラウザーのダウンロードが加わって約 2.5 分。
   # 分割ごとに別のマシン・別の使い捨て DB・別のサーバーなので、互いに干渉しない。
   # ビルドは分割ごとに行う(約 1 分): ビルド結果(約 320MB)を受け渡すより、並べて流すほうが早い
   browser-shard:
@@ -73,7 +82,21 @@ jobs:
         with:
           node-version: 22
           cache: npm
-      - run: npm ci
+      # node_modules そのものを、package-lock.json の中身・OS・Node の版で覚えておく(npm ci に毎回約 1 分かかるため)。
+      # 合えば npm ci を飛ばす。合わなければ(lock が変わったとき・初回)、いつもどおり npm ci して、成功したときだけ覚える。秘密は入らない(node_modules のみ)
+      - id: nm-cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: node_modules
+          key: node-modules-${{ runner.os }}-node22-${{ hashFiles('package-lock.json') }}
+      - if: steps.nm-cache.outputs.cache-hit != 'true'
+        run: npm ci
+      # Playwright のブラウザー(Chromium)も覚えておく(ダウンロードを省く)。package-lock.json に Playwright の版が入っているので、版が変われば作り直す。
+      # 下の install --with-deps は毎回動かす: ブラウザーが覚えてあれば取り直さず、OS 側の部品(apt)だけを入れる
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
       - run: npx playwright install --with-deps chromium
       - run: npm run build
       - name: test:browser (この分割のファイルだけ)

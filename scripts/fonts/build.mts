@@ -13,6 +13,10 @@
 // 訪問者のブラウザーに残った古いファイルと食い違う。そこで、いまの manifest.json と同じ版で、すでにあるファイル・CSS の中身が変わるときは、書かずに止める。
 //   ・main に入ったあとにフォントを足す・変える → src/lp/core/fonts.ts の LP_WEB_FONT_VERSION を上げてから動かす(新しい版のフォルダー・CSS ができる)
 //   ・まだ main に入っていない版を直すときだけ、--force で上書きする
+//
+// 同じファイルを取り直す(npm run fonts:build -- --from-manifest): いまの CSS API・google/fonts の main は引かず、manifest.json に書いてある URL(woff2)から取り、
+// 書いてある sha256・大きさと合うことを確かめてから、置いてあるファイルと比べる(無い・違うものだけ書く)。1 つでも合わなければ、何も書かずに止める。
+// CSS(v1-<style>.css)は取り直さず、置いてあるものが manifest の sha256 と合うことだけを確かめる。LICENSE.txt も、置いてあるものが manifest の sha256 と合うことだけを確かめる(google/fonts の main は引かない)。manifest.json は書き換えない。
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -22,6 +26,7 @@ import { LP_STYLE_IDS } from "../../src/lp/core/style";
 const OUT = join(process.cwd(), "public", LP_WEB_FONT_BASE);
 const MANIFEST = join(process.cwd(), "scripts", "fonts", "manifest.json");
 const FORCE = process.argv.includes("--force");
+const FROM_MANIFEST = process.argv.includes("--from-manifest");
 const sha256 = (b: Buffer | string) => createHash("sha256").update(b).digest("hex");
 
 export type ManifestFile = { url: string; sha256: string; bytes: number };
@@ -128,8 +133,59 @@ async function buildFace(f: LpWebFace, before: ManifestFace | undefined): Promis
   return { css: out.join("\n"), face: { cssUrl: cssUrl(f), retrieved: same ? before.retrieved : TODAY, files: sorted }, data };
 }
 
+/** manifest.json の URL・sha256 のとおりに woff2 を取り直す(--from-manifest)。すべて合うことを確かめてから、無い・違うファイルだけ書く */
+async function restoreFromManifest(m: Manifest) {
+  if (m.version !== LP_WEB_FONT_VERSION) throw new Error(`manifest の版(${m.version})と LP_WEB_FONT_VERSION(${LP_WEB_FONT_VERSION})が違います`);
+  const faces = new Map<string, LpWebFace>();
+  for (const f of LP_STYLE_IDS.flatMap((s) => lpWebFaces(LP_WEB_PLAN[s]))) faces.set(faceId(f), f);
+  const bad: string[] = [];
+  const todo: { path: string; label: string; entry: ManifestFile }[] = [];
+  for (const [id, f] of faces) {
+    const face = m.faces[id];
+    if (!face) {
+      bad.push(`${id}: manifest に無い`);
+      continue;
+    }
+    for (const [name, entry] of Object.entries(face.files)) todo.push({ path: join(process.cwd(), "public", lpWebFaceDir(f), name), label: `${id}/${name}`, entry });
+  }
+  for (const id of Object.keys(m.faces)) if (!faces.has(id)) bad.push(`${id}: 読み込み一覧(LP_WEB_PLAN)に無い`);
+  const fetched = new Map<string, Buffer>();
+  await pool(todo, 8, async ({ label, entry }) => {
+    const buf = Buffer.from(await (await get(entry.url)).arrayBuffer());
+    if (buf.length !== entry.bytes || sha256(buf) !== entry.sha256) bad.push(`${label}: 取り直した中身が manifest と合わない(${entry.url})`);
+    else fetched.set(label, buf);
+  });
+  // CSS: 置いてあるものが manifest と合うか(取り直しはしない)
+  for (const style of LP_STYLE_IDS) {
+    const path = join(OUT, `${LP_WEB_FONT_VERSION}-${style}.css`);
+    const want = m.styles[style];
+    if (!want || !existsSync(path) || sha256(readFileSync(path)) !== want.sha256) bad.push(`${LP_WEB_FONT_VERSION}-${style}.css: 置いてあるものが manifest と合わない`);
+  }
+  // LICENSE: 置いてあるものが manifest と合うか(取り直しはしない)
+  const licensePath = join(OUT, "LICENSE.txt");
+  if (!existsSync(licensePath) || sha256(readFileSync(licensePath)) !== m.license.sha256) bad.push("LICENSE.txt: 置いてあるものが manifest と合わない");
+  if (bad.length) {
+    console.error(`manifest と合わないものが ${bad.length} 件あります。何も書かずに止めます:`);
+    for (const b of bad.slice(0, 20)) console.error(`  ${b}`);
+    process.exit(1);
+  }
+  let wrote = 0;
+  for (const { path, label } of todo) {
+    const buf = fetched.get(label)!;
+    if (existsSync(path) && readFileSync(path).equals(buf)) continue;
+    mkdirSync(join(path, ".."), { recursive: true });
+    writeFileSync(path, buf);
+    wrote++;
+  }
+  console.log(`--from-manifest: woff2 ${todo.length} ファイルを manifest の URL から取り直し、sha256・大きさが全部合いました(書いたのは ${wrote} 件。残りは置いてあるものと同じ)。CSS ${LP_STYLE_IDS.length} 本・LICENSE.txt も manifest と合います`);
+}
+
 async function main() {
   const old: Manifest | null = existsSync(MANIFEST) ? (JSON.parse(readFileSync(MANIFEST, "utf8")) as Manifest) : null;
+  if (FROM_MANIFEST) {
+    if (!old) throw new Error("manifest.json がありません");
+    return restoreFromManifest(old);
+  }
   const before = old && old.version === LP_WEB_FONT_VERSION ? old : null; // 版が上がっていれば、前の版とは別のフォルダー・CSS なので比べない
   const built = new Map<string, Built>();
   const styleCss: Record<string, string> = {};
