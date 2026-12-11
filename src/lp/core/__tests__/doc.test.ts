@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { DEFAULT_SEO_SETTINGS } from "../seo-settings";
 import {
   DEFAULT_LP_HEADER,
   DEFAULT_LP_PARALLAX,
@@ -346,7 +347,7 @@ describe("LP 機能のオン・オフと転送先", () => {
   });
   it("オフ + 転送が有効 + URL があるときだけ転送する", () => {
     const s = normalizeLpSettings({ enabled: false, offRedirect: true, offRedirectUrl: "https://example.com/closed", adminOrigin: "https://app.example.com/settings" });
-    expect(s).toEqual({ enabled: false, offRedirect: true, offRedirectUrl: "https://example.com/closed", adminOrigin: "https://app.example.com", businessKind: "", bookingUrl: null, contacts: [] });
+    expect(s).toEqual({ enabled: false, offRedirect: true, offRedirectUrl: "https://example.com/closed", adminOrigin: "https://app.example.com", businessKind: "", bookingUrl: null, contacts: [], ...DEFAULT_SEO_SETTINGS });
     expect(offRedirectTarget(s)).toBe("https://example.com/closed");
     expect(offRedirectTarget({ ...s, enabled: true })).toBeNull(); // オンの間は転送しない
     expect(offRedirectTarget({ ...s, offRedirect: false })).toBeNull();

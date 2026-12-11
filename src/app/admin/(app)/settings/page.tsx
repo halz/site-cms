@@ -1,7 +1,7 @@
 import { connection } from "next/server";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ChevronRight } from "@/components/icons";
+import { ChevronRight, SearchIcon } from "@/components/icons";
 import { PageHeader } from "@/components/page-header";
 import { InstagramIcon, MapPinIcon } from "@/components/editor-icons";
 import { getFaviconVersion, getSettings } from "@/lib/settings";
@@ -33,6 +33,13 @@ export default async function SettingsPage() {
               <Link href="/admin/settings/google" className="flex h-12 items-center gap-3 px-4 text-[14px] transition-colors hover:bg-hover">
                 <MapPinIcon className="size-3.5 text-subtle" />
                 <span className="flex-1">Google 連携（地図・口コミ・ビジネスプロフィール）</span>
+                <ChevronRight className="size-3 text-subtle" />
+              </Link>
+            </li>
+            <li>
+              <Link href="/admin/settings/search" className="flex h-12 items-center gap-3 px-4 text-[14px] transition-colors hover:bg-hover">
+                <SearchIcon className="size-3.5 text-subtle" />
+                <span className="flex-1">検索と AI への表示（検索に載せる・AI の使い方・シェアの画像）</span>
                 <ChevronRight className="size-3 text-subtle" />
               </Link>
             </li>

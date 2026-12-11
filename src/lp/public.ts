@@ -13,6 +13,8 @@ export { currentAdminOrigin } from "./server/origin";
 export { invalidateLpInAction, invalidateLpInRoute } from "./server/cache";
 // LP 全体の設定(業種・予約ボタンの行き先)のフォーム。「設定 → 店舗情報」の画面に出す
 export { LpSiteSettingsForm } from "./editor/site-settings-form";
+// 「検索と AI への表示」の設定のフォームと、登録の案内。「設定 → 検索と AI への表示」の画面に出す
+export { LpSearchRegistrationCard, LpSeoSettingsForm, type LpSeoFormValue } from "./editor/seo-settings-form";
 
 /** AI への前提「日本の◯◯」(サイトの設定の業種から。口コミの返信の下書きなど、LP の外の AI でも同じ前提を使う) */
 export const lpAiPersona = (): Promise<string> => lpHost.ai.persona();

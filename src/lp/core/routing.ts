@@ -8,6 +8,28 @@
 export const LP_BASE_PATH = "/site";
 /** LP の写真(src/app/site-assets/[id])。独自ドメインでも管理画面のドメインでも、ログインなしで開ける */
 export const LP_ASSET_PATH = "/site-assets";
+/**
+ * サイトのアイコン(ファビコン)の URL。設定で変えていれば、写真と同じ /site-assets/ の下の公開用の URL(src/app/site-assets/icon/[v]。
+ * ログイン不要・どのドメインでも 200。管理画面の /api/favicon は robots.txt で拒否していて、独自ドメインでは開けないので、公開ページには使わない)。
+ * 版(更新時刻)を URL の一部にして、変えたらすぐ反映される。設定していなければ、既定の /icon.svg
+ */
+export const LP_ICON_PATH = `${LP_ASSET_PATH}/icon`;
+export const lpIconUrl = (version: string | null): string => (version ? `${LP_ICON_PATH}/${encodeURIComponent(version)}` : "/icon.svg");
+
+/** 検索・AI 向けのファイル(sitemap.xml・robots.txt・llms.txt・IndexNow のキー)を返すルート(src/app/site-seo)。外からは、サイトの根の /sitemap.xml などで開く */
+export const LP_SEO_PATH = "/site-seo";
+/** IndexNow のキーのファイル名(/<32 字の 16 進>.txt) */
+const INDEX_NOW_FILE = /^\/([a-f0-9]{32})\.txt$/;
+
+/** サイトの根にある、検索・AI 向けのファイルのパスなら、返すルート(rewrite 先)。違えば null */
+export function seoRewritePath(pathname: string): string | null {
+  if (pathname === "/sitemap.xml") return `${LP_SEO_PATH}/sitemap`;
+  if (pathname === "/robots.txt") return `${LP_SEO_PATH}/robots`;
+  if (pathname === "/llms.txt") return `${LP_SEO_PATH}/llms`;
+  const key = INDEX_NOW_FILE.exec(pathname);
+  return key ? `${LP_SEO_PATH}/key/${key[1]}` : null;
+}
+
 /** 2 階層のパスは LP に当たらないので、公開 LP の 404 画面になる */
 export const LP_NOT_FOUND_PATH = `${LP_BASE_PATH}/not-found/404`;
 
@@ -32,6 +54,8 @@ export function lpRewritePath(host: string | null | undefined, pathname: string,
   if (!isLpHost(host, lpHosts)) return null;
   if (pathname === "/" || pathname === "") return LP_BASE_PATH;
   if (pathname.startsWith(`${LP_ASSET_PATH}/`)) return pathname; // LP の写真はそのまま出す
+  const seo = seoRewritePath(pathname);
+  if (seo) return seo;
   const slug = slugInPath(pathname);
   return slug ? `${LP_BASE_PATH}/${slug}` : LP_NOT_FOUND_PATH;
 }

@@ -34,6 +34,23 @@ export async function listLpNavPages(): Promise<LpNavPage[]> {
   return rows.map((r) => ({ ...r, isHome: Boolean(r.isHome), published: Boolean(r.published) }));
 }
 
+/** 公開中のページの、一覧に要る情報だけ(sitemap.xml・llms.txt 用)。publishedAt = 公開した日時(公開中の内容を最後に変えた日時) */
+export type LpPublishedBrief = { id: number; slug: string; title: string; isHome: boolean; publishedAt: string | null };
+export async function listPublishedBriefs(): Promise<LpPublishedBrief[]> {
+  const rows = await db
+    .select({ id: lpPages.id, slug: lpPages.slug, title: lpPages.title, isHome: lpPages.isHome, publishedAt: lpPages.publishedAt })
+    .from(lpPages)
+    .where(isNotNull(lpPages.published))
+    .orderBy(desc(lpPages.isHome), lpPages.id);
+  return rows.map((r) => ({ ...r, isHome: Boolean(r.isHome) }));
+}
+
+/** 公開中のページのうち、その種類のセクション(表示しているもの)を持つページの URL 名(飲食店のメニューのページを探すのに使う) */
+export async function publishedPagesWithSection(type: string): Promise<{ slug: string; isHome: boolean }[]> {
+  const rows = await db.select({ slug: lpPages.slug, published: lpPages.published, isHome: lpPages.isHome }).from(lpPages).where(isNotNull(lpPages.published));
+  return rows.filter((r) => r.published && normalizeLpDoc(r.published).sections.some((s) => s.type === type && !s.hidden)).map((r) => ({ slug: r.slug, isHome: Boolean(r.isHome) }));
+}
+
 /** そのページを、これまでに公開したことがあるか(公開の履歴がある)。「初めて公開したとき」だけナビに足すために使う */
 export async function hasPublishedBefore(pageId: number): Promise<boolean> {
   const row = await db.query.lpPageVersions.findFirst({ where: and(eq(lpPageVersions.pageId, pageId), eq(lpPageVersions.kind, "publish")), columns: { id: true } });

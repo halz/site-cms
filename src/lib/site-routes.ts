@@ -4,7 +4,7 @@
 //   /              「ホーム」に指定した公開 LP(無ければ管理画面へ。src/app/site/[[...slug]])
 //   /<URL 名>      その公開 LP
 //   以前の URL     /login・/reservations など(管理画面が /admin に移る前)と /site/…(公開 LP の以前の URL)は、新しい URL へ転送する
-import { LP_ASSET_PATH, LP_BASE_PATH, LP_NOT_FOUND_PATH, LP_RESERVED_SLUGS, slugInPath } from "@/lp/public-edge";
+import { LP_ASSET_PATH, LP_BASE_PATH, LP_NOT_FOUND_PATH, LP_RESERVED_SLUGS, seoRewritePath, slugInPath } from "@/lp/public-edge";
 
 export const ADMIN_BASE = "/admin";
 
@@ -44,6 +44,9 @@ const firstSegment = (pathname: string) => pathname.split("/")[1] ?? "";
 
 export function siteRoute(pathname: string): SiteRoute {
   if (pathname === "/" || pathname === "") return { kind: "lp", to: LP_BASE_PATH };
+  // 検索・AI 向けのファイル(sitemap.xml・robots.txt・llms.txt・IndexNow のキー)。サイトの根に置く
+  const seo = seoRewritePath(pathname);
+  if (seo) return { kind: "lp", to: seo };
   const head = firstSegment(pathname);
   if (APP_ROOTS.includes(head)) return { kind: "app" };
   // 公開 LP の以前の URL: /site → /、/site/<URL 名> → /<URL 名>

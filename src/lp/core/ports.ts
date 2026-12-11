@@ -62,6 +62,13 @@ export interface LpHost {
     /** お店のデータに含まれる写真(いまは Instagram の投稿の写真だけ)。無ければ null */
     image(source: "instagram", id: string): Promise<{ contentType: string; data: Uint8Array } | null>;
   };
+  /** サイトのアイコン(ファビコン。アプリの設定で変える)。公開ページが検索サービスにも取れる URL で出すのに使う */
+  icon: {
+    /** 設定で変えたアイコンの版(更新時刻)。未設定なら null */
+    version(): Promise<string | null>;
+    /** 設定で変えたアイコンの画像(PNG)。未設定なら null */
+    image(): Promise<{ contentType: string; data: Uint8Array; version: string } | null>;
+  };
   /** 載っているアプリについての決まった値 */
   site: LpSite;
   /** このアプリで使える LP の機能(使うたびに読む) */

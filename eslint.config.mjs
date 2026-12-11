@@ -5,7 +5,7 @@ import nextTs from "eslint-config-next/typescript";
 // ---- LP(将来の CMS。src/lp)とサロンの管理画面の境界 ----
 // LP を別のアプリへ切り出せるように、読み込んでよい向きを決めている(くわしくは src/lp/core/ports.ts)。
 // LP のルート(画面の入口)は src/app に残し、LP の側として扱う
-const LP_SHELLS = ["src/app/admin/lp-editor/**", "src/app/admin/lp-preview/**", "src/app/site/**", "src/app/site-assets/**", "src/app/admin/(app)/lp/**"];
+const LP_SHELLS = ["src/app/admin/lp-editor/**", "src/app/admin/lp-preview/**", "src/app/site/**", "src/app/site-assets/**", "src/app/site-seo/**", "src/app/admin/(app)/lp/**"];
 const IMPURE = "react($|/)|react-dom($|/)|next($|/)|drizzle-orm($|/)|server-only$";
 const restrict = (regex, message) => ({ "no-restricted-imports": ["error", { patterns: [{ regex, message }] }] });
 

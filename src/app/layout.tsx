@@ -1,12 +1,14 @@
 import type { Metadata, Viewport } from "next";
 import { GeistSans } from "geist/font/sans";
 import { getFaviconVersion, getSettings } from "@/lib/settings";
+import { lpIconUrl } from "@/lp/public-edge";
 import "./globals.css";
 
 export async function generateMetadata(): Promise<Metadata> {
-  // 設定でアイコンを変えていればそれを、なければ既定の /icon.svg を使う(?v= で変更をすぐ反映)
+  // 設定でアイコンを変えていればそれを、なければ既定の /icon.svg を使う(版が URL に入るので、変更はすぐ反映される)。
+  // 管理画面の /api/favicon ではなく、公開用の /site-assets/icon/<版> を指す(公開ページの 404 の画面にも、同じアイコンが出て、検索サービスも取れる)
   const v = await getFaviconVersion().catch(() => null);
-  const icon = v ? `/api/favicon?v=${encodeURIComponent(v)}` : "/icon.svg";
+  const icon = lpIconUrl(v);
   // 「サイト管理」を基本にし、店舗名が設定されていれば添える
   const name = (await getSettings().catch(() => null))?.shopName.trim() ?? "";
   const base = name ? `${name} サイト管理` : "サイト管理";
