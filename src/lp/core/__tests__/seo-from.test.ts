@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { editorFixParam, parseEditorFix, parseSeoFrom, seoAnchorId, seoFromBack, seoFromParam } from "../seo-from";
+import type { SeoItem } from "../seo-check";
+import { editorFixParam, parseEditorFix, parseSeoFrom, seoAnchorId, seoFromBack, seoFromParam, seoItemForFix } from "../seo-from";
 
 describe("parseSeoFrom: ?from= は決まった形だけ", () => {
   it("lp-数字 / lpd-数字 を読む", () => {
@@ -53,5 +54,32 @@ describe("?fix=", () => {
   it("文字列以外は無視する", () => {
     expect(parseEditorFix(undefined, ids, types)).toBeNull();
     expect(parseEditorFix(["add:faq"], ids, types)).toBeNull();
+  });
+});
+
+describe("seoItemForFix(詳細の「直す」で開いたとき、戻り先の項目を決める)", () => {
+  const item = (id: SeoItem["id"], ok: boolean, fix: SeoItem["fix"]): SeoItem => ({ id, group: "page", priority: "high", ok, label: id, reason: "", fix }) as SeoItem;
+  const items = [
+    item("headline", false, { kind: "section", sectionId: "s1", path: "title" }),
+    item("faq", false, { kind: "add", type: "faq" }),
+    item("button", false, { kind: "section", sectionId: "s2", path: null }),
+    item("alt", true, null),
+    item("map", false, { kind: "add", type: "access" }),
+  ];
+  it("検証を通った「直す」の行き先と同じ、要改善の項目を返す", () => {
+    expect(seoItemForFix(items, { kind: "section", sectionId: "s1", path: "title" })).toBe("headline");
+    expect(seoItemForFix(items, { kind: "section", sectionId: "s2", path: null })).toBe("button");
+    expect(seoItemForFix(items, { kind: "add", type: "faq" })).toBe("faq");
+    expect(seoItemForFix(items, { kind: "add", type: "access" })).toBe("map");
+  });
+  it("行き先が違う・良い項目・無い行き先は null", () => {
+    expect(seoItemForFix(items, { kind: "section", sectionId: "s1", path: null })).toBeNull();
+    expect(seoItemForFix(items, { kind: "section", sectionId: "s9", path: "title" })).toBeNull();
+    expect(seoItemForFix(items, { kind: "add", type: "hero" })).toBeNull();
+    expect(seoItemForFix([item("alt", true, { kind: "section", sectionId: "s1", path: "title" })], { kind: "section", sectionId: "s1", path: "title" })).toBeNull();
+  });
+  it("同じ行き先が複数あるときは、並びが先の項目", () => {
+    const two = [item("button", false, { kind: "section", sectionId: "s1", path: null }), item("alt", false, { kind: "section", sectionId: "s1", path: null })];
+    expect(seoItemForFix(two, { kind: "section", sectionId: "s1", path: null })).toBe("button");
   });
 });

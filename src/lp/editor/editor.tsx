@@ -17,7 +17,7 @@ import { type EditorOps, FIXED_CTA_ID, HEADER_ID, type NotifyAction, type Notify
 import { type SeoContext, type SeoFix, type SeoItem, seoCheck, seoSummary } from "@/lp/core/seo-check";
 import { focusSeoItem, useFocusWhenFixed } from "./seo-view";
 import { fieldDomId } from "@/lp/core/seo-alt";
-import { parseEditorFix } from "@/lp/core/seo-from";
+import { parseEditorFix, seoItemForFix } from "@/lp/core/seo-from";
 import { SeoGbpDialog } from "./seo-gbp-dialog";
 import { seoSettingsHref } from "./seo-links";
 import { flashField } from "./seo-panel";
@@ -130,6 +130,7 @@ export function LpEditor({
     seoReturnRef.current = seoReturn;
   }, [seoReturn]);
   const [gbpOpen, setGbpOpen] = useState(false);
+  const seoItemsRef = useRef(seoItems); // 詳細の画面の「直す」(?fix=)で開いたとき、その行き先の項目を探すための控え
   const fixItemRef = useRef<SeoItem["id"] | null>(null); // 「直す」を押した項目(戻る札・Esc で戻ったとき、その項目のボタンへフォーカスを戻す)
   const flashHold = useRef(0);
   useEffect(() => () => window.clearTimeout(flashHold.current), []);
@@ -396,6 +397,7 @@ export function LpEditor({
   useEffect(() => {
     runFixRef.current = runFix;
     backToSeoRef.current = backToSeo;
+    seoItemsRef.current = seoItems;
   });
 
   // 詳細の画面の「直す」から来たとき(?fix=): 1 回だけ、その場所を開く。URL からは消す
@@ -405,8 +407,10 @@ export function LpEditor({
     fixDone.current = true;
     window.history.replaceState(window.history.state, "", `/admin/lp-editor/${page.id}`);
     const f = parseEditorFix(initialFix, docRef.current.sections.map((x) => x.id), allowedTypes);
-    if (f?.kind === "section") runFixRef.current({ kind: "section", sectionId: f.sectionId, path: f.path });
-    else if (f?.kind === "add") runFixRef.current({ kind: "add", type: f.type as LpSectionType });
+    // 検証を通った値から項目を決める(戻る札・Esc で戻ったとき、パネルのその項目の「直す」へフォーカスを返す)
+    const item = f ? (seoItemForFix(seoItemsRef.current, f) ?? undefined) : undefined;
+    if (f?.kind === "section") runFixRef.current({ kind: "section", sectionId: f.sectionId, path: f.path }, item);
+    else if (f?.kind === "add") runFixRef.current({ kind: "add", type: f.type as LpSectionType }, item);
   }, [initialFix, page.id, allowedTypes]);
 
   // キーボード: ⌘/Ctrl + Z で元に戻す、⌘/Ctrl + Shift + Z(または Y)でやり直す、Esc で選択を外す。

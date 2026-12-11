@@ -1,6 +1,6 @@
 // 「直す」で設定の画面へ行ったあと、元の場所へ戻る札(?from=)と、編集画面へ直接飛ぶ指定(?fix=)。純関数。
 // どちらも URL から来る値なので、決まった形のものだけを受け取り、ほかは無視する
-import type { SeoFix } from "./seo-check";
+import type { SeoFix, SeoItem } from "./seo-check";
 
 /** 戻り先: lp = 編集画面 / lpd = ページの詳細の「検索での見つかりやすさ」 */
 export type SeoFrom = { kind: "lp" | "lpd"; id: number };
@@ -52,4 +52,18 @@ export function parseEditorFix(raw: unknown, sectionIds: readonly string[], type
     if (/^[A-Za-z0-9_.]{1,80}$/.test(path)) return { kind: "section", sectionId: a, path };
   }
   return null;
+}
+
+/**
+ * 詳細の画面の「直す」(?fix=)で開いたとき、その行き先を持つ「要改善」の項目(戻ったあと、フォーカスを返す先)。
+ * ?fix= で検証を通った値(parseEditorFix の結果)だけを使い、受け付ける形は広げない。同じ行き先の項目が複数あれば、並びが先のもの。無ければ null
+ */
+export function seoItemForFix(items: readonly SeoItem[], fix: EditorFix): SeoItem["id"] | null {
+  const hit = items.find((x) => {
+    const f = x.fix;
+    if (x.ok || !f) return false;
+    if (fix.kind === "add") return f.kind === "add" && f.type === fix.type;
+    return f.kind === "section" && f.sectionId === fix.sectionId && (f.path ?? null) === fix.path;
+  });
+  return hit ? hit.id : null;
 }

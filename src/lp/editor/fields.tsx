@@ -431,7 +431,7 @@ export function GalleryField({
             </label>
             <label className="block">
               <span className="label">写真の説明</span>
-              <input id={fieldDomId(sectionId, `images.${i}.alt`)} className="field" aria-label={`写真 ${i + 1} の読み上げ用の説明`} value={im.alt} placeholder="例: 窓際の席" onChange={(e) => onAlt(i, clipChars(e.target.value, ALT_MAX))} />
+              <input id={fieldDomId(sectionId, `images.${i}.alt`)} className="field" aria-label={`写真 ${i + 1} の写真の説明`} value={im.alt} placeholder="例: 窓際の席" onChange={(e) => onAlt(i, clipChars(e.target.value, ALT_MAX))} />
             </label>
             <AiDraftButton target={{ kind: "alt", sectionId, altPath: `images.${i}.alt` }} value={im.alt} fieldId={fieldDomId(sectionId, `images.${i}.alt`)} what={`写真 ${i + 1} の写真の説明`} />
             <div className="flex items-center gap-1">
