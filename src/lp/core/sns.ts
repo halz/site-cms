@@ -132,6 +132,7 @@ export function parseSnsAccount(kind: SnsAccountKind, raw: string): SnsAccountRe
   if (s.length > SNS_URL_MAX) return fail(TOO_LONG);
   if (BAD_CHARS.test(s)) return fail(wrongForm(kind));
   const label = SNS_LABEL[kind];
+  if (s.startsWith("@") && !NAME.test(atName(s))) return fail(`${label} のアカウント名は、英数字と _ . - で、${SNS_NAME_MAX} 文字までです。`);
   const hostLike = new RegExp(`^(?:www\\.)?(?:${Object.keys(HOSTS[kind]).map((h) => h.replace(/\./g, "\\.")).join("|")})(?:[/?#]|$)`, "i");
   if (!hostLike.test(s) && NAME.test(atName(s))) {
     // 名前だけ(@ 付き、または X のみ @ 無しも可)

@@ -12,7 +12,7 @@ const PLACEHOLDER: Record<SnsAccountKind, string> = {
   x: "例: @sample_shop",
   youtube: "例: @sample_shop",
   tiktok: "例: @sample_shop",
-  facebook: "例: sample.shop（ページの URL でも可）",
+  facebook: "例: @sample.shop（ページの URL でも可）",
   threads: "例: @sample_shop",
 };
 
