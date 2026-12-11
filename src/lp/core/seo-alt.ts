@@ -4,8 +4,11 @@
 /** 写真の説明の上限(文字数。コードポイントで数える) */
 export const ALT_MAX = 80;
 
-/** 中身の写真 1 枚。path = 写真の場所 / altPath = 説明の欄の場所 / alt = 出す説明(空 = 説明がない) / label = 画面に出す呼び名 */
-export type PhotoSpot = { path: string; altPath: string; alt: string; label: string };
+/**
+ * 中身の写真 1 枚。path = 写真の場所 / altPath = 説明の欄の場所 / alt = 出す説明(空 = 説明がない) / label = 画面に出す呼び名 /
+ * near = 説明が空のときに使う「近くの文字」(キャプション・名前・見出し。resolveAlt の 2 つ目。無ければ省く)。「AI で下書き」が、そばの文として AI へ渡す
+ */
+export type PhotoSpot = { path: string; altPath: string; alt: string; label: string; near?: string; nearIsPerson?: true };
 
 /** 空白をまとめて、前後を切る */
 export function cleanAlt(s: unknown): string {

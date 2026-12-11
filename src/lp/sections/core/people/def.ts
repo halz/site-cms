@@ -83,11 +83,11 @@ export const people = defineSection<"people", PeopleProps>({
     { path: "items", label: "スタッフ", max: LP_LIST_MAX.people, create: newPeopleItem },
   ],
   rich: ["lead", "items.*.bio"],
-  // 写真の説明(alt): 自分の説明 → 名前。一覧(list)は写真なし。名前が空の人は公開ページに出ない(名前があるので見出しは使わない)
+  // 写真の説明(alt): 自分の説明 → 名前。名前は人の名前なので nearIsPerson を付け、「AI で下書き」には渡さない(公開ページの alt には使う)。一覧(list)は写真なし。名前が空の人は公開ページに出ない(名前があるので見出しは使わない)
   photos: (p, variant) =>
     variant === "list"
       ? []
-      : p.items.flatMap((it, i) => (it.name.trim() && it.photo ? [{ path: `items.${i}.photo`, altPath: `items.${i}.photoAlt`, alt: resolveAlt(it.photoAlt, it.name), label: `${i + 1} 人目` }] : [])),
+      : p.items.flatMap((it, i) => (it.name.trim() && it.photo ? [{ path: `items.${i}.photo`, altPath: `items.${i}.photoAlt`, alt: resolveAlt(it.photoAlt, it.name), near: it.name, nearIsPerson: true, label: `${i + 1} 人目` }] : [])),
   headerLinkLabel: "スタッフ",
   usesImage: (variant) => variant !== "list",
   ai: {

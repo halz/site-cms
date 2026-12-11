@@ -9,6 +9,7 @@ import type { ListDef } from "@/lp/core/section-def";
 import { pageHrefId, parseRich } from "@/lp/core/rich";
 import { ALT_MAX, fieldDomId } from "@/lp/core/seo-alt";
 import { uploadImage } from "./actions";
+import { AiDraftButton, AiDraftSharedNotes } from "./ai-draft";
 import type { LinkPage } from "./rich-toolbar";
 
 // サイドバーの入力欄(セクションの「内容」タブで使う)
@@ -107,7 +108,13 @@ export const ALT_HINT = "検索や読み上げのために使います。画面�
 
 /** 写真の説明の欄(写真の下に置く)。空のままなら、近くの文字(名前・見出しなど)を使う。path = 内容(props)の中の場所(例: "items.2.imageAlt") */
 export function PhotoAltField({ sectionId, path, value, onChange }: { sectionId: string; path: string; value: string; onChange: (v: string) => void }) {
-  return <TextField label="写真の説明" value={value} maxChars={ALT_MAX} placeholder="例: 窓際の席" hint={ALT_HINT} fieldId={fieldDomId(sectionId, path)} onChange={onChange} />;
+  const fieldId = fieldDomId(sectionId, path);
+  return (
+    <div>
+      <TextField label="写真の説明" value={value} maxChars={ALT_MAX} placeholder="例: 窓際の席" hint={ALT_HINT} fieldId={fieldId} onChange={onChange} />
+      <AiDraftButton target={{ kind: "alt", sectionId, altPath: path }} value={value} fieldId={fieldId} what="写真の説明" />
+    </div>
+  );
 }
 
 export function Toggle({ label, checked, onChange, hint }: { label: string; checked: boolean; onChange: (v: boolean) => void; hint?: string }) {
@@ -399,6 +406,7 @@ export function GalleryField({
 }) {
   const input = useRef<HTMLInputElement>(null);
   const { busy, error, uploadAll } = useLpImageUpload(pageId);
+  const notes = useId();
   const move = (i: number, d: number) => {
     const j = i + d;
     if (j < 0 || j >= images.length) return;
@@ -413,6 +421,7 @@ export function GalleryField({
           「キャプション」は写真の下に出ます。「写真の説明」: {ALT_HINT}
         </p>
       )}
+      {images.length > 0 && <AiDraftSharedNotes prefix={notes} />}
       {images.map((im, i) => (
         <div key={`${im.src}-${i}`} className="flex gap-3 rounded-lg border border-border p-2">
           {/* eslint-disable-next-line @next/next/no-img-element -- アップロードした写真の確認 */}
@@ -426,6 +435,7 @@ export function GalleryField({
               <span className="label">写真の説明</span>
               <input id={fieldDomId(sectionId, `images.${i}.alt`)} className="field" aria-label={`写真 ${i + 1} の写真の説明`} value={im.alt} placeholder="例: 窓際の席" onChange={(e) => onAlt(i, clipChars(e.target.value, ALT_MAX))} />
             </label>
+            <AiDraftButton target={{ kind: "alt", sectionId, altPath: `images.${i}.alt` }} value={im.alt} fieldId={fieldDomId(sectionId, `images.${i}.alt`)} what={`写真 ${i + 1} の写真の説明`} sharedNotes={notes} />
             <div className="flex items-center gap-1">
               <button type="button" className="btn-icon-ghost" aria-label={`写真 ${i + 1} を前へ`} disabled={i === 0} onClick={() => move(i, -1)}>
                 <ChevronUp />

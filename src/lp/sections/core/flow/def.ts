@@ -56,7 +56,7 @@ export const flow = defineSection<"flow", FlowProps>({
   photos: (p, variant) => {
     if (variant !== "photo") return [];
     const xs = p.steps.map((st, i) => ({ st, i })).filter((x) => (x.st.title.trim() || x.st.body.trim()) && x.st.image);
-    return xs.map(({ st, i }, kk) => ({ path: `steps.${i}.image`, altPath: `steps.${i}.imageAlt`, alt: resolveAlt(st.imageAlt, st.title, xs.length === 1 ? p.heading : ""), label: `流れ ${kk + 1} 番目` }));
+    return xs.map(({ st, i }, kk) => ({ path: `steps.${i}.image`, altPath: `steps.${i}.imageAlt`, alt: resolveAlt(st.imageAlt, st.title, xs.length === 1 ? p.heading : ""), near: st.title, label: `流れ ${kk + 1} 番目` }));
   },
   headerLinkLabel: "ご利用の流れ",
   usesImage: (variant) => variant === "photo",

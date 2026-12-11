@@ -99,7 +99,7 @@ export function newsPhotos(p: NewsProps, variant: string, today?: string): Photo
   if (variant !== "latest") return [];
   const first = visibleNews(p, today)[0];
   if (!first?.item.image) return [];
-  return [{ path: `items.${first.i}.image`, altPath: `items.${first.i}.imageAlt`, alt: resolveAlt(first.item.imageAlt, first.item.title, p.heading), label: "お知らせの写真" }];
+  return [{ path: `items.${first.i}.image`, altPath: `items.${first.i}.imageAlt`, alt: resolveAlt(first.item.imageAlt, first.item.title, p.heading), near: first.item.title, label: "お知らせの写真" }];
 }
 
 // ---- いま公開ページに出すお知らせ(純関数。今日の日付は呼ぶ側が渡す) ----

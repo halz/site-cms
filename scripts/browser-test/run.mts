@@ -36,6 +36,8 @@ const env: NodeJS.ProcessEnv = {
   ANTHROPIC_API_KEY: "",
   NEXT_TELEMETRY_DISABLED: "1",
   VERCEL_ENV: "",
+  // 「AI で下書き」のテスト用の偽の AI。このテスト用サーバーを起動するときだけ有効にする(本番・お試しの設定には無い。VERCEL / VERCEL_ENV があると効かない)
+  LP_AI_FAKE: "1",
 };
 
 let server: ChildProcess | null = null;

@@ -91,7 +91,7 @@ export const works = defineSection<"works", WorksProps>({
       if (variant === "compare" && it.imageBefore) raw.push({ path: `items.${i}.imageBefore`, altPath: `items.${i}.imageBeforeAlt`, own: it.imageBeforeAlt, title: it.title, label: `事例 ${i + 1} の BEFORE` });
       if (it.image) raw.push({ path: `items.${i}.image`, altPath: `items.${i}.imageAlt`, own: it.imageAlt, title: it.title, label: `事例 ${i + 1}${variant === "compare" ? " の AFTER" : ""}` });
     });
-    return raw.map((r) => ({ path: r.path, altPath: r.altPath, alt: resolveAlt(r.own, r.title, raw.length === 1 ? p.heading : ""), label: r.label }));
+    return raw.map((r) => ({ path: r.path, altPath: r.altPath, alt: resolveAlt(r.own, r.title, raw.length === 1 ? p.heading : ""), near: r.title, label: r.label }));
   },
   headerLinkLabel: "施工事例",
   usesImage: (variant) => variant !== "table",

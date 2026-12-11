@@ -5,6 +5,7 @@
 // すべての公開ページの HTML を取って比べる。
 //   1. 写真の説明(<img> の alt の値)を伏せたうえで、差が 0 であること(自動で振られる ID・ビルドごとに変わるファイル名は、同じ形にそろえてから比べる)
 //   2. alt が変わった場所の一覧が、チェック(seoCheck)が数える「中身の写真」の一覧と一致すること(メインビジュアル・背景などは変わらない)
+// 環境変数 HTML_DIFF_STRICT=1 にすると、元(直前の先端をビルドしたもの)と「写真の説明も含めて」1 文字も違わないこと(伏せずに比べる・変わった alt が 0)を確かめる(P9c: 公開ページが変わらない証明)。
 // 使い捨ての DB と一時フォルダーは、終わりに消す。外へは通信しない。本番・試用サイトには触らない。お店のデータはすべて架空
 import { type ChildProcess, spawn, spawnSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
@@ -190,6 +191,7 @@ const IMG = /<img\b[^>]*>/g;
 const altOf = (tag: string) => /\balt="([^"]*)"/.exec(tag)?.[1] ?? null;
 // 写真の説明の値だけを伏せる。HTML の <img alt="…"> と、同じ内容を React が埋め込む JSON(\"alt\":\"…\")の両方
 const maskAlt = (html: string) => html.replace(IMG, (t) => t.replace(/\balt="[^"]*"/, 'alt=""')).replace(/(\\"alt\\":\\")(?:(?!\\").)*(\\")/g, "$1$2").replace(/("alt":")[^"]*(")/g, "$1$2");
+const STRICT = process.env.HTML_DIFF_STRICT === "1";
 const decode = (s: string) => s.replace(/&quot;/g, '"').replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&#x27;|&#39;/g, "'");
 
 try {
@@ -223,16 +225,16 @@ try {
       .flatMap((x) => x.spots)
       .map((s) => s.alt)
       .filter(Boolean);
-    const maskedDiff = maskedA !== maskedB;
-    const sortedEq = JSON.stringify([...changed].sort()) === JSON.stringify([...expected].sort());
+    const maskedDiff = STRICT ? a.html !== b.html : maskedA !== maskedB;
+    const sortedEq = STRICT ? changed.length === 0 : JSON.stringify([...changed].sort()) === JSON.stringify([...expected].sort());
     const ok = !maskedDiff && imgsA.length === imgsB.length && sortedEq && a.status === 200 && b.status === 200;
     if (!ok) bad++;
     if (maskedDiff) {
-      writeFileSync(join(outDir, `${d.slug}.branch.html`), maskedA);
-      writeFileSync(join(outDir, `${d.slug}.main.html`), maskedB);
+      writeFileSync(join(outDir, `${d.slug}.branch.html`), STRICT ? a.html : maskedA);
+      writeFileSync(join(outDir, `${d.slug}.main.html`), STRICT ? b.html : maskedB);
     }
     // 元の main の alt は、すべて空のまま(伏せる前の比べで、main 側に説明が無いこと)
-    const mainHasAlt = imgsB.some((t) => (altOf(t) ?? "") !== "");
+    const mainHasAlt = !STRICT && imgsB.some((t) => (altOf(t) ?? "") !== "");
     rows.push({ slug: d.slug, status: [a.status, b.status], maskedDiff, changed, expected, changedOk: sortedEq && !mainHasAlt });
     if (mainHasAlt) bad++;
   }
@@ -241,7 +243,7 @@ try {
   for (const r of rows) tsv.push(`${r.slug}\t${r.status.join("/")}\t${r.maskedDiff ? "差あり" : "0"}\t${r.changed.length}\t${r.expected.length}\t${r.changedOk && !r.maskedDiff ? "○" : "×"}`);
   writeFileSync(join(outDir, "result.tsv"), tsv.join("\n") + "\n");
   const changedAlts = rows.reduce((n, r) => n + r.changed.length, 0);
-  console.log(`ページ ${rows.length} 件 / alt を伏せた差 0: ${rows.filter((r) => !r.maskedDiff).length} 件 / 変わった alt: ${changedAlts} か所 / 不一致: ${bad} 件`);
+  console.log(`${STRICT ? "【厳密: alt を伏せない】" : ""}ページ ${rows.length} 件 / ${STRICT ? "差 0" : "alt を伏せた差 0"}: ${rows.filter((r) => !r.maskedDiff).length} 件 / 変わった alt: ${changedAlts} か所 / 不一致: ${bad} 件`);
   process.exitCode = bad === 0 ? 0 : 1;
 } catch (e) {
   console.error(e);

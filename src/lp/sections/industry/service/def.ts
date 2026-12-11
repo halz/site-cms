@@ -62,7 +62,7 @@ export const service = defineSection<"service", ServiceProps>({
   photos: (p, variant) => {
     if (variant !== "photo") return [];
     const xs = p.items.map((it, i) => ({ it, i })).filter((x) => serviceFilled(x.it) && x.it.image);
-    return xs.map(({ it, i }, n) => ({ path: `items.${i}.image`, altPath: `items.${i}.imageAlt`, alt: resolveAlt(it.imageAlt, it.name, xs.length === 1 ? p.heading : ""), label: `${n + 1} 枚目` }));
+    return xs.map(({ it, i }, n) => ({ path: `items.${i}.image`, altPath: `items.${i}.imageAlt`, alt: resolveAlt(it.imageAlt, it.name, xs.length === 1 ? p.heading : ""), near: it.name, label: `${n + 1} 枚目` }));
   },
   headerLinkLabel: "サービス",
   usesImage: (variant) => variant === "photo",

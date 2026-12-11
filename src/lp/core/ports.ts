@@ -24,6 +24,7 @@ export type LpAuditAction =
   | "lp.edit"
   | "lp.image"
   | "lp.ai_edit"
+  | "lp.ai_draft"
   | "lp.checkpoint"
   | "lp.restore"
   | "lp.publish"
