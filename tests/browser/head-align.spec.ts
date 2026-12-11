@@ -23,6 +23,13 @@ const sections = (eyebrow: string | null) =>
       // 中身が空だと出ない種類には、中身を入れる
       if (type === "gallery") patch.images = Array.from({ length: 4 }, () => ({ src: PIXEL, caption: "" }));
       if (type === "voices") patch.items = Array.from({ length: 3 }, (_, i) => ({ text: "とても良かったです。", name: `お客様 ${i + 1}`, attribute: "" }));
+      // SNS・動画は、表示できる項目が 1 つも無いと出ない。アカウントの行き先だけ(外の表示を読み込まない)を入れる
+      if (type === "sns")
+        patch.items = [
+          { kind: "x", url: "https://x.com/sample_shop", title: "" },
+          { kind: "youtube", url: "https://www.youtube.com/@sampleshop", title: "" },
+          { kind: "tiktok", url: "https://www.tiktok.com/@sample.shop", title: "" },
+        ];
       if (eyebrow !== null) patch.eyebrow = eyebrow;
       return sec(type, `a-${type}-${v.id}`, v.id, patch);
     }),
