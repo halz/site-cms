@@ -153,6 +153,10 @@ test.describe("詳細のカード", () => {
     // 「SEO」「OGP」「alt」などの専門の言葉を出さない・点数や順位の言葉を出さない
     const text = (await card.innerText()).replace(/\s+/g, " ");
     for (const w of ["SEO", "OGP", "alt", "クローラー", "順位", "アクセス数が増"]) expect(text, w).not.toContain(w);
+    // K8: SNS の行の言葉(まだ登録していないとき)。シェア画像の言葉は、画像に描けない店名のときだけ出るので単体テストで確かめる
+    const sns = page.locator("[data-seo-card] [data-seo-item='sns']");
+    await expect(sns).toContainText("Instagram のアカウントが登録されていません。登録すると、ページの下や、検索への情報にも使われます。");
+    await shotEl(sns, "k8-sns-row.png");
     await shot(page, "card-1280.png");
   });
 
@@ -451,10 +455,19 @@ test.describe("「直す」の動き", () => {
     await expect(row.locator("span.label")).toHaveText("キャプション");
     await expect(page.locator("label", { has: alt }).locator("span.label")).toHaveText("写真の説明");
     await expect(page.getByText("検索や読み上げのために使います。画面には出ません。空のままなら、近くの文字を使います")).toHaveCount(1);
-    await shot(page, "gallery-fields.png", false);
+    // 画像: 入れる前 / 入れたあと(パネルと、キャンバスの写真の場所)
+    await shotEl(page.locator("[data-lp-panel]"), "gallery-panel-before.png");
+    await cap.fill("窓際の席");
+    await alt.fill("明るい窓際のカウンター席");
+    await shotEl(page.locator("[data-lp-panel]"), "gallery-panel-after.png");
+    await expect(row.locator("span.label")).toHaveText("キャプション"); // 入れたあとも名前は消えない
+    await expect(page.locator("label", { has: alt }).locator("span.label")).toHaveText("写真の説明");
+    await shotEl(page.locator("[data-lp-canvas]"), "gallery-canvas-after.png");
     // 昔の呼び名は残っていない
     await expect(page.getByLabel("写真 1 の説明", { exact: true })).toHaveCount(0);
     await expect(page.getByLabel("写真 1 の写真の説明")).toHaveCount(0);
+    await waitSaved(page);
+    await setDraft(ID.a, docA()); // 入れた文字を元へ戻す
   });
 
   test("足す: よくある質問の追加パネル", async ({ page }) => {
@@ -487,6 +500,7 @@ test.describe("「直す」の動き", () => {
     const back = page.locator("[data-seo-from-back]");
     await expect(back).toHaveText("← 検索のチェックに戻る");
     expect((await back.boundingBox())!.height).toBeGreaterThanOrEqual(43.5);
+    await shotEl(page.locator("form:has(#instagramHandle)"), "k4-instagram-focus.png");
     await shot(page, "from-back.png", false);
     await back.click();
     await expect(page).toHaveURL(new RegExp(`/admin/lp/${ID.a}#seo$`));
