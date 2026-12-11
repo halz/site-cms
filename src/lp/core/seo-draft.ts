@@ -4,7 +4,7 @@
 // AI へ渡すもの(これだけ):
 //   - タイトル・説明: 店名・ページの名前・表示中のセクションの見出しと文章(いまの下書きの値)
 //   - 写真の説明: 店名・ページの名前・その写真のそばの文(キャプション・項目の名前・説明文)・その写真が入っているセクションの見出しと文章
-// 渡さないもの: 写真そのもの・写真の URL やファイル名・リンクの行き先・ほかのページ・隠しているセクション・設定の秘密・スタッフやお客さんの名前やメール・店の電話や住所(ページの文章に書かれている分は入る)
+// 渡さないもの: 写真そのもの・写真の URL やファイル名・リンクの行き先・ほかのページ・隠しているセクション・設定の秘密・スタッフ(people の name。写真の「近くの文字」にも入れない)やお客さんの名前やメール・店の電話や住所(ページの文章に書かれている分は入る)
 import { type LpDoc, type LpSection, LP_SECTIONS, sectionDef } from "./doc";
 import { textParts } from "./ai";
 import { clipChars } from "./kit";
@@ -101,7 +101,8 @@ function nearbyLines(section: LpSection, spot: PhotoSpot): string[] {
     out.push(cut);
     used += len(cut);
   };
-  const near = plainForAi(spot.near);
+  // 人の名前(スタッフ)は公開ページの写真の説明には使うが、AI へは渡さない(PhotoSpot.nearIsPerson)
+  const near = spot.nearIsPerson ? "" : plainForAi(spot.near);
   if (near) add(`近くの文字: ${near}`);
   const dot = spot.altPath.lastIndexOf(".");
   if (dot >= 0) {

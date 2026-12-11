@@ -38,11 +38,36 @@ export const AI_DRAFT_TEXT = {
 /** 「元に戻す」を出している時間(ms) */
 export const AI_DRAFT_UNDO_MS = 5000;
 
+/** 共有の 1 行の id(AiDraftSharedNotes と、それを指すボタンで同じ prefix を使う) */
+const sharedNoteId = (prefix: string) => `${prefix}-note`;
+const sharedLimitId = (prefix: string) => `${prefix}-limit`;
+
 /**
- * 欄の下に置くボタン。value = 欄のいまの値 / fieldId = 欄の id(入れたあと、フォーカスを移す) / what = 欄の呼び名(読み上げ用。例: 「写真 2 の写真の説明」) /
+ * 写真が何枚も並ぶ欄(ギャラリー)の一覧の上に 1 回だけ置く説明(「AI は写真を見ていません…」と、上限のときの 1 行)。
+ * 各ボタン(AiDraftButton の sharedNotes に同じ prefix)は、aria-describedby でこの 1 行を指す。AI が使えないときは何も出さない
+ */
+export function AiDraftSharedNotes({ prefix }: { prefix: string }) {
+  const env = useContext(AiDraftContext);
+  if (!env) return null;
+  return (
+    <>
+      <p id={sharedNoteId(prefix)} className="text-[12px] leading-relaxed text-soft" data-ai-draft-note>
+        {AI_DRAFT_TEXT.noPhoto}
+      </p>
+      {env.remaining === 0 && (
+        <p id={sharedLimitId(prefix)} className="text-[12px] leading-relaxed text-foreground" data-ai-draft-limit>
+          {AI_DRAFT_TEXT.limit}
+        </p>
+      )}
+    </>
+  );
+}
+
+/**
+ * 欄の下に置くボタン。sharedNotes = 説明の 1 行を AiDraftSharedNotes で 1 回だけ出しているときの prefix(この欄の下には説明・上限の 1 行を出さず、そちらを指す)。value = 欄のいまの値 / fieldId = 欄の id(入れたあと、フォーカスを移す) / what = 欄の呼び名(読み上げ用。例: 「写真 2 の写真の説明」) /
  * before = 入れる直前に呼ぶ(欄が消えないようにする、など)
  */
-export function AiDraftButton({ target, value, fieldId, what, before }: { target: DraftTarget; value: string; fieldId: string; what: string; before?: () => void }) {
+export function AiDraftButton({ target, value, fieldId, what, before, sharedNotes }: { target: DraftTarget; value: string; fieldId: string; what: string; before?: () => void; sharedNotes?: string }) {
   const env = useContext(AiDraftContext);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
@@ -102,7 +127,8 @@ export function AiDraftButton({ target, value, fieldId, what, before }: { target
     document.getElementById(fieldId)?.focus();
   };
 
-  const describedBy = [isAlt ? noteId : null, limit ? limitId : null].filter(Boolean).join(" ") || undefined;
+  const describedBy =
+    (sharedNotes ? [sharedNoteId(sharedNotes), limit ? sharedLimitId(sharedNotes) : null] : [isAlt ? noteId : null, limit ? limitId : null]).filter(Boolean).join(" ") || undefined;
   return (
     <div className="mt-2 space-y-1" data-ai-draft={target.kind}>
       <button
@@ -117,12 +143,12 @@ export function AiDraftButton({ target, value, fieldId, what, before }: { target
       >
         {busy ? AI_DRAFT_TEXT.busy : AI_DRAFT_TEXT.button}
       </button>
-      {isAlt && (
+      {isAlt && !sharedNotes && (
         <p id={noteId} className="text-[12px] leading-relaxed text-soft" data-ai-draft-note>
           {AI_DRAFT_TEXT.noPhoto}
         </p>
       )}
-      {limit && (
+      {limit && !sharedNotes && (
         <p id={limitId} className="text-[12px] leading-relaxed text-foreground" data-ai-draft-limit>
           {AI_DRAFT_TEXT.limit}
         </p>

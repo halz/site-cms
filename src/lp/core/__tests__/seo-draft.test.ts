@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { type LpDoc, normalizeLpDoc } from "../doc";
+import { type LpDoc, normalizeLpDoc, sectionDef } from "../doc";
 import { buildDraftPrompt, cleanDraft, DRAFT_LIMIT, DRAFT_MESSAGES, DRAFT_SEND_MAX, type DraftTarget, draftSystem, plainForAi, REFUSAL_MESSAGE } from "../seo-draft";
 
 // 「AI で下書き」: AI へ渡す文(何が入る・何が入らないか)と、返ってきた文の整え方を固定する。架空の店「ロタ珈琲」
@@ -180,6 +180,69 @@ describe("AI へ渡す文: 写真の説明", () => {
     const s = sec("s1", "service", { heading: "", lead: "", items: [{ name: "い".repeat(100), desc: "う".repeat(1000), image: "/uploads/x.jpg", imageAlt: "" }] }, { variant: "photo" });
     const near = prompt({ kind: "alt", sectionId: "s1", altPath: "items.0.imageAlt" }, mkDoc([s])).split("# 写真のそばの文(材料)\n")[1].split("\n\n")[0];
     expect(Array.from(near.replace(/\n/g, "")).length).toBeLessThanOrEqual(DRAFT_SEND_MAX.near + 10);
+  });
+});
+
+describe("AI へ渡す文: スタッフ(people)の名前は渡さない(N1)", () => {
+  // 名前は架空(他の文字と重ならない目印)。肩書・札・紹介文・写真を持つ 2 人
+  const NAME_A = "架空名前AB";
+  const NAME_B = "架空名前CD";
+  const staff = (variant: string, o: Record<string, unknown> = {}) =>
+    sec(
+      "p1",
+      "people",
+      {
+        heading: "スタッフ紹介",
+        lead: "",
+        items: [
+          { name: NAME_A, role: "肩書ALPHA", bio: "紹介文ONE", facts: ["札ONE", "", ""], photo: "/uploads/staff-a-1111.jpg", photoAlt: "" },
+          { name: NAME_B, role: "肩書BETA", bio: "紹介文TWO", facts: ["札TWO", "", ""], photo: "/uploads/staff-b-2222.jpg", photoAlt: "" },
+        ],
+        ...o,
+      },
+      { variant },
+    );
+  const ALT_A: DraftTarget = { kind: "alt", sectionId: "p1", altPath: "items.0.photoAlt" };
+  const ALT_B: DraftTarget = { kind: "alt", sectionId: "p1", altPath: "items.1.photoAlt" };
+
+  it.each(["cards", "feature"])("%s: 写真の下書きの材料に、名前・肩書・札は入らず、紹介文は入る", (variant) => {
+    const doc = mkDoc([staff(variant)]);
+    for (const [t, own, other, ownBio] of [
+      [ALT_A, NAME_A, NAME_B, "紹介文ONE"],
+      [ALT_B, NAME_B, NAME_A, "紹介文TWO"],
+    ] as const) {
+      const p = prompt(t, doc);
+      expect(p).not.toContain(own);
+      expect(p).not.toContain(other);
+      expect(p).not.toContain("架空名前");
+      expect(p).not.toContain("肩書");
+      expect(p).not.toContain("札ONE");
+      expect(p).not.toContain("近くの文字");
+      expect(p.split("# 写真のそばの文(材料)\n")[1].split("\n\n")[0]).toContain(`紹介文: ${ownBio}`);
+    }
+  });
+
+  it.each(["cards", "feature", "list"])("%s: タイトル・説明の材料にも名前は入らない", (variant) => {
+    const doc = mkDoc([staff(variant)]);
+    for (const k of ["title", "description"] as const) expect(prompt({ kind: k }, doc)).not.toContain("架空名前");
+  });
+
+  it("名前だけのスタッフ(紹介文もセクションの文章も無い)は no-nearby-text。AI を呼ばない", () => {
+    const only = staff("cards", { heading: "", lead: "", items: [{ name: NAME_A, role: "", bio: "", facts: ["", "", ""], photo: "/uploads/staff-a-1111.jpg", photoAlt: "" }] });
+    expect(sectionDef("people").photos?.(only.props as never, "cards")).toHaveLength(1);
+    for (const variant of ["cards", "feature"]) {
+      const doc = mkDoc([staff(variant, { heading: "", lead: "", items: only.props.items })]);
+      expect(run({ kind: "alt", sectionId: "p1", altPath: "items.0.photoAlt" }, doc)).toEqual({ ok: false, reason: "no-nearby-text" });
+    }
+  });
+
+  it("公開ページの写真の説明は変わらない(名前が使われる)・人の名前の目印は people だけ", () => {
+    const doc = mkDoc([staff("cards")]);
+    const spots = sectionDef("people").photos?.(doc.sections[0].props as never, "cards") ?? [];
+    expect(spots.map((s) => [s.alt, s.near, s.nearIsPerson])).toEqual([
+      [NAME_A, NAME_A, true],
+      [NAME_B, NAME_B, true],
+    ]);
   });
 });
 

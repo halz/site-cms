@@ -5,7 +5,7 @@
 //  ・そばの文が無い写真では AI を呼ばず、数えない / AI へ渡した文に、写真の場所・隠したセクション・ほかのページが入らない
 //  ・編集の権限が無い人は使えない / 公開ページは変わらない / 幅 390 と PC・明るい/暗いの見た目
 // 偽の AI は、このテスト用のサーバー(scripts/browser-test/run.mts が環境変数 LP_AI_FAKE=1 で起動)だけで働く。答えは設定テーブルの "lp-ai-fake" の行にテストが書いて指定する(host/ai-fake.ts)。
-// 触る設定(key は settings-baseline.ts の AI_DRAFT_SETTING_KEYS)は、あったか・値まで控えて、終わりに(途中で失敗しても)元へ戻す。足す監査ログ(lp.ai_draft)は、始める前の最大の id より後のものだけを消す。
+// 触る設定(key は settings-baseline.ts の AI_DRAFT_SETTING_KEYS)は、あったか・値まで控えて、終わりに(途中で失敗しても)元へ戻す。足す監査ログ(lp.ai_draft)は、始める前の最大の id より後のものだけを消す(その id を控える前に準備が落ちたら、何も消さない)。
 // 作るページ(URL 名 p9c-a・p9c-b・p9c-c)は、作ったときの id だけを消す(同じ URL 名が既にあれば、上書きも削除もせず、はっきり失敗する)
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -15,7 +15,7 @@ import { normalizeLpDoc } from "@/lp/core/doc";
 import { expect, openDb, test, waitSaved } from "./fixtures";
 import { PIXEL_URL } from "./pixel";
 import { AI_DRAFT_SETTING_KEYS, readSetting, restoreSteps, type SavedSetting, takeBaseline, writeSetting } from "./settings-baseline";
-import { runAll } from "./teardown";
+import { dumpDb, plantExisting, runAll } from "./teardown";
 
 const SHOTS = process.env.P9C_SHOTS ?? "";
 /** 見せたいところだけを撮る(要素の撮影) */
@@ -32,12 +32,17 @@ const setTheme = async (page: Page, theme: string) => {
 };
 
 const KEYS = AI_DRAFT_SETTING_KEYS;
-let baseline: Record<(typeof KEYS)[number], SavedSetting> | null = null;
-const createdIds: number[] = [];
-const ID = { a: 0, b: 0, c: 0 };
-let auditFloor = 0;
+/**
+ * 準備と後片付けの 1 回分の状態。準備がどこまで進んだか(何を控え、何を作ったか)を覚え、後片付けは進んだ分だけを戻す。
+ * auditFloor = 始める前の最大の監査ログ id。null = まだ控えていない(0 とは違う。0 は「記録が 1 つも無かった」)。null のあいだは、監査ログを 1 つも消さない
+ */
+type Run = { baseline: Record<(typeof KEYS)[number], SavedSetting> | null; createdIds: number[]; auditFloor: number | null; ids: { a: number; b: number; c: number } };
+const newRun = (): Run => ({ baseline: null, createdIds: [], auditFloor: null, ids: { a: 0, b: 0, c: 0 } });
+const R = newRun(); // このファイル全体の準備・後片付けの状態
+const ID = R.ids;
+const SLUGS = { a: "p9c-a", b: "p9c-b", c: "p9c-c" } as const;
 
-async function insertPage(slug: string, title: string, doc: object, published: boolean): Promise<number> {
+async function insertPage(run: Run, slug: string, title: string, doc: object, published: boolean): Promise<number> {
   const c = await openDb();
   try {
     const r = await c.execute({
@@ -45,7 +50,7 @@ async function insertPage(slug: string, title: string, doc: object, published: b
       args: [title, slug, JSON.stringify(doc), published ? JSON.stringify(doc) : null, published ? "2026-03-04T05:06:07.000Z" : null, new Date().toISOString()],
     });
     const id = Number(r.lastInsertRowid);
-    createdIds.push(id);
+    run.createdIds.push(id);
     return id;
   } finally {
     c.close();
@@ -81,9 +86,10 @@ async function maxAuditId(): Promise<number> {
 }
 /** このテストの分の「AI で下書き」の記録の数(今月の使った回数のうち、このテストの分) */
 async function draftRows(): Promise<number> {
+  if (R.auditFloor === null) throw new Error("始める前の監査ログの控えが無いので、このテストの分を数えられない");
   const c = await openDb();
   try {
-    const r = await c.execute({ sql: "select count(*) as n from audit_logs where id > ? and action = 'lp.ai_draft'", args: [auditFloor] });
+    const r = await c.execute({ sql: "select count(*) as n from audit_logs where id > ? and action = 'lp.ai_draft'", args: [R.auditFloor] });
     return Number(r.rows[0].n);
   } finally {
     c.close();
@@ -97,10 +103,12 @@ async function plantUsage(n: number) {
     c.close();
   }
 }
-async function dropDraftRows() {
+/** このテストの分(始める前の最大の id より後)の「AI で下書き」の記録だけを消す。始める前の最大の id を控える前(null)は、何も消さない */
+async function dropDraftRows(run: Run = R) {
+  if (run.auditFloor === null) return;
   const c = await openDb();
   try {
-    await c.execute({ sql: "delete from audit_logs where id > ? and action = 'lp.ai_draft'", args: [auditFloor] });
+    await c.execute({ sql: "delete from audit_logs where id > ? and action = 'lp.ai_draft'", args: [run.auditFloor] });
   } finally {
     c.close();
   }
@@ -139,38 +147,63 @@ const docC = () =>
     sections: [{ id: "g1", type: "gallery", props: { heading: "", lead: "", images: [IMG()] } }],
   });
 
+/** ページ C に置くスタッフ(N1): 名前・肩書・札・紹介文・写真。bio = 紹介文(空なら名前だけ) */
+const STAFF_NAME = "架空名前AB";
+const docStaff = (bio: string) =>
+  normalizeLpDoc({
+    meta: { title: "あ", description: "あ" },
+    sections: [
+      {
+        id: "p1",
+        type: "people",
+        variant: "cards",
+        props: { heading: bio ? "スタッフ紹介" : "", lead: "", items: [{ name: STAFF_NAME, role: "肩書ALPHA", bio, facts: ["札ONE", "", ""], photo: PIXEL_URL, photoAlt: "" }] },
+      },
+    ],
+  });
+
+/** ページ A のギャラリーを写真 5 枚にしたもの(説明の 1 行が、写真の数だけ繰り返されないことを見る) */
+const docGallery5 = () =>
+  normalizeLpDoc({
+    meta: { title: "あ", description: "あ" },
+    sections: [{ id: "g1", type: "gallery", props: { heading: "店内の様子", lead: "木の香りのする小さな店です。", images: [IMG("", "窓際の席"), IMG(), IMG("", "カウンター"), IMG(), IMG()] } }],
+  });
+
 const FORBIDDEN_WORDS = ["SEO", "alt", "プロンプト", "順位が上がる", "上位表示"];
 
 test.describe.configure({ mode: "serial" });
 
-test.beforeAll(async () => {
+/** 準備。同じ URL 名のページが 1 つでもあれば、何も書かずに失敗する(上書きも削除もしない)。failAtEnd = 確かめ用: 全部作ったあとで落ちる */
+async function prepare(run: Run, slugs: Record<"a" | "b" | "c", string> = SLUGS, opts: { failAtEnd?: boolean } = {}) {
   const c = await openDb();
   try {
-    for (const slug of ["p9c-a", "p9c-b", "p9c-c"]) {
+    for (const slug of Object.values(slugs)) {
       const taken = await c.execute({ sql: "select id from lp_pages where slug = ?", args: [slug] });
       if (taken.rows.length) throw new Error(`URL 名「${slug}」のページが、すでにある。上書きも削除もしない(前の実行が途中で止まったのなら、そのページを手で消す)`);
     }
   } finally {
     c.close();
   }
-  baseline = await takeBaseline(KEYS);
-  auditFloor = await maxAuditId();
-  const shop = baseline.shop.value ? (JSON.parse(baseline.shop.value) as object) : {};
+  run.baseline = await takeBaseline(KEYS);
+  run.auditFloor = await maxAuditId();
+  const shop = run.baseline.shop.value ? (JSON.parse(run.baseline.shop.value) as object) : {};
   await writeSetting("shop", { ...shop, shopName: "テスト喫茶", shopPhone: "03-1234-5678", shopAddress: "東京都千代田区1-1" });
   await writeSetting("permissions", { staffCanEditLp: true, staffCanPublishLp: true });
-  ID.a = await insertPage("p9c-a", "p9c ページ A", docA(), false);
-  ID.b = await insertPage("p9c-b", "p9c 別のページ", docB(), true);
-  ID.c = await insertPage("p9c-c", "p9c ページ C", docC(), false);
-});
+  run.ids.a = await insertPage(run, slugs.a, "p9c ページ A", docA(), false);
+  run.ids.b = await insertPage(run, slugs.b, "p9c 別のページ", docB(), true);
+  run.ids.c = await insertPage(run, slugs.c, "p9c ページ C", docC(), false);
+  if (opts.failAtEnd) throw new Error("確かめ用に、準備の最後でわざと失敗");
+}
 
-test.afterAll(async () => {
+/** 後片付け。途中の手順が失敗しても最後まで走る。進んだ分だけを戻す(控えが無い設定は触らない・始める前の監査ログは消さない) */
+async function cleanup(run: Run) {
   await runAll([
     [
       "作ったページの削除",
       async () => {
         const c = await openDb();
         try {
-          for (const id of createdIds) {
+          for (const id of run.createdIds) {
             await c.execute({ sql: "delete from lp_page_versions where page_id = ?", args: [id] });
             await c.execute({ sql: "delete from lp_assets where page_id = ?", args: [id] });
             await c.execute({ sql: "delete from lp_pages where id = ?", args: [id] });
@@ -180,9 +213,17 @@ test.afterAll(async () => {
         }
       },
     ],
-    ["監査ログ(lp.ai_draft)の削除", dropDraftRows],
-    ...restoreSteps(KEYS, () => baseline),
+    ["監査ログ(lp.ai_draft)の削除", () => dropDraftRows(run)],
+    ...restoreSteps(KEYS, () => run.baseline),
   ]);
+}
+
+test.beforeAll(async () => {
+  await prepare(R);
+});
+
+test.afterAll(async () => {
+  await cleanup(R);
 });
 
 test.beforeEach(async () => {
@@ -212,6 +253,13 @@ async function openAlt(page: Page, id = ID.a) {
   await openSeoPanel(page, id);
   await page.locator("[data-seo-panel] [data-seo-fix='alt']").click();
   await expect(altBox(page)).toBeVisible();
+}
+/** スタッフのセクション(p1)を、画面の見出しを押して選び、その内容の欄(スタッフの写真の下書きのボタン)を出す。名前があるので「写真の説明」が空でも、検索のチェックには出ない */
+async function openStaff(page: Page) {
+  await page.goto(`/admin/lp-editor/${ID.c}`);
+  await page.locator("[data-lp-canvas] [data-section-id='p1'] h2").first().click();
+  await page.getByRole("tab", { name: "内容" }).click();
+  await expect(page.getByRole("button", { name: "AI で下書き（写真の説明）" })).toBeVisible();
 }
 /** 入れたあとの知らせを、マウスを乗せて消えないようにしてから返す(消えるのを待ち時間では測らない。画面の状態で確かめる) */
 async function holdNotice(page: Page) {
@@ -244,8 +292,10 @@ test.describe("使えるとき・使えないとき", () => {
     await page.locator("[data-seo-panel] [data-seo-fix='alt']").click();
     await expect(altBtn(page, 1)).toBeVisible();
     await expect(altBtn(page, 2)).toBeVisible();
-    await expect(page.locator("[data-ai-draft='alt'] [data-ai-draft-note]")).toHaveCount(2);
-    await expect(page.locator("[data-ai-draft='alt'] [data-ai-draft-note]").first()).toHaveText("AI は写真を見ていません。近くの文章から作ります");
+    // ギャラリーの説明は、写真の一覧の上に 1 回だけ(写真の下には出ない)
+    await expect(page.locator("[data-ai-draft-note]")).toHaveCount(1);
+    await expect(page.locator("[data-ai-draft='alt'] [data-ai-draft-note]")).toHaveCount(0);
+    await expect(page.locator("[data-ai-draft-note]")).toHaveText("AI は写真を見ていません。近くの文章から作ります");
     await expect(page.locator("[data-ai-draft-limit]")).toHaveCount(0);
     await notBlocked(altBtn(page, 1));
     // 画面の言葉(「SEO」「alt」「プロンプト」や、順位の約束を出さない)
@@ -273,7 +323,8 @@ test.describe("使えるとき・使えないとき", () => {
     expect(await draftRows()).toBe(2); // 増えていない(植えた 2 つだけ)
     await page.locator("[data-seo-panel] [data-seo-fix='alt']").click();
     await expect(altBtn(page, 1)).toHaveAttribute("aria-disabled", "true");
-    await expect(page.locator("[data-ai-draft='alt'] [data-ai-draft-limit]").first()).toBeVisible();
+    await expect(page.locator("[data-ai-draft-limit]")).toHaveCount(1);
+    await expect(page.locator("[data-ai-draft-limit]")).toBeVisible();
   });
 
   test("残りが 1 → 使うと 0: 押せなくなり、理由が出る。記録は 1 つ増える", async ({ page }) => {
@@ -287,6 +338,68 @@ test.describe("使えるとき・使えないとき", () => {
     expect(await draftRows()).toBe(1);
     await waitSaved(page);
   });
+});
+
+test.describe("ギャラリー: 説明の 1 行は、写真の一覧の上に 1 回だけ", () => {
+  for (const vp of [390, 1280]) {
+    test(`幅 ${vp}: 写真 5 枚でも説明は 1 回・各ボタンがそれを指す。上限のときも 1 回で、上限の 1 行も指す。写真の下には出ない`, async ({ page }) => {
+      await page.setViewportSize({ width: vp, height: vp === 390 ? 844 : 900 });
+      const NOTE = "AI は写真を見ていません。近くの文章から作ります";
+      const LIMIT = "今月の AI の上限に達しました。翌月から使えます";
+      await setDraft(ID.a, docGallery5());
+      const check = async (limited: boolean) => {
+        await openAlt(page);
+        for (let n = 1; n <= 5; n++) await expect(altBtn(page, n)).toBeVisible();
+        const note = page.locator("[data-ai-draft-note]");
+        await expect(note).toHaveCount(1);
+        await expect(note).toHaveText(NOTE);
+        const noteId = (await note.getAttribute("id")) ?? "";
+        expect(noteId).not.toBe("");
+        const limit = page.locator("[data-ai-draft-limit]");
+        await expect(limit).toHaveCount(limited ? 1 : 0);
+        const limitId = limited ? ((await limit.getAttribute("id")) ?? "") : "";
+        if (limited) await expect(limit).toHaveText(LIMIT);
+        // 写真ごとの下には、説明も上限の 1 行も出ない
+        await expect(page.locator("[data-ai-draft='alt'] [data-ai-draft-note], [data-ai-draft='alt'] [data-ai-draft-limit]")).toHaveCount(0);
+        // 説明は「写真の一覧の上」: 1 枚目のボタンより前にある(文書の順)
+        expect(await note.evaluate((el, sel) => !!(el.compareDocumentPosition(document.querySelector(sel)!) & Node.DOCUMENT_POSITION_FOLLOWING), "[data-ai-draft='alt']")).toBe(true);
+        for (let n = 1; n <= 5; n++) {
+          const ids = ((await altBtn(page, n).getAttribute("aria-describedby")) ?? "").split(" ").filter(Boolean);
+          expect(ids, `写真 ${n}`).toEqual(limited ? [noteId, limitId] : [noteId]);
+          if (limited) await expect(altBtn(page, n)).toHaveAttribute("aria-disabled", "true");
+          else await expect(altBtn(page, n)).not.toHaveAttribute("aria-disabled", "true");
+        }
+        // 読み上げ用の説明として、結ばれた先の文が取れる
+        const described = await page.evaluate(
+          (id) =>
+            (document.getElementById(id) ? [...document.querySelectorAll("[data-ai-draft='alt'] button")] : []).map((b) =>
+              (b.getAttribute("aria-describedby") ?? "").split(" ").map((i) => document.getElementById(i)?.textContent ?? "").join(" / "),
+            ),
+          noteId,
+        );
+        expect(described).toHaveLength(5);
+        for (const d of described) expect(d).toBe(limited ? `${NOTE} / ${LIMIT}` : NOTE);
+        // 44px 以上・はみ出さない
+        const small = await page.locator("[data-ai-draft] button").evaluateAll((els) => els.map((e) => e.getBoundingClientRect().height).filter((h) => h < 43.5));
+        expect(small).toEqual([]);
+        expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+        if (SHOTS) {
+          // 証拠の画像用: 説明の 1 行(と 1 枚目の写真の欄)が見える位置までサイドバーを動かし、画面ぜんたいを撮る
+          await note.evaluate((el) => el.scrollIntoView({ block: "start" }));
+          for (const theme of ["light", "dark"]) {
+            await setTheme(page, theme);
+            mkdirSync(SHOTS, { recursive: true });
+            await page.screenshot({ path: join(SHOTS, `gallery5-${limited ? "limit" : "normal"}-${theme}-${vp}.png`) });
+          }
+          await setTheme(page, "light");
+        }
+      };
+      await check(false);
+      await setAi(true, 2);
+      await plantUsage(2);
+      await check(true);
+    });
+  }
 });
 
 test.describe("欄に入る・元に戻す", () => {
@@ -309,7 +422,7 @@ test.describe("欄に入る・元に戻す", () => {
     // 記録: ページ・欄の種類・文字数・提供元・モデルだけ。文章は入らない
     const c = await openDb();
     try {
-      const r = await c.execute({ sql: "select target_type, target_id, details from audit_logs where id > ? and action = 'lp.ai_draft'", args: [auditFloor] });
+      const r = await c.execute({ sql: "select target_type, target_id, details from audit_logs where id > ? and action = 'lp.ai_draft'", args: [R.auditFloor] });
       expect(r.rows).toHaveLength(1);
       expect(Number(r.rows[0].target_id)).toBe(ID.a);
       const d = JSON.parse(String(r.rows[0].details)) as Record<string, unknown>;
@@ -522,6 +635,34 @@ test.describe("写真: そばの文が無いとき・AI へ渡す文", () => {
     await waitSaved(page);
   });
 
+  test("スタッフの写真: AI へ渡した文に、スタッフの名前・肩書・札は入らない(紹介文は入る)。説明の 1 行は、その写真の下に出たまま", async ({ page }) => {
+    await setDraft(ID.c, docStaff("紹介文ONE"));
+    await openStaff(page);
+    const btn = page.getByRole("button", { name: "AI で下書き（写真の説明）" });
+    await expect(btn).toBeVisible();
+    const note = page.locator("[data-ai-draft='alt'] [data-ai-draft-note]");
+    await expect(note).toHaveCount(1);
+    await expect(btn).toHaveAttribute("aria-describedby", (await note.getAttribute("id")) ?? "");
+    await btn.click();
+    await expect(insertedNotice(page)).toBeVisible();
+    const sent = await lastPrompt();
+    expect(sent, "AI を呼んだ").not.toBe("SENTINEL_NOT_CALLED");
+    expect(sent).toContain("紹介文ONE");
+    for (const w of [STAFF_NAME, "架空名前", "肩書ALPHA", "札ONE", "近くの文字"]) expect(sent, w).not.toContain(w);
+    expect(await draftRows()).toBe(1);
+  });
+
+  test("名前だけのスタッフの写真: AI を呼ばず・数えず、「近くに文章がないので…」の 1 行が出る", async ({ page }) => {
+    await setDraft(ID.c, docStaff(""));
+    await openStaff(page);
+    const btn = page.getByRole("button", { name: "AI で下書き（写真の説明）" });
+    await expect(btn).toBeVisible();
+    await btn.click();
+    await expect(page.locator("[data-ai-draft='alt'] [data-ai-draft-msg]")).toHaveText("近くに文章がないので、下書きを作れません。写真に写っているものを短く書いてください");
+    expect(await lastPrompt(), "AI を呼んでいない").toBe("SENTINEL_NOT_CALLED");
+    expect(await draftRows(), "数えていない").toBe(0);
+  });
+
   test("AI へ渡した文: 店名・ページの名前・表示中の見出しと文章は入り、写真の場所・隠したセクション・ほかのページ・電話・住所は入らない", async ({ page }) => {
     await openAlt(page);
     await altBtn(page, 1).click();
@@ -696,5 +837,87 @@ test.describe("見た目(幅 390 と PC・明るい/暗い)", () => {
       writeFileSync(join(SHOTS, "contrast.json"), JSON.stringify(rows, null, 1));
     }
     for (const r of rows) expect(r.ratio, `${r.state} ${r.vp} ${r.theme} ${r.label} ${r.fg} on ${r.bg}`).toBeGreaterThanOrEqual(4.5);
+  });
+});
+
+// ---- 準備が途中で落ちても、始める前の状態へ全部戻る(PR #27 修正 1 の N2) ----
+test.describe("準備・後片付け", () => {
+  const nest = () => {
+    const tag = Math.random().toString(36).slice(2, 8);
+    return { a: `p9c-nest-${tag}-a`, b: `p9c-nest-${tag}-b`, c: `p9c-nest-${tag}-c` };
+  };
+  /** 監査ログの全部(始める前からある記録を含む)を、行ごと 1 つの文字にする */
+  const dumpAudit = async () => {
+    const c = await openDb();
+    try {
+      const r = await c.execute("select * from audit_logs order by id");
+      return JSON.stringify(r.rows.map((row) => Object.fromEntries(r.columns.map((k) => [k, row[k as never] ?? null]))));
+    } finally {
+      c.close();
+    }
+  };
+  /** 監査ログへ「AI で下書き」の記録を n 個足す。足した id を返す */
+  const plantAudit = async (n: number): Promise<number[]> => {
+    const c = await openDb();
+    try {
+      const ids: number[] = [];
+      for (let i = 0; i < n; i++) {
+        const r = await c.execute({ sql: "insert into audit_logs (actor, action, target_type, target_id, details, category, created_at) values ('owner', 'lp.ai_draft', 'lp', 1, null, 'site', ?)", args: ["2025-01-02T03:04:05.000Z"] });
+        ids.push(Number(r.lastInsertRowid));
+      }
+      return ids;
+    } finally {
+      c.close();
+    }
+  };
+  const dropAudit = async (ids: number[]) => {
+    const c = await openDb();
+    try {
+      for (const id of ids) await c.execute({ sql: "delete from audit_logs where id = ?", args: [id] });
+    } finally {
+      c.close();
+    }
+  };
+  const all = async () => `${await dumpDb()}\n${await dumpAudit()}`;
+
+  test("同じ URL 名の公開済みページと、始める前からある lp.ai_draft の記録があると、準備は何も作らずに失敗し、後片付けのあとも全部同じ", async () => {
+    const slugs = nest();
+    const existingId = await plantExisting(slugs.b); // 公開済み・版の履歴・素材つきの既存のページ
+    const planted = await plantAudit(1); // 始める前からある「AI で下書き」の記録
+    try {
+      const before = await all();
+      const run = newRun();
+      await expect(prepare(run, slugs)).rejects.toThrow(/すでにある/);
+      expect(run.auditFloor, "監査ログの控えは、まだ取っていない(0 ではない)").toBeNull();
+      expect(run.createdIds).toEqual([]);
+      await cleanup(run); // 控えが取れていない状態でも、確認で失敗せず最後まで走る
+      expect(await all(), "ページ・版・素材・設定・監査の記録の全部が、始める前と同じ(既存の lp.ai_draft の記録も残る)").toBe(before);
+    } finally {
+      const c = await openDb();
+      try {
+        await c.execute({ sql: "delete from lp_page_versions where page_id = ?", args: [existingId] });
+        await c.execute({ sql: "delete from lp_assets where page_id = ?", args: [existingId] });
+        await c.execute({ sql: "delete from lp_pages where id = ?", args: [existingId] });
+      } finally {
+        c.close();
+      }
+      await dropAudit(planted);
+    }
+  });
+
+  test("準備が作ったあとの最後で落ちても、後片付けのあと全部同じ(作ったページ・設定が戻り、このテストの分の監査ログだけが消え、始める前の分は残る)", async () => {
+    const planted = await plantAudit(1);
+    try {
+      const before = await all();
+      const run = newRun();
+      await expect(prepare(run, nest(), { failAtEnd: true })).rejects.toThrow(/確かめ用/);
+      expect(run.auditFloor, "監査ログの控えを取ったあとで落ちた").not.toBeNull();
+      expect(await all(), "準備は実際に途中まで進んでいる").not.toBe(before);
+      await plantAudit(2); // このテストの分(控えより後)の記録
+      await cleanup(run);
+      expect(await all(), "全部が、始める前と同じ").toBe(before);
+    } finally {
+      await dropAudit(planted);
+    }
   });
 });
