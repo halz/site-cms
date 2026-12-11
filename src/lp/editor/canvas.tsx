@@ -44,7 +44,7 @@ const ITEM_PLACEHOLDERS: Record<string, string> = {
   attribute: "年代・ご利用内容（例: 30代・ご来店）",
   q: "質問を入力",
   a: "答えを入力",
-  caption: "写真の説明（空なら表示しません）",
+  caption: "キャプション（空なら表示しません）",
 };
 const ITEM_SINGLE_LINE = new Set(["title", "name", "attribute", "caption"]);
 /** 項目の番号を * にした場所(例: categories.*.rows.*.name)。種類によって同じ名前の項目でも意味が違うものは、ここで場所ごとに決める */

@@ -26,7 +26,7 @@ export function titleSuggestion(pageTitle: string, shopName: string, current: st
  * 編集画面の「検索での見つかりやすさ」のパネル(380px の幅)。items は、詳細のカード・一覧の札と同じ計算(編集の 300ms 後に数え直す)。
  * タイトル・説明は、要改善のときだけ、ここで直接直せる。ほかは「直す」で、直す場所へ移る(onFix)
  */
-export function SeoPanel({ doc, items, pageTitle, shopName, ops, onFix }: { doc: LpDoc; items: SeoItem[]; pageTitle: string; shopName: string; ops: EditorOps; onFix: (fix: SeoFix) => void }) {
+export function SeoPanel({ doc, items, pageTitle, shopName, ops, onFix }: { doc: LpDoc; items: SeoItem[]; pageTitle: string; shopName: string; ops: EditorOps; onFix: (fix: SeoFix, itemId?: SeoItem["id"]) => void }) {
   const open = seoOpenItems(items);
   const sum = seoSummary(items);
   const hold = useRef(0);
@@ -81,7 +81,7 @@ export function SeoPanel({ doc, items, pageTitle, shopName, ops, onFix }: { doc:
         </details>
       );
     return (
-      <button type="button" className={SEO_BTN} data-seo-fix={it.id} onClick={() => onFix(fix)}>
+      <button type="button" className={SEO_BTN} data-seo-fix={it.id} onClick={() => onFix(fix, it.id)}>
         <SeoFixText item={it} />
       </button>
     );
@@ -98,7 +98,7 @@ export function SeoPanel({ doc, items, pageTitle, shopName, ops, onFix }: { doc:
           ))}
         </ul>
       )}
-      <p className="text-[12px] text-soft" data-seo-good-count>
+      <p className="text-[12px] text-soft" data-seo-good-count tabIndex={-1}>
         問題のない項目: {sum.good} 件
       </p>
     </div>

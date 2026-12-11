@@ -1,5 +1,5 @@
 // 「検索での見つかりやすさ」の見た目の部品(詳細のカードと、編集画面のパネルで共通)。状態は持たない(どちらの画面からも使える)
-import type { ReactNode } from "react";
+import { type ReactNode, useEffect, useRef } from "react";
 import { Tag } from "@/lp/host/ui";
 import type { SeoItem } from "@/lp/core/seo-check";
 
@@ -42,7 +42,7 @@ export function SeoSummaryRow({ open, good, total }: { open: number; good: numbe
  */
 export function SeoItemRow({ item, button, compact = false }: { item: SeoItem; button?: ReactNode; compact?: boolean }) {
   return (
-    <li className={compact ? "" : "@container"} data-seo-item={item.id} data-ok={item.ok ? "1" : "0"} data-priority={item.priority}>
+    <li tabIndex={-1} className={compact ? "" : "@container"} data-seo-item={item.id} data-ok={item.ok ? "1" : "0"} data-priority={item.priority}>
       <div className={compact ? "grid grid-cols-[auto_1fr] gap-x-3 gap-y-2 px-3 py-3" : "grid grid-cols-[auto_1fr] gap-x-3 gap-y-2 px-4 py-3.5 @[640px]:grid-cols-[6.5rem_1fr_auto] @[640px]:items-start"}>
         <div className="pt-0.5">
           <SeoStatus ok={item.ok} />
@@ -91,4 +91,44 @@ export function SearchPreview({ title, description, url }: { title: string; desc
       </p>
     </div>
   );
+}
+
+/**
+ * フォーカスの戻し先(押したボタンが消えたとき)。その項目の「直す」ボタン → その行 → 「問題のない項目」の見出し、の順に探す。
+ * root = 詳細のカード([data-seo-card])か編集画面のパネル([data-seo-panel])
+ */
+export function focusSeoItem(root: ParentNode, id: string): boolean {
+  let el =
+    root.querySelector<HTMLElement>(`[data-seo-fix='${id}']:not(:disabled)`) ??
+    root.querySelector<HTMLElement>(`[data-seo-item='${id}']`) ??
+    root.querySelector<HTMLElement>("[data-seo-good] > summary") ??
+    root.querySelector<HTMLElement>("[data-seo-good-count]");
+  // 閉じている「問題のない項目」の中の行には、フォーカスできない。見出し(summary)へ
+  const closed = el?.closest("details:not([open])");
+  if (el && closed && el.tagName !== "SUMMARY") el = closed.querySelector<HTMLElement>(":scope > summary") ?? el;
+  if (!el) return false;
+  el.focus({ preventScroll: false });
+  return true;
+}
+
+/**
+ * 項目が「良い」に変わって、押したボタンが消えたとき(Google の情報の確認で「同じです」を押したあと)に、フォーカスが body に落ちないよう、近くへ戻す。
+ * mark() = 保存できたとき(直したあとに画面が新しくなるのを待つ)。ok が変わったあと、フォーカスが外れたままのときだけ動く
+ */
+export function useFocusWhenFixed(rootSelector: string, id: SeoItem["id"], ok: boolean | undefined): () => void {
+  const want = useRef(false);
+  useEffect(() => {
+    if (!want.current || !ok) return;
+    want.current = false;
+    const t = requestAnimationFrame(() => {
+      const a = document.activeElement;
+      if (a && a !== document.body && a.isConnected) return;
+      const root = document.querySelector(rootSelector);
+      if (root) focusSeoItem(root, id);
+    });
+    return () => cancelAnimationFrame(t);
+  }, [ok, rootSelector, id]);
+  return () => {
+    want.current = true;
+  };
 }

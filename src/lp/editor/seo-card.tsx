@@ -7,7 +7,7 @@ import { seoOpenItems, type SeoFix, type SeoItem, seoSummary } from "@/lp/core/s
 import type { SeoFrom } from "@/lp/core/seo-from";
 import { SeoGbpDialog } from "./seo-gbp-dialog";
 import { seoFixHref, seoSettingsHref } from "./seo-links";
-import { SearchPreview, SEO_BTN, SeoFixText, SeoItemRow, SeoSummaryRow } from "./seo-view";
+import { SearchPreview, SEO_BTN, SeoFixText, SeoItemRow, SeoSummaryRow, useFocusWhenFixed } from "./seo-view";
 
 /** 直す欄を 3 秒だけ囲む(詳細の「基本の設定」の欄) */
 function highlight(id: string, holdRef: { current: number }) {
@@ -47,6 +47,7 @@ export function SeoCard({
   const good = items.filter((x) => x.ok);
   const sum = seoSummary(items);
   const [gbp, setGbp] = useState(false);
+  const afterGbpSaved = useFocusWhenFixed("[data-seo-card]", "gbp", items.find((x) => x.id === "gbp")?.ok);
   const hold = useRef(0);
   useEffect(() => () => window.clearTimeout(hold.current), []);
 
@@ -130,6 +131,7 @@ export function SeoCard({
           shopHref={seoSettingsHref("shop", "shopName", from)}
           onClose={() => setGbp(false)}
           onSaved={() => {
+            afterGbpSaved();
             setGbp(false);
             router.refresh();
           }}

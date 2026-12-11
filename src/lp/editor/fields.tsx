@@ -102,9 +102,12 @@ export function TextField({
   );
 }
 
+/** 写真の説明の欄の案内(1 か所で使う文。ギャラリーは、写真の並びの上に 1 回だけ出す) */
+export const ALT_HINT = "検索や読み上げのために使います。画面には出ません。空のままなら、近くの文字を使います";
+
 /** 写真の説明の欄(写真の下に置く)。空のままなら、近くの文字(名前・見出しなど)を使う。path = 内容(props)の中の場所(例: "items.2.imageAlt") */
 export function PhotoAltField({ sectionId, path, value, onChange }: { sectionId: string; path: string; value: string; onChange: (v: string) => void }) {
-  return <TextField label="写真の説明" value={value} maxChars={ALT_MAX} placeholder="例: 窓際の席" hint="検索や読み上げのために使います。空のままなら、近くの文字を使います" fieldId={fieldDomId(sectionId, path)} onChange={onChange} />;
+  return <TextField label="写真の説明" value={value} maxChars={ALT_MAX} placeholder="例: 窓際の席" hint={ALT_HINT} fieldId={fieldDomId(sectionId, path)} onChange={onChange} />;
 }
 
 export function Toggle({ label, checked, onChange, hint }: { label: string; checked: boolean; onChange: (v: boolean) => void; hint?: string }) {
@@ -405,13 +408,24 @@ export function GalleryField({
   };
   return (
     <div className="space-y-3">
+      {images.length > 0 && (
+        <p className="text-[12px] leading-relaxed text-soft">
+          「キャプション」は写真の下に出ます。「写真の説明」: {ALT_HINT}
+        </p>
+      )}
       {images.map((im, i) => (
         <div key={`${im.src}-${i}`} className="flex gap-3 rounded-lg border border-border p-2">
           {/* eslint-disable-next-line @next/next/no-img-element -- アップロードした写真の確認 */}
           <img src={im.src} alt="" className="size-20 shrink-0 rounded-md object-cover" />
           <div className="min-w-0 flex-1 space-y-1.5">
-            <input className="field" aria-label={`写真 ${i + 1} の説明`} value={im.caption} maxLength={80} placeholder="説明（任意）" onChange={(e) => onCaption(i, e.target.value)} />
-            <input id={fieldDomId(sectionId, `images.${i}.alt`)} className="field" aria-label={`写真 ${i + 1} の写真の説明`} value={im.alt} placeholder="写真の説明（例: 窓際の席）" onChange={(e) => onAlt(i, clipChars(e.target.value, ALT_MAX))} />
+            <label className="block">
+              <span className="label">キャプション</span>
+              <input className="field" aria-label={`写真 ${i + 1} のキャプション`} value={im.caption} maxLength={80} placeholder="キャプション（任意）" onChange={(e) => onCaption(i, e.target.value)} />
+            </label>
+            <label className="block">
+              <span className="label">写真の説明</span>
+              <input id={fieldDomId(sectionId, `images.${i}.alt`)} className="field" aria-label={`写真 ${i + 1} の読み上げ用の説明`} value={im.alt} placeholder="例: 窓際の席" onChange={(e) => onAlt(i, clipChars(e.target.value, ALT_MAX))} />
+            </label>
             <div className="flex items-center gap-1">
               <button type="button" className="btn-icon-ghost" aria-label={`写真 ${i + 1} を前へ`} disabled={i === 0} onClick={() => move(i, -1)}>
                 <ChevronUp />

@@ -13,7 +13,8 @@ import type { AiInfo } from "./ai-panel";
 import { Canvas, sampleClass } from "./canvas";
 import { SampleBanner, SamplePublishDialog, useGoToNextSample } from "./sample-ui";
 import { type EditorOps, FIXED_CTA_ID, HEADER_ID, type NotifyAction, type NotifyOptions, SEO_ID, Sidebar, type Tab } from "./sidebar";
-import { type SeoContext, type SeoFix, seoCheck, seoSummary } from "@/lp/core/seo-check";
+import { type SeoContext, type SeoFix, type SeoItem, seoCheck, seoSummary } from "@/lp/core/seo-check";
+import { focusSeoItem, useFocusWhenFixed } from "./seo-view";
 import { fieldDomId } from "@/lp/core/seo-alt";
 import { parseEditorFix } from "@/lp/core/seo-from";
 import { SeoGbpDialog } from "./seo-gbp-dialog";
@@ -120,6 +121,7 @@ export function LpEditor({
     return () => window.clearTimeout(t);
   }, [doc, settled]);
   const seoItems = useMemo(() => seoCheck({ ...seo, doc: settled }), [seo, settled]);
+  const afterGbpSaved = useFocusWhenFixed("[data-seo-panel]", "gbp", seoItems.find((x) => x.id === "gbp")?.ok);
   // 「直す」で移った先から、検索のチェックへ戻る札を出している間
   const [seoReturn, setSeoReturn] = useState(false);
   const seoReturnRef = useRef(false);
@@ -127,6 +129,7 @@ export function LpEditor({
     seoReturnRef.current = seoReturn;
   }, [seoReturn]);
   const [gbpOpen, setGbpOpen] = useState(false);
+  const fixItemRef = useRef<SeoItem["id"] | null>(null); // 「直す」を押した項目(戻る札・Esc で戻ったとき、その項目のボタンへフォーカスを戻す)
   const flashHold = useRef(0);
   useEffect(() => () => window.clearTimeout(flashHold.current), []);
 
@@ -329,7 +332,8 @@ export function LpEditor({
    * 検索のチェックの「直す」。セクションを選んで欄にフォーカス / 追加の画面を開く / 設定の画面へ(?from=lp-<id> で戻れる) / Google ビジネスプロフィールの確認。
    * 欄は、描かれるのを待って(最大 30 フレーム)フォーカスして 3 秒囲む。欄が見つからなければ、その内容の最初の欄に
    */
-  const runFix = (fix: SeoFix) => {
+  const runFix = (fix: SeoFix, itemId?: SeoItem["id"]) => {
+    fixItemRef.current = itemId ?? null;
     if (fix.kind === "section") {
       ops.select(fix.sectionId, { scroll: true });
       setTab("content");
@@ -355,7 +359,18 @@ export function LpEditor({
     }
   };
   const backToSeo = () => {
+    const id = fixItemRef.current;
+    fixItemRef.current = null;
     ops.select(SEO_ID);
+    if (!id) return;
+    // パネルが描かれるのを待って、その項目の「直す」ボタン(直って消えていれば、その行・「問題のない項目」)へ
+    let n = 0;
+    const tick = () => {
+      const panel = document.querySelector("[data-seo-panel]");
+      if (panel) focusSeoItem(panel, id);
+      else if (n++ < 30) requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
   };
   // キーボード・読み込み時の処理から、最新の動きを呼ぶための控え
   const runFixRef = useRef(runFix);
@@ -389,6 +404,8 @@ export function LpEditor({
         backToSeoRef.current();
         return;
       }
+      // ダイアログが開いている間の Esc は、ダイアログを閉じるだけ(後ろの選択は変えない。変えると、開いたボタンが消えてフォーカスの戻り先がなくなる)
+      if (e.key === "Escape" && document.querySelector("dialog[open]")) return;
       if (typing) return;
       if (mod && k === "z") {
         e.preventDefault();
@@ -578,7 +595,7 @@ export function LpEditor({
           「スクロールバーが出る → 幅が狭まり低くなる → 収まって消える → 広がる」を繰り返し、パネルが震える
         */}
         <aside
-          className="h-[46dvh] shrink-0 overflow-y-auto overscroll-contain border-t border-border bg-card [scrollbar-gutter:stable] lg:h-auto lg:w-[380px] lg:border-t-0 lg:border-l"
+          className={`h-[46dvh] shrink-0 overflow-y-auto overscroll-contain ${seoReturn ? "scroll-pt-28" : ""} border-t border-border bg-card [scrollbar-gutter:stable] lg:h-auto lg:w-[380px] lg:border-t-0 lg:border-l`}
           aria-label="編集パネル"
           data-lp-panel
         >
@@ -633,6 +650,7 @@ export function LpEditor({
           onNavigate={leaveTo}
           onClose={() => setGbpOpen(false)}
           onSaved={() => {
+            afterGbpSaved();
             setGbpOpen(false);
             router.refresh();
           }}
@@ -666,7 +684,7 @@ export function LpEditor({
         onBlur={() => (noticeHeld.current = false)}
       >
         {notice && (
-          <div className="flex flex-wrap items-center justify-end gap-x-2 gap-y-1 rounded-3xl bg-foreground py-2 pr-2 pl-4 text-[13px] text-background shadow-overlay" data-lp-notice>
+          <div className="flex flex-wrap items-center justify-end gap-x-2 gap-y-1 rounded-3xl bg-foreground py-2 pr-2 pl-4 text-[13px] text-background shadow-overlay" data-lp-notice data-notice-ms={notice.ms}>
             <span className="min-w-0 flex-1 basis-48 whitespace-pre-line [overflow-wrap:anywhere]">{notice.text}</span>
             {notice.actions?.map((a) => (
               <button

@@ -83,7 +83,7 @@ export const FIXED_CTA_ID = "__fixed-cta";
 export const SEO_ID = "__seo";
 
 /** 「検索での見つかりやすさ」の計算の結果と、「直す」の動き(編集画面が作る) */
-export type SeoPanelInfo = { items: SeoItem[]; pageTitle: string; shopName: string; onFix: (fix: SeoFix) => void; returnBar: boolean; onReturn: () => void };
+export type SeoPanelInfo = { items: SeoItem[]; pageTitle: string; shopName: string; onFix: (fix: SeoFix, itemId?: SeoItem["id"]) => void; returnBar: boolean; onReturn: () => void };
 
 type Common = { doc: LpDoc; data: LpData; device: Device; pageId: number; ops: EditorOps; site: LpSiteView; seo: SeoPanelInfo };
 /** AI の情報(LP の AI 編集が使えないときは null)と、ページ上で最後にクリックした文章の場所 */
@@ -114,17 +114,17 @@ export function Sidebar(
   if (props.history) return <HistoryPanel pageId={props.pageId} doc={props.doc} onRestore={props.history.onRestore} onClose={props.history.onClose} />;
   if (props.adding !== null)
     return (
-      <>
+      <div style={props.seo.returnBar ? RETURN_BAR_VARS : undefined}>
         <SeoReturnBar seo={props.seo} />
         <AddPanel {...props} index={props.adding} />
-      </>
+      </div>
     );
   if (props.selected)
     return (
-      <>
+      <div style={props.seo.returnBar ? RETURN_BAR_VARS : undefined}>
         <SeoReturnBar seo={props.seo} />
         <SectionPanel {...props} section={props.selected} />
-      </>
+      </div>
     );
   if (props.headerOpen)
     return (
@@ -150,22 +150,28 @@ export function Sidebar(
   return <PagePanel {...props} />;
 }
 
-/** 「直す」で、設定の欄・セクションへ飛んだあと、検索のチェックへ戻る札(パネルの上。Esc でも戻る) */
+/**
+ * 「直す」で、設定の欄・セクションへ飛んだあと、検索のチェックへ戻る札(パネルの上に留める = スクロールしても見える。Esc でも戻る)。
+ * 隣の「‹」(丸いアイコンだけのボタン)と見分けがつくよう、枠つきの楕円・「←」つきの文字にする。高さ 56px(押すところは 44px)
+ */
 function SeoReturnBar({ seo }: { seo: SeoPanelInfo }) {
   if (!seo.returnBar) return null;
   return (
-    <div className="border-b border-border bg-muted/50 px-3 py-1.5" data-seo-return>
-      <button type="button" className="btn-ghost h-11! px-3! text-[13px]!" onClick={seo.onReturn}>
-        <ChevronLeft className="size-3.5" aria-hidden />
+    <div className="sticky top-0 z-20 flex h-14 items-center border-b border-border bg-card px-3" data-seo-return>
+      <button type="button" className="btn-secondary h-11! border-2 border-foreground/60 px-4! text-[14px]! font-semibold" onClick={seo.onReturn}>
+        <span aria-hidden>←</span>
         検索のチェックに戻る
       </button>
     </div>
   );
 }
 
+/** 戻る札を出しているときは、その下にパネルの見出しを留める(札の高さ = 3.5rem だけ下げる) */
+const RETURN_BAR_VARS = { "--lp-return-h": "3.5rem" } as React.CSSProperties;
+
 function PanelHeader({ title, onBack, backLabel, children }: { title: string; onBack?: () => void; backLabel?: string; children?: React.ReactNode }) {
   return (
-    <div className="sticky top-0 z-10 flex min-h-12 items-center gap-2 border-b border-border bg-card/95 px-3 py-2 backdrop-blur">
+    <div className="sticky top-[var(--lp-return-h,0px)] z-10 flex min-h-12 items-center gap-2 border-b border-border bg-card/95 px-3 py-2 backdrop-blur">
       {onBack && (
         <button type="button" className="btn-icon-ghost" onClick={onBack} aria-label={backLabel ?? "戻る"}>
           <ChevronLeft />
