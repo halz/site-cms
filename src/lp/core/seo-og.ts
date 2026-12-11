@@ -62,7 +62,8 @@ function clean(v: string, max: number): Cleaned {
     else if (!EMOJI.test(ch)) undrawable = true;
   }
   const all = Array.from(out.replace(/\s+/g, " ").trim());
-  return { text: all.length > max ? `${all.slice(0, max - 1).join("")}…` : all.join(""), undrawable };
+  // 上限を超えて切るとき、切った位置の直前が空白なら、空白を取り除いてから「…」を付ける(「Aoyama …」にしない)。上限以内の文は 1 字も変えない
+  return { text: all.length > max ? `${all.slice(0, max - 1).join("").replace(/\s+$/u, "")}…` : all.join(""), undrawable };
 }
 
 /** 画像の見た目を変えたら上げる。画像の URL の目印(?v=)に入り、SNS やブラウザに残った古い画像を引き継がない */

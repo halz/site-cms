@@ -3,7 +3,8 @@
 //  ・公開ページの <head>(canonical・OGP・Twitter・robots・所有確認)と JSON-LD。下書きは 404・プレビューは noindex
 //  ・「検索に載せる」をオフにすると、noindex・robots.txt はすべて拒否・sitemap.xml と llms.txt は 404・3 つのスイッチは使えない表示
 //  ・設定画面(/admin/settings/search): スイッチの状態・保存・所有確認コード(タグを貼っても取り出す)・幅 390 で 44px 以上・横にはみ出さない・文字の対比
-// 設定(settings の lp・shop・lp-share-image・permissions・favicon・favicon_version)とこのテストで作ったページ(URL 名 p9a- で始まる)は、終わりに元へ戻す。
+// 設定(settings の lp・shop・lp-share-image・permissions・favicon・favicon_version)は、終わりに元へ戻す。このテストが作ったページ(URL 名 p9a-a・p9a-menu・p9a-draft)は、作ったときの id だけを消す(前方一致のまとめ消しはしない。
+// 同じ文字(p9a-)で始まる既存のページは、始める前と終わりで 1 字も変わらない。同じ URL 名の既存のページがあるときは、上書き・削除せず、はっきり失敗する)。
 // 共有のホーム用ページ(input)は、始める前の行(下書き・公開版・公開日時・ホームの印)と版の履歴をそのまま控え、終わりにそのとおりに戻す(始める前が公開済みでも未公開でも)。外へは通信しない
 import { type ChildProcess, spawn } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
@@ -52,28 +53,46 @@ async function restoreSetting(key: string, saved: Saved) {
     c.close();
   }
 }
-async function cleanupPages() {
+// このテストが作ったページの id。テストが途中で落ちても、afterAll でこの id だけを消す
+const createdIds: number[] = [];
+let markerId = 0;
+let markerSlug = "";
+let othersBefore = "";
+async function dropCreated(ids: number[]) {
   const c = await openDb();
   try {
-    const rows = await c.execute("select id from lp_pages where slug like 'p9a-%'");
-    for (const row of rows.rows) {
-      await c.execute({ sql: "delete from lp_page_versions where page_id = ?", args: [row.id as number] });
-      await c.execute({ sql: "delete from lp_assets where page_id = ?", args: [row.id as number] });
-      await c.execute({ sql: "delete from lp_pages where id = ?", args: [row.id as number] });
+    for (const id of ids) {
+      await c.execute({ sql: "delete from lp_page_versions where page_id = ?", args: [id] });
+      await c.execute({ sql: "delete from lp_assets where page_id = ?", args: [id] });
+      await c.execute({ sql: "delete from lp_pages where id = ?", args: [id] });
     }
   } finally {
     c.close();
   }
 }
-async function insertPage(slug: string, title: string, doc: object, published: boolean): Promise<number> {
+/** このテストが作ったもの以外の、p9a- で始まるページ(既存のページと目印のページ)を、行ごと文字にする */
+async function othersSnapshot(): Promise<string> {
   const c = await openDb();
   try {
+    const r = await c.execute("select * from lp_pages where slug like 'p9a-%' order by id");
+    return JSON.stringify(r.rows.filter((row) => !createdIds.includes(Number(row.id))).map((row) => ({ ...row })));
+  } finally {
+    c.close();
+  }
+}
+async function insertPage(slug: string, title: string, doc: object, published: boolean, own = true): Promise<number> {
+  const c = await openDb();
+  try {
+    const taken = await c.execute({ sql: "select id from lp_pages where slug = ?", args: [slug] });
+    if (taken.rows.length) throw new Error(`URL 名「${slug}」のページが、すでにある。上書きも削除もしない(前の実行が途中で止まったのなら、そのページを手で消す)`);
     const now = new Date().toISOString();
     const r = await c.execute({
       sql: "insert into lp_pages (title, slug, is_home, draft, published, published_at, updated_at) values (?, ?, 0, ?, ?, ?, ?)",
       args: [title, slug, JSON.stringify(doc), published ? JSON.stringify(doc) : null, published ? "2026-03-04T05:06:07.000Z" : null, now],
     });
-    return Number(r.lastInsertRowid);
+    const id = Number(r.lastInsertRowid);
+    if (own) createdIds.push(id);
+    return id;
   } finally {
     c.close();
   }
@@ -88,17 +107,26 @@ let homeBefore: PageSnapshot;
 test.beforeAll(async () => {
   homeBefore = await snapshotPage("input");
   for (const k of KEYS) baseline[k] = await readSetting(k);
-  await cleanupPages();
   const salon = LP_TEMPLATES.find((t) => t.id === "salon-luxe")!;
+  // 目印: 「p9a-」で始まる既存のページ(このテストの対象ではない)。終わりに行ごと同じで残っていることを確かめてから消す
+  markerSlug = `p9a-existing-${Math.random().toString(36).slice(2, 8)}`;
+  markerId = await insertPage(markerSlug, "p9a 既存の目印", buildTemplateDoc(salon), true, false);
   await insertPage("p9a-a", "p9a 美容室のページ", buildTemplateDoc(salon), true);
   await insertPage("p9a-menu", "p9a メニュー", buildPageKindDoc(getPageKind("menu")!, null), true);
   draftId = await insertPage("p9a-draft", "p9a 下書き", buildTemplateDoc(salon), false);
+  othersBefore = await othersSnapshot();
   await publishDirect("input"); // ホーム(/)
   await writeSetting("shop", { ...(baseline.shop.value ? (JSON.parse(baseline.shop.value) as object) : {}), shopName: "テスト美容室", shopPhone: "03-1234-5678", shopAddress: "東京都千代田区1-1" });
   await lpPatch({ businessKind: "美容室", indexable: true, aiSearch: true, aiTraining: false, indexNow: true, llmsTxt: false, siteName: "", siteDescription: "", googleVerification: "", bingVerification: "", shareImage: null, shareImageWidth: 0, shareImageHeight: 0, schemaType: "" });
 });
 test.afterAll(async () => {
-  await cleanupPages();
+  await dropCreated(createdIds);
+  if (markerId) {
+    const after = await othersSnapshot();
+    expect(after, "p9a- で始まる既存のページが、始める前と 1 字も変わらない").toBe(othersBefore);
+    expect(after, "目印のページが残っている").toContain(markerSlug);
+    await dropCreated([markerId]);
+  }
   await restorePage("input", homeBefore);
   expect(await snapshotPage("input"), "ホーム用のページ(下書き・公開版・公開日時・版の履歴)が、始める前と同じに戻っている").toEqual(homeBefore);
   for (const k of KEYS) await restoreSetting(k, baseline[k]);
@@ -682,4 +710,12 @@ test.describe("共有のホーム用ページの控えと復元(始める前が�
     await restorePage("input", entry);
     expect(await snapshotPage("input")).toEqual(entry);
   });
+});
+
+// 最後に置く。ここまでのテストで、同じ文字(p9a-)で始まる既存のページ(目印)が、1 字も変わらず残っている
+test("同じ文字で始まる既存のページは、テストの前後で変わらない", async () => {
+  expect(markerId, "目印のページを置いた").toBeGreaterThan(0);
+  const now = await othersSnapshot();
+  expect(now, "p9a- で始まる既存のページが、始める前と 1 字も変わらない").toBe(othersBefore);
+  expect(now).toContain(markerSlug);
 });

@@ -3,7 +3,8 @@
 //  ・é・𠮷・髙・﨑・記号が出る。絵文字だけが除かれる。店名に描けない字があれば画像を作らない(404・twitter:card は summary)
 // 画像の文字は機械で読めない。代わりに、画像のインク(背景と違う画素)を行ごとの帯に分け、(1) 帯の数が行数と同じ、
 // (2) 各行の右端が、書体の字の幅から求めた長さと合う(字が消えていれば短くなる)、(3) 画像の端に出ない、を測る。目で見る画像は P9A_SHOTS に出す。
-// 触る設定(lp・shop)とページ(URL 名 p9a-og-番号)は、終わりに元へ戻す。共有のホーム用ページには触らない。外へは通信しない
+// 触る設定(lp・shop)は、終わりに元へ戻す。このテストが作ったページ(URL 名 p9a-og-実行ごとの印-番号)は、作ったときの id だけを消す(前方一致のまとめ消しはしない。
+// 同じ文字(p9a-og-)で始まる既存のページは、始める前と終わりで 1 字も変わらない。最後のテストと afterAll で確かめる)。共有のホーム用ページには触らない。外へは通信しない
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { inflateSync } from "node:zlib";
@@ -15,7 +16,9 @@ import { expect, openDb, test } from "./fixtures";
 
 const SHOTS = process.env.P9A_SHOTS ?? "";
 // 公開ページのデータは 60 秒キャッシュされる(店名は shop 設定から来る)ので、1 通りごとに別の URL 名のページを使い、毎回「初めての読み込み」にする
-const slugOf = (id: string) => `p9a-og-${id}`;
+// 実行ごとの印(TAG)を URL 名に入れ、既存のページの URL 名と重ならないようにする
+const TAG = Math.random().toString(36).slice(2, 8);
+const slugOf = (id: string) => `p9a-og-${TAG}-${id}`;
 const font = parseWoff(readFileSync(join(process.cwd(), "src/lp/server/og/NotoSansJP-Bold-subset.woff")));
 
 /** PNG(8 ビット RGBA・RGB・インターレースなし)を、画素の並びに戻す */
@@ -137,14 +140,37 @@ async function setLp(name: string, siteDescription: string) {
     c.close();
   }
 }
-async function dropPage() {
+// このテストが作ったページの id(テストが途中で落ちても、afterAll でこの id だけを消す)
+const createdIds: number[] = [];
+let markerId = 0;
+const MARKER_SLUG = `p9a-og-existing-${TAG}`;
+async function insertPage(c: Awaited<ReturnType<typeof openDb>>, title: string, slug: string, doc: string): Promise<number> {
+  const r = await c.execute({ sql: "insert into lp_pages (title, slug, is_home, draft, published, published_at, updated_at) values (?, ?, 0, ?, ?, ?, ?)", args: [title, slug, doc, doc, "2026-03-04T05:06:07.000Z", "2026-03-04T05:06:07.000Z"] });
+  return Number(r.lastInsertRowid);
+}
+async function dropCreated(ids: number[]) {
   const c = await openDb();
   try {
-    await c.execute("delete from lp_pages where slug like 'p9a-og-%'");
+    for (const id of ids) {
+      await c.execute({ sql: "delete from lp_page_versions where page_id = ?", args: [id] });
+      await c.execute({ sql: "delete from lp_assets where page_id = ?", args: [id] });
+      await c.execute({ sql: "delete from lp_pages where id = ?", args: [id] });
+    }
   } finally {
     c.close();
   }
 }
+/** このテストが作ったもの以外の、p9a-og- で始まるページ(既存のページと、目印のページ)を、行ごと文字にする */
+async function othersSnapshot(): Promise<string> {
+  const c = await openDb();
+  try {
+    const r = await c.execute("select * from lp_pages where slug like 'p9a-og-%' order by id");
+    return JSON.stringify(r.rows.filter((row) => !createdIds.includes(Number(row.id))).map((row) => ({ ...row })));
+  } finally {
+    c.close();
+  }
+}
+let othersBefore = "";
 
 test.beforeAll(async () => {
   const c = await openDb();
@@ -155,16 +181,25 @@ test.beforeAll(async () => {
     const rs = await c.execute("select value from settings where key = 'shop'");
     savedShop = rs.rows.length ? { had: true, value: String(rs.rows[0].value) } : { had: false, value: null };
     baseShop = savedShop.value ? (JSON.parse(savedShop.value) as Record<string, unknown>) : {};
-    await c.execute("delete from lp_pages where slug like 'p9a-og-%'");
     // メインビジュアルの無いページ(キャッチコピーはサイトの説明から取る)
     const doc = JSON.stringify(normalizeLpDoc({ sections: [{ id: "t", type: "text", props: {} }] }));
-    for (const k of CASES) await c.execute({ sql: "insert into lp_pages (title, slug, is_home, draft, published, published_at, updated_at) values (?, ?, 0, ?, ?, ?, ?)", args: ["p9a og", slugOf(k.id), doc, doc, "2026-03-04T05:06:07.000Z", new Date().toISOString()] });
+    // 目印: 「p9a-og-」で始まる既存のページ(このテストの対象ではない)。終わりに行ごと同じで残っていることを確かめてから消す
+    markerId = await insertPage(c, "p9a og 既存の目印", MARKER_SLUG, doc);
+    for (const k of CASES) createdIds.push(await insertPage(c, "p9a og", slugOf(k.id), doc));
+    othersBefore = await othersSnapshot();
   } finally {
     c.close();
   }
 });
 test.afterAll(async () => {
-  await dropPage();
+  // 作ったページだけを消す。同じ文字で始まる既存のページ(目印を含む)は、始める前と同じ行のまま残っている
+  await dropCreated(createdIds);
+  if (markerId) {
+    const after = await othersSnapshot();
+    expect(after, "p9a-og- で始まる既存のページが、始める前と 1 字も変わらない").toBe(othersBefore);
+    expect(after, "目印のページが残っている").toContain(MARKER_SLUG);
+    await dropCreated([markerId]);
+  }
   const c = await openDb();
   try {
     if (saved.had) await c.execute({ sql: "insert into settings (key, value) values ('lp', ?) on conflict(key) do update set value = excluded.value", args: [saved.value] });
@@ -249,3 +284,13 @@ for (const c of CASES) {
     if (c.id === "13") expect(lay.nameSize, "下限(店名 40px)まで").toBeGreaterThanOrEqual(40);
   });
 }
+
+// 最後に置く。ここまでのテストで、同じ文字(p9a-og-)で始まる既存のページ(目印)が、1 字も変わらず残っている
+test("同じ文字で始まる既存のページは、テストの前後で変わらない", async () => {
+  expect(markerId, "目印のページを置いた").toBeGreaterThan(0);
+  const now = await othersSnapshot();
+  expect(now, "p9a-og- で始まる既存のページが、始める前と 1 字も変わらない").toBe(othersBefore);
+  expect(now).toContain(MARKER_SLUG);
+  // 作ったページの URL 名は、実行ごとの印が入っていて、目印と重ならない
+  expect(CASES.map((k) => slugOf(k.id))).not.toContain(MARKER_SLUG);
+});

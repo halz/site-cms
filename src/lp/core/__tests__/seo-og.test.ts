@@ -79,9 +79,40 @@ describe("全体の配置", () => {
     expect(Array.from(over.catchphrase)).toHaveLength(90);
     expect(over.catchphrase.endsWith("…")).toBe(true);
   });
+  it("「…」の前に空白を残さない(切る位置の直前が空白でも、空白が続いていても)。上限以内の文は 1 字も変えない", () => {
+    // 上限 60 字 → 59 字で切る。59 字目(インデックス 58)が空白になる並び
+    const cut = "a".repeat(58) + " " + "b".repeat(5);
+    const t = ogText(cut, "")!;
+    expect(t.name).toBe("a".repeat(58) + "…");
+    expect(Array.from(t.name)).toHaveLength(59);
+    // 全角の空白・改行・タブ・空白の連続も、切る位置の前なら全部取れる
+    for (const gap of ["\u3000", "\n", "\t", " \u3000 \n", "\u00a0"]) {
+      const v = ogText("x".repeat(58) + gap + "y".repeat(5), "")!;
+      expect(v.name, JSON.stringify(gap)).toBe("x".repeat(58) + "…");
+    }
+    // キャッチコピー(90 字 → 89 字で切る)も同じ
+    const c = ogText("店", "c".repeat(88) + " " + "d".repeat(5))!;
+    expect(c.catchphrase).toBe("c".repeat(88) + "…");
+    // 空白でない字で切るときは「…」を足すだけ(今までと同じ)
+    expect(ogText("a".repeat(70), "")!.name).toBe("a".repeat(59) + "…");
+    // 上限以内は 1 字も変わらない(途中の空白・上限ちょうどで末尾に近い空白も)
+    const exact = "a".repeat(30) + " " + "b".repeat(29);
+    expect(ogText(exact, "")!.name).toBe(exact);
+    expect(ogText("Aoyama Store", "")!.name).toBe("Aoyama Store");
+    // サロゲートペア(𠮷)・結合文字の字数の数え方は変わらない: 59 字 + 「…」
+    const kanji = ogText("𠮷".repeat(70), "")!.name;
+    expect(Array.from(kanji)).toHaveLength(60);
+    expect(kanji).toBe("𠮷".repeat(59) + "…");
+    const comb = ogText("e\u0301".repeat(40), "")!.name; // 80 コードポイント
+    expect(Array.from(comb)).toHaveLength(60);
+    expect(comb.endsWith("…")).toBe(true);
+  });
   it("73 字の英語は 60 字で「…」。全部の語が行に出る", () => {
     const t = ogText(NAMES.n2, "")!;
-    expect(Array.from(t.name)).toHaveLength(60);
+    // 60 字の位置が空白のとき、空白を取って「…」を付けるので、59 字になる(「…」を含めて上限以内)
+    expect(Array.from(t.name).length).toBeLessThanOrEqual(60);
+    expect(Array.from(t.name).length).toBeGreaterThanOrEqual(59);
+    expect(t.name).not.toMatch(/\s…$/);
     const lay = layoutOg(t, widthOf);
     expect(lay.nameLines.join(" ").endsWith("…")).toBe(true);
     expect(lay.nameLines.join(" ")).toBe(t.name);
