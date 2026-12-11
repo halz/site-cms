@@ -2,7 +2,7 @@
 
 import { sectionList } from "@/lp/core/doc";
 import { type FieldsProps } from "@/lp/editor/field-kit";
-import { EyebrowField, ImageField, ListEditor, TextField } from "@/lp/editor/fields";
+import { EyebrowField, ImageField, ListEditor, PhotoAltField, TextField } from "@/lp/editor/fields";
 import { newWorksItem, WORKS_LIMITS, WORKS_SPEC_ROWS } from "./def";
 
 const L = WORKS_LIMITS;
@@ -56,12 +56,14 @@ export function WorksFields({ section, set, pageId }: FieldsProps<"works">) {
               <div className="space-y-1">
                 <p className="label mb-0">{compare ? "AFTER の写真（任意）" : "写真（任意）"}</p>
                 <ImageField pageId={pageId} value={it.image} onChange={(url) => set(`items.${i}.image`, url, false)} compact hint="写真が無い事例は、番号と種類名の面になります。" />
+                {it.image && <PhotoAltField sectionId={section.id} path={`items.${i}.imageAlt`} value={it.imageAlt} onChange={(v) => set(`items.${i}.imageAlt`, v)} />}
               </div>
             )}
             {compare && (
               <div className="space-y-1">
                 <p className="label mb-0">BEFORE の写真（任意）</p>
                 <ImageField pageId={pageId} value={it.imageBefore} onChange={(url) => set(`items.${i}.imageBefore`, url, false)} compact hint="BEFORE が無い事例は、AFTER の写真だけを出します。" />
+                {it.imageBefore && <PhotoAltField sectionId={section.id} path={`items.${i}.imageBeforeAlt`} value={it.imageBeforeAlt} onChange={(v) => set(`items.${i}.imageBeforeAlt`, v)} />}
               </div>
             )}
           </>

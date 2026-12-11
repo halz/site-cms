@@ -55,24 +55,24 @@ export const SALON_POP: LpTemplate = {
           name: "カラー",
           note: "",
           rows: [
-            { name: "カラー", price: "¥◯,◯◯◯", from: false, unit: "", duration: "約◯分", desc: "ベーシックな色味を、きれいに入れます。", tag: "", photo: null },
-            { name: "ブリーチカラー", price: "¥◯,◯◯◯", from: true, unit: "", duration: "約◯分", desc: "ハイトーンやビビッドな色に。", tag: "人気", photo: null },
-            { name: "インナーカラー", price: "¥◯,◯◯◯", from: false, unit: "", duration: "約◯分", desc: "見えにくい内側に、さりげなく遊び心を。", tag: "", photo: null },
+            { name: "カラー", price: "¥◯,◯◯◯", from: false, unit: "", duration: "約◯分", desc: "ベーシックな色味を、きれいに入れます。", tag: "", photo: null, photoAlt: "" },
+            { name: "ブリーチカラー", price: "¥◯,◯◯◯", from: true, unit: "", duration: "約◯分", desc: "ハイトーンやビビッドな色に。", tag: "人気", photo: null, photoAlt: "" },
+            { name: "インナーカラー", price: "¥◯,◯◯◯", from: false, unit: "", duration: "約◯分", desc: "見えにくい内側に、さりげなく遊び心を。", tag: "", photo: null, photoAlt: "" },
           ],
         },
         {
           name: "カット",
           note: "",
           rows: [
-            { name: "カット", price: "¥◯,◯◯◯", from: false, unit: "", duration: "約◯分", desc: "色が映えるシルエットに整えます。", tag: "", photo: null },
-            { name: "前髪カット", price: "¥◯,◯◯◯", from: false, unit: "", duration: "約◯分", desc: "気分を変えたいときに気軽にどうぞ。", tag: "", photo: null },
+            { name: "カット", price: "¥◯,◯◯◯", from: false, unit: "", duration: "約◯分", desc: "色が映えるシルエットに整えます。", tag: "", photo: null, photoAlt: "" },
+            { name: "前髪カット", price: "¥◯,◯◯◯", from: false, unit: "", duration: "約◯分", desc: "気分を変えたいときに気軽にどうぞ。", tag: "", photo: null, photoAlt: "" },
           ],
         },
         {
           name: "ケア",
           note: "",
           rows: [
-            { name: "カラー用トリートメント", price: "¥◯,◯◯◯", from: false, unit: "", duration: "約◯分", desc: "色持ちとつやを助けます。", tag: "", photo: null },
+            { name: "カラー用トリートメント", price: "¥◯,◯◯◯", from: false, unit: "", duration: "約◯分", desc: "色持ちとつやを助けます。", tag: "", photo: null, photoAlt: "" },
           ],
         },
       ],
@@ -85,9 +85,9 @@ export const SALON_POP: LpTemplate = {
       heading: "スタッフ",
       lead: "",
       items: [
-        { name: "オーナー ◯◯", role: "オーナー・カラリスト", bio: "派手な色から落ち着いた色まで、似合う色を一緒に探します。", facts: ["経験 ◯ 年", "得意: ◯◯", ""], photo: null, links: [...NO_LINKS] },
-        { name: "スタイリスト ◯◯", role: "スタイリスト", bio: "ボブとショートの、遊びのあるカットが得意です。", facts: ["経験 ◯ 年", "", ""], photo: null, links: [...NO_LINKS] },
-        { name: "アシスタント ◯◯", role: "アシスタント", bio: "シャンプーと、お客様との会話を担当しています。", facts: ["", "", ""], photo: null, links: [...NO_LINKS] },
+        { name: "オーナー ◯◯", role: "オーナー・カラリスト", bio: "派手な色から落ち着いた色まで、似合う色を一緒に探します。", facts: ["経験 ◯ 年", "得意: ◯◯", ""], photo: null, photoAlt: "", links: [...NO_LINKS] },
+        { name: "スタイリスト ◯◯", role: "スタイリスト", bio: "ボブとショートの、遊びのあるカットが得意です。", facts: ["経験 ◯ 年", "", ""], photo: null, photoAlt: "", links: [...NO_LINKS] },
+        { name: "アシスタント ◯◯", role: "アシスタント", bio: "シャンプーと、お客様との会話を担当しています。", facts: ["", "", ""], photo: null, photoAlt: "", links: [...NO_LINKS] },
       ],
     }),
     sec("flow", "photo", {
@@ -95,10 +95,10 @@ export const SALON_POP: LpTemplate = {
       heading: "ご来店の流れ",
       lead: "",
       steps: [
-        { title: "ご予約", body: "ボタンまたはお電話で、日時と気になるメニューを教えてください。", duration: "", image: null },
-        { title: "相談", body: "なりたい色や雰囲気の写真を、見せてください。", duration: "約◯分", image: null },
-        { title: "施術", body: "色を入れて、時間をおきます。雑誌やドリンクでくつろいでください。", duration: "約◯分", image: null },
-        { title: "仕上げ", body: "スタイリングのコツと、色持ちのお手入れをお伝えします。", duration: "", image: null },
+        { title: "ご予約", body: "ボタンまたはお電話で、日時と気になるメニューを教えてください。", duration: "", image: null, imageAlt: "" },
+        { title: "相談", body: "なりたい色や雰囲気の写真を、見せてください。", duration: "約◯分", image: null, imageAlt: "" },
+        { title: "施術", body: "色を入れて、時間をおきます。雑誌やドリンクでくつろいでください。", duration: "約◯分", image: null, imageAlt: "" },
+        { title: "仕上げ", body: "スタイリングのコツと、色持ちのお手入れをお伝えします。", duration: "", image: null, imageAlt: "" },
       ],
     }),
     sec("voices", "bubbles", {
@@ -127,8 +127,8 @@ export const SALON_POP: LpTemplate = {
       limit: 3,
       staleDays: 0,
       items: [
-        { date: "", title: "例: 新色が入りました", body: "例: 春にぴったりの新しい色を、◯種類そろえています。", tag: "お知らせ", url: "", image: null },
-        { date: "", title: "例: 学生応援キャンペーン", body: "例: ◯月◯日まで、学生の方はカラーがお得になります。", tag: "キャンペーン", url: "", image: null },
+        { date: "", title: "例: 新色が入りました", body: "例: 春にぴったりの新しい色を、◯種類そろえています。", tag: "お知らせ", url: "", image: null, imageAlt: "" },
+        { date: "", title: "例: 学生応援キャンペーン", body: "例: ◯月◯日まで、学生の方はカラーがお得になります。", tag: "キャンペーン", url: "", image: null, imageAlt: "" },
       ],
     }),
     sec("info", "panel", {
@@ -151,7 +151,7 @@ export const SALON_POP: LpTemplate = {
         { ref: "auto:tel", label: "", note: "受付 ◯:◯◯〜◯:◯◯", primary: false },
         { ref: "auto:instagram", label: "", note: "新しいスタイルを毎日更新", primary: false },
       ],
-      image: null,
+      image: null, imageAlt: "",
     }),
   ],
 };

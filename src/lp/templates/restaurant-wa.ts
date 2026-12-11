@@ -53,26 +53,26 @@ export const RESTAURANT_WA: LpTemplate = {
           name: "コース",
           note: "例: 要予約・前日まで",
           rows: [
-            { name: "◯◯の懐石", price: "¥◯◯,◯◯◯", from: false, unit: "", duration: "", desc: "例: 先付から甘味まで、全◯品。旬の食材をじっくりと。", tag: "おすすめ", photo: null },
-            { name: "◯◯の膳", price: "¥◯,◯◯◯", from: false, unit: "", duration: "", desc: "例: 昼のひとときに。小鉢の盛り合わせに、ご飯と汁を添えて。", tag: "", photo: null },
-            { name: "おまかせ", price: "¥◯◯,◯◯◯", from: false, unit: "", duration: "", desc: "例: その日の仕入れで、板前が組み立てるコースです。", tag: "", photo: null },
+            { name: "◯◯の懐石", price: "¥◯◯,◯◯◯", from: false, unit: "", duration: "", desc: "例: 先付から甘味まで、全◯品。旬の食材をじっくりと。", tag: "おすすめ", photo: null, photoAlt: "" },
+            { name: "◯◯の膳", price: "¥◯,◯◯◯", from: false, unit: "", duration: "", desc: "例: 昼のひとときに。小鉢の盛り合わせに、ご飯と汁を添えて。", tag: "", photo: null, photoAlt: "" },
+            { name: "おまかせ", price: "¥◯◯,◯◯◯", from: false, unit: "", duration: "", desc: "例: その日の仕入れで、板前が組み立てるコースです。", tag: "", photo: null, photoAlt: "" },
           ],
         },
         {
           name: "一品料理",
           note: "",
           rows: [
-            { name: "◯◯の造り", price: "¥◯,◯◯◯", from: false, unit: "", duration: "", desc: "例: その日届いた魚を、おいしい厚みで。", tag: "", photo: null },
-            { name: "◯◯の焼き物", price: "¥◯,◯◯◯", from: false, unit: "", duration: "", desc: "例: 旬の魚や野菜を、炭火で香ばしく焼き上げます。", tag: "", photo: null },
-            { name: "◯◯の煮物", price: "¥◯,◯◯◯", from: false, unit: "", duration: "", desc: "例: だしをふくませて、ゆっくり炊きます。", tag: "", photo: null },
+            { name: "◯◯の造り", price: "¥◯,◯◯◯", from: false, unit: "", duration: "", desc: "例: その日届いた魚を、おいしい厚みで。", tag: "", photo: null, photoAlt: "" },
+            { name: "◯◯の焼き物", price: "¥◯,◯◯◯", from: false, unit: "", duration: "", desc: "例: 旬の魚や野菜を、炭火で香ばしく焼き上げます。", tag: "", photo: null, photoAlt: "" },
+            { name: "◯◯の煮物", price: "¥◯,◯◯◯", from: false, unit: "", duration: "", desc: "例: だしをふくませて、ゆっくり炊きます。", tag: "", photo: null, photoAlt: "" },
           ],
         },
         {
           name: "お飲み物",
           note: "例: 飲み物の名前と内容は見本です。",
           rows: [
-            { name: "日本酒", price: "¥◯,◯◯◯", from: true, unit: "", duration: "", desc: "例: 料理に合わせて、◯◯種ほどご用意しています。", tag: "", photo: null },
-            { name: "お茶・ノンアルコール", price: "¥◯◯◯", from: true, unit: "", duration: "", desc: "例: 季節のお茶や、手づくりのシロップの飲み物など。", tag: "", photo: null },
+            { name: "日本酒", price: "¥◯,◯◯◯", from: true, unit: "", duration: "", desc: "例: 料理に合わせて、◯◯種ほどご用意しています。", tag: "", photo: null, photoAlt: "" },
+            { name: "お茶・ノンアルコール", price: "¥◯◯◯", from: true, unit: "", duration: "", desc: "例: 季節のお茶や、手づくりのシロップの飲み物など。", tag: "", photo: null, photoAlt: "" },
           ],
         },
       ],
@@ -83,9 +83,9 @@ export const RESTAURANT_WA: LpTemplate = {
       heading: "お店の人",
       lead: "心を込めて、お迎えします。",
       items: [
-        { name: "店主 ◯◯", role: "料理人", bio: "◯◯で修業を重ね、◯◯◯◯年に店を構えました。素材の持ち味を引き出す、控えめな味つけを大切にしています。", facts: ["修業 ◯◯ 年", "", ""], photo: null, links: [...NO_LINKS] },
-        { name: "女将 ◯◯", role: "接客・器の担当", bio: "お客様の好みをうかがい、器や席をととのえます。お気軽にお声がけください。", facts: ["", "", ""], photo: null, links: [...NO_LINKS] },
-        { name: "料理長 ◯◯", role: "焼き場・煮方", bio: "火入れと炊き加減を担当しています。", facts: ["", "", ""], photo: null, links: [...NO_LINKS] },
+        { name: "店主 ◯◯", role: "料理人", bio: "◯◯で修業を重ね、◯◯◯◯年に店を構えました。素材の持ち味を引き出す、控えめな味つけを大切にしています。", facts: ["修業 ◯◯ 年", "", ""], photo: null, photoAlt: "", links: [...NO_LINKS] },
+        { name: "女将 ◯◯", role: "接客・器の担当", bio: "お客様の好みをうかがい、器や席をととのえます。お気軽にお声がけください。", facts: ["", "", ""], photo: null, photoAlt: "", links: [...NO_LINKS] },
+        { name: "料理長 ◯◯", role: "焼き場・煮方", bio: "火入れと炊き加減を担当しています。", facts: ["", "", ""], photo: null, photoAlt: "", links: [...NO_LINKS] },
       ],
     }),
     sec("timeline", "vertical", {
@@ -94,9 +94,9 @@ export const RESTAURANT_WA: LpTemplate = {
       lead: "",
       order: "asc",
       items: [
-        { year: "◯◯◯◯", title: "開店", body: "小さなカウンターの店として始まりました。", image: null },
-        { year: "◯◯◯◯", title: "個室をつくる", body: "ご家族のお祝いや会食のため、落ち着いた個室を設けました。", image: null },
-        { year: "◯◯◯◯", title: "現在", body: "変わらぬ味を守りながら、季節の献立を磨いています。", image: null },
+        { year: "◯◯◯◯", title: "開店", body: "小さなカウンターの店として始まりました。", image: null, imageAlt: "" },
+        { year: "◯◯◯◯", title: "個室をつくる", body: "ご家族のお祝いや会食のため、落ち着いた個室を設けました。", image: null, imageAlt: "" },
+        { year: "◯◯◯◯", title: "現在", body: "変わらぬ味を守りながら、季節の献立を磨いています。", image: null, imageAlt: "" },
       ],
     }),
     sec("gallery", "grid", { heading: "お店と料理の写真", lead: "", images: [] }),
@@ -116,9 +116,9 @@ export const RESTAURANT_WA: LpTemplate = {
       limit: 3,
       staleDays: 180,
       items: [
-        { date: "", title: "例: ◯月の献立が始まります", body: "旬の食材を使った新しい献立をご用意しました。", tag: "新着", url: "", image: null },
-        { date: "", title: "例: ◯月の休業日のお知らせ", body: "お休みの日を、お知らせします。", tag: "営業", url: "", image: null },
-        { date: "", title: "例: 年末年始の営業について", body: "お休みの期間と、ご予約の受付についてお知らせします。", tag: "営業", url: "", image: null },
+        { date: "", title: "例: ◯月の献立が始まります", body: "旬の食材を使った新しい献立をご用意しました。", tag: "新着", url: "", image: null, imageAlt: "" },
+        { date: "", title: "例: ◯月の休業日のお知らせ", body: "お休みの日を、お知らせします。", tag: "営業", url: "", image: null, imageAlt: "" },
+        { date: "", title: "例: 年末年始の営業について", body: "お休みの期間と、ご予約の受付についてお知らせします。", tag: "営業", url: "", image: null, imageAlt: "" },
       ],
     }),
     sec("info", "columns", {
@@ -143,7 +143,7 @@ export const RESTAURANT_WA: LpTemplate = {
         { ref: "auto:tel", label: "", note: "受付 ◯:◯◯〜◯:◯◯", primary: false },
         { ref: "auto:instagram", label: "", note: "献立の写真をご覧いただけます", primary: false },
       ],
-      image: null,
+      image: null, imageAlt: "",
     }),
   ],
 };

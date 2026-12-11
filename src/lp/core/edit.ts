@@ -319,7 +319,7 @@ export function placePhotos(
   const sec = first.sections.find((s) => s.id === sectionId);
   const at = sec ? galleryItemOf(sec, path) : null;
   if (!rest.length || !at) return { doc: first, path, added: 0, skipped: at ? 0 : rest.length, addedAt: null };
-  const out = addListItems(first, sectionId, at.list, at.index + 1, rest.map((src) => ({ src, caption: "" })));
+  const out = addListItems(first, sectionId, at.list, at.index + 1, rest.map((src) => ({ src, caption: "", alt: "" })));
   const added = listLength(out, sectionId, at.list) - listLength(first, sectionId, at.list);
   return { doc: out, path, added, skipped: rest.length - added, addedAt: added > 0 ? { list: at.list, index: at.index + 1, n: added } : null };
 }

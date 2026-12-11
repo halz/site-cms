@@ -7,6 +7,7 @@ import { createLpPage, deleteLpPage, findLpPageBySlug, getLpPage, listLpPages, p
 import { getLpSettings, saveLpSettings } from "@/lp/server/settings";
 import { buildPageKindDoc, buildTemplateDoc, getPageKind, getTemplate, LP_TEMPLATE_INDUSTRIES } from "@/lp/templates";
 import { changedFields } from "@/lp/core/history";
+import { clipChars } from "@/lp/core/kit";
 import { availableSectionTypes, normalizeSlug, slugError, starterDoc } from "@/lp/core/doc";
 import { invalidateLpInAction } from "@/lp/server/cache";
 import { addToNavAfterFirstPublish, isFirstPublish, keepOldHomeInNav, removeFromNav } from "@/lp/server/nav";
@@ -88,7 +89,7 @@ export async function saveLpInfo(id: number, _: LpFormState, fd: FormData): Prom
   if (!page) return { error: "この LP は削除されています" };
   const title = text(fd, "title");
   const slug = normalizeSlug(text(fd, "slug"));
-  const meta = { title: text(fd, "metaTitle").slice(0, 70), description: text(fd, "metaDescription").slice(0, 200) };
+  const meta = { title: clipChars(text(fd, "metaTitle"), 70), description: clipChars(text(fd, "metaDescription"), 200) };
   const error = titleError(title) ?? slugError(slug);
   if (error) return { error };
   if (slug !== page.slug) {

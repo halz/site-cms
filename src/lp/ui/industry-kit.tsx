@@ -26,16 +26,16 @@ export function Mark({ name }: { name: string }) {
 }
 
 /**
- * 写真の枠: 写真があれば写真(4:3)、無ければ頭文字の大きな面(strip = 低い帯 88px。どの項目にも写真が無いとき)。alt は空(飾りの写真。名前は文字で別に出る)。
+ * 写真の枠: 写真があれば写真(4:3)、無ければ頭文字の大きな面(strip = 低い帯 88px。どの項目にも写真が無いとき)。alt = 写真の説明(省略すると空 = 飾り。名前は文字で別に出る)。
  * 編集画面(editing)は、画面の上で写真を差し替える印(photoAttrs)を付ける
  */
-export function Face({ src, name, k, strip = false, editing = false, path, label }: { src: string | null; name: string; k: LpLook; strip?: boolean; editing?: boolean; path?: string; label?: string }) {
+export function Face({ src, name, k, strip = false, editing = false, path, label, alt = "" }: { src: string | null; name: string; k: LpLook; strip?: boolean; editing?: boolean; path?: string; label?: string; alt?: string }) {
   const mark = editing && path ? photoAttrs(path, label, src === null) : null;
   return (
     <div className={`lp-ind-face${strip && !src ? " lp-ind-face-strip" : ""}`} {...k.at("img")}>
       {src ? (
         // eslint-disable-next-line @next/next/no-img-element -- お客様がアップロードした画像。サイズが決まっていないので img で出す
-        <img src={src} alt="" className="size-full object-cover" {...mark} />
+        <img src={src} alt={alt} className="size-full object-cover" {...mark} />
       ) : (
         <span className="lp-ind-face-initial" {...(mark ?? { "aria-hidden": true })}>
           {initialOf(name) || "・"}

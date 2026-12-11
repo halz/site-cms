@@ -2,6 +2,7 @@
 
 import { parallaxBackdrop } from "@/lp/core/doc";
 import { type FieldsProps } from "@/lp/editor/field-kit";
+import { fieldDomId } from "@/lp/core/seo-alt";
 import { ButtonField, ImageField, TextField } from "@/lp/editor/fields";
 import { BackdropCropper } from "@/lp/editor/parallax-settings";
 
@@ -12,7 +13,7 @@ export function HeroFields({ section, doc, data, ops, pageId, set }: FieldsProps
   return (
     <div className="space-y-4">
       <TextField label="小見出し" value={p.eyebrow} maxLength={60} onChange={(v) => set("eyebrow", v)} placeholder="例: WELCOME" />
-      <TextField label="キャッチコピー" value={p.title} multiline rows={2} maxLength={120} onChange={(v) => set("title", v)} />
+      <TextField label="キャッチコピー" value={p.title} multiline rows={2} maxLength={120} fieldId={fieldDomId(section.id, "title")} onChange={(v) => set("title", v)} />
       <TextField label="説明文" value={p.lead} multiline rows={4} maxLength={400} onChange={(v) => set("lead", v)} />
       {/* 小さなメインビジュアルは、写真もボタンも出さない */}
       {section.variant !== "compact" && <ButtonField value={p.button} data={data} onChange={(k, v) => set(`button.${k}`, v, k !== "kind")} />}

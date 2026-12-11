@@ -2,7 +2,7 @@
 
 import { sectionList } from "@/lp/core/doc";
 import { type FieldsProps } from "@/lp/editor/field-kit";
-import { EyebrowField, ImageField, ListEditor, SelectField, TextField, Toggle } from "@/lp/editor/fields";
+import { EyebrowField, ImageField, ListEditor, PhotoAltField, SelectField, TextField, Toggle } from "@/lp/editor/fields";
 import { ChevronDown, ChevronUp, PlusIcon, TrashIcon } from "@/lp/host/ui";
 import { PRICE_LIMITS, type PriceCategory } from "./def";
 
@@ -71,7 +71,12 @@ export function PriceFields({ section, set, pageId }: FieldsProps<"price">) {
               extra={(r, i) => (
                 <>
                   <Toggle label="価格のあとに「〜」を付ける" checked={r.from} onChange={(v) => set(`categories.${ci}.rows.${i}.from`, v, false)} hint="「◯円から」の表示になります。" />
-                  {section.variant === "photo" && <ImageField pageId={pageId} value={r.photo} onChange={(url) => set(`categories.${ci}.rows.${i}.photo`, url, false)} compact hint="写真は任意です。無い行は無地の面になります。" />}
+                  {section.variant === "photo" && (
+                    <>
+                      <ImageField pageId={pageId} value={r.photo} onChange={(url) => set(`categories.${ci}.rows.${i}.photo`, url, false)} compact hint="写真は任意です。無い行は無地の面になります。" />
+                      {r.photo && <PhotoAltField sectionId={section.id} path={`categories.${ci}.rows.${i}.photoAlt`} value={r.photoAlt} onChange={(v) => set(`categories.${ci}.rows.${i}.photoAlt`, v)} />}
+                    </>
+                  )}
                 </>
               )}
             />

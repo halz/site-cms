@@ -1,17 +1,18 @@
 import { INDUSTRY_HEAD } from "@/lp/core/industry";
-import { image, list, LP_LIST_MAX, pickItems, str } from "@/lp/core/kit";
+import { image, list, LP_LIST_MAX, pickItems, str, strc } from "@/lp/core/kit";
 import { richPlain } from "@/lp/core/rich";
 import { defineSection } from "@/lp/core/section-def";
+import { ALT_MAX, resolveAlt } from "@/lp/core/seo-alt";
 
 /** 入力の上限(デザイン仕様 7.1) */
 export const TIMELINE_LIMITS = { ...INDUSTRY_HEAD, year: 10, title: 24, body: 140 } as const;
 
 /** order = 並び(asc = 入力した順 / desc = 逆順。表示だけ逆にする)。image = 「写真つき」のデザインだけで使う(無ければ年の面) */
 export type TimelineOrder = "asc" | "desc";
-export type TimelineItem = { year: string; title: string; body: string; image: string | null };
+export type TimelineItem = { year: string; title: string; body: string; image: string | null; imageAlt: string };
 export type TimelineProps = { eyebrow: string; heading: string; lead: string; order: TimelineOrder; items: TimelineItem[] };
 
-export const newTimelineItem = (): TimelineItem => ({ year: "", title: "", body: "", image: null });
+export const newTimelineItem = (): TimelineItem => ({ year: "", title: "", body: "", image: null, imageAlt: "" });
 
 /** 公開ページに出る項目(題名か本文のどちらかがある項目。年だけの項目は意味が無いので出さない。表示と余白の数え方が同じ判定を使う) */
 export const timelineFilled = (x: Pick<TimelineItem, "title" | "body">): boolean => Boolean(x.title.trim() || x.body.trim());
@@ -36,9 +37,9 @@ export const timeline = defineSection<"timeline", TimelineProps>({
     lead: "これまでの歩みです。",
     order: "asc",
     items: [
-      { year: "◯◯◯◯", title: "創業", body: "◯◯について書きます。", image: null },
-      { year: "◯◯◯◯", title: "移転", body: "◯◯について書きます。", image: null },
-      { year: "◯◯◯◯", title: "現在", body: "◯◯について書きます。", image: null },
+      { year: "◯◯◯◯", title: "創業", body: "◯◯について書きます。", image: null, imageAlt: "" },
+      { year: "◯◯◯◯", title: "移転", body: "◯◯について書きます。", image: null, imageAlt: "" },
+      { year: "◯◯◯◯", title: "現在", body: "◯◯について書きます。", image: null, imageAlt: "" },
     ],
   }),
   normalize: (o, d) => ({
@@ -52,12 +53,20 @@ export const timeline = defineSection<"timeline", TimelineProps>({
           title: str(x.title, TIMELINE_LIMITS.title),
           body: str(x.body, TIMELINE_LIMITS.body),
           image: image(x.image),
+          imageAlt: strc(x.imageAlt, ALT_MAX),
         }))
       : d.items,
   }),
   needs: [],
   lists: [{ path: "items", label: "出来事", max: LP_LIST_MAX.timeline, create: newTimelineItem }],
   rich: ["lead", "items.*.body"],
+  // 写真の説明(alt): 自分の説明 → 題名 → (写真が 1 枚だけのとき)見出し。写真つきだけ。順番は表示の順(新しい順なら逆)
+  photos: (p, variant) => {
+    if (variant !== "photo") return [];
+    const xs = p.items.map((it, i) => ({ it, i })).filter((x) => timelineFilled(x.it) && x.it.image);
+    if (p.order === "desc") xs.reverse();
+    return xs.map(({ it, i }, n) => ({ path: `items.${i}.image`, altPath: `items.${i}.imageAlt`, alt: resolveAlt(it.imageAlt, it.title, xs.length === 1 ? p.heading : ""), label: `${n + 1} 枚目` }));
+  },
   headerLinkLabel: "沿革",
   usesImage: (variant) => variant === "photo",
   addGroup: "industry",

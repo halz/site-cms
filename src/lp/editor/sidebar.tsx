@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useRef } from "react";
-import { ChevronDown, ChevronLeft, ChevronUp, CopyIcon, EyeIcon, EyeOffIcon, InfoIcon, PlusIcon, TrashIcon, XIcon } from "@/lp/host/ui";
+import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, CopyIcon, EyeIcon, EyeOffIcon, InfoIcon, PlusIcon, TrashIcon, XIcon } from "@/lp/host/ui";
 import {
   LP_FIXED_CTA_MODES,
   LP_HEADER_SHOWS,
@@ -24,6 +24,9 @@ import {
 import { setSectionProp, setTheme, setVariant } from "@/lp/core/edit";
 import type { DocOp } from "@/lp/core/track";
 import { SectionFields } from "@/lp/sections/fields";
+import type { SeoFix, SeoItem } from "@/lp/core/seo-check";
+import { seoSummary } from "@/lp/core/seo-check";
+import { SeoPanel } from "./seo-panel";
 import { type AiInfo, AiPanel } from "./ai-panel";
 import { SectionStatus } from "./field-kit";
 import { FixedCtaPanel } from "./fixed-cta-panel";
@@ -35,7 +38,8 @@ import { StylePanel } from "./style-panel";
 import { type Device, SectionThumb } from "./thumb";
 
 /** 通知(画面の下)。undo = 直前の操作を元に戻すボタンを出す(その操作が直前の 1 手のときだけ有効) / action = 別の操作のボタン(「もう一度」など) / ms = 出す長さ */
-export type NotifyOptions = { undo?: boolean; action?: { label: string; run: () => void }; ms?: number };
+export type NotifyAction = { label: string; run: () => void };
+export type NotifyOptions = { undo?: boolean; action?: NotifyAction; /** 操作を 2 つ以上出すとき(action より優先) */ actions?: NotifyAction[]; ms?: number };
 
 export type EditorOps = {
   /** 内容を変える(履歴に 1 手として残る。key が同じ入力は続けて 1 手にまとまる)。何も変わらなかったときは false */
@@ -75,8 +79,13 @@ export type Tab = "design" | "content" | "ai";
 export const HEADER_ID = "__header";
 /** 「選んでいるもの」が画面に固定する予約・連絡ボタンのときの目印 */
 export const FIXED_CTA_ID = "__fixed-cta";
+/** 「選んでいるもの」が「検索での見つかりやすさ」のパネルのときの目印 */
+export const SEO_ID = "__seo";
 
-type Common = { doc: LpDoc; data: LpData; device: Device; pageId: number; ops: EditorOps; site: LpSiteView };
+/** 「検索での見つかりやすさ」の計算の結果と、「直す」の動き(編集画面が作る) */
+export type SeoPanelInfo = { items: SeoItem[]; pageTitle: string; shopName: string; onFix: (fix: SeoFix, itemId?: SeoItem["id"]) => void; returnBar: boolean; onReturn: () => void };
+
+type Common = { doc: LpDoc; data: LpData; device: Device; pageId: number; ops: EditorOps; site: LpSiteView; seo: SeoPanelInfo };
 /** AI の情報(LP の AI 編集が使えないときは null)と、ページ上で最後にクリックした文章の場所 */
 type AiProps = { ai: AiInfo | null; focusedPart: { sectionId: string; path: string } | null; onAiApply: (next: LpSection) => void };
 
@@ -90,6 +99,8 @@ export function Sidebar(
       headerOpen?: boolean;
       /** 固定ボタンの設定を開いている */
       fixedOpen?: boolean;
+      /** 「検索での見つかりやすさ」のパネルを開いている */
+      seoOpen?: boolean;
       adding: number | null;
       /** このアプリで使えるセクションの種類(追加の画面に出すもの) */
       allowedTypes: LpSectionType[];
@@ -101,8 +112,20 @@ export function Sidebar(
     },
 ) {
   if (props.history) return <HistoryPanel pageId={props.pageId} doc={props.doc} onRestore={props.history.onRestore} onClose={props.history.onClose} />;
-  if (props.adding !== null) return <AddPanel {...props} index={props.adding} />;
-  if (props.selected) return <SectionPanel {...props} section={props.selected} />;
+  if (props.adding !== null)
+    return (
+      <div style={props.seo.returnBar ? RETURN_BAR_VARS : undefined}>
+        <SeoReturnBar seo={props.seo} />
+        <AddPanel {...props} index={props.adding} />
+      </div>
+    );
+  if (props.selected)
+    return (
+      <div style={props.seo.returnBar ? RETURN_BAR_VARS : undefined}>
+        <SeoReturnBar seo={props.seo} />
+        <SectionPanel {...props} section={props.selected} />
+      </div>
+    );
   if (props.headerOpen)
     return (
       <div>
@@ -117,12 +140,38 @@ export function Sidebar(
         <FixedCtaPanel doc={props.doc} data={props.data} ops={props.ops} />
       </div>
     );
+  if (props.seoOpen)
+    return (
+      <div>
+        <PanelHeader title="検索での見つかりやすさ" onBack={() => props.ops.select(null)} backLabel="ページ全体に戻る" />
+        <SeoPanel doc={props.doc} items={props.seo.items} pageTitle={props.seo.pageTitle} shopName={props.seo.shopName} ops={props.ops} onFix={props.seo.onFix} />
+      </div>
+    );
   return <PagePanel {...props} />;
 }
 
+/**
+ * 「直す」で、設定の欄・セクションへ飛んだあと、検索のチェックへ戻る札(パネルの上に留める = スクロールしても見える。Esc でも戻る)。
+ * 隣の「‹」(丸いアイコンだけのボタン)と見分けがつくよう、枠つきの楕円・「←」つきの文字にする。高さ 56px(押すところは 44px)
+ */
+function SeoReturnBar({ seo }: { seo: SeoPanelInfo }) {
+  if (!seo.returnBar) return null;
+  return (
+    <div className="sticky top-0 z-20 flex h-14 items-center border-b border-border bg-card px-3" data-seo-return>
+      <button type="button" className="btn-secondary h-11! border-2 border-foreground/60 px-4! text-[14px]! font-semibold" onClick={seo.onReturn}>
+        <span aria-hidden>←</span>
+        検索のチェックに戻る
+      </button>
+    </div>
+  );
+}
+
+/** 戻る札を出しているときは、その下にパネルの見出しを留める(札の高さ = 3.5rem だけ下げる) */
+const RETURN_BAR_VARS = { "--lp-return-h": "3.5rem" } as React.CSSProperties;
+
 function PanelHeader({ title, onBack, backLabel, children }: { title: string; onBack?: () => void; backLabel?: string; children?: React.ReactNode }) {
   return (
-    <div className="sticky top-0 z-10 flex min-h-12 items-center gap-2 border-b border-border bg-card/95 px-3 py-2 backdrop-blur">
+    <div className="sticky top-[var(--lp-return-h,0px)] z-10 flex min-h-12 items-center gap-2 border-b border-border bg-card/95 px-3 py-2 backdrop-blur">
       {onBack && (
         <button type="button" className="btn-icon-ghost" onClick={onBack} aria-label={backLabel ?? "戻る"}>
           <ChevronLeft />
@@ -136,12 +185,29 @@ function PanelHeader({ title, onBack, backLabel, children }: { title: string; on
 
 // ---- ページ全体(何も選んでいないとき) ----
 
-function PagePanel({ doc, device, ops, pageId, publicUrl, isPublished, site }: Common & { publicUrl: string; isPublished: boolean }) {
+function PagePanel({ doc, device, ops, pageId, publicUrl, isPublished, site, seo }: Common & { publicUrl: string; isPublished: boolean }) {
+  const seoOpenCount = seoSummary(seo.items).open;
   return (
     <div>
       <PanelHeader title="ページ全体" />
       <div className="space-y-6 p-4">
         <p className="text-[12px] leading-relaxed text-soft">左のページの部分（セクション）をクリックすると、その部分のデザインと内容を変えられます。文字はクリックすると、その場で書き換えられます。</p>
+
+        {/* 検索での見つかりやすさ(詳細のカード・一覧の札と同じ計算)。押すとチェックのパネルを開く */}
+        <button
+          type="button"
+          className="flex min-h-11 w-full items-center gap-2 rounded-lg border border-border px-3 py-2.5 text-left text-[13px] hover:bg-hover"
+          onClick={() => ops.select(SEO_ID)}
+          data-open-seo
+          data-seo-open-count={seoOpenCount}
+        >
+          <span className="flex-1 font-medium">検索での見つかりやすさ</span>
+          <span className={`flex items-center gap-1 text-[12px] font-bold ${seoOpenCount === 0 ? "text-[var(--tag-green-text)]" : "text-[var(--tag-amber-text)]"}`}>
+            <span aria-hidden>{seoOpenCount === 0 ? "✓" : "!"}</span>
+            {seoOpenCount === 0 ? "整っています" : `あと ${seoOpenCount} 件`}
+          </span>
+          <ChevronRight className="size-3 text-subtle" aria-hidden />
+        </button>
 
         <StylePanel doc={doc} ops={ops} />
 

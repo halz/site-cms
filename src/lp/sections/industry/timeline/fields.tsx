@@ -2,7 +2,7 @@
 
 import { sectionList } from "@/lp/core/doc";
 import { type FieldsProps } from "@/lp/editor/field-kit";
-import { EyebrowField, ImageField, ListEditor, SelectField, TextField } from "@/lp/editor/fields";
+import { EyebrowField, ImageField, ListEditor, PhotoAltField, SelectField, TextField } from "@/lp/editor/fields";
 import { newTimelineItem, TIMELINE_LIMITS } from "./def";
 
 const L = TIMELINE_LIMITS;
@@ -39,7 +39,14 @@ export function TimelineFields({ section, set, pageId }: FieldsProps<"timeline">
         ]}
         onText={(i, k, v) => set(`items.${i}.${k}`, v)}
         onItems={(items) => set("items", items, false)}
-        extra={(it, i) => section.variant === "photo" && <ImageField pageId={pageId} value={it.image} onChange={(url) => set(`items.${i}.image`, url, false)} compact hint="写真は任意です。無い項目は、年の面になります。" />}
+        extra={(it, i) =>
+          section.variant === "photo" && (
+            <>
+              <ImageField pageId={pageId} value={it.image} onChange={(url) => set(`items.${i}.image`, url, false)} compact hint="写真は任意です。無い項目は、年の面になります。" />
+              {it.image && <PhotoAltField sectionId={section.id} path={`items.${i}.imageAlt`} value={it.imageAlt} onChange={(v) => set(`items.${i}.imageAlt`, v)} />}
+            </>
+          )
+        }
       />
       {p.items.length === 0 && <p className="text-[12px] leading-relaxed text-soft">出来事を追加してください。</p>}
       <p className="text-[12px] leading-relaxed text-soft">年・題名（出来事）・写真は、AI では書き直しません（見出し・要約と、本文の言い回しだけが対象です）。</p>

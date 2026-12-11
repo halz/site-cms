@@ -2,7 +2,7 @@
 
 import { sectionList } from "@/lp/core/doc";
 import { type FieldsProps } from "@/lp/editor/field-kit";
-import { EyebrowField, ImageField, ListEditor, SelectField, TextField } from "@/lp/editor/fields";
+import { EyebrowField, ImageField, ListEditor, PhotoAltField, SelectField, TextField } from "@/lp/editor/fields";
 import { PEOPLE_FACTS, PEOPLE_LIMITS, PEOPLE_LINK_KINDS, PEOPLE_LINK_LABELS, type PeopleLinkKind } from "./def";
 
 const L = PEOPLE_LIMITS;
@@ -45,7 +45,12 @@ export function PeopleFields({ section, set, pageId }: FieldsProps<"people">) {
                 </div>
               ))}
             </div>
-            {section.variant !== "list" && <ImageField pageId={pageId} value={it.photo} onChange={(url) => set(`items.${i}.photo`, url, false)} compact hint="写真は任意です。無い人は、名前の 1 文字目の面になります。" />}
+            {section.variant !== "list" && (
+              <>
+                <ImageField pageId={pageId} value={it.photo} onChange={(url) => set(`items.${i}.photo`, url, false)} compact hint="写真は任意です。無い人は、名前の 1 文字目の面になります。" />
+                {it.photo && <PhotoAltField sectionId={section.id} path={`items.${i}.photoAlt`} value={it.photoAlt} onChange={(v) => set(`items.${i}.photoAlt`, v)} />}
+              </>
+            )}
           </>
         )}
       />

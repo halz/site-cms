@@ -5,8 +5,9 @@
 // 見出しが空のお知らせは出さない。日付が空なら日付の欄を出さない。編集画面では、全部を薄く含めて出し、公開ページに出ないものに印を付ける
 import type { ReactNode } from "react";
 import { cardCols } from "@/lp/core/columns";
+import { altFor } from "@/lp/core/seo-alt";
 import { EmptyHint, itemAttrs, LEGACY_LOOK, type LpLook, Photo, photoAttrs, SectionHead, sectionPad, type SectionProps, wrap } from "@/lp/ui/section-kit";
-import { type NewsItem, visibleNews } from "./def";
+import { type NewsItem, newsPhotos, visibleNews } from "./def";
 
 const dot = (d: string) => d.replace(/-/g, ".");
 const linkClass = "underline decoration-(--lp-line) underline-offset-4";
@@ -109,7 +110,7 @@ export function News({ section: s, data, text, editing = false, look: k = LEGACY
         <div className={`mx-auto grid w-full max-w-4xl items-center gap-6 @3xl:grid-cols-2 @3xl:gap-10 ${off(first.i)}`} {...k.at("full")} {...itemAttrs(editing, "items", first.i, "お知らせ")}>
           <div className="relative aspect-[4/3] w-full overflow-hidden rounded-2xl bg-(--lp-surface)" {...k.at("img")}>
             {f.image ? (
-              <Photo src={f.image} editing={editing} path={`items.${first.i}.image`} label="お知らせの写真" />
+              <Photo src={f.image} editing={editing} path={`items.${first.i}.image`} label="お知らせの写真" alt={altFor(newsPhotos(p, s.variant, data.today), `items.${first.i}.image`)} />
             ) : (
               <span className={`flex size-full items-center justify-center bg-[linear-gradient(135deg,var(--lp-surface),var(--lp-line))] px-4 text-center text-[clamp(28px,7cqw,56px)] leading-none font-semibold text-(--lp-accent) tabular-nums${k.cls("lp-latin")}`} {...(editing ? photoAttrs(`items.${first.i}.image`, "お知らせの写真", true) : { "aria-hidden": true })}>
                 {f.date ? dot(f.date) : "NEWS"}

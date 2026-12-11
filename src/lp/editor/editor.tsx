@@ -12,7 +12,14 @@ import { createCheckpoint, publishDraft, saveDraft } from "./actions";
 import type { AiInfo } from "./ai-panel";
 import { Canvas, sampleClass } from "./canvas";
 import { SampleBanner, SamplePublishDialog, useGoToNextSample } from "./sample-ui";
-import { type EditorOps, FIXED_CTA_ID, HEADER_ID, type NotifyOptions, Sidebar, type Tab } from "./sidebar";
+import { type EditorOps, FIXED_CTA_ID, HEADER_ID, type NotifyAction, type NotifyOptions, SEO_ID, Sidebar, type Tab } from "./sidebar";
+import { type SeoContext, type SeoFix, type SeoItem, seoCheck, seoSummary } from "@/lp/core/seo-check";
+import { focusSeoItem, useFocusWhenFixed } from "./seo-view";
+import { fieldDomId } from "@/lp/core/seo-alt";
+import { parseEditorFix, seoItemForFix } from "@/lp/core/seo-from";
+import { SeoGbpDialog } from "./seo-gbp-dialog";
+import { seoSettingsHref } from "./seo-links";
+import { flashField } from "./seo-panel";
 import { LinkPagesContext } from "./fields";
 import type { LinkPage } from "./rich-toolbar";
 import type { Device } from "./thumb";
@@ -26,7 +33,7 @@ const AUTOSAVE_MS = 800;
 type Phase = "idle" | "saving" | "error" | "conflict";
 
 /** 画面の下の通知。undoOf = 「元に戻す」を出すときの、その操作の直後の内容(いまの内容と違えば、別の操作が入ったので出さない) */
-type Notice = { id: number; text: string; ms: number; action?: { label: string; run: () => void }; undoOf?: LpDoc };
+type Notice = { id: number; text: string; ms: number; actions?: NotifyAction[]; undoOf?: LpDoc };
 
 export function LpEditor({
   page,
@@ -38,6 +45,8 @@ export function LpEditor({
   welcome = false,
   site,
   linkPages,
+  seo,
+  initialFix = null,
 }: {
   page: EditorPage;
   data: LpData;
@@ -52,6 +61,10 @@ export function LpEditor({
   site: LpSiteView;
   /** リンク先に選べるページ(太字・リンクの道具) */
   linkPages?: readonly LinkPage[];
+  /** 「検索での見つかりやすさ」のチェックに要る、下書き以外の入力(サーバーが用意する) */
+  seo: SeoContext;
+  /** 詳細の画面の「直す」から来たときの飛び先(?fix=。形が違うものは無視する) */
+  initialFix?: string | null;
 }) {
   const router = useRouter();
   const [hist, setHist] = useState(() => initHistory(page.draft));
@@ -100,6 +113,27 @@ export function LpEditor({
   const left = useMemo(() => sampleLeft(doc), [doc]);
   const goNext = useGoToNextSample();
 
+  // 検索での見つかりやすさ: 編集が止まって 300ms 後に数え直す(打つたびには数えない)。パネル・「ページ全体」の行・公開後の知らせは、この 1 つの結果を使う
+  const [settled, setSettled] = useState(doc);
+  useEffect(() => {
+    if (doc === settled) return;
+    const t = window.setTimeout(() => setSettled(doc), 300);
+    return () => window.clearTimeout(t);
+  }, [doc, settled]);
+  const seoItems = useMemo(() => seoCheck({ ...seo, doc: settled }), [seo, settled]);
+  const afterGbpSaved = useFocusWhenFixed("[data-seo-panel]", "gbp", seoItems.find((x) => x.id === "gbp")?.ok);
+  // 「直す」で移った先から、検索のチェックへ戻る札を出している間
+  const [seoReturn, setSeoReturn] = useState(false);
+  const seoReturnRef = useRef(false);
+  useEffect(() => {
+    seoReturnRef.current = seoReturn;
+  }, [seoReturn]);
+  const [gbpOpen, setGbpOpen] = useState(false);
+  const seoItemsRef = useRef(seoItems); // 詳細の画面の「直す」(?fix=)で開いたとき、その行き先の項目を探すための控え
+  const fixItemRef = useRef<SeoItem["id"] | null>(null); // 「直す」を押した項目(戻る札・Esc で戻ったとき、その項目のボタンへフォーカスを戻す)
+  const flashHold = useRef(0);
+  useEffect(() => () => window.clearTimeout(flashHold.current), []);
+
   // 保存の処理(タイマー・非同期)から最新の値を読むための控え
   const version = useRef(page.updatedAt); // サーバーの updatedAt(先に誰かが保存していたら保存しない)
   const docRef = useRef(doc);
@@ -125,7 +159,8 @@ export function LpEditor({
   const noticeHeld = useRef(false);
   const notify = useCallback((text: string, opts?: NotifyOptions) => {
     // undo = 直前の操作を元に戻す。いまの内容(その操作の直後)を覚えておき、別の操作が入ったら出さない
-    setNotice({ id: ++noticeSeq.current, text, action: opts?.action, undoOf: opts?.undo ? histRef.current.present : undefined, ms: opts?.ms ?? (opts?.undo || opts?.action ? 6000 : 2800) });
+    const actions = opts?.actions ?? (opts?.action ? [opts.action] : undefined);
+    setNotice({ id: ++noticeSeq.current, text, actions, undoOf: opts?.undo ? histRef.current.present : undefined, ms: opts?.ms ?? (opts?.undo || actions ? 6000 : 2800) });
   }, []);
   useEffect(() => {
     if (!notice) return;
@@ -224,12 +259,14 @@ export function LpEditor({
     seq: opSeq,
     opsSince: (seq) => opLog.current.slice(seq),
     select: (id, opts) => {
+      setSeoReturn(false);
       setSelectedId(id);
       setAdding(null);
       setHistoryOpen(false);
       if (id && opts?.scroll) scrollTo(id);
     },
     openAdd: (index) => {
+      setSeoReturn(false);
       setAdding(index);
       setSelectedId(null);
       setHistoryOpen(false);
@@ -285,6 +322,79 @@ export function LpEditor({
     },
   };
 
+  /** 設定の画面などへ移る(下書きを保存してから) */
+  const leaveTo = async (href: string) => {
+    await saveNow();
+    leaving.current = true;
+    router.push(href);
+  };
+
+  /**
+   * 検索のチェックの「直す」。セクションを選んで欄にフォーカス / 追加の画面を開く / 設定の画面へ(?from=lp-<id> で戻れる) / Google ビジネスプロフィールの確認。
+   * 欄は、描かれるのを待って(最大 30 フレーム)フォーカスして 3 秒囲む。欄が見つからなければ、その内容の最初の欄に
+   */
+  const runFix = (fix: SeoFix, itemId?: SeoItem["id"]) => {
+    fixItemRef.current = itemId ?? null;
+    if (fix.kind === "section") {
+      ops.select(fix.sectionId, { scroll: true });
+      setTab("content");
+      setSeoReturn(true);
+      let n = 0;
+      const tick = () => {
+        const exact = fix.path ? document.getElementById(fieldDomId(fix.sectionId, fix.path)) : null;
+        const first = n >= 30 || !fix.path ? document.querySelector<HTMLElement>("[data-lp-panel] [role=tablist] ~ div :is(textarea, select, input:not([type=checkbox], [type=hidden], [type=file], [type=radio]))") : null;
+        const el = exact ?? first;
+        if (el) {
+          el.focus({ preventScroll: false });
+          flashField(el, flashHold);
+        } else if (n++ < 30) requestAnimationFrame(tick);
+      };
+      requestAnimationFrame(tick);
+    } else if (fix.kind === "add") {
+      ops.openAdd(fix.type === "hero" ? 0 : doc.sections.length);
+      setSeoReturn(true);
+    } else if (fix.kind === "settings") {
+      void leaveTo(seoSettingsHref(fix.to, fix.anchor, { kind: "lp", id: page.id }));
+    } else if (fix.kind === "gbp") {
+      setGbpOpen(true);
+    }
+  };
+  const backToSeo = () => {
+    const id = fixItemRef.current;
+    fixItemRef.current = null;
+    ops.select(SEO_ID);
+    if (!id) return;
+    // パネルが描かれるのを待って、その項目の「直す」ボタン(直って消えていれば、その行・「問題のない項目」)へ
+    let n = 0;
+    const tick = () => {
+      const panel = document.querySelector("[data-seo-panel]");
+      if (panel) focusSeoItem(panel, id);
+      else if (n++ < 30) requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  };
+  // キーボード・読み込み時の処理から、最新の動きを呼ぶための控え
+  const runFixRef = useRef(runFix);
+  const backToSeoRef = useRef(backToSeo);
+  useEffect(() => {
+    runFixRef.current = runFix;
+    backToSeoRef.current = backToSeo;
+    seoItemsRef.current = seoItems;
+  });
+
+  // 詳細の画面の「直す」から来たとき(?fix=): 1 回だけ、その場所を開く。URL からは消す
+  const fixDone = useRef(false);
+  useEffect(() => {
+    if (fixDone.current || !initialFix) return;
+    fixDone.current = true;
+    window.history.replaceState(window.history.state, "", `/admin/lp-editor/${page.id}`);
+    const f = parseEditorFix(initialFix, docRef.current.sections.map((x) => x.id), allowedTypes);
+    // 検証を通った値から項目を決める(戻る札・Esc で戻ったとき、パネルのその項目の「直す」へフォーカスを返す)
+    const item = f ? (seoItemForFix(seoItemsRef.current, f) ?? undefined) : undefined;
+    if (f?.kind === "section") runFixRef.current({ kind: "section", sectionId: f.sectionId, path: f.path }, item);
+    else if (f?.kind === "add") runFixRef.current({ kind: "add", type: f.type as LpSectionType }, item);
+  }, [initialFix, page.id, allowedTypes]);
+
   // キーボード: ⌘/Ctrl + Z で元に戻す、⌘/Ctrl + Shift + Z(または Y)でやり直す、Esc で選択を外す。
   // 文字を入力している欄の中では、その欄の「元に戻す」を優先する
   useEffect(() => {
@@ -292,6 +402,14 @@ export function LpEditor({
       const typing = (e.target as HTMLElement | null)?.closest?.("input, textarea, select, [contenteditable]");
       const mod = e.metaKey || e.ctrlKey;
       const k = e.key.toLowerCase();
+      // 「直す」で移った先では、Esc で検索のチェックへ戻る(欄に入力中でも。ダイアログが開いている間は、ダイアログが先に閉じる)
+      if (e.key === "Escape" && seoReturnRef.current && !e.isComposing && !document.querySelector("dialog[open]")) {
+        e.preventDefault();
+        backToSeoRef.current();
+        return;
+      }
+      // ダイアログが開いている間の Esc は、ダイアログを閉じるだけ(後ろの選択は変えない。変えると、開いたボタンが消えてフォーカスの戻り先がなくなる)
+      if (e.key === "Escape" && document.querySelector("dialog[open]")) return;
       if (typing) return;
       if (mod && k === "z") {
         e.preventDefault();
@@ -326,16 +444,23 @@ export function LpEditor({
         setSavedDoc(target);
         setPublished(target);
         setPhase("idle");
+        // 検索の確認(公開は止めない。要改善が 0 件なら足さない)。パネルと同じ計算。2 行目に分け、どの分岐でも「見る」を出す
+        const seoOpen = seoSummary(seoCheck({ ...seo, doc: target })).open;
+        const seoLine = seoOpen > 0 ? `\n検索の確認: 要改善 ${seoOpen} 件` : "";
+        const seeSeo: NotifyAction[] = seoOpen > 0 ? [{ label: "見る", run: () => ops.select(SEO_ID) }] : [];
+        // 検索の確認の行があるときは、読む時間のため 8 秒以上出す(マウス・フォーカスがある間は消えない)
+        const seoMs = seoOpen > 0 ? 8000 : undefined;
         if (r.navShared) {
-          // 共通のヘッダー・ナビ・フッターに切り替わったお知らせ。長めに出し、「ナビ・フッター」へ行けるボタンを付ける
-          notify(`${sharedNoticeText("publish", r.navShared)}変更は「ナビ・フッター」で。`, { action: { label: "ナビ・フッターを開く", run: () => ops.openSite("nav") }, ms: 15000 });
+          // 共通のヘッダー・ナビ・フッターに切り替わったお知らせ。長めに出し、「ナビ・フッター」へ行けるボタンと(要改善があれば)「見る」を付ける
+          notify(`${sharedNoticeText("publish", r.navShared)}変更は「ナビ・フッター」で。${seoLine}`, { actions: [{ label: "ナビ・フッターを開く", run: () => ops.openSite("nav") }, ...seeSeo], ms: 15000 });
         } else {
           notify(
-            r.navAdded
+            (r.navAdded
               ? `公開しました。ナビに「${r.navAdded}」を追加しました（変更は「ナビ・フッター」で）`
               : r.navFull
                 ? "公開しました。ナビがいっぱいのため、ナビには追加していません。「ナビ・フッター」で入れ替えられます"
-                : "公開しました。お客様のページに反映されています",
+                : "公開しました。お客様のページに反映されています") + seoLine,
+            seeSeo.length ? { actions: seeSeo, ms: seoMs } : undefined,
           );
         }
       } else if ("conflict" in r) {
@@ -474,7 +599,7 @@ export function LpEditor({
           「スクロールバーが出る → 幅が狭まり低くなる → 収まって消える → 広がる」を繰り返し、パネルが震える
         */}
         <aside
-          className="h-[46dvh] shrink-0 overflow-y-auto overscroll-contain border-t border-border bg-card [scrollbar-gutter:stable] lg:h-auto lg:w-[380px] lg:border-t-0 lg:border-l"
+          className={`h-[46dvh] shrink-0 overflow-y-auto overscroll-contain ${seoReturn ? "scroll-pt-28" : ""} border-t border-border bg-card [scrollbar-gutter:stable] lg:h-auto lg:w-[380px] lg:border-t-0 lg:border-l`}
           aria-label="編集パネル"
           data-lp-panel
         >
@@ -489,6 +614,8 @@ export function LpEditor({
               selected={selected}
               headerOpen={selectedId === HEADER_ID}
               fixedOpen={selectedId === FIXED_CTA_ID}
+              seoOpen={selectedId === SEO_ID}
+              seo={{ items: seoItems, pageTitle: page.title, shopName: seo.data.shop.name, onFix: runFix, returnBar: seoReturn, onReturn: backToSeo }}
               adding={adding}
               allowedTypes={allowedTypes}
               tab={tab}
@@ -519,6 +646,21 @@ export function LpEditor({
         </aside>
       </div>
 
+      {gbpOpen && (
+        <SeoGbpDialog
+          shop={{ name: seo.data.shop.name, address: seo.data.shop.address, phone: seo.data.shop.phone }}
+          canSave={canPublish}
+          shopHref={seoSettingsHref("shop", "shopName", { kind: "lp", id: page.id })}
+          onNavigate={leaveTo}
+          onClose={() => setGbpOpen(false)}
+          onSaved={() => {
+            afterGbpSaved();
+            setGbpOpen(false);
+            router.refresh();
+          }}
+        />
+      )}
+
       {confirmingPublish && (
         <SamplePublishDialog
           total={left.total}
@@ -546,20 +688,33 @@ export function LpEditor({
         onBlur={() => (noticeHeld.current = false)}
       >
         {notice && (
-          <div className="flex items-center gap-2 rounded-3xl bg-foreground py-2 pr-2 pl-4 text-[13px] text-background shadow-overlay" data-lp-notice>
-            <span className="min-w-0 [overflow-wrap:anywhere]">{notice.text}</span>
-            {(notice.action || (notice.undoOf && notice.undoOf === hist.present)) && (
+          <div className="flex flex-wrap items-center justify-end gap-x-2 gap-y-1 rounded-3xl bg-foreground py-2 pr-2 pl-4 text-[13px] text-background shadow-overlay" data-lp-notice data-notice-ms={notice.ms}>
+            <span className="min-w-0 flex-1 basis-48 whitespace-pre-line [overflow-wrap:anywhere]">{notice.text}</span>
+            {notice.actions?.map((a) => (
               <button
+                key={a.label}
                 type="button"
-                className="min-h-9 shrink-0 rounded-full px-3 text-[13px] font-medium text-background underline decoration-background/50 underline-offset-2 hover:bg-background/15 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-background"
+                className="min-h-11 shrink-0 rounded-full px-3 text-[13px] font-medium text-background underline decoration-background/50 underline-offset-2 hover:bg-background/15 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-background"
                 onClick={() => {
-                  if (notice.action) notice.action.run();
-                  else update(undo);
+                  a.run();
                   setNotice(null);
                   restoreFocus();
                 }}
               >
-                {notice.action?.label ?? "元に戻す"}
+                {a.label}
+              </button>
+            ))}
+            {!notice.actions && notice.undoOf && notice.undoOf === hist.present && (
+              <button
+                type="button"
+                className="min-h-11 shrink-0 rounded-full px-3 text-[13px] font-medium text-background underline decoration-background/50 underline-offset-2 hover:bg-background/15 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-background"
+                onClick={() => {
+                  update(undo);
+                  setNotice(null);
+                  restoreFocus();
+                }}
+              >
+                元に戻す
               </button>
             )}
           </div>

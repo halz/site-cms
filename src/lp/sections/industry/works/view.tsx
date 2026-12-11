@@ -7,9 +7,10 @@
 // 空の扱い: 題名も写真も空の事例は公開ページでは出さない(一覧表は写真を持たないので、題名が空の事例は出ない)。仕様の表は、項目名が空の行・値が空の行は出さない。札は空なら出さない。
 import type { CSSProperties, ReactNode } from "react";
 import { worksCompareCols, worksGridCols } from "@/lp/core/columns";
+import { altFor } from "@/lp/core/seo-alt";
 import { IndSection, Tag } from "@/lp/ui/industry-kit";
 import { EmptyHint, itemAttrs, type LpLook, type LpTextRender, LEGACY_LOOK, photoAttrs, SectionHead, type SectionProps, shownCount, shownItems } from "@/lp/ui/section-kit";
-import { type WorksAxes, worksAxes, worksAxisNo, type WorksItem, worksFilled, worksFilterShown, WORKS_INITIAL } from "./def";
+import { type WorksAxes, worksAxes, worksAxisNo, type WorksItem, worksFilled, worksFilterShown, WORKS_INITIAL, works as def } from "./def";
 
 /** 漢数字(和のスタイルの番号。10 まで。11 以降は数字のまま) */
 const KANJI = ["", "一", "二", "三", "四", "五", "六", "七", "八", "九", "十"];
@@ -37,13 +38,13 @@ function WorkNo({ pos, no, k }: { pos: number; no: string; k: LpLook }) {
 }
 
 /** 写真の枠(4:3)。写真があれば写真、無ければ面(中に番号と種類名。strip = 低い帯)。label = 編集画面の写真の呼び名 */
-function WorkFace({ c, src, strip, path, label, tag, children }: { c: Ctx; src: string | null; strip: boolean; path: string; label: string; tag?: string; children?: ReactNode }) {
+function WorkFace({ c, src, strip, path, label, alt = "", tag, children }: { c: Ctx; src: string | null; strip: boolean; path: string; label: string; alt?: string; tag?: string; children?: ReactNode }) {
   const mark = c.editing ? photoAttrs(path, label, src === null) : null;
   return (
     <div className={`lp-ind-face lp-ind-wface${strip && !src ? " lp-ind-face-strip" : ""}`} {...c.k.at("img")}>
       {src ? (
         // eslint-disable-next-line @next/next/no-img-element -- お客様がアップロードした画像。サイズが決まっていないので img で出す
-        <img src={src} alt="" className="size-full object-cover" {...mark} />
+        <img src={src} alt={alt} className="size-full object-cover" {...mark} />
       ) : (
         <div className="lp-ind-wface-in" {...mark}>
           {children}
@@ -76,6 +77,7 @@ function Spec({ c, i, it, labels }: { c: Ctx; i: number; it: WorksItem; labels: 
 
 export function Works({ section: s, text, editing = false, look: k = LEGACY_LOOK }: SectionProps<"works">) {
   const p = s.props;
+  const spots = def.photos!(p, s.variant);
   const filled = (x: WorksItem) => worksFilled(x, s.variant);
   const shown = shownItems(p.items, editing, filled);
   if (!shown.length && !editing) return null;
@@ -191,11 +193,11 @@ export function Works({ section: s, text, editing = false, look: k = LEGACY_LOOK
               <li key={i} className="lp-ind-wcard lp-ind-pcard lp-ind-work rounded-2xl bg-(--lp-surface)" {...attrs(it)} {...k.at("flush")} {...itemAttrs(editing, "items", i, "事例")}>
                 {pair ? (
                   <div className="lp-ind-pair">
-                    <WorkFace c={c} src={it.imageBefore} strip={false} path={`items.${i}.imageBefore`} label={`事例 ${kk + 1} 番目の BEFORE`} tag="BEFORE" />
-                    <WorkFace c={c} src={it.image} strip={false} path={`items.${i}.image`} label={`事例 ${kk + 1} 番目の AFTER`} tag="AFTER" />
+                    <WorkFace c={c} src={it.imageBefore} strip={false} path={`items.${i}.imageBefore`} label={`事例 ${kk + 1} 番目の BEFORE`} alt={altFor(spots, `items.${i}.imageBefore`)} tag="BEFORE" />
+                    <WorkFace c={c} src={it.image} strip={false} path={`items.${i}.image`} label={`事例 ${kk + 1} 番目の AFTER`} alt={altFor(spots, `items.${i}.image`)} tag="AFTER" />
                   </div>
                 ) : (
-                  <WorkFace c={c} src={it.image} strip={!anyPhoto} path={`items.${i}.image`} label={`事例 ${kk + 1} 番目`}>
+                  <WorkFace c={c} src={it.image} strip={!anyPhoto} path={`items.${i}.image`} label={`事例 ${kk + 1} 番目`} alt={altFor(spots, `items.${i}.image`)}>
                     {plate}
                   </WorkFace>
                 )}

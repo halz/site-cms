@@ -43,26 +43,26 @@ export const RESTAURANT_GREIGE: LpTemplate = {
           name: "ランチ",
           note: "例: ◯◯:◯◯〜◯◯:◯◯・サラダとスープ付き",
           rows: [
-            { name: "日替わりプレート", price: "¥◯,◯◯◯", from: false, unit: "", duration: "", desc: "その日のメインに、副菜を添えて。", tag: "人気", photo: null },
-            { name: "◯◯のハンバーグ", price: "¥◯,◯◯◯", from: false, unit: "", duration: "", desc: "手ごねの肉を、じっくり焼き上げました。", tag: "", photo: null },
-            { name: "季節のパスタ", price: "¥◯,◯◯◯", from: false, unit: "", duration: "", desc: "旬の野菜をたっぷりと。", tag: "", photo: null },
+            { name: "日替わりプレート", price: "¥◯,◯◯◯", from: false, unit: "", duration: "", desc: "その日のメインに、副菜を添えて。", tag: "人気", photo: null, photoAlt: "" },
+            { name: "◯◯のハンバーグ", price: "¥◯,◯◯◯", from: false, unit: "", duration: "", desc: "手ごねの肉を、じっくり焼き上げました。", tag: "", photo: null, photoAlt: "" },
+            { name: "季節のパスタ", price: "¥◯,◯◯◯", from: false, unit: "", duration: "", desc: "旬の野菜をたっぷりと。", tag: "", photo: null, photoAlt: "" },
           ],
         },
         {
           name: "ディナー",
           note: "例: 料理名と内容は見本です。",
           rows: [
-            { name: "◯◯の煮込み", price: "¥◯,◯◯◯", from: false, unit: "", duration: "", desc: "時間をかけて煮込んだ、やわらかな一皿。", tag: "", photo: null },
-            { name: "旬の魚のソテー", price: "¥◯,◯◯◯", from: false, unit: "", duration: "", desc: "その日届いた魚を、香ばしく。", tag: "", photo: null },
-            { name: "ディナーコース", price: "¥◯,◯◯◯", from: false, unit: "", duration: "", desc: "前菜からデザートまで、全◯品。", tag: "", photo: null },
+            { name: "◯◯の煮込み", price: "¥◯,◯◯◯", from: false, unit: "", duration: "", desc: "時間をかけて煮込んだ、やわらかな一皿。", tag: "", photo: null, photoAlt: "" },
+            { name: "旬の魚のソテー", price: "¥◯,◯◯◯", from: false, unit: "", duration: "", desc: "その日届いた魚を、香ばしく。", tag: "", photo: null, photoAlt: "" },
+            { name: "ディナーコース", price: "¥◯,◯◯◯", from: false, unit: "", duration: "", desc: "前菜からデザートまで、全◯品。", tag: "", photo: null, photoAlt: "" },
           ],
         },
         {
           name: "デザート・ドリンク",
           note: "例: 名前と内容は見本です。",
           rows: [
-            { name: "手づくりプリン", price: "¥◯◯◯", from: false, unit: "", duration: "", desc: "かためで、やさしい甘さです。", tag: "", photo: null },
-            { name: "コーヒー・紅茶", price: "¥◯◯◯", from: false, unit: "", duration: "", desc: "例: おかわりもできます。", tag: "", photo: null },
+            { name: "手づくりプリン", price: "¥◯◯◯", from: false, unit: "", duration: "", desc: "かためで、やさしい甘さです。", tag: "", photo: null, photoAlt: "" },
+            { name: "コーヒー・紅茶", price: "¥◯◯◯", from: false, unit: "", duration: "", desc: "例: おかわりもできます。", tag: "", photo: null, photoAlt: "" },
           ],
         },
       ],
@@ -74,9 +74,9 @@ export const RESTAURANT_GREIGE: LpTemplate = {
       heading: "お店の人",
       lead: "いつもの顔で、お迎えします。",
       items: [
-        { name: "店主 ◯◯", role: "料理担当", bio: "◯◯年、洋食店で修業。毎日の仕込みを楽しんでいます。", facts: ["", "", ""], photo: null, links: [...NO_LINKS] },
-        { name: "ホール ◯◯", role: "接客担当", bio: "お席のご案内と、飲み物をお出ししています。", facts: ["", "", ""], photo: null, links: [...NO_LINKS] },
-        { name: "パティシエ ◯◯", role: "デザート担当", bio: "プリンと焼き菓子を、毎朝焼いています。", facts: ["", "", ""], photo: null, links: [...NO_LINKS] },
+        { name: "店主 ◯◯", role: "料理担当", bio: "◯◯年、洋食店で修業。毎日の仕込みを楽しんでいます。", facts: ["", "", ""], photo: null, photoAlt: "", links: [...NO_LINKS] },
+        { name: "ホール ◯◯", role: "接客担当", bio: "お席のご案内と、飲み物をお出ししています。", facts: ["", "", ""], photo: null, photoAlt: "", links: [...NO_LINKS] },
+        { name: "パティシエ ◯◯", role: "デザート担当", bio: "プリンと焼き菓子を、毎朝焼いています。", facts: ["", "", ""], photo: null, photoAlt: "", links: [...NO_LINKS] },
       ],
     }),
     sec("voices", "cards", {
@@ -104,9 +104,9 @@ export const RESTAURANT_GREIGE: LpTemplate = {
       limit: 3,
       staleDays: 180,
       items: [
-        { date: "", title: "例: 秋の新メニューが始まります", body: "旬の食材を使った新しい料理をご用意しました。", tag: "新着", url: "", image: null },
-        { date: "", title: "例: ◯月の休業日のお知らせ", body: "お休みの日を、お知らせします。", tag: "営業", url: "", image: null },
-        { date: "", title: "例: ランチの時間が変わります", body: "ランチの提供時間をお知らせします。", tag: "営業", url: "", image: null },
+        { date: "", title: "例: 秋の新メニューが始まります", body: "旬の食材を使った新しい料理をご用意しました。", tag: "新着", url: "", image: null, imageAlt: "" },
+        { date: "", title: "例: ◯月の休業日のお知らせ", body: "お休みの日を、お知らせします。", tag: "営業", url: "", image: null, imageAlt: "" },
+        { date: "", title: "例: ランチの時間が変わります", body: "ランチの提供時間をお知らせします。", tag: "営業", url: "", image: null, imageAlt: "" },
       ],
     }),
     sec("info", "panel", {
@@ -129,7 +129,7 @@ export const RESTAURANT_GREIGE: LpTemplate = {
         { ref: "auto:booking", label: "", note: "", primary: true },
         { ref: "auto:tel", label: "", note: "受付 ◯◯:◯◯〜◯◯:◯◯", primary: false },
       ],
-      image: null,
+      image: null, imageAlt: "",
     }),
   ],
 };

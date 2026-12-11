@@ -255,9 +255,10 @@ describe("公開ページの HTML: 絞り込みの目印", () => {
     expect(many(WORKS_INITIAL.table + 3, "table")).toContain("ほかの事例も見る（3 件）");
     expect(many(WORKS_INITIAL.compare + 2, "compare")).toContain("ほかの事例も見る（2 件）");
   });
-  it("写真は alt が空。事例のカードに、詳しいページへのリンクは無い", () => {
+  it("写真の説明は、自分の説明が無ければ事例の名前。事例のカードに、詳しいページへのリンクは無い", () => {
     const g = html(make("works", "compare", { items: works(2, () => ({ image: IMG, imageBefore: IMG })) }));
-    expect(g).toContain('alt=""');
+    expect(g).toContain('alt="事例1"');
+    expect(g).not.toContain('alt=""');
     expect(g).not.toContain("<a ");
     expect(g).toContain("BEFORE");
     expect(g).toContain("AFTER");
@@ -306,11 +307,11 @@ describe("年表は順序つきの一覧(ol)。新しい順は DOM も逆", () =
     expect(h.match(/<ol/g)).toHaveLength(2);
     expect(h).toContain('start="6"');
   });
-  it("写真つき: 写真が無い項目は、面に年を大きく置き、文章側は見えない年を入れる。写真の alt は空", () => {
+  it("写真つき: 写真が無い項目は、面に年を大きく置き、文章側は見えない年を入れる。写真の説明は項目の名前", () => {
     const h = html(make("timeline", "photo", { items: [{ year: "2000", title: "創業", body: "", image: null }, { year: "2010", title: "移転", body: "", image: IMG }] }));
     expect(h).toContain("lp-ind-yface-t");
     expect(h).toContain('class="sr-only">2000<');
-    expect(h).toContain('alt=""');
+    expect(h).toContain('alt="移転"');
   });
   it("年が空の項目は、年なしで出る", () => {
     const h = html(make("timeline", "vertical", { items: [{ year: "", title: "ただの出来事", body: "", image: null }] }));

@@ -36,6 +36,7 @@ function Switch({ name, label, help, checked, onChange, disabled, note }: { name
       </div>
       <input type="hidden" name={name} value={checked ? "on" : "off"} />
       <button
+        id={`${id}-switch`}
         type="button"
         role="switch"
         aria-checked={checked}
@@ -239,7 +240,7 @@ export function LpSeoSettingsForm({ value, canEdit }: { value: LpSeoFormValue; c
         </details>
 
         <div className="flex flex-wrap items-center gap-3">
-          <SubmitButton className="btn-primary touch:h-11 touch:min-w-24">保存</SubmitButton>
+          <SubmitButton className="btn-primary h-11! min-w-24!">保存</SubmitButton>
           {state?.ok && (
             <p role="status" className="text-[13px] text-success">
               {state.ok}

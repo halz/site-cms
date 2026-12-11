@@ -13,6 +13,7 @@ import { socialRedirectUri } from "@/lib/social/urls";
 import { disconnect, syncNow } from "../social/actions";
 import { appFields, ConnectBanners, dt, IntegrationCard, Row } from "../social/parts";
 import { ActionButton, AppSettingsForm, InstagramAccountPicker, InstagramHandleForm } from "../social/social-forms";
+import { LpFromBack } from "@/lp/public";
 import type { InstagramAccount } from "@/lib/social/instagram";
 
 export const metadata: Metadata = { title: "Instagram 連携" };
@@ -43,6 +44,7 @@ export default async function InstagramSettingsPage({ searchParams }: PageProps<
   return (
     <div className="mx-auto max-w-3xl space-y-6">
       <PageHeader title="Instagram 連携" back="/admin/settings" />
+      <LpFromBack from={sp.from} />
       <ConnectBanners sp={sp} name="Instagram " />
       {ro && <p className="banner-warning text-[13px]">見るだけです。変更は、LP を公開できる人（オーナー、または設定 → 権限で許可されたスタッフ）ができます。</p>}
 

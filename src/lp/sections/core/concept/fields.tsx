@@ -2,7 +2,7 @@
 
 import { setVariant } from "@/lp/core/edit";
 import { type FieldsProps } from "@/lp/editor/field-kit";
-import { EyebrowField, ImageField, TextField } from "@/lp/editor/fields";
+import { EyebrowField, ImageField, PhotoAltField, TextField } from "@/lp/editor/fields";
 
 /** 編集画面の「内容」の欄 */
 export function ConceptFields({ section, doc, ops, pageId, set }: FieldsProps<"concept">) {
@@ -13,7 +13,10 @@ export function ConceptFields({ section, doc, ops, pageId, set }: FieldsProps<"c
       <TextField label="見出し" value={p.heading} maxLength={80} onChange={(v) => set("heading", v)} />
       <TextField label="本文" value={p.body} multiline rows={7} maxLength={2000} onChange={(v) => set("body", v)} />
       {section.variant === "photo" ? (
-        <ImageField pageId={pageId} value={p.image} onChange={(url) => set("image", url, false)} hint="写真は文章の横（スマホでは上）に出ます。" />
+        <>
+          <ImageField pageId={pageId} value={p.image} onChange={(url) => set("image", url, false)} hint="写真は文章の横（スマホでは上）に出ます。" />
+          {p.image && <PhotoAltField sectionId={section.id} path="imageAlt" value={p.imageAlt} onChange={(v) => set("imageAlt", v)} />}
+        </>
       ) : (
         <div className="rounded-lg border border-dashed border-border p-3 text-[12px] leading-relaxed text-soft">
           写真を載せるには、デザインを「写真付き」にしてください。

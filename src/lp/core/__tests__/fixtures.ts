@@ -77,7 +77,7 @@ const RICH: { [T in LpSectionType]: Partial<LpSectionProps[T]> } = {
       { staffId: 3, hidden: true, photo: null, bio: "" },
     ],
   },
-  gallery: { lead: "最近のスタイル", images: [{ src: IMG(5), caption: "ショートボブ" }, { src: IMG(6), caption: "" }, { src: IMG(7), caption: "ハイライト" }] },
+  gallery: { lead: "最近のスタイル", images: [{ src: IMG(5), caption: "ショートボブ", alt: "" }, { src: IMG(6), caption: "", alt: "" }, { src: IMG(7), caption: "ハイライト", alt: "" }] },
   instagram: { lead: "新しい投稿", count: 6 },
   reviews: { lead: "いただいた口コミ", count: 3 },
   map: { note: "渋谷駅から徒歩 5 分" },
@@ -97,11 +97,11 @@ const RICH: { [T in LpSectionType]: Partial<LpSectionProps[T]> } = {
         name: "カット",
         note: "シャンプー込み",
         rows: [
-          { name: "カット", price: "¥5,500", from: false, unit: "", duration: "約 60 分", desc: "ご要望に合わせて仕上げます。", tag: "人気", photo: IMG(8) },
-          { name: "前髪カット", price: "¥1,100", from: false, unit: "", duration: "約 15 分", desc: "", tag: "", photo: null },
+          { name: "カット", price: "¥5,500", from: false, unit: "", duration: "約 60 分", desc: "ご要望に合わせて仕上げます。", tag: "人気", photo: IMG(8), photoAlt: "" },
+          { name: "前髪カット", price: "¥1,100", from: false, unit: "", duration: "約 15 分", desc: "", tag: "", photo: null, photoAlt: "" },
         ],
       },
-      { name: "カラー", note: "", rows: [{ name: "リタッチ", price: "¥6,600", from: true, unit: "1 回", duration: "", desc: "根元のみ。", tag: "新", photo: null }, { name: "", price: "¥9,900", from: false, unit: "", duration: "", desc: "品名が空の行は出ない", tag: "", photo: null }] },
+      { name: "カラー", note: "", rows: [{ name: "リタッチ", price: "¥6,600", from: true, unit: "1 回", duration: "", desc: "根元のみ。", tag: "新", photo: null, photoAlt: "" }, { name: "", price: "¥9,900", from: false, unit: "", duration: "", desc: "品名が空の行は出ない", tag: "", photo: null, photoAlt: "" }] },
     ],
   },
   info: {
@@ -117,20 +117,20 @@ const RICH: { [T in LpSectionType]: Partial<LpSectionProps[T]> } = {
   stats: { image: IMG(9) },
   people: {
     items: [
-      { name: "山田 花子", role: "オーナー", bio: "カットが得意です。", facts: ["経験 14 年", "国家資格", ""], photo: IMG(11), links: [{ kind: "instagram", url: "https://www.instagram.com/hanako/" }, { kind: "x", url: "" }] },
-      { name: "佐藤 太郎", role: "スタッフ", bio: "", facts: ["", "", ""], photo: null, links: [{ kind: "instagram", url: "" }, { kind: "x", url: "" }] },
-      { name: "", role: "肩書だけの人は出さない", bio: "", facts: ["", "", ""], photo: null, links: [{ kind: "instagram", url: "" }, { kind: "x", url: "" }] },
+      { name: "山田 花子", role: "オーナー", bio: "カットが得意です。", facts: ["経験 14 年", "国家資格", ""], photo: IMG(11), photoAlt: "", links: [{ kind: "instagram", url: "https://www.instagram.com/hanako/" }, { kind: "x", url: "" }] },
+      { name: "佐藤 太郎", role: "スタッフ", bio: "", facts: ["", "", ""], photo: null, photoAlt: "", links: [{ kind: "instagram", url: "" }, { kind: "x", url: "" }] },
+      { name: "", role: "肩書だけの人は出さない", bio: "", facts: ["", "", ""], photo: null, photoAlt: "", links: [{ kind: "instagram", url: "" }, { kind: "x", url: "" }] },
     ],
   },
   news: {
     limit: 3,
     staleDays: 180,
     items: [
-      { date: "2026-03-01", title: "3 月の営業について", body: "通常どおり営業します。", tag: "営業", url: "https://example.com/news/1", image: IMG(12) },
-      { date: "2026-02-20", title: "新メニューのお知らせ", body: "", tag: "新着", url: "", image: null },
-      { date: "2025-01-01", title: "古いお知らせ(自動で隠れる)", body: "", tag: "", url: "", image: null },
-      { date: "", title: "日付のないお知らせ", body: "", tag: "", url: "", image: null },
-      { date: "2026-01-15", title: "", body: "見出しが空のお知らせは出ない", tag: "", url: "", image: null },
+      { date: "2026-03-01", title: "3 月の営業について", body: "通常どおり営業します。", tag: "営業", url: "https://example.com/news/1", image: IMG(12), imageAlt: "" },
+      { date: "2026-02-20", title: "新メニューのお知らせ", body: "", tag: "新着", url: "", image: null, imageAlt: "" },
+      { date: "2025-01-01", title: "古いお知らせ(自動で隠れる)", body: "", tag: "", url: "", image: null, imageAlt: "" },
+      { date: "", title: "日付のないお知らせ", body: "", tag: "", url: "", image: null, imageAlt: "" },
+      { date: "2026-01-15", title: "", body: "見出しが空のお知らせは出ない", tag: "", url: "", image: null, imageAlt: "" },
     ],
   },
   contact: {
@@ -144,14 +144,14 @@ const RICH: { [T in LpSectionType]: Partial<LpSectionProps[T]> } = {
     ],
     image: IMG(13),
   },
-  flow: { steps: [{ title: "お問い合わせ", body: "お電話から。", duration: "約 5 分", image: IMG(10) }, { title: "ご来店", body: "ご予約の時間にお越しください。", duration: "", image: null }, { title: "", body: "", duration: "約 1 日", image: null }] },
+  flow: { steps: [{ title: "お問い合わせ", body: "お電話から。", duration: "約 5 分", image: IMG(10), imageAlt: "" }, { title: "ご来店", body: "ご予約の時間にお越しください。", duration: "", image: null, imageAlt: "" }, { title: "", body: "", duration: "約 1 日", image: null, imageAlt: "" }] },
   service: {
     lead: "ご要望に合わせて選べます",
     footnote: "料金は税込です。",
     items: [
-      { name: "出張カット", desc: "ご自宅までお伺いします。", tags: ["出張可", "要予約", "", ""], image: IMG(14) },
-      { name: "カラー", desc: "", tags: ["", "", "", ""], image: null },
-      { name: "", desc: "", tags: ["名前も説明も空の項目は出ない", "", "", ""], image: null },
+      { name: "出張カット", desc: "ご自宅までお伺いします。", tags: ["出張可", "要予約", "", ""], image: IMG(14), imageAlt: "" },
+      { name: "カラー", desc: "", tags: ["", "", "", ""], image: null, imageAlt: "" },
+      { name: "", desc: "", tags: ["名前も説明も空の項目は出ない", "", "", ""], image: null, imageAlt: "" },
     ],
   },
   notes: {
@@ -185,18 +185,18 @@ const RICH: { [T in LpSectionType]: Partial<LpSectionProps[T]> } = {
     axisLabels: ["業種", "種類"],
     specLabels: ["場所", "内容", "期間", "金額"],
     items: [
-      { title: "店舗の改装", tagA: "飲食店", tagB: "内装", spec: ["渋谷区", "壁と床の張り替え", "5 日", ""], image: IMG(16), imageBefore: IMG(17), no: "" },
-      { title: "外壁の塗り替え", tagA: "住宅", tagB: "外装", spec: ["世田谷区", "", "", ""], image: null, imageBefore: null, no: "" },
-      { title: "", tagA: "", tagB: "", spec: ["タイトルも写真も空の項目は出ない", "", "", ""], image: null, imageBefore: null, no: "" },
+      { title: "店舗の改装", tagA: "飲食店", tagB: "内装", spec: ["渋谷区", "壁と床の張り替え", "5 日", ""], image: IMG(16), imageAlt: "", imageBefore: IMG(17), imageBeforeAlt: "", no: "" },
+      { title: "外壁の塗り替え", tagA: "住宅", tagB: "外装", spec: ["世田谷区", "", "", ""], image: null, imageAlt: "", imageBefore: null, imageBeforeAlt: "", no: "" },
+      { title: "", tagA: "", tagB: "", spec: ["タイトルも写真も空の項目は出ない", "", "", ""], image: null, imageAlt: "", imageBefore: null, imageBeforeAlt: "", no: "" },
     ],
   },
   timeline: {
     lead: "これまでの歩みです",
     order: "asc",
     items: [
-      { year: "2008", title: "創業", body: "小さな工房から始めました。", image: IMG(18) },
-      { year: "2015", title: "移転", body: "", image: null },
-      { year: "", title: "", body: "", image: null },
+      { year: "2008", title: "創業", body: "小さな工房から始めました。", image: IMG(18), imageAlt: "" },
+      { year: "2015", title: "移転", body: "", image: null, imageAlt: "" },
+      { year: "", title: "", body: "", image: null, imageAlt: "" },
     ],
   },
 };

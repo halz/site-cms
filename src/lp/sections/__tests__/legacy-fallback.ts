@@ -3,7 +3,7 @@
 // main(5a4d8bb)の既定の値そのもの(ここに書き写したもの)になる。保存済みのページの表示が変わらないことを固定する
 import type { LpSectionType } from "@/lp/core/doc";
 
-const row = (name: string, extra: Record<string, unknown>) => ({ name, price: "¥◯,◯◯◯", from: false, unit: "", duration: "", desc: "", tag: "", photo: null, ...extra });
+const row = (name: string, extra: Record<string, unknown>) => ({ name, price: "¥◯,◯◯◯", from: false, unit: "", duration: "", desc: "", tag: "", photo: null, photoAlt: "", ...extra });
 
 export const LEGACY_FALLBACK: Partial<Record<LpSectionType, Record<string, unknown>>> = {
   price: {
@@ -29,8 +29,8 @@ export const LEGACY_FALLBACK: Partial<Record<LpSectionType, Record<string, unkno
   },
   news: {
     items: [
-      { date: "", title: "お知らせのタイトル（例: 年末年始の営業について）", body: "お知らせの内容を、短く書きます。", tag: "営業", url: "", image: null },
-      { date: "", title: "お知らせのタイトル（例: 新メニューのご案内）", body: "", tag: "新着", url: "", image: null },
+      { date: "", title: "お知らせのタイトル（例: 年末年始の営業について）", body: "お知らせの内容を、短く書きます。", tag: "営業", url: "", image: null, imageAlt: "" },
+      { date: "", title: "お知らせのタイトル（例: 新メニューのご案内）", body: "", tag: "新着", url: "", image: null, imageAlt: "" },
     ],
   },
 };

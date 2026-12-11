@@ -5,14 +5,16 @@
 import type { ReactNode } from "react";
 import { timelinePhotoCols, timelineStoryCols, timelineVerticalCols } from "@/lp/core/columns";
 import { initialOf } from "@/lp/core/industry";
+import { altFor } from "@/lp/core/seo-alt";
 import { IndSection } from "@/lp/ui/industry-kit";
 import { EmptyHint, itemAttrs, type LpLook, LEGACY_LOOK, photoAttrs, SectionHead, type SectionProps, shownCount, shownItems } from "@/lp/ui/section-kit";
-import { timelineChars, type TimelineItem, timelineFilled } from "./def";
+import { timeline as def, timelineChars, type TimelineItem, timelineFilled } from "./def";
 
 type Row = { item: TimelineItem; i: number };
 
 export function Timeline({ section: s, text, editing = false, look: k = LEGACY_LOOK }: SectionProps<"timeline">) {
   const p = s.props;
+  const spots = def.photos!(p, s.variant);
   const all = shownItems(p.items, editing, timelineFilled);
   if (!all.length && !editing) return null;
   // order = desc: 表示だけ逆順(入力した並びは変えない。編集の場所の番号 i は、入力した並びのまま)
@@ -50,7 +52,7 @@ export function Timeline({ section: s, text, editing = false, look: k = LEGACY_L
       );
     } else if (s.variant === "photo") {
       const cols = timelinePhotoCols(n);
-      const face = (it: TimelineItem, i: number, kk: number) => <YearFace src={it.image} year={it.year} title={it.title} editing={editing} path={`items.${i}.image`} label={`出来事 ${kk + 1} 番目`} k={k} />;
+      const face = (it: TimelineItem, i: number, kk: number) => <YearFace src={it.image} year={it.year} title={it.title} editing={editing} path={`items.${i}.image`} label={`出来事 ${kk + 1} 番目`} alt={altFor(spots, `items.${i}.image`)} k={k} />;
       // 写真が無いときは、面に年があるので、文章側の年は出さない(読み上げ用に見えない年を、題名の前に入れる)
       const textSide = (it: TimelineItem, i: number) => (
         <div className="lp-ind-tc">
@@ -127,14 +129,14 @@ export function Timeline({ section: s, text, editing = false, look: k = LEGACY_L
  * 写真つきの写真の枠(4:3)。写真が無ければ年を大きく置いた面(年も空なら題名の 1 文字目)。面の年は飾り(aria-hidden。読み上げは文章側)。
  * 年が長いとき(5 字以上)は小さめにして折り返す(48px 以上は保つ)
  */
-function YearFace({ src, year, title, editing, path, label, k }: { src: string | null; year: string; title: string; editing: boolean; path: string; label: string; k: LpLook }) {
+function YearFace({ src, year, title, editing, path, label, alt, k }: { src: string | null; year: string; title: string; editing: boolean; path: string; label: string; alt: string; k: LpLook }) {
   const mark = editing ? photoAttrs(path, label, src === null) : null;
   const big = year.trim() || initialOf(title) || "・";
   return (
     <div className="lp-ind-face lp-ind-yface" {...k.at("img")}>
       {src ? (
         // eslint-disable-next-line @next/next/no-img-element -- お客様がアップロードした画像。サイズが決まっていないので img で出す
-        <img src={src} alt="" className="size-full object-cover" {...mark} />
+        <img src={src} alt={alt} className="size-full object-cover" {...mark} />
       ) : (
         <span className={`lp-ind-yface-t${k.cls("lp-latin")}`} data-long={[...big].length > 4 ? "" : undefined} {...(mark ?? { "aria-hidden": true })}>
           {big}

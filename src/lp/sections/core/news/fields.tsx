@@ -2,7 +2,7 @@
 
 import { sectionList } from "@/lp/core/doc";
 import { type FieldsProps } from "@/lp/editor/field-kit";
-import { EyebrowField, ImageField, ListEditor, SelectField, TextField } from "@/lp/editor/fields";
+import { EyebrowField, ImageField, ListEditor, PhotoAltField, SelectField, TextField } from "@/lp/editor/fields";
 import { NEWS_LIMITS, NEWS_SHOW, NEWS_STALE_CHOICES } from "./def";
 
 const L = NEWS_LIMITS;
@@ -54,7 +54,12 @@ export function NewsFields({ section, set, pageId }: FieldsProps<"news">) {
               <p className="mt-1.5 text-[12px] leading-relaxed text-soft">公開ページでは新しい日付の順に並びます（日付が空のものは最後）。</p>
             </div>
             <TextField label="詳しいページの URL（任意）" value={it.url} maxLength={500} placeholder="https:// または #menu" onChange={(v) => set(`items.${i}.url`, v)} hint="入れると、見出しがリンクになります。" />
-            {section.variant === "latest" && <ImageField pageId={pageId} value={it.image} onChange={(url) => set(`items.${i}.image`, url, false)} compact hint="写真は任意です（最新の 1 件に使います）。無いときは、日付を大きく出します。" />}
+            {section.variant === "latest" && (
+              <>
+                <ImageField pageId={pageId} value={it.image} onChange={(url) => set(`items.${i}.image`, url, false)} compact hint="写真は任意です（最新の 1 件に使います）。無いときは、日付を大きく出します。" />
+                {it.image && <PhotoAltField sectionId={section.id} path={`items.${i}.imageAlt`} value={it.imageAlt} onChange={(v) => set(`items.${i}.imageAlt`, v)} />}
+              </>
+            )}
           </>
         )}
       />

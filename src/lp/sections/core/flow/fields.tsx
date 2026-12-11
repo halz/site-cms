@@ -2,7 +2,7 @@
 
 import { sectionList } from "@/lp/core/doc";
 import { type FieldsProps } from "@/lp/editor/field-kit";
-import { EyebrowField, ImageField, ListEditor, TextField } from "@/lp/editor/fields";
+import { EyebrowField, ImageField, ListEditor, PhotoAltField, TextField } from "@/lp/editor/fields";
 import { FLOW_LIMITS } from "./def";
 
 const L = FLOW_LIMITS;
@@ -28,7 +28,14 @@ export function FlowFields({ section, set, pageId }: FieldsProps<"flow">) {
         ]}
         onText={(i, k, v) => set(`steps.${i}.${k}`, v)}
         onItems={(steps) => set("steps", steps, false)}
-        extra={(st, i) => section.variant === "photo" && <ImageField pageId={pageId} value={st.image} onChange={(url) => set(`steps.${i}.image`, url, false)} compact hint="写真は任意です。無いステップは大きな番号の面になります。" />}
+        extra={(st, i) =>
+          section.variant === "photo" && (
+            <>
+              <ImageField pageId={pageId} value={st.image} onChange={(url) => set(`steps.${i}.image`, url, false)} compact hint="写真は任意です。無いステップは大きな番号の面になります。" />
+              {st.image && <PhotoAltField sectionId={section.id} path={`steps.${i}.imageAlt`} value={st.imageAlt} onChange={(v) => set(`steps.${i}.imageAlt`, v)} />}
+            </>
+          )
+        }
       />
       {p.steps.length < 3 && <p className="text-[12px] leading-relaxed text-soft">ステップは 3 つ以上がおすすめです（1 つだけだと、流れとして伝わりにくくなります）。</p>}
     </div>

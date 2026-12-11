@@ -5,7 +5,7 @@ import { db } from "@/db/client";
 import { auditLogs } from "@/db/schema";
 import { generateJson } from "@/lib/ai/client";
 import { getAiSettings, isAiFeatureReady } from "@/lib/ai/settings";
-import { auditActor } from "@/lib/auth";
+import { auditActor, isGodMode } from "@/lib/auth";
 import { countLpAiThisMonth } from "@/lib/data/ai-usage";
 import { audit } from "@/lib/data/audit";
 import { AI_PROVIDER_LABELS, lpAiRemaining } from "@/lib/domain/ai";
@@ -34,6 +34,7 @@ export const lpHost: LpHost = {
       return { enabled: s.enabled, edit, publish, view: edit || publish };
     },
     actor: () => auditActor(),
+    isProvider: () => isGodMode(),
   },
 
   audit: {

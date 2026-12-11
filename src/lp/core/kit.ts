@@ -53,6 +53,13 @@ export const EYEBROW_MAX = 24;
 // ---- 保存値の正規化の部品 ----
 
 export const str = (v: unknown, max: number, fallback = ""): string => (typeof v === "string" ? v.slice(0, max) : fallback);
+/** 文字数は「文字単位」(Unicode のコードポイント)で数えて切る。「𠮷」や絵文字を 2 と数えず、文字の途中で切らない */
+export const clipChars = (s: string, max: number): string => {
+  const chars = Array.from(s);
+  return chars.length > max ? chars.slice(0, max).join("") : s;
+};
+/** str の文字単位版。検索まわりの欄(タイトル・説明・写真の説明)だけが使う。ほかの欄は str のまま(公開の出力を変えない) */
+export const strc = (v: unknown, max: number, fallback = ""): string => (typeof v === "string" ? clipChars(v, max) : fallback);
 export const bool = (v: unknown, fallback: boolean): boolean => (typeof v === "boolean" ? v : fallback);
 export const obj = (v: unknown): Record<string, unknown> => (v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : {});
 

@@ -1,10 +1,13 @@
 // ギャラリー
 import { galleryCols } from "@/lp/core/columns";
+import { altFor } from "@/lp/core/seo-alt";
 import { colsAttr, LeadHint, Headline, EmptyHint, h2, itemAttrs, LEGACY_LOOK, Photo, sectionPad, type SectionProps, wrap } from "@/lp/ui/section-kit";
+import { gallery } from "./def";
 
 export function Gallery({ section: s, text, editing, look: k = LEGACY_LOOK }: SectionProps<"gallery">) {
   const p = s.props;
   if (!p.images.length && !editing) return null;
+  const spots = gallery.photos!(p, s.variant);
   const caption = (i: number, value: string) => text({ sectionId: s.id, path: `images.${i}.caption`, value, as: "p", className: "mt-2 text-[12px] leading-snug text-(--lp-muted)" });
   const scroll = s.variant === "scroll";
   // 新方式の写真の幅(core/columns.ts の galleryCols): 1 枚は大きく 1 枚 / 2 枚は 2 列 / 3 枚は 3 列(スマホは 2 列) / 4 枚は 2×2 / 5〜6 枚は 3 列 / 7 枚以上は 4 列。項目の間(--lp-gap-*)を引いて等分する
@@ -35,7 +38,7 @@ export function Gallery({ section: s, text, editing, look: k = LEGACY_LOOK }: Se
             {p.images.map((im, i) => (
               <li key={i} className="w-[72%] shrink-0 snap-start @3xl:w-[340px]" {...itemAttrs(editing, "images", i, "写真")}>
                 <div className="aspect-[4/5] overflow-hidden rounded-2xl" {...k.at("img")}>
-                  <Photo src={im.src} editing={editing} path={`images.${i}.src`} label={`${i + 1} 枚目`} />
+                  <Photo src={im.src} editing={editing} path={`images.${i}.src`} label={`${i + 1} 枚目`} alt={altFor(spots, `images.${i}.src`)} />
                 </div>
                 {caption(i, im.caption)}
               </li>
@@ -46,7 +49,7 @@ export function Gallery({ section: s, text, editing, look: k = LEGACY_LOOK }: Se
             {p.images.map((im, i) => (
               <li key={i} className={k.styled ? tile : "w-[calc(50%-4px)] @3xl:w-[calc(33.333%-8px)]"} {...itemAttrs(editing, "images", i, "写真")}>
                 <div className="aspect-square overflow-hidden rounded-xl" {...k.at("img")}>
-                  <Photo src={im.src} editing={editing} path={`images.${i}.src`} label={`${i + 1} 枚目`} />
+                  <Photo src={im.src} editing={editing} path={`images.${i}.src`} label={`${i + 1} 枚目`} alt={altFor(spots, `images.${i}.src`)} />
                 </div>
                 {caption(i, im.caption)}
               </li>

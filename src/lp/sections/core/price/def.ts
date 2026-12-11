@@ -1,5 +1,6 @@
-import { bool, image, list, LP_LIST_MAX, pickItems, str } from "@/lp/core/kit";
+import { bool, image, list, LP_LIST_MAX, pickItems, str, strc } from "@/lp/core/kit";
 import { defineSection } from "@/lp/core/section-def";
+import { ALT_MAX, resolveAlt } from "@/lp/core/seo-alt";
 
 /** 税の表示。incl = 税込 / excl = 税別 / none = 書かない */
 export const PRICE_TAX = ["incl", "excl", "none"] as const;
@@ -9,7 +10,7 @@ export type PriceTax = (typeof PRICE_TAX)[number];
 export const PRICE_LIMITS = { eyebrow: 24, heading: 24, lead: 60, categoryName: 12, categoryNote: 40, name: 20, price: 12, unit: 6, duration: 8, desc: 60, tag: 4, footnote: 120 } as const;
 
 /** from = 価格のあとに「〜」を付ける(「◯円から」) / unit = 単位(例: 1㎡) / photo = 「写真つき」のデザインだけで使う */
-export type PriceRow = { name: string; price: string; from: boolean; unit: string; duration: string; desc: string; tag: string; photo: string | null };
+export type PriceRow = { name: string; price: string; from: boolean; unit: string; duration: string; desc: string; tag: string; photo: string | null; photoAlt: string };
 export type PriceCategory = { name: string; note: string; rows: PriceRow[] };
 export type PriceProps = { eyebrow: string; heading: string; lead: string; categories: PriceCategory[]; taxLabel: PriceTax; footnote: string };
 
@@ -30,7 +31,7 @@ export function shownPriceCategories(cats: PriceCategory[], editing = false): Sh
 }
 
 /** 新しく足す行(空) */
-export const newPriceRow = (): PriceRow => ({ name: "", price: "", from: false, unit: "", duration: "", desc: "", tag: "", photo: null });
+export const newPriceRow = (): PriceRow => ({ name: "", price: "", from: false, unit: "", duration: "", desc: "", tag: "", photo: null, photoAlt: "" });
 /**
  * 保存済みのページの正規化で、値が欠けていたとき(壊れた値・古い値)に使う文章。新しく足すセクションの既定の文章(defaults)を直しても、
  * 保存済みのページの表示は変わらないように、これまでの既定のまま固定する(P6b。新しいセクションの既定の文章だけを変える)
@@ -95,6 +96,7 @@ export const price = defineSection<"price", PriceProps>({
             desc: str(r.desc, PRICE_LIMITS.desc),
             tag: str(r.tag, PRICE_LIMITS.tag),
             photo: image(r.photo),
+            photoAlt: strc(r.photoAlt, ALT_MAX),
           })),
         }))
       : FALLBACK_CATEGORIES(),
@@ -107,6 +109,12 @@ export const price = defineSection<"price", PriceProps>({
     { path: "categories.*.rows", label: "料金の行", max: LP_LIST_MAX.priceRows, create: newPriceRow },
   ],
   rich: ["lead"],
+  // 写真の説明(alt): 自分の説明 → 品名 → (写真が 1 枚だけのとき)見出し。写真つきだけ。品名が空の行は公開ページに出ない
+  photos: (p, variant) => {
+    if (variant !== "photo") return [];
+    const xs = shownPriceCategories(p.categories).flatMap((c) => c.rows.filter((r) => r.row.photo).map((r) => ({ row: r.row, path: `categories.${c.ci}.rows.${r.ri}` })));
+    return xs.map((x, n) => ({ path: `${x.path}.photo`, altPath: `${x.path}.photoAlt`, alt: resolveAlt(x.row.photoAlt, x.row.name, xs.length === 1 ? p.heading : ""), label: `${n + 1} 枚目` }));
+  },
   headerLinkLabel: "料金",
   usesImage: (variant) => variant === "photo",
   ai: {

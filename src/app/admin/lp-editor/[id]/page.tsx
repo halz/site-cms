@@ -10,6 +10,8 @@ import { lpPublicUrl } from "@/lp/core/routing";
 import { requireLpView } from "@/lp/server/guards";
 import { lpUrlOptions } from "@/lp/server/origin";
 import { LpEditor } from "@/lp/editor/editor";
+import { loadSeoBase, seoContextFor } from "@/lp/server/seo-check";
+import { listLpPages } from "@/lp/server/store";
 
 export const metadata: Metadata = { title: "LP を編集" };
 
@@ -18,12 +20,15 @@ export default async function LpEditorPage({ params, searchParams }: PageProps<"
   await connection();
   const access = await requireLpView();
   const { id } = await params;
-  const { welcome } = await searchParams;
+  const { welcome, fix } = await searchParams;
   const page = await getLpPage(Number(id));
   if (!page) notFound();
   if (!access.edit) redirect(`/admin/lp/${page.id}`);
   // 編集画面では地図を読み込まず目印を出す(縮小表示がいくつも並ぶため)
   const [data, urlOpts, ai, { site: lpSite, saved: siteSaved }, navPages, homeHeader] = await Promise.all([lpHost.data.load({ live: false }), lpUrlOptions(), lpHost.ai.status(), readLpSite(), listLpNavPages(), getHomeHeader()]);
+  // 検索での見つかりやすさのチェックに要る入力(下書きの数え直しは、編集画面のブラウザでする)。提供側の項目(お店専用のドメイン)は Godmode の人にだけ
+  const [allPages, god] = await Promise.all([listLpPages(), lpHost.auth.isProvider()]);
+  const seo = seoContextFor(await loadSeoBase({ includeProvider: god, data }), allPages, page);
   return (
     <LpEditor
       page={{ id: page.id, title: page.title, updatedAt: page.updatedAt, draft: page.draft, published: page.published }}
@@ -36,6 +41,8 @@ export default async function LpEditorPage({ params, searchParams }: PageProps<"
       allowedTypes={availableSectionTypes(lpHost.features().sources)}
       // 見本から作った直後: サンプルの文章を書き換える案内を出す
       welcome={welcome === "template"}
+      seo={seo}
+      initialFix={typeof fix === "string" ? fix : null}
       // サイト共通のナビ・フッター(編集画面では、下書きのページも並べる。ページは移動しない)
       site={buildSiteView(lpSite, navPages, page.id, { saved: siteSaved, preview: true, homeHeader })}
       // 太字・リンクの道具で、リンク先に選べるページ(公開中・下書きの両方。自分のページも)

@@ -5,12 +5,15 @@
 // 見出しも説明も空のステップは公開ページでは出さず、番号を詰める。所要時間が空なら札を出さない
 import type { CSSProperties } from "react";
 import { flowCols } from "@/lp/core/columns";
+import { altFor } from "@/lp/core/seo-alt";
 import { EmptyHint, itemAttrs, LEGACY_LOOK, Photo, photoAttrs, SectionHead, sectionPad, type SectionProps, shownItems, wrap } from "@/lp/ui/section-kit";
+import { flow as def } from "./def";
 
 const pad2 = (n: number) => String(n).padStart(2, "0");
 
 export function Flow({ section: s, text, editing = false, look: k = LEGACY_LOOK }: SectionProps<"flow">) {
   const p = s.props;
+  const spots = def.photos!(p, s.variant);
   const steps = shownItems(p.steps, editing, (x) => Boolean(x.title.trim() || x.body.trim()));
   if (!steps.length && !editing) return null;
   // 列数・番号の有無を決める個数(n): 新方式は「公開ページに出る個数」(core/rhythm.ts の counts。編集画面で打っている間は固定)。従来方式は、画面に並ぶ個数のまま。
@@ -57,7 +60,7 @@ export function Flow({ section: s, text, editing = false, look: k = LEGACY_LOOK 
                   <div className={`relative w-full ${st.image || anyPhoto ? "aspect-[4/3]" : "h-20"} ${compact ? "hidden @3xl:block" : ""}`}>
                     {st.image ? (
                       <>
-                        <Photo src={st.image} editing={editing} path={`steps.${i}.image`} label={`流れ ${kk + 1} 番目`} />
+                        <Photo src={st.image} editing={editing} path={`steps.${i}.image`} label={`流れ ${kk + 1} 番目`} alt={altFor(spots, `steps.${i}.image`)} />
                         {numbered && (
                           <span className={`absolute top-3 left-3 flex size-10 items-center justify-center rounded-full bg-(--lp-accent) text-[15px] leading-none font-semibold text-(--lp-accent-fg) tabular-nums${k.cls("lp-latin")}`} {...k.at("chip")} aria-hidden>
                             {pad2(kk + 1)}

@@ -26,8 +26,8 @@ export type LpPageKind = {
 
 /** 小さなメインビジュアル(見出しだけ。写真・ボタンなし)。説明は、無ければ空(あとから足せる) */
 const head = (eyebrow: string, title: string, lead = "") => templateSection("hero", "compact", { eyebrow, title, lead, button: { label: "", kind: "booking", url: "" }, image: null });
-const row = (name: string, price: string, desc: string, o: { from?: boolean; duration?: string } = {}) => ({ name, price, from: o.from ?? false, unit: "", duration: o.duration ?? "", desc, tag: "", photo: null });
-const person = (name: string, role: string, bio: string) => ({ name, role, bio, facts: ["経験 ◯ 年", "", ""], photo: null, links: [...NO_LINKS] });
+const row = (name: string, price: string, desc: string, o: { from?: boolean; duration?: string } = {}) => ({ name, price, from: o.from ?? false, unit: "", duration: o.duration ?? "", desc, tag: "", photo: null, photoAlt: "" });
+const person = (name: string, role: string, bio: string) => ({ name, role, bio, facts: ["経験 ◯ 年", "", ""], photo: null, photoAlt: "", links: [...NO_LINKS] });
 const cta = () => templateSection("cta", "band", {});
 
 export const LP_PAGE_KINDS: readonly LpPageKind[] = [
@@ -115,8 +115,8 @@ export const LP_PAGE_KINDS: readonly LpPageKind[] = [
       head("NEWS", "お知らせ"),
       templateSection("news", "list", {
         items: [
-          { date: "", title: "例: ◯月の営業日のお知らせ", body: "お休みや営業時間の変更を、お知らせします。", tag: "営業", url: "", image: null },
-          { date: "", title: "例: 新しいメニューのご案内", body: "新しいメニューや期間限定のご案内を、お知らせします。", tag: "新着", url: "", image: null },
+          { date: "", title: "例: ◯月の営業日のお知らせ", body: "お休みや営業時間の変更を、お知らせします。", tag: "営業", url: "", image: null, imageAlt: "" },
+          { date: "", title: "例: 新しいメニューのご案内", body: "新しいメニューや期間限定のご案内を、お知らせします。", tag: "新着", url: "", image: null, imageAlt: "" },
         ],
       }),
       cta(),

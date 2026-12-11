@@ -6,19 +6,20 @@ import { PageHeader } from "@/components/page-header";
 import { InstagramIcon, MapPinIcon } from "@/components/editor-icons";
 import { getFaviconVersion, getSettings } from "@/lib/settings";
 import { socialAccess } from "@/lib/social/access";
-import { getLpSettings, LpSiteSettingsForm } from "@/lp/public";
+import { getLpSettings, LpFromBack, LpSiteSettingsForm } from "@/lp/public";
 import { FaviconForm } from "./favicon-form";
 import { SettingsForm } from "./settings-form";
 
 export const metadata: Metadata = { title: "設定" };
 
-export default async function SettingsPage() {
+export default async function SettingsPage({ searchParams }: PageProps<"/admin/settings">) {
   // DB の最新状態を毎回表示する(ビルド時に静的生成させない)
   await connection();
-  const [s, lp, iconVersion, lpSettings] = await Promise.all([getSettings(), socialAccess(), getFaviconVersion(), getLpSettings()]);
+  const [s, lp, iconVersion, lpSettings, sp] = await Promise.all([getSettings(), socialAccess(), getFaviconVersion(), getLpSettings(), searchParams]);
   return (
     <div className="mx-auto max-w-3xl space-y-4">
       <PageHeader title="設定" />
+      <LpFromBack from={sp.from} />
       <ul className="list">
         {lp.view && (
           <>

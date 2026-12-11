@@ -4,9 +4,10 @@ import { createContext, type ReactNode, useContext, useId, useRef, useState } fr
 import { ChevronDown, ChevronUp, ImageIcon, PlusIcon, resizeImage, TrashIcon } from "@/lp/host/ui";
 import { autoEyebrow } from "@/lp/core/chapters";
 import type { LpButton, LpLinkData, LpSectionType } from "@/lp/core/doc";
-import { EYEBROW_MAX } from "@/lp/core/kit";
+import { clipChars, EYEBROW_MAX } from "@/lp/core/kit";
 import type { ListDef } from "@/lp/core/section-def";
 import { pageHrefId, parseRich } from "@/lp/core/rich";
+import { ALT_MAX, fieldDomId } from "@/lp/core/seo-alt";
 import { uploadImage } from "./actions";
 import type { LinkPage } from "./rich-toolbar";
 
@@ -65,7 +66,9 @@ export function TextField({
   rows = 3,
   placeholder,
   maxLength,
+  maxChars,
   hint,
+  fieldId,
 }: {
   label: string;
   value: string;
@@ -74,23 +77,37 @@ export function TextField({
   rows?: number;
   placeholder?: string;
   maxLength?: number;
+  /** 文字単位の上限(「𠮷」や絵文字を 2 と数えない。超えた分は入れない)。maxLength の代わりに使う */
+  maxChars?: number;
   hint?: string;
+  /** 「直す」で、この欄に直接フォーカスを当てるための id(fieldDomId)。省略すると自動の id */
+  fieldId?: string;
 }) {
-  const id = useId();
+  const auto = useId();
+  const id = fieldId ?? auto;
+  const change = (v: string) => onChange(maxChars === undefined ? v : clipChars(v, maxChars));
   return (
     <div>
       <label className="label" htmlFor={id}>
         {label}
       </label>
       {multiline ? (
-        <textarea id={id} className="field" rows={rows} value={value} maxLength={maxLength} placeholder={placeholder} onChange={(e) => onChange(e.target.value)} />
+        <textarea id={id} className="field" rows={rows} value={value} maxLength={maxLength} placeholder={placeholder} onChange={(e) => change(e.target.value)} />
       ) : (
-        <input id={id} className="field" value={value} maxLength={maxLength} placeholder={placeholder} onChange={(e) => onChange(e.target.value)} />
+        <input id={id} className="field" value={value} maxLength={maxLength} placeholder={placeholder} onChange={(e) => change(e.target.value)} />
       )}
       {multiline && <PageLinkList value={value} />}
       {hint && <p className="mt-1.5 text-[12px] leading-relaxed text-soft">{hint}</p>}
     </div>
   );
+}
+
+/** 写真の説明の欄の案内(1 か所で使う文。ギャラリーは、写真の並びの上に 1 回だけ出す) */
+export const ALT_HINT = "検索や読み上げのために使います。画面には出ません。空のままなら、近くの文字を使います";
+
+/** 写真の説明の欄(写真の下に置く)。空のままなら、近くの文字(名前・見出しなど)を使う。path = 内容(props)の中の場所(例: "items.2.imageAlt") */
+export function PhotoAltField({ sectionId, path, value, onChange }: { sectionId: string; path: string; value: string; onChange: (v: string) => void }) {
+  return <TextField label="写真の説明" value={value} maxChars={ALT_MAX} placeholder="例: 窓際の席" hint={ALT_HINT} fieldId={fieldDomId(sectionId, path)} onChange={onChange} />;
 }
 
 export function Toggle({ label, checked, onChange, hint }: { label: string; checked: boolean; onChange: (v: boolean) => void; hint?: string }) {
@@ -364,16 +381,21 @@ export function ListEditor<T extends Record<string, unknown>>({
 /** ギャラリーの写真(複数をまとめて追加・説明・並べ替え・削除) */
 export function GalleryField({
   pageId,
+  sectionId,
   images,
   max,
   onCaption,
+  onAlt,
   onImages,
 }: {
   pageId: number;
-  images: { src: string; caption: string }[];
+  /** 写真の説明の欄の id(fieldDomId)に使う */
+  sectionId: string;
+  images: { src: string; caption: string; alt: string }[];
   max: number;
   onCaption: (i: number, v: string) => void;
-  onImages: (images: { src: string; caption: string }[]) => void;
+  onAlt: (i: number, v: string) => void;
+  onImages: (images: { src: string; caption: string; alt: string }[]) => void;
 }) {
   const input = useRef<HTMLInputElement>(null);
   const { busy, error, uploadAll } = useLpImageUpload(pageId);
@@ -386,12 +408,24 @@ export function GalleryField({
   };
   return (
     <div className="space-y-3">
+      {images.length > 0 && (
+        <p className="text-[12px] leading-relaxed text-soft">
+          「キャプション」は写真の下に出ます。「写真の説明」: {ALT_HINT}
+        </p>
+      )}
       {images.map((im, i) => (
         <div key={`${im.src}-${i}`} className="flex gap-3 rounded-lg border border-border p-2">
           {/* eslint-disable-next-line @next/next/no-img-element -- アップロードした写真の確認 */}
           <img src={im.src} alt="" className="size-20 shrink-0 rounded-md object-cover" />
           <div className="min-w-0 flex-1 space-y-1.5">
-            <input className="field" aria-label={`写真 ${i + 1} の説明`} value={im.caption} maxLength={80} placeholder="説明（任意）" onChange={(e) => onCaption(i, e.target.value)} />
+            <label className="block">
+              <span className="label">キャプション</span>
+              <input className="field" aria-label={`写真 ${i + 1} のキャプション`} value={im.caption} maxLength={80} placeholder="キャプション（任意）" onChange={(e) => onCaption(i, e.target.value)} />
+            </label>
+            <label className="block">
+              <span className="label">写真の説明</span>
+              <input id={fieldDomId(sectionId, `images.${i}.alt`)} className="field" aria-label={`写真 ${i + 1} の写真の説明`} value={im.alt} placeholder="例: 窓際の席" onChange={(e) => onAlt(i, clipChars(e.target.value, ALT_MAX))} />
+            </label>
             <div className="flex items-center gap-1">
               <button type="button" className="btn-icon-ghost" aria-label={`写真 ${i + 1} を前へ`} disabled={i === 0} onClick={() => move(i, -1)}>
                 <ChevronUp />
@@ -423,7 +457,7 @@ export function GalleryField({
           let acc = images;
           if (files.length)
             void uploadAll(files, (url) => {
-              acc = [...acc, { src: url, caption: "" }];
+              acc = [...acc, { src: url, caption: "", alt: "" }];
               onImages(acc);
             }).finally(() => {
               if (input.current) input.current.value = "";
@@ -448,7 +482,7 @@ export function InstagramPicker({
   posts: { id: string; src: string; alt: string }[];
   current: string[];
   room: number;
-  onAdd: (items: { src: string; caption: string }[]) => void;
+  onAdd: (items: { src: string; caption: string; alt: string }[]) => void;
 }) {
   const [open, setOpen] = useState(false);
   const [picked, setPicked] = useState<string[]>([]);
@@ -493,7 +527,7 @@ export function InstagramPicker({
           className="btn-primary flex-1"
           disabled={!picked.length}
           onClick={() => {
-            onAdd(picked.map((src) => ({ src, caption: "" })));
+            onAdd(picked.map((src) => ({ src, caption: "", alt: "" })));
             setPicked([]);
             setOpen(false);
           }}

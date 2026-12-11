@@ -130,7 +130,7 @@ describe("LP の内容", () => {
     const [reasons, gallery, staff, campaign, voices] = doc.sections;
     expect(reasons.type === "reasons" && reasons.props.items).toHaveLength(6);
     expect(reasons.type === "reasons" && reasons.props.items[0]).toEqual({ title: "理由0", body: "" });
-    expect(gallery.type === "gallery" && gallery.props.images).toEqual([{ src: "/site-assets/abc", caption: "" }]);
+    expect(gallery.type === "gallery" && gallery.props.images).toEqual([{ src: "/site-assets/abc", caption: "", alt: "" }]);
     expect(staff.type === "staff" && staff.props.members).toEqual([
       { staffId: 1, hidden: false, photo: null, bio: "a" },
       { staffId: 2, hidden: true, photo: null, bio: "" },
@@ -347,7 +347,7 @@ describe("LP 機能のオン・オフと転送先", () => {
   });
   it("オフ + 転送が有効 + URL があるときだけ転送する", () => {
     const s = normalizeLpSettings({ enabled: false, offRedirect: true, offRedirectUrl: "https://example.com/closed", adminOrigin: "https://app.example.com/settings" });
-    expect(s).toEqual({ enabled: false, offRedirect: true, offRedirectUrl: "https://example.com/closed", adminOrigin: "https://app.example.com", businessKind: "", bookingUrl: null, contacts: [], ...DEFAULT_SEO_SETTINGS });
+    expect(s).toEqual({ enabled: false, offRedirect: true, offRedirectUrl: "https://example.com/closed", adminOrigin: "https://app.example.com", businessKind: "", bookingUrl: null, contacts: [], gbpCheck: null, ...DEFAULT_SEO_SETTINGS });
     expect(offRedirectTarget(s)).toBe("https://example.com/closed");
     expect(offRedirectTarget({ ...s, enabled: true })).toBeNull(); // オンの間は転送しない
     expect(offRedirectTarget({ ...s, offRedirect: false })).toBeNull();

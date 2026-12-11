@@ -1,6 +1,7 @@
 import { INDUSTRY_HEAD } from "@/lp/core/industry";
-import { image, list, LP_LIST_MAX, pickItems, str } from "@/lp/core/kit";
+import { image, list, LP_LIST_MAX, pickItems, str, strc } from "@/lp/core/kit";
 import { defineSection } from "@/lp/core/section-def";
+import { ALT_MAX, resolveAlt } from "@/lp/core/seo-alt";
 
 /** 入力の上限(デザイン仕様 2.1) */
 export const WORKS_LIMITS = { ...INDUSTRY_HEAD, axis: 6, specLabel: 6, title: 24, tag: 10, spec: 20, no: 6 } as const;
@@ -16,10 +17,10 @@ export const WORKS_FILTER_MIN_ITEMS = 5;
 export const WORKS_INITIAL = { grid: 6, table: 8, compare: 4 } as const;
 
 /** tagA・tagB = 絞り込みの軸 1・2 の値 / spec = 仕様の表の値(specLabels の順) / image = 完成の写真(compare では AFTER)/ imageBefore = compare の BEFORE / no = 通し番号の固定(空なら並び順) */
-export type WorksItem = { title: string; tagA: string; tagB: string; spec: string[]; image: string | null; imageBefore: string | null; no: string };
+export type WorksItem = { title: string; tagA: string; tagB: string; spec: string[]; image: string | null; imageAlt: string; imageBefore: string | null; imageBeforeAlt: string; no: string };
 export type WorksProps = { eyebrow: string; heading: string; lead: string; axisLabels: string[]; specLabels: string[]; items: WorksItem[] };
 
-export const newWorksItem = (): WorksItem => ({ title: "", tagA: "", tagB: "", spec: Array.from({ length: WORKS_SPEC_ROWS }, () => ""), image: null, imageBefore: null, no: "" });
+export const newWorksItem = (): WorksItem => ({ title: "", tagA: "", tagB: "", spec: Array.from({ length: WORKS_SPEC_ROWS }, () => ""), image: null, imageAlt: "", imageBefore: null, imageBeforeAlt: "", no: "" });
 
 /**
  * 公開ページに出る事例(題名か写真のどちらかがある事例。一覧表は写真を持たないので、題名が空の事例は出ない)。
@@ -55,7 +56,7 @@ export const works = defineSection<"works", WorksProps>({
     lead: "お客様・エリア・内容・工期つきで、実際の事例をご紹介します。",
     axisLabels: ["業種", "種類"],
     specLabels: ["お客様", "エリア", "内容", "工期"],
-    items: ["A", "B", "C"].map((c) => ({ title: `事例のタイトル ${c}`, tagA: `業種 ${c}`, tagB: `種類 ${c}`, spec: ["◯◯◯◯", "◯◯市", "内容を 1 行で書きます", "◯日"], image: null, imageBefore: null, no: "" })),
+    items: ["A", "B", "C"].map((c) => ({ title: `事例のタイトル ${c}`, tagA: `業種 ${c}`, tagB: `種類 ${c}`, spec: ["◯◯◯◯", "◯◯市", "内容を 1 行で書きます", "◯日"], image: null, imageAlt: "", imageBefore: null, imageBeforeAlt: "", no: "" })),
   }),
   normalize: (o, d) => ({
     eyebrow: str(o.eyebrow, WORKS_LIMITS.eyebrow, d.eyebrow),
@@ -70,7 +71,9 @@ export const works = defineSection<"works", WorksProps>({
           tagB: str(x.tagB, WORKS_LIMITS.tag),
           spec: Array.from({ length: WORKS_SPEC_ROWS }, (_, i) => str(Array.isArray(x.spec) ? x.spec[i] : undefined, WORKS_LIMITS.spec)),
           image: image(x.image),
+          imageAlt: strc(x.imageAlt, ALT_MAX),
           imageBefore: image(x.imageBefore),
+          imageBeforeAlt: strc(x.imageBeforeAlt, ALT_MAX),
           no: str(x.no, WORKS_LIMITS.no),
         }))
       : d.items,
@@ -78,6 +81,18 @@ export const works = defineSection<"works", WorksProps>({
   needs: [],
   lists: [{ path: "items", label: "事例", max: LP_LIST_MAX.works, create: newWorksItem }],
   rich: ["lead"],
+  // 写真の説明(alt): 自分の説明 → 事例の題名(完成・ビフォーとも)→ (写真が 1 枚だけのとき)見出し。グリッド・ビフォーアフターだけ(一覧表は写真なし)。
+  // ビフォーアフターは、BEFORE があるとき BEFORE → AFTER の順で 2 枚とも出る(BEFORE が無い事例は AFTER だけ)
+  photos: (p, variant) => {
+    if (variant === "table") return [];
+    const raw: { path: string; altPath: string; own: string; title: string; label: string }[] = [];
+    p.items.forEach((it, i) => {
+      if (!worksFilled(it, variant)) return;
+      if (variant === "compare" && it.imageBefore) raw.push({ path: `items.${i}.imageBefore`, altPath: `items.${i}.imageBeforeAlt`, own: it.imageBeforeAlt, title: it.title, label: `事例 ${i + 1} の BEFORE` });
+      if (it.image) raw.push({ path: `items.${i}.image`, altPath: `items.${i}.imageAlt`, own: it.imageAlt, title: it.title, label: `事例 ${i + 1}${variant === "compare" ? " の AFTER" : ""}` });
+    });
+    return raw.map((r) => ({ path: r.path, altPath: r.altPath, alt: resolveAlt(r.own, r.title, raw.length === 1 ? p.heading : ""), label: r.label }));
+  },
   headerLinkLabel: "施工事例",
   usesImage: (variant) => variant !== "table",
   addGroup: "industry",

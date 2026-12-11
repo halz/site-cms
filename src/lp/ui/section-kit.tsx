@@ -245,13 +245,14 @@ export function LeadHint({ look, editing, heading, lead }: { look: LpLook; editi
 /**
  * 写真の枠。写真が無いときは配色に合わせた淡い面を出す。
  * 編集画面(editing)で path(写真の場所。例: "steps.1.image")を渡すと、画面の上で写真を差し替えるための印を付ける
- * (data-lp-photo・フォーカスできる・読み上げの名前)。道具そのもの(ボタン・枠)は編集画面が重ねて描く。公開ページの HTML は変わらない
+ * (data-lp-photo・フォーカスできる・読み上げの名前)。道具そのもの(ボタン・枠)は編集画面が重ねて描く。公開ページの HTML は変わらない。
+ * alt = 写真の説明(中身の写真だけ。core/seo-alt.ts の altFor で決める。省略すると空 = 飾り)
  */
-export function Photo({ src, className = "", editing = false, path, label }: { src: string | null; className?: string; editing?: boolean; path?: string; label?: string }) {
+export function Photo({ src, className = "", editing = false, path, label, alt = "" }: { src: string | null; className?: string; editing?: boolean; path?: string; label?: string; alt?: string }) {
   const mark = editing && path ? photoAttrs(path, label, src === null) : null;
   return src ? (
     // eslint-disable-next-line @next/next/no-img-element -- お客様がアップロードした画像。サイズが決まっていないので img で出す
-    <img src={src} alt="" className={`size-full object-cover ${className}`} {...mark} />
+    <img src={src} alt={alt} className={`size-full object-cover ${className}`} {...mark} />
   ) : (
     <div className={`flex size-full items-center justify-center bg-[linear-gradient(135deg,var(--lp-surface),var(--lp-line))] ${className}`} aria-hidden={mark ? undefined : true} {...mark}>
       {editing && !path && <span className="rounded-full bg-(--lp-bg)/80 px-4 py-2 text-[13px] text-(--lp-muted)">写真はサイドバーの「内容」で選べます</span>}
