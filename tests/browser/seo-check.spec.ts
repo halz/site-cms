@@ -155,7 +155,7 @@ test.describe("詳細のカード", () => {
     for (const w of ["SEO", "OGP", "alt", "クローラー", "順位", "アクセス数が増"]) expect(text, w).not.toContain(w);
     // K8: SNS の行の言葉(まだ登録していないとき)。シェア画像の言葉は、画像に描けない店名のときだけ出るので単体テストで確かめる
     const sns = page.locator("[data-seo-card] [data-seo-item='sns']");
-    await expect(sns).toContainText("Instagram のアカウントが登録されていません。登録すると、ページの下や、検索への情報にも使われます。");
+    await expect(sns).toContainText("SNS のアカウントが登録されていません。登録すると、ページの下や、検索への情報にも使われます。");
     await shotEl(sns, "k8-sns-row.png");
     await shot(page, "card-1280.png");
   });
@@ -493,24 +493,24 @@ test.describe("「直す」の動き", () => {
   test("設定の画面へ: ?from= つきで行き、戻る札で戻る(詳細 / 編集画面)", async ({ page }) => {
     await page.goto(`/admin/lp/${ID.a}`);
     await page.locator("[data-seo-card] [data-seo-fix='sns']").click();
-    await expect(page).toHaveURL(new RegExp(`/admin/settings/instagram\\?from=lpd-${ID.a}#instagramHandle$`));
-    // 行き先の Instagram のアカウントの欄にフォーカスが移り、ほかの設定の欄と同じ囲みが出る(K4)
-    await expect(page.locator("#instagramHandle")).toBeFocused();
-    await expect(page.locator("#instagramHandle")).toHaveClass(/seo-hl/);
+    await expect(page).toHaveURL(new RegExp(`/admin/settings\\?from=lpd-${ID.a}#sns-x$`));
+    // 行き先のカード「SNS・連絡先」の最初の欄(X)にフォーカスが移り、ほかの設定の欄と同じ囲みが出る(K4)
+    await expect(page.locator("#sns-x")).toBeFocused();
+    await expect(page.locator("#sns-x")).toHaveClass(/seo-hl/);
     const back = page.locator("[data-seo-from-back]");
     await expect(back).toHaveText("← 検索のチェックに戻る");
     expect((await back.boundingBox())!.height).toBeGreaterThanOrEqual(43.5);
-    await shotEl(page.locator("form:has(#instagramHandle)"), "k4-instagram-focus.png");
+    await shotEl(page.locator("form:has(#sns-x)"), "k4-sns-focus.png");
     await shot(page, "from-back.png", false);
     await back.click();
     await expect(page).toHaveURL(new RegExp(`/admin/lp/${ID.a}#seo$`));
 
-    // 編集画面から(パネルの「直す」)。店舗情報(電話)が空なら…ではなく、sns は Instagram 連携へ
+    // 編集画面から(パネルの「直す」)。sns は設定のカード「SNS・連絡先」へ
     await page.goto(`/admin/lp-editor/${ID.a}`);
     await page.locator("[data-open-seo]").click();
     await page.locator("[data-seo-panel] [data-seo-fix='sns']").click();
-    await expect(page).toHaveURL(new RegExp(`/admin/settings/instagram\\?from=lp-${ID.a}#instagramHandle$`));
-    await expect(page.locator("#instagramHandle")).toBeFocused();
+    await expect(page).toHaveURL(new RegExp(`/admin/settings\\?from=lp-${ID.a}#sns-x$`));
+    await expect(page.locator("#sns-x")).toBeFocused();
     await expect(page.locator("[data-seo-from-back]")).toHaveText("← ページの編集に戻る");
     await page.locator("[data-seo-from-back]").click();
     await expect(page).toHaveURL(new RegExp(`/admin/lp-editor/${ID.a}$`));
@@ -529,20 +529,27 @@ test.describe("「直す」の動き", () => {
     await expect(page.locator("[data-seo-from-back]")).toHaveAttribute("href", `/admin/lp/${ID.a}#seo`);
   });
 
-  test("設定の欄へ: 店舗情報(電話の欄)・検索に載せる・シェア画像・所有確認", async ({ page }) => {
+  test("設定の欄へ: 店舗情報(電話の欄)・SNS・連絡先・検索に載せる・シェア画像・所有確認", async ({ page }) => {
+    // 毎回、まっさらな読み込みで開く。同じ画面を # だけ変えて続けて開くと、前の読み込みの仕上げ(Next が URL を最初の # に戻し、LpFromBack がその欄へ移す)が
+    // 後から走って、あとの欄から最初の欄へフォーカスが戻ることがある(P10 で原因を確かめた)。実際の「直す」は、いつも新しく開く
+    const open = async (url: string) => {
+      await page.goto("about:blank");
+      await page.goto(url);
+    };
     for (const [anchor, id] of [
       ["shopName", "shopName"],
       ["shopAddress", "shopAddress"],
       ["shopPhone", "shopPhone"],
+      ["sns-x", "sns-x"],
     ] as const) {
-      await page.goto(`/admin/settings?from=lp-${ID.a}#${anchor}`);
+      await open(`/admin/settings?from=lp-${ID.a}#${anchor}`);
       await expect(page.locator(`#${id}`)).toBeFocused();
     }
-    await page.goto(`/admin/settings/search?from=lp-${ID.a}#seo-googleVerification`);
+    await open(`/admin/settings/search?from=lp-${ID.a}#seo-googleVerification`);
     await expect(page.locator("#seo-googleVerification")).toBeFocused();
-    await page.goto(`/admin/settings/search?from=lp-${ID.a}#seo-indexable-switch`);
+    await open(`/admin/settings/search?from=lp-${ID.a}#seo-indexable-switch`);
     await expect(page.locator("#seo-indexable-switch")).toBeFocused();
-    await page.goto(`/admin/settings/instagram?from=lp-${ID.a}#instagramHandle`);
+    await open(`/admin/settings/instagram?from=lp-${ID.a}#instagramHandle`);
     await expect(page.locator("#instagramHandle")).toBeFocused();
   });
 });
