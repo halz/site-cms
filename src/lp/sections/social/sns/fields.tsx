@@ -76,7 +76,7 @@ export function SnsFields({ section, data, set }: FieldsProps<"sns">) {
           );
         }}
       />
-      {embedCount >= SNS_EMBED_WARN && <Amber>埋め込みが {SNS_EMBED_WARN} 件を超えると、ページの表示が重くなります。案 B（リンクカード）もおすすめです</Amber>}
+      {embedCount >= SNS_EMBED_WARN && <Amber>埋め込みが {SNS_EMBED_WARN} 件以上あると、ページの表示が重くなります。案 B（リンクカード）もおすすめです</Amber>}
       {section.variant !== "links" && embeds > 0 && sns.privacyPageId === null && (
         <Amber>
           プライバシーについてのページを選ぶと、ここからリンクされます。{" "}

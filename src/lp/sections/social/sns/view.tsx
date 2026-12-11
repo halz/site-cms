@@ -53,8 +53,10 @@ export function Sns({ section: s, data, text, editing = false, look: k = LEGACY_
       <span className="lp-sns-plink">{text({ sectionId: s.id, path: "privacy", value: `[プライバシーについて](page:${sns.privacyPageId})`, rich: true, as: "span" })}</span>
     ) : null;
 
-  const nameOf = (r: Ok, i: number) => text({ sectionId: s.id, path: `items.${i}.title`, value: editing ? r.item.title : r.title, as: "span", className: "lp-sns-name" });
-  const openLabel = (r: Ok) => `${SNS_LABEL[r.kind]}で開く（別のタブ）`;
+  // 見出しが空のとき: 太い字はサービスの名前(YouTube など)。ドメインは、その下に 1 回だけ(sub / host)
+  const named = (r: Ok) => r.item.title.trim() !== "";
+  const nameOf = (r: Ok, i: number) => text({ sectionId: s.id, path: `items.${i}.title`, value: editing ? r.item.title : named(r) ? r.title : SNS_LABEL[r.kind], as: "span", className: "lp-sns-name" });
+  const openLabel = (r: Ok) => `${SNS_LABEL[r.kind]} で開く（別のタブ）`;
   const shape = "overflow-hidden rounded-2xl bg-(--lp-surface)";
 
   // ---- 部品 ----
@@ -110,6 +112,7 @@ export function Sns({ section: s, data, text, editing = false, look: k = LEGACY_
             // eslint-disable-next-line @next/next/no-img-element -- このサイトに置いた QR 画像(同じ場所から配る)。広い画面だけ CSS で出す
             <img className="lp-sns-qr" src={r.qr} alt="LINE の友だち追加の QR コード" width={132} height={132} loading="lazy" />
           )}
+          {r.qr && <p className="lp-sns-qrcap">スマホで読み取ると、友だち追加できます</p>}
         </div>
       );
     } else if (editing) {
@@ -118,6 +121,7 @@ export function Sns({ section: s, data, text, editing = false, look: k = LEGACY_
         <div className="lp-sns-emb" data-kind={r.kind} data-state="link" style={h === null ? undefined : { minHeight: h }}>
           <div className="lp-sns-ph" data-kind={r.kind} style={h === null ? undefined : { minHeight: h }}>
             <span>公開ページで表示されます</span>
+            {r.kind === "threads" && <span>幅が狭いときはリンクになります</span>}
             <span>{name}</span>
           </div>
         </div>
@@ -143,7 +147,7 @@ export function Sns({ section: s, data, text, editing = false, look: k = LEGACY_
             <Tile kind={r.kind} />
             <div className="lp-sns-hdtext">
               {nameOf(r, i)}
-              <span className="lp-sns-sub">{r.kind === "line" ? "友だち追加" : name}</span>
+              <span className="lp-sns-sub">{r.kind === "line" ? "友だち追加" : named(r) ? name : r.host}</span>
             </div>
             {editing ? (
               <span className="lp-sns-open" aria-hidden="true">

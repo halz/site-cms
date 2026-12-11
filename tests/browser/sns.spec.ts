@@ -7,9 +7,10 @@
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import type { Locator, Page } from "@playwright/test";
+import { normalizeLpDoc } from "@/lp/core/doc";
 import { SNS_LOAD_TIMEOUT_MS } from "@/lp/core/sns";
 import { expect, openDb, test } from "./fixtures";
-import { fakeExternals, deletePages, insertPage, item, type Item, SNS_SETTING_KEYS, snsDoc, URLS } from "./sns-util";
+import { fakeExternals, deletePages, insertPage, item, type Item, SNS_SETTING_KEYS, SPACER, snsDoc, URLS } from "./sns-util";
 import { restoreSteps, type SavedSetting, takeBaseline, writeSetting } from "./settings-baseline";
 import { runAll } from "./teardown";
 
@@ -41,12 +42,31 @@ async function setSite(sns: boolean) {
   await writeSetting("lp-site", { nav: { kind: "pages", homeLabel: "ホーム", items: [], autoAdd: true }, footer: { pages: true, hours: true, sns, note: "" }, header: null });
 }
 
+/** Threads の項目(投稿の ID だけ違う架空のもの) */
+/** 「◯◯ で見る」リンクの読み上げの名前(見えない注記は、間に空白が入って読まれる) */
+const see = (name: string) => new RegExp(`^${name} で見る\\s*（別のタブで開きます）$`);
+const thr = (n: number): Item => ({ kind: "threads", url: `https://www.threads.com/@sample.shop/post/Cabc123XY${n}`, title: `Threads ${n}` });
+const thrs = (n: number) => Array.from({ length: n }, (_, i) => thr(i + 1));
+const ig = (n: number): Item => ({ kind: "instagram", url: `https://www.instagram.com/p/Cabc123XY${n}/`, title: `Instagram ${n}` });
+const xs = (n: number): Item => ({ kind: "x", url: `https://x.com/sample_shop/status/12345678901234567${n}`, title: `X ${n}` });
+/** SNS・動画のセクションを、グループごとに 1 つずつ並べたページ(spacer = 先頭に背の高いセクションを足す) */
+const sections = (groups: Item[][], spacer = false) =>
+  normalizeLpDoc({
+    meta: { title: "", description: "" },
+    sections: [
+      { id: "h1", type: "hero", props: { title: "テスト店のご案内" } },
+      ...(spacer ? [SPACER("sp1"), SPACER("sp2")] : []),
+      ...groups.map((items, i) => ({ id: `sns${i + 1}`, type: "sns", variant: "cards", props: { eyebrow: "", heading: `SNS ${i + 1}`, lead: "", items } })),
+    ],
+  });
+const PAGES = ["cards", "consent", "links", "feature", "empty", "fail", "threads", "foot-on", "foot-off", "foot-none", "iframes", "notitle", "thr2off", "thr3off", "thr2on", "thr3on", "thrblock", "thr3one", "thrmix", "thrlate", "x2", "ig2"];
+
 const ALL_KINDS: Item[] = [item("x", "X の投稿"), item("instagram", "Instagram の投稿"), item("youtube", "YouTube の動画"), item("tiktok", "TikTok の動画"), item("facebook", "Facebook ページ"), item("threads", "Threads の投稿")];
 
 test.beforeAll(async () => {
   const c = await openDb();
   try {
-    for (const name of ["cards", "consent", "links", "feature", "empty", "fail", "threads", "foot-on", "foot-off", "foot-none"]) {
+    for (const name of PAGES) {
       const taken = await c.execute({ sql: "select id from lp_pages where slug = ?", args: [slug(name)] });
       if (taken.rows.length) throw new Error(`URL 名「${slug(name)}」のページが、すでにある。上書きも削除もしない(前の実行が途中で止まったのなら、そのページを手で消す)`);
     }
@@ -74,6 +94,18 @@ test.beforeAll(async () => {
   ID.empty = await insertPage(created, slug("empty"), "p10 出せる項目なし", snsDoc("cards", [{ kind: "line", url: "", title: "" }, { kind: "youtube", url: "https://evil.example/x", title: "" }], { heading: "出ないはずの見出し" }));
   ID.fail = await insertPage(created, slug("fail"), "p10 失敗", snsDoc("cards", [item("youtube", "動画"), item("x", "投稿")]));
   ID.threads = await insertPage(created, slug("threads"), "p10 Threads", snsDoc("cards", [item("threads", "Threads の投稿")]));
+  ID.iframes = await insertPage(created, slug("iframes"), "p10 iframe の種類", snsDoc("cards", [item("youtube", "動画"), item("tiktok", "動画")]));
+  ID.notitle = await insertPage(created, slug("notitle"), "p10 見出しなし", snsDoc("cards", [{ kind: "youtube", url: URLS.youtube, title: "" }, { kind: "facebook", url: URLS.facebook, title: "" }]));
+  ID.thr2off = await insertPage(created, slug("thr2off"), "p10 Threads 2 件", snsDoc("cards", thrs(2), { spacer: true }));
+  ID.thr3off = await insertPage(created, slug("thr3off"), "p10 Threads 3 件(3 つのセクション)", sections([[thr(1)], [thr(2)], [thr(3)]], true));
+  ID.thr2on = await insertPage(created, slug("thr2on"), "p10 Threads 2 件(確認つき)", snsDoc("cards", thrs(2), { spacer: true }));
+  ID.thr3on = await insertPage(created, slug("thr3on"), "p10 Threads 3 件(確認つき)", sections([[thr(1)], [thr(2)], [thr(3)]], true));
+  ID.thrblock = await insertPage(created, slug("thrblock"), "p10 Threads 3 件(ふさぐ)", sections([[thr(1)], [thr(2)], [thr(3)]], true));
+  ID.thr3one = await insertPage(created, slug("thr3one"), "p10 Threads 3 件(1 つのセクション)", snsDoc("cards", thrs(3), { spacer: true }));
+  ID.thrmix = await insertPage(created, slug("thrmix"), "p10 Threads 広い 1 + 狭い 2", sections([[thr(1)], [thr(2), thr(3)]]));
+  ID.thrlate = await insertPage(created, slug("thrlate"), "p10 Threads 狭いまま開く", snsDoc("cards", thrs(2), { spacer: true }));
+  ID.x2 = await insertPage(created, slug("x2"), "p10 X 2 件", snsDoc("cards", [xs(1), xs(2)]));
+  ID.ig2 = await insertPage(created, slug("ig2"), "p10 Instagram 2 件", snsDoc("cards", [ig(1), ig(2)]));
   for (const n of ["foot-on", "foot-off", "foot-none"]) ID[n] = await insertPage(created, slug(n), `p10 ページの下 ${n}`, snsDoc("links", [{ kind: "x", url: "https://x.com/sample_shop", title: "" }]));
 });
 
@@ -105,13 +137,15 @@ test.describe("公開ページ: 外部の表示(カード並び)", () => {
     await expect(emb(page, "x")).toHaveAttribute("data-state", "consent");
     for (const k of ["youtube", "instagram", "tiktok", "facebook"]) await expect(emb(page, k)).toHaveAttribute("data-state", "link");
     // サーバーが出したのは、リンクだけ(ID から作り直した URL)
-    await expect(emb(page, "youtube").getByRole("link", { name: /YouTubeで見る/ })).toHaveAttribute("href", URLS.youtube);
+    await expect(emb(page, "youtube").getByRole("link", { name: /YouTube で見る/ })).toHaveAttribute("href", URLS.youtube);
     // 近づくと読む(YouTube・TikTok は iframe・Instagram・Facebook は偽のスクリプトが描く)
     for (const k of ["youtube", "instagram", "tiktok", "facebook"]) {
       await emb(page, k).scrollIntoViewIfNeeded();
-      await expect(emb(page, k)).toHaveAttribute("data-state", "ready");
+      // iframe の種類(YouTube・TikTok)は、枠が読み込めただけ(shown)。スクリプトで描く種類は、外部の表示が現れたこと(ready)
+      await expect(emb(page, k)).toHaveAttribute("data-state", k === "youtube" || k === "tiktok" ? "shown" : "ready");
       await expect(emb(page, k).locator("iframe")).toHaveCount(1);
     }
+    await expect(page.locator(".lp-sns-shown"), "「表示されないときは」の 1 行は、YouTube と TikTok だけ").toHaveCount(2);
     expect(new Set(f.seen.map((s) => s.split("/")[0]))).toEqual(new Set(["www.youtube.com", "www.instagram.com", "www.tiktok.com", "connect.facebook.net"]));
     // 読んだ先は、ID から作った 1 本ずつ(動画の ID・動画のページ)だけ
     expect(f.seen).toContain("www.youtube.com/embed/dQw4w9WgXcQ");
@@ -140,7 +174,7 @@ test.describe("公開ページ: 外部の表示(カード並び)", () => {
     await expect(page.locator(".lp-sns-narrow").getByRole("link", { name: /Threads で見る/ })).toBeVisible();
     expect(f.seen, "押すまで、外へは何も出ない").toEqual([]);
     await emb(page, "youtube").getByRole("button", { name: "YouTube の動画を表示する" }).click();
-    await expect(emb(page, "youtube")).toHaveAttribute("data-state", "ready");
+    await expect(emb(page, "youtube")).toHaveAttribute("data-state", "shown");
     expect(f.seen).toEqual(["www.youtube.com/embed/dQw4w9WgXcQ"]);
     await expect(emb(page, "instagram")).toHaveAttribute("data-state", "consent");
     await shot(page.locator(".lp-sns"), "cards-1100-consent.png");
@@ -156,7 +190,7 @@ test.describe("公開ページ: 外部の表示(カード並び)", () => {
     const yt = emb(page, "youtube");
     await yt.scrollIntoViewIfNeeded();
     await expect(yt).toHaveAttribute("data-state", "loading");
-    await expect(yt.getByRole("status")).toHaveText("YouTubeを読み込んでいます…");
+    await expect(yt.getByRole("status")).toHaveText("YouTube を読み込んでいます…");
     await shot(page.locator(".lp-sns"), "cards-1100-loading.png");
     // 8 秒の手前では、まだ読み込み中
     await page.clock.fastForward(SNS_LOAD_TIMEOUT_MS - 1000);
@@ -164,14 +198,14 @@ test.describe("公開ページ: 外部の表示(カード並び)", () => {
     await page.clock.fastForward(1000);
     await expect(yt).toHaveAttribute("data-state", "failed");
     await expect(yt.getByRole("status")).toContainText("表示できませんでした");
-    await expect(yt.getByRole("link", { name: /YouTubeで見る/ })).toHaveAttribute("href", URLS.youtube);
-    await expect(yt.getByRole("link", { name: /YouTubeで見る/ })).toHaveAttribute("target", "_blank");
+    await expect(yt.getByRole("link", { name: /YouTube で見る/ })).toHaveAttribute("href", URLS.youtube);
+    await expect(yt.getByRole("link", { name: /YouTube で見る/ })).toHaveAttribute("target", "_blank");
     await shot(page.locator(".lp-sns"), "cards-1100-failed.png");
     // X: 押す → スクリプトの読み込みが失敗 → すぐ失敗の表示
     const x = emb(page, "x");
     await x.getByRole("button", { name: "X の投稿を表示する" }).click();
     await expect(x).toHaveAttribute("data-state", "failed");
-    await expect(x.getByRole("link", { name: /Xで見る/ })).toHaveAttribute("href", URLS.x);
+    await expect(x.getByRole("link", { name: /X で見る/ })).toHaveAttribute("href", URLS.x);
     expect(f.stray).toEqual([]);
   });
 
@@ -234,6 +268,351 @@ test.describe("公開ページ: 外部の表示(カード並び)", () => {
   });
 });
 
+test.describe("YouTube・TikTok: 枠が読み込めただけでは「表示できた」にしない(shown)", () => {
+  const KINDS = [
+    { kind: "youtube", host: "www.youtube.com", name: "YouTube", href: URLS.youtube },
+    { kind: "tiktok", host: "www.tiktok.com", name: "TikTok", href: URLS.tiktok },
+  ] as const;
+
+  test("正常な偽の枠: shown・枠の下に 1 行(表示されないときは + 「◯◯ で見る」)・ready にはならない・状態の読み上げは出し続けない", async ({ page }) => {
+    await setLp({});
+    await page.clock.install();
+    const f = await fakeExternals(page);
+    await page.setViewportSize({ width: 390, height: 900 });
+    await page.goto(`/${slug("iframes")}`);
+    for (const k of KINDS) {
+      const e = emb(page, k.kind);
+      await e.scrollIntoViewIfNeeded();
+      await expect(e).toHaveAttribute("data-state", "shown");
+      await expect(e.locator("iframe")).toHaveCount(1);
+      const card = page.locator(`.lp-sns-card[data-kind="${k.kind}"]`);
+      const line = card.locator(".lp-sns-shown");
+      await expect(line).toHaveCount(1);
+      await expect(line.locator(":scope > span")).toHaveText("表示されないときは");
+      const a = line.getByRole("link", { name: see(k.name) });
+      await expect(a).toHaveAttribute("href", k.href);
+      await expect(a).toHaveAttribute("target", "_blank");
+      await expect(a).toHaveAttribute("rel", "noopener noreferrer");
+      expect((await a.boundingBox())!.height, "押せる大きさ").toBeGreaterThanOrEqual(43.5);
+      // 枠の真下(同じ幅の中・枠より下)
+      const [eb, lb] = await Promise.all([e.boundingBox(), line.boundingBox()]);
+      expect(lb!.y, "枠の下").toBeGreaterThanOrEqual(eb!.y + eb!.height - 1);
+      expect(lb!.y - (eb!.y + eb!.height), "枠の真下").toBeLessThan(8);
+      // 「読み込んでいます」は消え、状態の読み上げ(role=status)は出ていない。1 行は status ではない
+      await expect(card.getByText("を読み込んでいます")).toHaveCount(0);
+      await expect(card.getByRole("status")).toHaveCount(0);
+      expect(await line.getAttribute("role")).toBeNull();
+      await shot(card, `shown-390-${k.kind}.png`);
+    }
+    // 8 秒たっても、shown のまま(ready にも failed にもならない)
+    await page.clock.fastForward(SNS_LOAD_TIMEOUT_MS + 1000);
+    for (const k of KINDS) await expect(emb(page, k.kind)).toHaveAttribute("data-state", "shown");
+    await expect(page.locator('.lp-sns-emb[data-state="ready"]')).toHaveCount(0);
+    expect(f.stray).toEqual([]);
+    // 幅 1100 でも同じ
+    await page.goto("about:blank");
+    await page.setViewportSize({ width: 1100, height: 900 });
+    await page.goto(`/${slug("iframes")}`);
+    for (const k of KINDS) {
+      await emb(page, k.kind).scrollIntoViewIfNeeded();
+      await expect(emb(page, k.kind)).toHaveAttribute("data-state", "shown");
+      await expect(page.locator(`.lp-sns-card[data-kind="${k.kind}"] .lp-sns-shown`)).toHaveCount(1);
+    }
+    await shot(page.locator(".lp-sns"), "shown-1100.png");
+  });
+
+  test("通信をふさがれた枠(load だけ届く): shown + 1 行・8 秒たっても ready にならない(「表示された」と言い切らない)", async ({ page }) => {
+    await setLp({});
+    await page.clock.install();
+    const f = await fakeExternals(page, { abort: ["www.youtube.com", "www.tiktok.com"] });
+    await page.setViewportSize({ width: 390, height: 900 });
+    await page.goto(`/${slug("iframes")}`);
+    for (const k of KINDS) {
+      const e = emb(page, k.kind);
+      await e.scrollIntoViewIfNeeded();
+      await expect(e).toHaveAttribute("data-state", "shown");
+      await expect(page.locator(`.lp-sns-card[data-kind="${k.kind}"] .lp-sns-shown`).getByRole("link", { name: see(k.name) })).toHaveAttribute("href", k.href);
+    }
+    expect(f.seen.length, "ふさがれた通信は、試みたことが記録される").toBeGreaterThan(0);
+    await page.clock.fastForward(SNS_LOAD_TIMEOUT_MS + 1000);
+    for (const k of KINDS) {
+      await expect(emb(page, k.kind)).toHaveAttribute("data-state", "shown");
+      await expect(page.locator(`.lp-sns-card[data-kind="${k.kind}"] .lp-sns-shown`)).toHaveCount(1);
+    }
+    await expect(page.locator('.lp-sns-emb[data-state="ready"]')).toHaveCount(0);
+    expect(f.stray).toEqual([]);
+  });
+
+  test("応答が返らない(load が届かない): 8 秒で failed・枠は外れる・説明と「◯◯ で見る」・1 行は出ない", async ({ page }) => {
+    await setLp({});
+    await page.clock.install();
+    await fakeExternals(page, { hold: ["www.youtube.com", "www.tiktok.com"] });
+    await page.setViewportSize({ width: 390, height: 900 });
+    await page.goto(`/${slug("iframes")}`);
+    for (const k of KINDS) {
+      const e = emb(page, k.kind);
+      await e.scrollIntoViewIfNeeded();
+      await expect(e).toHaveAttribute("data-state", "loading");
+      await expect(e.getByRole("status")).toHaveText(`${k.name} を読み込んでいます…`);
+    }
+    await page.clock.fastForward(SNS_LOAD_TIMEOUT_MS - 1000);
+    for (const k of KINDS) await expect(emb(page, k.kind)).toHaveAttribute("data-state", "loading");
+    await page.clock.fastForward(1000);
+    for (const k of KINDS) {
+      const e = emb(page, k.kind);
+      await expect(e).toHaveAttribute("data-state", "failed");
+      await expect(e.locator("iframe"), "枠は外れる").toHaveCount(0);
+      await expect(e.getByRole("status")).toHaveCount(1);
+      await expect(e.getByRole("status")).toContainText("表示できませんでした");
+      await expect(e.getByRole("link", { name: see(k.name) })).toHaveAttribute("href", k.href);
+      expect((await e.boundingBox())!.height, "失敗の高さは 120px 以上").toBeGreaterThanOrEqual(120);
+      await expect(page.locator(`.lp-sns-card[data-kind="${k.kind}"] .lp-sns-shown`)).toHaveCount(0);
+    }
+  });
+
+  test("スクリプトで描く種類(Instagram・Facebook)は、これまでどおり ready・1 行は出ない", async ({ page }) => {
+    await setLp({});
+    await fakeExternals(page);
+    await page.setViewportSize({ width: 1100, height: 700 });
+    await page.goto(`/${slug("cards")}`);
+    for (const k of ["instagram", "facebook"]) {
+      await emb(page, k).scrollIntoViewIfNeeded();
+      await expect(emb(page, k)).toHaveAttribute("data-state", "ready");
+      await expect(page.locator(`.lp-sns-card[data-kind="${k}"] .lp-sns-shown`)).toHaveCount(0);
+      await expect(page.locator(`.lp-sns-card[data-kind="${k}"]`).getByRole("status")).toHaveCount(0);
+    }
+  });
+});
+
+test.describe("Threads: ページに 1 回だけ、まとめて読み込む", () => {
+  const SCRIPT = "www.threads.com/embed.js";
+  const reqs = (f: { seen: string[] }) => f.seen.filter((x) => x === SCRIPT).length;
+  const scriptEls = (page: Page) => page.locator('script[src*="threads.com/embed.js"]').count();
+  const threads = (page: Page) => page.locator('.lp-sns-emb[data-kind="threads"]');
+
+  test("確認オフ・2 件(1 セクション)と 3 件(3 つのセクション): 近づくまで 0・近づくと全部が同時に読み込みへ・全部 ready・リクエスト 1・script 要素 1", async ({ page }) => {
+    await setLp({});
+    for (const [name, n] of [["thr2off", 2], ["thr3off", 3]] as const) {
+      await page.goto("about:blank");
+      const f = await fakeExternals(page);
+      await page.setViewportSize({ width: 1100, height: 700 });
+      await page.goto(`/${slug(name)}`);
+      await page.waitForLoadState("networkidle");
+      await expect(threads(page)).toHaveCount(n);
+      expect(f.seen, `${name}: 近づく前は通信ゼロ`).toEqual([]);
+      expect(await scriptEls(page)).toBe(0);
+      // 先頭の 1 つへ近づくと、全部が読み込みへ進み、描かれる(画面の外にあるものも)
+      await threads(page).first().scrollIntoViewIfNeeded();
+      for (let i = 0; i < n; i++) await expect(threads(page).nth(i), `${name} の ${i + 1} 件目`).toHaveAttribute("data-state", "ready");
+      for (let i = 0; i < n; i++) await expect(threads(page).nth(i).locator("iframe")).toHaveCount(1);
+      expect(reqs(f), `${name}: スクリプトのリクエスト`).toBe(1);
+      expect(await scriptEls(page), `${name}: script 要素`).toBe(1);
+      expect(f.stray).toEqual([]);
+      for (let i = 0; i < (n === 3 ? 3 : 1); i++) await shot(page.locator(".lp-sns").nth(i), `threads-${n}-1100-${i + 1}.png`);
+    }
+  });
+
+  test("1 つのセクションに Threads が 3 件(PC は 3 列でカードが 368px に足りない): 3 件ともリンクだけ・通信ゼロ・ボタンも失敗の文も出ない", async ({ page }) => {
+    await setLp({});
+    const f = await fakeExternals(page);
+    await page.setViewportSize({ width: 1100, height: 700 });
+    await page.goto(`/${slug("thr3one")}`);
+    await page.waitForLoadState("networkidle");
+    await page.locator(".lp-sns").scrollIntoViewIfNeeded();
+    const widths = await page.locator(".lp-sns-card").evaluateAll((els) => els.map((e) => e.getBoundingClientRect().width));
+    expect(widths.length).toBe(3);
+    expect(Math.max(...widths), "3 列のカードは 368px に足りない").toBeLessThan(368);
+    for (let i = 0; i < 3; i++) {
+      await expect(threads(page).nth(i)).toHaveAttribute("data-state", "link");
+      await expect(page.locator(".lp-sns-card").nth(i).getByRole("link", { name: see("Threads") })).toBeVisible();
+      await expect(page.locator(".lp-sns-card").nth(i).getByRole("button")).toHaveCount(0);
+      await expect(page.locator(".lp-sns-card").nth(i).getByRole("status")).toHaveCount(0);
+    }
+    expect(f.seen, "枠が出ないので、外へは出ない").toEqual([]);
+    expect(await scriptEls(page)).toBe(0);
+    await shot(page.locator(".lp-sns"), "threads-3-in-one-section-1100.png");
+  });
+
+  test("確認オン・2 件: 押すまで 0・1 件目を押すと全部表示(ボタンの文は変わらない)・リクエスト 1・script 要素 1", async ({ page }) => {
+    await setLp({ confirmEmbeds: true });
+    const f = await fakeExternals(page);
+    await page.setViewportSize({ width: 1100, height: 700 });
+    await page.goto(`/${slug("thr2on")}`);
+    await page.waitForLoadState("networkidle");
+    for (const order of [[0, 1], [1, 0]]) {
+      if (order[0] === 1) {
+        // 2 回目: 同じページを開き直し、2 件目を先に押す(リクエストの数は、開き直しごとに数え直す)
+        await page.goto("about:blank");
+        await page.goto(`/${slug("thr2on")}`);
+        await page.waitForLoadState("networkidle");
+        f.seen.length = 0;
+      }
+      for (const i of [0, 1]) {
+        await threads(page).nth(i).scrollIntoViewIfNeeded();
+        await expect(threads(page).nth(i), "近づいても確認の状態のまま").toHaveAttribute("data-state", "consent");
+        await expect(threads(page).nth(i).getByRole("button", { name: "Threads の投稿を表示する" })).toBeVisible();
+      }
+      expect(f.seen, "押すまで外へは出ない").toEqual([]);
+      expect(await scriptEls(page)).toBe(0);
+      await threads(page).nth(order[0]).getByRole("button", { name: "Threads の投稿を表示する" }).click();
+      for (const i of [0, 1]) await expect(threads(page).nth(i), `${order[0] + 1} 件目を押したあとの ${i + 1} 件目`).toHaveAttribute("data-state", "ready");
+      for (const i of [0, 1]) await expect(threads(page).nth(i).locator("iframe")).toHaveCount(1);
+      expect(reqs(f)).toBe(1);
+      expect(await scriptEls(page)).toBe(1);
+      expect(f.stray).toEqual([]);
+    }
+  });
+
+  test("確認オン・3 件(3 つのセクション): 1 件目・2 件目・3 件目のどれを押しても、3 件とも表示・リクエスト 1・script 要素 1", async ({ page }) => {
+    await setLp({ confirmEmbeds: true });
+    const f = await fakeExternals(page);
+    await page.setViewportSize({ width: 1100, height: 700 });
+    for (const first of [0, 1, 2]) {
+      await page.goto("about:blank");
+      await page.goto(`/${slug("thr3on")}`);
+      await page.waitForLoadState("networkidle");
+      f.seen.length = 0;
+      await expect(threads(page)).toHaveCount(3);
+      await threads(page).nth(first).scrollIntoViewIfNeeded();
+      await threads(page).nth(first).getByRole("button", { name: "Threads の投稿を表示する" }).click();
+      for (let i = 0; i < 3; i++) await expect(threads(page).nth(i), `${first + 1} 件目を押したあとの ${i + 1} 件目`).toHaveAttribute("data-state", "ready");
+      expect(reqs(f)).toBe(1);
+      expect(await scriptEls(page)).toBe(1);
+      expect(f.stray).toEqual([]);
+    }
+  });
+
+  test("幅が狭いまま開いて、あとから広げた: 最初の読み込みとして、普通に(まとめて 1 回で)読み込まれる", async ({ page }) => {
+    await setLp({});
+    const f = await fakeExternals(page);
+    await page.setViewportSize({ width: 390, height: 700 });
+    await page.goto(`/${slug("thrlate")}`);
+    await page.waitForLoadState("networkidle");
+    await expect(threads(page).first()).toBeHidden();
+    await page.locator(".lp-sns").scrollIntoViewIfNeeded();
+    expect(f.seen, "狭いあいだは、通信ゼロ").toEqual([]);
+    await page.setViewportSize({ width: 1100, height: 700 });
+    await threads(page).first().scrollIntoViewIfNeeded();
+    for (let i = 0; i < 2; i++) await expect(threads(page).nth(i)).toHaveAttribute("data-state", "ready");
+    expect(reqs(f)).toBe(1);
+    expect(await scriptEls(page)).toBe(1);
+    expect(f.stray).toEqual([]);
+  });
+
+  test("最初の読み込みのとき枠が出ていなかった項目(狭いカード)は、あとで広がってもリンクだけのまま・読み直さない・ボタンも失敗の文も出ない", async ({ page }) => {
+    await setLp({});
+    const f = await fakeExternals(page);
+    // 幅 800: 1 つ目のセクション(1 項目)は広いカード・2 つ目(2 項目)は 2 列で、どちらのカードも 368px 未満
+    await page.setViewportSize({ width: 800, height: 700 });
+    await page.goto(`/${slug("thrmix")}`);
+    await page.waitForLoadState("networkidle");
+    const widths = await page.locator(".lp-sns-card[data-kind='threads']").evaluateAll((els) => els.map((e) => e.getBoundingClientRect().width));
+    expect(widths.length).toBe(3);
+    expect(widths[0], "1 つ目のカードは広い").toBeGreaterThanOrEqual(368);
+    expect(Math.max(widths[1], widths[2]), "2 つ目のセクションのカードは狭い").toBeLessThan(368);
+    await threads(page).first().scrollIntoViewIfNeeded();
+    await expect(threads(page).first()).toHaveAttribute("data-state", "ready");
+    expect(reqs(f)).toBe(1);
+    // 画面を広げる: 2 つ目のセクションのカードが 368px 以上になる(枠が出てくる)
+    await page.setViewportSize({ width: 1400, height: 700 });
+    await page.locator(".lp-sns").nth(1).scrollIntoViewIfNeeded();
+    const after = await page.locator(".lp-sns-card[data-kind='threads']").evaluateAll((els) => els.map((e) => e.getBoundingClientRect().width));
+    expect(Math.min(...after), "広げたあとは、全部のカードが 368px 以上").toBeGreaterThanOrEqual(368);
+    for (const i of [1, 2]) {
+      await expect(threads(page).nth(i)).toHaveAttribute("data-state", "link");
+      await expect(threads(page).nth(i).getByRole("link", { name: see("Threads") })).toHaveAttribute("href", /^https:\/\/www\.threads\.com\/@sample\.shop\/post\//);
+      await expect(threads(page).nth(i).getByRole("button")).toHaveCount(0);
+      await expect(threads(page).nth(i).getByRole("status")).toHaveCount(0);
+      expect(await threads(page).nth(i).innerText()).not.toContain("表示できませんでした");
+      await expect(threads(page).nth(i).locator("iframe")).toHaveCount(0);
+    }
+    expect(reqs(f), "広げても、読み直さない").toBe(1);
+    expect(await scriptEls(page)).toBe(1);
+    expect(f.stray).toEqual([]);
+  });
+
+  test("Threads のスクリプトが読めない: 読み込みに入った全部が failed・リクエスト 1", async ({ page }) => {
+    await setLp({});
+    const f = await fakeExternals(page, { abort: ["www.threads.com"] });
+    await page.setViewportSize({ width: 1100, height: 700 });
+    await page.goto(`/${slug("thrblock")}`);
+    await threads(page).first().scrollIntoViewIfNeeded();
+    for (let i = 0; i < 3; i++) {
+      await expect(threads(page).nth(i)).toHaveAttribute("data-state", "failed");
+      await expect(threads(page).nth(i).getByRole("link", { name: see("Threads") })).toBeVisible();
+      await expect(threads(page).nth(i).getByRole("status")).toHaveCount(1);
+    }
+    expect(reqs(f), "ふさがれても、2 回目の要求は出ない").toBe(1);
+    expect(await scriptEls(page), "失敗した script 要素は残らない").toBe(0);
+    expect(f.stray).toEqual([]);
+  });
+});
+
+test.describe("同じスクリプトは、失敗しても 1 回だけ(X・Instagram)", () => {
+  test("X 2 件・スクリプトがふさがれた: 1 件目を押す → failed・2 件目を押す → すぐ failed・リクエスト 1", async ({ page }) => {
+    await setLp({});
+    const f = await fakeExternals(page, { abort: ["platform.twitter.com"] });
+    await page.setViewportSize({ width: 1100, height: 700 });
+    await page.goto(`/${slug("x2")}`);
+    const x = page.locator('.lp-sns-emb[data-kind="x"]');
+    await expect(x).toHaveCount(2);
+    await x.first().getByRole("button", { name: "X の投稿を表示する" }).click();
+    await expect(x.first()).toHaveAttribute("data-state", "failed");
+    await x.nth(1).getByRole("button", { name: "X の投稿を表示する" }).click();
+    await expect(x.nth(1)).toHaveAttribute("data-state", "failed");
+    await expect(x.nth(1).getByRole("link", { name: see("X") })).toBeVisible();
+    expect(f.seen.filter((s) => s === "platform.twitter.com/widgets.js").length, "スクリプトのリクエスト").toBe(1);
+    expect(await page.locator('script[src*="platform.twitter.com"]').count()).toBe(0);
+    expect(f.stray).toEqual([]);
+  });
+
+  test("Instagram 2 件・スクリプトがふさがれた: 両方 failed・リクエスト 1", async ({ page }) => {
+    await setLp({});
+    const f = await fakeExternals(page, { abort: ["www.instagram.com"] });
+    await page.setViewportSize({ width: 1100, height: 700 });
+    await page.goto(`/${slug("ig2")}`);
+    const g = page.locator('.lp-sns-emb[data-kind="instagram"]');
+    await expect(g).toHaveCount(2);
+    await g.first().scrollIntoViewIfNeeded();
+    await expect(g.first()).toHaveAttribute("data-state", "failed");
+    await expect(g.nth(1)).toHaveAttribute("data-state", "failed");
+    expect(f.seen.filter((s) => s === "www.instagram.com/embed.js").length, "スクリプトのリクエスト").toBe(1);
+    expect(f.stray).toEqual([]);
+  });
+});
+
+test.describe("見出しが空の項目の名前(S4)", () => {
+  test("カード: 太い字は ◯◯(サービスの名前)・ドメインはその下に 1 回・見出しがあるときは今までどおり", async ({ page }) => {
+    await setLp({});
+    await fakeExternals(page);
+    await page.setViewportSize({ width: 390, height: 900 });
+    await page.goto(`/${slug("notitle")}`);
+    const cards = page.locator(".lp-sns-card");
+    expect(await cards.locator(".lp-sns-name").allInnerTexts()).toEqual(["YouTube", "Facebook"]);
+    expect(await cards.locator(".lp-sns-sub").allInnerTexts()).toEqual(["youtube.com", "facebook.com"]);
+    await shot(page.locator(".lp-sns"), "notitle-390.png");
+    // 見出しがあるとき(今までどおり): 太い字 = 見出し・下 = サービスの名前
+    await page.goto(`/${slug("cards")}`);
+    const first = page.locator(".lp-sns-card").first();
+    await expect(first.locator(".lp-sns-name")).toHaveText("X の投稿");
+    await expect(first.locator(".lp-sns-sub")).toHaveText("X");
+  });
+
+  test("リンクカード: 見出しが空 = 太い字は ◯◯・ドメインは 1 回だけ・読み上げの名前に ◯◯ が入る / 見出しがあるときは今までどおり", async ({ page }) => {
+    await setLp({});
+    await fakeExternals(page);
+    await page.goto(`/${slug("links")}`);
+    const rows = page.locator(".lp-sns a.lp-sns-link");
+    expect(await rows.locator(".lp-sns-name").allInnerTexts()).toEqual(["公式 X", "公式チャンネル", "TikTok", "Threads", "Facebook"]);
+    expect(await rows.locator(".lp-sns-host").allInnerTexts()).toEqual(["x.com", "youtube.com", "tiktok.com", "threads.com", "facebook.com"]);
+    for (const [i, name, host] of [[2, "TikTok", "tiktok.com"], [3, "Threads", "threads.com"], [4, "Facebook", "facebook.com"]] as const) {
+      const text = await rows.nth(i).innerText();
+      expect(text.split("\n").filter((t) => t.trim() === host), `${name}: ドメインは 1 回だけ`).toHaveLength(1);
+      await expect(page.getByRole("link", { name: `${name} ${host} 別のタブで開きます` })).toHaveCount(1);
+    }
+  });
+});
+
 test.describe("公開ページ: リンクカード・1 本を大きく・出せる項目なし", () => {
   test("リンクカード: 通信ゼロ・iframe なし・リンクは ID から作り直した URL だけ・使えない URL は出ない", async ({ page }) => {
     await setLp({});
@@ -275,7 +654,7 @@ test.describe("公開ページ: リンクカード・1 本を大きく・出せ�
     await page.setViewportSize({ width: 1100, height: 900 });
     await page.goto(`/${slug("feature")}`);
     await expect(page.locator(".lp-sns-feature .lp-sns-card")).toHaveCount(1);
-    await expect(emb(page, "youtube")).toHaveAttribute("data-state", "ready");
+    await expect(emb(page, "youtube")).toHaveAttribute("data-state", "shown");
     const chips = page.locator(".lp-sns-chips a.lp-sns-chip");
     expect(await chips.evaluateAll((els) => els.map((e) => e.getAttribute("href")))).toEqual([URLS.x, URLS.instagram]);
     for (const c of await chips.all()) {
@@ -310,6 +689,12 @@ test.describe("編集画面", () => {
     await sec.scrollIntoViewIfNeeded();
     await expect(sec.locator(".lp-sns-ph")).toHaveCount(6);
     await expect(sec.locator(".lp-sns-ph").first()).toContainText("公開ページで表示されます");
+    // Threads の枠だけ、「幅が狭いときはリンクになります」も添える(公開ページの動きを先に伝える)
+    const th = sec.locator(".lp-sns-ph[data-kind='threads']");
+    await expect(th).toContainText("公開ページで表示されます");
+    await expect(th).toContainText("幅が狭いときはリンクになります");
+    expect((await th.locator("span").allInnerTexts()).slice(0, 2)).toEqual(["公開ページで表示されます", "幅が狭いときはリンクになります"]);
+    await expect(sec.locator(".lp-sns-ph[data-kind='youtube']")).not.toContainText("幅が狭いとき");
     await expect(sec.locator("iframe")).toHaveCount(0);
     await expect(sec.locator(".lp-sns-emb[data-state='link']")).toHaveCount(6);
     // 枠の高さは、公開ページの読み込み前と同じ(動かない)

@@ -178,7 +178,7 @@ export function LpSnsSettingsForm({ value, instagramHandle, pages, canEdit }: { 
       <KeepForm action={action} className="card space-y-4" data-lp-sns-settings>
         <h2 className="section-title">SNS・連絡先</h2>
         <p className="text-[12px] leading-relaxed text-soft">
-          ページの下のアイコンと、セクション「SNS・動画」のボタンに使います。空の欄は、出しません。アカウント名（@ から始まる名前）か、ブラウザで開いたときの URL を入れてください。
+          ページの下のリンクと、セクション「SNS・動画」のボタンに使います。空の欄は、出しません。アカウント名（@ から始まる名前）か、ブラウザで開いたときの URL を入れてください。
         </p>
         <fieldset disabled={!canEdit} className="space-y-4">
           <div data-sns-field="instagram">

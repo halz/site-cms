@@ -14,6 +14,7 @@ import {
   showableSnsItems,
   snsAccountLinks,
   snsEmbedPermalink,
+  snsEmbedHeight,
   snsLine,
   snsNeedsConsent,
   SNS_MAX_ITEMS,
@@ -258,5 +259,61 @@ describe("セクションの項目", () => {
     expect(snsNeedsConsent("youtube", DEFAULT_LP_SNS)).toBe(false);
     expect(snsNeedsConsent("youtube", { ...DEFAULT_LP_SNS, confirmEmbeds: true })).toBe(true);
     expect(snsNeedsConsent("youtube", null)).toBe(false);
+  });
+});
+
+describe("ホストの許可は、表に自分で書いた名前だけ(constructor などの受け継いだ名前を通さない)", () => {
+  const INHERITED = ["constructor", "__proto__", "toString", "valueOf", "hasOwnProperty", "isPrototypeOf", "propertyIsEnumerable", "toLocaleString", "__defineGetter__"];
+  const ITEM_KINDS = ["x", "youtube", "tiktok", "facebook", "threads", "instagram"] as const;
+  const ACCOUNT_KINDS = ["x", "youtube", "tiktok", "facebook", "threads"] as const;
+
+  it("項目: どの種類でも、受け継いだ名前のホストは使えない(https:// 付き・www. 付き)", () => {
+    for (const kind of ITEM_KINDS) {
+      for (const h of INHERITED) {
+        for (const url of [`https://${h}/`, `https://${h}/@sample/post/AbCdE12345`, `https://www.${h}/watch?v=dQw4w9WgXcQ`, `https://${h}.com/`]) {
+          expect(parseSnsItemUrl(kind, url).ok, `${kind} ${url}`).toBe(false);
+        }
+      }
+    }
+  });
+
+  it("アカウント: どの種類でも、受け継いだ名前のホストは使えない(URL・スキーム無しの形)", () => {
+    for (const kind of ACCOUNT_KINDS) {
+      for (const h of INHERITED) {
+        for (const raw of [`https://${h}/@sample`, `${h}/@sample`, `https://www.${h}/sample`, `${h}`]) {
+          const r = parseSnsAccount(kind, raw);
+          // 「constructor」だけの入力は、X だけ名前として読める(ホストではなくアカウント名)。URL の形のものは必ず使えない
+          if (r.ok && /[/.]/.test(raw)) throw new Error(`${kind} ${raw} が通った: ${r.url}`);
+          if (r.ok) expect(r.url).not.toMatch(new RegExp(`^https://(?:www\\.)?${h}/`));
+        }
+      }
+    }
+  });
+
+  it("許可したドメインは、これまでどおり使える", () => {
+    expect(parseSnsItemUrl("youtube", "https://youtu.be/dQw4w9WgXcQ").ok).toBe(true);
+    expect(parseSnsItemUrl("x", "https://twitter.com/sample/status/123").ok).toBe(true);
+    expect(parseSnsAccount("threads", "https://www.threads.net/@sample")).toEqual({ ok: true, url: "https://www.threads.com/@sample" });
+  });
+
+  it("知らない種類(保存値の壊れ)は、受け継いだ名前でも使えず、例外にもならない", () => {
+    for (const k of INHERITED) {
+      expect(parseSnsItemUrl(k as never, "https://youtube.com/watch?v=dQw4w9WgXcQ").ok).toBe(false);
+      expect(parseSnsAccount(k as never, "@sample").ok).toBe(false);
+      expect(snsEmbedHeight(k as never)).toBeNull();
+    }
+    expect(normalizeSnsItems([{ kind: "constructor", url: "https://x.com/a", title: "" }, { kind: "__proto__", url: "", title: "" }])).toEqual([]);
+  });
+  it("https の URL でドメインが違うとき: 入れてよいドメインを表から作って伝える。https でない・形が違うときは今までの文", () => {
+    expect(parseSnsItemUrl("youtube", "https://www.youtube.com.evil.example/watch?v=dQw4w9WgXcQ")).toEqual({
+      ok: false,
+      reason: "YouTube の URL ではありません。youtube.com か youtu.be の URL を入れてください。",
+    });
+    const t = parseSnsItemUrl("tiktok", "https://example.com/@a/video/1234567890");
+    expect(t.ok).toBe(false);
+    if (!t.ok) expect(t.reason).toMatch(/^TikTok の URL ではありません。tiktok\.com/);
+    const h = parseSnsItemUrl("youtube", "http://www.youtube.com/watch?v=dQw4w9WgXcQ");
+    expect(h.ok).toBe(false);
+    if (!h.ok) expect(h.reason).toBe("https:// で始まる YouTube の URL を入れてください。");
   });
 });

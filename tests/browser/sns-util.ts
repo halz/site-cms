@@ -23,7 +23,7 @@ export type Item = { kind: string; url: string; title: string };
 export const item = (kind: keyof typeof URLS, title = ""): Item => ({ kind, url: URLS[kind], title });
 
 /** 画面の外(近づくまで読まない)に押し下げるための、背の高い FAQ(質問と答えが長い) */
-const SPACER = (id: string) => ({
+export const SPACER = (id: string) => ({
   id,
   type: "faq",
   props: {
@@ -57,6 +57,27 @@ export async function insertPage(created: number[], slug: string, title: string,
     const id = Number(r.lastInsertRowid);
     created.push(id);
     return id;
+  } finally {
+    c.close();
+  }
+}
+
+/** 始める前の最大の監査ログ id(これより後の、決まった種類の記録だけが、このテストの分) */
+export async function maxAuditId(): Promise<number> {
+  const c = await openDb();
+  try {
+    const r = await c.execute("select coalesce(max(id), 0) as m from audit_logs");
+    return Number(r.rows[0].m);
+  } finally {
+    c.close();
+  }
+}
+/** このテストの分(始める前の最大の id より後)の、決まった動作の監査ログだけを消す。控えがまだ無い(null)ときは、何も消さない */
+export async function dropAuditRows(floor: number | null, action: string) {
+  if (floor === null) return;
+  const c = await openDb();
+  try {
+    await c.execute({ sql: "delete from audit_logs where id > ? and action = ?", args: [floor, action] });
   } finally {
     c.close();
   }

@@ -247,6 +247,21 @@
   color: var(--lp-fg);
 }
 
+/* iframe の種類(YouTube・TikTok)で、枠は読み込めたが中身は確かめられないとき: 枠の下に、いつも 1 行の逃げ道を出す */
+:where(.lp-sns-shown) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  column-gap: 0.4em;
+  margin: 0;
+  padding: 0 12px;
+  color: var(--lp-muted);
+  font-size: var(--s-small);
+  line-height: 1.7;
+  text-align: center;
+}
+
 /* Threads: カードの幅が 368px 未満のときは、埋め込みを出さず、リンクだけにする */
 :where(.lp-sns-card[data-kind="threads"]) {
   container-type: inline-size;
@@ -304,8 +319,19 @@
   background: #fff;
   object-fit: contain;
 }
+:where(.lp-sns-qrcap) {
+  display: none;
+  margin: -4px 0 0;
+  color: var(--lp-muted);
+  font-size: var(--s-small);
+  line-height: 1.7;
+  text-align: center;
+}
 @container (min-width: 48rem) {
   :where(.lp-sns-qr) {
+    display: block;
+  }
+  :where(.lp-sns-qrcap) {
     display: block;
   }
 }

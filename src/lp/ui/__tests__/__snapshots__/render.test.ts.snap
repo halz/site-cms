@@ -569,10 +569,10 @@ exports[`セクションの表示(種類 × デザイン案) > service / photo 1
 
 exports[`セクションの表示(種類 × デザイン案) > sns / cards 1`] = `
 {
-  "editing": "2279 72562df0fd35f02c",
+  "editing": "2283 027bdf20130ab21b",
   "emptyEditing": "511 3d32ede819e4e156",
   "emptyPublic": "0 e3b0c44298fc1c14",
-  "public": "2600 d1a072bd00953533",
+  "public": "2603 f472418f354d4a27",
 }
 `;
 
@@ -581,7 +581,7 @@ exports[`セクションの表示(種類 × デザイン案) > sns / feature 1`]
   "editing": "1743 718f2a88182bdce7",
   "emptyEditing": "511 3d32ede819e4e156",
   "emptyPublic": "0 e3b0c44298fc1c14",
-  "public": "1937 ba6c7fd3ebf6c1ca",
+  "public": "1939 571f2bd21024c2d3",
 }
 `;
 
@@ -590,7 +590,7 @@ exports[`セクションの表示(種類 × デザイン案) > sns / links 1`] =
   "editing": "1763 42b75e73115094e1",
   "emptyEditing": "511 3d32ede819e4e156",
   "emptyPublic": "0 e3b0c44298fc1c14",
-  "public": "1888 b1f468bde0e8a223",
+  "public": "1884 c6656e7484f730ff",
 }
 `;
 

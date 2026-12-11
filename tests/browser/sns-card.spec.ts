@@ -10,8 +10,8 @@ import type { Locator, Page } from "@playwright/test";
 import { expect, openDb, test } from "./fixtures";
 import { PIXEL_PNG } from "./pixel";
 import { readSetting, restoreSteps, type SavedSetting, takeBaseline, writeSetting } from "./settings-baseline";
-import { deletePages, fakeExternals, insertPage, item, SNS_SETTING_KEYS, snsDoc } from "./sns-util";
-import { runAll } from "./teardown";
+import { deletePages, dropAuditRows, fakeExternals, insertPage, item, maxAuditId, SNS_SETTING_KEYS, snsDoc } from "./sns-util";
+import { dumpDb, plantExisting, runAll } from "./teardown";
 
 const SHOTS = process.env.P10_SHOTS ?? "";
 const shot = async (target: Page | Locator, name: string) => {
@@ -27,45 +27,67 @@ const setTheme = async (page: Page, theme: string) => {
 };
 
 const KEYS = SNS_SETTING_KEYS;
-let baseline: Record<(typeof KEYS)[number], SavedSetting> | null = null;
-const created: number[] = [];
-const ID: Record<string, number> = {};
+/**
+ * 準備と後片付けの 1 回分の状態。準備がどこまで進んだか(何を控え、何を作ったか)を覚え、後片付けは進んだ分だけを戻す。
+ * auditFloor = 始める前の最大の監査ログ id。null = まだ控えていない(0 とは違う。0 は「記録が 1 つも無かった」)。null のあいだは、監査ログを 1 つも消さない
+ */
+type Run = { baseline: Record<(typeof KEYS)[number], SavedSetting> | null; created: number[]; auditFloor: number | null; ids: Record<string, number> };
+const newRun = (): Run => ({ baseline: null, created: [], auditFloor: null, ids: {} });
+const R = newRun(); // このファイル全体の準備・後片付けの状態
+const ID = R.ids;
 // 公開ページの内容は、サーバーがキャッシュする(ビルドの中に残る)。設定を直接書くテストは、実行ごと・状態ごとに別のページを使う(sns.spec.ts と同じ理由)
 const RUN = Date.now().toString(36);
 const slug = (name: string) => `p10c-${name}-${RUN}`;
 
 const lpValue = async () => JSON.parse((await readSetting("lp")).value ?? "{}") as { sns?: Record<string, unknown> } & Record<string, unknown>;
 async function setLp(sns: Record<string, unknown>) {
-  const base = baseline!.lp.value ? (JSON.parse(baseline!.lp.value) as Record<string, unknown>) : {};
+  const base = R.baseline!.lp.value ? (JSON.parse(R.baseline!.lp.value) as Record<string, unknown>) : {};
   await writeSetting("lp", { ...base, indexable: true, contacts: [], sns });
 }
 
 const PAGES = ["line1", "line2", "priv-none", "priv-pub", "priv-draft", "privacy-page", "privacy-draft"];
 
-test.beforeAll(async () => {
+/** 準備。同じ URL 名のページが 1 つでもあれば、何も書かずに失敗する(上書きも削除もしない)。failAtEnd = 確かめ用: 全部作ったあとで落ちる */
+async function prepare(run: Run, slugOf: (name: string) => string = slug, opts: { failAtEnd?: boolean } = {}) {
   const c = await openDb();
   try {
     for (const n of PAGES) {
-      const taken = await c.execute({ sql: "select id from lp_pages where slug = ?", args: [slug(n)] });
-      if (taken.rows.length) throw new Error(`URL 名「${slug(n)}」のページが、すでにある。上書きも削除もしない(前の実行が途中で止まったのなら、そのページを手で消す)`);
+      const taken = await c.execute({ sql: "select id from lp_pages where slug = ?", args: [slugOf(n)] });
+      if (taken.rows.length) throw new Error(`URL 名「${slugOf(n)}」のページが、すでにある。上書きも削除もしない(前の実行が途中で止まったのなら、そのページを手で消す)`);
     }
   } finally {
     c.close();
   }
-  baseline = await takeBaseline(KEYS);
-  const shop = baseline.shop.value ? (JSON.parse(baseline.shop.value) as object) : {};
+  run.baseline = await takeBaseline(KEYS);
+  run.auditFloor = await maxAuditId();
+  const shop = run.baseline.shop.value ? (JSON.parse(run.baseline.shop.value) as object) : {};
   await writeSetting("shop", { ...shop, shopName: "テスト美容室", shopPhone: "03-1234-5678", shopAddress: "東京都千代田区1-1" });
   await writeSetting("permissions", { staffCanEditLp: true, staffCanPublishLp: true });
-  await setLp({});
+  const base = run.baseline.lp.value ? (JSON.parse(run.baseline.lp.value) as Record<string, unknown>) : {};
+  await writeSetting("lp", { ...base, indexable: true, contacts: [], sns: {} });
   const line = [{ kind: "line", url: "", title: "" }, { kind: "x", url: "https://x.com/sample_shop", title: "" }];
-  for (const n of ["line1", "line2"]) ID[n] = await insertPage(created, slug(n), `p10c ${n}`, snsDoc("cards", line));
-  for (const n of ["priv-none", "priv-pub", "priv-draft"]) ID[n] = await insertPage(created, slug(n), `p10c ${n}`, snsDoc("cards", [item("youtube", "動画")]));
-  ID["privacy-page"] = await insertPage(created, slug("privacy-page"), "プライバシーについて(テスト)", snsDoc("links", []), true);
-  ID["privacy-draft"] = await insertPage(created, slug("privacy-draft"), "下書きのプライバシー(テスト)", snsDoc("links", []), false);
+  for (const n of ["line1", "line2"]) run.ids[n] = await insertPage(run.created, slugOf(n), `p10c ${n}`, snsDoc("cards", line));
+  for (const n of ["priv-none", "priv-pub", "priv-draft"]) run.ids[n] = await insertPage(run.created, slugOf(n), `p10c ${n}`, snsDoc("cards", [item("youtube", "動画")]));
+  run.ids["privacy-page"] = await insertPage(run.created, slugOf("privacy-page"), "プライバシーについて(テスト)", snsDoc("links", []), true);
+  run.ids["privacy-draft"] = await insertPage(run.created, slugOf("privacy-draft"), "下書きのプライバシー(テスト)", snsDoc("links", []), false);
+  if (opts.failAtEnd) throw new Error("確かめ用に、準備の最後でわざと失敗");
+}
+
+/** 後片付け。途中の手順が失敗しても最後まで走る。進んだ分だけを戻す(控えが無い設定は触らない・始める前の監査ログは消さない・lp.settings 以外の記録も消さない) */
+async function cleanup(run: Run) {
+  await runAll([
+    ["作ったページの削除", () => deletePages(run.created)],
+    ["監査ログ(lp.settings)の削除", () => dropAuditRows(run.auditFloor, "lp.settings")],
+    ...restoreSteps(KEYS, () => run.baseline),
+  ]);
+}
+
+test.beforeAll(async () => {
+  await prepare(R);
 });
 
 test.afterAll(async () => {
-  await runAll([["作ったページの削除", () => deletePages(created)], ...restoreSteps(KEYS, () => baseline)]);
+  await cleanup(R);
 });
 
 const card = (page: Page) => page.locator("section#sns");
@@ -232,7 +254,7 @@ test.describe("LINE の QR 画像", () => {
     await c.getByRole("button", { name: "保存" }).click();
     await expect(c).toContainText("入力を直してください。直すまで、何も保存していません");
     expect((await readSetting("lp")).value).toBe(before);
-    expect((await readSetting("lp-line-qr")).had).toBe(baseline!["lp-line-qr"].had);
+    expect((await readSetting("lp-line-qr")).had).toBe(R.baseline!["lp-line-qr"].had);
 
     // 画像を選ぶ: 保存する前から見える(この端末の中だけ)
     await c.locator("#sns-lineQr").setInputFiles({ name: "qr.png", mimeType: "image/png", buffer: PIXEL_PNG });
@@ -265,11 +287,14 @@ test.describe("LINE の QR 画像", () => {
     await expect(page.locator(".lp-sns-qr")).toBeVisible();
     await expect(page.locator(".lp-sns-qr")).toHaveAttribute("src", qr);
     await expect(page.locator(".lp-sns-qr")).toHaveAttribute("alt", "LINE の友だち追加の QR コード");
+    await expect(page.locator(".lp-sns-qrcap")).toBeVisible();
+    await expect(page.locator(".lp-sns-qrcap")).toHaveText("スマホで読み取ると、友だち追加できます");
     await shot(page.locator(".lp-sns"), "line-1100.png");
     await page.setViewportSize({ width: 390, height: 800 });
     await page.goto(`/${slug("line1")}`);
     await expect(btn).toBeVisible();
     await expect(page.locator(".lp-sns-qr")).toBeHidden();
+    await expect(page.locator(".lp-sns-qrcap"), "QR を出さない幅では、案内の 1 行も出さない").toBeHidden();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     await shot(page.locator(".lp-sns"), "line-390.png");
     expect(f.seen, "LINE のカードは外へ通信しない").toEqual([]);
@@ -287,6 +312,7 @@ test.describe("LINE の QR 画像", () => {
     await page.goto(`/${slug("line2")}`);
     await expect(page.getByRole("link", { name: /LINE で友だち追加/ })).toBeVisible();
     await expect(page.locator(".lp-sns-qr")).toHaveCount(0);
+    await expect(page.locator(".lp-sns-qrcap"), "QR が無ければ、案内の 1 行も出ない").toHaveCount(0);
   });
 });
 
@@ -335,5 +361,128 @@ test.describe("権限", () => {
     await expect(c.getByRole("switch")).toBeDisabled();
     await expect(c.getByRole("button", { name: "保存" })).toHaveCount(0);
     await expect(c).toContainText("この画面は見るだけです。変えるには、公開できる権限が必要です。");
+  });
+});
+
+// ---- 準備・後片付けが、始める前の状態へ全部戻る(P10 修正 1 の M4。P9c の N2 と同じ形) ----
+// 比べるもの: ページ・版の履歴・素材・設定・監査ログの全部。ただし、ログイン・ログアウトの記録(category = login)は、比べるものから外す
+// (「権限」のテストがスタッフでログインし直すので、ほかの実行で増えることがあるため)。
+test.describe("準備・後片付け", () => {
+  const nest = () => {
+    const tag = Math.random().toString(36).slice(2, 8);
+    return (name: string) => `p10c-nest-${tag}-${name}`;
+  };
+  /** 監査ログ(ログイン・ログアウトを除く)の全部を、行ごと 1 つの文字にする */
+  const dumpAudit = async () => {
+    const c = await openDb();
+    try {
+      const r = await c.execute("select * from audit_logs where category <> 'login' order by id");
+      return JSON.stringify(r.rows.map((row) => Object.fromEntries(r.columns.map((k) => [k, row[k as never] ?? null]))));
+    } finally {
+      c.close();
+    }
+  };
+  const all = async () => `${await dumpDb()}\n${await dumpAudit()}`;
+  /** 監査ログへ記録を n 個足す。足した id を返す */
+  const plantAudit = async (action: string, n: number, category = "settings"): Promise<number[]> => {
+    const c = await openDb();
+    try {
+      const ids: number[] = [];
+      for (let i = 0; i < n; i++) {
+        const r = await c.execute({ sql: "insert into audit_logs (actor, action, target_type, target_id, details, category, created_at) values ('owner', ?, 'lp', 1, null, ?, ?)", args: [action, category, "2025-01-02T03:04:05.000Z"] });
+        ids.push(Number(r.lastInsertRowid));
+      }
+      return ids;
+    } finally {
+      c.close();
+    }
+  };
+  const dropAudit = async (ids: number[]) => {
+    const c = await openDb();
+    try {
+      for (const id of ids) await c.execute({ sql: "delete from audit_logs where id = ?", args: [id] });
+    } finally {
+      c.close();
+    }
+  };
+  const exists = async (ids: number[]) => {
+    const c = await openDb();
+    try {
+      const r = await c.execute({ sql: `select id from audit_logs where id in (${ids.map(() => "?").join(",")}) order by id`, args: ids });
+      return r.rows.map((x) => Number(x.id));
+    } finally {
+      c.close();
+    }
+  };
+
+  test("正常に終わると、作ったページ・設定が戻り、このテストの分の lp.settings だけが消える(始める前の lp.settings・ほかの種類の記録は残る)", async () => {
+    const slugOf = nest();
+    const planted = [...(await plantAudit("lp.settings", 2)), ...(await plantAudit("lp.ai_draft", 1))]; // 始める前からある記録(lp.settings を含む)
+    const extra: number[] = [];
+    try {
+      const before = await all();
+      const run = newRun();
+      await prepare(run, slugOf);
+      expect(run.auditFloor, "監査ログの控えを取った").not.toBeNull();
+      expect(await all(), "準備は実際に何かを変えている").not.toBe(before);
+      const mine = await plantAudit("lp.settings", 4); // このテストの分(控えより後)。保存で足される記録のつもり
+      const other = [...(await plantAudit("lp.publish", 1)), ...(await plantAudit("login.success", 1, "login"))]; // ほかの種類は、後片付けが消さない
+      extra.push(...other);
+      await cleanup(run);
+      expect(await exists(mine), "このテストの分の lp.settings は消えた").toEqual([]);
+      expect(await exists(planted), "始める前の記録(lp.settings を含む)は残る").toEqual(planted);
+      expect(await exists(other), "lp.settings 以外の記録は、消さない").toEqual(other);
+      await dropAudit(other.slice(0, 1)); // 比べるために、ログイン以外の「ほかの種類」だけ外す(ログインの記録は、比べるものに入らない)
+      expect(await all(), "ページ・版・素材・設定・監査ログ(ログインを除く)の全部が、始める前と同じ").toBe(before);
+    } finally {
+      await dropAudit([...planted, ...extra]);
+    }
+  });
+
+  test("準備が作ったあとの最後で落ちても、後片付けのあと全部同じ(始める前の記録は残る)", async () => {
+    const slugOf = nest();
+    const planted = [...(await plantAudit("lp.settings", 1)), ...(await plantAudit("lp.ai_draft", 1))];
+    try {
+      const before = await all();
+      const run = newRun();
+      await expect(prepare(run, slugOf, { failAtEnd: true })).rejects.toThrow(/確かめ用/);
+      expect(run.auditFloor, "監査ログの控えを取ったあとで落ちた").not.toBeNull();
+      expect(run.created.length, "ページは実際に作られていた").toBeGreaterThan(0);
+      expect(await all(), "準備は実際に途中まで進んでいる").not.toBe(before);
+      await plantAudit("lp.settings", 2); // このテストの分(控えより後)
+      await cleanup(run);
+      expect(await all(), "全部が、始める前と同じ").toBe(before);
+    } finally {
+      await dropAudit(planted);
+    }
+  });
+
+  test("同じ URL 名の公開済みページがあって準備が失敗(監査の控えを取る前)しても、何も消さず・何も変えない", async () => {
+    const slugOf = nest();
+    const existingId = await plantExisting(slugOf("priv-pub")); // 公開済み・版の履歴・素材つきの既存のページ
+    const planted = await plantAudit("lp.settings", 2);
+    try {
+      const before = await all();
+      const run = newRun();
+      await expect(prepare(run, slugOf)).rejects.toThrow(/すでにある/);
+      expect(run.auditFloor, "監査ログの控えは、まだ取っていない(0 ではない)").toBeNull();
+      expect(run.created).toEqual([]);
+      await plantAudit("lp.settings", 1).then((ids) => planted.push(...ids)); // 控えが無いあいだは、lp.settings も消さない
+      const withExtra = await all();
+      await cleanup(run);
+      expect(await all(), "控えが無い状態でも後片付けは最後まで走り、何も消さない").toBe(withExtra);
+      expect(await exists(planted)).toEqual(planted);
+      expect(withExtra).not.toBe(before);
+    } finally {
+      const c = await openDb();
+      try {
+        await c.execute({ sql: "delete from lp_page_versions where page_id = ?", args: [existingId] });
+        await c.execute({ sql: "delete from lp_assets where page_id = ?", args: [existingId] });
+        await c.execute({ sql: "delete from lp_pages where id = ?", args: [existingId] });
+      } finally {
+        c.close();
+      }
+      await dropAudit(planted);
+    }
   });
 });

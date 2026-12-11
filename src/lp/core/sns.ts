@@ -8,6 +8,9 @@ import type { LpContactMethod } from "./contacts";
 export const SNS_KINDS = ["youtube", "x", "tiktok", "facebook", "threads", "instagram", "line"] as const;
 export type SnsKind = (typeof SNS_KINDS)[number];
 
+/** 表に自分で書いた名前だけを引く(constructor・__proto__・toString など、受け継いだ名前は無いものとして扱う) */
+const own = <T extends object>(table: T, key: string): key is Extract<keyof T, string> => Object.hasOwn(table, key);
+
 /** 画面に出すサービス名 */
 export const SNS_LABEL: Record<SnsKind, string> = { youtube: "YouTube", x: "X", tiktok: "TikTok", facebook: "Facebook", threads: "Threads", instagram: "Instagram", line: "LINE" };
 
@@ -17,7 +20,7 @@ export const SNS_TITLE_MAX = 40;
 export const SNS_URL_MAX = 300;
 export const SNS_URL_STORE_MAX = 2000;
 export const SNS_NAME_MAX = 100;
-/** 埋め込みがこの数を超えると、ページが重くなる(編集画面の注意) */
+/** 埋め込みがこの数以上あると、ページが重くなる(編集画面の注意。この数ちょうどから出す) */
 export const SNS_EMBED_WARN = 5;
 
 /** アカウントとして設定に持てるもの(Instagram は既存の連携、LINE は ID で別に持つ) */
@@ -54,8 +57,15 @@ export const SNS_ALLOWED_HOSTS = ["youtube.com", "x.com", "twitter.com", "tiktok
 type Fail = { ok: false; reason: string };
 const fail = (reason: string): Fail => ({ ok: false, reason });
 
-const wrongForm = (kind: SnsKind) => `${SNS_LABEL[kind]} の URL の形ではありません。ブラウザで開いたときの URL を貼ってください。`;
-const needHttps = (kind: SnsKind) => `https:// で始まる ${SNS_LABEL[kind]} の URL を入れてください。`;
+const labelOf = (kind: string): string => (own(SNS_LABEL, kind) ? SNS_LABEL[kind] : "SNS");
+const wrongForm = (kind: SnsKind) => `${labelOf(kind)} の URL の形ではありません。ブラウザで開いたときの URL を貼ってください。`;
+const needHttps = (kind: SnsKind) => `https:// で始まる ${labelOf(kind)} の URL を入れてください。`;
+/** https の URL だが、使えるドメインではないとき(許可するドメインは表から作る) */
+const wrongHost = (kind: Exclude<SnsKind, "line">) => {
+  const hosts = Object.keys(HOSTS[kind]).filter((h) => !/^(?:m|mobile)\./.test(h));
+  const list = hosts.join(" か ");
+  return `${SNS_LABEL[kind]} の URL ではありません。${list} の URL を入れてください。`;
+};
 const SHORT_URL = "短縮された URL は使えません。ブラウザで開いたときの URL を貼ってください。";
 const TOO_LONG = `URL が長すぎます(${SNS_URL_MAX} 文字まで)。`;
 const EMPTY = "URL を入れてください。";
@@ -82,6 +92,7 @@ type Parsed = { host: string; segs: string[]; query: URLSearchParams };
 function readUrl(kind: Exclude<SnsKind, "line">, raw: string, schemeless: boolean): Parsed | Fail {
   const s = raw.trim();
   if (!s) return fail(EMPTY);
+  if (!own(HOSTS, kind)) return fail(wrongForm(kind)); // 知らない種類(保存値の壊れ)は読まない
   if (s.length > SNS_URL_MAX) return fail(TOO_LONG);
   if (BAD_CHARS.test(s)) return fail(wrongForm(kind));
   let text = s;
@@ -97,8 +108,9 @@ function readUrl(kind: Exclude<SnsKind, "line">, raw: string, schemeless: boolea
   }
   if (u.protocol !== "https:" || u.username || u.password || u.port) return fail(wrongForm(kind));
   const host = u.hostname.toLowerCase().replace(/^www\./, "");
-  const canon = HOSTS[kind][host];
-  if (!canon) return fail(SHORT_HOSTS.has(host) ? SHORT_URL : needHttps(kind));
+  const table = HOSTS[kind];
+  const canon = own(table, host) ? table[host] : undefined; // 表に自分で書いたドメインだけ(constructor などの受け継いだ名前は通さない)
+  if (!canon) return fail(SHORT_HOSTS.has(host) ? SHORT_URL : wrongHost(kind));
   const segs = u.pathname.split("/").filter((x) => x !== "");
   return { host: canon, segs, query: u.searchParams };
 }
@@ -131,7 +143,8 @@ export function parseSnsAccount(kind: SnsAccountKind, raw: string): SnsAccountRe
   if (!s) return { ok: true, url: null };
   if (s.length > SNS_URL_MAX) return fail(TOO_LONG);
   if (BAD_CHARS.test(s)) return fail(wrongForm(kind));
-  const label = SNS_LABEL[kind];
+  if (!own(HOSTS, kind) || !own(ACCOUNT_BASE, kind)) return fail(wrongForm(kind));
+  const label = labelOf(kind);
   if (s.startsWith("@") && !NAME.test(atName(s))) return fail(`${label} のアカウント名は、英数字と _ . - で、${SNS_NAME_MAX} 文字までです。`);
   const hostLike = new RegExp(`^(?:www\\.)?(?:${Object.keys(HOSTS[kind]).map((h) => h.replace(/\./g, "\\.")).join("|")})(?:[/?#]|$)`, "i");
   if (!hostLike.test(s) && NAME.test(atName(s))) {
@@ -158,13 +171,15 @@ export function parseSnsAccount(kind: SnsAccountKind, raw: string): SnsAccountRe
   }
 }
 
+const ACCOUNT_BASE: Record<SnsAccountKind, string> = { x: "https://x.com/", youtube: "https://www.youtube.com/@", tiktok: "https://www.tiktok.com/@", facebook: "https://www.facebook.com/", threads: "https://www.threads.com/@" };
+
 function buildAccount(kind: SnsAccountKind, name: string): SnsAccountResult | null {
   if (!NAME.test(name)) return null;
   const lower = name.toLowerCase();
   if (kind === "x" && RESERVED.x.has(lower)) return null;
   if (kind === "facebook" && RESERVED.facebook.has(lower)) return null;
-  const base = { x: "https://x.com/", youtube: "https://www.youtube.com/@", tiktok: "https://www.tiktok.com/@", facebook: "https://www.facebook.com/", threads: "https://www.threads.com/@" }[kind];
-  return { ok: true, url: `${base}${name}` };
+  if (!own(ACCOUNT_BASE, kind)) return null;
+  return { ok: true, url: `${ACCOUNT_BASE[kind]}${name}` };
 }
 
 export type LineIdResult = { ok: true; id: string | null } | Fail;
@@ -407,7 +422,7 @@ export function snsEmbedPermalink(e: SnsEmbed): string | null {
 
 /** 埋め込みの高さ(px)。YouTube は比率なので null */
 export function snsEmbedHeight(kind: SnsKind): number | null {
-  return kind in SNS_EMBED_HEIGHT ? SNS_EMBED_HEIGHT[kind as keyof typeof SNS_EMBED_HEIGHT] : null;
+  return own(SNS_EMBED_HEIGHT, kind) ? SNS_EMBED_HEIGHT[kind] : null;
 }
 
 /** 押してから表示する種類か(X は常に。ほかは設定の「外部の表示を出す前に確認する」がオンのとき) */
