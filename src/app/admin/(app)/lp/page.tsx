@@ -19,7 +19,9 @@ export const metadata: Metadata = { title: "LP 作成" };
 
 const dateTime = (iso: string) => new Date(iso).toLocaleString("ja-JP", { timeZone: "Asia/Tokyo", month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" });
 
-export default async function LpListPage() {
+export default async function LpListPage({ searchParams }: PageProps<"/admin/lp">) {
+  // 削除のあとの知らせ(?deleted=1 のときだけ。値は画面に出さない)
+  const { deleted } = await searchParams;
   const access = await requireLpView();
   const [pages, urlOpts, settings, god] = await Promise.all([listLpPages(), lpUrlOptions(), getLpSettings(), lpHost.auth.isProvider()]);
   // 削除の前の確認に、ナビに出ているページかを伝える(公開の権限がある人にだけ「削除」を出すので、その人のときだけ読む)
@@ -36,6 +38,11 @@ export default async function LpListPage() {
 
   return (
     <div className="space-y-4">
+      {deleted === "1" && (
+        <p role="status" className="banner-success" data-lp-deleted>
+          ページを削除しました。
+        </p>
+      )}
       <Toolbar
         action={
           <>
@@ -87,6 +94,8 @@ export default async function LpListPage() {
           {pages.map((p) => {
             const status = lpStatus(p);
             const url = lpPublicUrl(p, urlOpts);
+            // 行の操作の数(プレビュー・公開・設定は必ず。編集・削除は権限がある人にだけ)
+            const ops = 2 + (access.edit ? 1 : 0) + (access.publish && lpSite ? 1 : 0);
             return (
               <li key={p.id} className="flex flex-col gap-3 px-4 py-4 sm:flex-row sm:items-center">
                 <div className="min-w-0 flex-1 space-y-1.5">
@@ -123,15 +132,16 @@ export default async function LpListPage() {
                     </Link>
                   )}
                 </div>
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <Link href={`/admin/lp-preview/${p.id}`} target="_blank" className="btn-secondary">
+                {/* 幅 640 未満は、操作を 2 列に並べ、高さを全部 44px にそろえる(「削除」だけの行を作らない。数が奇数なら、先頭のプレビューを 1 行に使う)。PC の並びと大きさは変えない */}
+                <div className="relative flex flex-wrap items-center gap-1.5 max-sm:grid max-sm:grid-cols-2">
+                  <Link href={`/admin/lp-preview/${p.id}`} target="_blank" className={`btn-secondary max-sm:h-11 ${ops % 2 === 1 ? "max-sm:col-span-2" : ""}`.trim()}>
                     プレビュー
                   </Link>
-                  <Link href={`/admin/lp/${p.id}`} className="btn-secondary">
+                  <Link href={`/admin/lp/${p.id}`} className="btn-secondary max-sm:h-11">
                     公開・設定
                   </Link>
                   {access.edit && (
-                    <Link href={`/admin/lp-editor/${p.id}`} className="btn-primary">
+                    <Link href={`/admin/lp-editor/${p.id}`} className="btn-primary max-sm:h-11">
                       編集
                     </Link>
                   )}

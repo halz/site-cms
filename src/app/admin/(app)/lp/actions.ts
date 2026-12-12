@@ -171,5 +171,6 @@ export async function deleteLp(id: number): Promise<void> {
     refresh();
     if (page.published) await queueIndexNow([{ slug: page.slug, isHome: page.isHome }]);
   }
-  redirect("/admin/lp");
+  // 一覧の上に「ページを削除しました。」を出す印(ページの名前は URL に入れない)
+  redirect("/admin/lp?deleted=1");
 }
