@@ -309,9 +309,10 @@ describe("事実の検査: 通り抜けの穴をふさぐ(R1)", () => {
     const long = `東京都渋谷区神南1-2-3${"ビル".repeat(30)}`;
     expect(long.length).toBeGreaterThan(ADDRESS_MAX);
     expect(addressAfter(long, shopOf(long))).toBe("");
-    // 区切り(読点)から後ろは別の候補にならない。住所の部分だけが材料にあれば通る
+    // 区切り(読点)でも切らない(直し 3 / E1)。候補は都道府県から値の終わりまで。材料の 1 つの項目に「、2階」まで続けて書いてあれば通る
     const m = shopOf("東京都渋谷区神南1-2-3");
-    expect(factInMaterial("東京都渋谷区神南1-2-3、2階", idx(m))).toBe(true);
+    expect(factInMaterial("東京都渋谷区神南1-2-3、2階", idx(m))).toBe(false);
+    expect(factInMaterial("東京都渋谷区神南1-2-3、2階", idx(shopOf("東京都渋谷区神南1-2-3、2階")))).toBe(true);
     expect(factInMaterial("東京都渋谷区架空町1-2-3、2階", idx(m))).toBe(false);
   });
   it("住所(直し 2 / A2): 材料どおりの住所は、電話・営業時間・メニューが前後にあっても残る(全角の数字・途中の空白も)", () => {
@@ -359,6 +360,101 @@ describe("事実の検査: 通り抜けの穴をふさぐ(R1)", () => {
     expect(addressAfter("〒150-0041", mat("〒150-0041 10:00-19:00"))).toBe("〒150-0041");
     expect(addressAfter("〒150-0041", mat("〒150-00412"))).toBe("");
     expect(addressAfter("150-0041", mat("9150-0041"))).toBe("");
+  });
+  // ---- 直し 3(E1・E2): 住所の候補は、都道府県の名前から値の終わりまで。途中の区切り・記号では切らない ----
+  const SHOP = (): SetupMaterial => shopOf("東京都架空区桜町9-9", { phone: "03-0000-1111", hours: "10:00-19:00" });
+  it("住所(直し 3 / E1): 答えの途中に区切り・記号を足して町名を替えた値は、どれも空になる(QA の 7 通りを含む)", () => {
+    const m = SHOP();
+    const values = [
+      "東京都架空区、松町9-9", "東京都架空区・松町9-9", "東京都架空区。松町9-9", "東京都架空区,松町9-9", "東京都架空区，松町9-9", "東京都架空区\n松町9-9",
+      "東京都・架空区松町9-9", "東京都架空区、松町 9-9", "東京都、架空区松町9-9", "東京都架空区松町、9-9", "東京都/架空区松町9-9", "東京都架空区(松町)9-9",
+    ];
+    for (const v of values) {
+      expect(factInMaterial(v, idx(m)), v).toBe(false);
+      expect(addressAfter(v, m), v).toBe("");
+    }
+  });
+  it("住所(直し 3 / E1): 偽の住所の、都道府県より後ろの全部のすき間に 1 文字を差し込んでも、どれも空になる。本物の住所は、空白を差し込んでも残る", () => {
+    const m = SHOP();
+    const fake = "東京都架空区松町9-9";
+    const from = "東京都".length; // 「都」のすぐ後ろ
+    const inserts = ["、", "。", ",", "，", "・", "\n", " ", "　", "/", "／", "(", ")", ":", "：", "|"];
+    let n = 0;
+    for (let i = from; i < fake.length; i++) {
+      for (const c of inserts) {
+        const v = fake.slice(0, i) + c + fake.slice(i);
+        expect(factInMaterial(v, idx(m)), JSON.stringify(v)).toBe(false);
+        expect(addressAfter(v, m), JSON.stringify(v)).toBe("");
+        n++;
+      }
+    }
+    expect(n).toBe((fake.length - from) * inserts.length);
+    // 本物の住所: すべてのすき間に空白(半角・全角)を 1 つ差し込んでも残り、値はそのまま入る
+    const real = "東京都架空区桜町9-9";
+    let k = 0;
+    for (let i = 1; i < real.length; i++) {
+      for (const sp of [" ", "　"]) {
+        const v = real.slice(0, i) + sp + real.slice(i);
+        expect(factInMaterial(v, idx(m)), JSON.stringify(v)).toBe(true);
+        expect(addressAfter(v, m), JSON.stringify(v)).toBe(v);
+        k++;
+      }
+    }
+    expect(k).toBe((real.length - 1) * 2);
+  });
+  it("住所(直し 3 / E1): 区切りが材料の同じ所にもあるときだけ残る(「、2階」の有る無し)", () => {
+    const withFloor = shopOf("東京都渋谷区神南1-2-3、2階");
+    const plain = shopOf("東京都渋谷区神南1-2-3");
+    for (const v of ["東京都渋谷区神南1-2-3、2階", "東京都渋谷区神南1-2-3"]) {
+      expect(factInMaterial(v, idx(withFloor)), v).toBe(true);
+      expect(addressAfter(v, withFloor), v).toBe(v);
+    }
+    expect(factInMaterial("東京都渋谷区神南1-2-3、2階", idx(plain))).toBe(false);
+    expect(addressAfter("東京都渋谷区神南1-2-3、2階", plain)).toBe("");
+    expect(addressAfter("東京都渋谷区神南1-2-3", plain)).toBe("東京都渋谷区神南1-2-3");
+  });
+  it("住所(直し 3 / E2): 千葉県・三重県の住所も、町名違いは空になり、本物は残る(漢数字をそろえたあとの形でも都道府県を見つける)", () => {
+    for (const [real, fake] of [["千葉県架空市桜町9-9", "千葉県架空市松町9-9"], ["三重県四日市市桜町9-9", "三重県四日市市松町9-9"]]) {
+      const m = shopOf(real);
+      expect(factInMaterial(fake, idx(m)), fake).toBe(false);
+      expect(addressAfter(fake, m), fake).toBe("");
+      expect(factInMaterial(real, idx(m)), real).toBe(true);
+      expect(addressAfter(real, m), real).toBe(real);
+    }
+  });
+  it("住所(直し 3 / E2): 漢数字の入った市区町村の名前でも、本物は残り、町名だけ変えた答えは空になる", () => {
+    for (const real of ["東京都千代田区丸の内1-1-1", "千葉県八千代市桜町9-9", "新潟県十日町市桜町9-9", "高知県四万十市桜町9-9"]) {
+      const m = shopOf(real);
+      const m2 = real.replace(/(丸の内|桜町)/, (t) => (t === "桜町" ? "松町" : "梅の内"));
+      expect(addressAfter(real, m), real).toBe(real);
+      expect(factInMaterial(m2, idx(m)), m2).toBe(false);
+      expect(addressAfter(m2, m), m2).toBe("");
+    }
+  });
+  it("住所(直し 3): 郵便番号つき。郵便番号は別の候補、住所は都道府県から終わりまで", () => {
+    const one = shopOf("〒150-0041 東京都渋谷区神南1-2-3");
+    expect(addressAfter("〒150-0041 東京都渋谷区神南1-2-3", one)).toBe("〒150-0041 東京都渋谷区神南1-2-3");
+    expect(addressAfter("〒150-0041 東京都渋谷区架空町1-2-3", one)).toBe("");
+    expect(addressAfter("〒150-0041 東京都・渋谷区神南1-2-3", one)).toBe("");
+    // 材料が 2 つの項目(郵便番号と住所)なら、答えが続けて書いてあっても、それぞれの項目に有れば通る
+    const two = composeMaterial({ shop: { name: "", phone: "", address: "", hours: "" }, menus: [] }, { paste: "", posts: [{ id: "a", text: "〒150-0041" }, { id: "b", text: "東京都渋谷区神南1-2-3" }] });
+    expect(addressAfter("〒150-0041 東京都渋谷区神南1-2-3", two)).toBe("〒150-0041 東京都渋谷区神南1-2-3");
+    expect(addressAfter("〒150-0041 東京都渋谷区架空町1-2-3", two)).toBe("");
+  });
+  it("ふつうの文章の欄(直し 3 / E1): 都道府県のあと記号を数えずに 6 文字以内に市区町村郡がある文は使われない。千葉県・東京都だけの文は残る", () => {
+    const m = mat("やさしい時間を過ごせる美容室です。");
+    for (const t of ["東京都・渋谷区架空町にあります。", "東京都、渋谷区架空町1-2-3 にあります。", "東京都\n渋谷区架空町にあります。", "京都府にあります。市内から近いお店です。"]) {
+      expect(hasPhoneOrAddress(t), t).toBe(true);
+      const r = bodyWith(t, m);
+      expect(conceptBody(r.doc), t).toBe(sampleBody());
+      expect(r.revertedCount, t).toBe(1);
+    }
+    for (const t of ["千葉県から通うお客様も多い美容室です。", "東京都で人気の美容室です。", "三重県から通うお客様も多い美容室です。"]) {
+      expect(hasPhoneOrAddress(t), t).toBe(false);
+      const ok = bodyWith(t, m);
+      expect(conceptBody(ok.doc), t).toBe(t);
+      expect(ok.revertedCount, t).toBe(0);
+    }
   });
   it("ふつうの文章の欄(直し 2 / A1): 住所らしい文字は、途中に空白があっても見つけて使わない。「千葉県から通う…」は残る", () => {
     const m = mat("やさしい時間を過ごせる美容室です。");

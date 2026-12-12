@@ -4,7 +4,7 @@
 //   ふつうの文章の欄            : 材料に無い数字・電話らしい並び・住所らしい文字が 1 つでもあれば、使わない(見本の文のまま)
 // 数字は、全角・半角、桁区切り(, ，)、漢数字(〇〜九・十・百・千・万)をそろえてから比べる。読み取れない書き方は「材料に無い」と数える
 // ふつうの文章の欄でも、数える言葉(人・名・回・年…)がすぐ後ろに付く 1 文字の漢数字(「五人」「創業十年」)は数として比べる。「十分」「一番」「一人ひとり」のような言い回しは数にしない(NOT_FIGURE_PHRASES)
-// 住所は、都道府県から区切り(、。,，・改行)か値の終わりまでを、空白を除いて 1 つの候補にし、その全体が材料の 1 つの項目の中にあるときだけ通す(町名だけ違う住所・空白で切って町名を抜かした住所は通さない)。
+// 住所は、都道府県から値の終わりまでを、空白だけを除いて 1 つの候補にし、その全体が材料の 1 つの項目の中にあるときだけ通す(途中の区切り・記号では切らない。町名だけ違う住所・空白や区切りで切って町名を抜かした住所は通さない)。
 // 項目 = 貼った文・投稿 1 件・店名・電話・住所・営業時間・メニュー 1 件。項目をまたいでは照らさない。「番地の続きがあるか」は、項目の元の文字で見る。渡した投稿の番号(「投稿 3」)は、材料ではない
 
 /** 読み取れない漢数字の目印(どの材料にも無い) */
@@ -91,9 +91,13 @@ const HYPHEN = "-‐‑–−ー";
 const PHONE = new RegExp(`(?<![0-9])(?:\\(?0\\d{1,4}\\)?[${HYPHEN}\\s]?\\d{1,4}[${HYPHEN}\\s]\\d{3,4}|0\\d{9,10})(?![0-9])`, "g");
 const PREFECTURES =
   "北海道|青森県|岩手県|宮城県|秋田県|山形県|福島県|茨城県|栃木県|群馬県|埼玉県|千葉県|東京都|神奈川県|新潟県|富山県|石川県|福井県|山梨県|長野県|岐阜県|静岡県|愛知県|三重県|滋賀県|京都府|大阪府|兵庫県|奈良県|和歌山県|鳥取県|島根県|岡山県|広島県|山口県|徳島県|香川県|愛媛県|高知県|福岡県|佐賀県|長崎県|熊本県|大分県|宮崎県|鹿児島県|沖縄県";
-// 住所の候補: 都道府県から、区切り(、。,，・改行)か値の終わりまで(空白は除く)。都道府県のあとに市区町村郡が 6 文字以内にあるものだけ。郵便番号は別に照らす
-const ADDRESS_BREAK = /[、。,，・\n]/;
-const PREFECTURE_ADDRESS = new RegExp(`(?:${PREFECTURES})[^]{1,6}?[市区町村郡][^]*`);
+// 住所の候補: 都道府県の名前から値の終わりまでの 1 本(空白は除く。途中の区切り・記号は、ふつうの文字として含めて切らない)。
+// 都道府県のあと 6 文字以内(記号は数えない)に市区町村郡があるものだけ。郵便番号は別に照らす
+// 都道府県の名前は、事実の欄で漢数字を数字にそろえたあとの形(「千葉県」→「1000葉県」、「三重県」→「3重県」)でも見つける
+const PREFECTURE_NAMES = [...new Set(PREFECTURES.split("|").flatMap((p) => [p, normalizeFigures(p, "strict")]))];
+const PREFECTURE_ANY = new RegExp(PREFECTURE_NAMES.join("|"), "g");
+const SYMBOLS = /[\p{P}\p{S}]/gu;
+const NEAR_TOWN = /^[^]{1,6}?[市区町村郡]/;
 const POSTAL_CODE = /〒?\d{3}-\d{4}/g;
 /** 住所の候補の長さの上限(空白を除いて)。これより長い候補は通さない */
 export const ADDRESS_MAX = 60;
@@ -106,15 +110,18 @@ const addressKey = (s: string) => squash(s).replace(new RegExp(`[${HYPHEN}]`, "g
 const POST_NUMBER = /投稿\s*[0-9一二三四五六七八九十]+/g;
 export const mentionsPostNumber = (value: string, mat: MaterialIndex): boolean => [...value.normalize("NFKC").matchAll(POST_NUMBER)].some((m) => !mat.flat.includes(addressKey(m[0])));
 
-/** 数字をそろえたあとの文から、住所らしい候補を取り出す(空白は除く。ハイフンの種類はそろえる) */
+/** 数字をそろえたあとの文から、住所らしい候補を取り出す(空白は除く。ハイフンの種類はそろえる)。都道府県の候補は、最初に当てはまる名前から値の終わりまでの 1 本 */
 function addressCandidates(norm: string): string[] {
   const out: string[] = [];
-  for (const segment of norm.split(ADDRESS_BREAK)) {
-    const key = addressKey(segment);
-    const pref = PREFECTURE_ADDRESS.exec(key);
-    if (pref) out.push(pref[0]);
-    for (const m of key.matchAll(POSTAL_CODE)) out.push(m[0]);
+  const key = addressKey(norm);
+  for (const m of key.matchAll(PREFECTURE_ANY)) {
+    const rest = key.slice(m.index + m[0].length);
+    if (NEAR_TOWN.test(rest) || NEAR_TOWN.test(rest.replace(SYMBOLS, ""))) {
+      out.push(key.slice(m.index));
+      break;
+    }
   }
+  for (const m of key.matchAll(POSTAL_CODE)) out.push(m[0]);
   return out;
 }
 
@@ -196,7 +203,7 @@ export function factInMaterial(value: string, mat: MaterialIndex): boolean {
   if (norm.includes(UNREADABLE)) return false;
   for (const m of norm.matchAll(PHONE)) if (!mat.phones.has(digitsOnly(m[0]))) return false;
   norm = norm.replace(PHONE, " ");
-  // 住所は、都道府県から区切りまで(町名も)ひと続きで、材料の 1 つの項目にそのまま含まれるときだけ通す(長すぎる候補は通さない)
+  // 住所は、都道府県から値の終わりまで(町名も、途中の区切りも)ひと続きで、材料の 1 つの項目にそのまま含まれるときだけ通す(長すぎる候補は通さない)
   for (const key of addressCandidates(norm)) if (key.length > ADDRESS_MAX || !addressInItems(mat.items, key)) return false;
   return (norm.match(/\d+/g) ?? []).every((d) => mat.figures.has(d));
 }
