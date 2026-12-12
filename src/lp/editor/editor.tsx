@@ -13,6 +13,7 @@ import { createCheckpoint, publishDraft, saveDraft } from "./actions";
 import { type AiDraftEnv, AiDraftContext } from "./ai-draft";
 import type { AiInfo } from "./ai-panel";
 import { Canvas, sampleClass } from "./canvas";
+import { createReveal } from "./reveal";
 import { FixSummaryButton, needsPublishCheck, PublishCheckDialog, SampleBanner, useGoToNextSample } from "./sample-ui";
 import { type EditorOps, FIXED_CTA_ID, HEADER_ID, type NotifyAction, type NotifyOptions, SEO_ID, Sidebar, type Tab } from "./sidebar";
 import { type SeoContext, type SeoFix, type SeoItem, seoCheck, seoSummary } from "@/lp/core/seo-check";
@@ -506,18 +507,27 @@ export function LpEditor({
   const pickFix = (key: string) => {
     const [sectionId, path] = key.split("\0");
     setConfirmingPublish(false);
-    ops.select(sectionId, { scroll: true });
     const direct = document.getElementsByClassName(sampleClass(sectionId, path)).length > 0;
+    // ページ上の欄へ行くときは、セクションの頭へのなめらかなスクロールを始めない(欄を見せる動きと競り合って、最後に欄が外れるため)
+    ops.select(sectionId, { scroll: !direct });
     if (!direct) setTab("content");
     let n = 0;
+    let reveal: (() => boolean) | null = null;
+    let settled = 0;
     const tick = () => {
       const el = direct ? (document.getElementsByClassName(sampleClass(sectionId, path))[0] as HTMLElement | undefined) : document.getElementById(fieldDomId(sectionId, path));
       if (el) {
-        el.focus({ preventScroll: direct });
+        if (document.activeElement !== el) el.focus({ preventScroll: direct });
         if (!direct) el.scrollIntoView({ block: "center" });
-        if (document.activeElement === el) return;
+        if (document.activeElement === el) {
+          if (!direct) return;
+          // 欄を見せる: 見える所へ出し、2 フレーム続けて動かす必要が無く、欄の中央が見えていたら終わり(選択の枠や帯の出入りで位置が動くことがあるため)
+          reveal ??= createReveal(el);
+          settled = reveal() ? settled + 1 : 0;
+          if (settled >= 2) return;
+        }
       }
-      if (n++ < 30) requestAnimationFrame(tick);
+      if (n++ < 60) requestAnimationFrame(tick);
     };
     requestAnimationFrame(tick);
   };

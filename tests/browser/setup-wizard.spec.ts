@@ -468,6 +468,95 @@ test.describe("修正 1(P11a の再確認)", () => {
     await shot(page, "m1-dialog-gallery-alt-390.png", false);
   });
 
+  /**
+   * D1: いまフォーカスがある欄が、ページ上の書ける欄で、その中央の点(欄が見える所より高ければ先頭の行)に、欄自身か欄の中の要素が見えている
+   * (上の帯・下のパネル・右のパネル・固定ボタンに隠れていない)。見えているときは、欄の見分け(class の lps-…)を返す
+   */
+  const revealedField = (page: Page) =>
+    page.evaluate(() => {
+      const a = document.activeElement as HTMLElement | null;
+      if (!a || !a.closest("[data-lp-canvas]") || !a.isContentEditable) return null;
+      const sc = a.closest<HTMLElement>("[data-lp-canvas]")!.getBoundingClientRect();
+      const r = a.getBoundingClientRect();
+      const y = r.height > sc.height * 0.6 ? r.top + Math.min(r.height, 24) / 2 : r.top + r.height / 2;
+      const x = r.left + r.width / 2;
+      const hit = document.elementFromPoint(x, y);
+      if (!hit || !a.contains(hit)) return null;
+      return [...a.classList].find((c) => c.startsWith("lps-")) ?? "";
+    });
+  /** 押した行の欄へフォーカスが入り、欄が見えるまで待つ。見えたあと、2 フレーム続けても見えたままであること(あとからスクロールで外れない) */
+  async function expectRevealed(page: Page): Promise<string> {
+    await expect.poll(() => revealedField(page)).not.toBeNull();
+    const first = (await revealedField(page))!;
+    await page.evaluate(() => new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r()))));
+    expect(await revealedField(page)).toBe(first);
+    return first;
+  }
+  const FIX_ROWS = "[data-testid=fix-list] [data-fix-kind]";
+  /** 一覧の行(最初・最後と、名前が pick に合う行)を 1 つずつ押し、そのたびに欄が見えていること。押した行の数と、フォーカスが入った別々の欄の数が同じであること */
+  async function everyRowReveals(page: Page, width: number, keyboard: boolean) {
+    const id = await startWith(page, "salon-luxe");
+    await page.setViewportSize({ width, height: width === 390 ? 844 : 800 });
+    await page.goto(`/admin/lp-editor/${id}?list=1`);
+    const rows = page.locator(FIX_ROWS);
+    await expect(rows.first()).toBeVisible();
+    const names = await rows.allInnerTexts();
+    const pick = names.map((n, i) => (/^(料金・メニュー表|人・スタッフ) ›/.test(n.trim()) || i === 0 || i === names.length - 1 ? i : -1)).filter((i) => i >= 0);
+    expect(pick.length).toBeGreaterThan(10);
+    const lastPrice = names.map((n, i) => (/^料金・メニュー表 ›/.test(n.trim()) ? i : -1)).filter((i) => i >= 0).pop();
+    const seen = new Set<string>();
+    for (const i of pick) {
+      if (!(await rows.first().isVisible())) await page.getByRole("button", { name: "ページ全体に戻る" }).click();
+      await expect(rows.nth(i)).toBeVisible();
+      if (keyboard) {
+        await rows.nth(i).focus();
+        await page.keyboard.press("Enter");
+      } else await rows.nth(i).click();
+      seen.add(await expectRevealed(page));
+      // 証拠の画像: 料金・メニュー表の最後の行を押したあと
+      if (i === lastPrice) await shot(page, `d1-price-last-${width}.png`, false);
+    }
+    expect(seen.size).toBe(pick.length);
+    return pick.length;
+  }
+
+  test("D1: 一覧の行(料金・メニュー表・人・スタッフの全部と最初・最後)を押すと、欄にフォーカスが入り、欄が見える(1100)", async ({ page }) => {
+    await everyRowReveals(page, 1100, false);
+    await shot(page, "d1-list-last-1100.png", false);
+  });
+
+  test("D1: 同じことを幅 390 で(下のパネルは開いたまま。欄はその上の見える所に出る)", async ({ page }) => {
+    await everyRowReveals(page, 390, false);
+    await expect(page.getByTestId("fix-list").or(page.getByRole("button", { name: "ページ全体に戻る" }))).toBeVisible();
+    await shot(page, "d1-list-last-390.png", false);
+  });
+
+  test("D1: キーボード(行にフォーカスして Enter)でも同じ(1100・390)", async ({ page }) => {
+    await everyRowReveals(page, 1100, true);
+    await everyRowReveals(page, 390, true);
+  });
+
+  test("D1: 公開前の確認の行からも、欄が見える(1100・390)", async ({ page }) => {
+    const id = await startWith(page, "salon-luxe");
+    // 確認の行は、上から 5 つだけ。上のほうのセクションの行ばかりにならないよう、背の高い料金・メニュー表と人・スタッフだけを残す
+    await editDraft(id, (d) => {
+      for (const x of d.sections) if (x.type !== "price" && x.type !== "people") x.hidden = true;
+    });
+    for (const [w, h] of [[1100, 800], [390, 844]]) {
+      await page.setViewportSize({ width: w, height: h });
+      await page.goto(`/admin/lp-editor/${id}`);
+      await page.getByRole("button", { name: "公開する" }).first().click();
+      const dlg = page.getByTestId("publish-check");
+      await expect(dlg).toBeVisible();
+      const rows = dlg.getByTestId("sample-rows").locator("button");
+      const n = await rows.count();
+      expect(n).toBeGreaterThan(0);
+      await rows.nth(n - 1).click();
+      await expect(dlg).toBeHidden();
+      await expectRevealed(page);
+    }
+  });
+
   test("M3: 残り 3 枚のところで 5 枚選ぶと、3 枚入り、「2 枚は入れていません」が出る", async ({ page }) => {
     const id = await startWith(page, "salon-luxe");
     const count = page.getByTestId("photo-count");
