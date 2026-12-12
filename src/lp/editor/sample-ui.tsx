@@ -1,12 +1,18 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { FIX_KIND_LABELS, type FixRow } from "@/lp/core/needs";
 import { XIcon } from "@/lp/host/ui";
 import { FOCUS_RING, Modal } from "./modal";
 
-/** 見本のサンプルの文章が残っているときの案内(帯)と、公開の前の確認 */
+/** 見本の文が残っているときの案内(帯)・「未入力・見本の文」の一覧・公開の前の確認 */
 
-export type SampleRow = { key: string; sectionLabel: string; excerpt: string };
+/** 一覧・確認の札(青)。文字がそのまま意味を持つ(色だけで見分けない) */
+export function FixTag({ children }: { children: React.ReactNode }) {
+  return (
+    <span className="inline-flex shrink-0 items-center rounded-full border border-[var(--tag-blue-border)] bg-[var(--tag-blue-bg)] px-2 py-0.5 text-[12px] leading-none font-medium whitespace-nowrap text-[var(--tag-blue-text)]">{children}</span>
+  );
+}
 
 const SAMPLE_BANNER_KEY = (pageId: number) => `lp-sample-banner:${pageId}`;
 
@@ -38,7 +44,7 @@ export function SampleBanner({ pageId, total, onNext, onShownChange }: { pageId:
   return (
     <div
       role="region"
-      aria-label="サンプルの文章の案内"
+      aria-label="見本の文の案内"
       data-testid="sample-banner"
       className="sticky top-0 z-30 -mx-3 flex min-h-12 items-center gap-2 border-b border-border bg-accent-soft px-3 py-1 text-[13px] lg:-mx-6 lg:px-6"
       onClick={(e) => e.stopPropagation()}
@@ -47,7 +53,7 @@ export function SampleBanner({ pageId, total, onNext, onShownChange }: { pageId:
       {total > 0 ? (
         <>
           <p className="min-w-0 flex-1 leading-snug">
-            見本のサンプル文章が入っています。お店の内容に書き換えてください。 <span className="font-semibold whitespace-nowrap">残り <span className="tabular-nums" data-testid="sample-left">{total}</span> か所</span>
+            見本の文が入っています。お店の内容に書き換えてください。 <span className="font-semibold whitespace-nowrap">残り <span className="tabular-nums" data-testid="sample-left">{total}</span> か所</span>
           </p>
           <button type="button" onClick={onNext} className={`btn-secondary h-11! px-4! text-[13px]! ${FOCUS_RING}`}>
             次の場所へ
@@ -55,7 +61,7 @@ export function SampleBanner({ pageId, total, onNext, onShownChange }: { pageId:
         </>
       ) : (
         <p className="min-w-0 flex-1 leading-snug" role="status">
-          サンプルの文章はすべて書き換えました
+          見本の文はすべて書き換えました
         </p>
       )}
       <button
@@ -73,7 +79,7 @@ export function SampleBanner({ pageId, total, onNext, onShownChange }: { pageId:
   );
 }
 
-/** 「次の場所へ」: 画面の上から順に、サンプルのままの文章へ移って、その入力欄にフォーカスを入れる(最後まで行ったら先頭へ) */
+/** 「次の場所へ」: 画面の上から順に、見本の文のままの文章へ移って、その入力欄にフォーカスを入れる(最後まで行ったら先頭へ) */
 export function useGoToNextSample() {
   const last = useRef<HTMLElement | null>(null);
   return () => {
@@ -87,41 +93,117 @@ export function useGoToNextSample() {
   };
 }
 
-/**
- * 公開の前の確認(止めない。確認して直すか、そのまま公開するか)。
- * 見出しは「サンプルの文章が N か所のままです」。一覧は最大 5 件。Esc = 確認して直す
- */
-export function SamplePublishDialog({ total, rows, onFix, onPublish, onPick }: { total: number; rows: SampleRow[]; onFix: () => void; onPublish: () => void; onPick?: (key: string) => void }) {
-  const shown = rows.slice(0, 5);
+/** 「ページ全体」パネルの一番上の一覧。0 件なら出さない。1 行 = 「セクション名 › 項目名」+ 札。押すとその欄へ移る */
+export function FixListPanel({ rows, onPick }: { rows: FixRow[]; onPick: (key: string) => void }) {
+  if (!rows.length) return null;
   return (
-    <Modal label={`サンプルの文章が ${total} か所のままです`} onClose={onFix} className="max-md:mb-0 max-md:w-full max-md:rounded-t-2xl md:w-[480px] md:rounded-2xl">
-      <div className="flex max-h-[90dvh] flex-col gap-3 overflow-y-auto p-5">
-        <h2 className="text-[18px] leading-snug font-semibold">サンプルの文章が {total} か所のままです</h2>
-        <p className="text-[13px] leading-relaxed text-soft">このまま公開すると、お客様に見えます。料金・数字・電話番号などは、お店の内容になっているか確かめてください。</p>
-        <ul className="list text-[13px]" data-testid="sample-rows">
-          {shown.map((r) => (
-            <li key={r.key}>
-              {onPick ? (
-                <button type="button" onClick={() => onPick(r.key)} className={`flex min-h-11 w-full items-baseline gap-2 px-3 py-2 text-left hover:bg-hover ${FOCUS_RING}`}>
-                  <span className="shrink-0 font-medium">{r.sectionLabel}:</span>
-                  <span className="min-w-0 truncate text-soft">『{r.excerpt}』</span>
-                </button>
-              ) : (
-                <p className="flex min-h-11 items-baseline gap-2 px-3 py-2">
-                  <span className="shrink-0 font-medium">{r.sectionLabel}:</span>
-                  <span className="min-w-0 truncate text-soft">『{r.excerpt}』</span>
-                </p>
-              )}
+    <section className="space-y-2" data-fix-list aria-labelledby="fix-list-title">
+      <h3 id="fix-list-title" tabIndex={-1} data-fix-list-title className="section-title outline-none">
+        未入力・見本の文({rows.length})
+      </h3>
+      <p className="text-[12px] leading-relaxed text-soft">押すと、その欄へ移ります。書くと、この一覧から消えます。</p>
+      <ul className="list text-[13px]" data-testid="fix-list">
+        {rows.map((r) => (
+          <li key={`${r.key}:${r.kind}`}>
+            <button type="button" onClick={() => onPick(r.key)} className={`flex min-h-11 w-full items-center gap-2 px-3 py-2 text-left hover:bg-hover ${FOCUS_RING}`} data-fix-kind={r.kind}>
+              <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
+                {r.sectionLabel} › {r.name}
+              </span>
+              <FixTag>{FIX_KIND_LABELS[r.kind]}</FixTag>
+            </button>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+/** 上の帯の札「未入力 N・見本の文 N」(0 の側は書かない。両方 0 なら出さない)。押すとセクションの選択を外して一覧を出す */
+export function FixSummaryButton({ empty, sample, onClick }: { empty: number; sample: number; onClick: () => void }) {
+  if (empty + sample === 0) return null;
+  const text = [empty > 0 ? `未入力 ${empty}` : "", sample > 0 ? `見本の文 ${sample}` : ""].filter(Boolean).join("・");
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      data-testid="fix-tag"
+      aria-label={`${text}。一覧を開く`}
+      className={`inline-flex min-h-11 shrink-0 items-center justify-center rounded-full border border-[var(--tag-blue-border)] bg-[var(--tag-blue-bg)] px-3 text-[12px] font-medium whitespace-nowrap text-[var(--tag-blue-text)] hover:brightness-95 max-md:min-w-11 ${FOCUS_RING}`}
+    >
+      {/* 狭い画面(上の帯に余白が無い)では、数だけ。文は aria-label と、一覧の見出し「未入力・見本の文(N)」が伝える */}
+      <span className="max-md:hidden">{text}</span>
+      <span className="md:hidden" aria-hidden="true">
+        {empty + sample}
+      </span>
+    </button>
+  );
+}
+
+/** 公開の前の確認に渡す数(編集画面と詳細画面で同じ) */
+export type PublishCheck = { empty: number; sample: number; sampleHasFigure: boolean; seoHigh: number };
+/** 確認を出すか: 未入力か見本の文が 1 か所でもあるときだけ(検索だけでは出さない) */
+export const needsPublishCheck = (c: Pick<PublishCheck, "empty" | "sample">) => c.empty + c.sample > 0;
+
+/**
+ * 公開の前の確認(止めない。先に直すか、そのまま公開するか)。編集画面と詳細画面で同じもの。
+ * 行は 0 のものを出さない。場所の一覧は 5 件まで(「ほか N 件」)。Esc = 公開せずに閉じる(先に直す側と同じ扱いではなく、ただ閉じる)
+ */
+export function PublishCheckDialog({ check, rows, onFix, onPublish, onClose, onPick }: { check: PublishCheck; rows: FixRow[]; onFix: () => void; onPublish: () => void; onClose?: () => void; onPick?: (key: string) => void }) {
+  const shown = rows.slice(0, 5);
+  const figure = check.sample > 0 && check.sampleHasFigure;
+  return (
+    <Modal label="公開の前に、確かめてください" onClose={onClose ?? onFix} className="max-md:mb-0 max-md:w-full max-md:rounded-t-2xl md:w-[480px] md:rounded-2xl">
+      <div className="flex max-h-[90dvh] flex-col gap-3 overflow-y-auto p-5" data-testid="publish-check">
+        <h2 className="text-[18px] leading-snug font-semibold">公開の前に、確かめてください</h2>
+        <ul className="space-y-2 text-[13px]" data-testid="publish-check-rows">
+          {check.empty > 0 && (
+            <li className="flex items-start gap-2">
+              <FixTag>未入力</FixTag>
+              <span className="leading-snug">{check.empty} か所に、まだ何も入っていません</span>
             </li>
-          ))}
+          )}
+          {check.sample > 0 && (
+            <li className="flex items-start gap-2">
+              <FixTag>見本の文</FixTag>
+              <span className="leading-snug">{check.sample} か所が、テンプレートの例のままです{figure ? "(数字・価格を含む)" : ""}</span>
+            </li>
+          )}
+          {check.seoHigh > 0 && (
+            <li className="flex items-start gap-2">
+              <FixTag>検索</FixTag>
+              <span className="leading-snug">優先の要改善が {check.seoHigh} 件あります</span>
+            </li>
+          )}
         </ul>
-        {total > shown.length && <p className="text-[12px] text-soft">ほか {total - shown.length} 件</p>}
+        {figure && <p className="text-[13px] leading-relaxed text-soft">「見本の文」の数字や価格は、お店の事実ではありません。そのまま公開すると、お客様に誤った情報を見せるおそれがあります。</p>}
+        {shown.length > 0 && (
+          <>
+            <ul className="list text-[13px]" data-testid="sample-rows">
+              {shown.map((r) => (
+                <li key={`${r.key}:${r.kind}`}>
+                  {onPick ? (
+                    <button type="button" onClick={() => onPick(r.key)} className={`flex min-h-11 w-full items-baseline gap-2 px-3 py-2 text-left hover:bg-hover ${FOCUS_RING}`}>
+                      <span className="shrink-0 font-medium">{r.sectionLabel} › {r.name}</span>
+                      {r.excerpt && <span className="min-w-0 truncate text-soft">『{r.excerpt}』</span>}
+                    </button>
+                  ) : (
+                    <p className="flex min-h-11 items-baseline gap-2 px-3 py-2">
+                      <span className="shrink-0 font-medium">{r.sectionLabel} › {r.name}</span>
+                      {r.excerpt && <span className="min-w-0 truncate text-soft">『{r.excerpt}』</span>}
+                    </p>
+                  )}
+                </li>
+              ))}
+            </ul>
+            {rows.length > shown.length && <p className="text-[12px] text-soft">ほか {rows.length - shown.length} 件</p>}
+          </>
+        )}
         <div className="flex flex-col-reverse gap-2 pt-1 sm:flex-row sm:justify-end">
           <button type="button" onClick={onPublish} className={`btn-secondary h-11! px-4! text-[13px]! ${FOCUS_RING}`}>
             このまま公開する
           </button>
           <button type="button" data-autofocus onClick={onFix} className={`btn-primary h-11! px-5! text-[14px]! ${FOCUS_RING}`}>
-            確認して直す
+            先に直す(一覧へ)
           </button>
         </div>
       </div>

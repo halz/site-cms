@@ -17,6 +17,7 @@ import { docHasRichLink, fixedCtaLinks, headerLinks, headerView, LP_MAX_SECTIONS
 import { autoEyebrow } from "@/lp/core/chapters";
 import { setSectionProp, textLimit } from "@/lp/core/edit";
 import { lpUsesWebFont } from "@/lp/core/fonts";
+import type { FixItem } from "@/lp/core/needs";
 import type { SampleLeft } from "@/lp/core/sample";
 import { type SectionGrab, useDirectEdit } from "./direct-edit";
 import { GripIcon } from "./direct-overlay";
@@ -115,10 +116,15 @@ const limitOf = (doc: LpDoc, sectionId: string, path: string) => {
 };
 
 /**
- * サンプルのままの文章の目印(編集中だけ。公開ページには出ない): 点線の下線(#b45309。白地で 5:1 以上)と薄い黄の地。文字の色は変えない。
+ * 見本の文のままの文章の目印(編集中だけ。公開ページには出ない): 点線の下線(#b45309。白地で 5:1 以上)と薄い黄の地。文字の色は変えない。
  * lp-sample-mark は「次の場所へ」が探す目印
  */
 const SAMPLE_MARK_CLASS = "lp-sample-mark underline decoration-dotted decoration-[#b45309] decoration-[1.5px] underline-offset-4 bg-[rgb(255_214_102/0.22)]";
+/**
+ * 入れてほしい欄が空のときの目印(編集中だけ): 破線の枠(2px・#d97706)と、欄の中の琥珀の文「ここを入れてください」(#855600 / 地 #fff6e5 = 5.88:1)。
+ * 灰色の案内文(placeholder)は、このときだけ置き換える。公開ページには出ない
+ */
+const NEED_MARK_CLASS = "lp-need-mark outline-2 outline-dashed outline-[#d97706] outline-offset-2 empty:before:opacity-100 empty:before:content-['ここを入れてください'] empty:before:bg-[#fff6e5] empty:before:text-[#855600] empty:before:px-1";
 /** 文章 1 か所の目印のクラス(公開の確認の一覧から、その場所へ移るために使う) */
 /** 固定する値(打ち始めの判定): 短い・通常・長い / 列数を決める項目の数 */
 const freezeOf = (plan: ReadonlyMap<string, LpRhythm>) => ({
@@ -137,6 +143,7 @@ export function Canvas({
   ops,
   onFocusPart,
   sample,
+  needs = [],
   site,
   banner,
   bannerOn = false,
@@ -152,6 +159,8 @@ export function Canvas({
   onFocusPart: (p: { sectionId: string; path: string }) => void;
   /** サンプルのまま残っている文章(目印とセクションごとの数に使う) */
   sample: SampleLeft;
+  /** 入れてほしい欄が空のところ(「未入力」。破線の枠と「ここを入れてください」を出す) */
+  needs?: readonly FixItem[];
   /** サイト共通のナビ・フッター。ページ間のナビのときは、ヘッダーの行き先がほかのページ(押しても移動しない)になり、フッターも複数ページ用になる */
   site: LpSiteView;
   /** 画面の上端に貼りつく案内の帯(作成した直後だけ) */
@@ -193,6 +202,7 @@ export function Canvas({
     },
   });
   const marked = useMemo(() => new Set(sample.items.map((i) => `${i.sectionId}\0${i.path}`)), [sample]);
+  const needed = useMemo(() => new Set(needs.map((i) => `${i.sectionId}\0${i.path}`)), [needs]);
   const perSection = useMemo(() => {
     const m = new Map<string, number>();
     for (const i of sample.items) m.set(i.sectionId, (m.get(i.sectionId) ?? 0) + 1);
@@ -202,7 +212,7 @@ export function Canvas({
     <EditableText
       value={value}
       as={as}
-      className={marked.has(`${sectionId}\0${path}`) ? `${className ?? ""} ${SAMPLE_MARK_CLASS} ${sampleClass(sectionId, path)}` : className}
+      className={marked.has(`${sectionId}\0${path}`) ? `${className ?? ""} ${SAMPLE_MARK_CLASS} ${sampleClass(sectionId, path)}` : needed.has(`${sectionId}\0${path}`) ? `${className ?? ""} ${NEED_MARK_CLASS} ${sampleClass(sectionId, path)}` : className}
       // 英字ラベル(新方式のページだけ): 空のあいだは、自動で入るラベルを薄い文字で見せる(公開ページに出るラベルと同じ)
       placeholder={(path === "eyebrow" && doc.theme.style !== undefined ? autoEyebrow(typeOf(doc, sectionId) as LpSectionType) : null) ?? placeholderFor(path, typeOf(doc, sectionId))}
       multiline={!isSingleLine(path, typeOf(doc, sectionId))}
@@ -479,7 +489,7 @@ function SectionFrame({
         {s.hidden && <span className="ml-1 rounded-full bg-white/25 px-1.5">非表示</span>}
         {samples > 0 && (
           <span className="ml-1 rounded-full border border-[var(--tag-amber-border)] bg-[var(--tag-amber-bg)] px-1.5 py-0.5 text-[var(--tag-amber-text)]" data-testid="sample-tag">
-            サンプル {samples}
+            見本の文 {samples}
           </span>
         )}
       </span>

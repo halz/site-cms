@@ -20,7 +20,7 @@ export default async function LpEditorPage({ params, searchParams }: PageProps<"
   await connection();
   const access = await requireLpView();
   const { id } = await params;
-  const { welcome, fix } = await searchParams;
+  const { welcome, fix, list } = await searchParams;
   const page = await getLpPage(Number(id));
   if (!page) notFound();
   if (!access.edit) redirect(`/admin/lp/${page.id}`);
@@ -39,10 +39,12 @@ export default async function LpEditorPage({ params, searchParams }: PageProps<"
       publicUrl={lpPublicUrl(page, urlOpts)}
       // このアプリで使えるセクションの種類(メニュー・スタッフ・キャンペーンは、サロン時代の保存済みページのためだけに残していて、新しく置けない)
       allowedTypes={availableSectionTypes(lpHost.features().sources)}
-      // 見本から作った直後: サンプルの文章を書き換える案内を出す
+      // 見本から作った直後: 見本の文を書き換える案内を出す
       welcome={welcome === "template"}
       seo={seo}
       initialFix={typeof fix === "string" ? fix : null}
+      // 詳細の画面の「先に直す」: 「未入力・見本の文」の一覧を出して開く
+      initialList={list === "1"}
       // サイト共通のナビ・フッター(編集画面では、下書きのページも並べる。ページは移動しない)
       site={buildSiteView(lpSite, navPages, page.id, { saved: siteSaved, preview: true, homeHeader })}
       // 太字・リンクの道具で、リンク先に選べるページ(公開中・下書きの両方。自分のページも)

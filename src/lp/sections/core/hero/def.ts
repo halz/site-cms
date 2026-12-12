@@ -24,6 +24,7 @@ export const hero = defineSection<"hero", HeroProps>({
   }),
   normalize: (o, d) => ({ eyebrow: str(o.eyebrow, 60, d.eyebrow), title: str(o.title, 120, d.title), lead: str(o.lead, 400, d.lead), button: normalizeButton(o.button, d.button), image: image(o.image) }),
   needs: [],
+  recommended: ["title"],
   headerLinkLabel: "トップ",
   hasButton: true,
   backdropImage: (p) => p.image,

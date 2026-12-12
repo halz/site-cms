@@ -3,6 +3,7 @@
 import { type RefObject, useActionState, useId, useState } from "react";
 import { FormError, KeepForm, SubmitButton } from "@/lp/host/ui";
 import { lpPublicUrl } from "@/lp/core/routing";
+import { freeSlug } from "@/lp/core/slug";
 import { businessKindOf, type LpPageKind, type LpTemplate } from "@/lp/templates";
 import { createLp, type LpFormState } from "../actions";
 import { SLUG_HINT } from "../lp-forms";
@@ -31,12 +32,6 @@ async function createWithRetry(prev: LpFormState, fd: FormData): Promise<LpFormS
     if ((e as { digest?: string } | null)?.digest?.startsWith("NEXT_REDIRECT")) throw e;
     return { error: "作成できませんでした。通信の状態を確かめて、もう一度お試しください" };
   }
-}
-
-/** 使われていない URL 名(page-3 が使用済みなら page-3-2 …) */
-function freeSlug(base: string, used: string[]): string {
-  if (!used.includes(base)) return base;
-  for (let n = 2; ; n++) if (!used.includes(`${base}-${n}`)) return `${base}-${n}`;
 }
 
 /**

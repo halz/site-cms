@@ -41,6 +41,11 @@ export type SectionDef<T extends string, P, N extends LpSourceName = never> = {
    * 書き方は textLimit などと同じ(一覧の番号は *。例: "items.*.body")。読み方・描き方は core/rich.ts(公開ページと編集画面で同じ parseRich を通す)
    */
   rich?: readonly string[];
+  /**
+   * 「入れてほしい」文章の場所(P11a)。ここが空のまま公開すると、お客様には空欄に見えるもの(見出し・品名・価格・名前・質問と答え)。
+   * 書き方は rich などと同じ(一覧の番号は *。例: "items.*.q")。空かどうかは core/needs.ts が数える。迷うものは入れない(入れたものだけが「未入力」と数えられる)
+   */
+  recommended?: readonly string[];
   /** ヘッダーのページ内リンクの短い名前(既定)。headerLinkDefault = 新しいページのヘッダーに、はじめからリンクを置く */
   headerLinkLabel: string;
   headerLinkDefault?: true;

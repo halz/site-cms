@@ -3,13 +3,14 @@
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import { SubmitButton } from "@/lp/host/ui";
-import { SamplePublishDialog, type SampleRow } from "@/lp/editor/sample-ui";
+import type { FixRow } from "@/lp/core/needs";
+import { needsPublishCheck, PublishCheckDialog, type PublishCheck } from "@/lp/editor/sample-ui";
 
 /**
- * 「公開する」「変更を公開」(詳細の画面)。サンプルの文章が残っているときは、公開の前に確認を出す(止めない)。
- * 確認して直す = 編集画面へ(編集できない人は、閉じるだけ)
+ * 「公開する」「変更を公開」(詳細の画面)。未入力か見本の文が残っているときは、公開の前に確認を出す(止めない。検索だけでは出さない)。
+ * 先に直す = 編集画面を「未入力・見本の文」の一覧が出た状態で開く(編集できない人は、閉じるだけ)
  */
-export function PublishForm({ action, label, total, rows, editHref }: { action: () => Promise<void>; label: string; total: number; rows: SampleRow[]; editHref: string | null }) {
+export function PublishForm({ action, label, check, rows, editHref }: { action: () => Promise<void>; label: string; check: PublishCheck; rows: FixRow[]; editHref: string | null }) {
   const router = useRouter();
   const form = useRef<HTMLFormElement>(null);
   const confirmed = useRef(false);
@@ -21,7 +22,7 @@ export function PublishForm({ action, label, total, rows, editHref }: { action: 
           className="btn-primary"
           pendingText="公開中…"
           onClick={(e) => {
-            if (total > 0 && !confirmed.current) {
+            if (needsPublishCheck(check) && !confirmed.current) {
               e.preventDefault();
               setAsking(true);
             }
@@ -31,12 +32,13 @@ export function PublishForm({ action, label, total, rows, editHref }: { action: 
         </SubmitButton>
       </form>
       {asking && (
-        <SamplePublishDialog
-          total={total}
+        <PublishCheckDialog
+          check={check}
           rows={rows}
+          onClose={() => setAsking(false)}
           onFix={() => {
             setAsking(false);
-            if (editHref) router.push(editHref);
+            if (editHref) router.push(`${editHref}?list=1`);
           }}
           onPublish={() => {
             setAsking(false);

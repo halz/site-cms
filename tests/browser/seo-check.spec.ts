@@ -299,6 +299,7 @@ test.describe("編集画面のパネルと 4 か所の N", () => {
       const n = Number(await page.locator("[data-open-seo]").getAttribute("data-seo-open-count"));
       expect(n).toBeGreaterThan(0);
       await page.getByRole("button", { name: "公開する" }).first().click();
+      await page.getByTestId("publish-check").getByRole("button", { name: "このまま公開する" }).click(); // ページ A はキャッチコピーが未入力なので、公開の前の確認が出る(P11a)
       const notice = await checkNotice(page, n, ["ナビ・フッターを開く", "見る"], 15000);
       await expect(notice).toContainText("共通");
       expect((await readSetting("lp-site")).had, "この分岐では lp-site ができている").toBe(true);
@@ -324,6 +325,7 @@ test.describe("編集画面のパネルと 4 か所の N", () => {
       const n = Number(await page.locator("[data-open-seo]").getAttribute("data-seo-open-count"));
       expect(n).toBeGreaterThan(0);
       await page.getByRole("button", { name: "公開する" }).first().click();
+      await page.getByTestId("publish-check").getByRole("button", { name: "このまま公開する" }).click(); // ページ A はキャッチコピーが未入力なので、公開の前の確認が出る(P11a)
       const notice = await checkNotice(page, n, ["見る"], 8000);
       await shotEl(notice, "notice-publish-1280.png");
       await notice.getByRole("button", { name: "見る", exact: true }).click();

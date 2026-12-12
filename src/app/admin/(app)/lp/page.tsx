@@ -6,6 +6,7 @@ import { LP_STATUS_LABELS, lpStatus } from "@/lp/core/doc";
 import { lpPublicUrl } from "@/lp/core/routing";
 import { LpSiteSettingsForm } from "@/lp/editor/site-settings-form";
 import { lpHost } from "@/lp/host/server";
+import { EmptyEntry } from "./empty-entry";
 import { seoSummaries } from "@/lp/server/seo-check";
 import { requireLpView } from "@/lp/server/guards";
 import { getLpSettings } from "@/lp/server/settings";
@@ -34,6 +35,11 @@ export default async function LpListPage() {
             {pages.length > 0 && (
               <Link href="/admin/lp/site" className="btn-secondary">
                 ナビ・フッター
+              </Link>
+            )}
+            {access.edit && pages.length > 0 && (
+              <Link href="/admin/lp/setup" className="btn-secondary h-11! px-4!">
+                かんたん開設
               </Link>
             )}
             {access.edit && (
@@ -68,17 +74,7 @@ export default async function LpListPage() {
       </div>
 
       {pages.length === 0 ? (
-        <div className="flex flex-col items-center gap-3 rounded-xl border border-dashed border-border px-4 py-10 text-center">
-          <h2 className="text-[16px] font-semibold">最初のページを作りましょう</h2>
-          <p className="max-w-md text-[13px] leading-relaxed text-soft">お店に近い見本を選ぶと、文章・色・並びが入った状態から始められます。</p>
-          {access.edit ? (
-            <Link href="/admin/lp/new" className="btn-primary h-11! px-5! text-[14px]!">
-              見本から作る
-            </Link>
-          ) : (
-            <p className="text-[12px] text-subtle">ページを作る権限がありません</p>
-          )}
-        </div>
+        <EmptyEntry canEdit={access.edit} />
       ) : (
         <ul className="list">
           {pages.map((p) => {
@@ -93,6 +89,14 @@ export default async function LpListPage() {
                     </Link>
                     <Tag tone={status === "draft" ? "neutral" : status === "published" ? "green" : "amber"}>{LP_STATUS_LABELS[status]}</Tag>
                     {p.isHome && <Tag tone="blue">ホーム</Tag>}
+                    {p.setup && <Tag tone="blue">かんたん開設の途中</Tag>}
+                    {p.setup && access.edit && (
+                      <>
+                        <Link href={`/admin/lp/setup/${p.id}?step=2`} className="inline-flex min-h-11 items-center text-[13px] text-accent underline" data-setup-link={p.id}>
+                          続きから
+                        </Link>
+                      </>
+                    )}
                   </div>
                   <p className="truncate text-[12px] text-subtle">
                     {p.published ? (
