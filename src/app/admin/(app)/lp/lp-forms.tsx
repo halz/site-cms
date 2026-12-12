@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useTransition } from "react";
+import { useActionState, useState, useTransition } from "react";
 import { FormError, KeepForm, SubmitButton, TrashIcon } from "@/lp/host/ui";
 import { clipChars } from "@/lp/core/kit";
 import { deleteConfirmText } from "@/lp/core/page-delete";
@@ -76,18 +76,42 @@ export function UnpublishLpButton({ id, navLabel }: { id: number; navLabel: stri
   );
 }
 
+/** 削除に失敗したときの知らせ(固定の日本語。編集画面と同じ文。サーバーのエラーの文は付けない: 本番では英語の決まり文句になるため) */
+const DELETE_FAILED = "削除できませんでした。通信の状態を確かめて、もう一度お試しください。";
+
 export function DeleteLpButton({ id, title, published, inNav = false, label, className = "" }: { id: number; title: string; published: boolean; inNav?: boolean; label?: string; className?: string }) {
   const [pending, start] = useTransition();
+  const [failed, setFailed] = useState(false);
   return (
-    <button
-      type="button"
-      className={`btn-danger ${className}`.trim()}
-      aria-label={label}
-      disabled={pending}
-      onClick={() => confirm(deleteConfirmText({ title, published, inNav })) && start(() => deleteLp(id))}
-    >
-      <TrashIcon />
-      削除
-    </button>
+    <>
+      <button
+        type="button"
+        className={`btn-danger ${className}`.trim()}
+        aria-label={label}
+        disabled={pending}
+        onClick={() => {
+          // 確認でやめたら何もしない(キーボードの位置も、押したこのボタンのまま)
+          if (!confirm(deleteConfirmText({ title, published, inNav }))) return;
+          setFailed(false);
+          start(async () => {
+            try {
+              await deleteLp(id);
+            } catch (e) {
+              // 移動(redirect)はそのまま通す。それ以外の失敗は、画面に残して知らせる(ボタンはまた押せる)
+              if (String((e as { digest?: unknown } | null)?.digest ?? "").startsWith("NEXT_REDIRECT")) throw e;
+              setFailed(true);
+            }
+          });
+        }}
+      >
+        <TrashIcon />
+        削除
+      </button>
+      {failed && (
+        <span role="alert" className="block basis-full text-[12px] text-danger max-sm:col-span-full">
+          {DELETE_FAILED}
+        </span>
+      )}
+    </>
   );
 }

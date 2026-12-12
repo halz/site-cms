@@ -34,6 +34,8 @@ export type EditorPage = { id: number; title: string; updatedAt: string; draft: 
 
 /** 最後の変更からこの時間(ms)たったら下書きに保存する */
 const AUTOSAVE_MS = 800;
+/** 削除に失敗したときの知らせ(固定の日本語。一覧・設定画面の DeleteLpButton と同じ文) */
+const DELETE_FAILED = "削除できませんでした。通信の状態を確かめて、もう一度お試しください。";
 
 type Phase = "idle" | "saving" | "error" | "conflict";
 
@@ -101,6 +103,7 @@ export function LpEditor({
   const doc = hist.present;
   const [savedDoc, setSavedDoc] = useState(page.draft); // サーバーに保存済みの内容
   const [published, setPublished] = useState(page.published);
+  const [inNav, setInNav] = useState(navLabel !== null);
   const [phase, setPhase] = useState<Phase>("idle");
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -479,6 +482,8 @@ export function LpEditor({
         savedRef.current = target;
         setSavedDoc(target);
         setPublished(target);
+        // 初めての公開でナビに足されたかを、削除の確認の文に使う(画面を開いたときの値のままにしない)
+        if (r.inNav !== undefined) setInNav(r.inNav);
         setPhase("idle");
         // 検索の確認(公開は止めない。要改善が 0 件なら足さない)。パネルと同じ計算。2 行目に分け、どの分岐でも「見る」を出す
         const seoOpen = seoSummary(seoCheck({ ...seo, doc: target })).open;
@@ -570,7 +575,8 @@ export function LpEditor({
   const [removing, startRemove] = useTransition();
   const removePage = () => {
     if (!deletePage || removing) return;
-    if (!confirm(deleteConfirmText({ title: page.title, published: published != null, inNav: published != null && navLabel !== null }))) return;
+    // 確認でやめたら false を返す(メニューが、キーボードの位置を「ページのメニュー」のボタンへ戻す)
+    if (!confirm(deleteConfirmText({ title: page.title, published: published != null, inNav: published != null && inNav }))) return false;
     startRemove(async () => {
       // 保存の途中なら、それが終わってから(消したページへの保存の失敗を出さない)。以後は保存も「ページを離れますか」の確認もしない
       deleting.current = true;
@@ -583,7 +589,8 @@ export function LpEditor({
         if (String((e as { digest?: unknown } | null)?.digest ?? "").startsWith("NEXT_REDIRECT")) throw e;
         deleting.current = false;
         leaving.current = false;
-        notify(e instanceof Error && e.message ? `削除できませんでした。${e.message}` : "削除できませんでした。通信の状態を確かめてください");
+        // 文は固定(e.message は付けない。本番では Next の英語の決まり文句になるため)
+        notify(DELETE_FAILED);
       }
     });
   };
@@ -593,14 +600,13 @@ export function LpEditor({
     window.location.reload();
   };
 
-  // 削除を確定したあとは、遅れて届く保存の失敗は出さない(消えるページへの保存なので。削除に失敗したら、また出る)
   const saveLabel =
     phase === "conflict" ? null : phase === "error" ? null : phase === "saving" ? "保存中…" : dirty ? "編集中…" : "下書きに保存済み";
 
   return (
     <div className="flex h-dvh flex-col bg-background text-foreground">
-      {/* 幅 320 でも横にはみ出さないよう、狭い画面では余白と札・ボタンの横の余白を詰める(ページ名が縮められる所は、もう 0 まで縮んでいる) */}
-      <header className="relative z-50 flex h-14 shrink-0 items-center gap-1 border-b border-border bg-background px-1 sm:gap-2 sm:px-3">
+      {/* 幅 320 でも横にはみ出さないよう、狭い画面では余白と札・ボタンの横の余白を詰める(ページ名が縮められる所は、もう 0 まで縮んでいる。「変更を公開」は「公開する」より幅が広いので、その分も見込む) */}
+      <header className="relative z-50 flex h-14 shrink-0 items-center gap-0.5 border-b border-border bg-background px-1 sm:gap-2 sm:px-3">
         <button type="button" className="btn-icon" aria-label="LP の画面に戻る" onClick={() => void leave()}>
           <ChevronLeft />
         </button>
@@ -608,6 +614,7 @@ export function LpEditor({
           <p className="truncate text-[14px] leading-tight font-medium">{page.title}</p>
           <p className="mt-0.5 flex items-center gap-1.5 text-[11px] leading-none text-subtle" aria-live="polite">
             {saveLabel}
+            {/* 削除を確定したあとは、遅れて届く保存の失敗は出さない(消えるページへの保存なので。削除に失敗したら、また出る) */}
             {phase === "error" && !removing && (
               <>
                 <span className="text-danger">{errorMsg ?? "保存できませんでした"}</span>
@@ -652,7 +659,7 @@ export function LpEditor({
           </button>
           <button
             type="button"
-            className={`btn-ghost max-sm:px-2.5 ${historyOpen ? "bg-hover-strong text-foreground" : ""}`}
+            className={`btn-ghost max-sm:px-2 ${historyOpen ? "bg-hover-strong text-foreground" : ""}`}
             aria-pressed={historyOpen}
             onClick={() => {
               setHistoryOpen((v) => !v);
@@ -667,7 +674,7 @@ export function LpEditor({
             プレビュー
           </a>
           {canPublish && (
-            <button type="button" className="btn-primary max-sm:px-2.5" disabled={publishing || phase === "conflict" || status === "published"} onClick={requestPublish}>
+            <button type="button" className="btn-primary max-sm:px-2" disabled={publishing || phase === "conflict" || status === "published"} onClick={requestPublish}>
               {publishing ? "公開中…" : status === "draft" ? "公開する" : status === "changed" ? "変更を公開" : "公開中"}
             </button>
           )}
