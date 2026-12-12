@@ -593,6 +593,7 @@ export function LpEditor({
     window.location.reload();
   };
 
+  // 削除を確定したあとは、遅れて届く保存の失敗は出さない(消えるページへの保存なので。削除に失敗したら、また出る)
   const saveLabel =
     phase === "conflict" ? null : phase === "error" ? null : phase === "saving" ? "保存中…" : dirty ? "編集中…" : "下書きに保存済み";
 
@@ -606,7 +607,7 @@ export function LpEditor({
           <p className="truncate text-[14px] leading-tight font-medium">{page.title}</p>
           <p className="mt-0.5 flex items-center gap-1.5 text-[11px] leading-none text-subtle" aria-live="polite">
             {saveLabel}
-            {phase === "error" && (
+            {phase === "error" && !removing && (
               <>
                 <span className="text-danger">{errorMsg ?? "保存できませんでした"}</span>
                 <button type="button" className="underline" onClick={() => void saveNow()}>

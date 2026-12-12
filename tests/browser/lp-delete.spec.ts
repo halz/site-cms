@@ -6,7 +6,7 @@
 //  ・公開の権限がない人には、一覧にも編集画面にも、削除(の無効の形も)出ない
 //  ・スマホ幅(390px): 一覧・編集画面とも横にはみ出さず、押せる所は 44px 以上
 // 作るページは、この spec が作った id だけを消す。設定(権限・ナビ)は、あったか・値まで控えて、終わりに(途中で失敗しても)元へ戻す。
-import type { Dialog, Page } from "@playwright/test";
+import type { Dialog, Page, Route } from "@playwright/test";
 import { pageDoc } from "./docs";
 import { expect, field, openDb, test } from "./fixtures";
 import { restoreSteps, SEO_CHECK_SETTING_KEYS, type SavedSetting, takeBaseline, writeSetting } from "./settings-baseline";
@@ -230,6 +230,50 @@ test.describe("編集画面から削除", () => {
     // 出たダイアログは、削除の確認 1 つだけ(「このページを離れますか」の確認は出ない)
     expect(dialogs.seen.map((d) => d.type)).toEqual(["confirm"]);
     await page.unroute(/\/admin\/lp-editor\//);
+  });
+
+  test("保存の返事待ちで削除を OK し、保存が失敗で返っても、削除の返事待ちのあいだ「保存できませんでした」を出さず、そのあと一覧へ", async ({ page }) => {
+    const id = await makePage("T1 編集 C");
+    const dialogs = watchDialogs(page);
+    await page.goto(`/admin/lp-editor/${id}`);
+    await expect(page.locator("[data-lp-canvas]")).toBeVisible();
+    // 下書きの保存の送信と、削除の送信を、それぞれ明示的に止めておく(返事は、このテストが出す)
+    let save: Route | undefined;
+    let deletion: Route | undefined;
+    const hold = async (route: Route) => {
+      const req = route.request();
+      if (req.method() !== "POST") return route.fallback();
+      if ((req.postData() ?? "").includes('"sections"')) save = route;
+      else deletion = route;
+    };
+    await page.route(/\/admin\/lp-editor\//, hold);
+    try {
+      const heading = field(page, "見出しを入力");
+      await heading.click();
+      await page.keyboard.press("End");
+      await page.keyboard.type("です");
+      await expect.poll(() => Boolean(save)).toBe(true);
+
+      // 保存の返事を待っているところで、削除を OK する
+      dialogs.answer(true);
+      await page.locator("[data-lp-page-menu]").click();
+      await page.locator("[data-lp-delete-page]").click();
+      // 保存だけを通信の失敗で返す → 削除は、保存が終わったあとに送られ、その返事を待つ
+      await save!.abort("failed");
+      await expect.poll(() => Boolean(deletion)).toBe(true);
+      // 保存の失敗の結果が画面に反映される時間(描画 2 回分)を待ってから確かめる
+      await page.evaluate(() => new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r()))));
+      await expect(page.getByText("保存できませんでした")).toHaveCount(0);
+      await expect(page.getByRole("button", { name: "もう一度保存" })).toHaveCount(0);
+
+      // 削除の返事を返すと、一覧へ進む
+      await deletion!.fallback();
+      await page.waitForURL(/\/admin\/lp$/);
+      expect(await exists(id)).toBe(false);
+      expect(dialogs.seen.map((d) => d.type)).toEqual(["confirm"]);
+    } finally {
+      await page.unroute(/\/admin\/lp-editor\//, hold).catch(() => {});
+    }
   });
 });
 
