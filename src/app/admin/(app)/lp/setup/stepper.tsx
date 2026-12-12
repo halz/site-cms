@@ -1,15 +1,17 @@
 import { CheckIcon } from "@/lp/host/ui";
-import { SETUP_STEPS } from "@/lp/core/setup";
+import { SETUP_STEPS, SETUP_STEPS_AI } from "@/lp/core/setup";
 
 /**
  * 手順の表示(実際にある 3 つだけ)。いまの手順に aria-current="step"。終わった手順は印(✓)つき。
+ * ai = AI を使う道のり(4 つ: 種類と雰囲気 / 材料を集める / 下書きを作る / 下書きを確かめる)。使わないときは、これまでの 3 つ。
  * 幅が 520px より狭いときは、いまの手順だけ文字を見せる(ほかは、読み上げ用に残す)。幅は画面ではなく、この表示の幅で決める(管理画面だけ)
  */
-export function SetupStepper({ current }: { current: 1 | 2 | 3 }) {
+export function SetupStepper({ current, ai = false }: { current: 1 | 2 | 3 | 4; ai?: boolean }) {
+  const steps = ai ? SETUP_STEPS_AI : SETUP_STEPS;
   return (
     <nav aria-label="手順" className="@container mb-5">
       <ol className="flex items-center gap-2 text-[13px]" data-testid="setup-stepper">
-        {SETUP_STEPS.map((s) => {
+        {steps.map((s) => {
           const state = s.n < current ? "done" : s.n === current ? "now" : "next";
           return (
             <li key={s.n} aria-current={state === "now" ? "step" : undefined} data-step={s.n} data-state={state} className={`flex items-center gap-2 ${state === "now" ? "min-w-0 font-semibold text-foreground" : "text-soft"}`}>
@@ -25,7 +27,7 @@ export function SetupStepper({ current }: { current: 1 | 2 | 3 }) {
                 {state === "done" && <span className="sr-only">済み: </span>}
                 {s.label}
               </span>
-              {s.n < SETUP_STEPS.length && <span aria-hidden className="h-px w-4 shrink-0 bg-line-strong @min-[520px]:w-8" />}
+              {s.n < steps.length && <span aria-hidden className="h-px w-4 shrink-0 bg-line-strong @min-[520px]:w-8" />}
             </li>
           );
         })}

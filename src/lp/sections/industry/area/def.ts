@@ -52,6 +52,7 @@ export const area = defineSection<"area", AreaProps>({
   needs: [],
   lists: [{ path: "groups", label: "エリアのまとまり", max: LP_LIST_MAX.areaGroups, create: newAreaGroup }],
   rich: ["lead"],
+  factPaths: ["groups.*.places"],
   headerLinkLabel: "対応エリア",
   addGroup: "industry",
   ai: {

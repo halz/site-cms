@@ -14,8 +14,21 @@ import { getAiSettings } from "./settings";
 // どの接続先でも「決まった形の JSON(zod のスキーマ)」で答えを受け取り、受け取ったあとで必ずスキーマで検査する
 // (接続先によっては形の指定を守らないことがあるため)。
 
+/**
+ * エラーの種類(呼び出し側が、文言ではなく種類で分けるため。付けないものもある)
+ * shape = 答えが決まった形でなかった / timeout = 待つ時間の上限を超えた / aborted = 呼び出し側がやめた / setting = 接続先の設定が済んでいない
+ */
+export type AiErrorKind = "shape" | "timeout" | "aborted" | "setting";
+
 /** 画面にそのまま出せるエラー */
-export class AiError extends Error {}
+export class AiError extends Error {
+  constructor(
+    message: string,
+    readonly kind?: AiErrorKind,
+  ) {
+    super(message);
+  }
+}
 
 export type AiImage = { base64: string; mediaType: "image/jpeg" | "image/png" | "image/webp" };
 
@@ -30,9 +43,13 @@ export type GenerateJsonInput<T> = {
   maxTokens?: number;
   /** 設定画面の「接続を試す」用: 保存前の設定で試す */
   settings?: AiSettings;
+  /** 呼び出し側がやめるための合図(やめると、待たずに AiError("…", "aborted") で終わる)。付けなければ、これまでどおり */
+  signal?: AbortSignal;
+  /** 待つ時間の上限(ミリ秒)。超えると AiError("…", "timeout")。付けなければ、これまでどおり(各社の SDK の既定) */
+  timeoutMs?: number;
 };
 
-type Request = Omit<GenerateJsonInput<unknown>, "feature" | "settings"> & { model: string; jsonSchema: Record<string, unknown>; maxTokens: number };
+type Request = Omit<GenerateJsonInput<unknown>, "feature" | "settings" | "signal" | "timeoutMs"> & { model: string; jsonSchema: Record<string, unknown>; maxTokens: number; abort?: AbortSignal };
 
 /** zod のスキーマを、各社に渡せる JSON Schema にする($schema の宣言は外す) */
 function toJsonSchema(schema: z.ZodType<unknown>): Record<string, unknown> {
@@ -43,7 +60,7 @@ function toJsonSchema(schema: z.ZodType<unknown>): Record<string, unknown> {
 
 /** 答えの文字から JSON を取り出して、スキーマで検査する(```json で囲まれていても読む) */
 export function parseJsonAnswer<T>(text: string | null | undefined, schema: z.ZodType<T>): T {
-  if (!text) throw new AiError("AI から答えが返ってきませんでした");
+  if (!text) throw new AiError("AI から答えが返ってきませんでした", "shape");
   const fenced = /```(?:json)?\s*([\s\S]*?)```/.exec(text);
   const body = (fenced ? fenced[1] : text).trim();
   const start = body.search(/[[{]/);
@@ -51,10 +68,10 @@ export function parseJsonAnswer<T>(text: string | null | undefined, schema: z.Zo
   try {
     value = JSON.parse(start > 0 ? body.slice(start) : body);
   } catch {
-    throw new AiError("AI の答えを読み取れませんでした（形式が違います）");
+    throw new AiError("AI の答えを読み取れませんでした（形式が違います）", "shape");
   }
   const r = schema.safeParse(value);
-  if (!r.success) throw new AiError("AI の答えが決まった形になっていませんでした。もう一度お試しください");
+  if (!r.success) throw new AiError("AI の答えが決まった形になっていませんでした。もう一度お試しください", "shape");
   return r.data;
 }
 
@@ -63,13 +80,18 @@ export async function generateJson<T>(input: GenerateJsonInput<T>): Promise<T> {
   const s = input.settings ?? (await getAiSettings());
   const { provider, model } = s.features[input.feature];
   if (!isProviderReady(s, provider, { ANTHROPIC_API_KEY: process.env.ANTHROPIC_API_KEY })) {
-    throw new AiError(`AI の接続先（${AI_PROVIDER_LABELS[provider]}）の設定が済んでいません。設定 → AI 連携 で入力してください`);
+    throw new AiError(`AI の接続先（${AI_PROVIDER_LABELS[provider]}）の設定が済んでいません。設定 → AI 連携 で入力してください`, "setting");
   }
-  const req: Request = { ...input, model, jsonSchema: toJsonSchema(input.schema as z.ZodType<unknown>), maxTokens: input.maxTokens ?? 16000 };
+  // やめる合図と時間の上限(どちらも無ければ、signal なしのこれまでの呼び出し)
+  const timer = input.timeoutMs ? AbortSignal.timeout(input.timeoutMs) : undefined;
+  const signals = [input.signal, timer].filter((x): x is AbortSignal => Boolean(x));
+  const abort = signals.length ? AbortSignal.any(signals) : undefined;
+  const req: Request = { system: input.system, prompt: input.prompt, images: input.images, schema: input.schema, schemaName: input.schemaName, model, jsonSchema: toJsonSchema(input.schema as z.ZodType<unknown>), maxTokens: input.maxTokens ?? 16000, abort };
   try {
     const text = await callProvider(provider, s, req);
     return parseJsonAnswer(text, input.schema);
   } catch (e) {
+    if (abort?.aborted) throw new AiError(timer?.aborted ? "AI の答えが時間内に返りませんでした" : "AI の答えを待つのをやめました", timer?.aborted ? "timeout" : "aborted");
     throw toAiError(e, provider);
   }
 }
@@ -116,7 +138,7 @@ const supportsEffort = (m: string) => /^claude-(?:(?:opus|sonnet|haiku|fable|myt
 const SERVER_FALLBACK_MODELS = ["claude-fable-5-2", "claude-fable-5-1", "claude-opus-5-5", "claude-opus-5", "claude-sonnet-5-5"];
 
 type ClaudeLikeResponse = { stop_reason: string | null; content: { type: string; text?: string }[] };
-type ClaudeLikeClient = { messages: { create(params: never): Promise<unknown> }; beta?: unknown };
+type ClaudeLikeClient = { messages: { create(params: never, options?: { signal: AbortSignal }): Promise<unknown> }; beta?: unknown };
 
 async function callClaude(client: ClaudeLikeClient, req: Request, opts: { serverFallback?: boolean } = {}): Promise<string | null> {
   const params = {
@@ -138,11 +160,11 @@ async function callClaude(client: ClaudeLikeClient, req: Request, opts: { server
   // Anthropic に直接つなぐときは、断られた場合にサーバー側で別のモデルへ引き継ぐ(これまでの伝票の読み取りと同じ)
   const res = (
     useFallback
-      ? await (client as unknown as Anthropic).beta.messages.create({ ...(params as object), betas: ["server-side-fallback-2026-07-01"], fallbacks: "default" } as never)
-      : await client.messages.create(params as never)
+      ? await (client as unknown as Anthropic).beta.messages.create({ ...(params as object), betas: ["server-side-fallback-2026-07-01"], fallbacks: "default" } as never, req.abort ? { signal: req.abort } : undefined)
+      : await (client.messages.create as (p: never, o?: { signal: AbortSignal }) => Promise<unknown>)(params as never, req.abort ? { signal: req.abort } : undefined)
   ) as ClaudeLikeResponse;
   if (res.stop_reason === "refusal") throw new AiError("この内容は AI が対応できませんでした。言い方を変えてお試しください");
-  if (res.stop_reason === "max_tokens") throw new AiError("AI の答えが長すぎて途中で切れました");
+  if (res.stop_reason === "max_tokens") throw new AiError("AI の答えが長すぎて途中で切れました", "shape");
   return res.content.find((b) => b.type === "text")?.text ?? null;
 }
 
@@ -162,7 +184,7 @@ async function callOpenAi(client: OpenAI, req: Request, opts: { compatible: bool
   const format = { type: "json_schema" as const, json_schema: { name: req.schemaName, schema: req.jsonSchema, strict: true } };
   const limits = opts.compatible ? { max_tokens: req.maxTokens } : { max_completion_tokens: req.maxTokens };
   try {
-    const res = await client.chat.completions.create({ model: req.model, messages, response_format: format, ...limits });
+    const res = await client.chat.completions.create({ model: req.model, messages, response_format: format, ...limits }, req.abort ? { signal: req.abort } : undefined);
     return res.choices[0]?.message?.content ?? null;
   } catch (e) {
     // ローカルの LLM には、答えの形(json_schema)の指定に対応していないものがある。そのときは指示文で形を伝えて、もう一度だけ試す
@@ -171,7 +193,7 @@ async function callOpenAi(client: OpenAI, req: Request, opts: { compatible: bool
       { role: "system", content: `${req.system}\n\n答えは次の JSON Schema に合う JSON だけを返してください。説明の文章は付けないこと。\n${JSON.stringify(req.jsonSchema)}` },
       messages[1],
     ];
-    const res = await client.chat.completions.create({ model: req.model, messages: withSchema, ...limits });
+    const res = await client.chat.completions.create({ model: req.model, messages: withSchema, ...limits }, req.abort ? { signal: req.abort } : undefined);
     return res.choices[0]?.message?.content ?? null;
   }
 }
@@ -187,7 +209,7 @@ async function callGemini(ai: GoogleGenAI, req: Request): Promise<string | null>
         parts: [...(req.images ?? []).map((img) => ({ inlineData: { mimeType: img.mediaType, data: img.base64 } })), { text: req.prompt }],
       },
     ],
-    config: { systemInstruction: req.system, responseMimeType: "application/json", responseJsonSchema: req.jsonSchema, maxOutputTokens: req.maxTokens },
+    config: { systemInstruction: req.system, responseMimeType: "application/json", responseJsonSchema: req.jsonSchema, maxOutputTokens: req.maxTokens, ...(req.abort ? { abortSignal: req.abort } : {}) },
   });
   return res.text ?? null;
 }

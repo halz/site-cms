@@ -116,6 +116,7 @@ export const price = defineSection<"price", PriceProps>({
     return xs.map((x, n) => ({ path: `${x.path}.photo`, altPath: `${x.path}.photoAlt`, alt: resolveAlt(x.row.photoAlt, x.row.name, xs.length === 1 ? p.heading : ""), near: x.row.name, label: `${n + 1} 枚目` }));
   },
   recommended: ["categories.*.rows.*.name", "categories.*.rows.*.price"],
+  factPaths: ["categories.*.rows.*.price", "categories.*.rows.*.duration", "categories.*.rows.*.unit"],
   headerLinkLabel: "料金",
   usesImage: (variant) => variant === "photo",
   ai: {

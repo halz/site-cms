@@ -60,7 +60,7 @@ export const lpHost: LpHost = {
       const ready = s.lpAi.enabled && (isFakeAiEnabled() || (await isAiFeatureReady("lp", s)));
       return { ready, remaining: lpAiRemaining(s, used), provider, providerLabel: AI_PROVIDER_LABELS[provider], model };
     },
-    generate: (input) => (isFakeAiEnabled() ? (fakeAiGenerate(input) as Promise<never>) : generateJson({ feature: "lp", ...input })),
+    generate: (input) => (isFakeAiEnabled() ? fakeAiGenerate<never>(input) : generateJson({ feature: "lp", ...input })),
     // サイトの設定の業種。空のときは業種を決めつけず「お店」とする
     persona: async () => lpPersona((await getLpSettings()).businessKind, "お店"),
   },

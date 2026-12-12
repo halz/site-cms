@@ -40,6 +40,7 @@ export const campaign = defineSection<"campaign", CampaignProps, "promotions">({
   rich: ["body"],
   // 写真の説明(alt): 自分の説明 → (写真は 1 枚だけなので)タイトル。写真と並べるだけ
   photos: (p, variant) => (variant === "image" && p.image ? [{ path: "image", altPath: "imageAlt", alt: resolveAlt(p.imageAlt, "", p.title), label: "キャンペーンの写真" }] : []),
+  factPaths: ["period"],
   headerLinkLabel: "キャンペーン",
   hasButton: true,
   usesImage: (variant) => variant === "image",
