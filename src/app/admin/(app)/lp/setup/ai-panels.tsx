@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { CheckIcon, Tag } from "@/lp/host/ui";
 import { FOCUS_RING } from "@/lp/editor/modal";
 import { clipText, materialBlocks, SETUP_PASTE_MAX, SETUP_POSTS_MAX, type SetupMaterial } from "@/lp/core/setup-ai";
@@ -158,9 +158,47 @@ export function MaterialDetails({ material }: { material: SetupMaterial }) {
   );
 }
 
+/**
+ * AI の下書きの文を捨てて見本の文に戻す前の確かめ(手順 2 の下の帯・失敗の画面・待つ画面で、同じ部品を使う)。
+ * 開いたら、まず「やめる」(何も変えない側)にフォーカスする。「やめる」と Escape は onNo(開いた人が、押したボタンへフォーカスを戻す)
+ */
+export function ResetConfirm({ busy, onYes, onNo }: { busy: boolean; onYes: () => void; onNo: () => void }) {
+  const no = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    no.current?.focus();
+  }, []);
+  return (
+    <div
+      role="group"
+      aria-label="見本の文に戻す確かめ"
+      className="flex flex-wrap items-center gap-x-3 gap-y-1 pt-1"
+      data-testid="ai-reset-confirm"
+      onKeyDown={(e) => {
+        if (e.key !== "Escape") return;
+        e.stopPropagation();
+        onNo();
+      }}
+    >
+      <p className="text-[13px]">AI で作った下書きの文を捨てて、見本の文に戻します。</p>
+      <span className="flex items-center gap-2">
+        <button type="button" disabled={busy} onClick={onYes} className={`btn-secondary h-11! px-4! text-[13px]! ${FOCUS_RING}`} data-testid="ai-reset-yes">
+          戻す
+        </button>
+        <button ref={no} type="button" onClick={onNo} className={`btn-secondary h-11! px-4! text-[13px]! ${FOCUS_RING}`} data-testid="ai-reset-no">
+          やめる
+        </button>
+      </span>
+    </div>
+  );
+}
+
 /** 待っている画面(手順 3「下書きを作る」)。進み具合の数字・時間は出さない。slow = 30 秒を過ぎた / committing = 答えを保存している最中(やめられない) */
-export function WaitingView({ slow, committing, onCancel, onSample }: { slow: boolean; committing: boolean; onCancel: () => void; onSample: () => void }) {
+export function WaitingView({ slow, committing, hasMark, busy, onCancel, onSample }: { slow: boolean; committing: boolean; hasMark: boolean; busy: boolean; onCancel: () => void; onSample: () => void }) {
   const head = useFocusOnMount<HTMLHeadingElement>();
+  // AI の下書きがあるとき、「見本の文のまま作る」は確かめを通す。確かめを開いただけでは待つのをやめない。保存が始まったら閉じる(「戻す」は働かない)
+  const [asking, setAsking] = useState(false);
+  const sampleBtn = useRef<HTMLButtonElement>(null);
+  const confirming = asking && !committing;
   return (
     <section className="card space-y-4 p-5" data-testid="ai-waiting">
       <div role="status" aria-live="polite" className="space-y-2">
@@ -187,17 +225,31 @@ export function WaitingView({ slow, committing, onCancel, onSample }: { slow: bo
           {committing ? "保存しています" : "やめる(何も保存しません)"}
         </button>
         {slow && !committing && (
-          <button type="button" onClick={onSample} className={BTN_SECONDARY} data-testid="ai-sample-slow">
+          <button ref={sampleBtn} type="button" onClick={hasMark ? () => setAsking(true) : onSample} className={BTN_SECONDARY} data-testid="ai-sample-slow">
             見本の文のまま作る
           </button>
         )}
       </div>
+      {hasMark && confirming && (
+        <ResetConfirm
+          busy={busy}
+          onYes={onSample}
+          onNo={() => {
+            setAsking(false);
+            requestAnimationFrame(() => sampleBtn.current?.focus());
+          }}
+        />
+      )}
     </section>
   );
 }
 
-/** 画面だけで出す失敗: 保存の返事が来ないまま 90 秒を過ぎ、保存できたかどうかの確かめも付かなかった */
-export type ViewFail = SetupAiFail | "unsure";
+/**
+ * 画面だけで出す失敗
+ * unsure  = 保存の返事が来ないまま 90 秒を過ぎ、保存できたかどうかの確かめも付かなかった
+ * pending = 90 秒で待つのをやめた(前の操作の返事がまだ来ていない。「もう一度試す」は、その後ろに並んでしまう)
+ */
+export type ViewFail = SetupAiFail | "unsure" | "pending";
 
 type FailCopy = { title: string; text: string; actions: ("retry" | "sample" | "back" | "dropPosts" | "reload" | "editor")[] };
 
@@ -212,6 +264,7 @@ const FAIL_COPY: Record<ViewFail, FailCopy> = {
   missing: { title: "このページは削除されています", text: "かんたん開設の一覧からやり直してください。", actions: ["reload"] },
   notSetup: { title: "かんたん開設の途中ではありません", text: "このページは、編集画面で開いてください。", actions: ["editor"] },
   unsure: { title: "保存できたか、確かめられませんでした", text: "保存できたかどうかを確かめられませんでした。画面を読み込み直して、下書きを確かめてください。", actions: ["reload"] },
+  pending: { title: "つながりませんでした", text: "前の操作の返事が、まだ届いていません。画面を読み込み直してから、もう一度お試しください。貼り付けた文章と、選んだ投稿は残ります。", actions: ["reload"] },
   denied: { title: "このページは編集できません", text: "編集できる権限があるか、確かめてください。", actions: ["reload"] },
 };
 
@@ -224,6 +277,7 @@ export function FailureView({
   onDropPosts,
   editorHref,
   busy,
+  hasMark,
   children,
 }: {
   fail: ViewFail;
@@ -233,9 +287,13 @@ export function FailureView({
   onDropPosts: () => void;
   editorHref: string;
   busy: boolean;
+  /** AI の下書きが入っている(「見本の文のまま作る」は、捨てる前に確かめる) */
+  hasMark: boolean;
   children?: ReactNode;
 }) {
   const head = useFocusOnMount<HTMLHeadingElement>();
+  const [asking, setAsking] = useState(false);
+  const sampleBtn = useRef<HTMLButtonElement>(null);
   const c = FAIL_COPY[fail];
   const primary = c.actions[0];
   const btn = (a: FailCopy["actions"][number]) => {
@@ -249,7 +307,7 @@ export function FailureView({
         );
       case "sample":
         return (
-          <button key={a} type="button" onClick={onSample} disabled={busy} className={cls} data-action="sample">
+          <button key={a} ref={sampleBtn} type="button" onClick={hasMark ? () => setAsking(true) : onSample} disabled={busy} className={cls} data-action="sample">
             見本の文のまま作る
           </button>
         );
@@ -268,7 +326,7 @@ export function FailureView({
       case "reload":
         return (
           <button key={a} type="button" onClick={() => window.location.reload()} className={cls} data-action="reload">
-            {fail === "unsure" ? "読み込み直す" : "画面を読み込み直す"}
+            {fail === "unsure" || fail === "pending" ? "読み込み直す" : "画面を読み込み直す"}
           </button>
         );
       case "editor":
@@ -291,6 +349,16 @@ export function FailureView({
         <p className="text-[14px] leading-relaxed text-soft">{c.text}</p>
         {children}
         <div className="flex flex-wrap gap-2">{c.actions.map(btn)}</div>
+        {hasMark && asking && c.actions.includes("sample") && (
+          <ResetConfirm
+            busy={busy}
+            onYes={onSample}
+            onNo={() => {
+              setAsking(false);
+              requestAnimationFrame(() => sampleBtn.current?.focus());
+            }}
+          />
+        )}
       </div>
     </section>
   );

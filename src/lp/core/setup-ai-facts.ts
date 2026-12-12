@@ -4,7 +4,8 @@
 //   ふつうの文章の欄            : 材料に無い数字・電話らしい並び・住所らしい文字が 1 つでもあれば、使わない(見本の文のまま)
 // 数字は、全角・半角、桁区切り(, ，)、漢数字(〇〜九・十・百・千・万)をそろえてから比べる。読み取れない書き方は「材料に無い」と数える
 // ふつうの文章の欄でも、数える言葉(人・名・回・年…)がすぐ後ろに付く 1 文字の漢数字(「五人」「創業十年」)は数として比べる。「十分」「一番」「一人ひとり」のような言い回しは数にしない(NOT_FIGURE_PHRASES)
-// 住所は、都道府県から番地まで、ひと続きで材料にあるときだけ通す(市区が同じで町名だけ違う住所は通さない)。渡した投稿の番号(「投稿 3」)は、材料ではない
+// 住所は、都道府県から区切り(、。,，・改行)か値の終わりまでを、空白を除いて 1 つの候補にし、その全体が材料の 1 つの項目の中にあるときだけ通す(町名だけ違う住所・空白で切って町名を抜かした住所は通さない)。
+// 項目 = 貼った文・投稿 1 件・店名・電話・住所・営業時間・メニュー 1 件。項目をまたいでは照らさない。「番地の続きがあるか」は、項目の元の文字で見る。渡した投稿の番号(「投稿 3」)は、材料ではない
 
 /** 読み取れない漢数字の目印(どの材料にも無い) */
 const UNREADABLE = "";
@@ -90,8 +91,12 @@ const HYPHEN = "-‐‑–−ー";
 const PHONE = new RegExp(`(?<![0-9])(?:\\(?0\\d{1,4}\\)?[${HYPHEN}\\s]?\\d{1,4}[${HYPHEN}\\s]\\d{3,4}|0\\d{9,10})(?![0-9])`, "g");
 const PREFECTURES =
   "北海道|青森県|岩手県|宮城県|秋田県|山形県|福島県|茨城県|栃木県|群馬県|埼玉県|千葉県|東京都|神奈川県|新潟県|富山県|石川県|福井県|山梨県|長野県|岐阜県|静岡県|愛知県|三重県|滋賀県|京都府|大阪府|兵庫県|奈良県|和歌山県|鳥取県|島根県|岡山県|広島県|山口県|徳島県|香川県|愛媛県|高知県|福岡県|佐賀県|長崎県|熊本県|大分県|宮崎県|鹿児島県|沖縄県";
-// 住所: 都道府県から、市区町村郡を挟んで、町名・番地まで(空白・読点・句点・改行で切れる)。郵便番号は別に照らす
-const ADDRESS = new RegExp(`(?:${PREFECTURES})[^\\s、。,，\\n]{1,6}?[市区町村郡][^\\s、。,，\\n]{0,40}|〒?\\d{3}-\\d{4}`, "g");
+// 住所の候補: 都道府県から、区切り(、。,，・改行)か値の終わりまで(空白は除く)。都道府県のあとに市区町村郡が 6 文字以内にあるものだけ。郵便番号は別に照らす
+const ADDRESS_BREAK = /[、。,，・\n]/;
+const PREFECTURE_ADDRESS = new RegExp(`(?:${PREFECTURES})[^]{1,6}?[市区町村郡][^]*`);
+const POSTAL_CODE = /〒?\d{3}-\d{4}/g;
+/** 住所の候補の長さの上限(空白を除いて)。これより長い候補は通さない */
+export const ADDRESS_MAX = 60;
 
 const digitsOnly = (s: string) => s.replace(/\D/g, "");
 const squash = (s: string) => s.replace(/\s+/g, "");
@@ -101,14 +106,54 @@ const addressKey = (s: string) => squash(s).replace(new RegExp(`[${HYPHEN}]`, "g
 const POST_NUMBER = /投稿\s*[0-9一二三四五六七八九十]+/g;
 export const mentionsPostNumber = (value: string, mat: MaterialIndex): boolean => [...value.normalize("NFKC").matchAll(POST_NUMBER)].some((m) => !mat.flat.includes(addressKey(m[0])));
 
-/** 住所が、材料の中にそのまま(番地の途中で切れずに)あるか。「神南1-2」は「神南1-2-3」の一部としては通さない */
-const addressInFlat = (flat: string, key: string): boolean => {
-  for (let from = flat.indexOf(key); from !== -1; from = flat.indexOf(key, from + 1)) {
-    const endsInNumber = /[0-9]$/.test(key);
-    if ((!endsInNumber || !/[0-9-]/.test(flat[from + key.length] ?? "")) && !/[0-9]/.test(flat[from - 1] ?? "")) return true;
+/** 数字をそろえたあとの文から、住所らしい候補を取り出す(空白は除く。ハイフンの種類はそろえる) */
+function addressCandidates(norm: string): string[] {
+  const out: string[] = [];
+  for (const segment of norm.split(ADDRESS_BREAK)) {
+    const key = addressKey(segment);
+    const pref = PREFECTURE_ADDRESS.exec(key);
+    if (pref) out.push(pref[0]);
+    for (const m of key.matchAll(POSTAL_CODE)) out.push(m[0]);
+  }
+  return out;
+}
+
+/** 材料の項目 1 つ。squashed は空白を除いたもの、at[i] は squashed の i 文字目が norm の何文字目か */
+type MaterialItem = { norm: string; squashed: string; at: readonly number[] };
+
+function materialItem(text: string): MaterialItem {
+  const norm = normalizeFigures(text, "strict");
+  const at: number[] = [];
+  let squashed = "";
+  for (let i = 0; i < norm.length; i++) {
+    if (/\s/.test(norm[i])) continue;
+    squashed += HYPHEN.includes(norm[i]) ? "-" : norm[i];
+    at.push(i);
+  }
+  return { norm, squashed, at };
+}
+
+/**
+ * 住所の候補が、材料の 1 つの項目の中にそのまま(番地の途中で切れずに)あるか。空白の有り無しの違いは許す。
+ * 「神南1-2」は「神南1-2-3」の一部としては通さない: 候補が数字で終わるとき、項目の元の文字で、すぐ後ろが数字かハイフンなら通さない
+ * (空白・改行・項目の終わり・ほかの文字なら、続きは無い)。数字で始まる候補(郵便番号)の前側も同じ
+ */
+function addressInItems(items: readonly MaterialItem[], key: string): boolean {
+  const endsInNumber = /[0-9]$/.test(key);
+  const startsWithNumber = /^[0-9]/.test(key);
+  for (const it of items) {
+    for (let from = it.squashed.indexOf(key); from !== -1; from = it.squashed.indexOf(key, from + 1)) {
+      const first = it.at[from];
+      const last = it.at[from + key.length - 1];
+      const after = it.norm[last + 1] ?? "";
+      const before = first > 0 ? it.norm[first - 1] : "";
+      if (endsInNumber && new RegExp(`[0-9${HYPHEN}]`).test(after)) continue;
+      if (startsWithNumber && /[0-9]/.test(before)) continue;
+      return true;
+    }
   }
   return false;
-};
+}
 
 /** 材料を、検査で使う形にしたもの */
 export type MaterialIndex = {
@@ -116,21 +161,26 @@ export type MaterialIndex = {
   figures: ReadonlySet<string>;
   /** 電話らしい並び(数字だけにしたもの) */
   phones: ReadonlySet<string>;
-  /** そろえたあとの全文(空白なし・ハイフンをそろえたもの。住所・「投稿 3」の照合に使う) */
+  /** そろえたあとの全文(空白なし・ハイフンをそろえたもの。「投稿 3」の照合に使う) */
   flat: string;
+  /** 材料の項目ごと(住所の照合に使う。項目をまたいで照らさない) */
+  items: readonly MaterialItem[];
 };
 
-export function indexMaterial(text: string): MaterialIndex {
+/** 材料を検査用にする。項目ごとの文字の並び(項目をまたいで住所を照らさないため)か、1 つの文章 */
+export function indexMaterial(source: string | readonly string[]): MaterialIndex {
+  const parts = typeof source === "string" ? [source] : source;
+  const text = parts.join("\n");
   const norm = normalizeFigures(text, "strict");
   const phones = new Set<string>();
   for (const m of norm.matchAll(PHONE)) phones.add(digitsOnly(m[0]));
-  return { figures: new Set(norm.match(/\d+/g) ?? []), phones, flat: addressKey(norm) };
+  return { figures: new Set(norm.match(/\d+/g) ?? []), phones, flat: addressKey(norm), items: parts.map(materialItem) };
 }
 
 /** 場所を指す「電話らしい並び」「住所らしい文字」が 1 つでもあるか(ふつうの文章の欄には入れない) */
 export function hasPhoneOrAddress(value: string): boolean {
   const norm = normalizeFigures(value, "lenient");
-  return new RegExp(PHONE.source).test(norm) || new RegExp(ADDRESS.source).test(norm);
+  return new RegExp(PHONE.source).test(norm) || addressCandidates(norm).length > 0;
 }
 
 /** AI が返した文字の検査。HTML のタグは落とし、前後の空白を除く */
@@ -146,9 +196,8 @@ export function factInMaterial(value: string, mat: MaterialIndex): boolean {
   if (norm.includes(UNREADABLE)) return false;
   for (const m of norm.matchAll(PHONE)) if (!mat.phones.has(digitsOnly(m[0]))) return false;
   norm = norm.replace(PHONE, " ");
-  // 住所は、都道府県から番地まで(町名も)ひと続きで、材料にそのまま含まれるときだけ通す
-  for (const m of norm.matchAll(ADDRESS)) if (!addressInFlat(mat.flat, addressKey(m[0]))) return false;
-  norm = norm.replace(new RegExp(ADDRESS.source, "g"), (m) => (/^〒?\d{3}-\d{4}$/.test(m) ? " " : m));
+  // 住所は、都道府県から区切りまで(町名も)ひと続きで、材料の 1 つの項目にそのまま含まれるときだけ通す(長すぎる候補は通さない)
+  for (const key of addressCandidates(norm)) if (key.length > ADDRESS_MAX || !addressInItems(mat.items, key)) return false;
   return (norm.match(/\d+/g) ?? []).every((d) => mat.figures.has(d));
 }
 
@@ -157,6 +206,6 @@ export function textAllowed(value: string, mat: MaterialIndex): boolean {
   if (value.includes("◯") || mentionsPostNumber(value, mat)) return false;
   const norm = normalizeFigures(value, "lenient");
   if (norm.includes(UNREADABLE)) return false;
-  if (new RegExp(PHONE.source).test(norm) || new RegExp(ADDRESS.source).test(norm)) return false;
+  if (new RegExp(PHONE.source).test(norm) || addressCandidates(norm).length > 0) return false;
   return (norm.match(/\d+/g) ?? []).every((d) => mat.figures.has(d));
 }

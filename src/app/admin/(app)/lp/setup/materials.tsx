@@ -9,7 +9,7 @@ import { setupPhotoCap } from "@/lp/core/setup";
 import { clipText, composeMaterial, SETUP_GIVEUP_MS, SETUP_PASTE_MAX, SETUP_POSTS_MAX, SETUP_SLOW_MS, type SetupMaterial } from "@/lp/core/setup-ai";
 import { addSetupPhotos, removeSetupPhoto } from "./actions";
 import { applySetupAi, askSetupAi, resetSetupToSample, type SetupAiChecked } from "./ai-actions";
-import { AiNote, FailureView, InstagramCard, MaterialDetails, PasteCard, WaitingView, type SetupIg, type ViewFail } from "./ai-panels";
+import { AiNote, FailureView, InstagramCard, MaterialDetails, PasteCard, ResetConfirm, WaitingView, type SetupIg, type ViewFail } from "./ai-panels";
 import { SetupStepper } from "./stepper";
 
 /** AI を使える手順 2(P11b)に必要なもの。無ければ、これまでの手順 2(P11a) */
@@ -93,12 +93,13 @@ export function SetupMaterials({ pageId, initialBase, initialPhotos, hasGallery,
   const [fail, setFail] = useState<ViewFail>("comm");
   const [confirmReset, setConfirmReset] = useState(false);
   const resetBtn = useRef<HTMLButtonElement>(null);
-  const cancelResetBtn = useRef<HTMLButtonElement>(null);
   const [slow, setSlow] = useState(false);
   const [committing, setCommitting] = useState(false);
   const [moving, setMoving] = useState(false);
   /** いま待っている 1 回分。二重に押しても 2 回は呼ばない / cancelled = やめた・90 秒を過ぎた(あとから答えが来ても、使わない) */
   const run = useRef<Run | null>(null);
+  /** この画面から呼んで、まだ返事が来ていないサーバーの操作(聞く・書く・見本に戻す)。Server Action は 1 つずつしか流れないので、次の「聞く」は、これが済むのを待ってから呼ぶ */
+  const inflight = useRef(new Set<Promise<unknown>>());
   const igIds = ai?.ig ? ai.ig.posts.map((p) => p.id) : null;
 
   // この端末に残した入力を戻す(最初の 1 回だけ。サーバーの描画と食い違わないよう、描いたあとに読む。いまの取り込みに無い投稿は外す)
@@ -154,6 +155,16 @@ export function SetupMaterials({ pageId, initialBase, initialPhotos, hasGallery,
     setSelected((cur) => (cur.includes(id) ? cur.filter((x) => x !== id) : cur.length >= SETUP_POSTS_MAX ? cur : [...cur, id]));
   }
 
+  /** サーバーの操作を呼んだら、返事が来るまで inflight に入れておく(返事が失敗でも、済んだ扱い) */
+  function track<T>(p: Promise<T>): Promise<T> {
+    const done: Promise<unknown> = p.then(
+      () => undefined,
+      () => undefined,
+    ).finally(() => inflight.current.delete(done));
+    inflight.current.add(done);
+    return p;
+  }
+
   function stop(r: Run) {
     r.cancelled = true;
     r.timers.forEach(clearTimeout);
@@ -169,14 +180,15 @@ export function SetupMaterials({ pageId, initialBase, initialPhotos, hasGallery,
 
   /**
    * 90 秒を過ぎた。まだ聞いている最中なら、失敗の画面へ。書いている最中(返事が来ていない)なら、書けたかどうかを読んで確かめる:
-   * 書けていれば手順 4 へ / 書けていなければ失敗 / 確かめもできなければ「保存できたか分からない」画面
+   * 書けていれば手順 4 へ / 書けていなければ失敗 / 確かめもできなければ「保存できたか分からない」画面。
+   * 待つのをやめた失敗の画面(聞いている最中・書けていない)は、前の操作の返事がまだ来ていないので、「もう一度試す」「見本の文のまま作る」は出さず、読み込み直しだけを案内する(pending)
    */
   async function giveUp(r: Run, base0: string) {
     if (r.cancelled || r.gone || r.decided) return;
     r.gaveUp = true;
     if (!r.committing) {
       stop(r);
-      setFail("comm");
+      setFail("pending");
       setView("fail");
       return;
     }
@@ -186,7 +198,7 @@ export function SetupMaterials({ pageId, initialBase, initialPhotos, hasGallery,
     r.decided = true;
     if (res && "ok" in res && res.saved) return go(r);
     if (run.current === r) run.current = null;
-    setFail(res && "ok" in res ? "comm" : "unsure");
+    setFail(res && "ok" in res ? "pending" : "unsure");
     setView("fail");
   }
 
@@ -204,7 +216,12 @@ export function SetupMaterials({ pageId, initialBase, initialPhotos, hasGallery,
     const slowTimer = setTimeout(() => setSlow(true), SETUP_SLOW_MS);
     r.timers.push(slowTimer, setTimeout(() => void giveUp(r, base0), SETUP_GIVEUP_MS));
     const input = { base, paste, postIds };
-    const asked = await askSetupAi(pageId, input).catch(() => ({ fail: "comm" }) as const);
+    // 前の操作の返事がまだ来ていないときは、それを待ってから聞く(待つ間に、やめた・90 秒を過ぎた・画面を離れた回は、聞かずに終わる。聞くと、回数を使うだけになる)
+    if (inflight.current.size > 0) {
+      await Promise.all([...inflight.current]);
+      if (r.cancelled || r.gone || r.gaveUp) return;
+    }
+    const asked = await track(askSetupAi(pageId, input)).catch(() => ({ fail: "comm" }) as const);
     if (r.cancelled) {
       router.refresh(); // 答えは使わない。ただし、回数は数えてあるので、残りを読み直す
       return;
@@ -220,7 +237,7 @@ export function SetupMaterials({ pageId, initialBase, initialPhotos, hasGallery,
     clearTimeout(slowTimer);
     setSlow(false);
     setCommitting(true);
-    const applied = await applySetupAi(pageId, { ...input, answer: asked.answer, proof: asked.proof }).catch(() => ({ fail: "comm" }) as const);
+    const applied = await track(applySetupAi(pageId, { ...input, answer: asked.answer, proof: asked.proof })).catch(() => ({ fail: "comm" }) as const);
     r.timers.forEach(clearTimeout);
     if (run.current === r) run.current = null;
     if ("ok" in applied) {
@@ -254,7 +271,7 @@ export function SetupMaterials({ pageId, initialBase, initialPhotos, hasGallery,
     setConfirmReset(false);
     setMoving(true);
     if (ai.hasMark) {
-      const res = await resetSetupToSample(pageId, base).catch(() => ({ fail: "comm" }) as const);
+      const res = await track(resetSetupToSample(pageId, base)).catch(() => ({ fail: "comm" }) as const);
       if ("fail" in res) {
         setMoving(false);
         setFail(res.fail);
@@ -322,9 +339,9 @@ export function SetupMaterials({ pageId, initialBase, initialPhotos, hasGallery,
       <div className="space-y-4">
         <SetupStepper current={3} ai />
         {view === "wait" ? (
-          <WaitingView slow={slow} committing={committing} onCancel={cancel} onSample={goSample} />
+          <WaitingView slow={slow} committing={committing} hasMark={ai.hasMark} busy={moving} onCancel={cancel} onSample={goSample} />
         ) : (
-          <FailureView fail={fail} busy={moving} onRetry={() => create()} onSample={goSample} onBack={backToForm} onDropPosts={() => create({ dropPosts: true })} editorHref={`/admin/lp-editor/${pageId}`} />
+          <FailureView fail={fail} busy={moving} hasMark={ai.hasMark} onRetry={() => create()} onSample={goSample} onBack={backToForm} onDropPosts={() => create({ dropPosts: true })} editorHref={`/admin/lp-editor/${pageId}`} />
         )}
       </div>
     );
@@ -409,11 +426,7 @@ export function SetupMaterials({ pageId, initialBase, initialPhotos, hasGallery,
                 ref={resetBtn}
                 type="button"
                 disabled={busy || moving || conflict}
-                onClick={() => {
-                  setConfirmReset(true);
-                  // 押した場所のすぐ下に出る確かめの中で、まず「やめる」(何も変えない側)に合わせる
-                  requestAnimationFrame(() => cancelResetBtn.current?.focus());
-                }}
+                onClick={() => setConfirmReset(true)} // 確かめの中で、まず「やめる」(何も変えない側)にフォーカスが入る
                 className={`min-h-11 text-[13px] text-soft underline ${FOCUS_RING}`}
                 data-testid="ai-reset"
               >
@@ -423,31 +436,14 @@ export function SetupMaterials({ pageId, initialBase, initialPhotos, hasGallery,
           </div>
         )}
         {ai?.hasMark && confirmReset && (
-          <div role="group" aria-label="見本の文に戻す確かめ" className="flex flex-wrap items-center gap-x-3 gap-y-1 pt-1" data-testid="ai-reset-confirm" onKeyDown={(e) => {
-            if (e.key !== "Escape") return;
-            e.stopPropagation();
-            setConfirmReset(false);
-            requestAnimationFrame(() => resetBtn.current?.focus());
-          }}>
-            <p className="text-[13px]">AI で作った下書きの文を捨てて、見本の文に戻します。</p>
-            <span className="flex items-center gap-2">
-              <button type="button" disabled={moving} onClick={goSample} className={`btn-secondary h-11! px-4! text-[13px]! ${FOCUS_RING}`} data-testid="ai-reset-yes">
-                戻す
-              </button>
-              <button
-                ref={cancelResetBtn}
-                type="button"
-                onClick={() => {
-                  setConfirmReset(false);
-                  requestAnimationFrame(() => resetBtn.current?.focus());
-                }}
-                className={`btn-secondary h-11! px-4! text-[13px]! ${FOCUS_RING}`}
-                data-testid="ai-reset-no"
-              >
-                やめる
-              </button>
-            </span>
-          </div>
+          <ResetConfirm
+            busy={moving}
+            onYes={goSample}
+            onNo={() => {
+              setConfirmReset(false);
+              requestAnimationFrame(() => resetBtn.current?.focus());
+            }}
+          />
         )}
         <div className="flex min-h-16 flex-wrap items-center justify-between gap-x-3 gap-y-2 py-2">
           <Link href={backHref} className={`btn-secondary h-11! px-4! text-[14px]! ${FOCUS_RING}`}>

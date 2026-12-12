@@ -402,6 +402,20 @@ test.describe("下書きを作る(成功)と、手順 4", () => {
   });
 });
 
+/** 90 秒で待つのをやめた画面(C1): 前の操作の返事がまだ来ていないので、「読み込み直す」だけ(「もう一度試す」「見本の文のまま作る」は出さない) */
+const expectPending = async (page: Page) => {
+  const f = page.getByTestId("ai-failure");
+  await expect(f).toHaveAttribute("data-fail", "pending");
+  await expect(page.getByTestId("ai-failure-title")).toHaveText("つながりませんでした");
+  await expect(page.getByTestId("ai-failure-title")).toBeFocused();
+  await expect(f).toContainText("前の操作の返事が、まだ届いていません。画面を読み込み直してから、もう一度お試しください。貼り付けた文章と、選んだ投稿は残ります。");
+  await expect(f.getByRole("button")).toHaveCount(1);
+  await expect(f.getByRole("button", { name: "読み込み直す" })).toBeVisible();
+  await expect(f.getByRole("button", { name: "もう一度試す" })).toHaveCount(0);
+  await expect(f.getByRole("button", { name: "見本の文のまま作る" })).toHaveCount(0);
+  return f;
+};
+
 test.describe("待つ画面", () => {
   test("待っている間: 画面の文・やめる(ページは何も変わらない・遅れて答えが来ても書かない)・閉じる前の確認", async ({ page }) => {
     const id = await startWith(page);
@@ -437,7 +451,7 @@ test.describe("待つ画面", () => {
     evidence("cancel-proof.txt", `「やめる」の前: ${fingerprint(before)}\n「やめる」の後: ${fingerprint(await rowOf(id))}\n遅れて AI の答えが届いたあと: ${fingerprint(await rowOf(id))}\n`);
   });
 
-  test("30 秒で「時間がかかっています」と「見本の文のまま作る」/ 90 秒で失敗(つながりませんでした)・ページは変わらない(page.clock で時計を進める)", async ({ page }) => {
+  test("30 秒で「時間がかかっています」と「見本の文のまま作る」/ 90 秒で失敗(つながりませんでした・「読み込み直す」だけ)・ページは変わらない(page.clock で時計を進める)", async ({ page }) => {
     await page.clock.install();
     const id = await startWith(page);
     const before = await rowOf(id);
@@ -455,13 +469,13 @@ test.describe("待つ画面", () => {
     await page.clock.fastForward(58_000);
     await expect(page.getByTestId("ai-failure")).toHaveCount(0);
     await page.clock.fastForward(2_000);
-    await expect(page.getByTestId("ai-failure")).toHaveAttribute("data-fail", "comm");
-    await expect(page.getByTestId("ai-failure-title")).toHaveText("つながりませんでした");
+    await expectPending(page); // 聞いている最中の返事が来ていない: 「読み込み直す」だけ
     expect(await rowOf(id)).toEqual(before);
-    // 遅れて答えが来ても、書かない・画面は失敗のまま
+    await shot(page, "fail-pending-1100.png");
+    // 遅れて答えが来ても、書かない・画面は失敗のまま(ボタンも入れ替わらない)
     await answerWith(answerJson());
     await waitAsked(asked);
-    await expect(page.getByTestId("ai-failure")).toBeVisible();
+    await expectPending(page);
     expect(await rowOf(id)).toEqual(before);
   });
 });
@@ -619,7 +633,7 @@ test.describe("90 秒は「聞く + 書く」の全体(R3)", () => {
     }
   });
 
-  test("書けていないまま 90 秒: 失敗(つながりませんでした)・ページは変わらない / そのあと遅れて書けたら手順 4 へ", async ({ page }) => {
+  test("書けていないまま 90 秒: 失敗(つながりませんでした・「読み込み直す」だけ)・ページは変わらない / そのあと遅れて書けたら手順 4 へ", async ({ page }) => {
     await page.clock.install();
     const id = await startWith(page);
     const before = await rowOf(id);
@@ -629,8 +643,7 @@ test.describe("90 秒は「聞く + 書く」の全体(R3)", () => {
       await create(page).click();
       await expect.poll(() => hold.held !== null).toBe(true);
       await page.clock.fastForward(91_000);
-      await expect(page.getByTestId("ai-failure")).toHaveAttribute("data-fail", "comm");
-      await expect(page.getByTestId("ai-failure-title")).toHaveText("つながりませんでした");
+      await expectPending(page);
       expect(await rowOf(id)).toEqual(before);
       // 預かっていた書く操作が、いまサーバーへ届く(サーバーの時計では 80 秒より前)。書けたので、失敗の画面から手順 4 へ進む
       await hold.held!.continue();
@@ -665,6 +678,148 @@ test.describe("90 秒は「聞く + 書く」の全体(R3)", () => {
     } finally {
       await release(page, hold);
     }
+  });
+});
+
+test.describe("前の操作の返事が来ていないとき(C1。聞く操作を、あとから送って回数を使わない)", () => {
+  /** サーバーの操作(Server Action)を呼ぶ POST の数。聞く・書く・見本に戻すのどれかを、画面が送った数 */
+  const countActions = (page: Page) => {
+    const sent: string[] = [];
+    page.on("request", (r) => {
+      if (r.method() === "POST" && r.headers()["next-action"]) sent.push(r.url());
+    });
+    return sent;
+  };
+  /** サーバーの操作の返事が、画面へ届いた数(返事を読み終えた・画面が読み終えて閉じた、のどちらも数える。送る前に画面が止めた分は、返事が無いので数えない) */
+  const countReplies = (page: Page) => {
+    const got: string[] = [];
+    const end = (r: { method(): string; headers(): Record<string, string>; url(): string }) => {
+      if (r.method() === "POST" && r.headers()["next-action"]) got.push(r.url());
+    };
+    page.on("requestfinished", end);
+    page.on("requestfailed", end);
+    return got;
+  };
+  /** 画面からサーバーへ 1 往復して、そこまでに画面が出す送信は出し終えさせる(固定の待ちは使わない) */
+  const settle = (page: Page) => page.evaluate(() => fetch(location.href, { cache: "no-store" }).then((r) => r.text().then(() => 0)));
+  const updates = async () => (await auditRows("lp.update")).length;
+
+  test("書く操作の返事が来ないまま 90 秒: 「読み込み直す」だけ・聞いた回数 1・書き込み 0 / 返事が届かなくても聞き直さない / 読み込み直して作り直すと、回数 2・書き込み 1 で手順 4 へ", async ({ page }) => {
+    await page.clock.install();
+    const id = await startWith(page);
+    const before = await rowOf(id);
+    await paste(page).fill(PASTE);
+    const asked = (await auditRows("lp.ai_setup")).length;
+    const wrote = await updates();
+    const sent = countActions(page);
+    const hold = await holdApply(page, { forward: false });
+    try {
+      await create(page).click();
+      await expect.poll(() => hold.held !== null).toBe(true);
+      expect((await auditRows("lp.ai_setup")).length).toBe(asked + 1);
+      await page.clock.fastForward(91_000);
+      const f = await expectPending(page);
+      await shotAt(page, f, "c1-pending-1100.png");
+      await page.setViewportSize({ width: 390, height: 844 });
+      expect((await f.getByRole("button", { name: "読み込み直す" }).boundingBox())!.height).toBeGreaterThanOrEqual(44);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+      await shotAt(page, f, "c1-pending-390.png");
+      await page.setViewportSize({ width: 1100, height: 900 });
+      expect(await rowOf(id)).toEqual(before);
+      expect(await updates()).toBe(wrote);
+      const sentBefore = sent.length;
+      // 預かっていた返事を、届けないまま離す(通信が切れる)。画面は変わらず、聞き直さない
+      await release(page, hold);
+      await settle(page);
+      await expectPending(page);
+      expect(sent.length).toBe(sentBefore);
+      expect((await auditRows("lp.ai_setup")).length).toBe(asked + 1);
+      expect(await rowOf(id)).toEqual(before);
+      // 読み込み直す: 貼った文章は残る。作り直すと、聞いた回数は 2・書き込みは 1 回
+      await page.getByRole("button", { name: "読み込み直す" }).click();
+      await expect(paste(page)).toHaveValue(PASTE);
+      await create(page).click();
+      await page.waitForURL(new RegExp(`/admin/lp/setup/${id}\\?step=3$`));
+      expect((await auditRows("lp.ai_setup")).length).toBe(asked + 2);
+      expect(await updates()).toBe(wrote + 1);
+      expect((await docOf(id)).setup?.ai).toBeDefined();
+    } finally {
+      await release(page, hold);
+    }
+  });
+
+  test("聞く操作が返らないまま「やめる」→ もう一度「下書きを作る」: 90 秒で「読み込み直す」だけ / 前の返事が届いたあとも、2 回目は送らない(回数 1)", async ({ page }) => {
+    await page.clock.install();
+    const id = await startWith(page);
+    const before = await rowOf(id);
+    await paste(page).fill(PASTE);
+    await setPlan({ mode: "hold", json: answerJson() });
+    const asked = (await auditRows("lp.ai_setup")).length;
+    const wrote = await updates();
+    const sent = countActions(page);
+    const replies = countReplies(page);
+    await create(page).click();
+    await expect(page.getByTestId("ai-waiting")).toBeVisible();
+    await expect.poll(() => sent.length).toBe(1); // 1 回目の「聞く」が、サーバーで止まっている
+    await page.getByTestId("ai-cancel").click();
+    await expect(paste(page)).toBeVisible();
+    await create(page).click(); // 2 回目: 前の返事を待つ(まだ送らない)
+    await expect(page.getByTestId("ai-waiting")).toBeVisible();
+    await settle(page);
+    expect(sent.length).toBe(1);
+    await page.clock.fastForward(91_000);
+    await expectPending(page);
+    // 前の聞く操作が答えを返す(サーバーは 1 回分を数える)。画面は変わらず、2 回目は送らない
+    await answerWith(answerJson());
+    await waitAsked(asked);
+    await expect.poll(() => replies.length).toBe(1); // 前の聞く操作の返事が、画面へ届いた
+    await settle(page);
+    await settle(page);
+    expect(sent.length).toBe(1);
+    expect((await auditRows("lp.ai_setup")).length).toBe(asked + 1);
+    expect(await updates()).toBe(wrote);
+    expect(await rowOf(id)).toEqual(before);
+    await expectPending(page);
+  });
+
+  test("聞く操作が返らないまま「やめる」→「下書きを作る」: 90 秒より前に前の返事が届けば、そのあとで 2 回目を送る(回数 2・手順 4 へ)", async ({ page }) => {
+    const id = await startWith(page);
+    await paste(page).fill(PASTE);
+    await setPlan({ mode: "hold", json: answerJson() });
+    const asked = (await auditRows("lp.ai_setup")).length;
+    const sent = countActions(page);
+    await create(page).click();
+    await expect.poll(() => sent.length).toBe(1);
+    await page.getByTestId("ai-cancel").click();
+    await create(page).click();
+    await expect(page.getByTestId("ai-waiting")).toBeVisible();
+    await settle(page);
+    expect(sent.length).toBe(1); // 前の返事が来るまで、2 回目は送らない
+    await answerWith(answerJson());
+    await page.waitForURL(new RegExp(`/admin/lp/setup/${id}\\?step=3$`));
+    expect((await auditRows("lp.ai_setup")).length).toBe(asked + 2);
+    expect((await docOf(id)).setup?.ai).toBeDefined();
+  });
+
+  test("サーバーがすぐ失敗を返したとき(つながらない): これまで通り「もう一度試す」「見本の文のまま作る」が出て、押すとすぐ送る", async ({ page }) => {
+    const id = await startWith(page);
+    await paste(page).fill(PASTE);
+    await setPlan({ mode: "fail", message: "SECRET-RAW-ERROR-67890" });
+    const asked = (await auditRows("lp.ai_setup")).length;
+    const sent = countActions(page);
+    await create(page).click();
+    const f = page.getByTestId("ai-failure");
+    await expect(f).toHaveAttribute("data-fail", "comm");
+    await expect(f.getByRole("button")).toHaveCount(2);
+    await expect(f.getByRole("button", { name: "もう一度試す" })).toBeVisible();
+    await expect(f.getByRole("button", { name: "見本の文のまま作る" })).toBeVisible();
+    await expect(f.getByRole("button", { name: "読み込み直す" })).toHaveCount(0);
+    const n = sent.length;
+    await answerWith(answerJson());
+    await f.getByRole("button", { name: "もう一度試す" }).click();
+    await page.waitForURL(new RegExp(`/admin/lp/setup/${id}\\?step=3$`));
+    expect(sent.length).toBeGreaterThan(n); // 待たずに送った
+    expect((await auditRows("lp.ai_setup")).length).toBe(asked + 1);
   });
 });
 
@@ -746,6 +901,164 @@ test.describe("AI の下書きがあるときの手順 2(Q1)", () => {
     expect(doc.setup?.ai).toBeUndefined();
     expect(JSON.stringify(doc.sections.find((s) => s.type === "price")!.props)).toContain("◯");
     await expect(page.getByTestId("fix-optional-note")).toHaveCount(0);
+  });
+
+  // ---- 直し 2 の B1: 失敗の画面・待つ画面(30 秒を過ぎたあと)の「見本の文のまま作る」も、AI の下書きがあるときは確かめを通す ----
+  const CONFIRM_TEXT = "AI で作った下書きの文を捨てて、見本の文に戻します。";
+  const sampleDone = async (page: Page, id: number) => {
+    await page.waitForURL(new RegExp(`/admin/lp/setup/${id}\\?step=3$`));
+    const doc = await docOf(id);
+    expect(doc.setup?.ai).toBeUndefined();
+    expect(JSON.stringify(doc.sections.find((s) => s.type === "price")!.props)).toContain("◯");
+  };
+
+  test("B1 失敗の画面(下書きあり): 「見本の文のまま作る」は 1 回目で確かめが出るだけ(ページ・目印・回数は変わらない)/ やめる・Escape で閉じて押したボタンへ戻る / 戻す で見本の文に戻り手順 4 へ", async ({ page }) => {
+    const id = await makeDraft(page);
+    await paste(page).fill(PASTE);
+    await setPlan({ mode: "fail", message: "SECRET-RAW-ERROR-24680" });
+    await create(page).click();
+    const f = page.getByTestId("ai-failure");
+    await expect(f).toHaveAttribute("data-fail", "comm");
+    const before = await rowOf(id);
+    const asked = (await auditRows("lp.ai_setup")).length;
+    const sample = f.getByRole("button", { name: "見本の文のまま作る" });
+    const confirm = page.getByTestId("ai-reset-confirm");
+    const unchanged = async () => {
+      expect(await rowOf(id)).toEqual(before);
+      expect((await docOf(id)).setup?.ai).toBeDefined();
+      expect((await auditRows("lp.ai_setup")).length).toBe(asked);
+      await expect(page).toHaveURL(new RegExp(`/admin/lp/setup/${id}\\?step=2$`));
+      await expect(f).toBeVisible();
+    };
+    await expect(confirm).toHaveCount(0);
+    await sample.click();
+    await expect(confirm).toContainText(CONFIRM_TEXT);
+    await expect(confirm.getByRole("button", { name: "戻す" })).toBeVisible();
+    await expect(confirm.getByRole("button", { name: "やめる" })).toBeFocused();
+    await unchanged();
+    await shotAt(page, confirm, "b1-fail-confirm-1100.png");
+    await page.setViewportSize({ width: 390, height: 844 });
+    for (const t of ["ai-reset-yes", "ai-reset-no"]) expect((await page.getByTestId(t).boundingBox())!.height, t).toBeGreaterThanOrEqual(44);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    await shotAt(page, confirm, "b1-fail-confirm-390.png");
+    await page.setViewportSize({ width: 1100, height: 900 });
+    // やめる: 閉じて、押したボタンへ戻る
+    await confirm.getByRole("button", { name: "やめる" }).click();
+    await expect(confirm).toHaveCount(0);
+    await expect(sample).toBeFocused();
+    await unchanged();
+    // Escape も同じ
+    await sample.click();
+    await expect(confirm).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(confirm).toHaveCount(0);
+    await expect(sample).toBeFocused();
+    await unchanged();
+    // 戻す: 見本の文に戻り、目印が外れて、手順 4 へ
+    await sample.click();
+    await confirm.getByRole("button", { name: "戻す" }).click();
+    await sampleDone(page, id);
+  });
+
+  test("B1 待つ画面の 30 秒より後(下書きあり): 「見本の文のまま作る」は確かめが出るだけで、待つのは続く / やめる・Escape で戻る / 保存が始まったら閉じる / 戻す で見本の文に戻る", async ({ page }) => {
+    await page.clock.install();
+    const id = await makeDraft(page);
+    await paste(page).fill(PASTE);
+    await setPlan({ mode: "hold", json: answerJson() });
+    await create(page).click();
+    await expect(page.getByTestId("ai-waiting")).toBeVisible();
+    await page.clock.fastForward(30_500);
+    await expect(page.getByTestId("ai-slow")).toBeVisible();
+    const before = await rowOf(id);
+    const sample = page.getByTestId("ai-sample-slow");
+    const confirm = page.getByTestId("ai-reset-confirm");
+    const stillWaiting = async () => {
+      expect(await rowOf(id)).toEqual(before);
+      expect((await docOf(id)).setup?.ai).toBeDefined();
+      await expect(page.getByTestId("ai-waiting")).toBeVisible();
+      await expect(page.getByTestId("ai-cancel")).toBeEnabled();
+    };
+    await expect(confirm).toHaveCount(0);
+    await sample.click();
+    await expect(confirm).toContainText(CONFIRM_TEXT);
+    await expect(confirm.getByRole("button", { name: "やめる" })).toBeFocused();
+    await stillWaiting();
+    await shotAt(page, confirm, "b1-slow-confirm-1100.png");
+    await confirm.getByRole("button", { name: "やめる" }).click();
+    await expect(confirm).toHaveCount(0);
+    await expect(sample).toBeFocused();
+    await stillWaiting();
+    await sample.click();
+    await expect(confirm).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(confirm).toHaveCount(0);
+    await expect(sample).toBeFocused();
+    await stillWaiting();
+    // 確かめを開いたまま、保存が始まった(答えが先に届いた): 確かめは閉じる。「戻す」はもう押せない
+    await sample.click();
+    await expect(confirm).toBeVisible();
+    const hold = await holdApply(page, { forward: false });
+    try {
+      await answerWith(answerJson());
+      await expect(page.getByTestId("ai-committing")).toBeVisible();
+      await expect(confirm).toHaveCount(0);
+      await expect(page.getByTestId("ai-cancel")).toBeDisabled();
+      expect(await rowOf(id)).toEqual(before);
+      expect((await docOf(id)).setup?.ai).toBeDefined();
+    } finally {
+      await release(page, hold);
+    }
+  });
+
+  test("B1 待つ画面(下書きあり): 確かめで「戻す」を押すと、待つのをやめて見本の文に戻る / 答えが先に届けば、そのまま手順 4 へ(下書きの文は捨てない)", async ({ page }) => {
+    await page.clock.install();
+    const id = await makeDraft(page);
+    await paste(page).fill(PASTE);
+    await setPlan({ mode: "hold", json: answerJson() });
+    await create(page).click();
+    await page.clock.fastForward(30_500);
+    await page.getByTestId("ai-sample-slow").click();
+    await page.getByTestId("ai-reset-yes").click();
+    // 止まっている「聞く」が答えを返すと、サーバーは続けて「戻す」を行う(Server Action は 1 つずつ)。答えは使わない
+    await answerWith(answerJson());
+    await sampleDone(page, id);
+  });
+
+  test("B1 待つ画面(下書きあり): 確かめを開いたまま答えが先に届くと、そのまま手順 4 へ(AI の下書きは残る)", async ({ page }) => {
+    await page.clock.install();
+    const id = await makeDraft(page);
+    await paste(page).fill(PASTE);
+    await setPlan({ mode: "hold", json: answerJson() });
+    await create(page).click();
+    await page.clock.fastForward(30_500);
+    await page.getByTestId("ai-sample-slow").click();
+    await expect(page.getByTestId("ai-reset-confirm")).toBeVisible();
+    await answerWith(answerJson());
+    await page.waitForURL(new RegExp(`/admin/lp/setup/${id}\\?step=3$`));
+    expect((await docOf(id)).setup?.ai).toBeDefined();
+  });
+
+  test("B1 下書きが無いとき(目印なし)は、失敗の画面・待つ画面とも、これまで通り 1 回押すと進む(確かめは出ない)", async ({ page }) => {
+    await page.clock.install();
+    const id = await startWith(page);
+    await paste(page).fill(PASTE);
+    await setPlan({ mode: "fail" });
+    await create(page).click();
+    await expect(page.getByTestId("ai-failure")).toBeVisible();
+    await page.getByRole("button", { name: "見本の文のまま作る" }).click();
+    await page.waitForURL(new RegExp(`/admin/lp/setup/${id}\\?step=3$`));
+    await expect(page.getByTestId("ai-reset-confirm")).toHaveCount(0);
+    // 待つ画面
+    await page.goto(`/admin/lp/setup/${id}?step=2`);
+    await paste(page).fill(PASTE);
+    await setPlan({ mode: "hold", json: answerJson() });
+    await create(page).click();
+    await page.clock.fastForward(30_500);
+    await page.getByTestId("ai-sample-slow").click();
+    await expect(page.getByTestId("ai-reset-confirm")).toHaveCount(0);
+    await page.waitForURL(new RegExp(`/admin/lp/setup/${id}\\?step=3$`));
+    expect((await docOf(id)).setup?.ai).toBeUndefined();
+    await answerWith(answerJson()); // 止まっていた聞く操作を離す
   });
 });
 

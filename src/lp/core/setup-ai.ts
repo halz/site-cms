@@ -116,10 +116,12 @@ export function providedSources(m: SetupMaterial): ReadonlySet<SetupSource> {
  * 画面と依頼文に出す飾り(「[投稿 1]」の番号・「電話:」の見出し・題名)は入れない(飾りの数字が「材料にある数字」にならないように)
  */
 export function rawMaterialText(m: SetupMaterial): string {
-  return [m.paste, ...m.posts.map((p) => p.text), m.shop.name, m.shop.phone, m.shop.address, m.shop.hours, ...m.menus.map((x) => `${x.name} ${x.price}円`)]
-    .map((t) => t.trim())
-    .filter(Boolean)
-    .join("\n");
+  return rawMaterialItems(m).join("\n");
+}
+
+/** rawMaterialText を項目ごとに分けたもの(貼った文章・投稿 1 件ずつ・店名・電話・住所・営業時間・メニュー 1 件ずつ)。住所は項目をまたいで照らさない */
+export function rawMaterialItems(m: SetupMaterial): string[] {
+  return [m.paste, ...m.posts.map((p) => p.text), m.shop.name, m.shop.phone, m.shop.address, m.shop.hours, ...m.menus.map((x) => `${x.name} ${x.price}円`)].map((t) => t.trim()).filter(Boolean);
 }
 
 // ---- AI に書いてもらう場所 ----
@@ -235,7 +237,7 @@ function setAt(cur: unknown, keys: string[], v: string): unknown {
  * 事実の欄で、AI が入れなかったのに見本の値(数字・「◯」)が残っているものは、空にする(AI の下書きでは、見本の数字を残さない)
  */
 export function applySetupAnswer(doc: LpDoc, answer: SetupAiAnswer, material: SetupMaterial): SetupApplyResult {
-  const mat = indexMaterial(rawMaterialText(material));
+  const mat = indexMaterial(rawMaterialItems(material));
   const provided = providedSources(material);
   const asks = new Map(askableFields(doc).map((s) => [s.n, s]));
   const left = sampleLeft(doc);

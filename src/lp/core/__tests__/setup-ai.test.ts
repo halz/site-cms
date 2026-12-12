@@ -1,6 +1,6 @@
 // かんたん開設の AI(P11b)の、純粋な部分: 材料・依頼文・答えの当てはめ・事実の検査・出どころの印
 import { describe, expect, it } from "vitest";
-import { availableSectionTypes, normalizeLpDoc, type LpDoc } from "@/lp/core/doc";
+import { availableSectionTypes, newSection, normalizeLpDoc, type LpDoc } from "@/lp/core/doc";
 import { buildTemplateDoc, getTemplate } from "@/lp/templates";
 import { FULL_DATA } from "./fixtures";
 import {
@@ -14,7 +14,7 @@ import {
   materialText,
   parseSetupAi,
   providedSources,
-  rawMaterialText,
+  rawMaterialItems,
   SETUP_AI_SCHEMA_NAME,
   SETUP_GIVEUP_MS,
   SETUP_SLOW_MS,
@@ -27,14 +27,14 @@ import {
   type SetupMaterial,
   type SetupSource,
 } from "../setup-ai";
-import { factInMaterial, FIGURE_COUNTERS, indexMaterial, mentionsPostNumber, NOT_FIGURE_PHRASES, normalizeFigures, textAllowed } from "../setup-ai-facts";
+import { ADDRESS_MAX, factInMaterial, FIGURE_COUNTERS, hasPhoneOrAddress, indexMaterial, mentionsPostNumber, NOT_FIGURE_PHRASES, normalizeFigures, textAllowed } from "../setup-ai-facts";
 import { withSetupMarker } from "../setup";
 
 const template = getTemplate("salon-luxe")!;
 const fresh = (): LpDoc => buildTemplateDoc(template, undefined, availableSectionTypes(["shop", "menus", "instagram"]));
 const noShop = { shop: { name: "", phone: "", address: "", hours: "" }, menus: [] as SetupMaterial["menus"] };
 const mat = (paste: string, posts: { id: string; text: string }[] = []): SetupMaterial => composeMaterial(noShop, { paste, posts });
-const idx = (m: SetupMaterial) => indexMaterial(rawMaterialText(m));
+const idx = (m: SetupMaterial) => indexMaterial(rawMaterialItems(m));
 
 /** n 番のセクションの、path の値を答えにする */
 const answer = (doc: LpDoc, type: string, fields: Record<string, [string, SetupSource | null]>): SetupAiAnswer => {
@@ -218,7 +218,6 @@ describe("出どころの印", () => {
 
 // R1: 事実の検査の抜け(レビュー・QA で見つかった 3 + 6 つの通り抜け)を、当てはめの結果(applySetupAnswer)で確かめる
 describe("事実の検査: 通り抜けの穴をふさぐ(R1)", () => {
-  const withInfo = (): LpDoc => fresh();
   const sectionProps = (d: LpDoc, type: string) => d.sections.find((s) => s.type === type)!.props as Record<string, unknown>;
   const conceptBody = (d: LpDoc) => sectionProps(d, "concept").body as string;
   const sampleBody = () => askableFields(fresh()).find((s) => s.type === "concept")!.fields.find((f) => f.path === "body")!.value;
@@ -260,21 +259,118 @@ describe("事実の検査: 通り抜けの穴をふさぐ(R1)", () => {
     expect(FIGURE_COUNTERS).toEqual(expect.arrayContaining(["人", "名", "回", "年", "か月", "日", "時間", "分", "円", "件", "席", "台", "店", "種類"]));
     expect(factInMaterial("10 分", idx(mat("所要 10 分")))).toBe(true);
   });
+  // 基本情報の表(info)は見本のページに無いので、足して使う。事実の欄は rows.0.value
+  const withInfo = (): LpDoc => {
+    const d = fresh();
+    return { ...d, sections: [...d.sections, newSection("info", "info-addr")] };
+  };
+  const INFO_PATH = "rows.0.value";
+  /** 基本情報の表の 1 行目の「内容」に、答えを当てはめた結果(applySetupAnswer まで通す) */
+  const addressAfter = (value: string, material: SetupMaterial): string => {
+    const doc = withInfo();
+    const target = askableFields(doc).find((s) => s.type === "info");
+    expect(target, "基本情報の表が、答えられる欄として見つかる").toBeDefined();
+    expect(target!.fields.find((f) => f.path === INFO_PATH)?.fact, "rows.0.value は事実の欄").toBe(true);
+    const r = applySetupAnswer(doc, answer(doc, "info", { [INFO_PATH]: [value, material.paste ? "paste" : material.posts.some((p) => p.text) ? "instagram" : "shop"] }), material);
+    const info = r.doc.sections.find((s) => s.type === "info")!.props as { rows: { value: string }[] };
+    return info.rows[0].value;
+  };
+  const shopOf = (address: string, extra: Partial<SetupMaterial["shop"]> = {}, menus: SetupMaterial["menus"] = []): SetupMaterial =>
+    composeMaterial({ shop: { name: "", phone: "", address, hours: "", ...extra }, menus }, { paste: "", posts: [] });
+
   it("住所: 同じ市区・同じ番地でも、町が違えば空になる。同じ住所なら(全角の数字・ハイフンの違いがあっても)残る", () => {
-    const doc = fresh();
-    const infoRow = askableFields(doc).find((s) => s.type === "info");
-    const shop = { name: "", phone: "", address: "東京都渋谷区神南1-2-3", hours: "" };
-    const m = composeMaterial({ ...noShop, shop }, { paste: "", posts: [] });
-    if (infoRow) {
-      const path = infoRow.fields.find((f) => f.fact)!.path;
-      const wrong = applySetupAnswer(doc, answer(doc, "info", { [path]: ["東京都渋谷区架空町1-2-3", "shop"] }), m);
-      const info = wrong.doc.sections.find((s) => s.type === "info")!.props as { rows: { value: string }[] };
-      expect(JSON.stringify(info)).not.toContain("架空町");
+    const m = shopOf("東京都渋谷区神南1-2-3");
+    expect(addressAfter("東京都渋谷区架空町1-2-3", m)).toBe("");
+    for (const v of ["東京都渋谷区神南1-2-3", "東京都渋谷区神南１−２−３", "東京都渋谷区神南 1‐2‐3"]) {
+      expect(factInMaterial(v, idx(m)), v).toBe(true);
+      expect(addressAfter(v, m), v).toBe(v);
     }
-    for (const v of ["東京都渋谷区神南1-2-3", "東京都渋谷区神南１−２−３", "東京都渋谷区神南 1‐2‐3"]) expect(factInMaterial(v, idx(m)), v).toBe(true);
-    for (const v of ["東京都渋谷区架空町1-2-3", "東京都渋谷区神南1-2-9", "東京都渋谷区神南1-2"]) expect(factInMaterial(v, idx(m)), v).toBe(false);
+    for (const v of ["東京都渋谷区架空町1-2-3", "東京都渋谷区神南1-2-9", "東京都渋谷区神南1-2"]) {
+      expect(factInMaterial(v, idx(m)), v).toBe(false);
+      expect(addressAfter(v, m), v).toBe("");
+    }
     const m2 = mat("梅町9-9 と 松町1-2");
     expect(factInMaterial("東京都渋谷区梅町1-2", idx(m2))).toBe(false);
+    expect(addressAfter("東京都渋谷区梅町1-2", m2)).toBe("");
+  });
+  it("住所(直し 2 / A1): 答えの途中に空白(半角・全角)があっても、材料に無い町名は通らず空になる", () => {
+    const m = shopOf("東京都渋谷区神南1-2-3", { phone: "03-0000-1111", hours: "10:00-19:00" });
+    for (const v of ["東京都渋谷区 架空町1-2-3", "東京都渋谷区　架空町1-2-3", "東京都 渋谷区架空町1-2-3", "東京都渋谷区 架空町 １−２−３", "東京都　渋谷区　架空町　1-2-3"]) {
+      expect(factInMaterial(v, idx(m)), v).toBe(false);
+      expect(addressAfter(v, m), v).toBe("");
+    }
+    // 空白だけが違う本物の住所は残る(材料側に空白があっても、答え側にあっても)
+    expect(addressAfter("東京都渋谷区 神南1-2-3", m)).toBe("東京都渋谷区 神南1-2-3");
+    const spaced = shopOf("東京都渋谷区 神南1-2-3");
+    expect(addressAfter("東京都渋谷区神南1-2-3", spaced)).toBe("東京都渋谷区神南1-2-3");
+    expect(addressAfter("東京都渋谷区　神南 １−２−３", spaced)).toBe("東京都渋谷区　神南 １−２−３");
+  });
+  it("住所(直し 2 / A1): 候補は長さを切って途中だけ照らさない。長すぎる候補は通さない", () => {
+    const long = `東京都渋谷区神南1-2-3${"ビル".repeat(30)}`;
+    expect(long.length).toBeGreaterThan(ADDRESS_MAX);
+    expect(addressAfter(long, shopOf(long))).toBe("");
+    // 区切り(読点)から後ろは別の候補にならない。住所の部分だけが材料にあれば通る
+    const m = shopOf("東京都渋谷区神南1-2-3");
+    expect(factInMaterial("東京都渋谷区神南1-2-3、2階", idx(m))).toBe(true);
+    expect(factInMaterial("東京都渋谷区架空町1-2-3、2階", idx(m))).toBe(false);
+  });
+  it("住所(直し 2 / A2): 材料どおりの住所は、電話・営業時間・メニューが前後にあっても残る(全角の数字・途中の空白も)", () => {
+    const addr = "東京都架空区桜町9-9";
+    const variants = ["東京都架空区桜町9-9", "東京都架空区桜町９−９", "東京都架空区 桜町9-9"];
+    const menus = [{ name: "5 種のカラー", price: 8000 }, { name: "3D トリートメント", price: 3000 }];
+    const materials: [string, SetupMaterial][] = [
+      ["電話・住所・営業時間・メニュー", shopOf(addr, { name: "桜美容室", phone: "03-0000-1111", hours: "10:00-19:00 火曜定休" }, menus)],
+      ["電話だけ", shopOf(addr, { phone: "03-0000-1111" })],
+      ["営業時間だけ", shopOf(addr, { hours: "10:00-19:00" })],
+      ["メニューだけ(数字で始まる名前)", shopOf(addr, {}, menus)],
+      ["住所だけ", shopOf(addr)],
+    ];
+    for (const [name, m] of materials) {
+      for (const v of variants) {
+        expect(factInMaterial(v, idx(m)), `${name} / ${v}`).toBe(true);
+        expect(addressAfter(v, m), `${name} / ${v}`).toBe(v);
+      }
+    }
+  });
+  it("住所(直し 2 / A2): 貼った文が 1 行で、住所のすぐ後ろに空白を挟んで電話の数字が来ても残る。続きが番地なら通さない", () => {
+    expect(addressAfter("東京都架空区桜町9-9", mat("東京都架空区桜町9-9 03-0000-1111"))).toBe("東京都架空区桜町9-9");
+    expect(addressAfter("東京都架空区桜町9-9", mat("03-0000-1111 東京都架空区桜町9-9 10:00-19:00"))).toBe("東京都架空区桜町9-9");
+    expect(addressAfter("東京都架空区桜町9-9", mat("東京都架空区桜町9-9\n03-0000-1111"))).toBe("東京都架空区桜町9-9");
+    // 材料の元の文字で、すぐ後ろが数字・ハイフンなら番地の続き
+    expect(addressAfter("東京都架空区桜町9-9", mat("東京都架空区桜町9-99"))).toBe("");
+    expect(addressAfter("東京都架空区桜町9", mat("東京都架空区桜町9-9"))).toBe("");
+  });
+  it("住所(直し 2 / A2): 項目をまたいで住所を作らない(店名・電話・住所・営業時間・メニュー・投稿の境目)", () => {
+    // 住所の終わりが「東京都架空区桜町9」で、次の項目が「-9…」で始まっても、またいでは通さない
+    const m = shopOf("東京都架空区桜町9", { hours: "-9 の日は休み" });
+    expect(addressAfter("東京都架空区桜町9-9", m)).toBe("");
+    // 住所の前の項目の終わりと、住所の始まりもつながらない
+    const m2 = shopOf("渋谷区神南1-2-3", { phone: "03-0000-1111東京都" });
+    expect(addressAfter("東京都渋谷区神南1-2-3", m2)).toBe("");
+    // 投稿 2 件にまたがる住所
+    expect(addressAfter("東京都架空区桜町9-9", mat("", [{ id: "a", text: "東京都架空区" }, { id: "b", text: "桜町9-9" }]))).toBe("");
+    // 1 つの項目の中なら、改行をはさんでも空白と同じ扱い
+    expect(addressAfter("東京都架空区桜町9-9", mat("東京都架空区\n桜町9-9\n"))).toBe("東京都架空区桜町9-9");
+  });
+  it("住所(直し 2 / A2): 郵便番号 — 材料の項目が「〒150-0041」で、次の項目が数字で始まっても残る。続きの数字・前の数字があれば通さない", () => {
+    const m = shopOf("〒150-0041", { hours: "10:00-19:00" }, [{ name: "3 点セット", price: 5000 }]);
+    expect(factInMaterial("〒150-0041", idx(m))).toBe(true);
+    expect(addressAfter("〒150-0041", m)).toBe("〒150-0041");
+    expect(addressAfter("〒150-0041", mat("〒150-0041 10:00-19:00"))).toBe("〒150-0041");
+    expect(addressAfter("〒150-0041", mat("〒150-00412"))).toBe("");
+    expect(addressAfter("150-0041", mat("9150-0041"))).toBe("");
+  });
+  it("ふつうの文章の欄(直し 2 / A1): 住所らしい文字は、途中に空白があっても見つけて使わない。「千葉県から通う…」は残る", () => {
+    const m = mat("やさしい時間を過ごせる美容室です。");
+    for (const t of ["東京都 渋谷区架空町1-2-3 にあります。", "東京都　渋谷区架空町にあります。", "東京都渋谷区 架空町にあります。"]) {
+      expect(hasPhoneOrAddress(t), t).toBe(true);
+      const r = bodyWith(t, m);
+      expect(conceptBody(r.doc), t).toBe(sampleBody());
+      expect(r.revertedCount, t).toBe(1);
+    }
+    const ok = bodyWith("千葉県から通うお客様も多い美容室です。", m);
+    expect(conceptBody(ok.doc)).toBe("千葉県から通うお客様も多い美容室です。");
+    expect(ok.revertedCount).toBe(0);
   });
   it("「投稿 N」「投稿 3 をご覧ください」は、材料にその語が無ければ文章にも事実にも入らない", () => {
     const m = mat("", [{ id: "a", text: "春のキャンペーン" }, { id: "b", text: "夏の新作" }, { id: "c", text: "秋の新作" }]);
