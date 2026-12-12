@@ -3,7 +3,7 @@ import { createHmac } from "node:crypto";
 import { sniffImageType } from "@/lp/public-edge";
 import { instagramApp, metaGraphVersion, type MetaAppCredentials } from "./config";
 import { fetchBytes, fetchJson, SocialApiError } from "./http";
-import { claimSync, type Connection, finishSync, getConnection, insertInstagramMedia, knownMediaIds, saveConnection, updateConnection, updateInstagramMediaMeta } from "./store";
+import { claimSync, type Connection, finishSync, getConnection, insertImagelessInstagramMedia, insertInstagramMedia, knownMedia, saveConnection, setInstagramImage, updateConnection, updateInstagramMediaMeta } from "./store";
 
 // Instagram(「Instagram API(統合ログイン)」= Facebook ログイン for Business)。
 // 新しい Meta アプリでは「Instagram ログインの API」は使えないため、こちらを使う。
@@ -118,6 +118,13 @@ function imageOf(m: Media): string | null {
   return m.media_url ?? null;
 }
 
+/** 写真を取りに行く(取れない・画像でないときは null) */
+async function fetchImage(url: string): Promise<{ type: string; bytes: Uint8Array } | null> {
+  const bytes = await fetchBytes(url, IMAGE_MAX_BYTES);
+  const type = bytes ? sniffImageType(bytes) : null;
+  return bytes && type ? { type, bytes } : null;
+}
+
 export type SyncResult = { ok: true; added: number } | { ok: false; error: string } | { ok: true; skipped: true };
 
 /**
@@ -142,20 +149,33 @@ export async function syncInstagram(opts: { force?: boolean; staleMinutes?: numb
       {},
       describe,
     );
-    const known = await knownMediaIds();
+    const known = await knownMedia(); // ID → 画像があるか(false = 画像なしで保存した動画)
     let added = 0;
     for (const m of list.data ?? []) {
       if (!m.id || !m.permalink || !/^https:\/\/(www\.)?instagram\.com\//.test(m.permalink)) continue;
       const post = { id: m.id, mediaType: m.media_type ?? "IMAGE", caption: m.caption?.slice(0, 2200) ?? null, permalink: m.permalink, postedAt: m.timestamp ? new Date(m.timestamp).toISOString() : new Date().toISOString() };
-      if (known.has(m.id)) {
+      const url = imageOf(m);
+      const had = known.get(m.id);
+      if (had !== undefined) {
         await updateInstagramMediaMeta(post);
+        // 画像なしで保存した投稿に、画像の URL が返ってきたら、画像を取って行を更新する(ふつうのタイルに変わる)。取れなければ、画像なしのまま次の取り込みで試す
+        if (had === false && url) {
+          const img = await fetchImage(url);
+          if (img) await setInstagramImage(m.id, img.type, img.bytes);
+        }
         continue;
       }
-      const url = imageOf(m);
-      const bytes = url ? await fetchBytes(url, IMAGE_MAX_BYTES) : null;
-      const type = bytes ? sniffImageType(bytes) : null;
-      if (!bytes || !type) continue; // 取れなかった写真は次の取り込みで試す
-      await insertInstagramMedia({ ...post, contentType: type, data: bytes });
+      if (!url) {
+        // 画像の URL が 1 つも返らない動画(著作権のある音源つきなど)は、画像なしの行として保存する(代わりのタイルを出す)。ほかの種類は飛ばす
+        if (post.mediaType === "VIDEO") {
+          await insertImagelessInstagramMedia(post);
+          added++;
+        }
+        continue;
+      }
+      const img = await fetchImage(url);
+      if (!img) continue; // URL は返ったのに取れなかった写真は、次の取り込みで試す
+      await insertInstagramMedia({ ...post, contentType: img.type, data: img.bytes });
       added++;
     }
     await updateConnection("instagram", {

@@ -11,7 +11,7 @@ import {
 } from "@/lib/domain/social";
 import { googleApp, type AppCredentials } from "./config";
 import { fetchJson, SocialApiError } from "./http";
-import { claimSync, type Connection, finishSync, getConnection, saveConnection, updateConnection, upsertReviews } from "./store";
+import { claimSync, type Connection, finishSync, getConnection, pruneReviews, saveConnection, updateConnection, upsertReviews } from "./store";
 
 // Google ビジネスプロフィール(Business Profile API)。提供側の Google Cloud プロジェクトで API の利用申請が承認されている必要がある。
 // 権限は business.manage だけ。リフレッシュトークンで 1 時間ごとのアクセストークンを取り直す。
@@ -242,7 +242,7 @@ type ApiReview = {
 const v4Location = (conn: Connection & { locationName: string }) => `${conn.accountId}/${conn.locationName}`;
 
 /** 口コミを取り込む(新しい順に最大 200 件)。staleMinutes 分以内に取り込んだばかりなら何もしない */
-export async function syncGoogleReviews(opts: { force?: boolean; staleMinutes?: number } = {}): Promise<{ ok: true; count?: number } | { ok: false; error: string }> {
+export async function syncGoogleReviews(opts: { force?: boolean; staleMinutes?: number; now?: Date } = {}): Promise<{ ok: true; count?: number } | { ok: false; error: string }> {
   const conn = await getConnection("google");
   if (!conn?.locationName) return { ok: false, error: "Google のお店が選ばれていません" };
   if (!(await claimSync("google", opts.staleMinutes ?? 30, opts.force))) return { ok: true };
@@ -273,7 +273,10 @@ export async function syncGoogleReviews(opts: { force?: boolean; staleMinutes?: 
           replyComment: r.reviewReply?.comment ?? null,
           replyUpdateTime: r.reviewReply?.updateTime ?? null,
         })),
+      opts.now,
     );
+    // 取り込めた直後に、保存期間(30 日)を過ぎた口コミを消す。消せなくても、取り込みは成功のまま(読む側も 30 日以内だけを使う。毎朝の定期処理でも消す)
+    await pruneReviews(opts.now).catch((e) => console.error("[google] review prune failed", e instanceof Error ? e.message : e));
     await finishSync("google", null);
     return { ok: true, count: all.length };
   } catch (e) {

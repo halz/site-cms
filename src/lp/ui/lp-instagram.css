@@ -1,0 +1,52 @@
+/*
+ * セクション「Instagram」の、画像の URL が返らなかった動画(著作権のある音源つきなど)の代わりのタイル。クラスは lp-ig-ph*。
+ * 表示(sections/social/instagram/view.tsx)は、クラスを付けるだけで、値はここに置く。
+ *
+ * 書き方の約束(lp-style.css・lp-sns.css と同じ): セレクタ全体を 1 つの :where() で包み、詳しさを 0 にする。position: fixed は使わない。幅の切り替え(@media)は使わない(正方形のタイルが、列の幅に合わせて伸び縮みする。丸の大きさ・位置はタイルの幅 = cqw で決める)。
+ * 色: 地は --lp-surface から --lp-line への斜めのグラデーション。丸は白・三角は濃い固定色(スタイルの文字色は使わない。暗いスタイルで、白い丸の上に薄い三角が載るのを避ける)。
+ * 札「リール」は地 --lp-bg・文字 --lp-fg(その表示のスタイルの組なので、読める対比が保たれる)。リンクの輪(フォーカス)は、ふつうのタイルと同じ(globals.css の :focus-visible)
+ */
+:where(.lp-ig-ph) {
+  position: relative;
+  /* タイルの幅を cqw の単位で使うため、タイル自身を「箱」にする(幅は外の列・スクロールの幅で決まる) */
+  container-type: inline-size;
+  background-image: linear-gradient(135deg, var(--lp-surface), var(--lp-line));
+}
+:where(.lp-ig-ph-play) {
+  position: absolute;
+  /*
+   * 丸の大きさと位置は、タイルの幅に合わせる(切り替えの幅は足さない)。
+   * 広いタイル(幅 122px 以上。PC・スクロール)は、これまでどおり 44px の丸が中央。
+   * 狭いタイル(スマホの 3 列。幅 390 で約 103px・幅 320 で約 80px)は、丸を小さくし、必要なら上へ寄せて、左下の札「リール」(高さ約 23px・下から 8px)と 8px 以上あける。
+   * タイル全体がリンクなので、丸は 44px より小さくてよい
+   */
+  --lp-ig-d: min(44px, 36cqw);
+  left: calc((100cqw - var(--lp-ig-d)) / 2);
+  top: min(calc((100cqw - var(--lp-ig-d)) / 2), calc(100cqw - 39px - var(--lp-ig-d)));
+  display: grid;
+  place-items: center;
+  width: var(--lp-ig-d);
+  height: var(--lp-ig-d);
+  border-radius: 9999px;
+  background: #fff;
+  color: #1a1a1a;
+  /* 白い丸は、薄い地(5 スタイルとも明るい)の上では、それだけだと 3:1 に届かない(1.1〜1.7:1)。丸の縁取りで、地との境目の対比を 3:1 以上にする(ブラウザのテストで 5 スタイルとも測る) */
+  box-shadow: 0 0 0 2px rgb(26 26 26 / 0.65);
+}
+:where(.lp-ig-ph-play > svg) {
+  display: block;
+  margin-left: 2px; /* 三角の重心を、丸の中心に寄せる */
+  width: 45%; /* 丸の大きさに合わせる(44px の丸で 20px) */
+  height: auto;
+}
+:where(.lp-ig-ph-tag) {
+  position: absolute;
+  left: 8px;
+  bottom: 8px;
+  padding: 3px 8px;
+  border-radius: 6px;
+  background: var(--lp-bg);
+  color: var(--lp-fg);
+  font-size: 12px;
+  line-height: 1.4;
+}

@@ -9,12 +9,23 @@ export function Instagram({ section: s, data, text, editing, look: k = LEGACY_LO
   const followOnly = Boolean(ig) && p.showButton && p.buttonLabel.trim() !== "";
   if (!posts.length && !editing && !followOnly) return null;
   const scroll = s.variant === "scroll";
-  const tile = (post: (typeof posts)[number]) => (
-    <a href={post.permalink} target="_blank" rel="noopener noreferrer" className="block aspect-square overflow-hidden rounded-xl bg-(--lp-surface)" {...k.at("img")} aria-label={post.alt ? `Instagram の投稿: ${post.alt}` : "Instagram の投稿"}>
-      {/* eslint-disable-next-line @next/next/no-img-element -- 取り込んだ写真をそのまま出す */}
-      <img src={post.src} alt={post.alt} loading="lazy" className="size-full object-cover transition-transform duration-300 hover:scale-[1.03]" />
-    </a>
-  );
+  const tile = (post: (typeof posts)[number]) =>
+    post.src === null ? (
+      // 画像の URL が返らなかった動画(著作権のある音源つきなど)の代わりのタイル。投稿へのリンクにする
+      <a href={post.permalink} target="_blank" rel="noopener noreferrer" className="lp-ig-ph block aspect-square overflow-hidden rounded-xl bg-(--lp-surface)" {...k.at("img")} aria-label={post.alt ? `Instagram の動画を開く: ${post.alt}` : "Instagram の動画を開く"}>
+        <span className="lp-ig-ph-play" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="20" height="20" focusable="false">
+            <path d="M8 5.5v13l11-6.5z" fill="currentColor" />
+          </svg>
+        </span>
+        {post.video && <span className="lp-ig-ph-tag">リール</span>}
+      </a>
+    ) : (
+      <a href={post.permalink} target="_blank" rel="noopener noreferrer" className="block aspect-square overflow-hidden rounded-xl bg-(--lp-surface)" {...k.at("img")} aria-label={post.alt ? `Instagram の投稿: ${post.alt}` : "Instagram の投稿"}>
+        {/* eslint-disable-next-line @next/next/no-img-element -- 取り込んだ写真をそのまま出す */}
+        <img src={post.src} alt={post.alt} loading="lazy" className="size-full object-cover transition-transform duration-300 hover:scale-[1.03]" />
+      </a>
+    );
   return (
     <section className={sectionPad} {...k.at("sec")}>
       <div className={`${scroll ? "" : wrap} flex flex-col gap-8`} {...k.at("stack")}>

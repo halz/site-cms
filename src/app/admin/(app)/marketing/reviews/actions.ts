@@ -17,6 +17,9 @@ import { getReview, setReviewReply } from "@/lib/social/store";
 
 export type ReplyState = { error?: string; ok?: string } | null;
 
+// 返信・返信の削除・AI の下書きで共通(30 日より古い行も「無い」として扱う)。
+const REVIEW_NOT_FOUND = "口コミが見つかりません。画面を開き直してください";
+
 const msg = (e: unknown, fallback: string) => (e instanceof SocialApiError || e instanceof AiError || e instanceof Error ? e.message : fallback);
 
 /** 口コミに返信する(Google に送り、ここにも写す)。返信は Google 上でだれでも見られる */
@@ -24,7 +27,7 @@ export async function replyReview(_: ReplyState, fd: FormData): Promise<ReplySta
   try {
     await requireSocialManage();
     const review = await getReview(String(fd.get("id") ?? ""));
-    if (!review) return { error: "口コミが見つかりません。画面を開き直してください" };
+    if (!review) return { error: REVIEW_NOT_FOUND };
     const comment = String(fd.get("comment") ?? "").trim();
     if (!comment) return { error: "返信を入力してください" };
     if (comment.length > REVIEW_REPLY_MAX) return { error: `返信は ${REVIEW_REPLY_MAX} 文字までにしてください` };
@@ -43,7 +46,8 @@ export async function deleteReply(id: string): Promise<ReplyState> {
   try {
     await requireSocialManage();
     const review = await getReview(id);
-    if (!review?.replyComment) return { error: "返信はありません" };
+    if (!review) return { error: REVIEW_NOT_FOUND };
+    if (!review.replyComment) return { error: "返信はありません" };
     await replyToReview(review.name, null);
     await setReviewReply(review.id, null);
     await audit("social.review_reply_delete", { targetType: "system", details: { reviewId: review.id, stars: review.stars } });
@@ -68,7 +72,7 @@ export async function draftReply(id: string, instruction: string): Promise<{ tex
     if (!s.lpAi.enabled || !(await isAiFeatureReady("lp", s))) return { error: "AI の下書きは使えない設定です（設定 → AI 連携 の「LP の AI 編集」）" };
     if (lpAiRemaining(s, await countLpAiThisMonth()) === 0) return { error: "今月の AI の上限に達しました。翌月から使えます" };
     const review = await getReview(id);
-    if (!review) return { error: "口コミが見つかりません" };
+    if (!review) return { error: REVIEW_NOT_FOUND };
     const shop = await getSettings();
     const answer = await generateJson({
       feature: "lp",

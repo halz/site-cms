@@ -259,6 +259,37 @@ export function closedDatesFromBlocks(blocks: { date: string; startMin: number; 
 const STARS: Record<string, number> = { ONE: 1, TWO: 2, THREE: 3, FOUR: 4, FIVE: 5 };
 export const starNumber = (v: unknown): number => (typeof v === "string" ? (STARS[v] ?? 0) : 0);
 
+// ---- 口コミの保存期間(Google の規約: 保存は 30 日以内) ----
+
+/** 取り込んだ口コミを保存しておく日数。fetched_at(最後に Google から取り込めた日時)からの日数で決める */
+export const REVIEW_KEEP_DAYS = 30;
+
+/**
+ * 保存期間の境目の日時(ISO)。fetched_at がこれより前の口コミは、消す・使わない。ちょうどこの日時のものは残す。
+ * now は引数で渡す(テストで時間を待たない)
+ */
+export function reviewCutoff(now: Date): string {
+  return new Date(now.getTime() - REVIEW_KEEP_DAYS * 86_400_000).toISOString();
+}
+
+/**
+ * 連携の「平均・件数」(Google が返した値を、そのまま連携の meta に保存してある)を公開ページへ渡してよいか。
+ * 最後に取り込めた日時(last_sync_at)が 30 日より前なら、古い値なので渡さない。一度も取り込んでいない(null)ときは、ここでは「渡してよい」(使える値かどうかは reviewMetaUsable で決める)
+ */
+export function reviewStatsFresh(lastSyncAt: string | null | undefined, now: Date): boolean {
+  if (!lastSyncAt) return true;
+  const t = Date.parse(lastSyncAt);
+  return !Number.isNaN(t) && t >= Date.parse(reviewCutoff(now));
+}
+
+/**
+ * 連携の meta に残っている Google 全体の平均・件数を使ってよいか。最後に取り込めた日時があり、かつ 30 日以内のときだけ。
+ * 空(一度も取り込めていない)でも meta に値が入ることがある(1 ページ目を読んだ時点で meta を書き、取り込み全体が失敗した場合)ので、空のときは使わない
+ */
+export function reviewMetaUsable(lastSyncAt: string | null | undefined, now: Date): boolean {
+  return Boolean(lastSyncAt) && reviewStatsFresh(lastSyncAt, now);
+}
+
 /** 口コミの返信の上限(Google の上限は 4096 バイト。日本語で余裕を持たせた文字数) */
 export const REVIEW_REPLY_MAX = 1300;
 
