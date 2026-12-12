@@ -111,6 +111,15 @@ async function startWith(page: Page, template: string): Promise<number> {
   created.push(id);
   return id;
 }
+/**
+ * 編集画面を「未入力・見本の文」の一覧つき(?list=1)で開く。開いたあと、編集画面は一覧の見出しへフォーカスを移す(短いタイマー)。
+ * その前に行へフォーカスしたり押したりすると、フォーカスを見出しに奪われる(Enter が見出しに届き、何も起きない)ので、
+ * 見出しにフォーカスが入ったこと(= 開き始めの処理が終わったこと)を、条件で待ってから操作する。
+ */
+async function openFixList(page: Page, id: number) {
+  await page.goto(`/admin/lp-editor/${id}?list=1`);
+  await expect(page.locator("[data-fix-list-title]")).toBeFocused();
+}
 const photo = (n: number) => ({ name: `p${n}.png`, mimeType: "image/png", buffer: colorPng(40 + n * 30, 120, 200 - n * 20) });
 const galleryImages = async (id: number) => {
   const doc = await draftOf(id);
@@ -376,7 +385,7 @@ test.describe("編集画面の「未入力・見本の文」と公開前の確�
     expect(html).not.toContain("かんたん開設");
     expect(html).not.toContain('"setup"');
     // 編集画面: 一覧・札・破線の枠
-    await page.goto(`/admin/lp-editor/${id}?list=1`);
+    await openFixList(page, id);
     await expect(page.locator("[data-fix-list]")).toBeVisible();
     await expect(page.getByTestId("fix-list").locator("button").first()).toBeVisible();
     await expect(page.getByTestId("fix-tag").first()).toBeVisible();
@@ -436,7 +445,7 @@ test.describe("修正 1(P11a の再確認)", () => {
 
   test("M1: 一覧の行を押すと、ページ上に書ける欄も、ページ上に出ない欄(写真の説明)も、1 回の操作でフォーカスが入る", async ({ page }) => {
     const id = await galleryAltPage(page, false);
-    await page.goto(`/admin/lp-editor/${id}?list=1`);
+    await openFixList(page, id);
     const list = page.getByTestId("fix-list");
     await expect(list).toBeVisible();
     // ページ上に直接書ける欄(キャッチコピー): ページの文章にフォーカス。右のパネルは「デザイン」のまま
@@ -497,7 +506,7 @@ test.describe("修正 1(P11a の再確認)", () => {
   async function everyRowReveals(page: Page, width: number, keyboard: boolean) {
     const id = await startWith(page, "salon-luxe");
     await page.setViewportSize({ width, height: width === 390 ? 844 : 800 });
-    await page.goto(`/admin/lp-editor/${id}?list=1`);
+    await openFixList(page, id);
     const rows = page.locator(FIX_ROWS);
     await expect(rows.first()).toBeVisible();
     const names = await rows.allInnerTexts();
@@ -650,6 +659,8 @@ test.describe("修正 1(P11a の再確認)", () => {
       await expect(page.getByTestId("publish-check")).toBeVisible();
       await shot(page, `m5-publish-check-${name}.png`, false);
       await page.getByTestId("publish-check").getByRole("button", { name: "先に直す(一覧へ)" }).click();
+      // 一覧の見出しへフォーカスが移る(短いタイマー)のを待ってから欄を押す。先に押すと、フォーカスを見出しに奪われ、打った文字が入らない
+      await expect(page.locator("[data-fix-list-title]")).toBeFocused();
       // 入力すると、琥珀の文は消える(欄に打った文字だけが残る)
       const field = page.locator(need).first();
       const handle = await field.elementHandle();
