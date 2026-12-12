@@ -46,6 +46,12 @@ export type SectionDef<T extends string, P, N extends LpSourceName = never> = {
    * 書き方は rich などと同じ(一覧の番号は *。例: "items.*.q")。空かどうかは core/needs.ts が数える。迷うものは入れない(入れたものだけが「未入力」と数えられる)
    */
   recommended?: readonly string[];
+  /**
+   * 「事実」の文章の場所(P11b)。数字・価格・期間・所要時間・年・住所のように、材料に書かれていなければ作ってはいけない欄。書き方は recommended と同じ(一覧の番号は *)。
+   * かんたん開設の AI は、ここに入れる内容が、渡した材料(貼り付け・選んだ投稿・店舗情報・メニュー)にあるときだけ入れる。無いものは空にする(core/setup-ai.ts)。
+   * 空にしても、公開ページに空の枠・ラベルが残らない欄だけを入れる(残る欄は recommended にも入れる。保存の検査と公開の表示は変わらない)
+   */
+  factPaths?: readonly string[];
   /** ヘッダーのページ内リンクの短い名前(既定)。headerLinkDefault = 新しいページのヘッダーに、はじめからリンクを置く */
   headerLinkLabel: string;
   headerLinkDefault?: true;

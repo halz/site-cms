@@ -67,6 +67,7 @@ export const timeline = defineSection<"timeline", TimelineProps>({
     if (p.order === "desc") xs.reverse();
     return xs.map(({ it, i }, n) => ({ path: `items.${i}.image`, altPath: `items.${i}.imageAlt`, alt: resolveAlt(it.imageAlt, it.title, xs.length === 1 ? p.heading : ""), near: it.title, label: `${n + 1} 枚目` }));
   },
+  factPaths: ["items.*.year"],
   headerLinkLabel: "沿革",
   usesImage: (variant) => variant === "photo",
   addGroup: "industry",

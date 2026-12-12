@@ -1,0 +1,877 @@
+// かんたん開設の AI(P11b。材料から下書きを作る)を、本物の Chromium で確かめる。外(本物の AI・Instagram・Google・SNS)へは通信しない:
+//  ・AI は偽の AI だけ(サーバーを LP_AI_FAKE=1 で起動。答えは設定の行 lp-ai-fake にテストが書く。渡された文は lp-ai-fake-last に残る)
+//  ・Instagram は、テストが DB に置いた架空の接続・投稿(最後の取り込みを未来にして、取り込みを走らせない)
+// 確かめること:
+//  ・手順 2: 4 つの手順の印・説明・残りの回数・文章の数・Instagram(未設定/連携済み・6 件まで)・「AI に渡す内容を見る」・端末に残す入力
+//  ・待つ画面: 始まり・「やめる」でページが変わらない・30 秒/90 秒(page.clock で時計を進める。固定の待ちは使わない)・閉じる前の確認
+//  ・失敗の画面: つながらない・回数切れ・設定オフ・読み取れない・Instagram・形の違い(どれもページは変わらない)
+//  ・手順 4: 札・出どころの印・空にした欄 / 渡した文(材料だけ・選んでいない投稿は無い)/ 監査ログ(本文なし)/ 公開ページに印・案内が出ない
+// 作るページは、作ったときの id だけを消す。設定・接続・投稿は、あったか・値まで控えて(接続はテスト用の行だけ)、終わりに(途中で失敗しても)元へ戻す。
+import { createHash } from "node:crypto";
+import { mkdirSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import type { Locator, Page, Route } from "@playwright/test";
+import { contrast } from "@/lp/core/color";
+import { expect, openDb, test } from "./fixtures";
+import { PIXEL_PNG } from "./pixel";
+import { AI_DRAFT_SETTING_KEYS, readSetting, restoreSteps, type SavedSetting, takeBaseline, writeSetting } from "./settings-baseline";
+import { runAll } from "./teardown";
+
+const SHOTS = process.env.P11B_SHOTS ?? "";
+const shot = async (page: Page, name: string, fullPage = true) => {
+  if (!SHOTS) return;
+  mkdirSync(SHOTS, { recursive: true });
+  await page.screenshot({ path: join(SHOTS, name), fullPage });
+};
+
+/** 証拠の文書(P11B_SHOTS があるときだけ書く) */
+const evidence = (name: string, text: string) => {
+  if (!SHOTS) return;
+  mkdirSync(SHOTS, { recursive: true });
+  writeFileSync(join(SHOTS, name), text);
+};
+const fingerprint = (r: { draft: string; updatedAt: string }) => `updated_at=${r.updatedAt} draft_sha256=${createHash("sha256").update(r.draft).digest("hex")} draft_bytes=${r.draft.length}`;
+
+/** 見せたい場所を画面の中ほどに出してから、いまの画面を撮る(画面の中の領域がスクロールするので、全体撮りでは下が切れる) */
+const shotAt = async (page: Page, target: Locator, name: string) => {
+  if (!SHOTS) return;
+  await target.evaluate((el) => el.scrollIntoView({ block: "center" }));
+  await shot(page, name, false);
+};
+
+const KEYS = AI_DRAFT_SETTING_KEYS;
+let baseline: Record<(typeof KEYS)[number], SavedSetting> | null = null;
+let auditFloor: number | null = null;
+const created: number[] = [];
+const mediaIds: string[] = [];
+let madeIg = false;
+
+const SHOP = { shopName: "テスト喫茶", shopPhone: "03-1234-5678", shopAddress: "東京都千代田区1-1" };
+const PASTE = "創業の想いです。やさしい時間を過ごせる美容室です。カット 5,500 円。";
+const NUM = String(Date.now());
+const mid = (n: number) => `${NUM}${n}`;
+const IG_TEXT = (n: number) => `投稿${n}の本文です`;
+
+const setAi = (enabled: boolean, monthlyLimit: number | null = null) => writeSetting("ai", { lpAi: { enabled, monthlyLimit } });
+const setPlan = (plan: Record<string, unknown>) => writeSetting("lp-ai-fake", plan);
+/** 料金表の 1 行目の価格(n=3)と、コンセプトの見出し(n=2)・本文を答える。本文の出どころだけ変えられる */
+const answerJson = (bodySource: "paste" | "instagram" = "paste", body = "やさしい時間を、ゆっくりお過ごしください") => ({
+  sections: [
+    { n: 2, fields: [{ path: "heading", value: "やさしい時間を", source: "paste" }, { path: "body", value: body, source: bodySource }] },
+    { n: 3, fields: [{ path: "categories.0.rows.0.price", value: "¥5,500", source: "paste" }, { path: "categories.0.rows.1.price", value: "¥8,800", source: "paste" }] },
+  ],
+});
+const answerWith = (json: unknown) => setPlan({ mode: "answer", json });
+
+test.describe.configure({ mode: "serial" });
+
+test.beforeAll(async () => {
+  const c = await openDb();
+  try {
+    if ((await c.execute("select 1 from social_connections where provider = 'instagram'")).rows.length) throw new Error("Instagram の接続が、すでにある。上書きも削除もしない(前の実行が途中で止まったのなら、その行を手で消す)");
+    auditFloor = Number((await c.execute("select coalesce(max(id), 0) as m from audit_logs")).rows[0].m);
+  } finally {
+    c.close();
+  }
+  baseline = await takeBaseline(KEYS);
+  await writeSetting("permissions", { staffCanEditLp: true, staffCanPublishLp: true });
+});
+
+test.afterAll(async () => {
+  await runAll([
+    [
+      "作ったページの削除(作ったときの id だけ)",
+      async () => {
+        const c = await openDb();
+        try {
+          for (const id of created) {
+            await c.execute({ sql: "delete from lp_page_versions where page_id = ?", args: [id] });
+            await c.execute({ sql: "delete from lp_assets where page_id = ?", args: [id] });
+            await c.execute({ sql: "delete from lp_pages where id = ?", args: [id] });
+          }
+        } finally {
+          c.close();
+        }
+      },
+    ],
+    [
+      "投稿・接続の削除(このテストが置いた行だけ)",
+      async () => {
+        const c = await openDb();
+        try {
+          for (const id of mediaIds) await c.execute({ sql: "delete from instagram_media where id = ?", args: [id] });
+          if (madeIg) await c.execute({ sql: "delete from social_connections where provider = 'instagram'" });
+        } finally {
+          c.close();
+        }
+      },
+    ],
+    [
+      "監査ログ(このテストの分)の削除",
+      async () => {
+        if (auditFloor === null) return;
+        const c = await openDb();
+        try {
+          await c.execute({ sql: "delete from audit_logs where id > ? and action in ('lp.create','lp.update','lp.home','lp.settings','lp.publish','lp.image','lp.ai_setup')", args: [auditFloor] });
+        } finally {
+          c.close();
+        }
+      },
+    ],
+    ...restoreSteps(KEYS, () => baseline),
+  ]);
+});
+
+test.beforeEach(async () => {
+  await setAi(true);
+  await writeSetting("shop", { ...(baseline!.shop.value ? (JSON.parse(baseline!.shop.value) as object) : {}), ...SHOP });
+  await answerWith(answerJson());
+});
+
+type Row = { draft: string; updatedAt: string };
+async function rowOf(id: number): Promise<Row> {
+  const c = await openDb();
+  try {
+    const r = await c.execute({ sql: "select draft, updated_at from lp_pages where id = ?", args: [id] });
+    expect(r.rows.length, `ページ ${id} がある`).toBe(1);
+    return { draft: String(r.rows[0].draft), updatedAt: String(r.rows[0].updated_at) };
+  } finally {
+    c.close();
+  }
+}
+const docOf = async (id: number) =>
+  JSON.parse((await rowOf(id)).draft) as { setup?: { v: number; ai?: { sources: Record<string, Record<string, string>>; emptied: unknown[] } }; sections: { id: string; type: string; props: Record<string, unknown> }[] };
+async function auditRows(action: string) {
+  const c = await openDb();
+  try {
+    const r = await c.execute({ sql: "select details from audit_logs where id > ? and action = ? order by id", args: [auditFloor!, action] });
+    return r.rows.map((x) => (x.details ? (JSON.parse(String(x.details)) as Record<string, unknown>) : null));
+  } finally {
+    c.close();
+  }
+}
+const lastPrompt = async () => ((await readSetting("lp-ai-fake-last")).value ?? "") as string;
+
+async function startWith(page: Page, template = "salon-luxe"): Promise<number> {
+  await page.goto(`/admin/lp/setup?industry=all&template=${template}`);
+  await expect(page.getByTestId("setup-picker")).toBeVisible();
+  await page.getByRole("button", { name: "次へ(材料を集める)" }).click();
+  await page.waitForURL(/\/admin\/lp\/setup\/\d+\?step=2$/);
+  const id = Number(/\/setup\/(\d+)/.exec(page.url())![1]);
+  created.push(id);
+  return id;
+}
+
+/** 架空の Instagram の接続と、投稿 8 件(1 件はリール)。最後に取り込んだ日時は未来(取り込みを走らせない) */
+async function connectIg() {
+  if (madeIg) return;
+  const c = await openDb();
+  try {
+    const now = new Date().toISOString();
+    await c.execute({
+      sql: "insert into social_connections (provider, account_id, account_name, access_token, last_sync_at, connected_at, updated_at) values ('instagram', ?, ?, ?, ?, ?, ?)",
+      args: ["17840000000000000", "sample_shop", "fake-token-not-real", new Date(Date.now() + 86_400_000).toISOString(), now, now],
+    });
+    madeIg = true;
+    for (let n = 1; n <= 8; n++) {
+      const id = mid(n);
+      const reel = n === 8;
+      await c.execute({
+        sql: "insert into instagram_media (id, media_type, caption, permalink, posted_at, content_type, data, created_at) values (?, ?, ?, ?, ?, ?, ?, ?)",
+        args: [id, reel ? "VIDEO" : "IMAGE", IG_TEXT(n), `https://www.instagram.com/p/${id}/`, new Date(Date.UTC(2026, 10, 1) + (10 - n) * 86_400_000).toISOString(), reel ? "" : "image/png", reel ? new Uint8Array(0) : PIXEL_PNG, now],
+      });
+      mediaIds.push(id);
+    }
+  } finally {
+    c.close();
+  }
+}
+async function dropPost(n: number) {
+  const c = await openDb();
+  try {
+    await c.execute({ sql: "delete from instagram_media where id = ?", args: [mid(n)] });
+  } finally {
+    c.close();
+  }
+}
+
+const note = (page: Page) => page.getByTestId("setup-ai-note");
+const paste = (page: Page) => page.getByTestId("setup-paste-input");
+const create = (page: Page) => page.getByTestId("ai-create");
+/** 答えが 1 件増える(= サーバーが AI へ問い合わせて、回数を数えた)まで、条件で待つ */
+const waitAsked = async (before: number) => expect.poll(async () => (await auditRows("lp.ai_setup")).length).toBeGreaterThan(before);
+
+test.describe("手順 2(AI あり)", () => {
+  test("4 つの手順の印・渡す内容の約束・残りの回数・文章の数(4,000 文字まで)・押せるボタン(1100・390)", async ({ page }) => {
+    await setAi(true, 7);
+    const id = await startWith(page);
+    await expect(page.getByTestId("setup-stepper").locator("li")).toHaveCount(4);
+    await expect(page.getByTestId("setup-stepper").locator("[aria-current=step]")).toContainText("材料を集める");
+    await expect(note(page)).toHaveText("AIには、ここで選んだ・貼った内容だけを渡します。口コミやお客様の写真は使いません。書かれていない数字や住所は、作らずに空のままにします。");
+    await expect(page.getByTestId("setup-ai-status")).toHaveText(/^AI: オン\(今月あと \d+ 回\)$/);
+    await expect(page.getByTestId("setup-paste-count")).toHaveText("0 / 4,000");
+    await expect(create(page)).toBeEnabled(); // 材料が空でも押せる
+    await expect(page.getByTestId("ai-skip")).toHaveText("材料なしで進む(見本の文のまま作る)");
+    await expect(page.getByRole("link", { name: "種類と雰囲気に戻る" })).toBeVisible();
+    // Google の取り込みの欄は無い
+    await expect(page.getByTestId("setup-paste").getByText("Google")).toHaveCount(0);
+    await expect(page.getByTestId("setup-instagram").getByText("Google")).toHaveCount(0);
+    await expect(page.getByTestId("setup-ai-material").getByText("Google")).toHaveCount(0);
+    await expect(page.getByRole("heading", { name: /Google/ })).toHaveCount(0);
+    await paste(page).fill("あ".repeat(4001));
+    await expect(page.getByTestId("setup-paste-count")).toHaveText("4,000 / 4,000");
+    await paste(page).fill(PASTE);
+    await expect(page.getByTestId("setup-paste-count")).toHaveText(`${Array.from(PASTE).length} / 4,000`);
+    await shot(page, "step2-ai-on-1100.png");
+    // 上限なし: 回数は出ない
+    await setAi(true, null);
+    await page.goto(`/admin/lp/setup/${id}?step=2`);
+    await expect(page.getByTestId("setup-ai-status")).toHaveText("AI: オン");
+    await page.setViewportSize({ width: 390, height: 844 });
+    await shot(page, "step2-ai-on-390.png");
+    for (const b of [create(page), page.getByTestId("ai-skip")]) expect((await b.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    await page.setViewportSize({ width: 1100, height: 900 });
+    // AI が使えない設定のとき・回数を使い切ったとき: P11a の道のり(3 つの手順)
+    await setAi(false);
+    await page.goto(`/admin/lp/setup/${id}?step=2`);
+    await expect(page.getByTestId("setup-stepper").locator("li")).toHaveCount(3);
+    await expect(page.getByTestId("setup-paste")).toHaveCount(0);
+    await setAi(true, 0);
+    await page.goto(`/admin/lp/setup/${id}?step=2`);
+    await expect(page.getByTestId("setup-stepper").locator("li")).toHaveCount(3);
+    await expect(page.getByTestId("setup-paste")).toHaveCount(0);
+  });
+
+  test("Instagram が未設定: 案内とリンク・入力は残る / 「AI に渡す内容を見る」は、渡す文と同じ並び", async ({ page }) => {
+    const id = await startWith(page);
+    await expect(page.getByTestId("ig-unset")).toContainText("Instagram 連携が未設定です");
+    await expect(page.getByTestId("ig-unset")).toContainText("戻っても、ここまでの入力は残ります");
+    await expect(page.getByTestId("ig-unset").getByRole("link")).toHaveAttribute("href", /\/admin\//);
+    await paste(page).fill(PASTE);
+    const det = page.getByTestId("setup-ai-material");
+    await det.locator("summary").click();
+    await expect(det.locator("[data-block=paste]")).toContainText(PASTE);
+    await expect(det.locator("[data-block=shop]")).toContainText("店名: テスト喫茶");
+    await shotAt(page, det, "step2-ai-material-1100.png");
+    // 端末に残るのは、貼った文章と選んだ投稿の ID だけ
+    const stored = await page.evaluate((k) => window.localStorage.getItem(k), `lp-setup:${id}`);
+    expect(JSON.parse(stored!)).toEqual({ paste: PASTE, posts: [] });
+    await page.reload();
+    await expect(paste(page)).toHaveValue(PASTE);
+    // 画面の中の文と、AI へ渡した文は同じ材料(あとの「渡した文」のテストで、全文を比べる)
+    expect(id).toBeGreaterThan(0);
+  });
+
+  test("Instagram が連携済み: 最初は何も選ばない・6 件まで・7 件目は選べない・リールの代わりのタイル・選びは端末に残る", async ({ page }) => {
+    await connectIg();
+    const id = await startWith(page);
+    const grid = page.getByTestId("ig-grid");
+    await expect(grid.locator("input[type=checkbox]")).toHaveCount(8);
+    await expect(grid.locator("input:checked")).toHaveCount(0);
+    await expect(grid.locator("[data-placeholder=video]")).toContainText("リール");
+    await expect(page.getByTestId("ig-count")).toContainText("0 / 6 件を選んでいます");
+    for (let n = 1; n <= 6; n++) await grid.locator(`input[data-post="${mid(n)}"]`).check({ force: true });
+    await expect(page.getByTestId("ig-count")).toContainText("6 / 6 件を選んでいます。6 件まで選べます");
+    await expect(grid.locator(`input[data-post="${mid(7)}"]`)).toBeDisabled();
+    await shotAt(page, grid, "step2-ig-limit-1100.png");
+    await page.setViewportSize({ width: 390, height: 844 });
+    await shotAt(page, grid, "step2-ig-limit-390.png");
+    for (const l of await grid.locator("label").all()) {
+      const box = (await l.boundingBox())!;
+      expect(box.width).toBeGreaterThanOrEqual(44);
+      expect(box.height).toBeGreaterThanOrEqual(44);
+    }
+    await page.setViewportSize({ width: 1100, height: 900 });
+    // 1 つ外すと、7 件目が選べる
+    await grid.locator(`input[data-post="${mid(1)}"]`).uncheck({ force: true });
+    await expect(grid.locator(`input[data-post="${mid(7)}"]`)).toBeEnabled();
+    const stored = JSON.parse((await page.evaluate((k) => window.localStorage.getItem(k), `lp-setup:${id}`))!) as { paste: string; posts: string[] };
+    expect(Object.keys(stored).sort()).toEqual(["paste", "posts"]);
+    expect(stored.posts).toEqual([2, 3, 4, 5, 6].map(mid));
+    await page.reload();
+    await expect(grid.locator("input:checked")).toHaveCount(5);
+  });
+});
+
+test.describe("下書きを作る(成功)と、手順 4", () => {
+  test("貼り付けと Instagram の材料 → 下書き(1 回だけ書く)/ 手順 4: 札・出どころの印・空にした欄 / 渡した文・監査ログ / 「編集画面で開く」で印と端末の入力が消える", async ({ page }) => {
+    await connectIg();
+    const id = await startWith(page);
+    const before = await rowOf(id);
+    await paste(page).fill(PASTE);
+    const grid = page.getByTestId("ig-grid");
+    await grid.locator(`input[data-post="${mid(2)}"]`).check({ force: true });
+    await grid.locator(`input[data-post="${mid(3)}"]`).check({ force: true });
+    await answerWith(answerJson("instagram", "投稿2の本文です"));
+    const asked = (await auditRows("lp.ai_setup")).length;
+    await create(page).click();
+    await page.waitForURL(new RegExp(`/admin/lp/setup/${id}\\?step=3$`));
+    expect((await auditRows("lp.ai_setup")).length).toBe(asked + 1);
+    // 渡した文: 材料(貼った文章・選んだ 2 件・店舗情報)だけ。選んでいない投稿・Google・口コミは無い
+    const prompt = await lastPrompt();
+    const sent = JSON.parse(prompt) as { system?: string; prompt: string };
+    evidence("fake-ai-prompt.txt", `# 偽の AI が受け取った「指示(system)」\n${sent.system ?? ""}\n\n# 偽の AI が受け取った「依頼文(prompt)」(貼った文章 + 選んだ投稿 2・3 + 店舗情報 + 書く場所の一覧)\n${sent.prompt}\n`);
+    expect(JSON.parse(prompt).prompt).toContain(PASTE);
+    expect(JSON.parse(prompt).prompt).toContain(IG_TEXT(2));
+    expect(JSON.parse(prompt).prompt).toContain(IG_TEXT(3));
+    for (const n of [1, 4, 5, 6, 7, 8]) expect(JSON.parse(prompt).prompt).not.toContain(IG_TEXT(n));
+    expect(JSON.parse(prompt).prompt).toContain("店名: テスト喫茶");
+    expect(JSON.parse(prompt).prompt).not.toMatch(/口コミ(の内容|:)/);
+    // 監査ログ: 件数・提供元だけ。材料の本文・答えの本文は入れない
+    const logs = await auditRows("lp.ai_setup");
+    const d = JSON.stringify(logs[logs.length - 1]);
+    expect(d).not.toContain("やさしい時間");
+    expect(d).not.toContain(IG_TEXT(2));
+    expect(d).not.toContain("5,500");
+    expect(logs[logs.length - 1]).toMatchObject({ pasteChars: Array.from(PASTE).length, posts: 2 });
+    // 保存: 1 回だけ。目印に出どころが入る
+    const doc = await docOf(id);
+    expect((await rowOf(id)).updatedAt).not.toBe(before.updatedAt);
+    expect(doc.setup?.v).toBe(1);
+    expect(JSON.stringify(doc.setup?.ai)).toContain("instagram");
+    const price = doc.sections.find((s) => s.type === "price")!;
+    expect(JSON.stringify(price.props)).toContain("¥5,500");
+    expect(JSON.stringify(price.props)).not.toContain("¥8,800"); // 材料にない価格は入らない
+    expect(JSON.stringify(price.props)).not.toContain("◯"); // 見本の「◯」も残らない
+    // 手順 4
+    await expect(page.getByTestId("setup-stepper").locator("li")).toHaveCount(4);
+    await expect(page.getByTestId("setup-stepper").locator("[aria-current=step]")).toContainText("下書きを確かめる");
+    const tags = page.getByTestId("fix-tags");
+    await expect(tags).toContainText("材料から入れた");
+    await expect(tags).toContainText("未入力");
+    await expect(page.locator("[data-row=filled][data-source=paste]").first()).toContainText("✓ 貼り付けから");
+    await expect(page.locator("[data-row=filled][data-source=instagram]").first()).toContainText("✓ Instagram から");
+    await expect(page.locator("[data-row=empty][data-emptied='1']").first()).toContainText("ここを入れてください");
+    await shotAt(page, page.getByTestId("fix-sections"), "step4-marks-1100.png");
+    await shotAt(page, page.locator("[data-row=filled][data-source=paste]").first(), "step4-source-marks-1100.png");
+    await page.setViewportSize({ width: 390, height: 844 });
+    await shotAt(page, page.locator("[data-row=filled][data-source=paste]").first(), "step4-marks-390.png");
+    await shotAt(page, page.locator("[data-row=empty][data-emptied='1']").first(), "step4-emptied-390.png");
+    await page.setViewportSize({ width: 1100, height: 900 });
+    // 材料に戻る: もう一度作ると、いまの下書きの文が入れ替わる(回数を 1 回使う)ことを、押す前に伝える。端末の入力は残っている
+    await page.getByRole("link", { name: "材料に戻る" }).click();
+    await expect(page).toHaveURL(new RegExp(`/admin/lp/setup/${id}\\?step=2$`));
+    await expect(page.getByTestId("ai-replace-note")).toContainText("もう一度作ると、いまの下書きの文は入れ替わります");
+    await expect(paste(page)).toHaveValue(PASTE);
+    await shot(page, "step2-replace-note-1100.png", false);
+    await page.goto(`/admin/lp/setup/${id}?step=3`);
+    // 編集画面で開く: 印が外れ、端末の入力も消える。公開した HTML に、印・案内は出ない
+    const sections = JSON.stringify((await docOf(id)).sections);
+    await page.getByRole("button", { name: "編集画面で開く" }).click();
+    await page.waitForURL(new RegExp(`/admin/lp-editor/${id}\\?welcome=template$`));
+    const after = await docOf(id);
+    expect(after.setup).toBeUndefined();
+    expect(JSON.stringify(after.sections)).toBe(sections);
+    expect(await page.evaluate((k) => window.localStorage.getItem(k), `lp-setup:${id}`)).toBeNull();
+    const c = await openDb();
+    let slug = "";
+    try {
+      await c.execute({ sql: "update lp_pages set published = draft, published_at = ? where id = ?", args: [new Date().toISOString(), id] });
+      slug = String((await c.execute({ sql: "select slug from lp_pages where id = ?", args: [id] })).rows[0].slug);
+    } finally {
+      c.close();
+    }
+    const html = await (await page.request.get(`/${slug}`)).text();
+    expect(html).toContain("¥5,500");
+    for (const t of ["ここを入れてください", "貼り付けから", "Instagram から", "材料から入れた", "かんたん開設", '"setup"']) expect(html).not.toContain(t);
+  });
+
+  test("材料が空でも「下書きを作る」は押せる(空の答え: 何も書かない)/ 「材料なしで進む」は AI を呼ばない", async ({ page }) => {
+    const id = await startWith(page);
+    const before = await rowOf(id);
+    const asked = (await auditRows("lp.ai_setup")).length;
+    await page.getByTestId("ai-skip").click();
+    await page.waitForURL(new RegExp(`/admin/lp/setup/${id}\\?step=3$`));
+    expect((await auditRows("lp.ai_setup")).length).toBe(asked);
+    expect(await rowOf(id)).toEqual(before);
+    // AI の下書きがあるとき「見本の文に戻す」(確かめてから): 見本から作り直し、目印(出どころ)が外れる
+    await page.goto(`/admin/lp/setup/${id}?step=2`);
+    await paste(page).fill(PASTE);
+    await create(page).click();
+    await page.waitForURL(new RegExp(`/admin/lp/setup/${id}\\?step=3$`));
+    expect((await docOf(id)).setup?.ai).toBeDefined();
+    await page.goto(`/admin/lp/setup/${id}?step=2`);
+    await page.getByTestId("ai-reset").click();
+    await page.getByTestId("ai-reset-yes").click();
+    await page.waitForURL(new RegExp(`/admin/lp/setup/${id}\\?step=3$`));
+    const doc = await docOf(id);
+    expect(doc.setup?.v).toBe(1);
+    expect(doc.setup?.ai).toBeUndefined();
+    expect(JSON.stringify(doc.sections.find((s) => s.type === "price")!.props)).toContain("◯");
+  });
+});
+
+test.describe("待つ画面", () => {
+  test("待っている間: 画面の文・やめる(ページは何も変わらない・遅れて答えが来ても書かない)・閉じる前の確認", async ({ page }) => {
+    const id = await startWith(page);
+    const before = await rowOf(id);
+    await paste(page).fill(PASTE);
+    await setPlan({ mode: "hold", json: answerJson() });
+    const asked = (await auditRows("lp.ai_setup")).length;
+    await create(page).click();
+    const waiting = page.getByTestId("ai-waiting");
+    await expect(waiting).toBeVisible();
+    await expect(waiting.getByRole("heading", { name: "AI が下書きを作っています" })).toBeFocused();
+    await expect(waiting).toContainText("渡した材料から、ページの文章を作っています。このまま、画面を開いたままお待ちください。");
+    await expect(waiting.getByRole("progressbar")).toBeVisible();
+    await expect(page.getByTestId("setup-stepper").locator("[aria-current=step]")).toContainText("下書きを作る");
+    await expect(page).toHaveURL(new RegExp(`/admin/lp/setup/${id}\\?step=2$`)); // 待つ画面に URL は無い
+    await expect(page.getByTestId("ai-slow")).toHaveCount(0);
+    expect(await page.evaluate(() => { const e = new Event("beforeunload", { cancelable: true }); window.dispatchEvent(e); return e.defaultPrevented; })).toBe(true);
+    await shot(page, "waiting-start-1100.png");
+    await page.setViewportSize({ width: 390, height: 844 });
+    await shot(page, "waiting-start-390.png");
+    await page.setViewportSize({ width: 1100, height: 900 });
+    // やめる: 材料の入力の画面へ戻る(入力は残る)。ページは変わらない
+    await waiting.getByTestId("ai-cancel").click();
+    await expect(page.getByTestId("setup-paste")).toBeVisible();
+    await expect(paste(page)).toHaveValue(PASTE);
+    expect(await page.evaluate(() => { const e = new Event("beforeunload", { cancelable: true }); window.dispatchEvent(e); return e.defaultPrevented; })).toBe(false);
+    expect(await rowOf(id)).toEqual(before);
+    // 遅れて答えが来る(サーバーは数える)。それでもページは書かない
+    await answerWith(answerJson());
+    await waitAsked(asked);
+    await expect(page.getByTestId("setup-paste")).toBeVisible();
+    expect(await rowOf(id)).toEqual(before);
+    evidence("cancel-proof.txt", `「やめる」の前: ${fingerprint(before)}\n「やめる」の後: ${fingerprint(await rowOf(id))}\n遅れて AI の答えが届いたあと: ${fingerprint(await rowOf(id))}\n`);
+  });
+
+  test("30 秒で「時間がかかっています」と「見本の文のまま作る」/ 90 秒で失敗(つながりませんでした)・ページは変わらない(page.clock で時計を進める)", async ({ page }) => {
+    await page.clock.install();
+    const id = await startWith(page);
+    const before = await rowOf(id);
+    await paste(page).fill(PASTE);
+    await setPlan({ mode: "hold", json: answerJson() });
+    const asked = (await auditRows("lp.ai_setup")).length;
+    await create(page).click();
+    await expect(page.getByTestId("ai-waiting")).toBeVisible();
+    await page.clock.fastForward(29_000);
+    await expect(page.getByTestId("ai-slow")).toHaveCount(0);
+    await page.clock.fastForward(1_500);
+    await expect(page.getByTestId("ai-slow")).toHaveText("時間がかかっています。もう少しお待ちいただくか、やめて手入力で進めます。");
+    await expect(page.getByTestId("ai-sample-slow")).toHaveText("見本の文のまま作る");
+    await shot(page, "waiting-slow-1100.png");
+    await page.clock.fastForward(58_000);
+    await expect(page.getByTestId("ai-failure")).toHaveCount(0);
+    await page.clock.fastForward(2_000);
+    await expect(page.getByTestId("ai-failure")).toHaveAttribute("data-fail", "comm");
+    await expect(page.getByTestId("ai-failure-title")).toHaveText("つながりませんでした");
+    expect(await rowOf(id)).toEqual(before);
+    // 遅れて答えが来ても、書かない・画面は失敗のまま
+    await answerWith(answerJson());
+    await waitAsked(asked);
+    await expect(page.getByTestId("ai-failure")).toBeVisible();
+    expect(await rowOf(id)).toEqual(before);
+  });
+});
+
+test.describe("失敗の画面(どれも、ページは何も変わらない)", () => {
+  async function failing(page: Page, id: number, kind: string, title: string, text: string, buttons: string[]) {
+    const f = page.getByTestId("ai-failure");
+    await expect(f).toHaveAttribute("data-fail", kind);
+    await expect(f.getByRole("alert")).toHaveText("うまくいきませんでした。入力した材料は、このまま残っています。");
+    await expect(page.getByTestId("ai-failure-title")).toHaveText(title);
+    await expect(page.getByTestId("ai-failure-title")).toBeFocused();
+    await expect(f).toContainText(text);
+    for (const b of buttons) await expect(f.getByRole("button", { name: b })).toBeVisible();
+    await expect(f.getByRole("button")).toHaveCount(buttons.length);
+    expect(id).toBeGreaterThan(0);
+  }
+
+  test("つながらない: 決まった文だけ(生のエラー文は出ない)/ 「もう一度試す」で、うまくいけば手順 4 へ", async ({ page }) => {
+    const id = await startWith(page);
+    const before = await rowOf(id);
+    await paste(page).fill(PASTE);
+    await setPlan({ mode: "fail", message: "SECRET-RAW-ERROR-12345" });
+    await create(page).click();
+    await failing(page, id, "comm", "つながりませんでした", "もう一度試すか、材料なしで進めます。", ["もう一度試す", "見本の文のまま作る"]);
+    await expect(page.locator("body")).not.toContainText("SECRET-RAW-ERROR-12345");
+    expect(await rowOf(id)).toEqual(before);
+    await shot(page, "fail-comm-1100.png");
+    await page.setViewportSize({ width: 390, height: 844 });
+    await shot(page, "fail-comm-390.png");
+    await page.setViewportSize({ width: 1100, height: 900 });
+    await answerWith(answerJson());
+    await page.getByRole("button", { name: "もう一度試す" }).click();
+    await page.waitForURL(new RegExp(`/admin/lp/setup/${id}\\?step=3$`));
+    expect((await docOf(id)).setup?.ai).toBeDefined();
+  });
+
+  test("回数を使い切った / AI が使えない設定(開いたあとに変わったとき): ページは変わらず、見本の文のまま進める", async ({ page }) => {
+    const id = await startWith(page);
+    const before = await rowOf(id);
+    await paste(page).fill(PASTE);
+    await setAi(true, 0);
+    await create(page).click();
+    await failing(page, id, "limit", "今月の AI の回数を使い切りました", "来月まで AI は使えません。見本の文に、店舗情報だけを入れて作れます。", ["見本の文のまま作る"]);
+    expect(await rowOf(id)).toEqual(before);
+    await shot(page, "fail-limit-1100.png");
+    await page.goto(`/admin/lp/setup/${id}?step=2`);
+    await setAi(true, null);
+    await page.goto(`/admin/lp/setup/${id}?step=2`);
+    await paste(page).fill(PASTE);
+    await setAi(false);
+    await create(page).click();
+    await failing(page, id, "off", "AI は使えない設定です", "設定 → AI 連携 を確かめてください。見本の文のまま作れます。", ["見本の文のまま作る"]);
+    expect(await rowOf(id)).toEqual(before);
+    await shot(page, "fail-off-1100.png");
+    await page.getByRole("button", { name: "見本の文のまま作る" }).click();
+    await page.waitForURL(new RegExp(`/admin/lp/setup/${id}\\?step=3$`));
+    expect(await rowOf(id)).toEqual(before);
+  });
+
+  test("使える内容が 0 件: 材料に戻る・見本の文のまま作る / ページは書かない / 形の違う答え", async ({ page }) => {
+    const id = await startWith(page);
+    const before = await rowOf(id);
+    await paste(page).fill("今日はとてもいい天気です。");
+    await answerWith({ sections: [] });
+    const asked = (await auditRows("lp.ai_setup")).length;
+    await create(page).click();
+    await failing(page, id, "empty", "材料から、使える内容を読み取れませんでした", "文章を足すか、文章を貼らずに進めてください。空の項目は、あとで入れる印がつきます。", ["材料に戻る", "見本の文のまま作る"]);
+    expect(await rowOf(id)).toEqual(before);
+    expect((await auditRows("lp.ai_setup")).length).toBe(asked + 1); // 問い合わせたので、回数は 1 回使う
+    await shot(page, "fail-empty-1100.png");
+    await page.getByRole("button", { name: "材料に戻る" }).click();
+    await expect(paste(page)).toHaveValue("今日はとてもいい天気です。");
+    // 形の違う答え
+    await setPlan({ mode: "answer", text: "これは JSON ではありません" });
+    await create(page).click();
+    await failing(page, id, "shape", "下書きを作れませんでした", "見本の文のまま作るか、材料を見直してください。", ["見本の文のまま作る", "材料に戻る"]);
+    expect(await rowOf(id)).toEqual(before);
+    await shot(page, "fail-shape-1100.png");
+  });
+
+  test("Instagram の投稿が読めない: 取り込み元だけを外して、貼った文章で続けられる", async ({ page }) => {
+    await connectIg();
+    const id = await startWith(page);
+    const before = await rowOf(id);
+    await paste(page).fill(PASTE);
+    await page.getByTestId("ig-grid").locator(`input[data-post="${mid(4)}"]`).check({ force: true });
+    await dropPost(4); // 選んだあと、投稿が取り込みから消えた
+    await create(page).click();
+    await failing(page, id, "posts", "読み込めませんでした", "その取り込み元だけを外して、続けられます。貼り付けた文章は使います。", ["取り込み元を外して続ける", "見本の文のまま作る"]);
+    expect(await rowOf(id)).toEqual(before);
+    await shot(page, "fail-posts-1100.png");
+    await page.getByRole("button", { name: "取り込み元を外して続ける" }).click();
+    await page.waitForURL(new RegExp(`/admin/lp/setup/${id}\\?step=3$`));
+    expect(JSON.parse(await lastPrompt()).prompt).toContain(PASTE);
+    expect(JSON.parse(await lastPrompt()).prompt).not.toContain(IG_TEXT(4));
+  });
+});
+
+// ---- 直し 1(R3・Q1・Q2・R5・D1〜D3) ----
+
+type Hold = { held: Route | null; response: Awaited<ReturnType<Route["fetch"]>> | null; checks: number };
+/**
+ * 「答えを書く操作」(本文に proof が入る呼び出し)だけを預かる。
+ * forward = サーバーへは送る(書ける)が、返事はブラウザへ返さない / forward でない = サーバーへも送らない(書けない)。
+ * 保存の確かめ(GET /saved)は数えて、そのまま通す(failCheck のときは通信できない形にする)。確かめを Server Action にすると、預かった書く操作の後ろに並んで止まる
+ */
+async function holdApply(page: Page, opts: { forward: boolean; failCheck?: boolean }): Promise<Hold> {
+  const hold: Hold = { held: null, response: null, checks: 0 };
+  await page.route("**/admin/lp/setup/**", async (route) => {
+    const req = route.request();
+    if (req.method() === "GET" && /\/saved\?/.test(req.url())) {
+      // 書けたかの確かめ(何も書かない GET)
+      hold.checks++;
+      return opts.failCheck ? route.abort() : route.continue();
+    }
+    if (req.method() === "POST" && (req.postData() ?? "").includes('"proof"')) {
+      hold.held = route;
+      if (opts.forward) hold.response = await route.fetch();
+      return; // 返事は、ここでは返さない(あとで continue / abort で離す)
+    }
+    return route.continue();
+  });
+  return hold;
+}
+const release = async (page: Page, hold: Hold) => {
+  await hold.held?.abort().catch(() => {});
+  await page.unroute("**/admin/lp/setup/**").catch(() => {});
+};
+
+test.describe("90 秒は「聞く + 書く」の全体(R3)", () => {
+  test("書く操作の返事が来ないまま 90 秒: すでに書けていれば手順 4 へ(失敗と見せない)/ 保存中は「やめる」を押せない", async ({ page }) => {
+    await page.clock.install();
+    const id = await startWith(page);
+    await paste(page).fill(PASTE);
+    const hold = await holdApply(page, { forward: true });
+    try {
+      await create(page).click();
+      await expect.poll(() => hold.response !== null).toBe(true);
+      // サーバーは書き終えている。返事だけが、ブラウザへ届いていない
+      expect((await docOf(id)).setup?.ai).toBeDefined();
+      const cancel = page.getByTestId("ai-cancel");
+      await expect(page.getByTestId("ai-committing")).toContainText("下書きを保存しています");
+      await expect(cancel).toBeDisabled();
+      await expect(cancel).toHaveText("保存しています");
+      await expect(cancel).toHaveAttribute("aria-disabled", "true");
+      await shot(page, "r3-committing-1100.png", false);
+      await page.clock.fastForward(89_000);
+      await expect(page.getByTestId("ai-failure")).toHaveCount(0);
+      await page.clock.fastForward(2_000);
+      await page.waitForURL(new RegExp(`/admin/lp/setup/${id}\\?step=3$`));
+      await expect(page.getByTestId("fix-tags")).toBeVisible();
+      expect(hold.checks).toBeGreaterThanOrEqual(1);
+    } finally {
+      await release(page, hold);
+    }
+  });
+
+  test("書けていないまま 90 秒: 失敗(つながりませんでした)・ページは変わらない / そのあと遅れて書けたら手順 4 へ", async ({ page }) => {
+    await page.clock.install();
+    const id = await startWith(page);
+    const before = await rowOf(id);
+    await paste(page).fill(PASTE);
+    const hold = await holdApply(page, { forward: false });
+    try {
+      await create(page).click();
+      await expect.poll(() => hold.held !== null).toBe(true);
+      await page.clock.fastForward(91_000);
+      await expect(page.getByTestId("ai-failure")).toHaveAttribute("data-fail", "comm");
+      await expect(page.getByTestId("ai-failure-title")).toHaveText("つながりませんでした");
+      expect(await rowOf(id)).toEqual(before);
+      // 預かっていた書く操作が、いまサーバーへ届く(サーバーの時計では 80 秒より前)。書けたので、失敗の画面から手順 4 へ進む
+      await hold.held!.continue();
+      await page.waitForURL(new RegExp(`/admin/lp/setup/${id}\\?step=3$`));
+      expect((await docOf(id)).setup?.ai).toBeDefined();
+    } finally {
+      await release(page, hold);
+    }
+  });
+
+  test("書けたかどうかの確かめもできないまま 90 秒: 「保存できたか確かめられません」画面と「読み込み直す」/ ページは変わらない", async ({ page }) => {
+    await page.clock.install();
+    const id = await startWith(page);
+    const before = await rowOf(id);
+    await paste(page).fill(PASTE);
+    const hold = await holdApply(page, { forward: false, failCheck: true });
+    try {
+      await create(page).click();
+      await expect.poll(() => hold.held !== null).toBe(true);
+      await page.clock.fastForward(91_000);
+      const f = page.getByTestId("ai-failure");
+      await expect(f).toHaveAttribute("data-fail", "unsure");
+      await expect(page.getByTestId("ai-failure-title")).toBeFocused();
+      await expect(f).toContainText("保存できたかどうかを確かめられませんでした。画面を読み込み直して、下書きを確かめてください。");
+      await expect(f.getByRole("button")).toHaveCount(1);
+      await shot(page, "r3-unsure-1100.png", false);
+      expect(await rowOf(id)).toEqual(before);
+      await release(page, hold);
+      await f.getByRole("button", { name: "読み込み直す" }).click();
+      await expect(paste(page)).toBeVisible();
+      expect(await rowOf(id)).toEqual(before);
+    } finally {
+      await release(page, hold);
+    }
+  });
+});
+
+test.describe("AI の下書きがあるときの手順 2(Q1)", () => {
+  async function makeDraft(page: Page) {
+    const id = await startWith(page);
+    await paste(page).fill(PASTE);
+    await create(page).click();
+    await page.waitForURL(new RegExp(`/admin/lp/setup/${id}\\?step=3$`));
+    await page.goto(`/admin/lp/setup/${id}?step=2`);
+    return id;
+  }
+  const bar = (page: Page) => page.locator("div.sticky.bottom-0");
+
+  test("「いまの下書きのまま進む」は何も書かず回数も使わない / 「材料なしで進む」は出ない / 目印が無いときは、これまで通り", async ({ page }) => {
+    const id = await startWith(page);
+    await expect(page.getByTestId("ai-skip")).toBeVisible();
+    await expect(page.getByTestId("ai-keep")).toHaveCount(0);
+    await expect(page.getByTestId("ai-reset")).toHaveCount(0);
+    await page.setViewportSize({ width: 390, height: 844 });
+    const plain = (await bar(page).boundingBox())!.height;
+    await page.setViewportSize({ width: 1100, height: 900 });
+    await paste(page).fill(PASTE);
+    await create(page).click();
+    await page.waitForURL(new RegExp(`/admin/lp/setup/${id}\\?step=3$`));
+    await page.goto(`/admin/lp/setup/${id}?step=2`);
+    await expect(page.getByTestId("ai-skip")).toHaveCount(0);
+    await expect(page.getByTestId("ai-keep")).toHaveText("いまの下書きのまま進む");
+    await expect(page.getByTestId("ai-reset")).toHaveText("見本の文に戻す");
+    await shot(page, "q1-step2-mark-1100.png", false);
+    await page.setViewportSize({ width: 390, height: 844 });
+    const withMark = (await bar(page).boundingBox())!.height;
+    for (const t of ["ai-keep", "ai-reset", "ai-create"]) expect((await page.getByTestId(t).boundingBox())!.height, t).toBeGreaterThanOrEqual(44);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    await shot(page, "q1-step2-mark-390.png", false);
+    evidence("q1-bar-height-390.txt", `下の操作バーの高さ(幅 390、確かめを開いていないとき)\n目印なし(材料なしで進む・下書きを作る): ${plain}px\n目印あり(いまの下書きのまま進む・見本の文に戻す・下書きを作る): ${withMark}px\n`);
+    await page.setViewportSize({ width: 1100, height: 900 });
+    // 何も書かない・回数を使わない
+    const before = await rowOf(id);
+    const asked = (await auditRows("lp.ai_setup")).length;
+    await page.getByTestId("ai-keep").click();
+    await page.waitForURL(new RegExp(`/admin/lp/setup/${id}\\?step=3$`));
+    expect(await rowOf(id)).toEqual(before);
+    expect((await auditRows("lp.ai_setup")).length).toBe(asked);
+    expect((await docOf(id)).setup?.ai).toBeDefined();
+  });
+
+  test("「見本の文に戻す」: 押すと確かめが出て「やめる」に合う / Escape・やめるで何も変えず押したボタンへ戻る / 「戻す」で見本の文に戻り手順 4 へ", async ({ page }) => {
+    const id = await makeDraft(page);
+    const before = await rowOf(id);
+    const reset = page.getByTestId("ai-reset");
+    const confirm = page.getByTestId("ai-reset-confirm");
+    await expect(confirm).toHaveCount(0);
+    await reset.click();
+    await expect(confirm).toContainText("AI で作った下書きの文を捨てて、見本の文に戻します。");
+    await expect(page.getByTestId("ai-reset-no")).toBeFocused();
+    expect(await rowOf(id)).toEqual(before);
+    await shot(page, "q1-reset-confirm-1100.png", false);
+    await page.setViewportSize({ width: 390, height: 844 });
+    for (const t of ["ai-reset-yes", "ai-reset-no"]) expect((await page.getByTestId(t).boundingBox())!.height, t).toBeGreaterThanOrEqual(44);
+    const open = (await page.locator("div.sticky.bottom-0").boundingBox())!.height;
+    await shot(page, "q1-reset-confirm-390.png", false);
+    evidence("q1-bar-height-390-confirm-open.txt", `確かめを開いたときの下の操作バーの高さ(幅 390): ${open}px\n`);
+    await page.setViewportSize({ width: 1100, height: 900 });
+    await page.keyboard.press("Escape");
+    await expect(confirm).toHaveCount(0);
+    await expect(reset).toBeFocused();
+    await reset.click();
+    await page.getByTestId("ai-reset-no").click();
+    await expect(confirm).toHaveCount(0);
+    await expect(reset).toBeFocused();
+    expect(await rowOf(id)).toEqual(before);
+    expect((await docOf(id)).setup?.ai).toBeDefined();
+    // 戻す
+    await reset.click();
+    await page.getByTestId("ai-reset-yes").click();
+    await page.waitForURL(new RegExp(`/admin/lp/setup/${id}\\?step=3$`));
+    const doc = await docOf(id);
+    expect(doc.setup?.ai).toBeUndefined();
+    expect(JSON.stringify(doc.sections.find((s) => s.type === "price")!.props)).toContain("◯");
+    await expect(page.getByTestId("fix-optional-note")).toHaveCount(0);
+  });
+});
+
+test.describe("手順 4 の名前・並び・説明(D1・D2・Q2)", () => {
+  test("一覧の中の欄は「どの項目の何か」が分かる名前でセクションの中で重ならない / 空にした欄の説明は目印があるときだけ / 幅 390 では縦に並ぶ", async ({ page }) => {
+    const id = await startWith(page);
+    await paste(page).fill(PASTE);
+    await create(page).click();
+    await page.waitForURL(new RegExp(`/admin/lp/setup/${id}\\?step=3$`));
+    const secs = await page.locator("[data-section]").evaluateAll((els) =>
+      els.map((el) => ({ type: (el as HTMLElement).dataset.section!, names: [...el.querySelectorAll("li[data-row] > span:first-child")].map((x) => x.textContent ?? "") })),
+    );
+    expect(secs.length).toBeGreaterThan(3);
+    for (const s of secs) expect(new Set(s.names).size, `${s.type}: ${s.names.join(" / ")}`).toBe(s.names.length);
+    for (const s of secs) for (const n of s.names) expect(n, `${s.type}: ${n}`).not.toMatch(/^(価格|品名|答え|文章) \d+$/);
+    evidence("step4-names.txt", secs.map((s) => `${s.type}\n${s.names.map((n) => `  ${n}`).join("\n")}`).join("\n"));
+    // Q2
+    const noteOpt = page.getByTestId("fix-optional-note");
+    await expect(noteOpt).toHaveText("空にしたところのうち、入れなくても公開できる項目(所要時間や数字など)は、空のままなら公開ページに出ません。編集画面の「未入力」に数えるのは、入れないと困る項目だけです。");
+    await shotAt(page, noteOpt, "q2-note-1100.png");
+    // D2: 幅 390 では、名前・値・印が縦に並ぶ(3 種類の行とも)。1100 では名前と値が同じ高さ
+    const kinds = ["[data-row=filled]", "[data-row=empty][data-emptied='1']", "[data-row=sample]"];
+    const geo = () =>
+      Promise.all(
+        kinds.map(async (k) => {
+          const li = page.locator(k).first();
+          await expect(li, k).toBeVisible();
+          const name = (await li.locator("> span").nth(0).boundingBox())!;
+          const value = (await li.locator("> span").nth(1).boundingBox())!;
+          const box = (await li.boundingBox())!;
+          return { k, name, value, box };
+        }),
+      );
+    await page.setViewportSize({ width: 390, height: 844 });
+    for (const g of await geo()) {
+      expect(g.value.y, `${g.k}: 値は名前の下`).toBeGreaterThanOrEqual(g.name.y + g.name.height - 1);
+      expect(g.value.width, `${g.k}: 値は行の幅を使う`).toBeGreaterThan(g.box.width * 0.8);
+    }
+    await shotAt(page, page.locator("[data-row=filled]").first(), "d2-rows-390.png");
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    await page.setViewportSize({ width: 1100, height: 900 });
+    for (const g of await geo()) {
+      expect(Math.abs(g.value.y - g.name.y), `${g.k}: 1100 では名前と値が同じ高さ`).toBeLessThan(6);
+      expect(g.name.width, `${g.k}: 名前の幅は変えない`).toBeGreaterThan(130);
+      expect(g.name.width).toBeLessThan(140);
+    }
+    await shotAt(page, page.getByTestId("fix-sections"), "d1-d2-step4-1100.png");
+  });
+
+  test("AI を使わずに進んだ手順 4(目印なし)には、空にした欄の説明が出ない", async ({ page }) => {
+    const id = await startWith(page);
+    await page.getByTestId("ai-skip").click();
+    await page.waitForURL(new RegExp(`/admin/lp/setup/${id}\\?step=3$`));
+    await expect(page.getByTestId("fix-tags")).toBeVisible();
+    await expect(page.getByTestId("fix-optional-note")).toHaveCount(0);
+  });
+});
+
+test.describe("手順 2 の見た目(D3・R5)", () => {
+  /** 画面に見える文字色と背景色(canvas で sRGB にそろえる)から、コントラスト比を出す */
+  async function ratioOf(el: Locator): Promise<number> {
+    const [fg, bg] = await el.evaluate((node) => {
+      const px = (css: string) => {
+        const c = document.createElement("canvas");
+        c.width = c.height = 1;
+        const x = c.getContext("2d", { willReadFrequently: true })!;
+        x.fillStyle = css;
+        x.fillRect(0, 0, 1, 1);
+        const d = x.getImageData(0, 0, 1, 1).data;
+        return `#${[d[0], d[1], d[2]].map((n) => n.toString(16).padStart(2, "0")).join("")}`;
+      };
+      let b: Element | null = node;
+      let bgCss = "rgb(255, 255, 255)";
+      while (b) {
+        const v = getComputedStyle(b).backgroundColor;
+        if (v && v !== "rgba(0, 0, 0, 0)" && v !== "transparent") {
+          bgCss = v;
+          break;
+        }
+        b = b.parentElement;
+      }
+      return [px(getComputedStyle(node).color), px(bgCss)];
+    });
+    return contrast(fg, bg);
+  }
+
+  test("D3: 「AI に渡す内容を見る」の右に「開く ▾」/ 開くと「閉じる ▴」(1100・390。文字 4.5:1 以上・押せる高さ 44px 以上)", async ({ page }) => {
+    await startWith(page);
+    const det = page.getByTestId("setup-ai-material");
+    const summary = det.locator("summary");
+    const toggle = page.getByTestId("setup-ai-material-toggle");
+    for (const w of [1100, 390]) {
+      await page.setViewportSize({ width: w, height: 900 });
+      await expect(summary).toContainText("AI に渡す内容を見る");
+      await expect(toggle.getByText("開く ▾")).toBeVisible();
+      await expect(toggle.getByText("閉じる ▴")).toBeHidden();
+      const s = (await summary.boundingBox())!;
+      expect(s.height).toBeGreaterThanOrEqual(44);
+      const t = (await toggle.boundingBox())!;
+      expect(t.x + t.width, `${w}: 右の端にある`).toBeGreaterThan(s.x + s.width - 24);
+      expect(await ratioOf(toggle.getByText("開く ▾")), `${w}: 開く`).toBeGreaterThanOrEqual(4.5);
+      await shotAt(page, det, `d3-closed-${w}.png`);
+      await summary.click();
+      await expect(toggle.getByText("閉じる ▴")).toBeVisible();
+      await expect(toggle.getByText("開く ▾")).toBeHidden();
+      expect(await ratioOf(toggle.getByText("閉じる ▴")), `${w}: 閉じる`).toBeGreaterThanOrEqual(4.5);
+      await shotAt(page, det, `d3-open-${w}.png`);
+      await summary.click();
+      await expect(toggle.getByText("開く ▾")).toBeVisible();
+    }
+  });
+
+  test("R5: Instagram の投稿の並びは、768px 以上で 6 列・それより狭いと 3 列(タイルは 44px 以上)", async ({ page }) => {
+    await connectIg();
+    await startWith(page);
+    const cols = () => page.getByTestId("ig-grid").evaluate((el) => getComputedStyle(el).gridTemplateColumns.split(" ").length);
+    for (const [w, n] of [[1100, 6], [800, 6], [768, 6], [767, 3], [390, 3]] as const) {
+      await page.setViewportSize({ width: w, height: 900 });
+      expect(await cols(), `幅 ${w}`).toBe(n);
+      for (const l of await page.getByTestId("ig-grid").locator("label").all()) {
+        const box = (await l.boundingBox())!;
+        expect(box.width, `幅 ${w}`).toBeGreaterThanOrEqual(44);
+        expect(box.height, `幅 ${w}`).toBeGreaterThanOrEqual(44);
+      }
+    }
+    await page.setViewportSize({ width: 800, height: 900 });
+    await shotAt(page, page.getByTestId("ig-grid"), "r5-ig-grid-800.png");
+  });
+});

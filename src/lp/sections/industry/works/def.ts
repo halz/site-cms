@@ -93,6 +93,7 @@ export const works = defineSection<"works", WorksProps>({
     });
     return raw.map((r) => ({ path: r.path, altPath: r.altPath, alt: resolveAlt(r.own, r.title, raw.length === 1 ? p.heading : ""), near: r.title, label: r.label }));
   },
+  factPaths: ["items.*.spec.*"],
   headerLinkLabel: "施工事例",
   usesImage: (variant) => variant !== "table",
   addGroup: "industry",

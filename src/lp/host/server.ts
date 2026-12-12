@@ -10,7 +10,7 @@ import { countLpAiThisMonth } from "@/lib/data/ai-usage";
 import { audit } from "@/lib/data/audit";
 import { AI_PROVIDER_LABELS, lpAiRemaining } from "@/lib/domain/ai";
 import { mayEditLp, mayPublishLp } from "@/lib/domain/permissions";
-import { getSessionRole, SESSION_COOKIE } from "@/lib/session";
+import { getSessionRole, SESSION_COOKIE, signForPurpose } from "@/lib/session";
 import { getFavicon, getFaviconVersion, getPermissionSettings } from "@/lib/settings";
 import { lpPersona } from "@/lp/core/doc";
 import type { LpHost } from "@/lp/core/ports";
@@ -36,6 +36,7 @@ export const lpHost: LpHost = {
     },
     actor: () => auditActor(),
     isProvider: () => isGodMode(),
+    sign: (purpose, data) => signForPurpose(purpose, data),
   },
 
   audit: {
@@ -60,7 +61,7 @@ export const lpHost: LpHost = {
       const ready = s.lpAi.enabled && (isFakeAiEnabled() || (await isAiFeatureReady("lp", s)));
       return { ready, remaining: lpAiRemaining(s, used), provider, providerLabel: AI_PROVIDER_LABELS[provider], model };
     },
-    generate: (input) => (isFakeAiEnabled() ? (fakeAiGenerate(input) as Promise<never>) : generateJson({ feature: "lp", ...input })),
+    generate: (input) => (isFakeAiEnabled() ? fakeAiGenerate<never>(input) : generateJson({ feature: "lp", ...input })),
     // サイトの設定の業種。空のときは業種を決めつけず「お店」とする
     persona: async () => lpPersona((await getLpSettings()).businessKind, "お店"),
   },

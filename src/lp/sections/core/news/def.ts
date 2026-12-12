@@ -78,6 +78,7 @@ export const news = defineSection<"news", NewsProps>({
   ],
   rich: ["lead", "items.*.body"],
   photos: (p, variant) => newsPhotos(p, variant),
+  factPaths: ["items.*.date"],
   headerLinkLabel: "お知らせ",
   usesImage: (variant) => variant === "latest",
   ai: {

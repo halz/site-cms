@@ -28,9 +28,12 @@ export default async function SetupStartPage({ searchParams }: PageProps<"/admin
   const sp = await searchParams;
   const settings = await getLpSettings();
   const data = await lpHost.data.load({ live: false });
+  const ai = await lpHost.ai.status();
   const pageId = Number(one(sp.page));
   const existing = Number.isInteger(pageId) && pageId > 0 ? await getLpPage(pageId) : null;
   const page = existing?.setup ? existing : null;
+  // AI を使う道のり(4 つの手順): AI が使える(設定済みで、今月の回数が残っている)か、このページに AI の下書きがあるとき
+  const aiFlow = (ai.ready && ai.remaining !== 0) || Boolean(page?.setupAi);
 
   const allowed = availableSectionTypes(lpHost.features().sources);
   const galleryIds = LP_TEMPLATES.filter((t) => firstGallery(buildTemplateDoc(t, undefined, allowed))).map((t) => t.id);
@@ -41,7 +44,7 @@ export default async function SetupStartPage({ searchParams }: PageProps<"/admin
   return (
     <div className="mx-auto max-w-[1120px]">
       <PageHeader title="かんたん開設" back="/admin/lp" />
-      <SetupStepper current={1} />
+      <SetupStepper current={1} ai={aiFlow} />
       <SetupPicker
         templates={LP_TEMPLATES}
         data={data}
