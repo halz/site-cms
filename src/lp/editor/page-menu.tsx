@@ -6,13 +6,18 @@ import { TrashIcon } from "@/lp/host/ui";
 /**
  * 編集画面の上の「ページのメニュー」(今は「このページを削除」だけ)。公開の権限がある人にだけ出す(呼ぶ側が決める)。
  * ボタンを 1 回押すと開く(開いた直後のキーボードの位置は、ボタンのまま。↓ か Tab で項目へ移る)。Esc・外を押す・項目を選ぶと閉じる。
- * 狭い画面でも押せる所は 44px 以上。onDelete が false を返したとき(確認でやめたとき)は、キーボードの位置をボタンへ戻す
+ * 狭い画面でも押せる所は 44px 以上。onDelete が false を返したとき(確認でやめたとき)と、削除に失敗したとき(failedTick が増えたとき)は、キーボードの位置をボタンへ戻す
  */
-export function PageMenu({ onDelete, deleting }: { onDelete: () => boolean | void; deleting: boolean }) {
+export function PageMenu({ onDelete, deleting, failedTick = 0 }: { onDelete: () => boolean | void; deleting: boolean; failedTick?: number }) {
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const item = useRef<HTMLButtonElement>(null);
+
+  // 削除に失敗したら、押したボタン(メニューは閉じていて、項目は無い)へキーボードの位置を戻す
+  useEffect(() => {
+    if (failedTick > 0) trigger.current?.focus();
+  }, [failedTick]);
 
   useEffect(() => {
     if (!open) return;

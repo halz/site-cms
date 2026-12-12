@@ -189,7 +189,9 @@ test.describe("一覧から削除", () => {
     dialogs.answer(true);
     await page.goto("/admin/lp");
     // 一覧への Server Action の送信(削除)だけを、通信の失敗にする
-    const fail = async (route: Route) => (route.request().method() === "POST" ? route.abort("failed") : route.fallback());
+    // (途中で unroute すると、通信の途中のものと重なって「Route is already handled」になることがあるので、道は付けたままにして、失敗させるかどうかを旗で切り替える)
+    let failing = true;
+    const fail = async (route: Route) => (failing && route.request().method() === "POST" ? route.abort("failed") : route.fallback());
     const listUrl = (u: URL) => u.pathname === "/admin/lp";
     await page.route(listUrl, fail);
     try {
@@ -200,9 +202,10 @@ test.describe("一覧から削除", () => {
       await expect(page).toHaveURL(/\/admin\/lp$/);
       await expect(page.locator("[data-lp-deleted]")).toHaveCount(0);
       expect(await exists(id)).toBe(true);
-      // ボタンはまた押せる(通信が戻れば消える)
+      // ボタンはまた押せる(通信が戻れば消える)。キーボードの位置は、押したこのボタンへ戻っている(画面の先頭へ落ちない)
       await expect(deleteIn(page, "T2 失敗 一覧")).toBeEnabled();
-      await page.unroute(listUrl, fail);
+      await expect(deleteIn(page, "T2 失敗 一覧")).toBeFocused();
+      failing = false;
       await deleteIn(page, "T2 失敗 一覧").click();
       await page.waitForURL(/\/admin\/lp\?deleted=1$/);
       expect(await exists(id)).toBe(false);
@@ -471,9 +474,10 @@ test.describe("編集画面のあとでよいの直し", () => {
     await page.goto(`/admin/lp-editor/${id}`);
     await expect(page.locator("[data-lp-canvas]")).toBeVisible();
     // 削除の送信(下書きの保存ではない Server Action)だけを、通信の失敗にする
+    let failing = true;
     const fail = async (route: Route) => {
       const req = route.request();
-      if (req.method() === "POST" && !(req.postData() ?? "").includes('"sections"')) return route.abort("failed");
+      if (failing && req.method() === "POST" && !(req.postData() ?? "").includes('"sections"')) return route.abort("failed");
       return route.fallback();
     };
     await page.route(/\/admin\/lp-editor\//, fail);
@@ -483,8 +487,11 @@ test.describe("編集画面のあとでよいの直し", () => {
       await expect(page.locator("[data-lp-notice]")).toHaveText("削除できませんでした。通信の状態を確かめて、もう一度お試しください。");
       await expect(page).toHaveURL(new RegExp(`/admin/lp-editor/${id}$`));
       expect(await exists(id)).toBe(true);
+      // キーボードの位置は、押した「ページのメニュー」のボタンへ戻っている(メニューは閉じていて、画面の先頭へ落ちない)
+      await expect(page.locator("[data-lp-page-menu]")).toBeFocused();
+      await expect(page.locator("[data-lp-delete-page]")).toHaveCount(0);
       // 失敗のあと、保存の失敗の表示も出ず、もう一度消せる(通信が戻れば)
-      await page.unroute(/\/admin\/lp-editor\//, fail);
+      failing = false;
       await page.locator("[data-lp-page-menu]").click();
       await page.locator("[data-lp-delete-page]").click();
       await page.waitForURL(/\/admin\/lp\?deleted=1$/);
@@ -494,22 +501,135 @@ test.describe("編集画面のあとでよいの直し", () => {
     }
   });
 
+  test("削除の通信が失敗しても、PC の幅(1280・700)では、一覧の行も設定画面も、ボタンと URL の位置・幅が動かない / 知らせは全部読める", async ({ page }) => {
+    const id = await makePage("T2 位置", { published: true });
+    const dialogs = watchDialogs(page);
+    dialogs.answer(true);
+    const MSG = "削除できませんでした。通信の状態を確かめて、もう一度お試しください。";
+    // 削除の送信(POST)だけを、通信の失敗にする。一覧は /admin/lp へ、設定画面は /admin/lp/[id] へ送る
+    let failing = false; // 道は付けたままにして、旗で切り替える(途中で unroute すると、通信の途中のものと重なることがある)
+    const fail = async (route: Route) => (failing && route.request().method() === "POST" ? route.abort("failed") : route.fallback());
+    const listUrl = (u: URL) => u.pathname === "/admin/lp";
+    const detailUrl = (u: URL) => u.pathname === `/admin/lp/${id}`;
+    type Rect = { x: number; y: number; width: number; height: number };
+    const boxes = async (locs: ReturnType<Page["locator"]>[]): Promise<Rect[]> => {
+      const out: Rect[] = [];
+      for (const l of locs) out.push((await l.boundingBox())!);
+      return out;
+    };
+    // 前後で、左端(x)・上端(y)・幅が 1px 以内で同じ
+    const same = (a: Rect[], b: Rect[], what: string) => {
+      expect(b.length).toBe(a.length);
+      a.forEach((r, i) => {
+        expect(Math.abs(b[i].x - r.x), `${what} #${i}: x`).toBeLessThanOrEqual(1);
+        expect(Math.abs(b[i].y - r.y), `${what} #${i}: y`).toBeLessThanOrEqual(1);
+        expect(Math.abs(b[i].width - r.width), `${what} #${i}: 幅`).toBeLessThanOrEqual(1);
+      });
+    };
+    // 知らせが全部読める: 切れていない(文字が箱に収まる)/ 画面の中 / ほかのボタンに重ならない
+    const readable = async (alert: ReturnType<Page["locator"]>, others: Rect[], w: number, what: string) => {
+      await expect(alert).toHaveText(MSG);
+      expect(await alert.evaluate((el) => el.scrollWidth <= el.clientWidth + 1 && el.scrollHeight <= el.clientHeight + 1), `${what}: 文が切れていない`).toBe(true);
+      const a = (await alert.boundingBox())!;
+      expect(a.x, `${what}: 左が画面の中`).toBeGreaterThanOrEqual(0);
+      expect(a.x + a.width, `${what}: 右が画面の中`).toBeLessThanOrEqual(w);
+      for (const o of others) {
+        const hit = a.x < o.x + o.width && o.x < a.x + a.width && a.y < o.y + o.height && o.y < a.y + a.height;
+        expect(hit, `${what}: ほかのボタンに重ならない`).toBe(false);
+      }
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `${what}: 横にはみ出さない`).toBe(true);
+    };
+
+    await page.route(listUrl, fail);
+    await page.route(detailUrl, fail);
+    for (const w of [1280, 700]) {
+      // --- 一覧の行 ---
+      await page.setViewportSize({ width: w, height: 900 });
+      await page.goto("/admin/lp");
+      const r = row(page, "T2 位置");
+      const ops = () => [r.getByRole("link", { name: "プレビュー" }), r.getByRole("link", { name: "公開・設定" }), r.getByRole("link", { name: "編集" }), deleteIn(page, "T2 位置")];
+      const url = () => r.locator("p.truncate");
+      await expect(deleteIn(page, "T2 位置")).toBeVisible();
+      const opsBefore = await boxes(ops());
+      const urlBefore = await boxes([url()]);
+      failing = true;
+      try {
+        await deleteIn(page, "T2 位置").click();
+        const alert = r.getByRole("alert");
+        await expect(alert).toBeVisible();
+        same(opsBefore, await boxes(ops()), `一覧 ${w}: ボタン`);
+        same(urlBefore, await boxes([url()]), `一覧 ${w}: URL`);
+        await readable(alert, await boxes(ops()), w, `一覧 ${w}`);
+        // URL の文字が「…」で切れていない(前も後も、全部収まっている)
+        expect(await url().evaluate((el) => el.scrollWidth <= el.clientWidth + 1), `一覧 ${w}: URL が切れていない`).toBe(true);
+        await expect(deleteIn(page, "T2 位置")).toBeFocused();
+      } finally {
+        failing = false;
+      }
+
+      // --- 設定画面 ---
+      await page.goto(`/admin/lp/${id}`);
+      const del = page.getByRole("button", { name: /削除/ });
+      const others = () => [page.getByRole("button", { name: "ホームに指定" }), page.getByRole("button", { name: "非公開にする" }), page.getByRole("button", { name: "URL をコピー" })];
+      await expect(del).toBeVisible();
+      const detailBefore = await boxes([del, ...others()]);
+      failing = true;
+      try {
+        await del.click();
+        const alert = page.getByRole("alert").filter({ hasText: MSG });
+        await expect(alert).toBeVisible();
+        same(detailBefore, await boxes([del, ...others()]), `設定画面 ${w}: ボタン`);
+        await readable(alert, await boxes([del, ...others()]), w, `設定画面 ${w}`);
+        await expect(del).toBeFocused();
+      } finally {
+        failing = false;
+      }
+    }
+  });
+
   test("編集画面の中で初めて公開した直後に「このページを削除」を押すと、確認の文に「ナビにも出ている」が出る", async ({ page }) => {
     // 公開すると、ナビの最後に自動で足される設定(終わりに、控えから元へ戻す)
     await writeSetting("lp-site", { nav: { kind: "pages", homeLabel: "ホーム", items: [], autoAdd: true } });
     const id = await makePage("T2 公開直後");
     const dialogs = watchDialogs(page);
     dialogs.answer(false);
+    // 公開の返事から「画面の再描画のデータ」(サーバーが返す、開いているページの新しい中身)だけを抜く。
+    // 公開の結果は返るが、画面を開いたときにサーバーが渡した「ナビでの名前」は、公開のあとも古い(= ナビに出ていない)ままになる。
+    // 画面を開いたときの値で確認の文を作る作りだと、ここで「ナビにも出ている」が抜けて落ちる(直す前のコードで落ちることを確かめた)
+    let stripped = 0;
+    const editorUrl = (u: URL) => u.pathname === `/admin/lp-editor/${id}`;
+    const strip = async (route: Route) => {
+      if (route.request().method() !== "POST") return route.fallback();
+      const res = await route.fetch();
+      let body = await res.text();
+      const headers = { ...res.headers() };
+      delete headers["content-encoding"];
+      delete headers["content-length"];
+      delete headers["transfer-encoding"];
+      if (body.includes('"inNav"')) {
+        // 0 行目 = 結果の入れ物 + 新しい画面のデータ。新しい画面のデータを外し、「更新なし」の返事にする
+        body = body.split("\n").map((l) => (l.startsWith("0:") ? '0:{"a":"$@1","i":false}' : l)).join("\n");
+        delete headers["x-action-revalidated"];
+        stripped++;
+      }
+      return route.fulfill({ status: res.status(), headers, body });
+    };
     await page.goto(`/admin/lp-editor/${id}`);
     await expect(page.locator("[data-lp-canvas]")).toBeVisible();
-    // 開いたときは下書き: ナビには出ていない
-    await page.getByRole("button", { name: "公開する", exact: true }).click();
-    await expect(page.getByRole("button", { name: "公開中", exact: true })).toBeVisible();
-    await page.locator("[data-lp-page-menu]").click();
-    await page.locator("[data-lp-delete-page]").click();
-    await expect.poll(() => dialogs.seen.length).toBe(1);
-    expect(dialogs.seen[0].message).toBe("「T2 公開直後」を削除しますか？\n公開中のページも見られなくなります。\nナビにも出ているページです。ナビからも外れます。\n元に戻せません。");
-    expect(await exists(id)).toBe(true);
+    await page.route(editorUrl, strip);
+    try {
+      // 開いたときは下書き: ナビには出ていない
+      await page.getByRole("button", { name: "公開する", exact: true }).click();
+      await expect(page.getByRole("button", { name: "公開中", exact: true })).toBeVisible();
+      expect(stripped, "公開の返事から、画面の再描画のデータを抜いた").toBe(1);
+      await page.locator("[data-lp-page-menu]").click();
+      await page.locator("[data-lp-delete-page]").click();
+      await expect.poll(() => dialogs.seen.length).toBe(1);
+      expect(dialogs.seen[0].message).toBe("「T2 公開直後」を削除しますか？\n公開中のページも見られなくなります。\nナビにも出ているページです。ナビからも外れます。\n元に戻せません。");
+      expect(await exists(id)).toBe(true);
+    } finally {
+      await page.unroute(editorUrl, strip).catch(() => {});
+    }
   });
 });
 

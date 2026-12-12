@@ -133,7 +133,7 @@ export default async function LpListPage({ searchParams }: PageProps<"/admin/lp"
                   )}
                 </div>
                 {/* 幅 640 未満は、操作を 2 列に並べ、高さを全部 44px にそろえる(「削除」だけの行を作らない。数が奇数なら、先頭のプレビューを 1 行に使う)。PC の並びと大きさは変えない */}
-                <div className="flex flex-wrap items-center gap-1.5 max-sm:grid max-sm:grid-cols-2">
+                <div className="relative flex flex-wrap items-center gap-1.5 max-sm:grid max-sm:grid-cols-2">
                   <Link href={`/admin/lp-preview/${p.id}`} target="_blank" className={`btn-secondary max-sm:h-11 ${ops % 2 === 1 ? "max-sm:col-span-2" : ""}`.trim()}>
                     プレビュー
                   </Link>

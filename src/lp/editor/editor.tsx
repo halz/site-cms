@@ -573,6 +573,7 @@ export function LpEditor({
 
   /** このページを削除する(確認 → OK なら、保存していない変更は捨てて、LP の一覧へ移る。やめたら何も変わらない) */
   const [removing, startRemove] = useTransition();
+  const [deleteFailedTick, setDeleteFailedTick] = useState(0); // 削除に失敗するたびに増やす(「ページのメニュー」のボタンへキーボードの位置を戻す合図)
   const removePage = () => {
     if (!deletePage || removing) return;
     // 確認でやめたら false を返す(メニューが、キーボードの位置を「ページのメニュー」のボタンへ戻す)
@@ -591,6 +592,7 @@ export function LpEditor({
         leaving.current = false;
         // 文は固定(e.message は付けない。本番では Next の英語の決まり文句になるため)
         notify(DELETE_FAILED);
+        setDeleteFailedTick((n) => n + 1);
       }
     });
   };
@@ -678,7 +680,7 @@ export function LpEditor({
               {publishing ? "公開中…" : status === "draft" ? "公開する" : status === "changed" ? "変更を公開" : "公開中"}
             </button>
           )}
-          {canPublish && deletePage && <PageMenu onDelete={removePage} deleting={removing} />}
+          {canPublish && deletePage && <PageMenu onDelete={removePage} deleting={removing} failedTick={deleteFailedTick} />}
         </div>
       </header>
 

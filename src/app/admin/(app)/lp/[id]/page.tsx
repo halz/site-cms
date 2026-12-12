@@ -133,7 +133,7 @@ export default async function LpDetailPage({ params, searchParams }: PageProps<"
                 {page.isHome ? "ホームの指定を外す" : "ホームに指定"}
               </SubmitButton>
             </form>
-            <span className="ml-auto">
+            <span className="relative ml-auto">
               <DeleteLpButton id={page.id} title={page.title} published={page.published != null} inNav={page.published != null && navLabel !== null} />
             </span>
           </div>

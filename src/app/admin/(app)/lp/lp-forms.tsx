@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useState, useTransition } from "react";
+import { useActionState, useEffect, useRef, useState, useTransition } from "react";
 import { FormError, KeepForm, SubmitButton, TrashIcon } from "@/lp/host/ui";
 import { clipChars } from "@/lp/core/kit";
 import { deleteConfirmText } from "@/lp/core/page-delete";
@@ -76,15 +76,25 @@ export function UnpublishLpButton({ id, navLabel }: { id: number; navLabel: stri
   );
 }
 
-/** 削除に失敗したときの知らせ(固定の日本語。編集画面と同じ文。サーバーのエラーの文は付けない: 本番では英語の決まり文句になるため) */
+/**
+ * 削除に失敗したときの知らせ(固定の日本語。編集画面と同じ文。サーバーのエラーの文は付けない: 本番では英語の決まり文句になるため)。
+ * 知らせは、幅 640 以上では「削除」の下に浮かせて出す(箱の幅を広げない。広げると、右寄せのボタンが左へ動き、押した所から逃げて見える)。
+ * そのため、置き先の箱(一覧の行の操作の箱・設定画面の「削除」の箱)には relative を付ける。幅 640 未満は、箱の中に 1 行で出す
+ */
 const DELETE_FAILED = "削除できませんでした。通信の状態を確かめて、もう一度お試しください。";
 
 export function DeleteLpButton({ id, title, published, inNav = false, label, className = "" }: { id: number; title: string; published: boolean; inNav?: boolean; label?: string; className?: string }) {
   const [pending, start] = useTransition();
   const [failed, setFailed] = useState(false);
+  const button = useRef<HTMLButtonElement>(null);
+  // 失敗したら、押したこのボタンへキーボードの位置を戻す(処理中は無効で、位置が画面の先頭へ落ちるため。また押せるようになってから)
+  useEffect(() => {
+    if (failed && !pending) button.current?.focus();
+  }, [failed, pending]);
   return (
     <>
       <button
+        ref={button}
         type="button"
         className={`btn-danger ${className}`.trim()}
         aria-label={label}
@@ -108,7 +118,7 @@ export function DeleteLpButton({ id, title, published, inNav = false, label, cla
         削除
       </button>
       {failed && (
-        <span role="alert" className="block basis-full text-[12px] text-danger max-sm:col-span-full">
+        <span role="alert" className="block basis-full text-[12px] text-danger max-sm:col-span-full sm:absolute sm:top-full sm:right-0 sm:z-10 sm:mt-0.5 sm:w-max sm:max-w-[26rem] sm:basis-auto sm:text-right">
           {DELETE_FAILED}
         </span>
       )}
