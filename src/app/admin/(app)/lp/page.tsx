@@ -136,7 +136,7 @@ export default async function LpListPage() {
                     </Link>
                   )}
                   {access.publish && lpSite && (
-                    <DeleteLpButton id={p.id} published={p.published != null} inNav={p.published != null && navLabelFor(lpSite, navPages, p.id) !== null} label={`「${p.title}」を削除`} className="max-sm:h-11" />
+                    <DeleteLpButton id={p.id} title={p.title} published={p.published != null} inNav={p.published != null && navLabelFor(lpSite, navPages, p.id) !== null} label={`「${p.title}」を削除`} className="max-sm:h-11" />
                   )}
                 </div>
               </li>

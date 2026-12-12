@@ -76,7 +76,7 @@ export function UnpublishLpButton({ id, navLabel }: { id: number; navLabel: stri
   );
 }
 
-export function DeleteLpButton({ id, published, inNav = false, label, className = "" }: { id: number; published: boolean; inNav?: boolean; label?: string; className?: string }) {
+export function DeleteLpButton({ id, title, published, inNav = false, label, className = "" }: { id: number; title: string; published: boolean; inNav?: boolean; label?: string; className?: string }) {
   const [pending, start] = useTransition();
   return (
     <button
@@ -84,7 +84,7 @@ export function DeleteLpButton({ id, published, inNav = false, label, className 
       className={`btn-danger ${className}`.trim()}
       aria-label={label}
       disabled={pending}
-      onClick={() => confirm(deleteConfirmText({ published, inNav })) && start(() => deleteLp(id))}
+      onClick={() => confirm(deleteConfirmText({ title, published, inNav })) && start(() => deleteLp(id))}
     >
       <TrashIcon />
       削除

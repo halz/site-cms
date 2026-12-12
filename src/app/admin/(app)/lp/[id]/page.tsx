@@ -134,7 +134,7 @@ export default async function LpDetailPage({ params, searchParams }: PageProps<"
               </SubmitButton>
             </form>
             <span className="ml-auto">
-              <DeleteLpButton id={page.id} published={page.published != null} inNav={page.published != null && navLabel !== null} />
+              <DeleteLpButton id={page.id} title={page.title} published={page.published != null} inNav={page.published != null && navLabel !== null} />
             </span>
           </div>
         ) : (

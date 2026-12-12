@@ -570,7 +570,7 @@ export function LpEditor({
   const [removing, startRemove] = useTransition();
   const removePage = () => {
     if (!deletePage || removing) return;
-    if (!confirm(deleteConfirmText({ published: published != null, inNav: published != null && navLabel !== null }))) return;
+    if (!confirm(deleteConfirmText({ title: page.title, published: published != null, inNav: published != null && navLabel !== null }))) return;
     startRemove(async () => {
       // 保存の途中なら、それが終わってから(消したページへの保存の失敗を出さない)。以後は保存も「ページを離れますか」の確認もしない
       deleting.current = true;
@@ -599,7 +599,8 @@ export function LpEditor({
 
   return (
     <div className="flex h-dvh flex-col bg-background text-foreground">
-      <header className="relative z-50 flex h-14 shrink-0 items-center gap-2 border-b border-border bg-background px-2 sm:px-3">
+      {/* 幅 320 でも横にはみ出さないよう、狭い画面では余白と札・ボタンの横の余白を詰める(ページ名が縮められる所は、もう 0 まで縮んでいる) */}
+      <header className="relative z-50 flex h-14 shrink-0 items-center gap-1 border-b border-border bg-background px-1 sm:gap-2 sm:px-3">
         <button type="button" className="btn-icon" aria-label="LP の画面に戻る" onClick={() => void leave()}>
           <ChevronLeft />
         </button>
@@ -642,7 +643,7 @@ export function LpEditor({
           ))}
         </div>
 
-        <div className="flex items-center gap-1">
+        <div className="flex items-center gap-0.5 sm:gap-1">
           <button type="button" className="btn-icon-ghost" aria-label="元に戻す" title="元に戻す（⌘/Ctrl + Z）" disabled={!hist.past.length} onClick={() => update(undo)}>
             <UndoIcon />
           </button>
@@ -651,7 +652,7 @@ export function LpEditor({
           </button>
           <button
             type="button"
-            className={`btn-ghost ${historyOpen ? "bg-hover-strong text-foreground" : ""}`}
+            className={`btn-ghost max-sm:px-2.5 ${historyOpen ? "bg-hover-strong text-foreground" : ""}`}
             aria-pressed={historyOpen}
             onClick={() => {
               setHistoryOpen((v) => !v);
@@ -666,7 +667,7 @@ export function LpEditor({
             プレビュー
           </a>
           {canPublish && (
-            <button type="button" className="btn-primary" disabled={publishing || phase === "conflict" || status === "published"} onClick={requestPublish}>
+            <button type="button" className="btn-primary max-sm:px-2.5" disabled={publishing || phase === "conflict" || status === "published"} onClick={requestPublish}>
               {publishing ? "公開中…" : status === "draft" ? "公開する" : status === "changed" ? "変更を公開" : "公開中"}
             </button>
           )}

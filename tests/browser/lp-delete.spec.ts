@@ -1,13 +1,13 @@
 // LP のページの削除の入口(T1)を、本物の Chromium で確かめる。外(AI・SNS・Google)へは通信しない:
 //  ・一覧(/admin/lp): 各行の「削除」(名前に「削除」を含む button が、その行にちょうど 1 つ)/ 確認でやめる → 何も変わらない / OK → 一覧へ戻り、その行だけ消える
-//  ・確認の文: いつも「元に戻せません」/ 公開中は「公開中のページも見られなくなります」/ ナビに出ているページはナビから外れることも
+//  ・確認の文(一覧・編集画面・設定画面で同じ。文ごとに改行): 1 行目に「ページの名前」/ 公開中だけ「公開中のページも見られなくなります」/ ナビに出ているページだけ「ナビからも外れます」/ 最後は「元に戻せません」
 //  ・編集画面(/admin/lp-editor/[id]): ページのメニュー(1 回押すと開く)→「このページを削除」/ やめる → 編集画面のまま / OK → 一覧へ
 //  ・編集画面で保存していない変更(保存が失敗している状態)があっても、削除を OK したら、保存の失敗の表示も「ページを離れますか」の確認も出さずに一覧へ
 //  ・公開の権限がない人には、一覧にも編集画面にも、削除(の無効の形も)出ない
 //  ・スマホ幅(390px): 一覧・編集画面とも横にはみ出さず、押せる所は 44px 以上
 // 作るページは、この spec が作った id だけを消す。設定(権限・ナビ)は、あったか・値まで控えて、終わりに(途中で失敗しても)元へ戻す。
 import type { Dialog, Page, Route } from "@playwright/test";
-import { pageDoc } from "./docs";
+import { type PageKind, pageDoc } from "./docs";
 import { expect, field, openDb, test } from "./fixtures";
 import { restoreSteps, SEO_CHECK_SETTING_KEYS, type SavedSetting, takeBaseline, writeSetting } from "./settings-baseline";
 import { runAll } from "./teardown";
@@ -66,8 +66,8 @@ test.afterAll(async () => {
 
 let seq = 0;
 /** 使い捨てのページを DB に直接入れる(画面を通さない)。published = 公開中の形にする */
-async function makePage(title: string, opts: { published?: boolean } = {}): Promise<number> {
-  const doc = JSON.stringify(pageDoc("input"));
+async function makePage(title: string, opts: { published?: boolean; kind?: PageKind } = {}): Promise<number> {
+  const doc = JSON.stringify(pageDoc(opts.kind ?? "input"));
   const now = new Date().toISOString();
   const c = await openDb();
   try {
@@ -121,9 +121,7 @@ test.describe("一覧から削除", () => {
     await deleteIn(page, "T1 一覧 A").click();
     await expect.poll(() => dialogs.seen.length).toBe(1);
     expect(dialogs.seen[0].type).toBe("confirm");
-    expect(dialogs.seen[0].message).toContain("元に戻せません");
-    expect(dialogs.seen[0].message).not.toContain("公開中");
-    expect(dialogs.seen[0].message).not.toContain("ナビ");
+    expect(dialogs.seen[0].message).toBe("「T1 一覧 A」を削除しますか？\n元に戻せません。");
     await expect(page).toHaveURL(/\/admin\/lp$/);
     await expect(row(page, "T1 一覧 A")).toHaveCount(1);
     expect(await exists(a)).toBe(true);
@@ -151,15 +149,18 @@ test.describe("一覧から削除", () => {
 
     await deleteIn(page, "T1 公開中").click();
     await expect.poll(() => dialogs.seen.length).toBe(1);
-    expect(dialogs.seen[0].message).toContain("公開中のページも見られなくなります");
-    expect(dialogs.seen[0].message).toContain("元に戻せません");
-    expect(dialogs.seen[0].message).not.toContain("ナビ");
+    expect(dialogs.seen[0].message).toBe("「T1 公開中」を削除しますか？\n公開中のページも見られなくなります。\n元に戻せません。");
 
     await deleteIn(page, "T1 ナビあり").click();
     await expect.poll(() => dialogs.seen.length).toBe(2);
-    expect(dialogs.seen[1].message).toContain("公開中のページも見られなくなります");
-    expect(dialogs.seen[1].message).toContain("ナビにも出ているページです。ナビからも外れます。");
-    expect(dialogs.seen[1].message).toContain("元に戻せません");
+    expect(dialogs.seen[1].message).toBe("「T1 ナビあり」を削除しますか？\n公開中のページも見られなくなります。\nナビにも出ているページです。ナビからも外れます。\n元に戻せません。");
+    expect(dialogs.seen[1].message).not.toContain("LP");
+
+    // 設定画面(各ページの詳細)でも、同じ文
+    await page.goto(`/admin/lp/${inNav}`);
+    await page.getByRole("button", { name: "削除", exact: true }).click();
+    await expect.poll(() => dialogs.seen.length).toBe(3);
+    expect(dialogs.seen[2].message).toBe(dialogs.seen[1].message);
 
     // どちらもやめたので、残っている
     expect(await exists(pub)).toBe(true);
@@ -189,7 +190,7 @@ test.describe("編集画面から削除", () => {
     await del.click();
     await expect.poll(() => dialogs.seen.length).toBe(1);
     expect(dialogs.seen[0].type).toBe("confirm");
-    expect(dialogs.seen[0].message).toContain("元に戻せません");
+    expect(dialogs.seen[0].message).toBe("「T1 編集 A」を削除しますか？\n元に戻せません。");
     await expect(page).toHaveURL(new RegExp(`/admin/lp-editor/${id}$`));
     await expect(page.locator("[data-lp-canvas]")).toBeVisible();
     expect(await exists(id)).toBe(true);
@@ -336,6 +337,32 @@ test.describe("権限・スマホ幅", () => {
     expect(item.x).toBeGreaterThanOrEqual(0);
     expect(item.x + item.width).toBeLessThanOrEqual(390);
     expect(await noOverflow()).toBe(true);
+  });
+
+  test("320px: 公開の権限がある人の編集画面が横にはみ出さず、メニューを開いて項目を押せる(上の帯に「未入力」の札が出ているときも)", async ({ page }) => {
+    // 札(「未入力 N」の数だけ)が出る = 上の帯がいちばん混む。ページ名は縮められる所まで縮んでいる
+    const id = await makePage("T1 とても長いページの名前でも帯がはみ出さないことを確かめる", { kind: "style" });
+    const dialogs = watchDialogs(page);
+    await page.setViewportSize({ width: 320, height: 700 });
+    await page.goto(`/admin/lp-editor/${id}`);
+    await expect(page.locator("[data-lp-canvas]")).toBeVisible();
+    await expect(page.getByTestId("fix-tag")).toBeVisible();
+    const over = () => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    expect(await over()).toBeLessThanOrEqual(0);
+    const trigger = page.locator("[data-lp-page-menu]");
+    const t = (await trigger.boundingBox())!;
+    expect(t.x + t.width).toBeLessThanOrEqual(320);
+    await trigger.click();
+    const item = page.locator("[data-lp-delete-page]");
+    await expect(item).toBeVisible();
+    const b = (await item.boundingBox())!;
+    expect(b.x).toBeGreaterThanOrEqual(0);
+    expect(b.x + b.width).toBeLessThanOrEqual(320);
+    expect(await over()).toBeLessThanOrEqual(0);
+    dialogs.answer(false);
+    await item.click(); // 隠れていれば、Playwright の click は失敗する
+    await expect.poll(() => dialogs.seen.map((d) => d.type)).toEqual(["confirm"]);
+    expect(await exists(id)).toBe(true);
   });
 
   test("390px: サイトのヘッダーがキャンバスに出ているときも、開いた「このページを削除」は一番上にあり、指で押せる", async ({ page }) => {
