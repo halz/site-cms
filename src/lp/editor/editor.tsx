@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from
 import { ChevronLeft, ClockIcon, MonitorIcon, RedoIcon, SmartphoneIcon, Tag, UndoIcon } from "@/lp/host/ui";
 import { type LpData, type LpDoc, LP_SECTIONS, type LpSection, type LpSectionType, LP_STATUS_LABELS, lpStatus, newSectionId } from "@/lp/core/doc";
 import { ACCENT_BAND_NOTICE_MIN, accentBandIds, newAccentBand } from "@/lp/core/rhythm";
+import { fixRows, needsFix } from "@/lp/core/needs";
 import { sampleLeft } from "@/lp/core/sample";
 import { type DocOp, opsFor } from "@/lp/core/track";
 import { commit, duplicateSection, type History, initHistory, insertSection, moveSection, moveSectionTo, redo, removeSection, setHidden, setSectionProp, undo } from "@/lp/core/edit";
@@ -12,7 +13,8 @@ import { createCheckpoint, publishDraft, saveDraft } from "./actions";
 import { type AiDraftEnv, AiDraftContext } from "./ai-draft";
 import type { AiInfo } from "./ai-panel";
 import { Canvas, sampleClass } from "./canvas";
-import { SampleBanner, SamplePublishDialog, useGoToNextSample } from "./sample-ui";
+import { createReveal } from "./reveal";
+import { FixSummaryButton, needsPublishCheck, PublishCheckDialog, SampleBanner, useGoToNextSample } from "./sample-ui";
 import { type EditorOps, FIXED_CTA_ID, HEADER_ID, type NotifyAction, type NotifyOptions, SEO_ID, Sidebar, type Tab } from "./sidebar";
 import { type SeoContext, type SeoFix, type SeoItem, seoCheck, seoSummary } from "@/lp/core/seo-check";
 import { focusSeoItem, useFocusWhenFixed } from "./seo-view";
@@ -48,6 +50,7 @@ export function LpEditor({
   linkPages,
   seo,
   initialFix = null,
+  initialList = false,
 }: {
   page: EditorPage;
   data: LpData;
@@ -56,7 +59,7 @@ export function LpEditor({
   ai: AiInfo | null;
   /** このアプリで使えるセクションの種類(追加の画面に出すもの) */
   allowedTypes: LpSectionType[];
-  /** 見本から作った直後(?welcome=template): サンプルの文章の案内の帯を出す */
+  /** 見本から作った直後(?welcome=template): 見本の文の案内の帯を出す */
   welcome?: boolean;
   /** サイト共通のナビ・フッター(ページ間のナビのときだけ、ヘッダーとフッターが変わる) */
   site: LpSiteView;
@@ -66,6 +69,8 @@ export function LpEditor({
   seo: SeoContext;
   /** 詳細の画面の「直す」から来たときの飛び先(?fix=。形が違うものは無視する) */
   initialFix?: string | null;
+  /** 詳細の画面の「先に直す」から来たとき(?list=1): 「未入力・見本の文」の一覧を出した状態で開く */
+  initialList?: boolean;
 }) {
   const router = useRouter();
   const [hist, setHist] = useState(() => initHistory(page.draft));
@@ -110,8 +115,11 @@ export function LpEditor({
     const bands = accentBandIds(doc.sections, data);
     if (bands.length < ACCENT_BAND_NOTICE_MIN || !bands.includes(bandNoticeId)) setBandNoticeId(null);
   }
-  // サンプルのまま残っている文章(いまの内容から数える。書き換えると減る)
+  // 見本の文のまま残っている文章(いまの内容から数える。書き換えると減る)
   const left = useMemo(() => sampleLeft(doc), [doc]);
+  // 「未入力」(入れてほしい欄が空)と「見本の文」の一覧。一覧・上の札・キャンバスの破線・公開の前の確認は、この 1 つの結果を使う
+  const fix = useMemo(() => needsFix(doc), [doc]);
+  const fixRowList = useMemo(() => fixRows(fix.all), [fix]);
   const goNext = useGoToNextSample();
 
   // 検索での見つかりやすさ: 編集が止まって 300ms 後に数え直す(打つたびには数えない)。パネル・「ページ全体」の行・公開後の知らせは、この 1 つの結果を使う
@@ -489,14 +497,58 @@ export function LpEditor({
       }
     });
 
-  /** 公開の前の確認(サンプルが残っているときだけ。止めずに、確認して直すか、そのまま公開するかを選ぶ) */
-  const requestPublish = () => (left.total > 0 ? setConfirmingPublish(true) : publish());
-  const pickSample = (key: string) => {
+  /** 公開の前の確認(未入力か見本の文が残っているときだけ。止めずに、先に直すか、そのまま公開するかを選ぶ。検索だけでは出さない) */
+  const requestPublish = () => (needsPublishCheck({ empty: fix.empty.length, sample: fix.sample.length }) ? setConfirmingPublish(true) : publish());
+  /**
+   * 一覧・確認の行から、その欄へ: セクションを選んで、ページ上で直接書ける欄ならその文章へ。
+   * ページ上に出ていない欄(デザイン案で出ない項目・ギャラリーの写真の説明など)は、右のパネルの「内容」を開いて、その欄へ。
+   * 欄が描かれるのを待って(最大 30 フレーム。固定の待ちはしない)、スクロールしてフォーカスする。
+   */
+  const pickFix = (key: string) => {
     const [sectionId, path] = key.split("\0");
     setConfirmingPublish(false);
-    ops.select(sectionId, { scroll: true });
-    window.setTimeout(() => (document.getElementsByClassName(sampleClass(sectionId, path))[0] as HTMLElement | undefined)?.focus({ preventScroll: true }), 300);
+    const direct = document.getElementsByClassName(sampleClass(sectionId, path)).length > 0;
+    // ページ上の欄へ行くときは、セクションの頭へのなめらかなスクロールを始めない(欄を見せる動きと競り合って、最後に欄が外れるため)
+    ops.select(sectionId, { scroll: !direct });
+    if (!direct) setTab("content");
+    let n = 0;
+    let reveal: (() => boolean) | null = null;
+    let settled = 0;
+    const tick = () => {
+      const el = direct ? (document.getElementsByClassName(sampleClass(sectionId, path))[0] as HTMLElement | undefined) : document.getElementById(fieldDomId(sectionId, path));
+      if (el) {
+        if (document.activeElement !== el) el.focus({ preventScroll: direct });
+        if (!direct) el.scrollIntoView({ block: "center" });
+        if (document.activeElement === el) {
+          if (!direct) return;
+          // 欄を見せる: 見える所へ出し、2 フレーム続けて動かす必要が無く、欄の中央が見えていたら終わり(選択の枠や帯の出入りで位置が動くことがあるため)
+          reveal ??= createReveal(el);
+          settled = reveal() ? settled + 1 : 0;
+          if (settled >= 2) return;
+        }
+      }
+      if (n++ < 60) requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
   };
+  /** 一覧を出す(セクションの選択を外し、右のパネルの先頭の一覧へ。スマホでは、下のパネルを開く) */
+  const focusFixList = () =>
+    window.setTimeout(() => {
+      const title = document.querySelector<HTMLElement>("[data-fix-list-title]");
+      title?.scrollIntoView({ block: "start" });
+      title?.focus({ preventScroll: true });
+    }, 50);
+  const showFixList = () => {
+    setConfirmingPublish(false);
+    ops.select(null);
+    focusFixList();
+  };
+  useEffect(() => {
+    // 開いた時点では何も選んでいないので、一覧へ移るだけ
+    if (initialList) focusFixList();
+    // 開いたときに 1 回だけ
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const leave = async () => {
     await saveNow();
@@ -532,6 +584,7 @@ export function LpEditor({
             )}
           </p>
         </div>
+        <FixSummaryButton empty={fix.empty.length} sample={fix.sample.length} onClick={showFixList} />
         <span className="hidden md:inline-flex">
           <Tag tone={status === "draft" ? "neutral" : status === "published" ? "green" : "amber"}>{LP_STATUS_LABELS[status]}</Tag>
         </span>
@@ -605,6 +658,7 @@ export function LpEditor({
           ops={ops}
           onFocusPart={setFocusedPart}
           sample={left}
+          needs={fix.empty}
           site={site}
           linkPages={linkPages}
           bannerOn={bannerOn}
@@ -634,6 +688,7 @@ export function LpEditor({
               headerOpen={selectedId === HEADER_ID}
               fixedOpen={selectedId === FIXED_CTA_ID}
               seoOpen={selectedId === SEO_ID}
+              fix={{ rows: fixRowList, onPick: pickFix }}
               seo={{ items: seoItems, pageTitle: page.title, shopName: seo.data.shop.name, onFix: runFix, returnBar: seoReturn, onReturn: backToSeo }}
               adding={adding}
               allowedTypes={allowedTypes}
@@ -682,18 +737,16 @@ export function LpEditor({
       )}
 
       {confirmingPublish && (
-        <SamplePublishDialog
-          total={left.total}
-          rows={left.items.map((i) => {
-            const sec = doc.sections.find((x) => x.id === i.sectionId);
-            return { key: `${i.sectionId}\0${i.path}`, sectionLabel: sec ? LP_SECTIONS[sec.type].label : "", excerpt: i.excerpt };
-          })}
-          onFix={() => setConfirmingPublish(false)}
+        <PublishCheckDialog
+          check={{ empty: fix.empty.length, sample: fix.sample.length, sampleHasFigure: fix.sampleHasFigure, seoHigh: seoSummary(seoItems).high }}
+          rows={fixRowList}
+          onFix={showFixList}
+          onClose={() => setConfirmingPublish(false)}
           onPublish={() => {
             setConfirmingPublish(false);
             publish();
           }}
-          onPick={pickSample}
+          onPick={pickFix}
         />
       )}
 

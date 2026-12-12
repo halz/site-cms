@@ -49,6 +49,8 @@ export function Modal({
     <dialog
       ref={ref}
       aria-label={label}
+      role="dialog"
+      aria-modal="true"
       onCancel={(e) => {
         e.preventDefault();
         onClose();

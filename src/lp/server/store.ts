@@ -9,16 +9,24 @@ import { LP_ASSET_ID_RE, lpAssetUrl, type LpData, type LpDoc, type LpImageType, 
 import { type LpNavPage, type LpSite, type LpSiteHeader } from "@/lp/core/site";
 import { getHomeHeader, readLpSite } from "@/lp/server/site";
 import { getLpSettings } from "@/lp/server/settings";
+import { hasSetupMarker, withSetupMarker } from "@/lp/core/setup";
 
 /** 公開ページのキャッシュのタグ。LP の公開・設定の変更のたびに消す */
 export const LP_CACHE_TAG = "lp";
 
 const nowIso = () => new Date().toISOString();
+/** 読んだときの更新時刻より必ず後の時刻(同じミリ秒・時計の戻りでも、1 ms 進める)。かんたん開設の保存だけが使う: 同じ値で 2 回書くと、先に読んだ側の保存も通ってしまうため */
+const laterThan = (base: string) => {
+  const b = Date.parse(base);
+  const now = Date.now();
+  return new Date(Number.isFinite(b) && now <= b ? b + 1 : now).toISOString();
+};
 
 type Row = typeof lpPages.$inferSelect;
-export type LpPage = Omit<Row, "draft" | "published"> & { draft: LpDoc; published: LpDoc | null };
+/** setup = 保存してある下書きに、かんたん開設の目印(core/setup.ts)がある。draft(LpDoc)は目印を持たない(正規化で捨てる) */
+export type LpPage = Omit<Row, "draft" | "published"> & { draft: LpDoc; published: LpDoc | null; setup: boolean };
 
-const toPage = (r: Row): LpPage => ({ ...r, draft: normalizeLpDoc(r.draft), published: r.published ? normalizeLpDoc(r.published) : null });
+const toPage = (r: Row): LpPage => ({ ...r, draft: normalizeLpDoc(r.draft), published: r.published ? normalizeLpDoc(r.published) : null, setup: hasSetupMarker(r.draft) });
 
 export async function listLpPages(): Promise<LpPage[]> {
   const rows = await db.select().from(lpPages).orderBy(desc(lpPages.isHome), desc(lpPages.updatedAt));
@@ -90,6 +98,54 @@ export async function saveLpDraftIfUnchanged(id: number, draft: LpDoc, baseUpdat
     .returning({ id: lpPages.id });
   if (rows.length) return at;
   return (await getLpPage(id)) ? "conflict" : "missing";
+}
+
+// ---- かんたん開設(目印の付いた下書き。目印は DB の列ではなく、下書きの JSON の中の setup。core/setup.ts) ----
+// 目印を付ける・目印のページを書き換えるのは、この 3 つだけ。ほかの保存・公開は normalizeLpDoc を通るので、目印は必ず外れる
+
+/** 一意制約(URL 名の重複)の違反か。ドライバーによって、原因が cause の中にあるので、たどって見る */
+function isSlugConflict(e: unknown): boolean {
+  for (let x = e, i = 0; x && i < 5; i++, x = (x as { cause?: unknown }).cause) {
+    const msg = String((x as { message?: unknown }).message ?? x);
+    if (/UNIQUE/i.test(msg) && /slug/i.test(msg)) return true;
+  }
+  return false;
+}
+
+/** かんたん開設の下書きを作る(目印を付けて入れる)。URL 名がすでに使われていたら "slug"(呼び出し側が別の名前で作り直す) */
+export async function createSetupPage(v: { title: string; slug: string; draft: LpDoc }): Promise<number | "slug"> {
+  try {
+    const [row] = await db
+      .insert(lpPages)
+      .values({ ...v, draft: withSetupMarker(v.draft) as LpDoc, updatedAt: nowIso() })
+      .returning({ id: lpPages.id });
+    return row.id;
+  } catch (e) {
+    if (isSlugConflict(e)) return "slug";
+    throw e;
+  }
+}
+
+export type SetupSaveResult = string | "conflict" | "missing" | "notSetup";
+
+/**
+ * 目印の付いたページの下書きを書き換える。読み込んだときから変わっていない(updatedAt が同じ)ときだけ、
+ * しかも、いま保存してある下書きに目印があるときだけ書く(SQL の条件で見る。目印の無いページには、書けない)。
+ * finish = true は、目印を外して書く(「編集画面で開く」)。false は目印を付け直して書く。
+ * 戻り値: 新しい updatedAt / "conflict" = ほかで先に保存された / "missing" = 削除された / "notSetup" = かんたん開設のページではない
+ */
+export async function saveSetupDraft(id: number, draft: LpDoc, baseUpdatedAt: string, opts: { finish?: boolean } = {}): Promise<SetupSaveResult> {
+  const at = laterThan(baseUpdatedAt);
+  const doc = opts.finish ? normalizeLpDoc(draft) : (withSetupMarker(normalizeLpDoc(draft)) as LpDoc);
+  const rows = await db
+    .update(lpPages)
+    .set({ draft: doc, updatedAt: at })
+    .where(and(eq(lpPages.id, id), eq(lpPages.updatedAt, baseUpdatedAt), sql`json_extract(${lpPages.draft}, '$.setup.v') = 1`))
+    .returning({ id: lpPages.id });
+  if (rows.length) return at;
+  const now = await getLpPage(id);
+  if (!now) return "missing";
+  return now.setup ? "conflict" : "notSetup";
 }
 
 /** 下書きを公開する(公開中の内容を置き換え、履歴に 1 件残す)。新しい updatedAt を返す */

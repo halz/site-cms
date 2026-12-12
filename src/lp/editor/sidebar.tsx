@@ -27,6 +27,8 @@ import { SectionFields } from "@/lp/sections/fields";
 import type { SeoFix, SeoItem } from "@/lp/core/seo-check";
 import { seoSummary } from "@/lp/core/seo-check";
 import { SeoPanel } from "./seo-panel";
+import type { FixRow } from "@/lp/core/needs";
+import { FixListPanel } from "./sample-ui";
 import { type AiInfo, AiPanel } from "./ai-panel";
 import { SectionStatus } from "./field-kit";
 import { FixedCtaPanel } from "./fixed-cta-panel";
@@ -85,7 +87,10 @@ export const SEO_ID = "__seo";
 /** 「検索での見つかりやすさ」の計算の結果と、「直す」の動き(編集画面が作る) */
 export type SeoPanelInfo = { items: SeoItem[]; pageTitle: string; shopName: string; onFix: (fix: SeoFix, itemId?: SeoItem["id"]) => void; returnBar: boolean; onReturn: () => void };
 
-type Common = { doc: LpDoc; data: LpData; device: Device; pageId: number; ops: EditorOps; site: LpSiteView; seo: SeoPanelInfo };
+/** 「未入力・見本の文」の一覧(ページ全体のパネルの一番上)と、行を押したときの動き */
+export type FixPanelInfo = { rows: FixRow[]; onPick: (key: string) => void };
+
+type Common = { doc: LpDoc; data: LpData; device: Device; pageId: number; ops: EditorOps; site: LpSiteView; seo: SeoPanelInfo; fix: FixPanelInfo };
 /** AI の情報(LP の AI 編集が使えないときは null)と、ページ上で最後にクリックした文章の場所 */
 type AiProps = { ai: AiInfo | null; focusedPart: { sectionId: string; path: string } | null; onAiApply: (next: LpSection) => void };
 
@@ -185,12 +190,14 @@ function PanelHeader({ title, onBack, backLabel, children }: { title: string; on
 
 // ---- ページ全体(何も選んでいないとき) ----
 
-function PagePanel({ doc, device, ops, pageId, publicUrl, isPublished, site, seo }: Common & { publicUrl: string; isPublished: boolean }) {
+function PagePanel({ doc, device, ops, pageId, publicUrl, isPublished, site, seo, fix }: Common & { publicUrl: string; isPublished: boolean }) {
   const seoOpenCount = seoSummary(seo.items).open;
   return (
     <div>
       <PanelHeader title="ページ全体" />
       <div className="space-y-6 p-4">
+        <FixListPanel rows={fix.rows} onPick={fix.onPick} />
+
         <p className="text-[12px] leading-relaxed text-soft">左のページの部分（セクション）をクリックすると、その部分のデザインと内容を変えられます。文字はクリックすると、その場で書き換えられます。</p>
 
         {/* 検索での見つかりやすさ(詳細のカード・一覧の札と同じ計算)。押すとチェックのパネルを開く */}

@@ -100,7 +100,15 @@ export async function saveLpInfo(id: number, _: LpFormState, fd: FormData): Prom
     { title: page.title, slug: page.slug, metaTitle: page.draft.meta.title, metaDescription: page.draft.meta.description },
     { title, slug, metaTitle: meta.title, metaDescription: meta.description },
   );
-  if (Object.keys(changes).length === 0) return { ok: "変更はありません" };
+  if (Object.keys(changes).length === 0) {
+    // かんたん開設の途中のページ(下書きの目印あり)は、値が同じでも、目印を外した下書きを保存する(詳細画面からの保存では必ず外れる)。
+    // page.draft は読み込み時に目印が落ちている(normalizeLpDoc)ので、そのまま書けば目印は残らない。ふつうのページの「変更なし」は書かない・記録しない
+    if (!page.setup) return { ok: "変更はありません" };
+    await updateLpPage(id, { title, slug, draft: { ...page.draft, meta } });
+    await lpHost.audit.record("lp.update", { pageId: id, details: { title, changes: {} } });
+    refresh();
+    return { ok: "保存しました" };
+  }
   await updateLpPage(id, { title, slug, draft: { ...page.draft, meta } });
   await lpHost.audit.record("lp.update", { pageId: id, details: { title, changes } });
   refresh();

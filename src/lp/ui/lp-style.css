@@ -285,6 +285,21 @@
   font-style: normal;
   color: color-mix(in srgb, currentColor var(--lp-ph, 68%), transparent);
 }
+/* 入れてほしい欄が空のとき(編集画面だけ。canvas.tsx の NEED_MARK_CLASS = lp-need-mark): 灰色の案内文のかわりに、琥珀の文「ここを入れてください」(#855600 / 地 #fff6e5 = 5.88:1)。
+   上の案内文の規則(層の外)に勝つため、同じ層の外に、あとに置く(詳細度はどちらも 0)。入力すると :empty でなくなり消える。
+   推奨の欄は英字ラベル(::after に案内文を出す欄)ではない = ::after の規則には当たらない。公開ページには lp-need-mark も data-placeholder も無い = 影響しない */
+:where(.lp-need-mark[data-placeholder]:empty)::before {
+  content: "ここを入れてください";
+  opacity: 1;
+  font-style: normal;
+  color: #855600;
+  background: #fff6e5;
+  padding-inline: 0.25rem;
+}
+/* マウスを乗せている間も、橙の破線の枠(2px)のまま(EditableText の hover の細い薄紫の枠に置き換わらない)。フォーカス中は、フォーカスの枠(実線)を優先する */
+:where(.lp-need-mark:hover:not(:focus)) {
+  outline: 2px dashed #d97706;
+}
 /* 地の上の本文・小さな文字(色が --lp-muted の欄): 地と 4.5:1 ぎりぎりの色なので、100% */
 :where([class~="text-(--lp-muted)"][data-placeholder]:empty) {
   --lp-ph: 100%;

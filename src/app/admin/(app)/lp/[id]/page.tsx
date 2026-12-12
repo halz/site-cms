@@ -2,10 +2,10 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { CopyButton, PageHeader, SubmitButton, Tag } from "@/lp/host/ui";
-import { sampleLeft } from "@/lp/core/sample";
+import { fixRows, needsFix } from "@/lp/core/needs";
 import { lpHost } from "@/lp/host/server";
 import { getLpPage, listLpNavPages, listLpPages } from "@/lp/server/store";
-import { seoCheck } from "@/lp/core/seo-check";
+import { seoCheck, seoSummary } from "@/lp/core/seo-check";
 import { loadSeoBase, seoContextFor } from "@/lp/server/seo-check";
 import { SeoCard } from "@/lp/editor/seo-card";
 import { getLpSite } from "@/lp/server/site";
@@ -43,9 +43,10 @@ export default async function LpDetailPage({ params, searchParams }: PageProps<"
   const noButton = sectionsWithHiddenButton(page.draft, data);
   const status = lpStatus(page);
   const url = lpPublicUrl(page, urlOpts);
-  // サンプルの文章が残っていれば、公開の前に確認を出す(止めない)
-  const left = sampleLeft(page.draft);
-  const sampleRows = left.items.map((i) => ({ key: `${i.sectionId}:${i.path}`, sectionLabel: LP_SECTIONS[page.draft.sections.find((s) => s.id === i.sectionId)!.type].label, excerpt: i.excerpt }));
+  // 未入力・見本の文が残っていれば、公開の前に確認を出す(止めない。編集画面と同じ計算・同じダイアログ)
+  const fix = needsFix(page.draft);
+  const fixRowList = fixRows(fix.all);
+  const publishCheck = { empty: fix.empty.length, sample: fix.sample.length, sampleHasFigure: fix.sampleHasFigure, seoHigh: seoSummary(seoItems).high };
 
   return (
     <div className="mx-auto max-w-3xl space-y-5">
@@ -121,8 +122,8 @@ export default async function LpDetailPage({ params, searchParams }: PageProps<"
               <PublishForm
                 action={publishLp.bind(null, page.id)}
                 label={status === "draft" ? "公開する" : "変更を公開"}
-                total={left.total}
-                rows={sampleRows}
+                check={publishCheck}
+                rows={fixRowList}
                 editHref={access.edit ? `/admin/lp-editor/${page.id}` : null}
               />
             )}

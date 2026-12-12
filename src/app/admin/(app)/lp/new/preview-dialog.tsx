@@ -27,6 +27,7 @@ export function PreviewDialog({
   onClose,
   onCreate,
   returnFocusRef,
+  createLabel = "これで作る",
 }: {
   templates: readonly LpTemplate[];
   index: number;
@@ -35,6 +36,8 @@ export function PreviewDialog({
   onClose: () => void;
   onCreate: (t: LpTemplate) => void;
   returnFocusRef: RefObject<HTMLElement | null>;
+  /** 右下のボタンの文字(かんたん開設では「この見本にする」。ページを作る画面は既定のまま) */
+  createLabel?: string;
 }) {
   const t = templates[index];
   const [device, setDevice] = useState<"pc" | "sp">("pc");
@@ -108,7 +111,7 @@ export function PreviewDialog({
               </span>
             </div>
             <button type="button" onClick={() => onCreate(t)} className="btn-primary h-12! text-[14px]! md:ml-auto md:h-11! md:px-6!">
-              これで作る
+              {createLabel}
             </button>
           </div>
         </div>
