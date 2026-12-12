@@ -9,7 +9,8 @@ import { LP_ASSET_ID_RE, lpAssetUrl, type LpData, type LpDoc, type LpImageType, 
 import { type LpNavPage, type LpSite, type LpSiteHeader } from "@/lp/core/site";
 import { getHomeHeader, readLpSite } from "@/lp/server/site";
 import { getLpSettings } from "@/lp/server/settings";
-import { hasSetupMarker, withSetupMarker } from "@/lp/core/setup";
+import { hasSetupMarker, rawSetup, withSetupMarker } from "@/lp/core/setup";
+import { parseSetupAi, type SetupAiMark } from "@/lp/core/setup-ai";
 
 /** 公開ページのキャッシュのタグ。LP の公開・設定の変更のたびに消す */
 export const LP_CACHE_TAG = "lp";
@@ -23,10 +24,17 @@ const laterThan = (base: string) => {
 };
 
 type Row = typeof lpPages.$inferSelect;
-/** setup = 保存してある下書きに、かんたん開設の目印(core/setup.ts)がある。draft(LpDoc)は目印を持たない(正規化で捨てる) */
-export type LpPage = Omit<Row, "draft" | "published"> & { draft: LpDoc; published: LpDoc | null; setup: boolean };
+/**
+ * setup = 保存してある下書きに、かんたん開設の目印(core/setup.ts)がある。draft(LpDoc)は目印を持たない(正規化で捨てる)。
+ * setupAi = AI で作った下書きの「出どころの印」(P11b)。無い・壊れているときは null(印なしの下書きとして扱う)
+ */
+export type LpPage = Omit<Row, "draft" | "published"> & { draft: LpDoc; published: LpDoc | null; setup: boolean; setupAi: SetupAiMark | null };
 
-const toPage = (r: Row): LpPage => ({ ...r, draft: normalizeLpDoc(r.draft), published: r.published ? normalizeLpDoc(r.published) : null, setup: hasSetupMarker(r.draft) });
+const toPage = (r: Row): LpPage => {
+  const draft = normalizeLpDoc(r.draft);
+  const setup = hasSetupMarker(r.draft);
+  return { ...r, draft, published: r.published ? normalizeLpDoc(r.published) : null, setup, setupAi: setup ? parseSetupAi(rawSetup(r.draft), draft) : null };
+};
 
 export async function listLpPages(): Promise<LpPage[]> {
   const rows = await db.select().from(lpPages).orderBy(desc(lpPages.isHome), desc(lpPages.updatedAt));
@@ -131,12 +139,12 @@ export type SetupSaveResult = string | "conflict" | "missing" | "notSetup";
 /**
  * 目印の付いたページの下書きを書き換える。読み込んだときから変わっていない(updatedAt が同じ)ときだけ、
  * しかも、いま保存してある下書きに目印があるときだけ書く(SQL の条件で見る。目印の無いページには、書けない)。
- * finish = true は、目印を外して書く(「編集画面で開く」)。false は目印を付け直して書く。
+ * finish = true は、目印を外して書く(「編集画面で開く」)。false は目印を付け直して書く(ai = 出どころの印。渡したときだけ付く。写真の追加・外すは、いまの印をそのまま渡す)。
  * 戻り値: 新しい updatedAt / "conflict" = ほかで先に保存された / "missing" = 削除された / "notSetup" = かんたん開設のページではない
  */
-export async function saveSetupDraft(id: number, draft: LpDoc, baseUpdatedAt: string, opts: { finish?: boolean } = {}): Promise<SetupSaveResult> {
+export async function saveSetupDraft(id: number, draft: LpDoc, baseUpdatedAt: string, opts: { finish?: boolean; ai?: SetupAiMark | null } = {}): Promise<SetupSaveResult> {
   const at = laterThan(baseUpdatedAt);
-  const doc = opts.finish ? normalizeLpDoc(draft) : (withSetupMarker(normalizeLpDoc(draft)) as LpDoc);
+  const doc = opts.finish ? normalizeLpDoc(draft) : (withSetupMarker(normalizeLpDoc(draft), opts.ai) as LpDoc);
   const rows = await db
     .update(lpPages)
     .set({ draft: doc, updatedAt: at })

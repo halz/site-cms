@@ -89,6 +89,7 @@ export const people = defineSection<"people", PeopleProps>({
       ? []
       : p.items.flatMap((it, i) => (it.name.trim() && it.photo ? [{ path: `items.${i}.photo`, altPath: `items.${i}.photoAlt`, alt: resolveAlt(it.photoAlt, it.name), near: it.name, nearIsPerson: true, label: `${i + 1} 人目` }] : [])),
   recommended: ["items.*.name"],
+  factPaths: ["items.*.facts.*"],
   headerLinkLabel: "スタッフ",
   usesImage: (variant) => variant !== "list",
   ai: {

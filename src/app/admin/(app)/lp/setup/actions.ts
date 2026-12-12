@@ -134,7 +134,8 @@ async function changePhotos(pageId: number, base: string, change: (doc: LpDoc) =
   if (!page.setup) return { error: NOT_SETUP };
   if (typeof base !== "string" || base !== page.updatedAt) return { error: CONFLICT, conflict: true };
   const doc = change(page.draft);
-  const saved = await saveSetupDraft(pageId, doc, page.updatedAt);
+  // AI の下書きの出どころの印は、写真の出し入れでは外さない(文は変わらないため)
+  const saved = await saveSetupDraft(pageId, doc, page.updatedAt, page.setupAi ? { ai: page.setupAi } : undefined);
   if (saved === "conflict") return { error: CONFLICT, conflict: true };
   if (saved === "missing") return { error: MISSING };
   if (saved === "notSetup") return { error: NOT_SETUP };

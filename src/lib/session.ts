@@ -89,6 +89,16 @@ export async function checkPassword(input: string): Promise<boolean> {
   return (await roleForPassword(input)) != null;
 }
 
+// ---- 用途を分けた署名 ----
+// 管理画面の中の「サーバーが出した印」(例: かんたん開設の AI の答えの証明)を、同じ鍵で作る。
+// 用途の名前を署名の前に付けるので、Cookie・パスワード・お客様のトークンの署名とは取り違えられない。鍵が無い・短いときは例外
+// (新しい環境変数は増やさない)
+
+/** 用途 + 内容の署名(base64url) */
+export async function signForPurpose(purpose: string, data: string): Promise<string> {
+  return hmac(`purpose:${purpose}:${data}`);
+}
+
 // ---- お客様(Web 予約)のログイン ----
 // Cookie: 「顧客ID.有効期限.署名」。管理者のセッションとは署名の対象を分けて、取り違えないようにする
 

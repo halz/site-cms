@@ -61,6 +61,7 @@ export const info = defineSection<"info", InfoProps, "map">({
     { path: "rows", label: "項目", max: LP_LIST_MAX.infoRows, create: newInfoRow },
   ],
   rich: ["lead", "note"],
+  factPaths: ["rows.*.value"],
   headerLinkLabel: "基本情報",
   ai: {
     text: [

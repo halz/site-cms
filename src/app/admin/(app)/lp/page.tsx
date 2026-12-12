@@ -25,6 +25,8 @@ export default async function LpListPage() {
   const features = lpHost.features();
   const siteSettingsHere = !features.alwaysOn;
   const custom = urlOpts.lpHosts[0];
+  const aiStatus = pages.length === 0 ? await lpHost.ai.status() : null;
+  const aiUsable = Boolean(aiStatus?.ready && aiStatus.remaining !== 0);
   const noHome = pages.length > 0 && !pages.some((p) => p.isHome && p.published);
 
   return (
@@ -74,7 +76,7 @@ export default async function LpListPage() {
       </div>
 
       {pages.length === 0 ? (
-        <EmptyEntry canEdit={access.edit} />
+        <EmptyEntry canEdit={access.edit} ai={aiUsable} />
       ) : (
         <ul className="list">
           {pages.map((p) => {

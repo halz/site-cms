@@ -4,13 +4,22 @@ import Link from "next/link";
 import { useActionState, type ReactNode } from "react";
 import { FOCUS_RING } from "@/lp/editor/modal";
 import { finishSetup, type SetupFormState } from "./actions";
+import { setupStorageKey } from "./materials";
 
 /** 通信が切れたとき(移れなかったとき)は、画面の中にエラーを出して、そのまま押し直せるようにする */
 async function finishWithRetry(prev: SetupFormState, fd: FormData): Promise<SetupFormState> {
   try {
     return await finishSetup(prev, fd);
   } catch (e) {
-    if ((e as { digest?: string } | null)?.digest?.startsWith("NEXT_REDIRECT")) throw e;
+    if ((e as { digest?: string } | null)?.digest?.startsWith("NEXT_REDIRECT")) {
+      // 編集画面へ移れる = かんたん開設は終わり。この端末に残していた入力(貼った文章・選んだ投稿)を消す
+      try {
+        window.localStorage.removeItem(setupStorageKey(Number(fd.get("page"))));
+      } catch {
+        // 消せない端末でも、先へ進める
+      }
+      throw e;
+    }
     return { error: "編集画面を開けませんでした。もう一度試してください" };
   }
 }

@@ -25,6 +25,7 @@ export type LpAuditAction =
   | "lp.image"
   | "lp.ai_edit"
   | "lp.ai_draft"
+  | "lp.ai_setup"
   | "lp.checkpoint"
   | "lp.restore"
   | "lp.publish"
@@ -43,6 +44,11 @@ export interface LpHost {
     actor(): Promise<string>;
     /** サイトの提供側(Godmode)の人か。「検索での見つかりやすさ」の、提供側の項目(お店専用のドメイン)を出すかどうかに使う */
     isProvider(): Promise<boolean>;
+    /**
+     * サーバーだけが作れる印(署名つき)を作る。purpose = 用途の名前(用途が違えば、同じ内容でも別の印になる)。
+     * かんたん開設の AI の「答えの証明」に使う。鍵が使えないときは投げる
+     */
+    sign(purpose: string, data: string): Promise<string>;
   };
   audit: {
     /** pageId = どの LP の操作か(LP 全体の設定なら null) */
@@ -55,7 +61,15 @@ export interface LpHost {
     /** AI への前提(どんなお店の LP か。例: 「日本のカフェ」)。指示文の最初に入れる */
     persona(): Promise<string>;
     /** スキーマどおりの答えを返す。失敗したら、利用者に見せられる文面の Error を投げる */
-    generate<T>(input: { system: string; prompt: string; schema: ZodType<T>; schemaName: string }): Promise<T>;
+    generate<T>(input: {
+      system: string;
+      prompt: string;
+      schema: ZodType<T>;
+      schemaName: string;
+      /** 待つ時間の上限(ミリ秒)・やめる合図(P11b のかんたん開設だけが付ける。付けなければ、これまでどおり) */
+      timeoutMs?: number;
+      signal?: AbortSignal;
+    }): Promise<T>;
   };
   data: {
     /** お店のデータ。live = false は編集画面(地図を読み込まず、目印を出す) */
@@ -64,6 +78,11 @@ export interface LpHost {
     afterPublicView(needed: readonly LpSourceName[]): void;
     /** お店のデータに含まれる写真(いまは Instagram の投稿の写真だけ)。無ければ null */
     image(source: "instagram", id: string): Promise<{ contentType: string; data: Uint8Array } | null>;
+    /**
+     * 取り込んだ Instagram の投稿のうち、ids に合うものの文章(キャプション)。かんたん開設の AI の材料(P11b)。
+     * 取り込んでいる投稿の中にあるものだけ(それ以外の ID は無視)・1 件ごとに maxChars 文字まで・ids の順。接続していなければ空
+     */
+    instagramCaptions(ids: readonly string[], maxChars: number): Promise<{ id: string; text: string }[]>;
   };
   /** サイトのアイコン(ファビコン。アプリの設定で変える)。公開ページが検索サービスにも取れる URL で出すのに使う */
   icon: {

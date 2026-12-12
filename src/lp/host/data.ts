@@ -7,9 +7,9 @@ import { isPromoAvailable } from "@/lib/domain/promotions";
 import { withBookingSource } from "@/lib/domain/social";
 import { jstDate } from "@/lib/domain/time";
 import { getBookingSettings, getSettings } from "@/lib/settings";
-import { syncInstagram } from "@/lib/social/instagram";
+import { INSTAGRAM_FETCH_LIMIT, syncInstagram } from "@/lib/social/instagram";
 import { loadSocialLpData } from "@/lib/social/lp-data";
-import { getInstagramImage } from "@/lib/social/store";
+import { getConnection, getInstagramImage, listInstagramPosts } from "@/lib/social/store";
 import type { LpHost } from "@/lp/core/ports";
 import type { LpSourceName } from "@/lp/core/sources";
 import { getLpSettings } from "@/lp/server/settings";
@@ -66,5 +66,16 @@ export const data: LpHost["data"] = {
   async image(_source, id) {
     const img = await getInstagramImage(id);
     return img ? { contentType: img.contentType, data: new Uint8Array(img.data) } : null;
+  },
+
+  /** かんたん開設の AI の材料: 選ばれた投稿の文章。取り込んでいる投稿の中の ID だけ(重なりは 1 件)・ids の順・1 件 maxChars 文字まで */
+  async instagramCaptions(ids, maxChars) {
+    const wanted = [...new Set(ids)];
+    if (wanted.length === 0 || !(await getConnection("instagram"))) return [];
+    const byId = new Map((await listInstagramPosts(INSTAGRAM_FETCH_LIMIT)).map((p) => [p.id, p]));
+    return wanted.flatMap((id) => {
+      const p = byId.get(id);
+      return p ? [{ id, text: Array.from((p.caption ?? "").trim()).slice(0, maxChars).join("") }] : [];
+    });
   },
 };

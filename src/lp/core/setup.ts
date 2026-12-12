@@ -1,10 +1,11 @@
 // かんたん開設(P11a)の、画面にも DB にも触らない純関数。
-//   目印   = 下書きの中の { setup: { v: 1 } }。かんたん開設の途中のページにだけ付く(core/doc.ts の normalizeLpDoc は知らないキーを捨てるので、
+//   目印   = 下書きの中の { setup: { v: 1 } }(AI で作ったときは、出どころの印 ai も入る。core/setup-ai.ts)。かんたん開設の途中のページにだけ付く(core/doc.ts の normalizeLpDoc は知らないキーを捨てるので、
 //            編集画面・詳細画面の保存と公開では必ず外れる)。公開した中身・公開 HTML には入らない
 //   写真   = 見本の「最初のギャラリー」の写真だけを足す・外す
 
 import type { LpDoc, LpSection } from "./doc";
 import { LP_LIST_MAX } from "./kit";
+import type { SetupAiMark } from "./setup-ai";
 
 /** 手順 2 で足せる写真の数の上限(ギャラリーの上限 LP_LIST_MAX.gallery とのうち、小さいほう) */
 export const SETUP_PHOTO_MAX = 20;
@@ -18,6 +19,14 @@ export const SETUP_STEPS = [
   { n: 1, label: "種類と雰囲気" },
   { n: 2, label: "材料を集める" },
   { n: 3, label: "下書きを確かめる" },
+] as const;
+
+/** AI を使う道のりの 4 つの手順(手順 3「下書きを作る」は待つ画面で、手順 2 の画面の中の状態。URL は無い。「下書きを確かめる」の URL は ?step=3 のまま) */
+export const SETUP_STEPS_AI = [
+  { n: 1, label: "種類と雰囲気" },
+  { n: 2, label: "材料を集める" },
+  { n: 3, label: "下書きを作る" },
+  { n: 4, label: "下書きを確かめる" },
 ] as const;
 
 /** ?step= の読み方。2 か 3 だけを受け取り、それ以外(無い・壊れている・1)は 2 */
@@ -40,7 +49,7 @@ export function setupTitleRetry(base: string, n: number): string {
 // ---- 目印 ----
 
 /** 目印の付いた、保存前の下書きの形(LpDoc は目印を持たない。保存の直前にだけ付ける) */
-export type LpDocWithSetup = LpDoc & { setup: { v: 1 } };
+export type LpDocWithSetup = LpDoc & { setup: { v: 1; ai?: SetupAiMark } };
 
 /** 保存してある生の下書きに、かんたん開設の目印があるか */
 export function hasSetupMarker(raw: unknown): boolean {
@@ -49,9 +58,14 @@ export function hasSetupMarker(raw: unknown): boolean {
   return Boolean(s && typeof s === "object" && !Array.isArray(s) && (s as { v?: unknown }).v === 1);
 }
 
-/** 目印を付けた下書き(保存する直前の形) */
-export function withSetupMarker(doc: LpDoc): LpDocWithSetup {
-  return { ...doc, setup: { v: 1 } };
+/** 目印を付けた下書き(保存する直前の形)。ai = AI で作った下書きの「出どころの印」(P11b。サーバーが検査のあとで作ったものだけ) */
+export function withSetupMarker(doc: LpDoc, ai?: SetupAiMark | null): LpDocWithSetup {
+  return { ...doc, setup: ai ? { v: 1, ai } : { v: 1 } };
+}
+
+/** 保存してある生の下書きから、生の目印(setup)を取り出す。無ければ undefined */
+export function rawSetup(raw: unknown): unknown {
+  return raw && typeof raw === "object" && !Array.isArray(raw) ? (raw as { setup?: unknown }).setup : undefined;
 }
 
 // ---- 店舗情報 ----
