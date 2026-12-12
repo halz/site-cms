@@ -10,7 +10,7 @@ import { countLpAiThisMonth } from "@/lib/data/ai-usage";
 import { audit } from "@/lib/data/audit";
 import { AI_PROVIDER_LABELS, lpAiRemaining } from "@/lib/domain/ai";
 import { mayEditLp, mayPublishLp } from "@/lib/domain/permissions";
-import { getSessionRole, SESSION_COOKIE } from "@/lib/session";
+import { getSessionRole, SESSION_COOKIE, signForPurpose } from "@/lib/session";
 import { getFavicon, getFaviconVersion, getPermissionSettings } from "@/lib/settings";
 import { lpPersona } from "@/lp/core/doc";
 import type { LpHost } from "@/lp/core/ports";
@@ -36,6 +36,7 @@ export const lpHost: LpHost = {
     },
     actor: () => auditActor(),
     isProvider: () => isGodMode(),
+    sign: (purpose, data) => signForPurpose(purpose, data),
   },
 
   audit: {

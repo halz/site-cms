@@ -44,6 +44,11 @@ export interface LpHost {
     actor(): Promise<string>;
     /** サイトの提供側(Godmode)の人か。「検索での見つかりやすさ」の、提供側の項目(お店専用のドメイン)を出すかどうかに使う */
     isProvider(): Promise<boolean>;
+    /**
+     * サーバーだけが作れる印(署名つき)を作る。purpose = 用途の名前(用途が違えば、同じ内容でも別の印になる)。
+     * かんたん開設の AI の「答えの証明」に使う。鍵が使えないときは投げる
+     */
+    sign(purpose: string, data: string): Promise<string>;
   };
   audit: {
     /** pageId = どの LP の操作か(LP 全体の設定なら null) */

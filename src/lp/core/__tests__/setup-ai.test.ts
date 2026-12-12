@@ -14,6 +14,7 @@ import {
   materialText,
   parseSetupAi,
   providedSources,
+  rawMaterialText,
   SETUP_AI_SCHEMA_NAME,
   SETUP_GIVEUP_MS,
   SETUP_SLOW_MS,
@@ -26,14 +27,14 @@ import {
   type SetupMaterial,
   type SetupSource,
 } from "../setup-ai";
-import { factInMaterial, indexMaterial, normalizeFigures, textAllowed } from "../setup-ai-facts";
+import { factInMaterial, FIGURE_COUNTERS, indexMaterial, mentionsPostNumber, NOT_FIGURE_PHRASES, normalizeFigures, textAllowed } from "../setup-ai-facts";
 import { withSetupMarker } from "../setup";
 
 const template = getTemplate("salon-luxe")!;
 const fresh = (): LpDoc => buildTemplateDoc(template, undefined, availableSectionTypes(["shop", "menus", "instagram"]));
 const noShop = { shop: { name: "", phone: "", address: "", hours: "" }, menus: [] as SetupMaterial["menus"] };
 const mat = (paste: string, posts: { id: string; text: string }[] = []): SetupMaterial => composeMaterial(noShop, { paste, posts });
-const idx = (m: SetupMaterial) => indexMaterial(materialBlocks(m).map((b) => b.text).join("\n"));
+const idx = (m: SetupMaterial) => indexMaterial(rawMaterialText(m));
 
 /** n 番のセクションの、path の値を答えにする */
 const answer = (doc: LpDoc, type: string, fields: Record<string, [string, SetupSource | null]>): SetupAiAnswer => {
@@ -212,5 +213,84 @@ describe("出どころの印", () => {
     const empty = emptiedRows(r.doc, r.ai);
     expect(empty.length).toBe(r.ai.emptied.length);
     expect(empty.every((e) => e.name.length > 0)).toBe(true);
+  });
+});
+
+// R1: 事実の検査の抜け(レビュー・QA で見つかった 3 + 6 つの通り抜け)を、当てはめの結果(applySetupAnswer)で確かめる
+describe("事実の検査: 通り抜けの穴をふさぐ(R1)", () => {
+  const withInfo = (): LpDoc => fresh();
+  const sectionProps = (d: LpDoc, type: string) => d.sections.find((s) => s.type === type)!.props as Record<string, unknown>;
+  const conceptBody = (d: LpDoc) => sectionProps(d, "concept").body as string;
+  const sampleBody = () => askableFields(fresh()).find((s) => s.type === "concept")!.fields.find((f) => f.path === "body")!.value;
+  const bodyWith = (text: string, material: SetupMaterial) => {
+    const doc = fresh();
+    return applySetupAnswer(doc, answer(doc, "concept", { body: [text, "paste"] }), material);
+  };
+
+  it("材料の「投稿の番号」は材料に数えない: 数字の無い投稿 1 件でも、価格「1円」は通らず空になる", () => {
+    const doc = fresh();
+    for (const posts of [[{ id: "p1", text: "春の新メニューです" }], Array.from({ length: 6 }, (_, i) => ({ id: `p${i}`, text: `数字のない投稿 ${"あいうえおか"[i]}` }))]) {
+      const m = mat("", posts);
+      for (const v of ["1円", "¥1", "2円", "6円"]) {
+        const r = applySetupAnswer(doc, answer(doc, "price", { [PRICE0]: [v, "instagram"] }), m);
+        expect(priceOf(r.doc), `${posts.length} 件 / ${v}`).toBe("");
+        expect(r.filled).toBe(0);
+      }
+    }
+  });
+  it("文章の中の漢数字+単位(五人のスタッフ・三名・創業十年)は、材料に無ければ見本の文に戻る。材料にあれば残る", () => {
+    for (const t of ["五人のスタッフがお迎えします。", "三名の子どもがいます。", "創業十年の美容室です。", "スタッフ七名で営業します。", "創業三十年になります。", "4 種類のカラーがあります。"]) {
+      const none = bodyWith(t, mat("やさしい時間を過ごせる美容室です。"));
+      expect(conceptBody(none.doc), t).toBe(sampleBody());
+      expect(none.revertedCount, t).toBe(1);
+    }
+    expect(conceptBody(bodyWith("五人のスタッフがお迎えします。", mat("スタッフ 5 人でお待ちしています")).doc)).toBe("五人のスタッフがお迎えします。");
+    expect(conceptBody(bodyWith("創業十年の美容室です。", mat("創業 10 年")).doc)).toBe("創業十年の美容室です。");
+    expect(conceptBody(bodyWith("創業三十年になります。", mat("創業 30 年")).doc)).toBe("創業三十年になります。");
+  });
+  it("数ではない漢字(千葉・十分・一番・一人ひとり など)は、数字として数えない: 数字の無い材料でも、そのまま入る", () => {
+    for (const t of ["千葉県から通うお客様も多い美容室です。", "お話を十分にうかがいます。", "いちばん近い駅から一番早く着きます。", "一人ひとりに合わせます。", "一緒に考えます。", "百貨店の近くです。"]) {
+      const r = bodyWith(t, mat("やさしい時間を過ごせる美容室です。"));
+      expect(conceptBody(r.doc), t).toBe(t);
+      expect(r.revertedCount, t).toBe(0);
+    }
+  });
+  it("数ではない言葉の一覧と、数のあとに付く単位の一覧は、決めた内容のまま", () => {
+    expect(NOT_FIGURE_PHRASES.map((r) => r.source)).toEqual(["(?<![0-9時])十分", "一人ひとり|一人一人|一つ一つ|一品一品|一件一件|一点一点|一枚一枚|一番|千葉|万全|百貨店|一緒"]);
+    expect(FIGURE_COUNTERS).toEqual(expect.arrayContaining(["人", "名", "回", "年", "か月", "日", "時間", "分", "円", "件", "席", "台", "店", "種類"]));
+    expect(factInMaterial("10 分", idx(mat("所要 10 分")))).toBe(true);
+  });
+  it("住所: 同じ市区・同じ番地でも、町が違えば空になる。同じ住所なら(全角の数字・ハイフンの違いがあっても)残る", () => {
+    const doc = fresh();
+    const infoRow = askableFields(doc).find((s) => s.type === "info");
+    const shop = { name: "", phone: "", address: "東京都渋谷区神南1-2-3", hours: "" };
+    const m = composeMaterial({ ...noShop, shop }, { paste: "", posts: [] });
+    if (infoRow) {
+      const path = infoRow.fields.find((f) => f.fact)!.path;
+      const wrong = applySetupAnswer(doc, answer(doc, "info", { [path]: ["東京都渋谷区架空町1-2-3", "shop"] }), m);
+      const info = wrong.doc.sections.find((s) => s.type === "info")!.props as { rows: { value: string }[] };
+      expect(JSON.stringify(info)).not.toContain("架空町");
+    }
+    for (const v of ["東京都渋谷区神南1-2-3", "東京都渋谷区神南１−２−３", "東京都渋谷区神南 1‐2‐3"]) expect(factInMaterial(v, idx(m)), v).toBe(true);
+    for (const v of ["東京都渋谷区架空町1-2-3", "東京都渋谷区神南1-2-9", "東京都渋谷区神南1-2"]) expect(factInMaterial(v, idx(m)), v).toBe(false);
+    const m2 = mat("梅町9-9 と 松町1-2");
+    expect(factInMaterial("東京都渋谷区梅町1-2", idx(m2))).toBe(false);
+  });
+  it("「投稿 N」「投稿 3 をご覧ください」は、材料にその語が無ければ文章にも事実にも入らない", () => {
+    const m = mat("", [{ id: "a", text: "春のキャンペーン" }, { id: "b", text: "夏の新作" }, { id: "c", text: "秋の新作" }]);
+    expect(textAllowed("投稿 3 をご覧ください。", idx(m))).toBe(false);
+    expect(textAllowed("春のキャンペーンをご覧ください。", idx(m))).toBe(true);
+    expect(mentionsPostNumber("投稿 3 をご覧ください", idx(m))).toBe(true);
+    expect(mentionsPostNumber("投稿 3 をご覧ください", idx(mat("投稿 3 をご覧ください")))).toBe(false);
+    expect(conceptBody(bodyWith("投稿 3 をご覧ください。", m).doc)).toBe(sampleBody());
+    expect(factInMaterial("投稿 1", idx(m))).toBe(false);
+  });
+  it("価格: ¥4 など、投稿の番号(4 番目の投稿)と取り違えた値は空になる", () => {
+    const doc = fresh();
+    const m = mat("カット 5,500 円", [{ id: "a", text: "春の新作" }, { id: "b", text: "夏の新作" }, { id: "c", text: "秋の新作" }, { id: "d", text: "冬の新作" }]);
+    for (const v of ["¥4", "4円", "¥1", "¥5"]) {
+      const r = applySetupAnswer(doc, answer(doc, "price", { [PRICE0]: [v, "paste"] }), m);
+      expect(priceOf(r.doc), v).toBe("");
+    }
   });
 });

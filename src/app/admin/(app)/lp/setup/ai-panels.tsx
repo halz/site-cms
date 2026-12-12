@@ -98,7 +98,7 @@ export function InstagramCard({ ig, link, selected, onToggle }: { ig: SetupIg; l
       ) : (
         <>
           <p className="text-[13px] text-soft">AI に渡すのは、選んだ投稿の文章だけです(写真は渡しません)。最大 {SETUP_POSTS_MAX} 件までです。</p>
-          <ul className="grid grid-cols-3 gap-2 lg:grid-cols-6" data-testid="ig-grid">
+          <ul className="grid grid-cols-3 gap-2 md:grid-cols-6" data-testid="ig-grid">
             {ig.posts.map((p, i) => {
               const on = selected.includes(p.id);
               return (
@@ -137,8 +137,15 @@ export function InstagramCard({ ig, link, selected, onToggle }: { ig: SetupIg; l
 /** 「AI に渡す内容を見る」: 実際に渡す材料と同じ並び(materialBlocks)で、そのまま見せる */
 export function MaterialDetails({ material }: { material: SetupMaterial }) {
   return (
-    <details className="card p-4" data-testid="setup-ai-material">
-      <summary className={`flex min-h-11 cursor-pointer items-center text-[14px] font-semibold ${FOCUS_RING}`}>AI に渡す内容を見る</summary>
+    <details className="group card p-4" data-testid="setup-ai-material">
+      <summary className={`flex min-h-11 cursor-pointer items-center justify-between gap-3 text-[14px] font-semibold ${FOCUS_RING}`}>
+        <span>AI に渡す内容を見る</span>
+        {/* 開く・閉じるの手がかり(三角の印は、ブラウザの既定の印が消えているので、文字で出す) */}
+        <span aria-hidden className="shrink-0 text-[13px] font-normal text-soft" data-testid="setup-ai-material-toggle">
+          <span className="group-open:hidden">開く ▾</span>
+          <span className="hidden group-open:inline">閉じる ▴</span>
+        </span>
+      </summary>
       <div className="mt-2 space-y-3">
         {materialBlocks(material).map((b) => (
           <div key={b.id} data-block={b.id}>
@@ -161,7 +168,12 @@ export function WaitingView({ slow, committing, onCancel, onSample }: { slow: bo
           AI が下書きを作っています
         </h2>
         <p className="text-[14px] leading-relaxed text-soft">渡した材料から、ページの文章を作っています。このまま、画面を開いたままお待ちください。</p>
-        {slow && (
+        {committing && (
+          <p className="text-[14px] leading-relaxed" data-testid="ai-committing">
+            答えを受け取りました。下書きを保存しています。保存の途中では、やめられません。
+          </p>
+        )}
+        {slow && !committing && (
           <p className="text-[14px] leading-relaxed" data-testid="ai-slow">
             時間がかかっています。もう少しお待ちいただくか、やめて手入力で進めます。
           </p>
@@ -171,8 +183,8 @@ export function WaitingView({ slow, committing, onCancel, onSample }: { slow: bo
         <div className="lp-progress size-full" />
       </div>
       <div className="flex flex-wrap gap-2">
-        <button type="button" onClick={onCancel} disabled={committing} className={BTN_SECONDARY} data-testid="ai-cancel">
-          やめる(何も保存しません)
+        <button type="button" onClick={onCancel} disabled={committing} aria-disabled={committing} className={BTN_SECONDARY} data-testid="ai-cancel">
+          {committing ? "保存しています" : "やめる(何も保存しません)"}
         </button>
         {slow && !committing && (
           <button type="button" onClick={onSample} className={BTN_SECONDARY} data-testid="ai-sample-slow">
@@ -184,9 +196,12 @@ export function WaitingView({ slow, committing, onCancel, onSample }: { slow: bo
   );
 }
 
+/** 画面だけで出す失敗: 保存の返事が来ないまま 90 秒を過ぎ、保存できたかどうかの確かめも付かなかった */
+export type ViewFail = SetupAiFail | "unsure";
+
 type FailCopy = { title: string; text: string; actions: ("retry" | "sample" | "back" | "dropPosts" | "reload" | "editor")[] };
 
-const FAIL_COPY: Record<SetupAiFail, FailCopy> = {
+const FAIL_COPY: Record<ViewFail, FailCopy> = {
   comm: { title: "つながりませんでした", text: "もう一度試すか、材料なしで進めます。", actions: ["retry", "sample"] },
   limit: { title: "今月の AI の回数を使い切りました", text: "来月まで AI は使えません。見本の文に、店舗情報だけを入れて作れます。", actions: ["sample"] },
   off: { title: "AI は使えない設定です", text: "設定 → AI 連携 を確かめてください。見本の文のまま作れます。", actions: ["sample"] },
@@ -196,6 +211,7 @@ const FAIL_COPY: Record<SetupAiFail, FailCopy> = {
   conflict: { title: "ページが変わっています", text: "別の画面で、このページが変わりました。画面を読み込み直してください。", actions: ["reload"] },
   missing: { title: "このページは削除されています", text: "かんたん開設の一覧からやり直してください。", actions: ["reload"] },
   notSetup: { title: "かんたん開設の途中ではありません", text: "このページは、編集画面で開いてください。", actions: ["editor"] },
+  unsure: { title: "保存できたか、確かめられませんでした", text: "保存できたかどうかを確かめられませんでした。画面を読み込み直して、下書きを確かめてください。", actions: ["reload"] },
   denied: { title: "このページは編集できません", text: "編集できる権限があるか、確かめてください。", actions: ["reload"] },
 };
 
@@ -210,7 +226,7 @@ export function FailureView({
   busy,
   children,
 }: {
-  fail: SetupAiFail;
+  fail: ViewFail;
   onRetry: () => void;
   onSample: () => void;
   onBack: () => void;
@@ -252,7 +268,7 @@ export function FailureView({
       case "reload":
         return (
           <button key={a} type="button" onClick={() => window.location.reload()} className={cls} data-action="reload">
-            画面を読み込み直す
+            {fail === "unsure" ? "読み込み直す" : "画面を読み込み直す"}
           </button>
         );
       case "editor":
@@ -266,7 +282,7 @@ export function FailureView({
   return (
     <section className="space-y-3" data-testid="ai-failure" data-fail={fail}>
       <p role="alert" className="banner-warning">
-        うまくいきませんでした。入力した材料は、このまま残っています。
+        {fail === "unsure" ? "AI の下書きを保存できたかどうか、はっきりしません。" : "うまくいきませんでした。入力した材料は、このまま残っています。"}
       </p>
       <div className="card space-y-3 p-5">
         <h2 ref={head} tabIndex={-1} className="text-[16px] font-semibold outline-none" data-testid="ai-failure-title">

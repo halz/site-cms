@@ -10,7 +10,8 @@
 import { createHash } from "node:crypto";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import type { Locator, Page } from "@playwright/test";
+import type { Locator, Page, Route } from "@playwright/test";
+import { contrast } from "@/lp/core/color";
 import { expect, openDb, test } from "./fixtures";
 import { PIXEL_PNG } from "./pixel";
 import { AI_DRAFT_SETTING_KEYS, readSetting, restoreSteps, type SavedSetting, takeBaseline, writeSetting } from "./settings-baseline";
@@ -384,14 +385,15 @@ test.describe("下書きを作る(成功)と、手順 4", () => {
     await page.waitForURL(new RegExp(`/admin/lp/setup/${id}\\?step=3$`));
     expect((await auditRows("lp.ai_setup")).length).toBe(asked);
     expect(await rowOf(id)).toEqual(before);
-    // AI の下書きがあるとき「見本の文のまま作る」: 見本から作り直し、目印(出どころ)が外れる
+    // AI の下書きがあるとき「見本の文に戻す」(確かめてから): 見本から作り直し、目印(出どころ)が外れる
     await page.goto(`/admin/lp/setup/${id}?step=2`);
     await paste(page).fill(PASTE);
     await create(page).click();
     await page.waitForURL(new RegExp(`/admin/lp/setup/${id}\\?step=3$`));
     expect((await docOf(id)).setup?.ai).toBeDefined();
     await page.goto(`/admin/lp/setup/${id}?step=2`);
-    await page.getByTestId("ai-skip").click();
+    await page.getByTestId("ai-reset").click();
+    await page.getByTestId("ai-reset-yes").click();
     await page.waitForURL(new RegExp(`/admin/lp/setup/${id}\\?step=3$`));
     const doc = await docOf(id);
     expect(doc.setup?.v).toBe(1);
@@ -555,5 +557,321 @@ test.describe("失敗の画面(どれも、ページは何も変わらない)", 
     await page.waitForURL(new RegExp(`/admin/lp/setup/${id}\\?step=3$`));
     expect(JSON.parse(await lastPrompt()).prompt).toContain(PASTE);
     expect(JSON.parse(await lastPrompt()).prompt).not.toContain(IG_TEXT(4));
+  });
+});
+
+// ---- 直し 1(R3・Q1・Q2・R5・D1〜D3) ----
+
+type Hold = { held: Route | null; response: Awaited<ReturnType<Route["fetch"]>> | null; checks: number };
+/**
+ * 「答えを書く操作」(本文に proof が入る呼び出し)だけを預かる。
+ * forward = サーバーへは送る(書ける)が、返事はブラウザへ返さない / forward でない = サーバーへも送らない(書けない)。
+ * 保存の確かめ(GET /saved)は数えて、そのまま通す(failCheck のときは通信できない形にする)。確かめを Server Action にすると、預かった書く操作の後ろに並んで止まる
+ */
+async function holdApply(page: Page, opts: { forward: boolean; failCheck?: boolean }): Promise<Hold> {
+  const hold: Hold = { held: null, response: null, checks: 0 };
+  await page.route("**/admin/lp/setup/**", async (route) => {
+    const req = route.request();
+    if (req.method() === "GET" && /\/saved\?/.test(req.url())) {
+      // 書けたかの確かめ(何も書かない GET)
+      hold.checks++;
+      return opts.failCheck ? route.abort() : route.continue();
+    }
+    if (req.method() === "POST" && (req.postData() ?? "").includes('"proof"')) {
+      hold.held = route;
+      if (opts.forward) hold.response = await route.fetch();
+      return; // 返事は、ここでは返さない(あとで continue / abort で離す)
+    }
+    return route.continue();
+  });
+  return hold;
+}
+const release = async (page: Page, hold: Hold) => {
+  await hold.held?.abort().catch(() => {});
+  await page.unroute("**/admin/lp/setup/**").catch(() => {});
+};
+
+test.describe("90 秒は「聞く + 書く」の全体(R3)", () => {
+  test("書く操作の返事が来ないまま 90 秒: すでに書けていれば手順 4 へ(失敗と見せない)/ 保存中は「やめる」を押せない", async ({ page }) => {
+    await page.clock.install();
+    const id = await startWith(page);
+    await paste(page).fill(PASTE);
+    const hold = await holdApply(page, { forward: true });
+    try {
+      await create(page).click();
+      await expect.poll(() => hold.response !== null).toBe(true);
+      // サーバーは書き終えている。返事だけが、ブラウザへ届いていない
+      expect((await docOf(id)).setup?.ai).toBeDefined();
+      const cancel = page.getByTestId("ai-cancel");
+      await expect(page.getByTestId("ai-committing")).toContainText("下書きを保存しています");
+      await expect(cancel).toBeDisabled();
+      await expect(cancel).toHaveText("保存しています");
+      await expect(cancel).toHaveAttribute("aria-disabled", "true");
+      await shot(page, "r3-committing-1100.png", false);
+      await page.clock.fastForward(89_000);
+      await expect(page.getByTestId("ai-failure")).toHaveCount(0);
+      await page.clock.fastForward(2_000);
+      await page.waitForURL(new RegExp(`/admin/lp/setup/${id}\\?step=3$`));
+      await expect(page.getByTestId("fix-tags")).toBeVisible();
+      expect(hold.checks).toBeGreaterThanOrEqual(1);
+    } finally {
+      await release(page, hold);
+    }
+  });
+
+  test("書けていないまま 90 秒: 失敗(つながりませんでした)・ページは変わらない / そのあと遅れて書けたら手順 4 へ", async ({ page }) => {
+    await page.clock.install();
+    const id = await startWith(page);
+    const before = await rowOf(id);
+    await paste(page).fill(PASTE);
+    const hold = await holdApply(page, { forward: false });
+    try {
+      await create(page).click();
+      await expect.poll(() => hold.held !== null).toBe(true);
+      await page.clock.fastForward(91_000);
+      await expect(page.getByTestId("ai-failure")).toHaveAttribute("data-fail", "comm");
+      await expect(page.getByTestId("ai-failure-title")).toHaveText("つながりませんでした");
+      expect(await rowOf(id)).toEqual(before);
+      // 預かっていた書く操作が、いまサーバーへ届く(サーバーの時計では 80 秒より前)。書けたので、失敗の画面から手順 4 へ進む
+      await hold.held!.continue();
+      await page.waitForURL(new RegExp(`/admin/lp/setup/${id}\\?step=3$`));
+      expect((await docOf(id)).setup?.ai).toBeDefined();
+    } finally {
+      await release(page, hold);
+    }
+  });
+
+  test("書けたかどうかの確かめもできないまま 90 秒: 「保存できたか確かめられません」画面と「読み込み直す」/ ページは変わらない", async ({ page }) => {
+    await page.clock.install();
+    const id = await startWith(page);
+    const before = await rowOf(id);
+    await paste(page).fill(PASTE);
+    const hold = await holdApply(page, { forward: false, failCheck: true });
+    try {
+      await create(page).click();
+      await expect.poll(() => hold.held !== null).toBe(true);
+      await page.clock.fastForward(91_000);
+      const f = page.getByTestId("ai-failure");
+      await expect(f).toHaveAttribute("data-fail", "unsure");
+      await expect(page.getByTestId("ai-failure-title")).toBeFocused();
+      await expect(f).toContainText("保存できたかどうかを確かめられませんでした。画面を読み込み直して、下書きを確かめてください。");
+      await expect(f.getByRole("button")).toHaveCount(1);
+      await shot(page, "r3-unsure-1100.png", false);
+      expect(await rowOf(id)).toEqual(before);
+      await release(page, hold);
+      await f.getByRole("button", { name: "読み込み直す" }).click();
+      await expect(paste(page)).toBeVisible();
+      expect(await rowOf(id)).toEqual(before);
+    } finally {
+      await release(page, hold);
+    }
+  });
+});
+
+test.describe("AI の下書きがあるときの手順 2(Q1)", () => {
+  async function makeDraft(page: Page) {
+    const id = await startWith(page);
+    await paste(page).fill(PASTE);
+    await create(page).click();
+    await page.waitForURL(new RegExp(`/admin/lp/setup/${id}\\?step=3$`));
+    await page.goto(`/admin/lp/setup/${id}?step=2`);
+    return id;
+  }
+  const bar = (page: Page) => page.locator("div.sticky.bottom-0");
+
+  test("「いまの下書きのまま進む」は何も書かず回数も使わない / 「材料なしで進む」は出ない / 目印が無いときは、これまで通り", async ({ page }) => {
+    const id = await startWith(page);
+    await expect(page.getByTestId("ai-skip")).toBeVisible();
+    await expect(page.getByTestId("ai-keep")).toHaveCount(0);
+    await expect(page.getByTestId("ai-reset")).toHaveCount(0);
+    await page.setViewportSize({ width: 390, height: 844 });
+    const plain = (await bar(page).boundingBox())!.height;
+    await page.setViewportSize({ width: 1100, height: 900 });
+    await paste(page).fill(PASTE);
+    await create(page).click();
+    await page.waitForURL(new RegExp(`/admin/lp/setup/${id}\\?step=3$`));
+    await page.goto(`/admin/lp/setup/${id}?step=2`);
+    await expect(page.getByTestId("ai-skip")).toHaveCount(0);
+    await expect(page.getByTestId("ai-keep")).toHaveText("いまの下書きのまま進む");
+    await expect(page.getByTestId("ai-reset")).toHaveText("見本の文に戻す");
+    await shot(page, "q1-step2-mark-1100.png", false);
+    await page.setViewportSize({ width: 390, height: 844 });
+    const withMark = (await bar(page).boundingBox())!.height;
+    for (const t of ["ai-keep", "ai-reset", "ai-create"]) expect((await page.getByTestId(t).boundingBox())!.height, t).toBeGreaterThanOrEqual(44);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    await shot(page, "q1-step2-mark-390.png", false);
+    evidence("q1-bar-height-390.txt", `下の操作バーの高さ(幅 390、確かめを開いていないとき)\n目印なし(材料なしで進む・下書きを作る): ${plain}px\n目印あり(いまの下書きのまま進む・見本の文に戻す・下書きを作る): ${withMark}px\n`);
+    await page.setViewportSize({ width: 1100, height: 900 });
+    // 何も書かない・回数を使わない
+    const before = await rowOf(id);
+    const asked = (await auditRows("lp.ai_setup")).length;
+    await page.getByTestId("ai-keep").click();
+    await page.waitForURL(new RegExp(`/admin/lp/setup/${id}\\?step=3$`));
+    expect(await rowOf(id)).toEqual(before);
+    expect((await auditRows("lp.ai_setup")).length).toBe(asked);
+    expect((await docOf(id)).setup?.ai).toBeDefined();
+  });
+
+  test("「見本の文に戻す」: 押すと確かめが出て「やめる」に合う / Escape・やめるで何も変えず押したボタンへ戻る / 「戻す」で見本の文に戻り手順 4 へ", async ({ page }) => {
+    const id = await makeDraft(page);
+    const before = await rowOf(id);
+    const reset = page.getByTestId("ai-reset");
+    const confirm = page.getByTestId("ai-reset-confirm");
+    await expect(confirm).toHaveCount(0);
+    await reset.click();
+    await expect(confirm).toContainText("AI で作った下書きの文を捨てて、見本の文に戻します。");
+    await expect(page.getByTestId("ai-reset-no")).toBeFocused();
+    expect(await rowOf(id)).toEqual(before);
+    await shot(page, "q1-reset-confirm-1100.png", false);
+    await page.setViewportSize({ width: 390, height: 844 });
+    for (const t of ["ai-reset-yes", "ai-reset-no"]) expect((await page.getByTestId(t).boundingBox())!.height, t).toBeGreaterThanOrEqual(44);
+    const open = (await page.locator("div.sticky.bottom-0").boundingBox())!.height;
+    await shot(page, "q1-reset-confirm-390.png", false);
+    evidence("q1-bar-height-390-confirm-open.txt", `確かめを開いたときの下の操作バーの高さ(幅 390): ${open}px\n`);
+    await page.setViewportSize({ width: 1100, height: 900 });
+    await page.keyboard.press("Escape");
+    await expect(confirm).toHaveCount(0);
+    await expect(reset).toBeFocused();
+    await reset.click();
+    await page.getByTestId("ai-reset-no").click();
+    await expect(confirm).toHaveCount(0);
+    await expect(reset).toBeFocused();
+    expect(await rowOf(id)).toEqual(before);
+    expect((await docOf(id)).setup?.ai).toBeDefined();
+    // 戻す
+    await reset.click();
+    await page.getByTestId("ai-reset-yes").click();
+    await page.waitForURL(new RegExp(`/admin/lp/setup/${id}\\?step=3$`));
+    const doc = await docOf(id);
+    expect(doc.setup?.ai).toBeUndefined();
+    expect(JSON.stringify(doc.sections.find((s) => s.type === "price")!.props)).toContain("◯");
+    await expect(page.getByTestId("fix-optional-note")).toHaveCount(0);
+  });
+});
+
+test.describe("手順 4 の名前・並び・説明(D1・D2・Q2)", () => {
+  test("一覧の中の欄は「どの項目の何か」が分かる名前でセクションの中で重ならない / 空にした欄の説明は目印があるときだけ / 幅 390 では縦に並ぶ", async ({ page }) => {
+    const id = await startWith(page);
+    await paste(page).fill(PASTE);
+    await create(page).click();
+    await page.waitForURL(new RegExp(`/admin/lp/setup/${id}\\?step=3$`));
+    const secs = await page.locator("[data-section]").evaluateAll((els) =>
+      els.map((el) => ({ type: (el as HTMLElement).dataset.section!, names: [...el.querySelectorAll("li[data-row] > span:first-child")].map((x) => x.textContent ?? "") })),
+    );
+    expect(secs.length).toBeGreaterThan(3);
+    for (const s of secs) expect(new Set(s.names).size, `${s.type}: ${s.names.join(" / ")}`).toBe(s.names.length);
+    for (const s of secs) for (const n of s.names) expect(n, `${s.type}: ${n}`).not.toMatch(/^(価格|品名|答え|文章) \d+$/);
+    evidence("step4-names.txt", secs.map((s) => `${s.type}\n${s.names.map((n) => `  ${n}`).join("\n")}`).join("\n"));
+    // Q2
+    const noteOpt = page.getByTestId("fix-optional-note");
+    await expect(noteOpt).toHaveText("空にしたところのうち、入れなくても公開できる項目(所要時間や数字など)は、空のままなら公開ページに出ません。編集画面の「未入力」に数えるのは、入れないと困る項目だけです。");
+    await shotAt(page, noteOpt, "q2-note-1100.png");
+    // D2: 幅 390 では、名前・値・印が縦に並ぶ(3 種類の行とも)。1100 では名前と値が同じ高さ
+    const kinds = ["[data-row=filled]", "[data-row=empty][data-emptied='1']", "[data-row=sample]"];
+    const geo = () =>
+      Promise.all(
+        kinds.map(async (k) => {
+          const li = page.locator(k).first();
+          await expect(li, k).toBeVisible();
+          const name = (await li.locator("> span").nth(0).boundingBox())!;
+          const value = (await li.locator("> span").nth(1).boundingBox())!;
+          const box = (await li.boundingBox())!;
+          return { k, name, value, box };
+        }),
+      );
+    await page.setViewportSize({ width: 390, height: 844 });
+    for (const g of await geo()) {
+      expect(g.value.y, `${g.k}: 値は名前の下`).toBeGreaterThanOrEqual(g.name.y + g.name.height - 1);
+      expect(g.value.width, `${g.k}: 値は行の幅を使う`).toBeGreaterThan(g.box.width * 0.8);
+    }
+    await shotAt(page, page.locator("[data-row=filled]").first(), "d2-rows-390.png");
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    await page.setViewportSize({ width: 1100, height: 900 });
+    for (const g of await geo()) {
+      expect(Math.abs(g.value.y - g.name.y), `${g.k}: 1100 では名前と値が同じ高さ`).toBeLessThan(6);
+      expect(g.name.width, `${g.k}: 名前の幅は変えない`).toBeGreaterThan(130);
+      expect(g.name.width).toBeLessThan(140);
+    }
+    await shotAt(page, page.getByTestId("fix-sections"), "d1-d2-step4-1100.png");
+  });
+
+  test("AI を使わずに進んだ手順 4(目印なし)には、空にした欄の説明が出ない", async ({ page }) => {
+    const id = await startWith(page);
+    await page.getByTestId("ai-skip").click();
+    await page.waitForURL(new RegExp(`/admin/lp/setup/${id}\\?step=3$`));
+    await expect(page.getByTestId("fix-tags")).toBeVisible();
+    await expect(page.getByTestId("fix-optional-note")).toHaveCount(0);
+  });
+});
+
+test.describe("手順 2 の見た目(D3・R5)", () => {
+  /** 画面に見える文字色と背景色(canvas で sRGB にそろえる)から、コントラスト比を出す */
+  async function ratioOf(el: Locator): Promise<number> {
+    const [fg, bg] = await el.evaluate((node) => {
+      const px = (css: string) => {
+        const c = document.createElement("canvas");
+        c.width = c.height = 1;
+        const x = c.getContext("2d", { willReadFrequently: true })!;
+        x.fillStyle = css;
+        x.fillRect(0, 0, 1, 1);
+        const d = x.getImageData(0, 0, 1, 1).data;
+        return `#${[d[0], d[1], d[2]].map((n) => n.toString(16).padStart(2, "0")).join("")}`;
+      };
+      let b: Element | null = node;
+      let bgCss = "rgb(255, 255, 255)";
+      while (b) {
+        const v = getComputedStyle(b).backgroundColor;
+        if (v && v !== "rgba(0, 0, 0, 0)" && v !== "transparent") {
+          bgCss = v;
+          break;
+        }
+        b = b.parentElement;
+      }
+      return [px(getComputedStyle(node).color), px(bgCss)];
+    });
+    return contrast(fg, bg);
+  }
+
+  test("D3: 「AI に渡す内容を見る」の右に「開く ▾」/ 開くと「閉じる ▴」(1100・390。文字 4.5:1 以上・押せる高さ 44px 以上)", async ({ page }) => {
+    await startWith(page);
+    const det = page.getByTestId("setup-ai-material");
+    const summary = det.locator("summary");
+    const toggle = page.getByTestId("setup-ai-material-toggle");
+    for (const w of [1100, 390]) {
+      await page.setViewportSize({ width: w, height: 900 });
+      await expect(summary).toContainText("AI に渡す内容を見る");
+      await expect(toggle.getByText("開く ▾")).toBeVisible();
+      await expect(toggle.getByText("閉じる ▴")).toBeHidden();
+      const s = (await summary.boundingBox())!;
+      expect(s.height).toBeGreaterThanOrEqual(44);
+      const t = (await toggle.boundingBox())!;
+      expect(t.x + t.width, `${w}: 右の端にある`).toBeGreaterThan(s.x + s.width - 24);
+      expect(await ratioOf(toggle.getByText("開く ▾")), `${w}: 開く`).toBeGreaterThanOrEqual(4.5);
+      await shotAt(page, det, `d3-closed-${w}.png`);
+      await summary.click();
+      await expect(toggle.getByText("閉じる ▴")).toBeVisible();
+      await expect(toggle.getByText("開く ▾")).toBeHidden();
+      expect(await ratioOf(toggle.getByText("閉じる ▴")), `${w}: 閉じる`).toBeGreaterThanOrEqual(4.5);
+      await shotAt(page, det, `d3-open-${w}.png`);
+      await summary.click();
+      await expect(toggle.getByText("開く ▾")).toBeVisible();
+    }
+  });
+
+  test("R5: Instagram の投稿の並びは、768px 以上で 6 列・それより狭いと 3 列(タイルは 44px 以上)", async ({ page }) => {
+    await connectIg();
+    await startWith(page);
+    const cols = () => page.getByTestId("ig-grid").evaluate((el) => getComputedStyle(el).gridTemplateColumns.split(" ").length);
+    for (const [w, n] of [[1100, 6], [800, 6], [768, 6], [767, 3], [390, 3]] as const) {
+      await page.setViewportSize({ width: w, height: 900 });
+      expect(await cols(), `幅 ${w}`).toBe(n);
+      for (const l of await page.getByTestId("ig-grid").locator("label").all()) {
+        const box = (await l.boundingBox())!;
+        expect(box.width, `幅 ${w}`).toBeGreaterThanOrEqual(44);
+        expect(box.height, `幅 ${w}`).toBeGreaterThanOrEqual(44);
+      }
+    }
+    await page.setViewportSize({ width: 800, height: 900 });
+    await shotAt(page, page.getByTestId("ig-grid"), "r5-ig-grid-800.png");
   });
 });

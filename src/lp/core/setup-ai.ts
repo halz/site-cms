@@ -6,7 +6,7 @@
 
 import { textParts } from "./ai";
 import { normalizeLpDoc, sectionDef, type LpData, type LpDoc, type LpSection } from "./doc";
-import { fieldName } from "./needs";
+import { fieldName, fieldNameIn } from "./needs";
 import { isRichPath, keepKnownLinks, mapRichStrings, richPlain } from "./rich";
 import { SAMPLE_MARK, sampleLeft, stringLeaves } from "./sample";
 import { cleanAnswerText, factInMaterial, indexMaterial, textAllowed } from "./setup-ai-facts";
@@ -111,8 +111,16 @@ export function providedSources(m: SetupMaterial): ReadonlySet<SetupSource> {
   return out;
 }
 
-/** 事実の検査に使う、材料の全文(題名は入れない) */
-const checkText = (m: SetupMaterial): string => materialBlocks(m).map((b) => (b.text === NONE ? "" : b.text)).join("\n");
+/**
+ * 事実の検査に使う、材料の「生の」全文: 貼った文章・投稿の本文・店名・電話・住所・営業時間・メニューの名前と価格だけ。
+ * 画面と依頼文に出す飾り(「[投稿 1]」の番号・「電話:」の見出し・題名)は入れない(飾りの数字が「材料にある数字」にならないように)
+ */
+export function rawMaterialText(m: SetupMaterial): string {
+  return [m.paste, ...m.posts.map((p) => p.text), m.shop.name, m.shop.phone, m.shop.address, m.shop.hours, ...m.menus.map((x) => `${x.name} ${x.price}円`)]
+    .map((t) => t.trim())
+    .filter(Boolean)
+    .join("\n");
+}
 
 // ---- AI に書いてもらう場所 ----
 
@@ -227,7 +235,7 @@ function setAt(cur: unknown, keys: string[], v: string): unknown {
  * 事実の欄で、AI が入れなかったのに見本の値(数字・「◯」)が残っているものは、空にする(AI の下書きでは、見本の数字を残さない)
  */
 export function applySetupAnswer(doc: LpDoc, answer: SetupAiAnswer, material: SetupMaterial): SetupApplyResult {
-  const mat = indexMaterial(checkText(material));
+  const mat = indexMaterial(rawMaterialText(material));
   const provided = providedSources(material);
   const asks = new Map(askableFields(doc).map((s) => [s.n, s]));
   const left = sampleLeft(doc);
@@ -375,7 +383,7 @@ export function filledRows(doc: Pick<LpDoc, "sections">, ai: SetupAiMark): Fille
       const src = ai.sources[s.id]?.[l.path];
       if (!src || !l.value.trim()) continue;
       const text = (rich && isRichPath(rich, l.path) ? richPlain(l.value) : l.value).replace(/\s+/g, " ").trim();
-      out.push({ sectionId: s.id, path: l.path, name: fieldName(s.type, l.path), text: Array.from(text).length > 40 ? `${Array.from(text).slice(0, 40).join("")}…` : text, source: src });
+      out.push({ sectionId: s.id, path: l.path, name: fieldNameIn(s, l.path), text: Array.from(text).length > 40 ? `${Array.from(text).slice(0, 40).join("")}…` : text, source: src });
     }
   }
   return out;
@@ -391,7 +399,7 @@ export function emptiedRows(doc: Pick<LpDoc, "sections">, ai: SetupAiMark): Empt
     if (!s || s.hidden) continue;
     const v = getStr(s.props, e.path);
     if (v === null || v.trim() !== "") continue;
-    out.push({ sectionId: s.id, path: e.path, name: fieldName(s.type, e.path) });
+    out.push({ sectionId: s.id, path: e.path, name: fieldNameIn(s, e.path) });
   }
   return out;
 }

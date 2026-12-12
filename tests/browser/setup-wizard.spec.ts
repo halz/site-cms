@@ -455,7 +455,7 @@ test.describe("修正 1(P11a の再確認)", () => {
     await page.getByRole("button", { name: "ページ全体に戻る" }).click();
     await expect(list).toBeVisible();
     // ページ上に出ない欄(ギャラリーの写真の説明): 「内容」が開き、その欄(入力欄)にフォーカスが入る
-    await list.getByRole("button", { name: /ギャラリー › 文章 1/ }).click();
+    await list.getByRole("button", { name: /ギャラリー › 写真 1 › 写真の説明/ }).click();
     await expect(page.getByRole("tab", { name: "内容" })).toHaveAttribute("aria-selected", "true");
     await expect.poll(() => focusedInfo(page)).toMatchObject({ tag: "INPUT", inPanel: true, value: "◯◯の席" });
     await shot(page, "m1-gallery-alt-1100.png", false);
@@ -468,7 +468,7 @@ test.describe("修正 1(P11a の再確認)", () => {
     await page.getByRole("button", { name: "公開する" }).first().click();
     const dlg = page.getByTestId("publish-check");
     await expect(dlg).toBeVisible();
-    await dlg.getByRole("button", { name: /ギャラリー › 文章 1/ }).click();
+    await dlg.getByRole("button", { name: /ギャラリー › 写真 1 › 写真の説明/ }).click();
     await expect(dlg).toBeHidden();
     await expect(page.getByRole("tab", { name: "内容" })).toHaveAttribute("aria-selected", "true");
     const field = page.locator("[data-lp-panel] input:focus");

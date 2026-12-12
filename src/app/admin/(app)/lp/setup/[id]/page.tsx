@@ -122,6 +122,11 @@ export default async function SetupStepPage({ params, searchParams }: PageProps<
           ? "「材料から入れた」は、渡した材料にあった内容から作った文です。「見本の文」は、見本にもとから入っている文章で、お店の内容に書き換えてから公開します。「! ここを入れてください」は、材料にない(または確かめられない)ので空にしたところです。"
           : "「見本の文」は、見本にもとから入っている文章です。お店の内容に書き換えてから公開します。「! ここを入れてください」は、まだ空のところです。"}
       </p>
+      {mark && extraEmpty.length >= 1 && (
+        <p className="mb-4 text-[13px] leading-relaxed text-soft" data-testid="fix-optional-note">
+          空にしたところのうち、入れなくても公開できる項目(所要時間や数字など)は、空のままなら公開ページに出ません。編集画面の「未入力」に数えるのは、入れないと困る項目だけです。
+        </p>
+      )}
       <FinishForm pageId={page.id} base={page.updatedAt} showGbp={showGbp} backHref={`/admin/lp/setup/${page.id}?step=2`}>
         <div className="space-y-4">
           <ShopInfoTable shop={data.shop} shown={shown} />

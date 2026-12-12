@@ -21,6 +21,7 @@ import {
 import { setupAiAnswerSchema } from "@/lp/sections/setup-ai-schema";
 import { invalidateLpInAction } from "@/lp/server/cache";
 import { editDeniedReason, lpAccess } from "@/lp/server/guards";
+import { checkProof, makeProof, proofKeyReady } from "./ai-proof";
 
 // かんたん開設の AI(P11b)のサーバーの操作。画面は「AI に聞く(askSetupAi。答えを返すだけで、ページは書かない)」→
 // 「答えを当てはめて、1 回だけ書く(applySetupAi)」の順に呼ぶ。「やめる」・90 秒・失敗のときは、2 つ目を呼ばない = ページは変わらない。
@@ -41,13 +42,28 @@ export type SetupAiFail =
   | "notSetup"
   | "denied";
 
-export type SetupAiAsked = { ok: true; answer: SetupAiAnswer; filled: number; emptied: number; remaining: number | null } | { fail: SetupAiFail; message?: string };
+export type SetupAiAsked = { ok: true; answer: SetupAiAnswer; proof: string; filled: number; emptied: number; remaining: number | null } | { fail: SetupAiFail; message?: string };
 export type SetupAiApplied = { ok: true; updatedAt: string; filled: number; emptied: number } | { fail: SetupAiFail; message?: string };
 export type SetupAiInput = { base: string; paste: string; postIds: string[] };
+export type SetupAiChecked = { ok: true; saved: boolean } | { fail: SetupAiFail; message?: string };
 
 function refresh() {
   invalidateLpInAction();
   revalidatePath("/", "layout");
+}
+
+/** 書けたあとの、記録とキャッシュの更新。失敗しても投げない(ページは書けている)。ログには種類だけ(文章は出さない) */
+async function afterSave(pageId: number, title: string, setup: "ai" | "sample"): Promise<void> {
+  try {
+    await lpHost.audit.record("lp.update", { pageId, details: { title, setup } });
+  } catch {
+    console.error("lp setup: audit record failed after save");
+  }
+  try {
+    refresh();
+  } catch {
+    console.error("lp setup: cache refresh failed after save");
+  }
 }
 
 /** AiError(src/lib)の種類を、lp の中から読む(src/lp は src/lib を import できない) */
@@ -71,8 +87,11 @@ async function loadPage(pageId: number, base: unknown): Promise<LpPage | { fail:
  * 材料を、サーバーで作り直す。投稿は、ID を重ねず 6 件までにして、取り込み済みの投稿の文章だけをサーバーが読む
  * (取り込み済みに無い ID・接続が無いときは、読めなかったとして "posts")
  */
+const postIdsOf = (input: SetupAiInput): string[] =>
+  [...new Set((Array.isArray(input.postIds) ? input.postIds : []).filter((x): x is string => typeof x === "string" && x.length > 0 && x.length <= 200))].slice(0, SETUP_POSTS_MAX);
+
 async function loadMaterial(input: SetupAiInput): Promise<SetupMaterial | { fail: "posts" }> {
-  const ids = [...new Set((Array.isArray(input.postIds) ? input.postIds : []).filter((x): x is string => typeof x === "string" && x.length > 0 && x.length <= 200))].slice(0, SETUP_POSTS_MAX);
+  const ids = postIdsOf(input);
   const [data, posts] = await Promise.all([
     lpHost.data.load({ live: false }),
     ids.length ? lpHost.data.instagramCaptions(ids, SETUP_POST_TEXT_MAX).catch(() => null) : Promise.resolve([]),
@@ -100,6 +119,8 @@ export async function askSetupAi(pageId: number, input: SetupAiInput): Promise<S
     const ai = await lpHost.ai.status();
     if (!ai.ready) return { fail: "off" };
     if (ai.remaining === 0) return { fail: "limit" };
+    // 答えの証明を作れないなら、AI に聞かない(回数だけ減って、書けない、を作らない)
+    if (!(await proofKeyReady())) return { fail: "comm" };
     const page = await loadPage(pageId, input?.base);
     if ("fail" in page) return page;
     const doc = freshDoc(page);
@@ -107,6 +128,7 @@ export async function askSetupAi(pageId: number, input: SetupAiInput): Promise<S
     const material = await loadMaterial(input);
     if ("fail" in material) return material;
 
+    const startedAt = Date.now();
     let answer: SetupAiAnswer;
     try {
       answer = await lpHost.ai.generate({
@@ -120,6 +142,9 @@ export async function askSetupAi(pageId: number, input: SetupAiInput): Promise<S
       return { fail: failOf(e) };
     }
 
+    const parsed = setupAiAnswerSchema.safeParse(answer);
+    if (!parsed.success) return { fail: "shape" };
+    answer = parsed.data;
     const result = applySetupAnswer(doc, answer, material);
     await lpHost.audit.record("lp.ai_setup", {
       pageId,
@@ -134,7 +159,8 @@ export async function askSetupAi(pageId: number, input: SetupAiInput): Promise<S
       },
     });
     if (result.filled === 0) return { fail: "empty" };
-    return { ok: true, answer, filled: result.filled, emptied: result.emptiedCount, remaining: ai.remaining === null ? null : ai.remaining - 1 };
+    const proof = await makeProof({ pageId, base: page.updatedAt, paste: material.paste, postIds: postIdsOf(input), answer }, startedAt);
+    return { ok: true, answer, proof, filled: result.filled, emptied: result.emptiedCount, remaining: ai.remaining === null ? null : ai.remaining - 1 };
   } catch {
     return { fail: "comm" };
   }
@@ -144,7 +170,7 @@ export async function askSetupAi(pageId: number, input: SetupAiInput): Promise<S
  * 答えを当てはめて、1 回だけ書く。もう一度、権限・AI の設定・ページ・目印・updated_at・材料・答えの検査を、サーバーで行う
  * (今月の残り回数は見ない: 答えはもう 1 回分として数えてある)。見本からの作り直しなので、前の AI の文は残らない
  */
-export async function applySetupAi(pageId: number, input: SetupAiInput & { answer: unknown }): Promise<SetupAiApplied> {
+export async function applySetupAi(pageId: number, input: SetupAiInput & { answer: unknown; proof: unknown }): Promise<SetupAiApplied> {
   try {
     const denied = editDeniedReason(await lpAccess());
     if (denied) return { fail: "denied", message: denied };
@@ -158,6 +184,10 @@ export async function applySetupAi(pageId: number, input: SetupAiInput & { answe
     if (!doc) return { fail: "shape" };
     const material = await loadMaterial(input);
     if ("fail" in material) return material;
+    // この答えは、サーバーが、このページ・この材料に対して、80 秒以内に作ったものか。違えば書かない(ask を通っていない答えは、ここで止まる)
+    const proof = await checkProof(input.proof, { pageId, base: page.updatedAt, paste: material.paste, postIds: postIdsOf(input), answer: parsed.data }, Date.now());
+    if (proof === "shape") return { fail: "shape" };
+    if (proof === "late") return { fail: "comm" };
 
     const result = applySetupAnswer(doc, parsed.data, material);
     if (result.filled === 0) return { fail: "empty" };
@@ -165,8 +195,8 @@ export async function applySetupAi(pageId: number, input: SetupAiInput & { answe
     if (saved === "conflict") return { fail: "conflict" };
     if (saved === "missing") return { fail: "missing" };
     if (saved === "notSetup") return { fail: "notSetup" };
-    await lpHost.audit.record("lp.update", { pageId, details: { title: page.title, setup: "ai" } });
-    refresh();
+    // ページはもう書けている。記録・キャッシュの更新が失敗しても、「失敗」とは返さない(画面が、書けているのに失敗と見せない)
+    await afterSave(pageId, page.title, "ai");
     return { ok: true, updatedAt: saved, filled: result.filled, emptied: result.emptiedCount };
   } catch {
     return { fail: "comm" };
@@ -189,9 +219,25 @@ export async function resetSetupToSample(pageId: number, base: string): Promise<
     if (saved === "conflict") return { fail: "conflict" };
     if (saved === "missing") return { fail: "missing" };
     if (saved === "notSetup") return { fail: "notSetup" };
-    await lpHost.audit.record("lp.update", { pageId, details: { title: page.title, setup: "sample" } });
-    refresh();
+    await afterSave(pageId, page.title, "sample");
     return { ok: true, updatedAt: saved };
+  } catch {
+    return { fail: "comm" };
+  }
+}
+
+/**
+ * 「保存できたか」を読むだけの確認(何も書かない)。画面が 90 秒で待つのをやめるときに、書き込みの返事が来ていなければ使う。
+ * 保存できた = ページの updated_at が、AI に聞く前の値から変わっていて、AI の下書きの目印が付いている
+ * (別の画面で、同じ間に AI の下書きを保存したときは、区別できない)
+ */
+export async function checkSetupApplied(pageId: number, base: string): Promise<SetupAiChecked> {
+  try {
+    const denied = editDeniedReason(await lpAccess());
+    if (denied) return { fail: "denied", message: denied };
+    const page = Number.isInteger(pageId) && pageId > 0 ? await getLpPage(pageId) : null;
+    if (!page) return { fail: "missing" };
+    return { ok: true, saved: typeof base === "string" && base !== "" && page.updatedAt !== base && !!page.setupAi };
   } catch {
     return { fail: "comm" };
   }
