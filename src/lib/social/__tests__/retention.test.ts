@@ -517,7 +517,7 @@ describe("M1. 1 件を読む・返信・返信の削除・AI の下書き・新�
   it("draftReply: 古い行は、AI を呼ばず・回数も記録せず、「見つかりません」。新しい行は下書きを作る", async () => {
     await upsertReviews([review("old")], real(31));
     await upsertReviews([review("new")], real(1));
-    expect(await draftReply("old", "")).toEqual({ error: "口コミが見つかりません" });
+    expect(await draftReply("old", "")).toEqual({ error: NOT_FOUND });
     expect(hoisted.ai).not.toHaveBeenCalled();
     expect(hoisted.audit).not.toHaveBeenCalled();
     expect(await draftReply("new", "")).toEqual({ text: "ありがとうございました" });
