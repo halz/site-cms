@@ -27,6 +27,8 @@ import { LinkPagesContext } from "./fields";
 import type { LinkPage } from "./rich-toolbar";
 import type { Device } from "./thumb";
 import { type LpSiteView, sharedNoticeText } from "@/lp/core/site";
+import { deleteConfirmText } from "@/lp/core/page-delete";
+import { PageMenu } from "./page-menu";
 
 export type EditorPage = { id: number; title: string; updatedAt: string; draft: LpDoc; published: LpDoc | null };
 
@@ -51,6 +53,8 @@ export function LpEditor({
   seo,
   initialFix = null,
   initialList = false,
+  navLabel = null,
+  deletePage,
 }: {
   page: EditorPage;
   data: LpData;
@@ -71,6 +75,10 @@ export function LpEditor({
   initialFix?: string | null;
   /** 詳細の画面の「先に直す」から来たとき(?list=1): 「未入力・見本の文」の一覧を出した状態で開く */
   initialList?: boolean;
+  /** ナビでの名前(ナビに出ていなければ null)。削除の前の確認で、ナビから外れることを伝える */
+  navLabel?: string | null;
+  /** このページを削除する(Server Action。成功すると LP の一覧へ移る)。公開の権限がない人には渡さない(メニューを出さない) */
+  deletePage?: (id: number) => Promise<void>;
 }) {
   const router = useRouter();
   const [hist, setHist] = useState(() => initHistory(page.draft));
@@ -150,6 +158,7 @@ export function LpEditor({
   const phaseRef = useRef(phase);
   const inflight = useRef<Promise<void> | null>(null);
   const leaving = useRef(false);
+  const deleting = useRef(false); // ページを削除している間(保存はしない。消えたページへの保存の失敗を出さない)
   useEffect(() => {
     docRef.current = doc;
     phaseRef.current = phase;
@@ -197,6 +206,7 @@ export function LpEditor({
   /** いまの内容を下書きに保存する(保存中なら、それが終わってから) */
   const saveNow = useCallback(async () => {
     while (inflight.current) await inflight.current;
+    if (deleting.current) return;
     const target = docRef.current;
     if (target === savedRef.current || phaseRef.current === "conflict") return;
     const run = (async () => {
@@ -556,17 +566,41 @@ export function LpEditor({
     router.push(`/admin/lp/${page.id}`);
   };
 
+  /** このページを削除する(確認 → OK なら、保存していない変更は捨てて、LP の一覧へ移る。やめたら何も変わらない) */
+  const [removing, startRemove] = useTransition();
+  const removePage = () => {
+    if (!deletePage || removing) return;
+    if (!confirm(deleteConfirmText({ title: page.title, published: published != null, inNav: published != null && navLabel !== null }))) return;
+    startRemove(async () => {
+      // 保存の途中なら、それが終わってから(消したページへの保存の失敗を出さない)。以後は保存も「ページを離れますか」の確認もしない
+      deleting.current = true;
+      while (inflight.current) await inflight.current;
+      leaving.current = true;
+      try {
+        await deletePage(page.id);
+      } catch (e) {
+        // 移動(redirect)はそのまま通す。それ以外の失敗は、画面に残して知らせる
+        if (String((e as { digest?: unknown } | null)?.digest ?? "").startsWith("NEXT_REDIRECT")) throw e;
+        deleting.current = false;
+        leaving.current = false;
+        notify(e instanceof Error && e.message ? `削除できませんでした。${e.message}` : "削除できませんでした。通信の状態を確かめてください");
+      }
+    });
+  };
+
   const reload = () => {
     leaving.current = true;
     window.location.reload();
   };
 
+  // 削除を確定したあとは、遅れて届く保存の失敗は出さない(消えるページへの保存なので。削除に失敗したら、また出る)
   const saveLabel =
     phase === "conflict" ? null : phase === "error" ? null : phase === "saving" ? "保存中…" : dirty ? "編集中…" : "下書きに保存済み";
 
   return (
     <div className="flex h-dvh flex-col bg-background text-foreground">
-      <header className="flex h-14 shrink-0 items-center gap-2 border-b border-border bg-background px-2 sm:px-3">
+      {/* 幅 320 でも横にはみ出さないよう、狭い画面では余白と札・ボタンの横の余白を詰める(ページ名が縮められる所は、もう 0 まで縮んでいる) */}
+      <header className="relative z-50 flex h-14 shrink-0 items-center gap-1 border-b border-border bg-background px-1 sm:gap-2 sm:px-3">
         <button type="button" className="btn-icon" aria-label="LP の画面に戻る" onClick={() => void leave()}>
           <ChevronLeft />
         </button>
@@ -574,7 +608,7 @@ export function LpEditor({
           <p className="truncate text-[14px] leading-tight font-medium">{page.title}</p>
           <p className="mt-0.5 flex items-center gap-1.5 text-[11px] leading-none text-subtle" aria-live="polite">
             {saveLabel}
-            {phase === "error" && (
+            {phase === "error" && !removing && (
               <>
                 <span className="text-danger">{errorMsg ?? "保存できませんでした"}</span>
                 <button type="button" className="underline" onClick={() => void saveNow()}>
@@ -609,7 +643,7 @@ export function LpEditor({
           ))}
         </div>
 
-        <div className="flex items-center gap-1">
+        <div className="flex items-center gap-0.5 sm:gap-1">
           <button type="button" className="btn-icon-ghost" aria-label="元に戻す" title="元に戻す（⌘/Ctrl + Z）" disabled={!hist.past.length} onClick={() => update(undo)}>
             <UndoIcon />
           </button>
@@ -618,7 +652,7 @@ export function LpEditor({
           </button>
           <button
             type="button"
-            className={`btn-ghost ${historyOpen ? "bg-hover-strong text-foreground" : ""}`}
+            className={`btn-ghost max-sm:px-2.5 ${historyOpen ? "bg-hover-strong text-foreground" : ""}`}
             aria-pressed={historyOpen}
             onClick={() => {
               setHistoryOpen((v) => !v);
@@ -633,10 +667,11 @@ export function LpEditor({
             プレビュー
           </a>
           {canPublish && (
-            <button type="button" className="btn-primary" disabled={publishing || phase === "conflict" || status === "published"} onClick={requestPublish}>
+            <button type="button" className="btn-primary max-sm:px-2.5" disabled={publishing || phase === "conflict" || status === "published"} onClick={requestPublish}>
               {publishing ? "公開中…" : status === "draft" ? "公開する" : status === "changed" ? "変更を公開" : "公開中"}
             </button>
           )}
+          {canPublish && deletePage && <PageMenu onDelete={removePage} deleting={removing} />}
         </div>
       </header>
 
