@@ -45,15 +45,15 @@ export function FixSections({ doc, made = [], extraEmpty = [] }: { doc: LpDoc; m
             <ul>
               {filled.map((m) => (
                 <li key={`${m.sectionId}\0${m.path}`} data-row="filled" data-source={m.source} className="flex flex-wrap items-start gap-x-3 gap-y-1.5 border-b border-border px-4 py-3">
-                  <span className="w-[8.5rem] shrink-0 text-[13px] font-medium">{m.name}</span>
-                  <span className="min-w-0 flex-1 text-[13px] break-words text-soft">{m.text}</span>
+                  <span className="w-full shrink-0 text-[13px] font-medium md:w-[8.5rem]">{m.name}</span>
+                  <span className="min-w-0 flex-1 basis-40 text-[13px] break-words text-soft">{m.text}</span>
                   <SourceMark source={m.source} />
                 </li>
               ))}
               {extra.map((m) => (
                 <li key={`${m.sectionId}\0${m.path}`} data-row="empty" data-emptied="1" className="flex flex-wrap items-start gap-x-3 gap-y-1.5 border-b border-border px-4 py-3">
-                  <span className="w-[8.5rem] shrink-0 text-[13px] font-medium">{m.name}</span>
-                  <span className="min-w-0 flex-1 text-[13px] break-words text-soft">(空です)</span>
+                  <span className="w-full shrink-0 text-[13px] font-medium md:w-[8.5rem]">{m.name}</span>
+                  <span className="min-w-0 flex-1 basis-40 text-[13px] break-words text-soft">(空です)</span>
                   <Mark kind="empty" />
                 </li>
               ))}
