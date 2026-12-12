@@ -269,6 +269,16 @@ export function navUse(site: LpSite, pages: readonly LpNavPage[], pageId: number
 }
 
 /**
+ * 非公開・削除の前に確かめる「ナビでの名前」。ナビに出ていなければ null。
+ * ホームは、公開しているページがほかにもあり、ナビが「ページの一覧」のときだけナビに出る
+ */
+export function navLabelFor(site: LpSite, pages: readonly LpNavPage[], pageId: number): string | null {
+  const use = navUse(site, pages, pageId);
+  if (use.home) return pages.some((p) => p.published && p.id !== pageId) && site.nav.kind === "pages" ? site.nav.homeLabel : null;
+  return use.inItems && site.nav.kind === "pages" ? use.label : null;
+}
+
+/**
  * 初めて公開したページをナビの末尾に足す(autoAdd がオンで、ホームでなく、まだ入っておらず、7 件に満たないとき)。
  * 戻り値: 足したか(足したら、画面でお知らせする)
  */

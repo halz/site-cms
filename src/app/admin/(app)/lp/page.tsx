@@ -1,15 +1,18 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { PlusIcon, Tag, Toolbar } from "@/lp/host/ui";
-import { listLpPages } from "@/lp/server/store";
+import { listLpNavPages, listLpPages } from "@/lp/server/store";
 import { LP_STATUS_LABELS, lpStatus } from "@/lp/core/doc";
 import { lpPublicUrl } from "@/lp/core/routing";
 import { LpSiteSettingsForm } from "@/lp/editor/site-settings-form";
 import { lpHost } from "@/lp/host/server";
 import { EmptyEntry } from "./empty-entry";
+import { DeleteLpButton } from "./lp-forms";
 import { seoSummaries } from "@/lp/server/seo-check";
 import { requireLpView } from "@/lp/server/guards";
 import { getLpSettings } from "@/lp/server/settings";
+import { getLpSite } from "@/lp/server/site";
+import { navLabelFor } from "@/lp/core/site";
 import { lpUrlOptions } from "@/lp/server/origin";
 
 export const metadata: Metadata = { title: "LP 作成" };
@@ -19,6 +22,8 @@ const dateTime = (iso: string) => new Date(iso).toLocaleString("ja-JP", { timeZo
 export default async function LpListPage() {
   const access = await requireLpView();
   const [pages, urlOpts, settings, god] = await Promise.all([listLpPages(), lpUrlOptions(), getLpSettings(), lpHost.auth.isProvider()]);
+  // 削除の前の確認に、ナビに出ているページかを伝える(公開の権限がある人にだけ「削除」を出すので、その人のときだけ読む)
+  const [lpSite, navPages] = access.publish ? await Promise.all([getLpSite(), listLpNavPages()]) : [null, []];
   // 「検索: 要改善 N」の札(詳細のカード・編集画面のパネルと同じ計算。0 件なら出さない)
   const seo = await seoSummaries(god);
   // サイトの設定(業種・予約ボタンの行き先)。「設定 → 店舗情報」の画面に出す
@@ -118,7 +123,7 @@ export default async function LpListPage() {
                     </Link>
                   )}
                 </div>
-                <div className="flex items-center gap-1.5">
+                <div className="flex flex-wrap items-center gap-1.5">
                   <Link href={`/admin/lp-preview/${p.id}`} target="_blank" className="btn-secondary">
                     プレビュー
                   </Link>
@@ -129,6 +134,9 @@ export default async function LpListPage() {
                     <Link href={`/admin/lp-editor/${p.id}`} className="btn-primary">
                       編集
                     </Link>
+                  )}
+                  {access.publish && lpSite && (
+                    <DeleteLpButton id={p.id} published={p.published != null} inNav={p.published != null && navLabelFor(lpSite, navPages, p.id) !== null} label={`「${p.title}」を削除`} className="max-sm:h-11" />
                   )}
                 </div>
               </li>

@@ -12,6 +12,8 @@ import { lpUrlOptions } from "@/lp/server/origin";
 import { LpEditor } from "@/lp/editor/editor";
 import { loadSeoBase, seoContextFor } from "@/lp/server/seo-check";
 import { listLpPages } from "@/lp/server/store";
+import { navLabelFor } from "@/lp/core/site";
+import { deleteLp } from "../../(app)/lp/actions";
 
 export const metadata: Metadata = { title: "LP を編集" };
 
@@ -48,6 +50,9 @@ export default async function LpEditorPage({ params, searchParams }: PageProps<"
       // サイト共通のナビ・フッター(編集画面では、下書きのページも並べる。ページは移動しない)
       site={buildSiteView(lpSite, navPages, page.id, { saved: siteSaved, preview: true, homeHeader })}
       // 太字・リンクの道具で、リンク先に選べるページ(公開中・下書きの両方。自分のページも)
+      // ページの削除(公開の権限がある人にだけ渡す。Server Action 側でも権限を確かめる)。確認の文に、ナビから外れることを入れるための、ナビでの名前
+      deletePage={access.publish ? deleteLp : undefined}
+      navLabel={navLabelFor(lpSite, navPages, page.id)}
       linkPages={navPages.map((p) => ({ id: p.id, title: p.title, slug: p.slug, isHome: p.isHome, published: p.published }))}
     />
   );

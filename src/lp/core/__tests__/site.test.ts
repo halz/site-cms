@@ -15,6 +15,7 @@ import {
   type LpSite,
   mergeSite,
   navFit,
+  navLabelFor,
   navTextWidth,
   navUse,
   normalizeLpSite,
@@ -338,6 +339,25 @@ describe("navUse(非公開・削除の確認に使う)", () => {
     expect(navUse(site([[2]]), pages, 2).label).toBe("ご予約メニュー");
     expect(navUse(site([[2]]), pages, 3)).toEqual({ home: false, inItems: false, label: null });
     expect(navUse(site(), pages, 1).home).toBe(true);
+  });
+});
+
+describe("navLabelFor(削除の確認の「ナビでの名前」。詳細の画面・一覧・編集画面で同じ答え)", () => {
+  const pages = [page(1, { isHome: true }), page(2, { title: "ご予約メニュー" }), page(3)];
+  it("ナビの行に入っているページは、その名前(空なら短いタイトル)。入っていなければ null", () => {
+    expect(navLabelFor(site([[2, "メニュー"]]), pages, 2)).toBe("メニュー");
+    expect(navLabelFor(site([[2]]), pages, 2)).toBe("ご予約メニュー");
+    expect(navLabelFor(site([[2]]), pages, 3)).toBeNull();
+  });
+  it("ホームは、ほかにも公開中のページがあるときだけ「ホームの名前」(ひとつだけなら null)", () => {
+    expect(navLabelFor(site(), pages, 1)).toBe(DEFAULT_LP_SITE.nav.homeLabel);
+    expect(navLabelFor(site(), [page(1, { isHome: true }), page(2, { published: false })], 1)).toBeNull();
+    expect(navLabelFor(site(), [page(1, { isHome: true })], 1)).toBeNull();
+  });
+  it("ナビが「ページの一覧」でないときは null", () => {
+    const off = site([[2, "メニュー"]], { kind: "anchors" });
+    expect(navLabelFor(off, pages, 2)).toBeNull();
+    expect(navLabelFor(off, pages, 1)).toBeNull();
   });
 });
 

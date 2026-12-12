@@ -3,6 +3,7 @@
 import { useActionState, useTransition } from "react";
 import { FormError, KeepForm, SubmitButton, TrashIcon } from "@/lp/host/ui";
 import { clipChars } from "@/lp/core/kit";
+import { deleteConfirmText } from "@/lp/core/page-delete";
 import { deleteLp, saveLpInfo, type LpFormState, unpublishLp } from "./actions";
 
 /** 入力の上限は、文字単位(「𠮷」や絵文字を 2 と数えない。maxLength は使わない) */
@@ -75,14 +76,15 @@ export function UnpublishLpButton({ id, navLabel }: { id: number; navLabel: stri
   );
 }
 
-export function DeleteLpButton({ id, published, inNav = false }: { id: number; published: boolean; inNav?: boolean }) {
+export function DeleteLpButton({ id, published, inNav = false, label, className = "" }: { id: number; published: boolean; inNav?: boolean; label?: string; className?: string }) {
   const [pending, start] = useTransition();
   return (
     <button
       type="button"
-      className="btn-danger"
+      className={`btn-danger ${className}`.trim()}
+      aria-label={label}
       disabled={pending}
-      onClick={() => confirm(`この LP を削除しますか？\n${published ? "公開中のページも見られなくなります。" : ""}${inNav ? "ナビにも出ているページです。ナビからも外れます。\n" : ""}元に戻せません。`) && start(() => deleteLp(id))}
+      onClick={() => confirm(deleteConfirmText({ published, inNav })) && start(() => deleteLp(id))}
     >
       <TrashIcon />
       削除

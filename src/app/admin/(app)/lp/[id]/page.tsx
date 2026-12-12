@@ -9,7 +9,7 @@ import { seoCheck, seoSummary } from "@/lp/core/seo-check";
 import { loadSeoBase, seoContextFor } from "@/lp/server/seo-check";
 import { SeoCard } from "@/lp/editor/seo-card";
 import { getLpSite } from "@/lp/server/site";
-import { LP_NAV_MAX, navUse, sharedNoticeText } from "@/lp/core/site";
+import { LP_NAV_MAX, navLabelFor, sharedNoticeText } from "@/lp/core/site";
 import { LP_SECTIONS, LP_STATUS_LABELS, lpMeta, lpStatus, sectionsWithHiddenButton } from "@/lp/core/doc";
 import { lpPublicUrl } from "@/lp/core/routing";
 import { requireLpView } from "@/lp/server/guards";
@@ -33,9 +33,7 @@ export default async function LpDetailPage({ params, searchParams }: PageProps<"
   const seoItems = seoCheck({ ...seoContextFor(seoBase, allPages, page), doc: page.draft });
   const meta = lpMeta(page.draft, page.title, data.shop.name);
   // ナビに出ているページか(出ているなら、非公開・削除の前に確かめる)。ホームは、公開しているページが 2 つ以上あるときだけナビに出る
-  const use = navUse(lpSite, navPages, page.id);
-  const otherPublished = navPages.some((p) => p.published && p.id !== page.id);
-  const navLabel = use.home ? (otherPublished && lpSite.nav.kind === "pages" ? lpSite.nav.homeLabel : null) : use.inItems && lpSite.nav.kind === "pages" ? use.label : null;
+  const navLabel = navLabelFor(lpSite, navPages, page.id);
   const { navAdded, navFull, navNoRoom, navShared, navLeft, navBy } = await searchParams;
   // 共通のヘッダー・ナビ・フッターに切り替わったお知らせ(数字は表示だけに使う)
   const sharedPages = /^\d{1,3}$/.test(String(navShared ?? "")) ? Number(navShared) : null;
