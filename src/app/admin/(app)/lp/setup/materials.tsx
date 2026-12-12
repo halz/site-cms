@@ -22,11 +22,14 @@ export function SetupMaterials({ pageId, initialBase, initialPhotos, hasGallery,
   const room = Math.max(0, cap - photos.length);
 
   async function onFiles(list: FileList | null) {
-    const files = list ? Array.from(list).slice(0, room) : [];
+    // 選ばれた枚数は、欄を空にする前に控える(Chromium では、欄を空にすると、受け取った FileList も空になる)
+    const selected = list ? Array.from(list) : [];
+    const files = selected.slice(0, room);
+    const skipped = selected.length - files.length;
     if (input.current) input.current.value = "";
     if (files.length === 0 || busy) return;
     setBusy(true);
-    setErrors(list && list.length > files.length ? [`写真は ${cap} 枚までです。${list.length - files.length} 枚は入れていません`] : []);
+    setErrors(skipped > 0 ? [`写真は ${cap} 枚までです。${skipped} 枚は入れていません`] : []);
     try {
       const urls: string[] = [];
       const failed: string[] = [];
@@ -120,9 +123,10 @@ export function SetupMaterials({ pageId, initialBase, initialPhotos, hasGallery,
         )}
         {conflict && (
           <p role="alert" className="banner-warning">
-            <Link href={`/admin/lp/setup/${pageId}?step=2`} className="underline">
+            {/* 同じ URL への Link では文書が変わらないので、ページを読み込み直す(最新の写真と更新時刻で、操作できる状態に戻る) */}
+            <button type="button" onClick={() => window.location.reload()} className={`min-h-11 underline ${FOCUS_RING}`} data-testid="photo-reload">
               画面を読み込み直す
-            </Link>
+            </button>
           </p>
         )}
       </section>

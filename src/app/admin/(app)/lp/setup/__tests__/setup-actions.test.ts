@@ -5,7 +5,7 @@ import { rmSync } from "node:fs";
 import path from "node:path";
 import { eq } from "drizzle-orm";
 import { migrate } from "drizzle-orm/libsql/migrator";
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { lpFeatures } from "@/lp/host/features";
 import type { LpAccess } from "@/lp/core/ports";
 
@@ -309,6 +309,71 @@ describe("写真の追加・削除", () => {
     expect(await store.saveSetupDraft(id, fresh.draft, fresh.updatedAt)).toBe("notSetup");
     expect(setup.hasSetupMarker(await rawDraft(id))).toBe(false);
     expect(await store.saveSetupDraft(424242, fresh.draft, fresh.updatedAt)).toBe("missing");
+  });
+});
+
+describe("S1: かんたん開設の保存の更新時刻は、読んだときより必ず後", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("時計を止めて 2 回続けて保存しても、2 回目は古い updatedAt で書けない(同じ updatedAt を 2 回出さない)", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-12T00:00:00.000Z"));
+    const id = idOfRedirect(await start("salon-airy"));
+    const read = (await store.getLpPage(id))!;
+    const first = await store.saveSetupDraft(id, read.draft, read.updatedAt);
+    expect(first).not.toBe("conflict");
+    expect(first > read.updatedAt).toBe(true);
+    // 同じ画面(古い updatedAt)から、もう 1 回保存: 先の保存が通っているので、書かない
+    expect(await store.saveSetupDraft(id, read.draft, read.updatedAt)).toBe("conflict");
+    // 続けて、いまの updatedAt から保存すると、さらに後になる
+    const second = await store.saveSetupDraft(id, read.draft, first as string);
+    expect(second > (first as string)).toBe(true);
+    expect((await store.getLpPage(id))!.updatedAt).toBe(second);
+  });
+
+  it("時計が読んだときより前に戻っていても、新しい updatedAt は読んだときより後", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-12T00:00:10.000Z"));
+    const id = idOfRedirect(await start("salon-airy"));
+    const read = (await store.getLpPage(id))!;
+    vi.setSystemTime(new Date("2026-12-12T00:00:00.000Z"));
+    const at = await store.saveSetupDraft(id, read.draft, read.updatedAt);
+    expect(typeof at === "string" && at > read.updatedAt).toBe(true);
+  });
+});
+
+describe("M2: 詳細画面の saveLpInfo", () => {
+  let info: typeof import("../../actions");
+  beforeAll(async () => {
+    info = await import("../../actions");
+  });
+  const same = (p: { title: string; slug: string; draft: { meta: { title: string; description: string } } }) => form({ title: p.title, slug: p.slug, metaTitle: p.draft.meta.title, metaDescription: p.draft.meta.description });
+
+  it("目印つきのページは、値が同じでも保存して目印が外れる(「保存しました」。監査も残る)", async () => {
+    const id = idOfRedirect(await start("salon-airy"));
+    const before = (await store.getLpPage(id))!;
+    expect(before.setup).toBe(true);
+    audit.mockClear();
+    const r = await info.saveLpInfo(id, null, same(before));
+    expect(r).toEqual({ ok: "保存しました" });
+    expect(setup.hasSetupMarker(await rawDraft(id))).toBe(false);
+    const after = (await store.getLpPage(id))!;
+    expect(after.setup).toBe(false);
+    expect(after.draft).toEqual(before.draft);
+    expect(audit).toHaveBeenCalledWith("lp.update", expect.objectContaining({ pageId: id }));
+  });
+
+  it("ふつうのページの「変更なし」は、今のまま(書かない・updatedAt も監査も変えない)", async () => {
+    const id = await store.createLpPage({ title: "手で作った", slug: "mine", draft: docMod.starterDoc() });
+    const before = (await store.getLpPage(id))!;
+    expect(before.setup).toBe(false);
+    audit.mockClear();
+    const r = await info.saveLpInfo(id, null, same(before));
+    expect(r).toEqual({ ok: "変更はありません" });
+    expect((await store.getLpPage(id))!.updatedAt).toBe(before.updatedAt);
+    expect(audit).not.toHaveBeenCalled();
   });
 });
 

@@ -122,9 +122,10 @@ const limitOf = (doc: LpDoc, sectionId: string, path: string) => {
 const SAMPLE_MARK_CLASS = "lp-sample-mark underline decoration-dotted decoration-[#b45309] decoration-[1.5px] underline-offset-4 bg-[rgb(255_214_102/0.22)]";
 /**
  * 入れてほしい欄が空のときの目印(編集中だけ): 破線の枠(2px・#d97706)と、欄の中の琥珀の文「ここを入れてください」(#855600 / 地 #fff6e5 = 5.88:1)。
- * 灰色の案内文(placeholder)は、このときだけ置き換える。公開ページには出ない
+ * 灰色の案内文(placeholder)は、このときだけ置き換える。公開ページには出ない。
+ * 欄の中の文・色と、マウスを乗せたときの枠は、lp-style.css の `.lp-need-mark`(層の外の規則。Tailwind の utility は層の中にあり、層の外の案内文の規則が勝つため、ここには書けない)
  */
-const NEED_MARK_CLASS = "lp-need-mark outline-2 outline-dashed outline-[#d97706] outline-offset-2 empty:before:opacity-100 empty:before:content-['ここを入れてください'] empty:before:bg-[#fff6e5] empty:before:text-[#855600] empty:before:px-1";
+const NEED_MARK_CLASS = "lp-need-mark outline-2 outline-dashed outline-[#d97706] outline-offset-2";
 /** 文章 1 か所の目印のクラス(公開の確認の一覧から、その場所へ移るために使う) */
 /** 固定する値(打ち始めの判定): 短い・通常・長い / 列数を決める項目の数 */
 const freezeOf = (plan: ReadonlyMap<string, LpRhythm>) => ({

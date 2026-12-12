@@ -498,15 +498,28 @@ export function LpEditor({
 
   /** 公開の前の確認(未入力か見本の文が残っているときだけ。止めずに、先に直すか、そのまま公開するかを選ぶ。検索だけでは出さない) */
   const requestPublish = () => (needsPublishCheck({ empty: fix.empty.length, sample: fix.sample.length }) ? setConfirmingPublish(true) : publish());
-  /** 一覧・確認の行から、その欄へ: セクションを選んで画面の欄へ。ページ上に出ていない欄(デザイン案で出ない項目)は、右のパネルの欄へ */
+  /**
+   * 一覧・確認の行から、その欄へ: セクションを選んで、ページ上で直接書ける欄ならその文章へ。
+   * ページ上に出ていない欄(デザイン案で出ない項目・ギャラリーの写真の説明など)は、右のパネルの「内容」を開いて、その欄へ。
+   * 欄が描かれるのを待って(最大 30 フレーム。固定の待ちはしない)、スクロールしてフォーカスする。
+   */
   const pickFix = (key: string) => {
     const [sectionId, path] = key.split("\0");
     setConfirmingPublish(false);
     ops.select(sectionId, { scroll: true });
-    window.setTimeout(() => {
-      const onPage = document.getElementsByClassName(sampleClass(sectionId, path))[0] as HTMLElement | undefined;
-      (onPage ?? document.getElementById(fieldDomId(sectionId, path)))?.focus({ preventScroll: onPage !== undefined });
-    }, 300);
+    const direct = document.getElementsByClassName(sampleClass(sectionId, path)).length > 0;
+    if (!direct) setTab("content");
+    let n = 0;
+    const tick = () => {
+      const el = direct ? (document.getElementsByClassName(sampleClass(sectionId, path))[0] as HTMLElement | undefined) : document.getElementById(fieldDomId(sectionId, path));
+      if (el) {
+        el.focus({ preventScroll: direct });
+        if (!direct) el.scrollIntoView({ block: "center" });
+        if (document.activeElement === el) return;
+      }
+      if (n++ < 30) requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
   };
   /** 一覧を出す(セクションの選択を外し、右のパネルの先頭の一覧へ。スマホでは、下のパネルを開く) */
   const focusFixList = () =>

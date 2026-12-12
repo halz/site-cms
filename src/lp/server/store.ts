@@ -15,6 +15,12 @@ import { hasSetupMarker, withSetupMarker } from "@/lp/core/setup";
 export const LP_CACHE_TAG = "lp";
 
 const nowIso = () => new Date().toISOString();
+/** 読んだときの更新時刻より必ず後の時刻(同じミリ秒・時計の戻りでも、1 ms 進める)。かんたん開設の保存だけが使う: 同じ値で 2 回書くと、先に読んだ側の保存も通ってしまうため */
+const laterThan = (base: string) => {
+  const b = Date.parse(base);
+  const now = Date.now();
+  return new Date(Number.isFinite(b) && now <= b ? b + 1 : now).toISOString();
+};
 
 type Row = typeof lpPages.$inferSelect;
 /** setup = 保存してある下書きに、かんたん開設の目印(core/setup.ts)がある。draft(LpDoc)は目印を持たない(正規化で捨てる) */
@@ -129,7 +135,7 @@ export type SetupSaveResult = string | "conflict" | "missing" | "notSetup";
  * 戻り値: 新しい updatedAt / "conflict" = ほかで先に保存された / "missing" = 削除された / "notSetup" = かんたん開設のページではない
  */
 export async function saveSetupDraft(id: number, draft: LpDoc, baseUpdatedAt: string, opts: { finish?: boolean } = {}): Promise<SetupSaveResult> {
-  const at = nowIso();
+  const at = laterThan(baseUpdatedAt);
   const doc = opts.finish ? normalizeLpDoc(draft) : (withSetupMarker(normalizeLpDoc(draft)) as LpDoc);
   const rows = await db
     .update(lpPages)

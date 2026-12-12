@@ -165,7 +165,7 @@ export function PublishCheckDialog({ check, rows, onFix, onPublish, onClose, onP
           {check.sample > 0 && (
             <li className="flex items-start gap-2">
               <FixTag>見本の文</FixTag>
-              <span className="leading-snug">{check.sample} か所が、テンプレートの例のままです{figure ? "(数字・価格を含む)" : ""}</span>
+              <span className="leading-snug">{check.sample} か所が、見本の文のままです{figure ? "(数字・価格を含む)" : ""}</span>
             </li>
           )}
           {check.seoHigh > 0 && (

@@ -365,7 +365,7 @@ test.describe("編集画面の「未入力・見本の文」と公開前の確�
     const dlg = page.getByTestId("publish-check");
     await expect(dlg).toBeVisible();
     await expect(dlg.getByRole("heading", { name: "公開の前に、確かめてください" })).toBeVisible();
-    await expect(dlg.getByTestId("publish-check-rows")).toContainText("テンプレートの例のままです");
+    await expect(dlg.getByTestId("publish-check-rows")).toContainText("見本の文のままです");
     await shot(page, "publish-check-detail-1100.png", false);
     await dlg.getByRole("button", { name: "このまま公開する" }).click();
     await expect.poll(async () => (await rowOf(id)).published !== null).toBe(true);
@@ -399,6 +399,177 @@ test.describe("編集画面の「未入力・見本の文」と公開前の確�
     expect((await rowOf(id)).published).toBeNull();
     await shot(page, "editor-fix-list-1100.png", false);
   });
+});
+
+type Draft = Awaited<ReturnType<typeof draftOf>>;
+/** テストの DB への直接の書き込み(別の画面で先に変わった・特定の欄が空、を作る)。下書きを書き換え、updated_at は、指定がなければ進める */
+async function editDraft(id: number, fn: (d: Draft) => void, updatedAt: string = new Date(Date.now() + 1000).toISOString()) {
+  const d = await draftOf(id);
+  fn(d);
+  const c = await openDb();
+  try {
+    await c.execute({ sql: "update lp_pages set draft = ?, updated_at = ? where id = ?", args: [JSON.stringify(d), updatedAt, id] });
+  } finally {
+    c.close();
+  }
+}
+const manyPhoto = (n: number) => ({ name: `m${n}.png`, mimeType: "image/png", buffer: colorPng((n * 37) % 256, (n * 53) % 256, (n * 29) % 256) });
+
+test.describe("修正 1(P11a の再確認)", () => {
+  /** 見本から作り、写真を 1 枚入れて、その写真の説明を「◯◯の席」(見本の文)にする。onlyGallery なら、ほかのセクションは非表示にする */
+  async function galleryAltPage(page: Page, onlyGallery: boolean): Promise<number> {
+    const id = await startWith(page, "salon-luxe");
+    await page.getByTestId("photo-input").setInputFiles([photo(1)]);
+    await expect(page.getByTestId("photo-count")).toContainText("1 / 20 枚");
+    await editDraft(id, (d) => {
+      const g = d.sections.find((x) => x.type === "gallery" && !x.hidden)!;
+      (g.props.images as { alt: string }[])[0].alt = "◯◯の席";
+      if (onlyGallery) for (const x of d.sections) if (x !== g) x.hidden = true;
+    });
+    return id;
+  }
+  const focusedInfo = (page: Page) =>
+    page.evaluate(() => {
+      const a = document.activeElement as HTMLElement | null;
+      return { tag: a?.tagName ?? "", inCanvas: !!a?.closest("[data-lp-canvas]"), inPanel: !!a?.closest("[data-lp-panel]"), value: (a as HTMLInputElement | null)?.value ?? "" };
+    });
+
+  test("M1: 一覧の行を押すと、ページ上に書ける欄も、ページ上に出ない欄(写真の説明)も、1 回の操作でフォーカスが入る", async ({ page }) => {
+    const id = await galleryAltPage(page, false);
+    await page.goto(`/admin/lp-editor/${id}?list=1`);
+    const list = page.getByTestId("fix-list");
+    await expect(list).toBeVisible();
+    // ページ上に直接書ける欄(キャッチコピー): ページの文章にフォーカス。右のパネルは「デザイン」のまま
+    await list.getByRole("button", { name: /メインビジュアル › キャッチコピー/ }).click();
+    await expect.poll(async () => (await focusedInfo(page)).inCanvas).toBe(true);
+    await expect(page.getByRole("tab", { name: "デザイン" })).toHaveAttribute("aria-selected", "true");
+    await page.getByRole("button", { name: "ページ全体に戻る" }).click();
+    await expect(list).toBeVisible();
+    // ページ上に出ない欄(ギャラリーの写真の説明): 「内容」が開き、その欄(入力欄)にフォーカスが入る
+    await list.getByRole("button", { name: /ギャラリー › 文章 1/ }).click();
+    await expect(page.getByRole("tab", { name: "内容" })).toHaveAttribute("aria-selected", "true");
+    await expect.poll(() => focusedInfo(page)).toMatchObject({ tag: "INPUT", inPanel: true, value: "◯◯の席" });
+    await shot(page, "m1-gallery-alt-1100.png", false);
+  });
+
+  test("M1: 公開前の確認の行(390 幅)からも同じ道。ページ上に出ない欄は「内容」の欄へ、画面の中に見える", async ({ page }) => {
+    const id = await galleryAltPage(page, true);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(`/admin/lp-editor/${id}`);
+    await page.getByRole("button", { name: "公開する" }).first().click();
+    const dlg = page.getByTestId("publish-check");
+    await expect(dlg).toBeVisible();
+    await dlg.getByRole("button", { name: /ギャラリー › 文章 1/ }).click();
+    await expect(dlg).toBeHidden();
+    await expect(page.getByRole("tab", { name: "内容" })).toHaveAttribute("aria-selected", "true");
+    const field = page.locator("[data-lp-panel] input:focus");
+    await expect(field).toHaveValue("◯◯の席");
+    await expect(field).toBeInViewport();
+    await shot(page, "m1-dialog-gallery-alt-390.png", false);
+  });
+
+  test("M3: 残り 3 枚のところで 5 枚選ぶと、3 枚入り、「2 枚は入れていません」が出る", async ({ page }) => {
+    const id = await startWith(page, "salon-luxe");
+    const count = page.getByTestId("photo-count");
+    await page.getByTestId("photo-input").setInputFiles(Array.from({ length: 17 }, (_, i) => manyPhoto(i + 1)));
+    await expect(count).toContainText("17 / 20 枚");
+    await page.getByTestId("photo-input").setInputFiles(Array.from({ length: 5 }, (_, i) => manyPhoto(i + 30)));
+    await expect(count).toContainText("20 / 20 枚");
+    await expect(page.getByTestId("photo-errors")).toContainText("写真は 20 枚までです。2 枚は入れていません");
+    await expect(page.getByRole("button", { name: "写真を追加" })).toBeDisabled();
+    expect(await galleryImages(id)).toHaveLength(20);
+    await shot(page, "m3-photo-cap-after-1100.png");
+  });
+
+  test("M4: 写真の衝突のあと「画面を読み込み直す」を押すと、最新の写真と更新時刻で作り直され、操作できる状態に戻る", async ({ page }) => {
+    const id = await startWith(page, "salon-luxe");
+    await page.getByTestId("photo-input").setInputFiles([photo(1), photo(2)]);
+    await expect(page.getByTestId("photo-count")).toContainText("2 / 20 枚");
+    // 別の画面で、先に写真が 1 枚増えて保存された(updated_at が進む)
+    await editDraft(id, (d) => {
+      const g = d.sections.find((x) => x.type === "gallery" && !x.hidden)!;
+      const imgs = g.props.images as { src: string; caption: string; alt: string }[];
+      imgs.push({ ...imgs[0], src: `${imgs[0].src}?other=1` });
+    });
+    await page.getByRole("button", { name: "写真 1 を外す" }).click();
+    const reload = page.getByTestId("photo-reload");
+    await expect(reload).toBeVisible();
+    await expect(page.getByTestId("photo-errors")).toContainText("別の画面でこのページが変わっています");
+    await expect(page.getByRole("button", { name: "写真を追加" })).toBeDisabled();
+    await expect(page.getByRole("button", { name: "写真 1 を外す" })).toBeDisabled();
+    await shot(page, "m4-conflict-before-1100.png");
+    expect((await galleryImages(id)).length).toBe(3); // 衝突した操作は、書いていない
+    await reload.click();
+    await expect(page.getByTestId("photo-count")).toContainText("3 / 20 枚");
+    await expect(page.getByTestId("photo-list").locator("li")).toHaveCount(3);
+    await expect(page.getByTestId("photo-reload")).toHaveCount(0);
+    await expect(page.getByTestId("photo-errors")).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "写真を追加" })).toBeEnabled();
+    await shot(page, "m4-conflict-after-1100.png");
+    // 最新の更新時刻で、外せる
+    await page.getByRole("button", { name: "写真 1 を外す" }).click();
+    await expect(page.getByTestId("photo-count")).toContainText("2 / 20 枚");
+    expect(await galleryImages(id)).toHaveLength(2);
+  });
+
+  /** 欄の ::before の文・色と、欄の枠(computed style) */
+  const styleOf = (page: Page, selector: string) =>
+    page.evaluate((sel) => {
+      const el = document.querySelector<HTMLElement>(sel)!;
+      const b = getComputedStyle(el, "::before");
+      const c = getComputedStyle(el);
+      return { content: b.content.replace(/^"|"$/g, ""), color: b.color, background: b.backgroundColor, outline: `${c.outlineWidth} ${c.outlineStyle} ${c.outlineColor}`, text: el.textContent ?? "" };
+    }, selector);
+
+  for (const [name, vw, vh] of [["pc", 1100, 900], ["390", 390, 844]] as const) {
+    test(`M5: 空の推奨の欄は、琥珀の「ここを入れてください」と橙の破線の枠(ホバーでも保つ)。入力すると消え、推奨でない空の欄は灰色の案内文のまま(${name})`, async ({ page }) => {
+      const id = await startWith(page, "salon-luxe");
+      await editDraft(id, (d) => {
+        const hero = d.sections.find((x) => x.type === "hero" && !x.hidden)!;
+        hero.props.title = "";
+        hero.props.lead = "";
+      });
+      await page.setViewportSize({ width: vw, height: vh });
+      await page.goto(`/admin/lp-editor/${id}`);
+      const need = "[data-lp-canvas] .lp-need-mark";
+      await expect(page.locator(need).first()).toBeVisible();
+      const AMBER = { content: "ここを入れてください", color: "rgb(133, 86, 0)", background: "rgb(255, 246, 229)", outline: "2px dashed rgb(217, 119, 6)" };
+      expect(await styleOf(page, need)).toMatchObject(AMBER);
+      // 推奨でない空の欄(説明文など): 琥珀の文・枠は付かず、灰色の案内文のまま
+      const others = await page.evaluate(() =>
+        [...document.querySelectorAll<HTMLElement>("[data-lp-canvas] [data-placeholder]:empty:not(.lp-need-mark)")].map((el) => {
+          const b = getComputedStyle(el, "::before");
+          return { content: b.content, color: b.color, background: b.backgroundColor };
+        }),
+      );
+      expect(others.length).toBeGreaterThan(0);
+      for (const o of others) {
+        expect(o.content).not.toContain("ここを入れてください");
+        expect(o.color).not.toBe("rgb(133, 86, 0)");
+        expect(o.background).not.toBe("rgb(255, 246, 229)");
+      }
+      expect(others.some((o) => o.content !== "none" && o.content !== "normal")).toBe(true);
+      await shot(page, `m5-empty-${name}.png`, false);
+      if (name === "pc") {
+        // マウスを乗せている間も、橙の破線の枠(細い薄紫の枠に変わらない)
+        await page.locator(need).first().hover();
+        expect(await styleOf(page, need)).toMatchObject({ outline: AMBER.outline, content: AMBER.content });
+        await shot(page, "m5-empty-hover-pc.png", false);
+      }
+      // 公開前の確認
+      await page.getByRole("button", { name: "公開する" }).first().click();
+      await expect(page.getByTestId("publish-check")).toBeVisible();
+      await shot(page, `m5-publish-check-${name}.png`, false);
+      await page.getByTestId("publish-check").getByRole("button", { name: "先に直す(一覧へ)" }).click();
+      // 入力すると、琥珀の文は消える(欄に打った文字だけが残る)
+      const field = page.locator(need).first();
+      const handle = await field.elementHandle();
+      await field.click();
+      await page.keyboard.type("あ");
+      await expect.poll(() => handle!.evaluate((el) => `${getComputedStyle(el, "::before").content}|${el.textContent}|${el.classList.contains("lp-need-mark")}`)).toBe("none|あ|false");
+      await shot(page, `m5-after-typing-${name}.png`, false);
+    });
+  }
 });
 
 test.describe("公開ページ", () => {
