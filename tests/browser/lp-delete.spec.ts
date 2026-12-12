@@ -337,4 +337,31 @@ test.describe("権限・スマホ幅", () => {
     expect(item.x + item.width).toBeLessThanOrEqual(390);
     expect(await noOverflow()).toBe(true);
   });
+
+  test("390px: サイトのヘッダーがキャンバスに出ているときも、開いた「このページを削除」は一番上にあり、指で押せる", async ({ page }) => {
+    // 公開中のページが 2 つ以上 → キャンバスにサイト共通のヘッダー(.lp-header、z-index 40)が出る
+    const id = await makePage("T1 ヘッダー A", { published: true });
+    await makePage("T1 ヘッダー B", { published: true });
+    const dialogs = watchDialogs(page);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(`/admin/lp-editor/${id}`);
+    await expect(page.locator("[data-lp-canvas]")).toBeVisible();
+    await expect(page.locator("[data-lp-canvas] .lp-header").first()).toBeVisible();
+
+    await page.locator("[data-lp-page-menu]").click();
+    const item = page.locator("[data-lp-delete-page]");
+    await expect(item).toBeVisible();
+    // 開いた項目の真ん中で、一番上にあるのは項目自身(またはその中)
+    const topIsItem = await item.evaluate((el) => {
+      const r = el.getBoundingClientRect();
+      const top = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+      return top !== null && el.contains(top);
+    });
+    expect(topIsItem).toBe(true);
+    // 指(タッチ)で押すと、確認が出る(Playwright の click は、ほかの要素に隠れていれば失敗する)
+    dialogs.answer(false);
+    await item.click();
+    await expect.poll(() => dialogs.seen.map((d) => d.type)).toEqual(["confirm"]);
+    expect(await exists(id)).toBe(true);
+  });
 });

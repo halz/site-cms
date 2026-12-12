@@ -599,7 +599,7 @@ export function LpEditor({
 
   return (
     <div className="flex h-dvh flex-col bg-background text-foreground">
-      <header className="flex h-14 shrink-0 items-center gap-2 border-b border-border bg-background px-2 sm:px-3">
+      <header className="relative z-50 flex h-14 shrink-0 items-center gap-2 border-b border-border bg-background px-2 sm:px-3">
         <button type="button" className="btn-icon" aria-label="LP の画面に戻る" onClick={() => void leave()}>
           <ChevronLeft />
         </button>
