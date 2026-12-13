@@ -37,13 +37,13 @@ export function SeoSummaryRow({ open, good, total }: { open: number; good: numbe
 }
 
 /**
- * 1 項目の行。button = 「直す」(押せるもの・リンク)。compact = 編集画面のパネル(幅が狭い。ボタンは本文の下)
+ * 1 項目の行。button = 「直す」(押せるもの・リンク)。compact = 編集画面のパネル(幅が狭い。状態を見出しの上に出し、本文は行の幅いっぱい。ボタンは本文の下)
  * 広い入れ物(640px 以上)のカードでは、状態 / 本文 / ボタンの 3 列
  */
 export function SeoItemRow({ item, button, compact = false }: { item: SeoItem; button?: ReactNode; compact?: boolean }) {
   return (
     <li tabIndex={-1} className={compact ? "" : "@container"} data-seo-item={item.id} data-ok={item.ok ? "1" : "0"} data-priority={item.priority}>
-      <div className={compact ? "grid grid-cols-[auto_1fr] gap-x-3 gap-y-2 px-3 py-3" : "grid grid-cols-[auto_1fr] gap-x-3 gap-y-2 px-4 py-3.5 @[640px]:grid-cols-[6.5rem_1fr_auto] @[640px]:items-start"}>
+      <div className={compact ? "grid grid-cols-1 gap-y-2 px-3 py-3" : "grid grid-cols-[auto_1fr] gap-x-3 gap-y-2 px-4 py-3.5 @[640px]:grid-cols-[6.5rem_1fr_auto] @[640px]:items-start"}>
         <div className="pt-0.5">
           <SeoStatus ok={item.ok} />
         </div>
@@ -54,7 +54,7 @@ export function SeoItemRow({ item, button, compact = false }: { item: SeoItem; b
           </p>
           <p className="text-[13px] leading-[1.7] text-soft">{item.reason}</p>
         </div>
-        {button && <div className={compact ? "col-span-2" : "col-span-2 @[640px]:col-span-1"}>{button}</div>}
+        {button && <div className={compact ? "" : "col-span-2 @[640px]:col-span-1"}>{button}</div>}
       </div>
     </li>
   );

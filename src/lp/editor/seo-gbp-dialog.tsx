@@ -63,11 +63,9 @@ export function SeoGbpDialog({
           Google ビジネスプロフィールを開く（別のタブ）
         </a>
         <div className="flex flex-col gap-2 pt-1">
-          <button type="button" data-autofocus className={`btn-primary ${btn}`} disabled={!canSave || pending} onClick={() => save("same")}>
-            同じです
-          </button>
           <a
             href={shopHref}
+            data-autofocus
             className={`btn-secondary ${btn} justify-center`}
             onClick={(e) => {
               if (!onNavigate) return;
@@ -77,6 +75,9 @@ export function SeoGbpDialog({
           >
             違うので店舗情報を直す
           </a>
+          <button type="button" className={`btn-secondary ${btn}`} disabled={!canSave || pending} onClick={() => save("same")}>
+            同じです
+          </button>
           <button type="button" className={`btn-secondary ${btn}`} disabled={!canSave || pending} onClick={() => save("none")}>
             ビジネスプロフィールを使っていません
           </button>

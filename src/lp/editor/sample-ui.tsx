@@ -7,12 +7,17 @@ import { FOCUS_RING, Modal } from "./modal";
 
 /** 見本の文が残っているときの案内(帯)・「未入力・見本の文」の一覧・公開の前の確認 */
 
-/** 一覧・確認の札(青)。文字がそのまま意味を持つ(色だけで見分けない) */
-export function FixTag({ children }: { children: React.ReactNode }) {
-  return (
-    <span className="inline-flex shrink-0 items-center rounded-full border border-[var(--tag-blue-border)] bg-[var(--tag-blue-bg)] px-2 py-0.5 text-[12px] leading-none font-medium whitespace-nowrap text-[var(--tag-blue-text)]">{children}</span>
-  );
+/** 一覧・確認の札。「未入力」だけ橙(amber)、ほかは青。文字がそのまま意味を持つ(色だけで見分けない) */
+const FIX_TAG_TONE = {
+  blue: "border-[var(--tag-blue-border)] bg-[var(--tag-blue-bg)] text-[var(--tag-blue-text)]",
+  amber: "border-[var(--tag-amber-border)] bg-[var(--tag-amber-bg)] text-[var(--tag-amber-text)]",
+} as const;
+export function FixTag({ children, tone = "blue" }: { children: React.ReactNode; tone?: keyof typeof FIX_TAG_TONE }) {
+  return <span className={`inline-flex shrink-0 items-center rounded-full border px-2 py-0.5 text-[12px] leading-none font-medium whitespace-nowrap ${FIX_TAG_TONE[tone]}`}>{children}</span>;
 }
+
+/** 見本の文は、書き換えると一覧・確認から消える(一覧と公開の前の確認の上に、1 行) */
+export const SAMPLE_GONE_NOTE = "見本の文は、1 文字でも書き換えると消えます。";
 
 const SAMPLE_BANNER_KEY = (pageId: number) => `lp-sample-banner:${pageId}`;
 
@@ -102,6 +107,11 @@ export function FixListPanel({ rows, onPick }: { rows: FixRow[]; onPick: (key: s
         未入力・見本の文({rows.length})
       </h3>
       <p className="text-[12px] leading-relaxed text-soft">押すと、その欄へ移ります。書くと、この一覧から消えます。</p>
+      {rows.some((r) => r.kind === "sample") && (
+        <p className="text-[12px] leading-relaxed text-soft" data-sample-gone-note>
+          {SAMPLE_GONE_NOTE}
+        </p>
+      )}
       <ul className="list text-[13px]" data-testid="fix-list">
         {rows.map((r) => (
           <li key={`${r.key}:${r.kind}`}>
@@ -109,7 +119,7 @@ export function FixListPanel({ rows, onPick }: { rows: FixRow[]; onPick: (key: s
               <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
                 {r.sectionLabel} › {r.name}
               </span>
-              <FixTag>{FIX_KIND_LABELS[r.kind]}</FixTag>
+              <FixTag tone={r.kind === "empty" ? "amber" : "blue"}>{FIX_KIND_LABELS[r.kind]}</FixTag>
             </button>
           </li>
         ))}
@@ -149,23 +159,31 @@ export const needsPublishCheck = (c: Pick<PublishCheck, "empty" | "sample">) => 
  * 行は 0 のものを出さない。場所の一覧は 5 件まで(「ほか N 件」)。Esc = 公開せずに閉じる(先に直す側と同じ扱いではなく、ただ閉じる)
  */
 export function PublishCheckDialog({ check, rows, onFix, onPublish, onClose, onPick }: { check: PublishCheck; rows: FixRow[]; onFix: () => void; onPublish: () => void; onClose?: () => void; onPick?: (key: string) => void }) {
-  const shown = rows.slice(0, 5);
+  // 未入力を先に出す(「ほか N 件」に未入力を残さない。未入力が 5 件より多いときは、未入力をすべて出す)。編集画面の一覧は、ページの上からの順のまま
+  const ordered = [...rows.filter((r) => r.kind === "empty"), ...rows.filter((r) => r.kind !== "empty")];
+  const emptyCount = rows.length - rows.filter((r) => r.kind !== "empty").length;
+  const shown = ordered.slice(0, Math.max(5, emptyCount));
   const figure = check.sample > 0 && check.sampleHasFigure;
   return (
     <Modal label="公開の前に、確かめてください" onClose={onClose ?? onFix} className="max-md:mb-0 max-md:w-full max-md:rounded-t-2xl md:w-[480px] md:rounded-2xl">
       <div className="flex max-h-[90dvh] flex-col gap-3 overflow-y-auto p-5" data-testid="publish-check">
         <h2 className="text-[18px] leading-snug font-semibold">公開の前に、確かめてください</h2>
+        {check.sample > 0 && (
+          <p className="text-[13px] leading-relaxed text-soft" data-sample-gone-note>
+            {SAMPLE_GONE_NOTE}
+          </p>
+        )}
         <ul className="space-y-2 text-[13px]" data-testid="publish-check-rows">
           {check.empty > 0 && (
             <li className="flex items-start gap-2">
-              <FixTag>未入力</FixTag>
+              <FixTag tone="amber">未入力</FixTag>
               <span className="leading-snug">{check.empty} か所に、まだ何も入っていません</span>
             </li>
           )}
           {check.sample > 0 && (
             <li className="flex items-start gap-2">
               <FixTag>見本の文</FixTag>
-              <span className="leading-snug">{check.sample} か所が、見本の文のままです{figure ? "(数字・価格を含む)" : ""}</span>
+              <span className="leading-snug">{check.sample} か所が、見本の文のままです{figure ? <span className="whitespace-nowrap">(数字・価格を含む)</span> : ""}</span>
             </li>
           )}
           {check.seoHigh > 0 && (
@@ -180,7 +198,7 @@ export function PublishCheckDialog({ check, rows, onFix, onPublish, onClose, onP
           <>
             <ul className="list text-[13px]" data-testid="sample-rows">
               {shown.map((r) => (
-                <li key={`${r.key}:${r.kind}`}>
+                <li key={`${r.key}:${r.kind}`} data-fix-kind={r.kind}>
                   {onPick ? (
                     <button type="button" onClick={() => onPick(r.key)} className={`flex min-h-11 w-full items-baseline gap-2 px-3 py-2 text-left hover:bg-hover ${FOCUS_RING}`}>
                       <span className="shrink-0 font-medium">{r.sectionLabel} › {r.name}</span>
@@ -195,7 +213,7 @@ export function PublishCheckDialog({ check, rows, onFix, onPublish, onClose, onP
                 </li>
               ))}
             </ul>
-            {rows.length > shown.length && <p className="text-[12px] text-soft">ほか {rows.length - shown.length} 件</p>}
+            {ordered.length > shown.length && <p className="text-[12px] text-soft">ほか {ordered.length - shown.length} 件</p>}
           </>
         )}
         <div className="flex flex-col-reverse gap-2 pt-1 sm:flex-row sm:justify-end">

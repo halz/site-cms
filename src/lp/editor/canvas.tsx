@@ -126,6 +126,9 @@ const SAMPLE_MARK_CLASS = "lp-sample-mark underline decoration-dotted decoration
  * 欄の中の文・色と、マウスを乗せたときの枠は、lp-style.css の `.lp-need-mark`(層の外の規則。Tailwind の utility は層の中にあり、層の外の案内文の規則が勝つため、ここには書けない)
  */
 const NEED_MARK_CLASS = "lp-need-mark outline-2 outline-dashed outline-[#d97706] outline-offset-2";
+/** 価格の欄(狭い表の右端に出る)だけは、案内の文を短くする(lp-style.css の `.lp-need-short`)。品名の欄が細くならないように */
+const NEED_SHORT_CLASS = "lp-need-short";
+const needClassOf = (path: string) => (/(^|\.)price$/.test(path) ? `${NEED_MARK_CLASS} ${NEED_SHORT_CLASS}` : NEED_MARK_CLASS);
 /** 文章 1 か所の目印のクラス(公開の確認の一覧から、その場所へ移るために使う) */
 /** 固定する値(打ち始めの判定): 短い・通常・長い / 列数を決める項目の数 */
 const freezeOf = (plan: ReadonlyMap<string, LpRhythm>) => ({
@@ -213,7 +216,7 @@ export function Canvas({
     <EditableText
       value={value}
       as={as}
-      className={marked.has(`${sectionId}\0${path}`) ? `${className ?? ""} ${SAMPLE_MARK_CLASS} ${sampleClass(sectionId, path)}` : needed.has(`${sectionId}\0${path}`) ? `${className ?? ""} ${NEED_MARK_CLASS} ${sampleClass(sectionId, path)}` : className}
+      className={marked.has(`${sectionId}\0${path}`) ? `${className ?? ""} ${SAMPLE_MARK_CLASS} ${sampleClass(sectionId, path)}` : needed.has(`${sectionId}\0${path}`) ? `${className ?? ""} ${needClassOf(path)} ${sampleClass(sectionId, path)}` : className}
       // 英字ラベル(新方式のページだけ): 空のあいだは、自動で入るラベルを薄い文字で見せる(公開ページに出るラベルと同じ)
       placeholder={(path === "eyebrow" && doc.theme.style !== undefined ? autoEyebrow(typeOf(doc, sectionId) as LpSectionType) : null) ?? placeholderFor(path, typeOf(doc, sectionId))}
       multiline={!isSingleLine(path, typeOf(doc, sectionId))}

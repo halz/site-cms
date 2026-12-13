@@ -296,6 +296,11 @@
   background: #fff6e5;
   padding-inline: 0.25rem;
 }
+/* 価格の欄(canvas.tsx の lp-need-short。狭い表の右端): 短い文・12px。品名の欄の幅を削らない。公開ページには lp-need-short も data-placeholder も無い = 影響しない */
+:where(.lp-need-mark.lp-need-short[data-placeholder]:empty)::before {
+  content: "入れてください";
+  font-size: 12px;
+}
 /* マウスを乗せている間も、橙の破線の枠(2px)のまま(EditableText の hover の細い薄紫の枠に置き換わらない)。フォーカス中は、フォーカスの枠(実線)を優先する */
 :where(.lp-need-mark:hover:not(:focus)) {
   outline: 2px dashed #d97706;

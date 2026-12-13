@@ -137,7 +137,7 @@ export function SelectField({ label, value, options, onChange, hint }: { label: 
       <label className="label" htmlFor={id}>
         {label}
       </label>
-      <select id={id} className="field" value={value} onChange={(e) => onChange(e.target.value)}>
+      <select id={id} className="field max-sm:min-h-11" value={value} onChange={(e) => onChange(e.target.value)}>
         {options.map((o) => (
           <option key={o.value} value={o.value}>
             {o.label}
@@ -359,15 +359,15 @@ export function ListEditor<T extends Record<string, unknown>>({
     <div className="space-y-3">
       {items.map((it, i) => (
         <fieldset key={i} className="space-y-2.5 rounded-lg border border-border p-3">
-          <div className="flex items-center gap-1">
-            <legend className="flex-1 text-[12px] font-medium text-soft">{itemLabel(i)}</legend>
-            <button type="button" className="btn-icon-ghost" aria-label={`${itemLabel(i)}を上へ`} disabled={i === 0} onClick={() => move(i, -1)}>
+          <div className="flex items-center gap-1 max-sm:flex-wrap">
+            <legend className="flex-1 text-[12px] font-medium text-soft max-sm:min-w-24">{itemLabel(i)}</legend>
+            <button type="button" className="btn-icon-ghost max-sm:size-11" aria-label={`${itemLabel(i)}を上へ`} disabled={i === 0} onClick={() => move(i, -1)}>
               <ChevronUp />
             </button>
-            <button type="button" className="btn-icon-ghost" aria-label={`${itemLabel(i)}を下へ`} disabled={i === items.length - 1} onClick={() => move(i, 1)}>
+            <button type="button" className="btn-icon-ghost max-sm:size-11" aria-label={`${itemLabel(i)}を下へ`} disabled={i === items.length - 1} onClick={() => move(i, 1)}>
               <ChevronDown />
             </button>
-            <button type="button" className="btn-icon-ghost text-danger hover:text-danger" aria-label={`${itemLabel(i)}を削除`} onClick={() => onItems(items.filter((_, j) => j !== i))}>
+            <button type="button" className="btn-icon-ghost text-danger hover:text-danger max-sm:size-11" aria-label={`${itemLabel(i)}を削除`} onClick={() => onItems(items.filter((_, j) => j !== i))}>
               <TrashIcon />
             </button>
           </div>
@@ -416,12 +416,12 @@ export function GalleryField({
   };
   return (
     <div className="space-y-3">
+      {images.length > 0 && <AiDraftSharedNotes prefix={notes} />}
       {images.length > 0 && (
-        <p className="text-[12px] leading-relaxed text-soft">
-          「キャプション」は写真の下に出ます。「写真の説明」: {ALT_HINT}
+        <p className="text-[12px] leading-relaxed text-soft" data-gallery-hint>
+          「キャプション」は写真の下に出ます。「写真の説明」は、検索や読み上げのために使います。画面には出ません。空のままなら、近くの文字を使います。
         </p>
       )}
-      {images.length > 0 && <AiDraftSharedNotes prefix={notes} />}
       {images.map((im, i) => (
         <div key={`${im.src}-${i}`} className="flex gap-3 rounded-lg border border-border p-2">
           {/* eslint-disable-next-line @next/next/no-img-element -- アップロードした写真の確認 */}

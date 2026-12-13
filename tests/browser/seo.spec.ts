@@ -373,7 +373,8 @@ test.describe("設定画面(幅 1280)", () => {
     await expect(sw(page, "aiTraining")).toHaveAttribute("aria-checked", "false");
     await expect(sw(page, "aiTraining")).toContainText("オフ");
     await expect(sw(page, "indexable")).toContainText("オン");
-    await expect(page.getByText("画面の名前は変わることがあります").first()).toBeVisible();
+    await expect(page.getByText("画面の名前は変わることがあります")).toHaveCount(1);
+    await expect(page.getByText("画面の名前は変わることがあります")).toBeVisible();
     // 専門用語を画面に出さない
     const text = await page.locator("main").innerText();
     for (const w of ["SEO", "OGP", "クローラー", "JSON-LD", "robots.txt"]) expect(text, w).not.toContain(w);
