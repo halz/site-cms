@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 import { defaultProps, LP_SECTION_TYPES, LP_SECTIONS, normalizeLpDoc, normalizeProps, type LpDoc, variantUsesImage } from "@/lp/core/doc";
 import { checkPalette } from "@/lp/core/color";
 import { styledColors } from "@/lp/core/style";
-import { SAMPLE_MIN_LENGTH, sampleLeft, stringLeaves } from "@/lp/core/sample";
+import { SAMPLE_MIN_LENGTH, sampleHash, sampleLeft, stringLeaves } from "@/lp/core/sample";
 import { setSectionProp } from "@/lp/core/edit";
 import { FULL_DATA, EMPTY_DATA } from "@/lp/core/__tests__/fixtures";
 import { LpView } from "@/lp/ui/lp-view";
@@ -397,5 +397,132 @@ describe("縮小表示・大きく見る用のお店のデータ", () => {
     const r = previewData(FULL_DATA, LP_TEMPLATES[1]);
     expect(r.usingExample).toBe(false);
     expect(r.data).toBe(FULL_DATA);
+  });
+});
+
+/**
+ * 見本の文章: お店の事実かもしれない言い切りを、「◯◯」に直した(まとめの直し C の C1)。
+ * 産地・仕入れ / 効果・安全 / 資格・受賞・認定 / 年数・実績 / 約束(速さ・自社・担当)の言い切りは、お店によっては本当ではない。
+ * 雰囲気・一般的な説明(「ゆっくり過ごせる」「ていねいに」など)は、このまま。
+ */
+const FACT_WORDS = [
+  // 産地・仕入れ
+  "農家", "産直", "国産", "地場産", "朝採れ", "無農薬", "有機", "オーガニック",
+  // 効果・安全
+  "頭皮にやさしい", "髪にやさしい", "低刺激", "植物由来", "無添加", "ノンシリコン", "負担の少ない", "耐久性のある", "安全に長く",
+  // 資格・受賞・認定
+  "受賞", "認定", "認証", "有資格", "ミシュラン", "ランキング", "日本一", "唯一",
+  // 年数・実績
+  "創業[^か]", "老舗", "周年", "[0-9０-９]+ ?年(以上|の実績|続い)",
+  // 約束・体制
+  "最短でお", "すぐにお(届け|出し|ご案内)", "すぐ駆けつけ", "駆けつけ", "ずっとご一緒", "自社(工場|で|の|と)", "地元の職人", "近くの職人", "近くの農家", "手ごねの", "はじめての方が多く", "お客様も多く",
+];
+const FACT_RE = new RegExp(FACT_WORDS.join("|"));
+
+/** 直した文: [見本の ID, 前の文, 今の文]。前の文は「◯」なしの言い切り・今の文は「◯」入り(見本の文として数える) */
+const FACT_FIXED: readonly (readonly [string, string, string])[] = [
+  ["restaurant-greige", "素材はなるべく近くの農家さんから。", "素材はなるべく ◯◯ から。"],
+  ["restaurant-greige", "野菜や卵は、近くの農家さんから届くものを中心に使っています。", "野菜や卵は、◯◯ から届くものを中心に使っています。"],
+  ["restaurant-greige", "ソースも、スープも、デザートも、店で毎日仕込んでいます。", "ソースも、スープも、◯◯ も、店で毎日仕込んでいます。"],
+  ["restaurant-greige", "カウンターもあり、ひとりのお客様も多くいらっしゃいます。", "カウンターが ◯ 席あり、ひとりのお客様も気軽にお過ごしいただけます。"],
+  ["restaurant-greige", "手ごねの肉を、じっくり焼き上げました。", "◯◯ の肉を、じっくり焼き上げました。"],
+  ["restaurant-greige", "プリンと焼き菓子を、毎朝焼いています。", "◯◯ を、ていねいに焼いています。"],
+  ["restaurant-wa", "仕入れは、その日の朝に決めます。だしは毎日ひき、味つけは控えめに。", "仕入れは、◯◯ に決めます。だしは ◯◯ から引き、味つけは控えめに。"],
+  ["restaurant-wa", "その季節、その土地でいちばんおいしい食材を選びます。", "その季節に合う食材を、◯◯ から選びます。"],
+  ["restaurant-wa", "昆布とかつお節から、毎日ひいています。味の土台となるものだから、手を抜きません。", "◯◯ と ◯◯ から、だしをひいています。味の土台となるものだから、大切にしています。"],
+  ["restaurant-wa", "小さなカウンターの店として始まりました。", "◯◯ の店として始まりました。"],
+  ["restaurant-wa", "ご家族のお祝いや会食のため、落ち着いた個室を設けました。", "ご家族のお祝いや会食のため、◯◯ を設けました。"],
+  ["restaurant-street", "ビール、ハイボール、サワー、日本酒まで、そろえています。", "ビール、ハイボール、サワー、日本酒まで、◯◯ 種類以上そろえています。"],
+  ["restaurant-street", "名物の唐揚げは、いつも私が揚げています。", "名物の ◯◯ は、いつも私が担当しています。"],
+  ["salon-luxe", "少人数で、ていねいにお迎えします。", "◯ 名のスタッフで、ていねいにお迎えします。"],
+  ["salon-natural", "頭皮にやさしい植物由来の染料で、自然なつやを出します。", "◯◯ 由来の染料で、自然なつやを出します。"],
+  ["salon-natural", "髪と頭皮の状態を見ながら、負担の少ない方法をお選びします。", "◯◯ の薬剤を使い、髪と頭皮の状態を見ながら方法をお選びします。"],
+  ["salon-natural", "はい。はじめての方が多く、お話をうかがってから進めますのでご安心ください。", "はい。お話をうかがってから進めますので、はじめての方もご安心ください。"],
+  ["salon-pop", "髪の状態を見て、色を入れる順番や薬剤をひとつずつ選びます。", "髪の状態を見て、色を入れる順番や薬剤をひとつずつ選びます。◯◯ で、ダメージを抑えます。"],
+  ["salon-pop", "色持ちとつやを助けます。", "◯◯ を使い、色持ちとつやを助けます。"],
+  ["sign-brand", "自社と提携の工房で、素材の質感まで丁寧に仕上げます。", "◯◯ の工房で、素材の質感まで丁寧に仕上げます。"],
+  ["sign-catalog", "切り文字、シート、電飾、塗装まで自社の工場で製作します。", "切り文字、シート、電飾、塗装まで ◯◯ で製作します。"],
+  ["sign-catalog", "耐久性のあるフィルムを使います。", "◯◯ の、耐久性のあるフィルムを使います。"],
+  ["sign-catalog", "安全に長くお使いいただけます。", "◯◯ の点検で、安全に長くお使いいただけます。"],
+  ["sign-catalog", "自社工場で製作し、現地で施工します。", "◯◯ で製作し、現地で施工します。"],
+  ["sign-catalog", "さまざまな業種のお客様にご利用いただいています。", "◯◯ など、さまざまな業種のお客様にご利用いただいています。"],
+  ["sign-local", "お店の看板から会社のサインまで、デザインから取り付けまで自社で一貫して手がけます。", "お店の看板から会社のサインまで、デザインから取り付けまで、◯◯ が一貫して手がけます。"],
+  ["sign-local", "地域で続けてきた実績を、数字でご紹介します。", "◯◯ で続けてきた実績を、数字でご紹介します。"],
+  ["sign-local", "デザイン、製作、取り付けまでをひとつの窓口で行います。", "デザイン、製作、取り付けまでを、◯◯ がひとつの窓口で行います。"],
+  ["sign-local", "近くの職人が状況を見てご案内します。", "◯◯ 以内を目安に、状況を見てご案内します。"],
+  ["sign-local", "ご相談から取り付けまで、担当がずっとご一緒します。", "ご相談から取り付けまで、◯◯ がご一緒します。"],
+  ["sign-local", "製作から取り付けまでを、自社の職人が行います。", "製作から取り付けまでを、◯◯ の職人が行います。"],
+  ["sign-local", "地域のお店や会社から、ご依頼をいただいています。", "◯◯ のお店や会社から、ご依頼をいただいています。"],
+  ["sign-sales", "看板の見積もり、最短でお届けします。", "看板の見積もり、◯◯ 以内にお届けします。"],
+  ["sign-sales", "概算をすぐにお出しします。", "概算を ◯◯ 以内にお出しします。"],
+  ["sign-sales", "日程を、最初にお伝えします。", "日程を、◯◯ までにお伝えします。"],
+  ["sign-sales", "窓、シャッター、車両に、短い日数で施工します。", "窓、シャッター、車両に、◯日ほどで施工します。"],
+  ["sign-sales", "ご注文後、すぐに製作して取り付けます。", "ご注文後、◯日ほどで製作して取り付けます。"],
+  ["sign-sales", "写真と寸法があれば、すぐにご案内できます。", "写真と寸法があれば、◯◯ 以内にご案内できます。"],
+];
+/** 事実の言い切りをやめて、だれにでも当てはまる文にしたもの(「◯」は要らない。見本の文としては、作成時の指紋で数える) */
+const NO_MARK = new Set(["はい。お話をうかがってから進めますので、はじめての方もご安心ください。"]);
+/** 直した見出し・ラベル(短いので、見本の文としては数えない): 前の言い切りが、どの見本にも残っていない */
+const FACT_HEADS = ["近くの食材", "自社工場で製作", "髪にやさしい薬剤選び", "ダメージを抑える工夫", "見積もりが早い", "納期が読める", "デザインから取り付けまで自社で", "取り付け後もすぐ駆けつけます", "個室をつくる", "すぐに伺えるエリア", "自社の職人の人数", "地元の職人が"];
+
+describe("見本の文章: お店の事実かもしれない言い切りは、「◯◯」にしてある(C1)", () => {
+  const leavesOf = (t: (typeof LP_TEMPLATES)[number]) => [
+    { where: "summary", value: t.summary },
+    ...t.tags.map((v, i) => ({ where: `tags.${i}`, value: v })),
+    ...t.sections.flatMap((s) => stringLeaves(s.props).map(({ path, value }) => ({ where: `${s.type}.${path}`, value }))),
+  ];
+
+  it.each(LP_TEMPLATES.map((t) => [t.id, t] as const))("%s: 探した言葉(事実の言い切り)が、「◯」も「例:」もない文に 0 件", (_id, t) => {
+    const hits = leavesOf(t).filter(({ value }) => FACT_RE.test(value) && !value.includes("◯") && !value.trim().startsWith("例:"));
+    expect(hits.map((h) => `${h.where}: ${h.value}`)).toEqual([]);
+  });
+
+  it("探す言葉の検査は、前の文を足すと拾う(0 件が、言葉を探せていない結果ではない)", () => {
+    const caught = FACT_FIXED.filter(([, before]) => FACT_RE.test(before));
+    expect(caught.length).toBeGreaterThanOrEqual(15);
+    expect(FACT_RE.test("素材はなるべく近くの農家さんから。")).toBe(true);
+    expect(FACT_RE.test("頭皮にやさしい植物由来の染料です。")).toBe(true);
+    expect(FACT_RE.test("素材はなるべく ◯◯ から。")).toBe(false);
+  });
+
+  it.each(LP_TEMPLATES.map((t) => [t.id, t] as const))("%s: 前の文・前の見出しが残っていない", (_id, t) => {
+    const all = leavesOf(t).map((l) => l.value);
+    for (const [id, before] of FACT_FIXED) {
+      if (id !== t.id) continue;
+      // 前の文が、「◯」のない文として残っていない(「◯」入りの文の一部として残るのはよい)
+      expect(all.some((v) => v.includes(before) && !v.includes("◯")), `前の文: ${before}`).toBe(false);
+    }
+    for (const head of FACT_HEADS) expect(all.some((v) => v === head || v.includes(head)), `前の見出し: ${head}`).toBe(false);
+  });
+
+  it.each(FACT_FIXED.map((f) => [f[0], f[2], f] as const))("%s: 直した文「%s」は、「◯」を含み、見本から作ったページの「見本の文」に数えられる", (id, _label, [, , now]) => {
+    const t = LP_TEMPLATES.find((x) => x.id === id)!;
+    const doc = buildTemplateDoc(t, counter());
+    const found = doc.sections.flatMap((s) => stringLeaves(s.props).filter((l) => l.value.includes(now)).map((l) => ({ id: s.id, ...l })));
+    expect(found.length, `見本の中にある: ${now}`).toBeGreaterThan(0);
+    const left = sampleLeft(doc);
+    for (const f of found) {
+      // 言い切りをやめて、一般の文にしたもの(◯ は要らない)は、指紋で数える
+      if (!NO_MARK.has(now)) expect(f.value, "「◯」を含む").toContain("◯");
+      expect(left.items.some((i) => i.sectionId === f.id && i.path === f.path), `見本の文の一覧(sampleLeft)に入る: ${f.path}`).toBe(true);
+    }
+  });
+
+  it.each(FACT_FIXED.map((f) => [f[0], f[1], f] as const))("%s: すでにあるページ(前の文 + 作成時の指紋)の数え方は、直す前と同じ: 「%s」", (id, _label, [, before, now]) => {
+    const t = LP_TEMPLATES.find((x) => x.id === id)!;
+    const doc = buildTemplateDoc(t, counter());
+    const target = doc.sections.flatMap((s) => stringLeaves(s.props).filter((l) => l.value.includes(now)).map((l) => ({ id: s.id, ...l })))[0];
+    // 直す前に作ったページ: 前の文(「◯」なし)が入っていて、その指紋が保存されている
+    const oldLeaf = target.value.replace(now, before);
+    expect(oldLeaf).not.toContain("◯");
+    const old = json(doc) as LpDoc;
+    const edited = setSectionProp(old, target.id, target.path, oldLeaf) as LpDoc;
+    const withHash: LpDoc = { ...edited, sample: { template: t.id, hashes: { ...doc.sample!.hashes, [`${target.id}.${target.path}`]: sampleHash(oldLeaf) } } };
+    const counted = sampleLeft(withHash).items.some((i) => i.sectionId === target.id && i.path === target.path);
+    // 前の文が 10 文字以上なら、指紋で今までどおり数える(見本のコードが変わっても、ページが持つ指紋で決まる)
+    expect(counted, oldLeaf.length >= SAMPLE_MIN_LENGTH ? "指紋で数える" : "短い文は、もともと数えない").toBe(oldLeaf.length >= SAMPLE_MIN_LENGTH);
+    // 書き換えたら、数えない(今までどおり)
+    const rewritten = setSectionProp(withHash, target.id, target.path, "お店の内容に書き換えた文章です。") as LpDoc;
+    expect(sampleLeft(rewritten).items.some((i) => i.sectionId === target.id && i.path === target.path)).toBe(false);
   });
 });

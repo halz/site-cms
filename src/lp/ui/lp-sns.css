@@ -70,6 +70,9 @@
   font-size: 15px;
   font-weight: var(--s-strong);
   line-height: 1.4;
+  /* 3 列の狭い枠でも、「Facebook ペー / ジ」のように言葉の途中で折らない(空白の所で折る)。入りきらない長い言葉だけ、枠の端で折る */
+  word-break: keep-all;
+  overflow-wrap: anywhere;
 }
 :where(.lp-sns-sub) {
   display: block;
@@ -126,6 +129,11 @@
   width: 100%;
   overflow: hidden;
   background: var(--lp-bg);
+}
+/* 押す前の同意カード: 本体がページの色のままだと、ナチュラルなどで枠が消えて文字が浮く。1px の枠を、いまの色(--lp-muted)で内側に引く(大きさは変わらない) */
+:where(.lp-sns-emb[data-state="consent"]) {
+  outline: 1px solid var(--lp-muted);
+  outline-offset: -1px;
 }
 :where(.lp-sns-emb[data-state="failed"]) {
   min-height: 120px;

@@ -34,7 +34,8 @@ export function SettingsForm({ settings }: { settings: ShopSettings }) {
           </div>
           <div>
             <label className="label" htmlFor="shopPhone">電話番号</label>
-            <input id="shopPhone" name="shopPhone" type="tel" className="field" defaultValue={settings.shopPhone} />
+            <input id="shopPhone" name="shopPhone" type="tel" className="field" defaultValue={settings.shopPhone} aria-describedby="shopPhoneNote" />
+            <p id="shopPhoneNote" className="mt-1.5 text-[12px] leading-relaxed text-soft">番号だけを入れてください(補足は、営業時間の欄に)</p>
           </div>
         </div>
         <div>

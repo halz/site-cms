@@ -9,6 +9,18 @@ import type { InfoKind, InfoRow } from "./def";
 
 const WEEKDAYS = ["日", "月", "火", "水", "木", "金", "土"];
 const TEL = (v: string) => v.replace(/[^\d+]/g, "");
+/** 電話番号に補足(「(受付は…)」など)が続くとき、番号の部分だけ途中で折り返さない。補足がなければ文字のまま(HTML は変えない) */
+const PHONE_HEAD = /^(\+?\d[\d\-‐−ー ]*\d)(?=\s*[(（])/;
+function phoneText(v: string): ReactNode {
+  const m = PHONE_HEAD.exec(v);
+  if (!m) return v;
+  return (
+    <>
+      <span className="whitespace-nowrap">{m[1]}</span>
+      {v.slice(m[1].length)}
+    </>
+  );
+}
 const MAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 /** attrs = 編集画面の項目の印(自分で足した行だけ。店舗情報から自動で入る行には付けない) */
@@ -23,7 +35,7 @@ function shopLines(data: Pick<LpSources, "shop">, k: LpLook): Line[] {
   const line = (key: string, label: string, value: ReactNode, isTel = false): Line => ({ key, label, value, empty: false, tel: isTel });
   return [
     ...(shop.address.trim() ? [line("address", "住所", <span key="a" className="whitespace-pre-line">{shop.address}</span>)] : []),
-    ...(tel ? [line("tel", "電話", <a key="t" href={`tel:${tel}`} className={`${linkClass} tabular-nums${k.cls("lp-time")}`}>{shop.phone}</a>, true)] : []),
+    ...(tel ? [line("tel", "電話", <a key="t" href={`tel:${tel}`} className={`${linkClass} tabular-nums${k.cls("lp-time")}`}>{phoneText(shop.phone)}</a>, true)] : []),
     line("hours", "営業時間", <span key="h" className={`tabular-nums${k.cls("lp-time")}`}>{minToHm(shop.openMin)}〜{minToHm(shop.closeMin)}</span>),
     ...(closed.length ? [line("closed", "定休日", `${closed.join("・")}曜日`)] : []),
   ];

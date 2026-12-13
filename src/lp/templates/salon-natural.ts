@@ -54,7 +54,7 @@ export const SALON_NATURAL: LpTemplate = {
           note: "",
           rows: [
             { name: "カラー", price: "¥◯,◯◯◯", from: false, unit: "", duration: "約◯分", desc: "やわらかな色合いで、肌なじみよく仕上げます。", tag: "", photo: null, photoAlt: "" },
-            { name: "ハーブカラー", price: "¥◯,◯◯◯", from: true, unit: "", duration: "約◯分", desc: "頭皮にやさしい植物由来の染料で、自然なつやを出します。", tag: "", photo: null, photoAlt: "" },
+            { name: "ハーブカラー", price: "¥◯,◯◯◯", from: true, unit: "", duration: "約◯分", desc: "◯◯ 由来の染料で、自然なつやを出します。", tag: "", photo: null, photoAlt: "" },
           ],
         },
         {
@@ -75,7 +75,7 @@ export const SALON_NATURAL: LpTemplate = {
       lead: "",
       items: [
         { title: "ていねいなカウンセリング", body: "ご希望だけでなく、普段のお手入れや朝の支度も聞いて、無理のない形をご提案します。" },
-        { title: "髪にやさしい薬剤選び", body: "髪と頭皮の状態を見ながら、負担の少ない方法をお選びします。" },
+        { title: "薬剤選びのこだわり", body: "◯◯ の薬剤を使い、髪と頭皮の状態を見ながら方法をお選びします。" },
         { title: "ご自宅で再現しやすい仕上がり", body: "乾かし方やスタイリングのコツを、その場でお伝えします。" },
       ],
     }),
@@ -114,7 +114,7 @@ export const SALON_NATURAL: LpTemplate = {
     sec("faq", "accordion", {
       heading: "よくある質問",
       items: [
-        { q: "はじめてでも行きやすいですか？", a: "はい。はじめての方が多く、お話をうかがってから進めますのでご安心ください。" },
+        { q: "はじめてでも行きやすいですか？", a: "はい。お話をうかがってから進めますので、はじめての方もご安心ください。" },
         { q: "お子様連れでも大丈夫ですか？", a: "例: お子様連れも歓迎です。ご予約のときにお知らせください。" },
         { q: "予約の変更はできますか？", a: "例: ◯日前までにご連絡いただければ、変更できます。" },
         { q: "支払い方法を教えてください。", a: "例: 現金・クレジットカード・◯◯Pay に対応しています。" },

@@ -9,6 +9,7 @@ import { join } from "node:path";
 import type { Locator, Page } from "@playwright/test";
 import { normalizeLpDoc } from "@/lp/core/doc";
 import { SNS_LOAD_TIMEOUT_MS } from "@/lp/core/sns";
+import { LP_STYLE_IDS } from "@/lp/core/style";
 import { expect, openDb, test } from "./fixtures";
 import { fakeExternals, deletePages, insertPage, item, type Item, SNS_SETTING_KEYS, SPACER, snsDoc, URLS } from "./sns-util";
 import { restoreSteps, type SavedSetting, takeBaseline, writeSetting } from "./settings-baseline";
@@ -748,5 +749,180 @@ test.describe("ページの下の SNS のバッジ", () => {
     await expect(page.locator("footer ul a[aria-label$='（新しいタブで開きます）']")).toHaveCount(0);
     const foot = await page.locator("footer").innerHTML();
     for (const w of ["x.com", "line.me"]) expect(foot, `${w} は登録していないので出ない`).not.toContain(w);
+  });
+});
+
+test.describe("電話番号の行(設定の補足の注意書き・番号の途中で折り返さない)", () => {
+  const PHONES = ["03-1234-5678(受付は午前 10 時から午後 6 時まで・日曜を除く)", "03-1234-5678（平日のみ・祝日はお休みです）", "090-1234-5678 (店長直通・つながらないときは留守電へ)"];
+
+  test("設定 → 店舗情報: 電話番号の欄の下に 1 行の注意書き(欄から読み上げにもつながる)", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 900 });
+    await page.goto("/admin/settings");
+    const input = page.locator("#shopPhone");
+    const note = page.getByText("番号だけを入れてください(補足は、営業時間の欄に)", { exact: true });
+    await expect(note).toBeVisible();
+    await expect(input).toHaveAttribute("aria-describedby", await note.getAttribute("id") ?? "");
+    const [ib, nb] = await Promise.all([input.boundingBox(), note.boundingBox()]);
+    expect(nb!.y, "注意書きは入力欄の下").toBeGreaterThanOrEqual(ib!.y + ib!.height - 0.5);
+    expect(nb!.x, "注意書きは電話番号の欄と同じ左端").toBeCloseTo(ib!.x, 0);
+    // 入力の検査は変えない: 補足つきの文字も、そのまま入れられる
+    await input.fill(PHONES[0]);
+    await expect(input).toHaveValue(PHONES[0]);
+  });
+
+  test("公開ページの情報の表・アクセス: 補足つきの電話番号でも、番号は途中で折り返さない(幅 320・390)・横にはみ出さない", async ({ page }) => {
+    await setLp({});
+    const base = baseline!.shop.value ? (JSON.parse(baseline!.shop.value) as object) : {};
+    try {
+      for (const [i, phone] of PHONES.entries()) {
+        await writeSetting("shop", { ...base, shopName: "テスト美容室", shopPhone: phone, shopAddress: "東京都千代田区1-1" });
+        const doc = normalizeLpDoc({
+          meta: { title: "", description: "" },
+          sections: [
+            { id: "h1", type: "hero", props: { title: "テスト店のご案内" } },
+            { id: "info1", type: "info", variant: "table", props: { heading: "店舗情報", rows: [], shopRows: true } },
+            { id: "acc1", type: "access", props: {} },
+          ],
+        });
+        await insertPage(created, slug(`phone${i}`), `p10 電話 ${i}`, doc);
+        for (const width of [320, 390]) {
+          await page.setViewportSize({ width, height: 900 });
+          await page.goto(`/${slug(`phone${i}`)}`);
+          const result = await page.evaluate(() => {
+            const rows: { where: string; num: string; lines: number; sup: boolean }[] = [];
+            for (const a of Array.from(document.querySelectorAll('a[href^="tel:"]'))) {
+              const w = document.createTreeWalker(a, NodeFilter.SHOW_TEXT);
+              const head = (a.textContent ?? "").match(/^\+?\d[\d\- ]*\d/);
+              if (!head) continue;
+              // 番号の文字の範囲(a の先頭から、番号の長さ)が、何行にまたがるか
+              const range = document.createRange();
+              let left = head[0].length;
+              let started = false;
+              while (left > 0 && w.nextNode()) {
+                const n = w.currentNode as Text;
+                const len = Math.min(n.length, left);
+                if (!started) { range.setStart(n, 0); started = true; }
+                range.setEnd(n, len);
+                left -= len;
+              }
+              const lines = new Set(Array.from(range.getClientRects()).map((r) => Math.round(r.top))).size;
+              rows.push({ where: a.closest("dl") ? "info" : a.closest("section")?.querySelector("h2") ? "access" : "other", num: head[0], lines, sup: (a.textContent ?? "").length > head[0].length });
+            }
+            return { rows, fit: document.documentElement.scrollWidth <= window.innerWidth };
+          });
+          expect(result.fit, `幅 ${width}・${phone}: 横にはみ出さない`).toBe(true);
+          expect(result.rows.some((r) => r.where === "info"), `幅 ${width}・${phone}: 情報の表に電話の行がある`).toBe(true);
+          for (const r of result.rows) {
+            expect(r.sup, `${r.where}: 補足も残っている`).toBe(true);
+            expect(r.lines, `幅 ${width}・${r.where}・${r.num}: 番号は 1 行`).toBe(1);
+          }
+        }
+      }
+    } finally {
+      await writeSetting("shop", { ...base, shopName: "テスト美容室", shopPhone: "03-1234-5678", shopAddress: "東京都千代田区1-1" });
+    }
+  });
+});
+
+test.describe("同意カードの枠(C5)・編集画面の狭い枠の見出し(C7)", () => {
+  /** スタイルを決めたページ(SNS は YouTube と X。設定「確認する」がオンのとき、どちらも同意カードになる) */
+  const styled = (style: string) =>
+    normalizeLpDoc({
+      meta: { title: "", description: "" },
+      theme: { palette: "linen", font: "style", style, color: { kind: "style" } },
+      sections: [
+        { id: "h1", type: "hero", props: { title: "テスト店のご案内" } },
+        { id: "sns1", type: "sns", variant: "cards", props: { eyebrow: "", heading: "SNS・動画", lead: "", items: [item("youtube", "動画"), item("x", "投稿")] } },
+      ],
+    });
+
+  test("5 つのスタイル × 幅 390・1100: 同意カードに 1px の枠があり、線と(カード・ページの)背景の差は 3:1 以上", async ({ page }) => {
+    await setLp({ confirmEmbeds: true });
+    await fakeExternals(page);
+    for (const style of LP_STYLE_IDS) {
+      const path = `/${slug(`cframe-${style}`)}`;
+      await insertPage(created, slug(`cframe-${style}`), `p10 枠 ${style}`, styled(style));
+      for (const width of [390, 1100]) {
+        await page.setViewportSize({ width, height: 900 });
+        await page.goto(path);
+        const consent = page.locator(".lp-sns-emb[data-state='consent']");
+        await expect(consent).toHaveCount(2);
+        const r = await consent.first().evaluate((el) => {
+          const px = (c: string) => {
+            const cv = document.createElement("canvas");
+            cv.width = cv.height = 1;
+            const g = cv.getContext("2d", { willReadFrequently: true })!;
+            g.fillStyle = "#000";
+            g.clearRect(0, 0, 1, 1);
+            g.fillStyle = c;
+            g.fillRect(0, 0, 1, 1);
+            const d = g.getImageData(0, 0, 1, 1).data;
+            return [d[0], d[1], d[2], d[3]];
+          };
+          const lum = ([r, g, b]: number[]) => {
+            const f = (v: number) => { const x = v / 255; return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; };
+            return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b);
+          };
+          const ratio = (a: string, b: string) => { const [x, y] = [lum(px(a)), lum(px(b))]; return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+          const cs = getComputedStyle(el);
+          const card = getComputedStyle(el.closest(".lp-sns-card")!);
+          const line = cs.outlineStyle !== "none" && parseFloat(cs.outlineWidth) > 0 ? { w: parseFloat(cs.outlineWidth), c: cs.outlineColor, kind: "outline" } : cs.borderTopStyle !== "none" && parseFloat(cs.borderTopWidth) > 0 ? { w: parseFloat(cs.borderTopWidth), c: cs.borderTopColor, kind: "border" } : null;
+          const box = el.getBoundingClientRect();
+          const cardBox = el.closest(".lp-sns-card")!.getBoundingClientRect();
+          return { line, vsEmb: line ? ratio(line.c, cs.backgroundColor) : 0, vsCard: line ? ratio(line.c, card.backgroundColor) : 0, inside: box.left >= cardBox.left - 0.5 && box.right <= cardBox.right + 0.5, fit: document.documentElement.scrollWidth <= window.innerWidth };
+        });
+        const at = `${style}/${width}`;
+        expect(r.line, `${at}: 枠がある`).not.toBeNull();
+        expect(r.line!.w, `${at}: 枠は 1px`).toBe(1);
+        expect(r.vsEmb, `${at}: 線と同意カードの背景の差(3:1 以上)`).toBeGreaterThanOrEqual(3);
+        expect(r.vsCard, `${at}: 線とカードの背景の差(3:1 以上)`).toBeGreaterThanOrEqual(3);
+        expect(r.inside, `${at}: カードの外へはみ出さない(浮かない)`).toBe(true);
+        expect(r.fit, `${at}: 横にはみ出さない`).toBe(true);
+        await shot(page.locator(".lp-sns-card").first(), `consent-frame-${style}-${width}.png`);
+      }
+    }
+  });
+
+  test("3 列の狭い枠(公開ページ 幅 800・編集画面 幅 1280): 見出しは単語の途中で折れない(「Facebook / ページ」)", async ({ page }) => {
+    await setLp({});
+    await fakeExternals(page);
+    const id = await insertPage(created, slug("c7"), "p10 狭い枠の見出し", snsDoc("cards", [{ kind: "facebook", url: URLS.facebook, title: "Facebook ページ" }, item("youtube", "新作のご案内動画"), { kind: "instagram", url: URLS.instagram, title: "Instagram の投稿" }]));
+    const lines = () =>
+      page.evaluate(() =>
+        Array.from(document.querySelectorAll(".lp-sns-card .lp-sns-name")).map((e) => {
+          const t = e.firstChild as Text;
+          const out: string[] = [];
+          let cur = "";
+          let top = -1;
+          const r = document.createRange();
+          for (let i = 0; i < t.length; i++) {
+            r.setStart(t, i);
+            r.setEnd(t, i + 1);
+            const b = r.getClientRects()[0];
+            if (!b) continue;
+            if (Math.round(b.top) !== top) { if (cur) out.push(cur); cur = ""; top = Math.round(b.top); }
+            cur += t.data[i];
+          }
+          if (cur) out.push(cur);
+          return { box: Math.round(e.getBoundingClientRect().width), lines: out.map((l) => l.trim()) };
+        }),
+      );
+    // 公開ページ(幅 800 = 3 列・見出しの枠は 106px)
+    await page.setViewportSize({ width: 800, height: 900 });
+    await page.goto(`/${slug("c7")}`);
+    await expect(page.locator(".lp-sns-card")).toHaveCount(3);
+    let got = await lines();
+    expect(got[0].box, "見出しの枠は狭い(3 列)").toBeLessThan(130);
+    expect(got[0].lines, "公開ページ").toEqual(["Facebook", "ページ"]);
+    expect(got[2].lines, "公開ページ").toEqual(["Instagram", "の投稿"]);
+    // 編集画面(幅 1280 のとき、見出しの枠は 123px)
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto(`/admin/lp-editor/${id}`);
+    await expect(page.locator("[data-lp-canvas] .lp-sns-card")).toHaveCount(3);
+    got = await lines();
+    expect(got[0].box, "見出しの枠は狭い(3 列)").toBeLessThan(130);
+    expect(got[0].lines, "編集画面").toEqual(["Facebook", "ページ"]);
+    expect(got[2].lines, "編集画面").toEqual(["Instagram", "の投稿"]);
+    expect(got[1].lines.join(""), "日本語だけの見出しは、枠に入る長さなら折らない").toBe("新作のご案内動画");
   });
 });

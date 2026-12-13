@@ -28,7 +28,7 @@ export const SIGN_CATALOG: LpTemplate = {
         { value: "◯◯", unit: "年", label: "創業からの年数", caption: "法人のお客様を中心に" },
         { value: "◯,◯◯◯", unit: "件", label: "累計の施工件数", caption: "おおよその累計" },
         { value: "◯◯", unit: "社", label: "継続のお取引先", caption: "年間の取引がある会社" },
-        { value: "◯◯", unit: "名", label: "施工スタッフ", caption: "自社の職人の人数" },
+        { value: "◯◯", unit: "名", label: "施工スタッフ", caption: "職人の人数" },
       ],
     }),
     sec("reasons", "cards", {
@@ -37,7 +37,7 @@ export const SIGN_CATALOG: LpTemplate = {
       lead: "",
       items: [
         { title: "仕様を書面で明確に", body: "サイズ・素材・設置方法・費用を、見積書と仕様書にまとめてお渡しします。社内の稟議や比較にそのままお使いいただけます。" },
-        { title: "自社工場で製作", body: "切り文字、シート、電飾、塗装まで自社の工場で製作します。品質と納期を管理しやすく、急な修正にも対応できます。" },
+        { title: "製作の体制", body: "切り文字、シート、電飾、塗装まで ◯◯ で製作します。品質と納期を管理しやすく、急な修正にも対応できます。" },
         { title: "複数拠点の一括対応", body: "店舗や事務所が複数あるお客様には、デザインの統一と設置スケジュールを一括でお引き受けします。" },
         { title: "保守・点検まで", body: "設置後の点検や、電飾の球切れ・汚れの対応も承ります。長くお使いいただくための体制を整えています。" },
       ],
@@ -68,8 +68,8 @@ export const SIGN_CATALOG: LpTemplate = {
         { name: "屋外看板", desc: "屋上・壁面・自立・袖看板などを、設置場所と構造に合わせて設計・製作します。", tags: ["設計", "製作", "施工", ""], image: null, imageAlt: "" },
         { name: "電飾・LED サイン", desc: "内照式や LED の電飾サイン。電気工事も含めて、一括でお引き受けします。", tags: ["LED", "電気工事", "", ""], image: null, imageAlt: "" },
         { name: "館内サイン・案内表示", desc: "受付、誘導、フロア案内などを、読みやすさとデザインの統一を考えて製作します。", tags: ["室内", "案内", "", ""], image: null, imageAlt: "" },
-        { name: "車両表示・ラッピング", desc: "社用車の社名入れから、全面のラッピングまで。耐久性のあるフィルムを使います。", tags: ["車両", "", "", ""], image: null, imageAlt: "" },
-        { name: "保守・点検", desc: "定期点検、清掃、部品の交換を承ります。安全に長くお使いいただけます。", tags: ["点検", "保守", "", ""], image: null, imageAlt: "" },
+        { name: "車両表示・ラッピング", desc: "社用車の社名入れから、全面のラッピングまで。◯◯ の、耐久性のあるフィルムを使います。", tags: ["車両", "", "", ""], image: null, imageAlt: "" },
+        { name: "保守・点検", desc: "定期点検、清掃、部品の交換を承ります。◯◯ の点検で、安全に長くお使いいただけます。", tags: ["点検", "保守", "", ""], image: null, imageAlt: "" },
       ],
     }),
     sec("price", "columns", {
@@ -107,14 +107,14 @@ export const SIGN_CATALOG: LpTemplate = {
         { title: "お問い合わせ", body: "お電話またはフォームから、ご要望をお知らせください。", duration: "", image: null, imageAlt: "" },
         { title: "現地調査", body: "設置場所の寸法と周辺の状況を確認します。", duration: "◯日", image: null, imageAlt: "" },
         { title: "見積もり・仕様確認", body: "図面と見積書をご提示し、仕様を確定します。", duration: "◯日", image: null, imageAlt: "" },
-        { title: "製作・施工", body: "自社工場で製作し、現地で施工します。", duration: "◯日", image: null, imageAlt: "" },
+        { title: "製作・施工", body: "◯◯ で製作し、現地で施工します。", duration: "◯日", image: null, imageAlt: "" },
         { title: "検査・お引き渡し", body: "仕上がりを一緒に確認し、お引き渡しします。", duration: "", image: null, imageAlt: "" },
       ],
     }),
     sec("clients", "kinds", {
       eyebrow: "CLIENTS",
       heading: "お取引先の業種",
-      lead: "さまざまな業種のお客様にご利用いただいています。",
+      lead: "◯◯ など、さまざまな業種のお客様にご利用いただいています。",
       footnote: "",
       items: [
         { name: "◯◯ 工業", kind: "製造業", logo: null },

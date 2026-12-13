@@ -22,16 +22,16 @@ export const RESTAURANT_GREIGE: LpTemplate = {
     }),
     sec("concept", "center", {
       heading: "お店のこと",
-      body: "特別な日でなくても、ふらりと立ち寄れる場所でありたい。\nそんな思いから、気取らない料理と、くつろげる席をととのえました。\n素材はなるべく近くの農家さんから。味つけはやさしく、食べ終えたあとに、ほっとできるように。",
+      body: "特別な日でなくても、ふらりと立ち寄れる場所でありたい。\nそんな思いから、気取らない料理と、くつろげる席をととのえました。\n素材はなるべく ◯◯ から。味つけはやさしく、食べ終えたあとに、ほっとできるように。",
     }),
     sec("reasons", "cards", {
       eyebrow: "POINT",
       heading: "こんなお店です",
       lead: "",
       items: [
-        { title: "毎日つくる", body: "ソースも、スープも、デザートも、店で毎日仕込んでいます。" },
-        { title: "近くの食材", body: "野菜や卵は、近くの農家さんから届くものを中心に使っています。" },
-        { title: "ひとりでも気軽に", body: "カウンターもあり、ひとりのお客様も多くいらっしゃいます。" },
+        { title: "毎日つくる", body: "ソースも、スープも、◯◯ も、店で毎日仕込んでいます。" },
+        { title: "食材のこだわり", body: "野菜や卵は、◯◯ から届くものを中心に使っています。" },
+        { title: "ひとりでも気軽に", body: "カウンターが ◯ 席あり、ひとりのお客様も気軽にお過ごしいただけます。" },
       ],
     }),
     sec("price", "list", {
@@ -44,7 +44,7 @@ export const RESTAURANT_GREIGE: LpTemplate = {
           note: "例: ◯◯:◯◯〜◯◯:◯◯・サラダとスープ付き",
           rows: [
             { name: "日替わりプレート", price: "¥◯,◯◯◯", from: false, unit: "", duration: "", desc: "その日のメインに、副菜を添えて。", tag: "人気", photo: null, photoAlt: "" },
-            { name: "◯◯のハンバーグ", price: "¥◯,◯◯◯", from: false, unit: "", duration: "", desc: "手ごねの肉を、じっくり焼き上げました。", tag: "", photo: null, photoAlt: "" },
+            { name: "◯◯のハンバーグ", price: "¥◯,◯◯◯", from: false, unit: "", duration: "", desc: "◯◯ の肉を、じっくり焼き上げました。", tag: "", photo: null, photoAlt: "" },
             { name: "季節のパスタ", price: "¥◯,◯◯◯", from: false, unit: "", duration: "", desc: "旬の野菜をたっぷりと。", tag: "", photo: null, photoAlt: "" },
           ],
         },
@@ -76,7 +76,7 @@ export const RESTAURANT_GREIGE: LpTemplate = {
       items: [
         { name: "店主 ◯◯", role: "料理担当", bio: "◯◯年、洋食店で修業。毎日の仕込みを楽しんでいます。", facts: ["", "", ""], photo: null, photoAlt: "", links: [...NO_LINKS] },
         { name: "ホール ◯◯", role: "接客担当", bio: "お席のご案内と、飲み物をお出ししています。", facts: ["", "", ""], photo: null, photoAlt: "", links: [...NO_LINKS] },
-        { name: "パティシエ ◯◯", role: "デザート担当", bio: "プリンと焼き菓子を、毎朝焼いています。", facts: ["", "", ""], photo: null, photoAlt: "", links: [...NO_LINKS] },
+        { name: "パティシエ ◯◯", role: "デザート担当", bio: "◯◯ を、ていねいに焼いています。", facts: ["", "", ""], photo: null, photoAlt: "", links: [...NO_LINKS] },
       ],
     }),
     sec("voices", "cards", {

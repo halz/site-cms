@@ -60,7 +60,7 @@ export const SALON_LUXE: LpTemplate = {
     sec("people", "feature", {
       eyebrow: "STYLIST",
       heading: "スタイリスト",
-      lead: "少人数で、ていねいにお迎えします。",
+      lead: "◯ 名のスタッフで、ていねいにお迎えします。",
       items: [
         { name: "オーナー ◯◯", role: "オーナー・スタイリスト", bio: "落ち着いた雰囲気のなかで、お客様の「いつもの」を大切にしています。お悩みは、ゆっくりお話しください。", facts: ["経験 ◯ 年", "得意: ◯◯", ""], photo: null, photoAlt: "", links: [...NO_LINKS] },
         { name: "スタイリスト ◯◯", role: "スタイリスト", bio: "ミディアムからロングの、やわらかな質感づくりが得意です。", facts: ["経験 ◯ 年", "", ""], photo: null, photoAlt: "", links: [...NO_LINKS] },
