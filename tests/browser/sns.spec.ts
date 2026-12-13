@@ -753,69 +753,111 @@ test.describe("ページの下の SNS のバッジ", () => {
 });
 
 test.describe("電話番号の行(設定の補足の注意書き・番号の途中で折り返さない)", () => {
-  const PHONES = ["03-1234-5678(受付は午前 10 時から午後 6 時まで・日曜を除く)", "03-1234-5678（平日のみ・祝日はお休みです）", "090-1234-5678 (店長直通・つながらないときは留守電へ)"];
+  const PHONES = [
+    "03-1234-5678(受付は午前 10 時から午後 6 時まで・日曜を除く)",
+    "03-1234-5678（平日のみ・祝日はお休みです）",
+    "090-1234-5678 (店長直通・つながらないときは留守電へ)",
+    "03(1234)5678（受付 10 時〜午後 6 時・日曜はお休みです）",
+    "+81 (0)3-1234-5678（受付は午前 10 時から午後 6 時まで）",
+  ];
+  /** 補足が無い電話(番号の中のかっこは、補足ではない): 番号を包む span も、空白も足さない */
+  const PLAIN = ["03(1234)5678", "+81 (0)3-1234-5678"];
 
-  test("設定 → 店舗情報: 電話番号の欄の下に 1 行の注意書き(欄から読み上げにもつながる)", async ({ page }) => {
-    await page.setViewportSize({ width: 390, height: 900 });
-    await page.goto("/admin/settings");
-    const input = page.locator("#shopPhone");
-    const note = page.getByText("番号だけを入れてください(補足は、営業時間の欄に)", { exact: true });
-    await expect(note).toBeVisible();
-    await expect(input).toHaveAttribute("aria-describedby", await note.getAttribute("id") ?? "");
-    const [ib, nb] = await Promise.all([input.boundingBox(), note.boundingBox()]);
-    expect(nb!.y, "注意書きは入力欄の下").toBeGreaterThanOrEqual(ib!.y + ib!.height - 0.5);
-    expect(nb!.x, "注意書きは電話番号の欄と同じ左端").toBeCloseTo(ib!.x, 0);
+  test("設定 → 店舗情報: 電話番号の欄の下に、2 列ぶんの幅の注意書き(欄から読み上げにもつながる)", async ({ page }) => {
+    for (const width of [320, 390, 1100]) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto("/admin/settings");
+      const input = page.locator("#shopPhone");
+      const name = page.locator("#shopName");
+      const note = page.getByText("番号だけを入れてください。受付時間などの補足は、ページの「基本情報の表」に項目を追加して書けます", { exact: true });
+      await expect(note).toBeVisible();
+      await expect(input).toHaveAttribute("aria-describedby", await note.getAttribute("id") ?? "");
+      const [ib, nb, mb] = await Promise.all([input.boundingBox(), note.boundingBox(), name.boundingBox()]);
+      expect(nb!.y, `幅 ${width}: 注意書きは入力欄の下`).toBeGreaterThanOrEqual(ib!.y + ib!.height - 0.5);
+      expect(nb!.x, `幅 ${width}: 注意書きは店舗名の欄と同じ左端(2 列ぶんの幅の左端)`).toBeCloseTo(mb!.x, 0);
+      expect(nb!.x + nb!.width, `幅 ${width}: 注意書きは電話番号の欄の右端まで(2 列ぶんの幅)`).toBeGreaterThanOrEqual(ib!.x + ib!.width - 1);
+      expect(nb!.width, `幅 ${width}: 半分の幅ではない`).toBeGreaterThan(ib!.width * 1.6);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `幅 ${width}: 横にはみ出さない`).toBe(true);
+    }
     // 入力の検査は変えない: 補足つきの文字も、そのまま入れられる
-    await input.fill(PHONES[0]);
-    await expect(input).toHaveValue(PHONES[0]);
+    await page.locator("#shopPhone").fill(PHONES[0]);
+    await expect(page.locator("#shopPhone")).toHaveValue(PHONES[0]);
   });
 
-  test("公開ページの情報の表・アクセス: 補足つきの電話番号でも、番号は途中で折り返さない(幅 320・390)・横にはみ出さない", async ({ page }) => {
+  test("公開ページの情報の表・アクセス: 補足つきの電話番号でも、番号は途中で折り返さない(幅 320・390)・補足は番号のうしろに流れる・横にはみ出さない", async ({ page }) => {
     await setLp({});
     const base = baseline!.shop.value ? (JSON.parse(baseline!.shop.value) as object) : {};
+    const all = [...PHONES, ...PLAIN];
     try {
-      for (const [i, phone] of PHONES.entries()) {
+      for (const [i, phone] of all.entries()) {
+        const plain = PLAIN.includes(phone);
         await writeSetting("shop", { ...base, shopName: "テスト美容室", shopPhone: phone, shopAddress: "東京都千代田区1-1" });
+        // スタイルのあるページでは、電話のリンクが 44px の横並びの箱になる(これまでの 2 列の崩れはここで起きた)。スタイルの無い(従来の)ページも見る
+        for (const style of [null, "natural", "bold"] as const) {
         const doc = normalizeLpDoc({
           meta: { title: "", description: "" },
+          ...(style ? { theme: { palette: "linen", font: "style", style, color: { kind: "style" } } } : {}),
           sections: [
             { id: "h1", type: "hero", props: { title: "テスト店のご案内" } },
             { id: "info1", type: "info", variant: "table", props: { heading: "店舗情報", rows: [], shopRows: true } },
             { id: "acc1", type: "access", props: {} },
           ],
         });
-        await insertPage(created, slug(`phone${i}`), `p10 電話 ${i}`, doc);
+        const pageSlug = slug(`phone${i}-${style ?? "legacy"}`);
+        await insertPage(created, pageSlug, `p10 電話 ${i} ${style ?? "従来"}`, doc);
         for (const width of [320, 390]) {
           await page.setViewportSize({ width, height: 900 });
-          await page.goto(`/${slug(`phone${i}`)}`);
+          await page.goto(`/${pageSlug}`);
           const result = await page.evaluate(() => {
-            const rows: { where: string; num: string; lines: number; sup: boolean }[] = [];
+            const rows: { where: string; num: string; lines: number; sup: boolean; wrapped: number; flows: boolean }[] = [];
             for (const a of Array.from(document.querySelectorAll('a[href^="tel:"]'))) {
-              const w = document.createTreeWalker(a, NodeFilter.SHOW_TEXT);
-              const head = (a.textContent ?? "").match(/^\+?\d[\d\- ]*\d/);
-              if (!head) continue;
-              // 番号の文字の範囲(a の先頭から、番号の長さ)が、何行にまたがるか
-              const range = document.createRange();
-              let left = head[0].length;
-              let started = false;
-              while (left > 0 && w.nextNode()) {
-                const n = w.currentNode as Text;
-                const len = Math.min(n.length, left);
-                if (!started) { range.setStart(n, 0); started = true; }
-                range.setEnd(n, len);
-                left -= len;
-              }
-              const lines = new Set(Array.from(range.getClientRects()).map((r) => Math.round(r.top))).size;
-              rows.push({ where: a.closest("dl") ? "info" : a.closest("section")?.querySelector("h2") ? "access" : "other", num: head[0], lines, sup: (a.textContent ?? "").length > head[0].length });
+              const where = a.closest("section")?.querySelector("h2")?.textContent === "店舗情報" ? "info" : "other";
+              const spans = Array.from(a.querySelectorAll(".whitespace-nowrap"));
+              const nowrap = spans[spans.length - 1];
+              if (!nowrap) { rows.push({ where, num: a.textContent ?? "", lines: 1, sup: false, wrapped: 0, flows: true }); continue; }
+              // 番号は、空白で区切った一つ一つが 1 行(「+81 (0)3-…」は、幅が足りなければ空白のところで折れる。ハイフンの途中では折れない)
+              const head = document.createRange();
+              head.selectNodeContents(nowrap);
+              const lines = Math.max(...spans.map((sp) => new Set(Array.from(sp.getClientRects()).map((r) => Math.round(r.top))).size));
+              // 補足(番号の span のうしろから、リンクの終わりまで)
+              const rest = document.createRange();
+              rest.setStartAfter(nowrap);
+              rest.setEndAfter(a.lastChild!);
+              const headRects = Array.from(head.getClientRects());
+              const last = headRects[headRects.length - 1];
+              const left = (a.firstElementChild ?? a).getBoundingClientRect().left;
+              // 補足の文字の一つ一つの行は、(a) 番号と同じ行なら、番号の右。(b) それ以外の行は、リンクの左端から始まる。
+              // = 番号の右に細く並ぶ 2 列(補足が何行にも折れて、どの行も番号の右の端から始まる)ではなく、文として流れている
+              const lines2 = Array.from(rest.getClientRects()).filter((r) => r.width > 0);
+              const sameLine = (r: DOMRect) => r.top < last.bottom - 1 && r.bottom > last.top + 1;
+              const below = lines2.filter((r) => !sameLine(r));
+              rows.push({
+                where,
+                num: spans.map((sp) => sp.textContent).join(" "),
+                lines,
+                sup: (a.textContent ?? "").length > spans.map((sp) => sp.textContent).join(" ").length,
+                wrapped: below.length,
+                flows: lines2.every((r) => (sameLine(r) ? r.left >= last.right - 1 : Math.abs(r.left - left) <= 2)),
+              });
             }
-            return { rows, fit: document.documentElement.scrollWidth <= window.innerWidth };
+            const over = Array.from(document.querySelectorAll("main *, section *")).filter((e) => e.getBoundingClientRect().right > window.innerWidth + 0.5).slice(0, 4).map((e) => `${e.tagName}.${String(e.className).slice(0, 50)}`);
+            return { rows, fit: document.documentElement.scrollWidth <= window.innerWidth, over };
           });
-          expect(result.fit, `幅 ${width}・${phone}: 横にはみ出さない`).toBe(true);
+          expect(result.fit, `幅 ${width}・${phone}: 横にはみ出さない(${result.over.join(" | ")})`).toBe(true);
           expect(result.rows.some((r) => r.where === "info"), `幅 ${width}・${phone}: 情報の表に電話の行がある`).toBe(true);
           for (const r of result.rows) {
+            // アクセスなど、情報の表の外の電話は、この PR では変えない(HTML も見た目も今のまま)
+            if (r.where !== "info") continue;
+            if (plain) {
+              // 補足が無い: 番号を包む span は無く、文字のまま(電話の文字が全部、リンクの中にある)
+              expect(r.sup, `${r.where}: 補足なし(番号の中のかっこは補足ではない): ${phone}`).toBe(false);
+              continue;
+            }
             expect(r.sup, `${r.where}: 補足も残っている`).toBe(true);
-            expect(r.lines, `幅 ${width}・${r.where}・${r.num}: 番号は 1 行`).toBe(1);
+            expect(r.lines, `幅 ${width}・${r.where}・${r.num}: 番号は(空白で区切った一つ一つが)1 行`).toBe(1);
+            expect(r.flows, `幅 ${width}・${phone}・${style ?? "従来"}: 補足は番号のうしろに文として流れる(2 列にならない)`).toBe(true);
           }
+        }
         }
       }
     } finally {

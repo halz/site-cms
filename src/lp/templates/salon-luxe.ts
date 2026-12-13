@@ -23,7 +23,7 @@ export const SALON_LUXE: LpTemplate = {
     sec("concept", "side", {
       eyebrow: "CONCEPT",
       heading: "余白のある時間",
-      body: "急がず、飾らず、髪と向き合う。\nご予約は、お一人ずつ。ゆとりをもって、施術にあたります。\n過ごした時間が、そのまま仕上がりに表れるように。",
+      body: "急がず、飾らず、髪と向き合う。\nご予約は、◯◯ でお受けします。ゆとりをもって、施術にあたります。\n過ごした時間が、そのまま仕上がりに表れるように。",
     }),
     sec("price", "list", {
       eyebrow: "MENU & PRICE",
