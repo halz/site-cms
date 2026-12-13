@@ -53,7 +53,7 @@ export const SALON_AIRY: LpTemplate = {
           name: "カラー",
           note: "",
           rows: [
-            { name: "透明感カラー", price: "¥◯,◯◯◯", from: false, unit: "", duration: "約◯分", desc: "◯◯ 系の、くすみのある色合いに。", tag: "人気", photo: null, photoAlt: "" },
+            { name: "透明感カラー", price: "¥◯,◯◯◯", from: false, unit: "", duration: "約◯分", desc: "◯◯ 系の、くすみのある色合いに。", tag: "おすすめ", photo: null, photoAlt: "" },
             { name: "ハイライト", price: "¥◯,◯◯◯", from: true, unit: "", duration: "約◯分", desc: "ふんわりと立体感を出します。", tag: "", photo: null, photoAlt: "" },
           ],
         },

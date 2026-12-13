@@ -3,26 +3,14 @@
 import type { ReactNode } from "react";
 import type { LpSources } from "@/lp/core/doc";
 import { safeUrl } from "@/lp/core/kit";
-import { splitPhone } from "@/lp/core/phone";
+import { phoneDigits } from "@/lp/core/phone";
 import { minToHm } from "@/lp/host/format";
+import { phoneText } from "@/lp/ui/phone-text";
 import { EmptyHint, itemAttrs, LEGACY_LOOK, type LpLook, MapFrame, SectionHead, sectionPad, type SectionProps, wrap } from "@/lp/ui/section-kit";
 import type { InfoKind, InfoRow } from "./def";
 
 const WEEKDAYS = ["日", "月", "火", "水", "木", "金", "土"];
-const TEL = (v: string) => v.replace(/[^\d+]/g, "");
-/** 電話番号に補足(「(受付は…)」など)が続くとき、番号の部分だけ途中で折り返さず、補足は番号のうしろに文として流す。補足がなければ文字のまま(HTML は変えない)。
- *  リンクは横並びの箱(44px の押せる範囲)なので、番号と補足は 1 つの箱にまとめて入れる(そのままだと、番号と補足が 2 列に並んで補足が細く折れる) */
-function phoneText(v: string): ReactNode {
-  const sp = splitPhone(v);
-  if (!sp) return v;
-  return (
-    <span>
-      {/* 番号は、空白で区切った一つ一つを途中で折り返さない(「+81 (0)3-1234-5678」は、幅が足りなければ空白のところで折れる。ハイフンの途中では折れない) */}
-      {sp.head.split(/(\s+)/).map((part, i) => (i % 2 || !part ? part : <span key={i} className="whitespace-nowrap">{part}</span>))}
-      {(/^\s/.test(sp.rest) ? "" : " ") + sp.rest}
-    </span>
-  );
-}
+const TEL = phoneDigits;
 const MAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 /** attrs = 編集画面の項目の印(自分で足した行だけ。店舗情報から自動で入る行には付けない) */
@@ -113,7 +101,7 @@ export function Info({ section: s, data, text, editing = false, look: k = LEGACY
         </svg>
         {tel && (
           <a href={`tel:${tel}`} className={`text-[clamp(20px,3.6cqw,28px)] font-semibold tracking-[0.04em] text-(--lp-fg) tabular-nums${k.cls("lp-time")}`}>
-            {data.shop.phone}
+            {phoneText(data.shop.phone)}
           </a>
         )}
       </div>

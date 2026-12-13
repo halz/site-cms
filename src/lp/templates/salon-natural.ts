@@ -45,7 +45,7 @@ export const SALON_NATURAL: LpTemplate = {
           name: "カット",
           note: "",
           rows: [
-            { name: "カット", price: "¥◯,◯◯◯", from: false, unit: "", duration: "約◯分", desc: "お悩みを聞いて、扱いやすい形に整えます。", tag: "人気", photo: null, photoAlt: "" },
+            { name: "カット", price: "¥◯,◯◯◯", from: false, unit: "", duration: "約◯分", desc: "お悩みを聞いて、扱いやすい形に整えます。", tag: "おすすめ", photo: null, photoAlt: "" },
             { name: "前髪カット", price: "¥◯,◯◯◯", from: false, unit: "", duration: "約◯分", desc: "伸びてきたときの、ちょっとした調整に。", tag: "", photo: null, photoAlt: "" },
           ],
         },

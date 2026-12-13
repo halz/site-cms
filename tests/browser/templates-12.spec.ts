@@ -436,6 +436,26 @@ test.describe("見本 12 件", () => {
             expect(low.map((p) => `${p.text} ${p.color} on ${p.bg} = ${p.ratio.toFixed(2)}`), `${where}: 文字の対比 4.5 以上`).toEqual([]);
             // 触る場所は 44px 以上(全部の幅・フッターも数える。お店の情報が入っているので、予約ボタン・店名・電話・地図のリンクも対象)
             expect(await smallTargets(page), `${where}: 触る場所は 44px 以上`).toEqual([]);
+            // メニューの札: 「人気」は出ない。「おすすめ」の札(札を付けた見本だけ)は、1 行で、画面の外へはみ出さない(幅 320・390 でも)
+            const chips = await page.evaluate(() => {
+              const leaf = (txt: string) => Array.from(document.querySelectorAll("[data-lp-root] *")).filter((e) => e.childElementCount === 0 && (e.textContent ?? "").trim() === txt);
+              return {
+                popular: leaf("人気").length,
+                osusume: leaf("おすすめ").map((e) => {
+                  const r = e.getBoundingClientRect();
+                  const row = e.parentElement!;
+                  return { lines: new Set(Array.from(e.getClientRects()).map((x) => Math.round(x.top))).size, h: Math.round(r.height), right: r.right, left: r.left, rowFit: row.scrollWidth <= row.clientWidth + 1 };
+                }),
+              };
+            });
+            expect(chips.popular, `${where}: 札「人気」は出ない`).toBe(0);
+            expect(chips.osusume.length > 0, `${where}: 札「おすすめ」の有無(札を付けた見本だけ)`).toBe(JSON.stringify(t.sections).includes('"tag":"おすすめ"'));
+            for (const c of chips.osusume) {
+              expect(c.lines, `${where}: 札「おすすめ」は 1 行`).toBe(1);
+              expect(c.h, `${where}: 札の高さ(2 行に折れていない)`).toBeLessThanOrEqual(24);
+              expect(c.left >= 0 && c.right <= (width as number) + 0.5, `${where}: 札は画面の中`).toBe(true);
+              expect(c.rowFit, `${where}: 札の行が横にはみ出さない`).toBe(true);
+            }
             // ヘッダーが最初から出ている見本は、最初の英字・見出しがヘッダーに隠れない(スクロール 0 で、ヘッダーの下より下にある)
             await page.evaluate(() => window.scrollTo(0, 0));
             const hidden = await page.evaluate(() => {

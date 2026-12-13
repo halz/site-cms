@@ -137,6 +137,15 @@ describe("見本の一覧", () => {
       for (const i of works.items) expect(`${i.tagA}${i.tagB}`, t.id).not.toMatch(/[0-9０-９]/);
     }
   });
+
+  it("メニューの札: 「人気」は 12 見本のどこにも無く、札を付けていた 7 見本は「おすすめ」に替え(もともと「おすすめ」の restaurant-wa と合わせて 8 見本。「人気」は順位・売れ行きの言い切りになるため)", () => {
+    const tagsOf = (t: (typeof LP_TEMPLATES)[number]) => t.sections.flatMap((s) => stringLeaves(s.props).filter((l) => /(^|\.)tag$/.test(l.path)).map((l) => l.value));
+    for (const t of LP_TEMPLATES) expect(tagsOf(t).filter((v) => v.includes("人気")), `${t.id}: 札の「人気」`).toEqual([]);
+    const withTag = LP_TEMPLATES.filter((t) => tagsOf(t).includes("おすすめ")).map((t) => t.id).sort();
+    expect(withTag).toEqual(["restaurant-greige", "restaurant-mono", "restaurant-street", "restaurant-wa", "salon-airy", "salon-natural", "salon-pop", "sign-sales"]);
+    // 札の長さは今までと同じ決まり(どの札も 6 字まで)に収まる
+    for (const t of LP_TEMPLATES) for (const v of tagsOf(t)) expect(v.length, `${t.id}: ${v}`).toBeLessThanOrEqual(6);
+  });
 });
 
 describe.each(LP_TEMPLATES)("見本 $id", (t) => {
@@ -480,12 +489,12 @@ const FACT_FIXED: readonly (readonly [string, string, string])[] = [
   ["salon-airy", "頭のこりを、気持ちよくほぐします。", "頭まわりを、気持ちよくほぐします。"],
   ["restaurant-street", "炭火でじっくり焼きました。", "◯◯ でじっくり焼きました。"],
   ["restaurant-mono", "塩と香草だけで、じっくり焼き上げます。", "◯◯ と香草で、じっくり焼き上げます。"],
+  ["sign-local", "看板のほか、車や室内のサインまで幅広く承ります。", "看板のほか、◯◯ のサインまで承ります。"],
 ];
 /** 事実の言い切りをやめて、だれにでも当てはまる文にしたもの(「◯」は要らない。見本の文としては、作成時の指紋で数える) */
 const NO_MARK = new Set(["はい。お話をうかがってから進めますので、はじめての方もご安心ください。", "頭まわりを、気持ちよくほぐします。"]);
 /** 探した言葉に当たるが、わざと残す文(見本の ID・文・理由)。理由が「どのお店でも言える一般の説明」「お店の意見・雰囲気」のもの。黙って言葉を外さず、ここに書く */
 const KEEP: readonly { id: string; value: string; why: string }[] = [
-  { id: "sign-local", value: "看板のほか、車や室内のサインまで幅広く承ります。", why: "対応する範囲の紹介。3 人の確認でも指摘がなく、今回の「直す」一覧に入っていない(次の確認で見直す候補)" },
   { id: "sign-sales", value: "電気工事を含む場合があります。", why: "「場合があります」と控えめに言っている料金表の注意書きで、約束ではない" },
 ];
 /** 「例: 」で始まる文: 「◯」の代わりに、お店の実際の内容に書き換える前の例だと分かる(飲食の見本の、よくある質問の答えと同じ形) */

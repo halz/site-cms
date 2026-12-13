@@ -7,7 +7,7 @@
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import type { Locator, Page } from "@playwright/test";
-import { normalizeLpDoc } from "@/lp/core/doc";
+import { DEFAULT_LP_HEADER, normalizeLpDoc, siteHeaderOf } from "@/lp/core/doc";
 import { SNS_LOAD_TIMEOUT_MS } from "@/lp/core/sns";
 import { LP_STYLE_IDS } from "@/lp/core/style";
 import { expect, openDb, test } from "./fixtures";
@@ -784,7 +784,7 @@ test.describe("電話番号の行(設定の補足の注意書き・番号の途�
     await expect(page.locator("#shopPhone")).toHaveValue(PHONES[0]);
   });
 
-  test("公開ページの情報の表・アクセス: 補足つきの電話番号でも、番号は途中で折り返さない(幅 320・390)・補足は番号のうしろに流れる・横にはみ出さない", async ({ page }) => {
+  test("公開ページの情報の表・「面」の大きな電話・アクセス: 補足つきの電話番号でも、番号は途中で折り返さない(幅 320・390)・補足は番号のうしろに流れる・横にはみ出さない", async ({ page }) => {
     await setLp({});
     const base = baseline!.shop.value ? (JSON.parse(baseline!.shop.value) as object) : {};
     const all = [...PHONES, ...PLAIN];
@@ -800,6 +800,7 @@ test.describe("電話番号の行(設定の補足の注意書き・番号の途�
           sections: [
             { id: "h1", type: "hero", props: { title: "テスト店のご案内" } },
             { id: "info1", type: "info", variant: "table", props: { heading: "店舗情報", rows: [], shopRows: true } },
+            { id: "info2", type: "info", variant: "panel", props: { heading: "地図の面", rows: [], shopRows: true } },
             { id: "acc1", type: "access", props: {} },
           ],
         });
@@ -811,7 +812,9 @@ test.describe("電話番号の行(設定の補足の注意書き・番号の途�
           const result = await page.evaluate(() => {
             const rows: { where: string; num: string; lines: number; sup: boolean; wrapped: number; flows: boolean }[] = [];
             for (const a of Array.from(document.querySelectorAll('a[href^="tel:"]'))) {
-              const where = a.closest("section")?.querySelector("h2")?.textContent === "店舗情報" ? "info" : "other";
+              const heading = a.closest("section")?.querySelector("h2")?.textContent;
+              // 情報の表 / 「面」の大きな電話 / アクセス(ヘッダー・フッターなど、セクションの外の電話は other)
+              const where = heading === "店舗情報" ? "info" : heading === "地図の面" ? "panel" : heading === "アクセス・営業時間" ? "access" : "other";
               const spans = Array.from(a.querySelectorAll(".whitespace-nowrap"));
               const nowrap = spans[spans.length - 1];
               if (!nowrap) { rows.push({ where, num: a.textContent ?? "", lines: 1, sup: false, wrapped: 0, flows: true }); continue; }
@@ -844,13 +847,14 @@ test.describe("電話番号の行(設定の補足の注意書き・番号の途�
             return { rows, fit: document.documentElement.scrollWidth <= window.innerWidth, over };
           });
           expect(result.fit, `幅 ${width}・${phone}: 横にはみ出さない(${result.over.join(" | ")})`).toBe(true);
-          expect(result.rows.some((r) => r.where === "info"), `幅 ${width}・${phone}: 情報の表に電話の行がある`).toBe(true);
+          for (const w of ["info", "panel", "access"]) expect(result.rows.some((r) => r.where === w), `幅 ${width}・${phone}: ${w} に電話がある`).toBe(true);
           for (const r of result.rows) {
-            // アクセスなど、情報の表の外の電話は、この PR では変えない(HTML も見た目も今のまま)
-            if (r.where !== "info") continue;
+            // 情報の表・「面」の大きな電話・アクセスは、どれも同じ見た目(番号は折り返さず、補足は番号のうしろ)。ヘッダー・フッターの電話は、見た目を変えていない
+            if (r.where === "other") continue;
             if (plain) {
               // 補足が無い: 番号を包む span は無く、文字のまま(電話の文字が全部、リンクの中にある)
               expect(r.sup, `${r.where}: 補足なし(番号の中のかっこは補足ではない): ${phone}`).toBe(false);
+              expect(r.num, `${r.where}: 補足なしは文字のまま(番号を包む箱も空白も足さない)`).toBe(phone);
               continue;
             }
             expect(r.sup, `${r.where}: 補足も残っている`).toBe(true);
@@ -862,6 +866,51 @@ test.describe("電話番号の行(設定の補足の注意書き・番号の途�
       }
     } finally {
       await writeSetting("shop", { ...base, shopName: "テスト美容室", shopPhone: "03-1234-5678", shopAddress: "東京都千代田区1-1" });
+    }
+  });
+
+  test("補足つきの電話: 公開ページのどの電話のリンクも、行き先は番号だけ(情報の表・「面」・アクセス・ヘッダーの電話とボタン・フッター・電話のボタン)。構造化データの telephone も番号だけ", async ({ page }) => {
+    await setLp({});
+    const base = baseline!.shop.value ? (JSON.parse(baseline!.shop.value) as object) : {};
+    const header = siteHeaderOf({ ...DEFAULT_LP_HEADER, show: "always", phone: true, showButton: true, button: { label: "お電話はこちら", kind: "tel", url: "" } });
+    const doc = normalizeLpDoc({
+      meta: { title: "", description: "" },
+      sections: [
+        { id: "h1", type: "hero", props: { title: "テスト店のご案内" } },
+        { id: "info1", type: "info", variant: "table", props: { heading: "店舗情報", rows: [], shopRows: true } },
+        { id: "info2", type: "info", variant: "panel", props: { heading: "地図の面", rows: [], shopRows: true } },
+        { id: "acc1", type: "access", props: {} },
+        { id: "cta1", type: "cta", props: { heading: "お電話で", body: "", button: { label: "電話する", kind: "tel", url: "" } } },
+      ],
+    });
+    try {
+      await writeSetting("lp-site", { nav: { kind: "pages", homeLabel: "ホーム", items: [], autoAdd: true }, footer: { pages: true, hours: true, sns: false, note: "" }, header });
+      for (const [i, phone] of ["03-1234-5678(受付 10 時〜)", "03-1234-5678"].entries()) {
+        await writeSetting("shop", { ...base, shopName: "テスト美容室", shopPhone: phone, shopAddress: "東京都千代田区1-1" });
+        const name = slug(`tel-${i}`);
+        await insertPage(created, name, `p10 電話の行き先 ${i}`, doc);
+        await page.setViewportSize({ width: 1100, height: 900 });
+        await page.goto(`/${name}`);
+        const got = await page.evaluate(() => {
+          const links = Array.from(document.querySelectorAll('a[href^="tel:"]')).map((a) => {
+            const heading = a.closest("section")?.querySelector("h2")?.textContent ?? "";
+            const where = a.closest("header") ? "header" : a.closest("footer") ? "footer" : heading === "店舗情報" ? "info" : heading === "地図の面" ? "panel" : heading === "お電話で" ? "cta" : heading === "アクセス・営業時間" ? "access" : "other";
+            return { where, href: a.getAttribute("href") };
+          });
+          const ld = Array.from(document.querySelectorAll('script[type="application/ld+json"]')).map((s) => s.textContent ?? "");
+          return { links, ld };
+        });
+        const places = new Set(got.links.map((l) => l.where));
+        for (const w of ["header", "footer", "info", "panel", "access", "cta"]) expect(places.has(w), `${phone}: ${w} に電話のリンクがある`).toBe(true);
+        expect(got.links.filter((l) => l.where === "header").length, `${phone}: ヘッダーは電話とボタンの 2 つ`).toBeGreaterThanOrEqual(2);
+        for (const l of got.links) expect(l.href, `${phone}: ${l.where} の行き先は番号だけ`).toBe("tel:0312345678");
+        const tels = got.ld.flatMap((t) => { const j = JSON.parse(t) as { telephone?: string } | { telephone?: string }[]; return (Array.isArray(j) ? j : [j]).map((x) => x.telephone).filter((x): x is string => !!x); });
+        expect(tels.length, `${phone}: 構造化データに telephone がある`).toBeGreaterThan(0);
+        for (const t of tels) expect(t, `${phone}: telephone は番号だけ(補足が付かない)`).toBe("03-1234-5678");
+      }
+    } finally {
+      await writeSetting("shop", { ...base, shopName: "テスト美容室", shopPhone: "03-1234-5678", shopAddress: "東京都千代田区1-1" });
+      await setSite(false);
     }
   });
 });
@@ -923,6 +972,46 @@ test.describe("同意カードの枠(C5)・編集画面の狭い枠の見出し(
         await shot(page.locator(".lp-sns-card").first(), `consent-frame-${style}-${width}.png`);
       }
     }
+  });
+
+  test("5 つのスタイル × 幅 390・1100: 同意カードの枠線の角は、カードの下の角の丸みに沿う(丸いスタイルは丸く・四角いスタイルは四角いまま。上の角は四角)", async ({ page }) => {
+    await setLp({ confirmEmbeds: true });
+    await fakeExternals(page);
+    const radii: Record<string, number> = {};
+    for (const style of LP_STYLE_IDS) {
+      await insertPage(created, slug(`cround-${style}`), `p10 角 ${style}`, styled(style));
+      for (const width of [390, 1100]) {
+        await page.setViewportSize({ width, height: 900 });
+        await page.goto(`/${slug(`cround-${style}`)}`);
+        const consent = page.locator(".lp-sns-emb[data-state='consent']");
+        await expect(consent).toHaveCount(2);
+        for (const i of [0, 1]) {
+          const r = await consent.nth(i).evaluate((el) => {
+            const corners = (e: Element) => {
+              const cs = getComputedStyle(e);
+              return { tl: parseFloat(cs.borderTopLeftRadius), tr: parseFloat(cs.borderTopRightRadius), bl: parseFloat(cs.borderBottomLeftRadius), br: parseFloat(cs.borderBottomRightRadius) };
+            };
+            const card = el.closest(".lp-sns-card")!;
+            const cc = getComputedStyle(card);
+            const a = el.getBoundingClientRect();
+            const b = card.getBoundingClientRect();
+            const bw = { l: parseFloat(cc.borderLeftWidth), r: parseFloat(cc.borderRightWidth), b: parseFloat(cc.borderBottomWidth) };
+            // 同意カードは、カードの枠線の内側いっぱい(下・左右)に広がる
+            const flush = Math.abs(a.bottom - (b.bottom - bw.b)) <= 1.5 && Math.abs(a.left - (b.left + bw.l)) <= 1.5 && Math.abs(a.right - (b.right - bw.r)) <= 1.5;
+            return { emb: corners(el), card: corners(card), bw, flush, box: `枠 ${[a.left, a.right, a.bottom].map(Math.round)} カード ${[b.left, b.right, b.bottom].map(Math.round)}` };
+          });
+          const at = `${style}/${width}/${i}`;
+          expect(r.flush, `${at}: 同意カードは、カードの下の端・左右の端まで広がる(角が重なる): ${r.box}`).toBe(true);
+          // カードの内側の角の丸み = 外の丸み − 枠の太さ(枠の無いスタイルは、カードと同じ)
+          expect(r.emb.bl, `${at}: 左下の角の丸み = カードの内側と同じ`).toBeCloseTo(Math.max(0, r.card.bl - r.bw.b), 1);
+          expect(r.emb.br, `${at}: 右下の角の丸み = カードの内側と同じ`).toBeCloseTo(Math.max(0, r.card.br - r.bw.b), 1);
+          expect(r.emb.tl + r.emb.tr, `${at}: 上の角は四角(見出しとつながる)`).toBe(0);
+          radii[style] = r.card.bl;
+        }
+      }
+    }
+    expect(radii.natural, "natural は丸いスタイル(丸みがあるのに角が四角、を見逃さない)").toBeGreaterThan(0);
+    expect(Object.values(radii).some((v) => v === 0), "四角いスタイルもある(四角いままであることを確かめられる)").toBe(true);
   });
 
   test("3 列の狭い枠(公開ページ 幅 800・編集画面 幅 1280): 見出しは単語の途中で折れない(「Facebook / ページ」)", async ({ page }) => {

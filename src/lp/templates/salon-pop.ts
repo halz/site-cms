@@ -56,7 +56,7 @@ export const SALON_POP: LpTemplate = {
           note: "",
           rows: [
             { name: "カラー", price: "¥◯,◯◯◯", from: false, unit: "", duration: "約◯分", desc: "ベーシックな色味を、きれいに入れます。", tag: "", photo: null, photoAlt: "" },
-            { name: "ブリーチカラー", price: "¥◯,◯◯◯", from: true, unit: "", duration: "約◯分", desc: "ハイトーンやビビッドな色に。", tag: "人気", photo: null, photoAlt: "" },
+            { name: "ブリーチカラー", price: "¥◯,◯◯◯", from: true, unit: "", duration: "約◯分", desc: "ハイトーンやビビッドな色に。", tag: "おすすめ", photo: null, photoAlt: "" },
             { name: "インナーカラー", price: "¥◯,◯◯◯", from: false, unit: "", duration: "約◯分", desc: "見えにくい内側に、さりげなく遊び心を。", tag: "", photo: null, photoAlt: "" },
           ],
         },

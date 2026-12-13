@@ -1,0 +1,17 @@
+// 電話の文字の出し方(公開ページと編集画面で同じ)。情報の表・「面」の大きな電話・アクセスのカードが使う。view.tsx ではないので、ここは描くだけ(状態なし)
+import type { ReactNode } from "react";
+import { splitPhone } from "@/lp/core/phone";
+
+/** 電話番号に補足(「(受付は…)」など)が続くとき、番号の部分だけ途中で折り返さず、補足は番号のうしろに文として流す。補足がなければ文字のまま(HTML は変えない)。
+ *  リンクは横並びの箱(44px の押せる範囲)になることがあるので、番号と補足は 1 つの箱にまとめて入れる(そのままだと、番号と補足が 2 列に並んで補足が細く折れる) */
+export function phoneText(v: string): ReactNode {
+  const sp = splitPhone(v);
+  if (!sp) return v;
+  return (
+    <span>
+      {/* 番号は、空白で区切った一つ一つを途中で折り返さない(「+81 (0)3-1234-5678」は、幅が足りなければ空白のところで折れる。ハイフンの途中では折れない) */}
+      {sp.head.split(/(\s+)/).map((part, i) => (i % 2 || !part ? part : <span key={i} className="whitespace-nowrap">{part}</span>))}
+      {(/^\s/.test(sp.rest) ? "" : " ") + sp.rest}
+    </span>
+  );
+}

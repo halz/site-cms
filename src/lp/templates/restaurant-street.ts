@@ -53,7 +53,7 @@ export const RESTAURANT_STREET: LpTemplate = {
           name: "おすすめ料理",
           note: "例: 料理名と内容は見本です。",
           rows: [
-            { name: "名物 ◯◯の唐揚げ", price: "¥◯◯◯", from: false, unit: "", duration: "", desc: "外はカリッ、中はジューシー！", tag: "人気", photo: null, photoAlt: "" },
+            { name: "名物 ◯◯の唐揚げ", price: "¥◯◯◯", from: false, unit: "", duration: "", desc: "外はカリッ、中はジューシー！", tag: "おすすめ", photo: null, photoAlt: "" },
             { name: "◯◯の串盛り", price: "¥◯◯◯", from: false, unit: "", duration: "", desc: "◯◯ でじっくり焼きました。", tag: "", photo: null, photoAlt: "" },
             { name: "山盛りポテト", price: "¥◯◯◯", from: false, unit: "", duration: "", desc: "シェアして食べるのがおすすめ。", tag: "", photo: null, photoAlt: "" },
           ],

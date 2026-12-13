@@ -11,6 +11,7 @@ import { type GbpCheck, normalizeGbpCheck } from "./seo-gbp";
 import { DEFAULT_LP_SNS, type LpSns, normalizeSns } from "./sns";
 import { DEFAULT_SEO_SETTINGS, type LpSeoSettings, normalizeSeoSettings } from "./seo-settings";
 import { mapRichStrings, normalizeRich, parseRich } from "./rich";
+import { phoneDigits } from "./phone";
 import { type LpSample, normalizeSample } from "./sample";
 import type { ListDef, SectionDef } from "./section-def";
 import type { LpData, LpLinkData, LpSourceName, LpSources } from "./sources";
@@ -304,7 +305,7 @@ export type LpHeaderView = {
   hours: string | null;
 };
 export function headerView(h: LpSiteHeader, data: LpData): LpHeaderView {
-  const tel = data.shop.phone.replace(/[^\d+]/g, "");
+  const tel = phoneDigits(data.shop.phone);
   return {
     name: data.shop.name.trim(),
     logo: h.brand === "logo" ? h.logo : null,
@@ -581,7 +582,7 @@ export type LpResolvedLink = { href: string; label: string; external: boolean };
 export function resolveButton(b: LpButton, data: LpLinkData): LpResolvedLink | null {
   const label = b.label.trim();
   if (!label) return null;
-  const tel = data.shop.phone.replace(/[^\d+]/g, "");
+  const tel = phoneDigits(data.shop.phone);
   if (b.kind === "url") {
     const href = safeUrl(b.url);
     return href ? { href, label, external: /^https?:/i.test(href) } : null;
