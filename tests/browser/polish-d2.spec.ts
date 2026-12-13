@@ -523,41 +523,60 @@ test.describe("E7〜E10: 押す所(幅 640 未満は 44px。PC は変えない)"
     expect(b.h, "× の高さ").toBeGreaterThanOrEqual(43.5);
   });
 
-  // PC(幅 1100)は 1px も変えない: main で測った値
+  // PC(幅 1100)は 1px も変えない: main で測った値。決まった大きさと高さは数字で、
+  // パネルの幅や文字の幅で決まる横幅は、動かす場所(OS・フォント)で小数が変わるので、変わらない関係で比べる
   test("幅 1100: main と同じ大きさ(E7〜E10 の部品)", async ({ page }) => {
     await install("style", touchDoc(), {});
     await open(page, 1100);
-    const got: Record<string, string> = {};
-    const fmt = (b: Box) => `${Math.round(b.w * 10) / 10}x${Math.round(b.h * 10) / 10}`;
+    const got: Record<string, Box> = {};
+    // 文字だけの幅(アイコンの箱は数えない)。「箱の幅 − 文字の幅」= 左右の余白(+ アイコン)で、フォントが変わっても同じ
+    const textWidth = (loc: Locator) =>
+      loc.evaluate((el) => {
+        let w = 0;
+        const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+        for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+          const rg = document.createRange();
+          rg.selectNodeContents(n);
+          w += rg.getBoundingClientRect().width;
+        }
+        return w;
+      });
+    const pad: Record<string, number> = {};
+    const textBoxes = async (scope: Locator, names: RegExp) => {
+      const all = scope.locator("button");
+      for (let i = 0; i < (await all.count()); i++) {
+        const b = all.nth(i);
+        const name = ((await b.getAttribute("aria-label")) ?? (await b.textContent()) ?? "").trim();
+        if (names.test(name) && (await b.isVisible())) {
+          const box = await viewBox(b);
+          got[name] = box;
+          pad[name] = box.w - (await textWidth(b));
+        }
+      }
+    };
     await pickContent(page, "s-cta");
-    got["select"] = fmt(await viewBox(page.locator("[data-lp-panel] select.field:has(optgroup)")));
-    for (const i of await boxes(page.locator("[data-lp-panel] div.sticky.bottom-0"), /^(上へ|下へ|複製|非表示|削除)$/)) got[`bar ${i.name}`] = fmt(i.box);
-    got["bar"] = fmt(await viewBox(page.locator("[data-lp-panel] div.sticky.bottom-0")));
-    got["back"] = fmt(await viewBox(page.locator('[data-lp-panel] button[aria-label="ページ全体に戻る"]')));
+    got["select"] = await viewBox(page.locator("[data-lp-panel] select.field:has(optgroup)"));
+    const bar = page.locator("[data-lp-panel] div.sticky.bottom-0");
+    await textBoxes(bar, /^(上へ|下へ|複製|非表示|削除)$/);
+    got["bar"] = await viewBox(bar);
+    got["back"] = await viewBox(page.locator('[data-lp-panel] button[aria-label="ページ全体に戻る"]'));
     await pickContent(page, "s-hero");
-    for (const i of await boxes(page.locator("[data-lp-panel]"), /^(写真を変える|写真を外す)$/)) got[i.name] = fmt(i.box);
+    await textBoxes(page.locator("[data-lp-panel]"), /^(写真を変える|写真を外す)$/);
     await pickContent(page, "s-gallery");
-    for (const i of await boxes(page.locator("[data-lp-panel] div.rounded-lg.border.p-2").first(), /^写真 1 を/)) got[i.name] = fmt(i.box);
-    expect(got).toEqual(PC_1100);
+    for (const i of await boxes(page.locator("[data-lp-panel] div.rounded-lg.border.p-2").first(), /^写真 1 を/)) got[i.name] = i.box;
+    const r1 = (n: number) => Math.round(n * 10) / 10;
+    // 1. 決まった大きさの部品(幅も高さも)
+    for (const k of ["上へ", "下へ", "back", "写真 1 を前へ", "写真 1 を後ろへ", "写真 1 を外す"]) expect(`${r1(got[k].w)}x${r1(got[k].h)}`, `${k} の大きさ`).toBe("28x28");
+    // 2. 高さ
+    const heights: Record<string, number> = { select: 38, bar: 47, 複製: 30, 非表示: 30, 削除: 30, 写真を変える: 30, 写真を外す: 30 };
+    for (const [k, h] of Object.entries(heights)) expect(r1(got[k].h), `${k} の高さ`).toBe(h);
+    // 3. 横幅は、決まった数字ではなく、場所で変わらない関係で比べる
+    // 帯の幅 − 選ぶ欄の幅 = 58(main で測った値。手元の macOS でも自動チェックの Linux でも同じ)
+    expect(r1(got["bar"].w - got["select"].w), "帯の幅 − 選ぶ欄の幅").toBe(58);
+    // 文字のボタンの「箱の幅 − 文字の幅」= 44(左右の余白 24 + アイコン 14 + すき間 6。main で測った値)
+    for (const k of ["複製", "非表示", "削除", "写真を変える", "写真を外す"]) expect(Math.abs(pad[k] - 44), `${k} の「箱の幅 − 文字の幅」(${pad[k]})`).toBeLessThanOrEqual(0.5);
   });
 });
-
-/** main(直す前)の幅 1100 の大きさ(幅x高さ) */
-const PC_1100: Record<string, string> = {
-  select: "321x38",
-  "bar 上へ": "28x28",
-  "bar 下へ": "28x28",
-  "bar 複製": "68x30",
-  "bar 非表示": "80x30",
-  "bar 削除": "68x30",
-  bar: "379x47",
-  back: "28x28",
-  "写真を変える": "115.6x30",
-  "写真を外す": "104x30",
-  "写真 1 を前へ": "28x28",
-  "写真 1 を後ろへ": "28x28",
-  "写真 1 を外す": "28x28",
-};
 
 // ---------- E11: 「詳しく見る」 ----------
 test.describe("E11: 設定 → 検索と AI への表示の「詳しく見る」", () => {
