@@ -496,9 +496,13 @@ test.describe("D9〜D12: 札・一行・折れ・順(公開の前の確認と、
     await expect(dlg.getByText(NOTE)).toHaveCount(1);
     await dlg.getByRole("button", { name: "先に直す(一覧へ)" }).click();
     await expect(page.locator("[data-fix-list]").getByText(NOTE)).toHaveCount(1);
-    const listTop = await boxOf(page.locator("[data-fix-list]").getByText(NOTE));
-    const firstRow = await boxOf(page.getByTestId("fix-list").locator("[data-fix-kind]").first());
-    expect(listTop.bottom).toBeLessThanOrEqual(firstRow.y);
+    // 「先に直す」を押すと 50ms あとに一覧へスクロールする。注意の文と 1 行目を別々の読み取りで測ると
+    // スクロールの前後の位置を比べてしまうので、同じ 1 回の読み取り(ページの中の 1 回)で測る
+    const pos = await page.locator("[data-fix-list]").getByText(NOTE).evaluate((note) => {
+      const row = note.closest("[data-fix-list]")!.querySelector<HTMLElement>('[data-testid="fix-list"] [data-fix-kind]')!;
+      return { noteBottom: note.getBoundingClientRect().bottom, rowTop: row.getBoundingClientRect().top };
+    });
+    expect(pos.noteBottom).toBeLessThanOrEqual(pos.rowTop);
     // 見本の文が 0 件(未入力だけ)
     await install("style", [faqEmpty("fx", 2)], {});
     const d2 = await dlgOpen(page, 1100);
