@@ -39,15 +39,15 @@ export function PriceFields({ section, set, pageId }: FieldsProps<"price">) {
       <div className="space-y-3">
         {p.categories.map((c: PriceCategory, ci) => (
           <fieldset key={ci} className="space-y-3 rounded-lg border-2 border-border p-3">
-            <div className="flex items-center gap-1">
-              <legend className="flex-1 text-[12px] font-semibold text-foreground">カテゴリ {ci + 1}</legend>
-              <button type="button" className="btn-icon-ghost" aria-label={`カテゴリ ${ci + 1} を上へ`} disabled={ci === 0} onClick={() => move(ci, -1)}>
+            <div className="flex items-center gap-1 max-sm:flex-wrap">
+              <legend className="flex-1 text-[12px] font-semibold text-foreground max-sm:min-w-24">カテゴリ {ci + 1}</legend>
+              <button type="button" className="btn-icon-ghost max-sm:size-11" aria-label={`カテゴリ ${ci + 1} を上へ`} disabled={ci === 0} onClick={() => move(ci, -1)}>
                 <ChevronUp />
               </button>
-              <button type="button" className="btn-icon-ghost" aria-label={`カテゴリ ${ci + 1} を下へ`} disabled={ci === p.categories.length - 1} onClick={() => move(ci, 1)}>
+              <button type="button" className="btn-icon-ghost max-sm:size-11" aria-label={`カテゴリ ${ci + 1} を下へ`} disabled={ci === p.categories.length - 1} onClick={() => move(ci, 1)}>
                 <ChevronDown />
               </button>
-              <button type="button" className="btn-icon-ghost text-danger hover:text-danger" aria-label={`カテゴリ ${ci + 1} を削除`} onClick={() => set("categories", p.categories.filter((_, j) => j !== ci), false)}>
+              <button type="button" className="btn-icon-ghost text-danger hover:text-danger max-sm:size-11" aria-label={`カテゴリ ${ci + 1} を削除`} onClick={() => set("categories", p.categories.filter((_, j) => j !== ci), false)}>
                 <TrashIcon />
               </button>
             </div>

@@ -296,9 +296,19 @@
   background: #fff6e5;
   padding-inline: 0.25rem;
 }
+/* 価格の欄(canvas.tsx の lp-need-short。狭い表の右端): 短い文・12px。品名の欄の幅を削らない。公開ページには lp-need-short も data-placeholder も無い = 影響しない */
+:where(.lp-need-mark.lp-need-short[data-placeholder]:empty)::before {
+  content: "入れてください";
+  font-size: 12px;
+}
 /* マウスを乗せている間も、橙の破線の枠(2px)のまま(EditableText の hover の細い薄紫の枠に置き換わらない)。フォーカス中は、フォーカスの枠(実線)を優先する */
 :where(.lp-need-mark:hover:not(:focus)) {
-  outline: 2px dashed #d97706;
+  outline: 2px dashed #855600;
+}
+/* 線の色 #855600(未入力の札の文字と同じ)は、地・帯の上で 5.26〜6.31:1。強調色の帯・写真の上(section に bg-(--lp-accent)。写真を大きくする形の hero など)では、濃い色が見えにくくなるので、今までの #d97706 のまま。
+   hover の規則よりあとに置く(詳細度はどちらも 0)。フォーカス中は、フォーカスの枠を優先 */
+:where([class~="bg-(--lp-accent)"] .lp-need-mark:not(:focus)) {
+  outline-color: #d97706;
 }
 /* 地の上の本文・小さな文字(色が --lp-muted の欄): 地と 4.5:1 ぎりぎりの色なので、100% */
 :where([class~="text-(--lp-muted)"][data-placeholder]:empty) {

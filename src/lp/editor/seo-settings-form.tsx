@@ -17,23 +17,30 @@ const REG_NOTE = "画面の名前は変わることがあります";
  * スイッチ(button role="switch")。状態は文字「オン / オフ」でも示す(色だけに頼らない)。
  * トラックは 44×26px、押せる範囲は高さ 44px 以上。値は隠しの入力で送る
  */
-function Switch({ name, label, help, checked, onChange, disabled, note }: { name: string; label: string; help: string; checked: boolean; onChange: (v: boolean) => void; disabled?: boolean; note?: string | null }) {
+function Switch({ name, label, help, more, checked, onChange, disabled, note }: { name: string; label: string; help: string; /** 続きの説明(「詳しく見る」の中に畳む) */ more?: string; checked: boolean; onChange: (v: boolean) => void; disabled?: boolean; note?: string | null }) {
   const id = `seo-${name}`;
   return (
-    <div className="flex items-start gap-3" data-switch={name}>
-      <div className="min-w-0 flex-1">
-        <p id={`${id}-label`} className="text-[14px] font-medium">
-          {label}
-        </p>
-        <p id={`${id}-help`} className="mt-1 text-[12px] leading-relaxed text-soft">
-          {help}
-        </p>
-        {note ? (
-          <p id={`${id}-note`} className="mt-1 text-[12px] leading-relaxed text-soft">
-            {note}
+    <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-3" data-switch={name}>
+      <p id={`${id}-label`} className="col-start-1 text-[14px] font-medium">
+        {label}
+      </p>
+      {/* 狭い画面では、説明を、スイッチの下の全幅に置く(スイッチの横だと、1 行が 18 文字ほどになり、短い文でも 4 行を超える) */}
+      <p id={`${id}-help`} className="col-start-1 mt-1 text-[12px] leading-relaxed text-soft max-sm:col-span-2">
+        {help}
+      </p>
+      {more ? (
+        <details className="col-start-1 mt-0.5 max-sm:col-span-2" data-switch-more={name}>
+          <summary className="inline-flex min-h-11 min-w-11 cursor-pointer items-center text-[12px] font-medium text-foreground underline">詳しく見る</summary>
+          <p id={`${id}-more`} className="pb-1 text-[12px] leading-relaxed text-soft">
+            {more}
           </p>
-        ) : null}
-      </div>
+        </details>
+      ) : null}
+      {note ? (
+        <p id={`${id}-note`} className="col-start-1 mt-1 text-[12px] leading-relaxed text-soft max-sm:col-span-2">
+          {note}
+        </p>
+      ) : null}
       <input type="hidden" name={name} value={checked ? "on" : "off"} />
       <button
         id={`${id}-switch`}
@@ -46,7 +53,7 @@ function Switch({ name, label, help, checked, onChange, disabled, note }: { name
         onClick={() => {
           if (!disabled) onChange(!checked);
         }}
-        className={`flex min-h-11 min-w-[6rem] shrink-0 items-center gap-2 rounded-full px-1 text-[13px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-50 ${disabled ? "opacity-50" : ""}`}
+        className={`col-start-2 row-span-4 row-start-1 max-sm:row-span-1 flex min-h-11 min-w-[6rem] shrink-0 items-center gap-2 rounded-full px-1 text-[13px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-50 ${disabled ? "opacity-50" : ""}`}
       >
         <span aria-hidden className={`relative inline-block h-[26px] w-11 shrink-0 rounded-full transition-colors ${checked ? "bg-primary" : "bg-soft"}`}>
           <span className={`absolute top-[3px] size-5 rounded-full bg-white shadow transition-[left] ${checked ? "left-[21px]" : "left-[3px]"}`} />
@@ -132,7 +139,6 @@ export function LpSeoSettingsForm({ value, canEdit }: { value: LpSeoFormValue; c
   const off = !indexable;
   return (
     <KeepForm action={action} className="card space-y-5" data-lp-seo-settings>
-      <h2 className="section-title">検索と AI への表示</h2>
       <fieldset disabled={!canEdit} className="space-y-5">
         <div>
           <label className="label" htmlFor="seo-schemaType">
@@ -155,9 +161,12 @@ export function LpSeoSettingsForm({ value, canEdit }: { value: LpSeoFormValue; c
             サイト名
           </label>
           {/* 上限は input の maxLength ではなく、保存と同じ「文字単位」で切る(maxLength は「𠮷」を 2 文字と数える) */}
-          <input id="seo-siteName" name="siteName" className="field touch:min-h-11" value={siteName} onChange={(e) => setSiteName(clipChars(e.target.value, SEO_LIMITS.siteName))} aria-describedby="seo-siteName-help" />
+          <input id="seo-siteName" name="siteName" className="field touch:min-h-11" value={siteName} onChange={(e) => setSiteName(clipChars(e.target.value, SEO_LIMITS.siteName))} aria-describedby="seo-siteName-help seo-siteName-count" />
           <p id="seo-siteName-help" className="mt-1.5 text-[12px] leading-relaxed text-soft">
-            空のときは、「設定 → 店舗情報」の店名を使います。（{SEO_LIMITS.siteName} 文字まで）
+            空のときは、「設定 → 店舗情報」の店名を使います。
+          </p>
+          <p id="seo-siteName-count" className="mt-1.5 text-right text-[12px] text-soft" aria-live="polite">
+            {charLength(siteName)} / {SEO_LIMITS.siteName} 文字
           </p>
         </div>
 
@@ -185,7 +194,8 @@ export function LpSeoSettingsForm({ value, canEdit }: { value: LpSeoFormValue; c
         <Switch
           name="aiSearch"
           label="AI 検索に表示する"
-          help="ChatGPT・Claude・Perplexity などが、質問に答えるときにお店のページを調べて紹介できるようにします。オフにすると、これらの AI の答えにお店が出なくなることがあります。Google・Bing の通常の検索には影響しません。"
+          help="ChatGPT・Claude・Perplexity などが、質問に答えるときにお店のページを調べて紹介できるようにします。オフにしても、Google・Bing の通常の検索には影響しません。"
+          more="オフにすると、これらの AI の答えにお店が出なくなることがあります。"
           checked={aiSearch}
           onChange={setAiSearch}
           disabled={off}
@@ -194,7 +204,8 @@ export function LpSeoSettingsForm({ value, canEdit }: { value: LpSeoFormValue; c
         <Switch
           name="aiTraining"
           label="AI の学習に使わせる"
-          help="お店のページの文章や写真を、AI が学習するために集めてよいかを選びます。オフにしても、検索や AI 検索への表示は変わらない、と各社が説明しています。利用者の操作でその場で読みに来る AI は、この設定に従わないことがあります。"
+          help="お店のページの文章や写真を、AI が学習するために集めてよいかを選びます。オフにしても、検索や AI 検索への表示は変わらない、と各社が説明しています。"
+          more="利用者の操作でその場で読みに来る AI は、この設定に従わないことがあります。"
           checked={aiTraining}
           onChange={setAiTraining}
           disabled={off}
@@ -232,7 +243,8 @@ export function LpSeoSettingsForm({ value, canEdit }: { value: LpSeoFormValue; c
             <Switch
               name="llmsTxt"
               label="AI 向けの案内ファイルを出す"
-              help="お店の概要とページの一覧を書いた、AI 向けの案内ファイルを出します。Google は使わないと明記しており、ほかの AI が使うという公式の説明は確認できていません。ふつうはオフのままで問題ありません。"
+              help="お店の概要とページの一覧を書いた、AI 向けの案内ファイルを出します。ふつうはオフのままで問題ありません。"
+              more="Google は使わないと明記しており、ほかの AI が使うという公式の説明は確認できていません。"
               checked={llmsTxt}
               onChange={setLlmsTxt}
             />
@@ -265,11 +277,11 @@ export function LpSearchRegistrationCard() {
     <section className="card space-y-3" data-lp-search-registration>
       <h2 className="section-title">検索サービスへの登録のしかた</h2>
       <p className="text-[13px] leading-relaxed text-soft">登録は、自動ではしません。ご自身で、次の順に進めてください。</p>
+      <p className="text-[12px] text-soft">{REG_NOTE}</p>
       <ol className="list-decimal space-y-3 pl-5 text-[14px] leading-relaxed">
         {steps.map((t) => (
           <li key={t}>
             {t}
-            <span className="block text-[12px] text-soft">{REG_NOTE}</span>
           </li>
         ))}
       </ol>

@@ -571,9 +571,17 @@ test.describe("Google ビジネスプロフィールの確認", () => {
     await expect(ext).toHaveAttribute("href", "https://business.google.com/");
     await expect(ext).toHaveAttribute("target", "_blank");
     await expect(ext).toHaveAttribute("rel", "noopener noreferrer");
-    await expect(dlg.getByRole("button", { name: "同じです" })).toBeFocused();
-    await shot(page, "gbp-dialog-1280.png", false);
     const fix = dlg.getByRole("link", { name: "違うので店舗情報を直す" });
+    // D2: 最初に合うのは「違うので店舗情報を直す」。2 つのボタンは同じ強さ(btn-secondary)で、順は 違うので → 同じです
+    await expect(fix).toBeFocused();
+    await expect(fix).toHaveAttribute("data-autofocus");
+    await expect(dlg.getByRole("button", { name: "同じです" })).not.toHaveAttribute("data-autofocus", /.*/);
+    await expect(fix).toHaveClass(/btn-secondary/);
+    await expect(dlg.getByRole("button", { name: "同じです" })).toHaveClass(/btn-secondary/);
+    const fixBox = (await fix.boundingBox())!;
+    const sameBox = (await dlg.getByRole("button", { name: "同じです" }).boundingBox())!;
+    expect(fixBox.y * 10000 + fixBox.x, "違うので… が 同じです より先").toBeLessThan(sameBox.y * 10000 + sameBox.x);
+    await shot(page, "gbp-dialog-1280.png", false);
     await expect(fix).toHaveAttribute("href", new RegExp(`^/admin/settings\\?from=lpd-${ID.a}#shopName$`));
     for (const el of [ext, fix, dlg.getByRole("button", { name: "同じです" }), dlg.getByRole("button", { name: "ビジネスプロフィールを使っていません" })]) expect((await el.boundingBox())!.height).toBeGreaterThanOrEqual(43.5);
 

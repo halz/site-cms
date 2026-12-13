@@ -47,7 +47,7 @@ export default async function LpListPage({ searchParams }: PageProps<"/admin/lp"
         action={
           <>
             {pages.length > 0 && (
-              <Link href="/admin/lp/site" className="btn-secondary">
+              <Link href="/admin/lp/site" className="btn-secondary h-11! px-4!">
                 ナビ・フッター
               </Link>
             )}
@@ -57,7 +57,7 @@ export default async function LpListPage({ searchParams }: PageProps<"/admin/lp"
               </Link>
             )}
             {access.edit && (
-              <Link href="/admin/lp/new" className="btn-primary">
+              <Link href="/admin/lp/new" className="btn-primary h-11! px-4!">
                 <PlusIcon className="size-3" />
                 LP を作成
               </Link>

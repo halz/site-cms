@@ -32,7 +32,7 @@ export function Toolbar({ children, action }: { children?: React.ReactNode; acti
   return (
     <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
       <div className="flex min-w-0 flex-wrap items-center gap-2">{children}</div>
-      {action && <div className="flex items-center gap-1.5">{action}</div>}
+      {action && <div className="flex flex-wrap items-center gap-1.5">{action}</div>}
     </div>
   );
 }
