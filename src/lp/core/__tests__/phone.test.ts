@@ -115,6 +115,18 @@ describe("tel: に使う数字は番号の部分だけ(phoneDigits)", () => {
     expect(phoneNumberPart("")).toBeNull();
   });
 
+  it("phoneNumberPart: 末尾がハイフン・空白だけ(番号として読める文字だけ)は補足ではない。補足つきはこれまでどおり", () => {
+    for (const v of ["03-1234-5678-", "03-1234-5678 −", "03-1234-5678 - ", "03-1234-5678－", "+81 3-1234-5678‐ "]) expect(phoneNumberPart(v)).toBeNull();
+    expect(phoneNumberPart("03-1234-5678(受付 10 時〜)")).toBe("03-1234-5678");
+    expect(phoneNumberPart("03-1234-5678 / 090-1234-5678")).toBe("03-1234-5678");
+    expect(phoneNumberPart("03-1234-5678-(受付)")).toBe("03-1234-5678");
+    expect(phoneNumberPart("03-1234-5678 -x")).toBe("03-1234-5678");
+  });
+
+  it("末尾がハイフンの電話: 電話のリンクの数字は変わらない", () => {
+    for (const v of ["03-1234-5678-", "03-1234-5678 −", "03-1234-5678 - "]) expect(phoneDigits(v)).toBe("0312345678");
+  });
+
   it("長い入力でも遅くならない(1 文字ずつ前へ進むだけ)", () => {
     const t0 = performance.now();
     for (const s of ["(".repeat(200000), "0(".repeat(100000), `03${"-".repeat(200000)}x`, `03-1234-5678${" ".repeat(200000)}x`, `03-1234-5678(${"(".repeat(200000)}`, "0".repeat(200000) + "x"]) {
@@ -159,6 +171,16 @@ describe("補足つきの電話: 電話の行き先(tel:)は番号だけ。補�
     expect(tel("  03-1234-5678  ")).toBe("03-1234-5678");
     expect(tel("TEL 03-1234-5678")).toBe("TEL 03-1234-5678");
     expect(tel("")).toBeUndefined();
+  });
+
+  it("構造化データの telephone: 末尾がハイフン・空白だけの入力は、補足なしと同じ(入力のまま。前後の空白だけ除く)", () => {
+    const tel = (phone: string) => (buildShopJsonLd({ ...ld, phone }) as { telephone?: string }).telephone;
+    expect(tel("03-1234-5678-")).toBe("03-1234-5678-");
+    expect(tel("03-1234-5678 −")).toBe("03-1234-5678 −");
+    expect(tel("03-1234-5678 - ")).toBe("03-1234-5678 -");
+    // 補足つきは今のまま
+    expect(tel("03-1234-5678 / 090-1234-5678")).toBe("03-1234-5678");
+    expect(tel("03-1234-5678(受付 10 時〜)")).toBe("03-1234-5678");
   });
 });
 

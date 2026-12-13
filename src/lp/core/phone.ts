@@ -12,8 +12,8 @@ const isSpace = (c: string) => /\s/.test(c);
 
 export type PhoneSplit = { head: string; rest: string };
 
-/** 先頭から「番号の部分」を 1 文字ずつ読む。end = 番号の最後の文字の次、digits = 番号の部分の数字の数。番号が読めなければ null */
-function scanNumber(v: string): { end: number; digits: number } | null {
+/** 先頭から「番号の部分」を 1 文字ずつ読む。end = 番号の最後の文字の次、stop = 読み進めて止まった位置(番号として読めない文字の手前。最後まで読めたら文字の長さ)、digits = 番号の部分の数字の数。番号が読めなければ null */
+function scanNumber(v: string): { end: number; stop: number; digits: number } | null {
   const n = v.length;
   let i = 0;
   if (v[i] === "+" || v[i] === "＋") i++;
@@ -47,7 +47,7 @@ function scanNumber(v: string): { end: number; digits: number } | null {
     }
   }
   if (end < 0 || digits < 2) return null;
-  return { end, digits };
+  return { end, stop: i, digits };
 }
 
 export function splitPhone(v: string): PhoneSplit | null {
@@ -62,13 +62,13 @@ export function splitPhone(v: string): PhoneSplit | null {
   return { head: v.slice(0, end), rest: v.slice(end) };
 }
 
-/** 番号のうしろに、番号ではない文字(かっこの補足・「受付 10 時〜」・「/ 090-…」など。空白だけは除く)が続くとき、番号の部分だけ(前後の空白なし)。続かないとき、番号が読めないときは null */
+/** 番号のうしろに、番号として読めない文字(かっこの補足・「受付 10 時〜」・「/ 090-…」など)が続くとき、番号の部分だけ(前後の空白なし)。
+ *  末尾がハイフン・空白だけ(「03-1234-5678-」)のときや、番号が読めないときは null(= 補足なし。今までどおり入力のまま) */
 export function phoneNumberPart(raw: string): string | null {
   const v = raw.trimStart(); // 先頭の空白があっても「+」を番号の頭として読む
   const num = scanNumber(v);
   if (!num) return null;
-  for (let k = num.end; k < v.length; k++) if (!isSpace(v[k])) return v.slice(0, num.end).trim();
-  return null;
+  return num.stop < v.length ? v.slice(0, num.end).trim() : null;
 }
 
 /** 電話のリンク(tel:)に入れる文字。数字と「+」だけを残す(今までの取り出し方)。ただし番号のうしろに補足が続くときは、補足の中の数字を入れず、番号の部分だけにする
