@@ -602,6 +602,12 @@ export function LpEditor({
     window.location.reload();
   };
 
+  const toggleHistory = () => {
+    setHistoryOpen((v) => !v);
+    setSelectedId(null);
+    setAdding(null);
+  };
+
   const saveLabel =
     phase === "conflict" ? null : phase === "error" ? null : phase === "saving" ? "保存中…" : dirty ? "編集中…" : "下書きに保存済み";
 
@@ -609,18 +615,25 @@ export function LpEditor({
     <div className="flex h-dvh flex-col bg-background text-foreground">
       {/* 幅 320 でも横にはみ出さないよう、狭い画面では余白と札・ボタンの横の余白を詰める(ページ名が縮められる所は、もう 0 まで縮んでいる。「変更を公開」は「公開する」より幅が広いので、その分も見込む) */}
       <header className="relative z-50 flex h-14 shrink-0 items-center gap-0.5 border-b border-border bg-background px-1 sm:gap-2 sm:px-3">
-        <button type="button" className="btn-icon" aria-label="LP の画面に戻る" onClick={() => void leave()}>
+        <button type="button" className="btn-icon max-sm:size-11" aria-label="LP の画面に戻る" onClick={() => void leave()}>
           <ChevronLeft />
         </button>
-        <div className="min-w-0 flex-1 lg:flex-none">
+        <div className="min-w-0 flex-1 lg:flex-initial">
           <p className="truncate text-[14px] leading-tight font-medium">{page.title}</p>
-          <p className="mt-0.5 flex items-center gap-1.5 text-[11px] leading-none text-subtle" aria-live="polite">
+          <p className="mt-0.5 flex items-center gap-1.5 text-[11px] leading-none whitespace-nowrap text-subtle" aria-live="polite">
             {saveLabel}
             {/* 削除を確定したあとは、遅れて届く保存の失敗は出さない(消えるページへの保存なので。削除に失敗したら、また出る) */}
             {phase === "error" && !removing && (
               <>
-                <span className="text-danger">{errorMsg ?? "保存できませんでした"}</span>
-                <button type="button" className="underline" onClick={() => void saveNow()}>
+                {/* 幅 640 以上: 理由の文を出す(足りない幅は、ここを先に縮める。全部の文は title に残す)。幅 640 未満: 目には短い決まった文だけを出し、全部の理由の文は読み上げ用に残す(くわしい理由は「···」の中の「もう一度保存」の上にも出る) */}
+                <span className="min-w-0 truncate text-danger max-sm:sr-only" title={errorMsg ?? "保存できませんでした"} data-testid="save-error-text">
+                  {errorMsg ?? "保存できませんでした"}
+                </span>
+                <span className="text-danger sm:hidden" aria-hidden data-testid="save-error-short">
+                  保存できません
+                </span>
+                {/* 幅 640 未満は、ここに入らない(「もう一度保存」は「···」の中の 44px の行) */}
+                <button type="button" className="shrink-0 underline max-sm:hidden" onClick={() => void saveNow()}>
                   もう一度保存
                 </button>
               </>
@@ -628,11 +641,11 @@ export function LpEditor({
           </p>
         </div>
         <FixSummaryButton empty={fix.empty.length} sample={fix.sample.length} onClick={showFixList} />
-        <span className="hidden md:inline-flex">
+        <span className="hidden xl:inline-flex">
           <Tag tone={status === "draft" ? "neutral" : status === "published" ? "green" : "amber"}>{LP_STATUS_LABELS[status]}</Tag>
         </span>
 
-        <div className="mx-auto hidden items-center rounded-full bg-muted p-0.5 shadow-raised sm:flex" role="group" aria-label="表示の幅">
+        <div className="mx-auto hidden shrink-0 items-center rounded-full bg-muted p-0.5 shadow-raised sm:flex" role="group" aria-label="表示の幅">
           {(
             [
               ["pc", "PC", MonitorIcon],
@@ -644,7 +657,7 @@ export function LpEditor({
               type="button"
               aria-pressed={device === id}
               onClick={() => setDevice(id)}
-              className={`flex h-7 items-center gap-1.5 rounded-full px-3 text-[12px] transition-colors ${device === id ? "bg-card font-medium text-foreground shadow-raised" : "text-subtle hover:text-foreground"}`}
+              className={`flex h-7 items-center gap-1.5 rounded-full px-3 text-[12px] whitespace-nowrap transition-colors ${device === id ? "bg-card font-medium text-foreground shadow-raised" : "text-subtle hover:text-foreground"}`}
             >
               <Icon />
               {label}
@@ -653,34 +666,43 @@ export function LpEditor({
         </div>
 
         <div className="flex items-center gap-0.5 sm:gap-1">
-          <button type="button" className="btn-icon-ghost" aria-label="元に戻す" title="元に戻す（⌘/Ctrl + Z）" disabled={!hist.past.length} onClick={() => update(undo)}>
+          <button type="button" className="btn-icon-ghost max-sm:size-11" aria-label="元に戻す" title="元に戻す（⌘/Ctrl + Z）" disabled={!hist.past.length} onClick={() => update(undo)}>
             <UndoIcon />
           </button>
-          <button type="button" className="btn-icon-ghost" aria-label="やり直す" title="やり直す（⌘/Ctrl + Shift + Z）" disabled={!hist.future.length} onClick={() => update(redo)}>
+          <button type="button" className="btn-icon-ghost max-sm:hidden" aria-label="やり直す" title="やり直す（⌘/Ctrl + Shift + Z）" disabled={!hist.future.length} onClick={() => update(redo)}>
             <RedoIcon />
           </button>
           <button
             type="button"
-            className={`btn-ghost max-sm:px-2 ${historyOpen ? "bg-hover-strong text-foreground" : ""}`}
+            className={`btn-ghost max-sm:hidden ${historyOpen ? "bg-hover-strong text-foreground" : ""}`}
+            aria-label="履歴"
             aria-pressed={historyOpen}
-            onClick={() => {
-              setHistoryOpen((v) => !v);
-              setSelectedId(null);
-              setAdding(null);
-            }}
+            onClick={toggleHistory}
           >
             <ClockIcon />
-            <span className="hidden md:inline">履歴</span>
+            <span className="hidden xl:inline">履歴</span>
           </button>
           <a href={`/admin/lp-preview/${page.id}`} target="_blank" rel="noopener" className="btn-secondary hidden sm:inline-flex" onClick={() => void saveNow()}>
             プレビュー
           </a>
           {canPublish && (
-            <button type="button" className="btn-primary max-sm:px-2" disabled={publishing || phase === "conflict" || status === "published"} onClick={requestPublish}>
+            <button type="button" className="btn-primary max-sm:h-11 max-sm:px-2" disabled={publishing || phase === "conflict" || status === "published"} onClick={requestPublish}>
               {publishing ? "公開中…" : status === "draft" ? "公開する" : status === "changed" ? "変更を公開" : "公開中"}
             </button>
           )}
-          {canPublish && deletePage && <PageMenu onDelete={removePage} deleting={removing} failedTick={deleteFailedTick} />}
+          {/* 幅 640 以上は、削除できる人にだけ(中身は削除だけ)。幅 640 未満は誰にでも(帯に入らない「やり直す・履歴・一覧」が入る。削除の行は、できる人だけ) */}
+          <PageMenu
+            onDelete={canPublish && deletePage ? removePage : undefined}
+            deleting={removing}
+            failedTick={deleteFailedTick}
+            extras={{
+              redo: { disabled: !hist.future.length, onClick: () => update(redo) },
+              history: { onClick: toggleHistory },
+              fix: { count: fix.empty.length + fix.sample.length, onClick: showFixList },
+              retrySave: phase === "error" && !removing ? () => void saveNow() : null,
+              retryReason: errorMsg ?? "保存できませんでした",
+            }}
+          />
         </div>
       </header>
 

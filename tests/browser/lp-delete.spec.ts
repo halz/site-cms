@@ -8,6 +8,7 @@
 // T2(あとでよいのまとめ): 一覧の行の操作は幅 640 未満で全部 44px / 「ページのメニュー」に title・PC で 32px 以上 / やめたあとキーボードの位置が戻る /
 //  メニューを開いた直後はボタンのまま(↓・Tab で項目へ) / 削除のあと一覧に「ページを削除しました。」(?deleted=1 のときだけ) / 失敗の知らせは固定の日本語 /
 //  編集画面で初めて公開した直後の確認の文(ナビ) / 幅 320 の「変更を公開」
+// T3(まとめの直し B): 上の帯(幅 320・390 の押せる大きさ・「···」の中の行・幅 640〜1279 のはみ出し・Tab で外へ出ると閉じる)
 // 作るページは、この spec が作った id だけを消す。設定(権限・ナビ)は、あったか・値まで控えて、終わりに(途中で失敗しても)元へ戻す。
 import type { Dialog, Page, Route } from "@playwright/test";
 import { type PageKind, pageDoc } from "./docs";
@@ -453,7 +454,7 @@ test.describe("編集画面のあとでよいの直し", () => {
       return getComputedStyle(t).color === getComputedStyle(name).color;
     });
     expect(same).toBe(true);
-    // (幅 768〜800 の「変更を公開」+「未入力」の札の組み合わせは、この PR の前からはみ出す。範囲外なので、ここでは測らない)
+    // (幅 768〜800 の「変更を公開」+「未入力」の札の組み合わせは、T3 B16 で直した。測りは「上の帯」の B16 のテスト)
     for (const w of [640, 700]) {
       await page.setViewportSize({ width: w, height: 800 });
       expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), `幅 ${w}`).toBeLessThanOrEqual(0);
@@ -651,7 +652,8 @@ test.describe("権限・スマホ幅", () => {
 
     await page.goto(`/admin/lp-editor/${id}`);
     await expect(page.locator("[data-lp-canvas]")).toBeVisible();
-    await expect(page.locator("[data-lp-page-menu]")).toHaveCount(0);
+    // 幅 1280: 「···」は見えない(幅 640 未満では、やり直す・履歴・一覧が入るので誰にでも出る。そのとき削除の行は出ない = 下の B1 のテスト)
+    await expect(page.locator("[data-lp-page-menu]")).toBeHidden();
     await expect(page.locator("[data-lp-delete-page]")).toHaveCount(0);
     await expect(page.getByText("このページを削除")).toHaveCount(0);
     expect(await exists(id)).toBe(true);
@@ -701,7 +703,8 @@ test.describe("権限・スマホ幅", () => {
     await page.setViewportSize({ width: 320, height: 700 });
     await page.goto(`/admin/lp-editor/${id}`);
     await expect(page.locator("[data-lp-canvas]")).toBeVisible();
-    await expect(page.getByTestId("fix-tag")).toBeVisible();
+    // 幅 640 未満では、札は帯に出さず、「···」の中の行(未入力・見本の文の一覧)にする(T3 B1)
+    await expect(page.getByTestId("fix-tag")).toBeHidden();
     const over = () => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     expect(await over()).toBeLessThanOrEqual(0);
     const trigger = page.locator("[data-lp-page-menu]");
@@ -710,6 +713,7 @@ test.describe("権限・スマホ幅", () => {
     await trigger.click();
     const item = page.locator("[data-lp-delete-page]");
     await expect(item).toBeVisible();
+    await expect(page.getByRole("menuitem", { name: /^未入力・見本の文の一覧/ })).toBeVisible();
     const b = (await item.boundingBox())!;
     expect(b.x).toBeGreaterThanOrEqual(0);
     expect(b.x + b.width).toBeLessThanOrEqual(320);
@@ -727,9 +731,9 @@ test.describe("権限・スマホ幅", () => {
     await expect(page.locator("[data-lp-canvas]")).toBeVisible();
     const publish = page.getByRole("button", { name: "変更を公開", exact: true });
     await expect(publish).toBeVisible();
-    await expect(page.getByTestId("fix-tag")).toBeVisible();
+    await expect(page.getByTestId("fix-tag")).toBeHidden(); // 幅 640 未満: 札は「···」の中(T3 B1)
     expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
-    for (const loc of [publish, page.locator("[data-lp-page-menu]"), page.getByTestId("fix-tag")]) {
+    for (const loc of [publish, page.locator("[data-lp-page-menu]")]) {
       const b = (await loc.boundingBox())!;
       expect(b.x).toBeGreaterThanOrEqual(0);
       expect(b.x + b.width).toBeLessThanOrEqual(320);
@@ -762,4 +766,322 @@ test.describe("権限・スマホ幅", () => {
     await expect.poll(() => dialogs.seen.map((d) => d.type)).toEqual(["confirm"]);
     expect(await exists(id)).toBe(true);
   });
+});
+
+// T3(まとめの直し B): 編集画面の上の帯(B1・B16・B17)
+test.describe("上の帯(スマホ幅と、640〜1279)", () => {
+  const LONG = "とても長いページの名前でも帯がはみ出さないことを確かめる";
+  type State = { label: string; publish: string; opts: Parameters<typeof makePage>[1] };
+  const STATES: State[] = [
+    { label: "未公開(札あり)", publish: "公開する", opts: { kind: "style" } },
+    { label: "公開中", publish: "公開中", opts: { published: true, kind: "style" } },
+    { label: "公開したあとに変更", publish: "変更を公開", opts: { published: true, kind: "style", publishedKind: "input" } },
+  ];
+  const header = (page: Page) => page.locator("header").first();
+  const noOverflow = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  /** 帯の中の、いま見えているボタン・リンクの大きさ */
+  const visibleControls = (page: Page) =>
+    header(page)
+      .locator("button, a")
+      .evaluateAll((els) =>
+        els
+          .map((e) => {
+            const r = e.getBoundingClientRect();
+            return { name: e.getAttribute("aria-label") ?? (e.textContent ?? "").trim(), x: r.x, w: r.width, h: r.height };
+          })
+          .filter((b) => b.w > 0 && b.h > 0),
+      );
+
+  for (const w of [320, 390]) {
+    test(`B1(幅 ${w}): 帯の押せる所は全部 44px 以上・ページ名は 88px 以上・状態は 1 行・高さ 56・横にはみ出さない(3 つの状態)`, async ({ page }) => {
+      await page.setViewportSize({ width: w, height: 700 });
+      for (const s of STATES) {
+        const id = await makePage(`B1 ${LONG}`, s.opts);
+        await page.goto(`/admin/lp-editor/${id}`);
+        await expect(page.locator("[data-lp-canvas]")).toBeVisible();
+        const publish = page.getByRole("button", { name: s.publish, exact: true });
+        await expect(publish, s.label).toBeVisible();
+        expect(await noOverflow(page), `${s.label}: 横にはみ出さない`).toBeLessThanOrEqual(0);
+        expect((await header(page).boundingBox())!.height, `${s.label}: 帯の高さ`).toBe(56);
+        for (const b of await visibleControls(page)) {
+          expect(b.w, `${s.label}: ${b.name} の幅`).toBeGreaterThanOrEqual(44);
+          expect(b.h, `${s.label}: ${b.name} の高さ`).toBeGreaterThanOrEqual(44);
+          expect(b.x + b.w, `${s.label}: ${b.name} が画面の中`).toBeLessThanOrEqual(w);
+        }
+        const name = (await header(page).locator("p.truncate").boundingBox())!;
+        expect(name.width, `${s.label}: ページ名の幅`).toBeGreaterThanOrEqual(88);
+        const status = (await header(page).locator("p[aria-live]").boundingBox())!;
+        expect(status.height, `${s.label}: 状態は 1 行`).toBeLessThanOrEqual(14);
+        // 札(幅 640 未満では帯に出さない)・「やり直す」・「履歴」も帯に無い
+        await expect(page.getByTestId("fix-tag")).toBeHidden();
+        await expect(header(page).getByRole("button", { name: "やり直す", exact: true })).toBeHidden();
+        await expect(header(page).getByRole("button", { name: "履歴", exact: true })).toBeHidden();
+      }
+    });
+  }
+
+  test("B1(幅 390): 「···」の中の行は全部 44px 以上。「やり直す」「履歴」「未入力・見本の文の一覧」「このページを削除」が働く", async ({ page }) => {
+    const id = await makePage("B1 メニュー", { kind: "style" });
+    const dialogs = watchDialogs(page);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(`/admin/lp-editor/${id}`);
+    await expect(page.locator("[data-lp-canvas]")).toBeVisible();
+    const trigger = page.locator("[data-lp-page-menu]");
+    const items = page.getByRole("menuitem");
+    await trigger.click();
+    await expect(items.filter({ hasText: "やり直す" })).toBeDisabled(); // やり直すものが無い
+    await expect(items.filter({ hasText: "履歴" })).toBeVisible();
+    await expect(items.filter({ hasText: "未入力・見本の文の一覧" })).toBeVisible();
+    await expect(items.filter({ hasText: "このページを削除" })).toBeVisible();
+    for (const it of await items.all()) {
+      const b = (await it.boundingBox())!;
+      expect(b.height, await it.innerText()).toBeGreaterThanOrEqual(44);
+      expect(b.x).toBeGreaterThanOrEqual(0);
+      expect(b.x + b.width).toBeLessThanOrEqual(390);
+    }
+    // 一覧
+    await items.filter({ hasText: "未入力・見本の文の一覧" }).click();
+    await expect(items).toHaveCount(0); // 項目を選ぶと閉じる
+    await expect(page.locator("[data-fix-list-title]")).toBeFocused(); // 開いたあと、編集画面は見出しへフォーカスを移す(その前に次の操作をしない)
+    // 履歴
+    await trigger.click();
+    await items.filter({ hasText: "履歴" }).click();
+    await expect(page.getByRole("heading", { name: "履歴", level: 2 })).toBeVisible();
+    await page.getByRole("button", { name: "履歴を閉じる" }).click();
+    // やり直す: 1 つ編集して、元に戻す → メニューの「やり直す」で戻る
+    await field(page, "見出しを入力").click();
+    await page.keyboard.press("End");
+    await page.keyboard.type("です");
+    const undo = page.getByRole("button", { name: "元に戻す", exact: true });
+    await expect(undo).toBeEnabled();
+    await undo.click();
+    await expect(undo).toBeDisabled();
+    await trigger.click();
+    await expect(items.filter({ hasText: "やり直す" })).toBeEnabled();
+    await items.filter({ hasText: "やり直す" }).click();
+    await expect(undo).toBeEnabled();
+    await trigger.click();
+    await expect(items.filter({ hasText: "やり直す" })).toBeDisabled();
+    // 削除は、いままでどおり確認が出る(やめると何も変わらない)
+    dialogs.answer(false);
+    await items.filter({ hasText: "このページを削除" }).click();
+    await expect.poll(() => dialogs.seen.map((d) => d.type)).toEqual(["confirm"]);
+    expect(await exists(id)).toBe(true);
+  });
+
+  test("B1(幅 390): 公開の権限がない人にも「···」が出る(やり直す・履歴・一覧)。削除の行は出ない", async ({ page }) => {
+    const id = await makePage("B1 権限", { kind: "style" });
+    const staff = process.env.BROWSER_TEST_STAFF_PASSWORD;
+    expect(staff, "スタッフ用のパスワードが渡されている").toBeTruthy();
+    await writeSetting("permissions", { staffCanEditLp: true, staffCanPublishLp: false });
+    try {
+      await page.context().clearCookies();
+      await page.goto("/admin/login");
+      await page.getByLabel("パスワード").fill(staff!);
+      await page.getByRole("button", { name: "ログイン" }).click();
+      await page.waitForURL((u) => !u.pathname.endsWith("/admin/login"));
+      await page.setViewportSize({ width: 390, height: 844 });
+      await page.goto(`/admin/lp-editor/${id}`);
+      await expect(page.locator("[data-lp-canvas]")).toBeVisible();
+      await page.locator("[data-lp-page-menu]").click();
+      await expect(page.getByRole("menuitem", { name: /履歴/ })).toBeVisible();
+      await expect(page.getByRole("menuitem", { name: /未入力・見本の文の一覧/ })).toBeVisible();
+      await expect(page.locator("[data-lp-delete-page]")).toHaveCount(0);
+      // 幅 1280 では、権限のない人に「···」は要らない(帯に、やり直す・履歴・札が出ている)
+      await page.setViewportSize({ width: 1280, height: 800 });
+      await expect(page.locator("[data-lp-page-menu]")).toBeHidden();
+      await expect(header(page).getByRole("button", { name: "やり直す", exact: true })).toBeVisible();
+    } finally {
+      await writeSetting("permissions", { staffCanEditLp: true, staffCanPublishLp: true });
+      await page.context().clearCookies();
+    }
+  });
+
+  test("B1(幅 320): 保存に失敗すると、帯には短い文だけ(1 行・名前は 88px 以上)・「···」に赤い点・メニューの「もう一度保存」で保存できる", async ({ page }) => {
+    const id = await makePage(`B1 ${LONG}`, { kind: "style" });
+    await page.setViewportSize({ width: 320, height: 700 });
+    let failing = true;
+    await page.route(/\/admin\/lp-editor\//, async (route) => {
+      const req = route.request();
+      if (failing && req.method() === "POST" && (req.postData() ?? "").includes('"sections"')) return route.abort("failed");
+      return route.fallback();
+    });
+    await page.goto(`/admin/lp-editor/${id}`);
+    await expect(page.locator("[data-lp-canvas]")).toBeVisible();
+    await field(page, "見出しを入力").click();
+    await page.keyboard.press("End");
+    await page.keyboard.type("です");
+    await expect(page.getByTestId("menu-save-error-dot")).toBeVisible();
+    expect(await noOverflow(page)).toBeLessThanOrEqual(0);
+    expect((await header(page).boundingBox())!.height).toBe(56);
+    expect((await header(page).locator("p.truncate").boundingBox())!.width).toBeGreaterThanOrEqual(88);
+    expect((await header(page).locator("p[aria-live]").boundingBox())!.height).toBeLessThanOrEqual(14);
+    await expect(header(page).getByRole("button", { name: "もう一度保存" })).toBeHidden(); // 帯には出さない
+    for (const b of await visibleControls(page)) {
+      expect(b.h, b.name).toBeGreaterThanOrEqual(44);
+      expect(b.x + b.w, b.name).toBeLessThanOrEqual(320);
+    }
+    // メニューの中から、もう一度保存
+    failing = false;
+    await page.locator("[data-lp-page-menu]").click();
+    const retry = page.getByRole("menuitem", { name: "もう一度保存" });
+    expect((await retry.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    await retry.click();
+    await expect(page.getByTestId("menu-save-error-dot")).toHaveCount(0);
+    await expect(header(page).getByText("下書きに保存済み")).toBeVisible();
+  });
+
+  /** 保存を失敗させて(POST の送信を止める)、見出しを 1 字足す。失敗の状態になるまで待つ */
+  async function failSave(page: Page, id: number) {
+    await page.route(/\/admin\/lp-editor\//, async (route) => {
+      const req = route.request();
+      if (req.method() === "POST" && (req.postData() ?? "").includes('"sections"')) return route.abort("failed");
+      return route.fallback();
+    });
+    await page.goto(`/admin/lp-editor/${id}`);
+    await expect(page.locator("[data-lp-canvas]")).toBeVisible();
+    await field(page, "見出しを入力").click();
+    await page.keyboard.press("End");
+    await page.keyboard.type("です");
+    await expect(page.locator("header p[aria-live]")).toContainText("保存できません");
+  }
+  const FULL_ERROR = "保存できませんでした。通信の状態を確かめてください";
+  const PUBLISH_LABELS: { publish: string; opts: Parameters<typeof makePage>[1] }[] = [
+    { publish: "公開する", opts: { kind: "style" } },
+    { publish: "変更を公開", opts: { published: true, kind: "style", publishedKind: "input" } },
+  ];
+
+  for (const w of [320, 390]) {
+    for (const s of PUBLISH_LABELS) {
+      test(`F1(幅 ${w}・「${s.publish}」): 保存に失敗しても、帯の文は切れずに 1 行 / 理由の全部は「···」の中の「もう一度保存」の上にあり、読み上げにも届く`, async ({ page }) => {
+        const id = await makePage(`F1 ${LONG}`, s.opts);
+        await page.setViewportSize({ width: w, height: 700 });
+        await failSave(page, id);
+        await expect(page.getByTestId("menu-save-error-dot")).toBeVisible();
+        // 帯に見えている文(読み上げ専用の 1px の箱は除く)は、どれも切れていない
+        const shown = await header(page)
+          .locator("p[aria-live] span")
+          .evaluateAll((els) =>
+            els
+              .map((e) => ({ text: (e.textContent ?? "").trim(), w: e.getBoundingClientRect().width, scroll: (e as HTMLElement).scrollWidth, client: (e as HTMLElement).clientWidth }))
+              .filter((x) => x.w > 4 && x.text),
+          );
+        expect(shown.length, "見えている文").toBeGreaterThan(0);
+        for (const x of shown) {
+          expect(x.scroll, `${x.text}: 切れていない(scrollWidth ≦ clientWidth)`).toBeLessThanOrEqual(x.client);
+          expect(x.text, "「…」を含まない").not.toContain("…");
+        }
+        expect(shown.map((x) => x.text).filter((t) => t.includes("保存")), "帯に出す文は、短い決まった文").toEqual(["保存できません"]);
+        // 読み上げ(アクセシブルな文)には、全部の理由が届く
+        expect(await header(page).locator("p[aria-live]").evaluate((e) => (e as HTMLElement).innerText + "|" + e.textContent)).toContain(FULL_ERROR);
+        expect(await noOverflow(page)).toBeLessThanOrEqual(0);
+        expect((await header(page).boundingBox())!.height).toBe(56);
+        expect((await header(page).locator("p.truncate").boundingBox())!.width).toBeGreaterThanOrEqual(88);
+        expect((await header(page).locator("p[aria-live]").boundingBox())!.height).toBeLessThanOrEqual(14);
+        await expect(header(page).getByRole("button", { name: s.publish, exact: true })).toBeVisible();
+        for (const b of await visibleControls(page)) expect(b.x + b.w, b.name).toBeLessThanOrEqual(w);
+        // 「···」の中: 理由の全部の文が「もう一度保存」のすぐ上。押すと保存をやり直す
+        await page.unroute(/\/admin\/lp-editor\//);
+        await page.locator("[data-lp-page-menu]").click();
+        const reason = page.getByTestId("menu-save-error-reason");
+        await expect(reason).toHaveText(FULL_ERROR);
+        const retry = page.getByRole("menuitem", { name: "もう一度保存" });
+        const rb = (await reason.boundingBox())!;
+        const tb = (await retry.boundingBox())!;
+        expect(rb.y + rb.height, "理由は「もう一度保存」の上").toBeLessThanOrEqual(tb.y + 1);
+        expect(tb.y - (rb.y + rb.height), "すぐ上(すき間 8px 以内)").toBeLessThanOrEqual(8);
+        expect(rb.x + rb.width, "メニューからはみ出さない").toBeLessThanOrEqual(w);
+        await retry.click();
+        await expect(page.getByTestId("menu-save-error-dot")).toHaveCount(0);
+        await expect(header(page).getByText("下書きに保存済み")).toBeVisible();
+      });
+    }
+  }
+
+  test("F5(幅 390): メニューの「もう一度保存」にも、ほかの行と同じ大きさのアイコンがある(行の高さは 44px)", async ({ page }) => {
+    const id = await makePage("F5 アイコン", { kind: "style" });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await failSave(page, id);
+    await page.locator("[data-lp-page-menu]").click();
+    const size = (name: string) =>
+      page
+        .getByRole("menuitem", { name })
+        .locator("svg")
+        .evaluateAll((els) => els.map((e) => { const r = e.getBoundingClientRect(); return [Math.round(r.width), Math.round(r.height)]; }));
+    const retry = await size("もう一度保存");
+    expect(retry.length, "アイコンが 1 つ").toBe(1);
+    expect(retry[0]).toEqual((await size("やり直す"))[0]);
+    expect((await page.getByRole("menuitem", { name: "もう一度保存" }).boundingBox())!.height).toBe(44);
+  });
+
+  test("F3: 保存に失敗した状態でも、幅 640〜1279 で「スマホ」は 1 行・横にはみ出さず・「もう一度保存」「変更を公開」「···」は画面の中", async ({ page }) => {
+    const id = await makePage(`F3 ${LONG}`, { published: true, kind: "style", publishedKind: "input" });
+    await page.setViewportSize({ width: 1024, height: 800 });
+    await failSave(page, id);
+    for (const w of [1024, 768, 640, 1100, 1279]) {
+      await page.setViewportSize({ width: w, height: 800 });
+      expect(await noOverflow(page), `幅 ${w}: 横にはみ出さない`).toBeLessThanOrEqual(0);
+      const sp = page.getByRole("button", { name: "スマホ", exact: true });
+      const lines = await sp.evaluate((e) => {
+        // 文字だけの行の数(アイコンの箱は数えない)
+        const tops = new Set<number>();
+        const walker = document.createTreeWalker(e, NodeFilter.SHOW_TEXT);
+        for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+          const rg = document.createRange();
+          rg.selectNodeContents(n);
+          for (const r of Array.from(rg.getClientRects())) if (r.width > 0) tops.add(Math.round(r.top));
+        }
+        return tops.size;
+      });
+      expect(lines, `幅 ${w}: 「スマホ」は 1 行`).toBe(1);
+      for (const name of ["もう一度保存", "変更を公開", "ページのメニュー"]) {
+        const b = (await header(page).getByRole("button", { name, exact: true }).boundingBox())!;
+        expect(b.x, `幅 ${w}: ${name} が画面の中(左)`).toBeGreaterThanOrEqual(0);
+        expect(b.x + b.width, `幅 ${w}: ${name} が画面の中(右)`).toBeLessThanOrEqual(w);
+      }
+      expect((await header(page).boundingBox())!.height, `幅 ${w}: 帯の高さ`).toBe(56);
+    }
+  });
+
+  test("B16: 幅 640〜1279 でも、「変更を公開」+ 札(未入力と見本の文)+ 「···」が、帯の中に収まって横にはみ出さない / 640 以上では「やり直す」「履歴」が帯に残る", async ({ page }) => {
+    const id = await makePage(`B16 ${LONG}`, { published: true, kind: "style", publishedKind: "input" });
+    await page.goto(`/admin/lp-editor/${id}`);
+    await expect(page.locator("[data-lp-canvas]")).toBeVisible();
+    for (const w of [640, 700, 768, 800, 900, 1023, 1024, 1100, 1279, 1280]) {
+      await page.setViewportSize({ width: w, height: 800 });
+      await expect(page.getByRole("button", { name: "変更を公開", exact: true })).toBeVisible();
+      await expect(page.getByTestId("fix-tag")).toBeVisible();
+      expect(await noOverflow(page), `幅 ${w}: 横にはみ出さない`).toBeLessThanOrEqual(0);
+      for (const b of await visibleControls(page)) expect(b.x + b.w, `幅 ${w}: ${b.name} が画面の中`).toBeLessThanOrEqual(w);
+      const h = await header(page).boundingBox();
+      expect(h!.height).toBe(56);
+      await expect(header(page).getByRole("button", { name: "やり直す", exact: true })).toBeVisible();
+      await expect(header(page).getByRole("button", { name: "履歴", exact: true })).toBeVisible();
+      // 「···」の中は、削除だけ(帯にあるものを重ねて入れない)
+      await page.locator("[data-lp-page-menu]").click();
+      await expect(page.getByRole("menuitem")).toHaveCount(1);
+      await expect(page.locator("[data-lp-delete-page]")).toBeVisible();
+      await page.keyboard.press("Escape");
+    }
+  });
+
+  for (const w of [1280, 390]) {
+    test(`B17(幅 ${w}): 「···」の中でキーボードの Tab を進めて外へ出ると、メニューが閉じる`, async ({ page }) => {
+      const id = await makePage("B17 Tab", { kind: "style" });
+      await page.setViewportSize({ width: w, height: 800 });
+      await page.goto(`/admin/lp-editor/${id}`);
+      await expect(page.locator("[data-lp-canvas]")).toBeVisible();
+      const trigger = page.locator("[data-lp-page-menu]");
+      await trigger.focus();
+      await page.keyboard.press("Enter");
+      await expect(trigger).toHaveAttribute("aria-expanded", "true");
+      // 最後の行(削除)まで ↓ で進み、もう 1 回 Tab で外へ
+      const last = page.locator("[data-lp-delete-page]");
+      for (let i = 0; i < 6 && !(await last.evaluate((el) => el === document.activeElement)); i++) await page.keyboard.press("ArrowDown");
+      await expect(last).toBeFocused();
+      await page.keyboard.press("Tab");
+      await expect(trigger).toHaveAttribute("aria-expanded", "false");
+      await expect(page.getByRole("menuitem")).toHaveCount(0);
+    });
+  }
 });

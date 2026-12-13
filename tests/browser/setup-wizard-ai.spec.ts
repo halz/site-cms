@@ -246,6 +246,11 @@ test.describe("手順 2(AI あり)", () => {
   test("Instagram が未設定: 案内とリンク・入力は残る / 「AI に渡す内容を見る」は、渡す文と同じ並び", async ({ page }) => {
     const id = await startWith(page);
     await expect(page.getByTestId("ig-unset")).toContainText("Instagram 連携が未設定です");
+    // B4: 「未設定」を、灰色の「未接続」の札で示す(文字 4.5:1 以上)・「接続済み」は出ない
+    const igTag = page.getByTestId("setup-instagram").getByText("未接続", { exact: true });
+    await expect(igTag).toBeVisible();
+    expect(await ratioOf(igTag)).toBeGreaterThanOrEqual(4.5);
+    await expect(page.getByTestId("setup-instagram")).not.toContainText("接続済み");
     await expect(page.getByTestId("ig-unset")).toContainText("戻っても、ここまでの入力は残ります");
     await expect(page.getByTestId("ig-unset").getByRole("link")).toHaveAttribute("href", /\/admin\//);
     await paste(page).fill(PASTE);
@@ -268,6 +273,9 @@ test.describe("手順 2(AI あり)", () => {
     const id = await startWith(page);
     const grid = page.getByTestId("ig-grid");
     await expect(grid.locator("input[type=checkbox]")).toHaveCount(8);
+    // B4: つないだら「接続済み」(「未接続」は出ない)
+    await expect(page.getByTestId("setup-instagram").getByText("接続済み", { exact: true })).toBeVisible();
+    await expect(page.getByTestId("setup-instagram")).not.toContainText("未接続");
     await expect(grid.locator("input:checked")).toHaveCount(0);
     await expect(grid.locator("[data-placeholder=video]")).toContainText("リール");
     await expect(page.getByTestId("ig-count")).toContainText("0 / 6 件を選んでいます");
@@ -463,8 +471,11 @@ test.describe("待つ画面", () => {
     await page.clock.fastForward(29_000);
     await expect(page.getByTestId("ai-slow")).toHaveCount(0);
     await page.clock.fastForward(1_500);
-    await expect(page.getByTestId("ai-slow")).toHaveText("時間がかかっています。もう少しお待ちいただくか、やめて手入力で進めます。");
+    await expect(page.getByTestId("ai-slow")).toHaveText("時間がかかっています。もう少しお待ちいただくか、「やめる(何も保存しません)」で材料の画面へ戻るか、「見本の文のまま作る」を押してください。");
     await expect(page.getByTestId("ai-sample-slow")).toHaveText("見本の文のまま作る");
+    // B5: 文に出る操作 = 画面にあるボタン(「やめる」「見本の文のまま作る」)。画面にない「手入力で進める」は書かない
+    await expect(page.getByTestId("ai-cancel")).toBeVisible();
+    await expect(page.getByTestId("ai-slow")).not.toContainText("手入力");
     await shot(page, "waiting-slow-1100.png");
     await page.clock.fastForward(58_000);
     await expect(page.getByTestId("ai-failure")).toHaveCount(0);
@@ -527,7 +538,11 @@ test.describe("失敗の画面(どれも、ページは何も変わらない)", 
     await paste(page).fill(PASTE);
     await setAi(false);
     await create(page).click();
-    await failing(page, id, "off", "AI は使えない設定です", "設定 → AI 連携 を確かめてください。見本の文のまま作れます。", ["見本の文のまま作る"]);
+    await failing(page, id, "off", "AI は使えない設定です", "見本の文のまま作れます。", ["見本の文のまま作る"]);
+    // B9: 「設定 → AI 連携」の場所をことばで頼らず、オーナーにはリンクを出す
+    await expect(page.getByTestId("ai-failure")).not.toContainText("設定 → AI 連携");
+    await expect(page.getByTestId("ai-off-settings-link")).toHaveAttribute("href", "/admin/settings/ai");
+    await expect(page.getByTestId("ai-off-ask-owner")).toHaveCount(0);
     expect(await rowOf(id)).toEqual(before);
     await shot(page, "fail-off-1100.png");
     await page.getByRole("button", { name: "見本の文のまま作る" }).click();
@@ -1102,8 +1117,9 @@ test.describe("手順 4 の名前・並び・説明(D1・D2・Q2)", () => {
     await page.setViewportSize({ width: 1100, height: 900 });
     for (const g of await geo()) {
       expect(Math.abs(g.value.y - g.name.y), `${g.k}: 1100 では名前と値が同じ高さ`).toBeLessThan(6);
-      expect(g.name.width, `${g.k}: 名前の幅は変えない`).toBeGreaterThan(130);
-      expect(g.name.width).toBeLessThan(140);
+      // B2: 名前の列は 136px → 200px(「ドライカット › 所要時間」が 1 行に入る)
+      expect(g.name.width, `${g.k}: 名前の幅は 200px`).toBeGreaterThanOrEqual(199);
+      expect(g.name.width).toBeLessThan(210);
     }
     await shotAt(page, page.getByTestId("fix-sections"), "d1-d2-step4-1100.png");
   });
@@ -1115,36 +1131,85 @@ test.describe("手順 4 の名前・並び・説明(D1・D2・Q2)", () => {
     await expect(page.getByTestId("fix-tags")).toBeVisible();
     await expect(page.getByTestId("fix-optional-note")).toHaveCount(0);
   });
+
+  // T3 直し 1 回目 F2: 幅 390 では「空にした任意の項目」の説明を「札の見かた」の中へ移す(説明の下で 4〜5 行ぶん、最初のカードを押し下げていた)
+  const toStep4 = async (page: Page, width: number, height: number) => {
+    const id = await startWith(page);
+    await paste(page).fill(PASTE);
+    await create(page).click();
+    await page.waitForURL(new RegExp(`/admin/lp/setup/${id}\\?step=3$`));
+    await expect(page.getByTestId("fix-tags")).toBeVisible();
+    await page.setViewportSize({ width, height }); // 手順 1・2 の操作は、いつもの幅で行う(幅 390 ではボタンの名前が違う)
+  };
+  const NOTE = "空にしたところのうち、入れなくても公開できる項目(所要時間や数字など)は、空のままなら公開ページに出ません。編集画面の「未入力」に数えるのは、入れないと困る項目だけです。";
+
+  test("F2(幅 390): 空にした任意の項目の説明が出る状態でも、スクロールなしで「店舗情報」の見出しの上端は上から 440px 以下", async ({ page }) => {
+    await toStep4(page, 390, 844);
+    expect(await page.evaluate(() => window.scrollY)).toBe(0);
+    const y = (await page.getByTestId("shop-info").getByRole("heading").first().boundingBox())!.y;
+    evidence("f2-heading-top-390.txt", `幅 390・スクロールなし: 「店舗情報」の見出しの上端 ${Math.round(y)}px`);
+    expect(y, "「店舗情報」の見出しの上端(px)").toBeLessThanOrEqual(440);
+    await expect(page.getByTestId("fix-optional-note-sm")).toHaveCount(1); // 説明が出る状態(目印あり・空にした欄あり)
+    await expect(page.getByTestId("fix-optional-note")).toBeHidden(); // 帯の下には出さない
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+  });
+
+  test("F2(幅 390): 「札の見かた」を開くと、札の意味の文と、空にした任意の項目の説明の両方が読める(文は同じ)", async ({ page }) => {
+    await toStep4(page, 390, 844);
+    const legend = page.getByTestId("fix-legend");
+    const note = page.getByTestId("fix-optional-note-sm");
+    await expect(note).toBeHidden(); // 閉じているうちは見えない
+    await legend.locator("summary").click();
+    await expect(legend.locator("p").first()).toContainText("「見本の文」は、見本にもとから入っている文章で、お店の内容に書き換えてから公開します。");
+    await expect(note).toBeVisible();
+    await expect(note).toHaveText(NOTE);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+  });
+
+  test("F2(幅 1100): 空にした任意の項目の説明は、これまでと同じ所(札の下・店舗情報の上)に出る。「札の見かた」の中の説明は出ない", async ({ page }) => {
+    await toStep4(page, 1100, 900);
+    const note = page.getByTestId("fix-optional-note");
+    await expect(note).toBeVisible();
+    await expect(note).toHaveText(NOTE);
+    await expect(page.getByTestId("fix-optional-note-sm")).toHaveCount(1);
+    await expect(page.getByTestId("fix-optional-note-sm")).toBeHidden();
+    const nb = (await note.boundingBox())!;
+    const tags = (await page.getByTestId("fix-tags").boundingBox())!;
+    const shop = (await page.getByTestId("shop-info").boundingBox())!;
+    expect(nb.y, "札の下").toBeGreaterThanOrEqual(tags.y + tags.height);
+    expect(nb.y + nb.height, "店舗情報の上").toBeLessThanOrEqual(shop.y);
+  });
 });
 
-test.describe("手順 2 の見た目(D3・R5)", () => {
-  /** 画面に見える文字色と背景色(canvas で sRGB にそろえる)から、コントラスト比を出す */
-  async function ratioOf(el: Locator): Promise<number> {
-    const [fg, bg] = await el.evaluate((node) => {
-      const px = (css: string) => {
-        const c = document.createElement("canvas");
-        c.width = c.height = 1;
-        const x = c.getContext("2d", { willReadFrequently: true })!;
-        x.fillStyle = css;
-        x.fillRect(0, 0, 1, 1);
-        const d = x.getImageData(0, 0, 1, 1).data;
-        return `#${[d[0], d[1], d[2]].map((n) => n.toString(16).padStart(2, "0")).join("")}`;
-      };
-      let b: Element | null = node;
-      let bgCss = "rgb(255, 255, 255)";
-      while (b) {
-        const v = getComputedStyle(b).backgroundColor;
-        if (v && v !== "rgba(0, 0, 0, 0)" && v !== "transparent") {
-          bgCss = v;
-          break;
-        }
-        b = b.parentElement;
+/** 画面に見える文字色と背景色(canvas で sRGB にそろえる)から、コントラスト比を出す */
+async function ratioOf(el: Locator): Promise<number> {
+  const [fg, bg] = await el.evaluate((node) => {
+    const px = (css: string) => {
+      const c = document.createElement("canvas");
+      c.width = c.height = 1;
+      const x = c.getContext("2d", { willReadFrequently: true })!;
+      x.fillStyle = css;
+      x.fillRect(0, 0, 1, 1);
+      const d = x.getImageData(0, 0, 1, 1).data;
+      return `#${[d[0], d[1], d[2]].map((n) => n.toString(16).padStart(2, "0")).join("")}`;
+    };
+    let b: Element | null = node;
+    let bgCss = "rgb(255, 255, 255)";
+    while (b) {
+      const v = getComputedStyle(b).backgroundColor;
+      if (v && v !== "rgba(0, 0, 0, 0)" && v !== "transparent") {
+        bgCss = v;
+        break;
       }
-      return [px(getComputedStyle(node).color), px(bgCss)];
-    });
-    return contrast(fg, bg);
-  }
+      b = b.parentElement;
+    }
+    return [px(getComputedStyle(node).color), px(bgCss)];
+  });
+  return contrast(fg, bg);
+}
 
+
+test.describe("手順 2 の見た目(D3・R5)", () => {
   test("D3: 「AI に渡す内容を見る」の右に「開く ▾」/ 開くと「閉じる ▴」(1100・390。文字 4.5:1 以上・押せる高さ 44px 以上)", async ({ page }) => {
     await startWith(page);
     const det = page.getByTestId("setup-ai-material");
@@ -1186,5 +1251,112 @@ test.describe("手順 2 の見た目(D3・R5)", () => {
     }
     await page.setViewportSize({ width: 800, height: 900 });
     await shotAt(page, page.getByTestId("ig-grid"), "r5-ig-grid-800.png");
+  });
+});
+
+test.describe("まとめの直し B(AI の画面と言葉)", () => {
+  const box = async (loc: Locator) => (await loc.boundingBox())!;
+
+  test("B8: AI の設定が済んでいて、今月の残りが 0 のとき、手順 2 の上に 1 行・残りがあるとき/設定がないときは出ない", async ({ page }) => {
+    const id = await startWith(page);
+    await setAi(true, 0);
+    await page.goto(`/admin/lp/setup/${id}?step=2`);
+    await expect(page.getByTestId("setup-ai-used-up")).toHaveText("今月の AI の回数を使い切りました。見本の文のまま作れます。(回数は来月 1 日に戻ります)");
+    await expect(page.getByTestId("setup-stepper").locator("li")).toHaveCount(3);
+    await setAi(true, null); // 上限なし: 残りは数えない
+    await page.goto(`/admin/lp/setup/${id}?step=2`);
+    await expect(page.getByTestId("setup-ai-used-up")).toHaveCount(0);
+    await setAi(false);
+    await page.goto(`/admin/lp/setup/${id}?step=2`);
+    await expect(page.getByTestId("setup-ai-used-up")).toHaveCount(0);
+  });
+
+  test("B9: AI が使えない設定のとき、オーナーには設定へのリンク(/admin/settings/ai)・スタッフにはリンクなしで、頼む文", async ({ page }) => {
+    const id = await startWith(page);
+    await setAi(false);
+    await page.goto(`/admin/lp/setup/${id}?step=2`);
+    await expect(page.getByTestId("setup-ai-note")).toContainText("AI は使えない設定です。");
+    await expect(page.getByTestId("setup-ai-note")).not.toContainText("設定 → AI 連携");
+    const link = page.getByTestId("setup-ai-settings-link");
+    await expect(link).toHaveAttribute("href", "/admin/settings/ai");
+    expect((await box(link)).height).toBeGreaterThanOrEqual(43);
+    await expect(page.getByTestId("setup-ai-ask-owner")).toHaveCount(0);
+    const staff = process.env.BROWSER_TEST_STAFF_PASSWORD;
+    expect(staff, "スタッフ用のパスワードが渡されている").toBeTruthy();
+    try {
+      await page.context().clearCookies();
+      await page.goto("/admin/login");
+      await page.getByLabel("パスワード").fill(staff!);
+      await page.getByRole("button", { name: "ログイン" }).click();
+      await page.waitForURL((u) => !u.pathname.endsWith("/admin/login"));
+      await page.goto(`/admin/lp/setup/${id}?step=2`);
+      await expect(page.getByTestId("setup-ai-note")).toContainText("AI は使えない設定です。");
+      await expect(page.getByTestId("setup-ai-ask-owner")).toHaveText("オーナーに、AI 連携の設定を頼んでください。");
+      await expect(page.getByTestId("setup-ai-settings-link")).toHaveCount(0);
+      await expect(page.locator('a[href="/admin/settings/ai"]')).toHaveCount(0);
+    } finally {
+      await page.context().clearCookies();
+    }
+  });
+
+  for (const w of [390, 320]) {
+    test(`B6: 幅 ${w} の手順 2(AI あり)の下の固定の帯は 120px 以下・戻るは 44×44・押せるボタンは 44px 以上・横にはみ出ない`, async ({ page }) => {
+      await setAi(true, null);
+      await startWith(page);
+      await page.setViewportSize({ width: w, height: 800 });
+      const bar = page.locator("div.sticky.bottom-0").first();
+      await expect(create(page)).toBeVisible();
+      expect((await box(bar)).height, "帯の高さ").toBeLessThanOrEqual(120);
+      const back = page.getByRole("link", { name: "種類と雰囲気に戻る" });
+      const bb = await box(back);
+      expect(bb.width).toBeGreaterThanOrEqual(44);
+      expect(bb.height).toBeGreaterThanOrEqual(44);
+      for (const l of [create(page), page.getByTestId("ai-skip")]) {
+        expect((await box(l)).height).toBeGreaterThanOrEqual(44);
+        expect((await box(l)).width).toBeGreaterThanOrEqual(44);
+      }
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+      // 幅 1100 では、戻るの文字が出る
+      await page.setViewportSize({ width: 1100, height: 900 });
+      await expect(back).toContainText("種類と雰囲気に戻る");
+    });
+  }
+
+  test("B6(AI の下書きがあるあと): 手順 2 に戻ると「もう一度作ると、文が入れ替わります」が出ても、帯は 120px 以下(幅 390)・ボタンは 44px 以上・横にはみ出ない", async ({ page }) => {
+    await setAi(true, null);
+    const id = await startWith(page);
+    await paste(page).fill(PASTE);
+    await create(page).click();
+    await page.waitForURL(new RegExp(`/admin/lp/setup/${id}\\?step=3$`));
+    await page.goto(`/admin/lp/setup/${id}?step=2`);
+    await page.setViewportSize({ width: 390, height: 800 });
+    await expect(create(page)).toBeVisible();
+    await expect(page.getByText("もう一度作ると、文が入れ替わります").first()).toBeVisible();
+    const bar = page.locator("div.sticky.bottom-0").first();
+    const h = (await box(bar)).height;
+    expect(h, "帯の高さ").toBeLessThanOrEqual(120);
+    for (const l of [create(page), page.getByTestId("ai-keep"), page.getByTestId("ai-reset"), page.getByRole("link", { name: "種類と雰囲気に戻る" })]) expect((await box(l)).height).toBeGreaterThanOrEqual(44);
+    // 「いまの下書きのまま進む」は、切れずに全部読める(文が横にあふれない)
+    const keep = page.getByTestId("ai-keep");
+    expect(await keep.evaluate((e) => e.scrollWidth <= e.clientWidth + 1 && e.scrollHeight <= e.clientHeight + 1), "文が切れない").toBe(true);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+    await shot(page, `b6-draft-390-bar-${Math.round(h)}px.png`);
+  });
+
+  test("B11: 幅 390 で Instagram の最後の投稿へ Tab で進んでも、下の固定の帯の下に隠れない", async ({ page }) => {
+    await connectIg();
+    await startWith(page);
+    await page.setViewportSize({ width: 390, height: 700 });
+    const boxes = page.getByTestId("setup-instagram").locator("input[type=checkbox]:not(:disabled)");
+    const n = await boxes.count();
+    expect(n).toBeGreaterThan(1);
+    // 先頭の投稿へフォーカスして、キーボードの Tab で最後の投稿まで進む(スクロールは、ブラウザが決める)
+    await boxes.first().focus();
+    for (let i = 1; i < n; i++) await page.keyboard.press("Tab");
+    await expect(boxes.nth(n - 1)).toBeFocused();
+    const label = boxes.nth(n - 1).locator("xpath=ancestor::label[1]");
+    const lb = await box(label);
+    const bar = await box(page.locator("div.sticky.bottom-0").first());
+    expect(lb.y + lb.height, "最後の投稿の下端 ≤ 帯の上端").toBeLessThanOrEqual(bar.y + 1);
   });
 });

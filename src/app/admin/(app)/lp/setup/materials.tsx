@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { ChevronLeft } from "@/lp/host/ui";
 import { uploadLpPhoto, IMAGE_ACCEPT } from "@/lp/editor/fields";
 import { FOCUS_RING } from "@/lp/editor/modal";
 import { setupPhotoCap } from "@/lp/core/setup";
@@ -22,7 +23,12 @@ export type SetupAiProps = {
   base: Pick<SetupMaterial, "shop" | "menus">;
   ig: SetupIg;
   igLink: { href: string; label: string };
+  /** 設定 → AI 連携を開けるか(オーナーだけ) */
+  owner: boolean;
 };
+
+/** 幅 640 未満の固定の帯で、補助の操作を、ボタンではなく文字リンクの見た目にする(高さ 44 は変えない) */
+const TEXT_LINK = "max-sm:min-w-0 max-sm:grow max-sm:basis-0 max-sm:justify-start max-sm:bg-transparent max-sm:px-1! max-sm:text-left max-sm:leading-tight max-sm:whitespace-normal max-sm:shadow-none max-sm:underline max-sm:hover:bg-transparent";
 
 /** この端末に残す入力(貼った文章と、選んだ投稿の ID だけ。ほかのページの入力は読まない) */
 export const setupStorageKey = (pageId: number) => `lp-setup:${pageId}`;
@@ -341,7 +347,20 @@ export function SetupMaterials({ pageId, initialBase, initialPhotos, hasGallery,
         {view === "wait" ? (
           <WaitingView slow={slow} committing={committing} hasMark={ai.hasMark} busy={moving} onCancel={cancel} onSample={goSample} />
         ) : (
-          <FailureView fail={fail} busy={moving} hasMark={ai.hasMark} onRetry={() => create()} onSample={goSample} onBack={backToForm} onDropPosts={() => create({ dropPosts: true })} editorHref={`/admin/lp-editor/${pageId}`} />
+          <FailureView fail={fail} busy={moving} hasMark={ai.hasMark} onRetry={() => create()} onSample={goSample} onBack={backToForm} onDropPosts={() => create({ dropPosts: true })} editorHref={`/admin/lp-editor/${pageId}`}>
+            {fail === "off" &&
+              (ai.owner ? (
+                <p>
+                  <Link href="/admin/settings/ai" className={`inline-flex min-h-11 items-center text-accent underline ${FOCUS_RING}`} data-testid="ai-off-settings-link">
+                    AI 連携の設定を開く
+                  </Link>
+                </p>
+              ) : (
+                <p className="text-[14px] leading-relaxed text-soft" data-testid="ai-off-ask-owner">
+                  オーナーに、AI 連携の設定を頼んでください。
+                </p>
+              ))}
+          </FailureView>
         )}
       </div>
     );
@@ -376,9 +395,21 @@ export function SetupMaterials({ pageId, initialBase, initialPhotos, hasGallery,
                   {photos.length} / {cap}
                 </span>{" "}
                 枚。お店から受け取った写真だけを入れます
+                {room === 0 && (
+                  <>
+                    。<span data-testid="photo-full">写真は {cap} 枚までです</span>
+                  </>
+                )}
               </p>
               <input ref={input} type="file" accept={IMAGE_ACCEPT} multiple className="sr-only" tabIndex={-1} aria-hidden onChange={(e) => onFiles(e.target.files)} data-testid="photo-input" />
             </div>
+            {errors.length > 0 && (
+              <ul role="alert" className="banner-warning space-y-1" data-testid="photo-errors">
+                {errors.map((e, i) => (
+                  <li key={i}>{e}</li>
+                ))}
+              </ul>
+            )}
             {photos.length > 0 && (
               <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5" data-testid="photo-list">
                 {photos.map((u, i) => (
@@ -399,13 +430,6 @@ export function SetupMaterials({ pageId, initialBase, initialPhotos, hasGallery,
             この見本には、写真を並べる場所がありません。写真は、編集画面で入れられます。
           </p>
         )}
-        {errors.length > 0 && (
-          <ul role="alert" className="banner-warning space-y-1" data-testid="photo-errors">
-            {errors.map((e, i) => (
-              <li key={i}>{e}</li>
-            ))}
-          </ul>
-        )}
         {conflict && (
           <p role="alert" className="banner-warning">
             {/* 同じ URL への Link では文書が変わらないので、ページを読み込み直す(最新の写真と更新時刻で、操作できる状態に戻る) */}
@@ -419,8 +443,11 @@ export function SetupMaterials({ pageId, initialBase, initialPhotos, hasGallery,
       {/* 操作バー: 画面の下に貼りつく(sticky) */}
       <div className="sticky bottom-0 z-20 -mx-4 mt-6 border-t border-border bg-card px-4 pb-[env(safe-area-inset-bottom)] shadow-[0_-4px_16px_rgb(0_0_0/0.06)] lg:-mx-6 lg:px-6">
         {ai?.hasMark && (
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 pt-2" data-testid="ai-replace-note">
-            <p className="text-[13px] text-soft">もう一度作ると、いまの下書きの文は入れ替わります{ai.remaining === null ? "" : "(今月の回数を 1 回使います)"}</p>
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-0 pt-2 max-sm:justify-between max-sm:pt-0" data-testid="ai-replace-note">
+            <p className="text-[13px] text-soft max-sm:text-[12px]">
+              <span className="max-sm:hidden">もう一度作ると、いまの下書きの文は入れ替わります{ai.remaining === null ? "" : "(今月の回数を 1 回使います)"}</span>
+              <span className="sm:hidden">もう一度作ると、文が入れ替わります</span>
+            </p>
             {!confirmReset && (
               <button
                 ref={resetBtn}
@@ -445,37 +472,39 @@ export function SetupMaterials({ pageId, initialBase, initialPhotos, hasGallery,
             }}
           />
         )}
-        <div className="flex min-h-16 flex-wrap items-center justify-between gap-x-3 gap-y-2 py-2">
-          <Link href={backHref} className={`btn-secondary h-11! px-4! text-[14px]! ${FOCUS_RING}`}>
-            種類と雰囲気に戻る
+        <div className="flex min-h-16 flex-wrap items-center justify-between gap-x-3 gap-y-2 py-2 max-sm:min-h-0 max-sm:gap-x-2 max-sm:gap-y-1">
+          {/* 幅 640 未満は、44×44 の矢印だけ(読み上げには「種類と雰囲気に戻る」) */}
+          <Link href={backHref} className={`btn-secondary h-11! px-4! text-[14px]! max-sm:w-11 max-sm:shrink-0 max-sm:px-0! ${FOCUS_RING}`}>
+            <span className="max-sm:sr-only">種類と雰囲気に戻る</span>
+            <ChevronLeft aria-hidden className="size-4 sm:hidden" />
           </Link>
           {ai ? (
-            <span className="flex flex-wrap items-center gap-2">
+            <span className="flex flex-wrap items-center gap-2 max-sm:contents">
               {ai.hasMark ? (
                 busy || moving || conflict ? (
-                  <span aria-disabled="true" className="btn-secondary h-11! px-4! text-[14px]! opacity-50" data-testid="ai-keep">
+                  <span aria-disabled="true" className={`btn-secondary h-11! px-4! text-[14px]! opacity-50 ${TEXT_LINK}`} data-testid="ai-keep">
                     いまの下書きのまま進む
                   </span>
                 ) : (
-                  <Link href={nextHref} className={`btn-secondary h-11! px-4! text-[14px]! ${FOCUS_RING}`} data-testid="ai-keep">
+                  <Link href={nextHref} className={`btn-secondary h-11! px-4! text-[14px]! ${TEXT_LINK} ${FOCUS_RING}`} data-testid="ai-keep">
                     いまの下書きのまま進む
                   </Link>
                 )
               ) : (
-                <button type="button" disabled={busy || moving || conflict} onClick={goSample} className={`btn-secondary h-11! px-4! text-[14px]! ${FOCUS_RING}`} data-testid="ai-skip">
+                <button type="button" disabled={busy || moving || conflict} onClick={goSample} className={`btn-secondary h-11! px-4! text-[14px]! ${TEXT_LINK} ${FOCUS_RING}`} data-testid="ai-skip">
                   材料なしで進む(見本の文のまま作る)
                 </button>
               )}
-              <button type="button" disabled={busy || moving || conflict} onClick={() => create()} className={`btn-primary h-11! px-5! text-[14px]! ${FOCUS_RING}`} data-testid="ai-create">
+              <button type="button" disabled={busy || moving || conflict} onClick={() => create()} className={`btn-primary h-11! px-5! text-[14px]! ${ai.hasMark ? "max-sm:shrink-0" : "max-sm:grow max-sm:basis-full"} ${FOCUS_RING}`} data-testid="ai-create">
                 下書きを作る
               </button>
             </span>
           ) : busy ? (
-            <span aria-disabled="true" className="btn-primary h-11! px-5! text-[14px]! opacity-50">
+            <span aria-disabled="true" className="btn-primary h-11! px-5! text-[14px]! opacity-50 max-sm:grow">
               次へ(下書きを確かめる)
             </span>
           ) : (
-            <Link href={nextHref} className={`btn-primary h-11! px-5! text-[14px]! ${FOCUS_RING}`}>
+            <Link href={nextHref} className={`btn-primary h-11! px-5! text-[14px]! max-sm:grow ${FOCUS_RING}`}>
               次へ(下書きを確かめる)
             </Link>
           )}

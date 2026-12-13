@@ -1,4 +1,4 @@
-// 飲食「モノトーン」: 無彩色と写真が主役の、静かな一軒(バル・バー・コーヒー・小さなレストランなど)
+// 飲食「モノトーン」: 無彩色で整える、写真が映える静かな一軒(バル・バー・コーヒー・小さなレストランなど)
 // 文章の ◯ は、お店の数字・名前・時刻・値段の場所。「例:」で始まる文章は、お店のルールや声の例
 
 import { type LpTemplate, NO_LINKS, templateSection as sec } from "./types";
@@ -7,7 +7,7 @@ export const RESTAURANT_MONO: LpTemplate = {
   id: "restaurant-mono",
   industry: "restaurant",
   label: "モノトーン",
-  summary: "無彩色と写真が主役の、静かな一軒",
+  summary: "無彩色で整える、写真が映える静かな一軒",
   tags: ["白黒", "写真主役", "少なめ"],
   design: { style: "minimal", color: { kind: "preset", id: "mono" }, density: "airy", fixedCta: "header" },
   header: { show: "always", style: "bar", tone: "base" },
