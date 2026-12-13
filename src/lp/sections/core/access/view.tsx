@@ -1,18 +1,20 @@
 // アクセス・営業時間(店舗情報から自動で反映)
 import type { ReactNode } from "react";
 import type { LpSources } from "@/lp/core/doc";
+import { phoneDigits } from "@/lp/core/phone";
 import { minToHm } from "@/lp/host/format";
+import { phoneText } from "@/lp/ui/phone-text";
 import { Headline, h2, LEGACY_LOOK, type LpLook, MapFrame, sectionPad, type SectionProps, wrap } from "@/lp/ui/section-kit";
 
 const WEEKDAYS = ["日", "月", "火", "水", "木", "金", "土"];
 
 function shopRows(data: Pick<LpSources, "shop">, showHours: boolean, k: LpLook): { label: string; value: ReactNode }[] {
   const { shop } = data;
-  const tel = shop.phone.replace(/[^\d+]/g, "");
+  const tel = phoneDigits(shop.phone);
   const closed = [...shop.closedWeekdays].sort((a, b) => a - b).map((d) => WEEKDAYS[d]).filter(Boolean);
   return [
     ...(shop.address.trim() ? [{ label: "住所", value: <span className="whitespace-pre-line">{shop.address}</span> }] : []),
-    ...(tel ? [{ label: "電話", value: <a href={`tel:${tel}`} className={`underline decoration-(--lp-line) underline-offset-4 tabular-nums${k.cls("lp-time")}`}>{shop.phone}</a> }] : []),
+    ...(tel ? [{ label: "電話", value: <a href={`tel:${tel}`} className={`underline decoration-(--lp-line) underline-offset-4 tabular-nums${k.cls("lp-time")}`}>{phoneText(shop.phone)}</a> }] : []),
     ...(showHours ? [{ label: "営業時間", value: <span className={`tabular-nums${k.cls("lp-time")}`}>{minToHm(shop.openMin)}〜{minToHm(shop.closeMin)}</span> }] : []),
     ...(showHours && closed.length ? [{ label: "定休日", value: `${closed.join("・")}曜日` }] : []),
   ];

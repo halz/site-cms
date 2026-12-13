@@ -77,7 +77,7 @@ export const SIGN_SALES: LpTemplate = {
           name: "よくあるご依頼",
           note: "例: 目安の金額",
           rows: [
-            { name: "立て看板", price: "¥◯◯,◯◯◯", from: true, unit: "", duration: "", desc: "デザイン代込みの目安です。", tag: "人気", photo: null, photoAlt: "" },
+            { name: "立て看板", price: "¥◯◯,◯◯◯", from: true, unit: "", duration: "", desc: "デザイン代込みの目安です。", tag: "おすすめ", photo: null, photoAlt: "" },
             { name: "窓・シャッターへの文字入れ", price: "¥◯◯,◯◯◯", from: true, unit: "", duration: "", desc: "面積と色数で変わります。", tag: "", photo: null, photoAlt: "" },
             { name: "壁面サイン", price: "¥◯◯◯,◯◯◯", from: true, unit: "", duration: "", desc: "取り付けまで含む目安です。", tag: "", photo: null, photoAlt: "" },
             { name: "電飾の袖看板", price: "¥◯◯◯,◯◯◯", from: true, unit: "", duration: "", desc: "電気工事を含む場合があります。", tag: "", photo: null, photoAlt: "" },

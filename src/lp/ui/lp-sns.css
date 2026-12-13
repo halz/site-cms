@@ -121,6 +121,14 @@
 }
 :where(.lp-sns-body) {
   border-top: 1px solid var(--s-line);
+  /* カードの角の丸みを、下の 2 つの角だけ受け渡す(上は帯とつながるので四角のまま)。下の同意カードの線が、角の丸みに沿うために使う。見た目は変わらない(本体に背景も枠も無い) */
+  border-bottom-left-radius: inherit;
+  border-bottom-right-radius: inherit;
+}
+/* カードに枠線のあるスタイル: 内側の角の丸みは、外の丸み − 枠の太さ(カードが中身を切り取る形と同じ) */
+:where([data-lp-style]:is([data-lp-card="outline"], [data-lp-card="pop"], [data-lp-card="frame"], [data-lp-card="ruled"]) .lp-sns-body) {
+  border-bottom-left-radius: max(0px, calc(var(--lp-r-card) - var(--lp-bw)));
+  border-bottom-right-radius: max(0px, calc(var(--lp-r-card) - var(--lp-bw)));
 }
 
 /* 埋め込みの場所。高さは種類ごとの定数(core/sns.ts)を style で渡す。読み込み中・失敗・押す前でも同じ高さを取り、表示が動かないようにする */
@@ -134,6 +142,8 @@
 :where(.lp-sns-emb[data-state="consent"]) {
   outline: 1px solid var(--lp-muted);
   outline-offset: -1px;
+  /* 親(カードの下の本体)の角の丸みを受け取る。角が丸いスタイルで、線がカードの角で欠けないように(線は丸みに沿って曲がる。四角のスタイルは四角のまま) */
+  border-radius: inherit;
 }
 :where(.lp-sns-emb[data-state="failed"]) {
   min-height: 120px;

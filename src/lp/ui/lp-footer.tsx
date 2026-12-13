@@ -3,6 +3,7 @@
 // 1 ページだけのサイトは、これまでの LpFooter(section-kit.tsx)のまま。サーバーでもブラウザでも描ける(フックを使わない)。
 // 色は配色の変数(--lp-*)から。補助の文字は、文字色を地(--lp-surface)に 72% 混ぜた色(5 配色すべてで 4.5:1 以上。テストで確かめている)
 import type { ReactNode } from "react";
+import { phoneDigits } from "@/lp/core/phone";
 import { footerForm, type LpFooterContent } from "@/lp/core/site";
 
 /** 補助の文字の色(文字色を地に混ぜる割合は、ui/__tests__/footer.test.ts で配色ごとのコントラストを確かめている) */
@@ -24,7 +25,7 @@ function Instagram() {
 export function LpSiteFooter({ content: c }: { content: LpFooterContent }) {
   const form = footerForm(c);
   const hasInfo = Boolean(c.address || c.phone || c.hours);
-  const tel = c.phone.replace(/[^\d+]/g, "");
+  const tel = phoneDigits(c.phone);
 
   const brand = (
     <div>

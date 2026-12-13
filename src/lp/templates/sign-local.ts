@@ -59,7 +59,7 @@ export const SIGN_LOCAL: LpTemplate = {
     sec("service", "cards", {
       eyebrow: "SERVICE",
       heading: "お受けしている仕事",
-      lead: "看板のほか、車や室内のサインまで幅広く承ります。",
+      lead: "看板のほか、◯◯ のサインまで承ります。",
       footnote: "",
       items: [
         { name: "看板の製作・取り付け", desc: "袖看板・壁面・立て看板まで、設置場所に合わせて設計します。", tags: ["新設", "交換", "", ""], image: null, imageAlt: "" },

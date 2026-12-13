@@ -34,7 +34,7 @@ export const RESTAURANT_MONO: LpTemplate = {
           note: "例: 料理名と内容は見本です。",
           rows: [
             { name: "本日の前菜", price: "¥◯,◯◯◯", from: false, unit: "", duration: "", desc: "季節の野菜を、シンプルに。", tag: "", photo: null, photoAlt: "" },
-            { name: "◯◯のロースト", price: "¥◯,◯◯◯", from: false, unit: "", duration: "", desc: "◯◯ と香草で、じっくり焼き上げます。", tag: "人気", photo: null, photoAlt: "" },
+            { name: "◯◯のロースト", price: "¥◯,◯◯◯", from: false, unit: "", duration: "", desc: "◯◯ と香草で、じっくり焼き上げます。", tag: "おすすめ", photo: null, photoAlt: "" },
             { name: "チーズの盛り合わせ", price: "¥◯,◯◯◯", from: false, unit: "", duration: "", desc: "お酒に合わせて、◯種を。", tag: "", photo: null, photoAlt: "" },
           ],
         },

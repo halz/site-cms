@@ -43,7 +43,7 @@ export const RESTAURANT_GREIGE: LpTemplate = {
           name: "ランチ",
           note: "例: ◯◯:◯◯〜◯◯:◯◯・サラダとスープ付き",
           rows: [
-            { name: "日替わりプレート", price: "¥◯,◯◯◯", from: false, unit: "", duration: "", desc: "その日のメインに、副菜を添えて。", tag: "人気", photo: null, photoAlt: "" },
+            { name: "日替わりプレート", price: "¥◯,◯◯◯", from: false, unit: "", duration: "", desc: "その日のメインに、副菜を添えて。", tag: "おすすめ", photo: null, photoAlt: "" },
             { name: "◯◯のハンバーグ", price: "¥◯,◯◯◯", from: false, unit: "", duration: "", desc: "◯◯ の肉を、じっくり焼き上げました。", tag: "", photo: null, photoAlt: "" },
             { name: "季節のパスタ", price: "¥◯,◯◯◯", from: false, unit: "", duration: "", desc: "旬の野菜をたっぷりと。", tag: "", photo: null, photoAlt: "" },
           ],
