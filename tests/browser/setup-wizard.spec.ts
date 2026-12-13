@@ -620,7 +620,7 @@ test.describe("修正 1(P11a の再確認)", () => {
     }, selector);
 
   for (const [name, vw, vh] of [["pc", 1100, 900], ["390", 390, 844]] as const) {
-    test(`M5: 空の推奨の欄は、琥珀の「ここを入れてください」と橙の破線の枠(ホバーでも保つ)。入力すると消え、推奨でない空の欄は灰色の案内文のまま(${name})`, async ({ page }) => {
+    test(`M5: 空の推奨の欄は、琥珀の「ここを入れてください」と濃い黄土色の破線の枠(ホバーでも保つ。強調色の帯の上だけは橙のまま = polish-d.spec.ts の D8)。入力すると消え、推奨でない空の欄は灰色の案内文のまま(${name})`, async ({ page }) => {
       const id = await startWith(page, "salon-luxe");
       await editDraft(id, (d) => {
         const hero = d.sections.find((x) => x.type === "hero" && !x.hidden)!;
@@ -631,7 +631,7 @@ test.describe("修正 1(P11a の再確認)", () => {
       await page.goto(`/admin/lp-editor/${id}`);
       const need = "[data-lp-canvas] .lp-need-mark";
       await expect(page.locator(need).first()).toBeVisible();
-      const AMBER = { content: "ここを入れてください", color: "rgb(133, 86, 0)", background: "rgb(255, 246, 229)", outline: "2px dashed rgb(217, 119, 6)" };
+      const AMBER = { content: "ここを入れてください", color: "rgb(133, 86, 0)", background: "rgb(255, 246, 229)", outline: "2px dashed rgb(133, 86, 0)" };
       expect(await styleOf(page, need)).toMatchObject(AMBER);
       // 推奨でない空の欄(説明文など): 琥珀の文・枠は付かず、灰色の案内文のまま
       const others = await page.evaluate(() =>

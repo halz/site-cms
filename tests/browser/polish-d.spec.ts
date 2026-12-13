@@ -386,45 +386,65 @@ test("D7: ギャラリーのヒントは、最初の写真の直前。「説明�
   await resetPage("direct2");
 });
 
-test.describe("D8: 未入力の欄(PC)は、マウスを重ねても橙の 2px 破線", () => {
-  test("重ねている間も橙の 2px 破線で、背景との差が 3:1 以上", async ({ page }) => {
-    await install("style", [faqEmpty("fx", 2), sec("hero", "h", "center", { title: "" })], {});
+test.describe("D8: 未入力の欄(PC)の破線は、ふだんも重ねたときも、橙の濃い黄土色の 2px 破線で、実際の背景との差が 3:1 以上(強調色の帯の上だけ、今までの橙)", () => {
+  test("地の上・帯の上: rgb(133, 86, 0)・2px・dashed・背景との差 3:1 以上 / 強調色の帯の上: rgb(217, 119, 6) のまま", async ({ page }) => {
+    // 地の上 = 質問の欄(faq)、帯の上 = 見出し(hero の中央寄せ。地が --lp-surface)、強調色の帯の上 = 写真を大きくする形の hero(地が --lp-accent)
+    await install("style", [sec("hero", "hc", "center", { title: "" }), faqEmpty("fx", 2), sec("hero", "hp", "photo", { title: "" })], { style: "natural", color: { kind: "style" }, density: "normal", font: "sans" });
     await open(page, 1100);
     const marks = page.locator("[data-lp-canvas] .lp-need-mark");
     const n = await marks.count();
-    expect(n).toBeGreaterThan(1);
+    expect(n).toBeGreaterThan(2);
+    const seen = { ground: 0, band: 0, accent: 0 };
     for (let i = 0; i < n; i++) {
       const m = marks.nth(i);
       await m.scrollIntoViewIfNeeded();
+      const read = () =>
+        m.evaluate((el) => {
+          const c = getComputedStyle(el);
+          // 背景: 祖先をたどって不透明になるまで(半透明は重ねる)
+          const parse = (s: string) => {
+            const k = document.createElement("canvas").getContext("2d")!;
+            k.fillStyle = "#000";
+            k.fillStyle = s;
+            k.fillRect(0, 0, 1, 1);
+            const d = k.getImageData(0, 0, 1, 1).data;
+            return { r: d[0] / 255, g: d[1] / 255, b: d[2] / 255, a: d[3] / 255 };
+          };
+          const layers: { r: number; g: number; b: number; a: number }[] = [];
+          for (let e: Element | null = el.parentElement; e; e = e.parentElement) {
+            const b = parse(getComputedStyle(e).backgroundColor);
+            if (b.a > 0) layers.push(b);
+            if (b.a > 0.99) break;
+          }
+          let out = { r: 1, g: 1, b: 1, a: 1 };
+          for (const l of layers.reverse()) out = { r: l.r * l.a + out.r * (1 - l.a), g: l.g * l.a + out.g * (1 - l.a), b: l.b * l.a + out.b * (1 - l.a), a: 1 };
+          // ページの地・帯の色(--lp-bg / --lp-surface)を、同じ方法で色にする
+          const root = getComputedStyle(document.querySelector("[data-lp-canvas] [style*='--lp-bg']")!);
+          const near = (a: { r: number; g: number; b: number }, b: { r: number; g: number; b: number }) => Math.abs(a.r - b.r) + Math.abs(a.g - b.g) + Math.abs(a.b - b.b) < 0.02;
+          const kind = el.closest('[class~="bg-(--lp-accent)"]') ? "accent" : near(out, parse(root.getPropertyValue("--lp-bg"))) ? "ground" : near(out, parse(root.getPropertyValue("--lp-surface"))) ? "band" : "other";
+          return { style: c.outlineStyle, width: c.outlineWidth, color: c.outlineColor, hover: el.matches(":hover"), bg: out, kind };
+        });
+      const idle = await read();
       await m.hover();
-      const o = await m.evaluate((el) => {
-        const c = getComputedStyle(el);
-        // 背景: 祖先をたどって不透明になるまで
-        const parse = (s: string) => {
-          const k = document.createElement("canvas").getContext("2d")!;
-          k.fillStyle = "#000";
-          k.fillStyle = s;
-          k.fillRect(0, 0, 1, 1);
-          const d = k.getImageData(0, 0, 1, 1).data;
-          return { r: d[0] / 255, g: d[1] / 255, b: d[2] / 255, a: d[3] / 255 };
-        };
-        const layers: { r: number; g: number; b: number; a: number }[] = [];
-        for (let e: Element | null = el.parentElement; e; e = e.parentElement) {
-          const b = parse(getComputedStyle(e).backgroundColor);
-          if (b.a > 0) layers.push(b);
-          if (b.a > 0.99) break;
+      const over = await read();
+      expect(over.hover, `${i}: マウスが乗っていない`).toBe(true);
+      expect(["ground", "band", "accent"], `${i}: 背景の種類(${idle.kind})`).toContain(idle.kind);
+      seen[idle.kind as keyof typeof seen]++;
+      for (const [label, o] of [["ふだん", idle], ["重ねたとき", over]] as const) {
+        expect(o.style, `${i} ${label}`).toBe("dashed");
+        expect(o.width, `${i} ${label}`).toBe("2px");
+        if (idle.kind === "accent") {
+          // 強調色の帯・写真の上: 濃い黄土色では今より見えにくくなるので、今までの橙のまま(3:1 は見ない)
+          expect(o.color, `${i} ${label}(強調色の帯)`).toBe("rgb(217, 119, 6)");
+        } else {
+          expect(o.color, `${i} ${label}`).toBe("rgb(133, 86, 0)");
+          expect(ratio(rgb(o.color), o.bg), `${i} ${label}: ${idle.kind} の実際の背景との差`).toBeGreaterThanOrEqual(3);
         }
-        let out = { r: 1, g: 1, b: 1, a: 1 };
-        for (const l of layers.reverse()) out = { r: l.r * l.a + out.r * (1 - l.a), g: l.g * l.a + out.g * (1 - l.a), b: l.b * l.a + out.b * (1 - l.a), a: 1 };
-        return { style: c.outlineStyle, width: c.outlineWidth, color: c.outlineColor, hover: el.matches(":hover"), bg: out };
-      });
-      expect(o.hover, `${i}: マウスが乗っていない`).toBe(true);
-      expect(o.style, `${i}`).toBe("dashed");
-      expect(o.width, `${i}`).toBe("2px");
-      expect(o.color, `${i}`).toBe("rgb(217, 119, 6)");
-      expect(ratio(rgb(o.color), { r: 1, g: 1, b: 1, a: 1 }), `${i}: 白い背景との差`).toBeGreaterThanOrEqual(3);
-      // 色そのものは今のまま(新しい色は作らない)。ページの地がクリーム色・帯のときは 2.98・2.69 になる(白なら 3.19)。これは、重ねたとき固有の問題ではなく、重ねていないときも同じ
+      }
     }
+    expect(seen.ground, "地の上の欄").toBeGreaterThan(0);
+    expect(seen.band, "帯の上の欄").toBeGreaterThan(0);
+    expect(seen.accent, "強調色の帯の上の欄").toBeGreaterThan(0);
   });
 });
 
