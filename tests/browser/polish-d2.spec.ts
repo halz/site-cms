@@ -249,7 +249,7 @@ test.describe("E4: 一覧の最後の行で削除に失敗したとき、知ら�
     [390, 667],
     [320, 640],
   ]) {
-    test(`幅 ${w}×${h}: 知らせが画面の中・キーボードの位置は「削除」・ほかの行は知らせの高さより動かない`, async ({ page }) => {
+    test(`幅 ${w}×${h}: 知らせが画面の中・キーボードの位置は「削除」・ほかの行は画面の上で「削除の下の端から知らせの下の端まで + 5px」より動かない`, async ({ page }) => {
       await makePage("D2 E4 A");
       await makePage("D2 E4 B");
       watchDialogs(page);
@@ -264,8 +264,9 @@ test.describe("E4: 一覧の最後の行で削除に失敗したとき、知ら�
       await expect(del).toBeVisible();
       // 「削除」が画面の下の端に来るまでスクロールする(知らせは、その下に出る)
       await del.evaluate((el) => el.scrollIntoView({ block: "end" }));
-      const before: number[] = [];
-      for (let i = 0; i < (await rows.count()); i++) before.push((await docBox(rows.nth(i))).y);
+      // 行の位置は「画面の上の端から」(スクロールの分を足し戻さない)。1 回の読み取りで全部測る
+      const tops = () => rows.evaluateAll((els) => els.map((e) => e.getBoundingClientRect().top));
+      const before = await tops();
       failing = true;
       await del.click();
       const alert = last.getByRole("alert");
@@ -282,9 +283,12 @@ test.describe("E4: 一覧の最後の行で削除に失敗したとき、知ら�
         return !!e && (el === e || el.contains(e));
       });
       expect(onTop, "知らせが隠れていない").toBe(true);
-      // 動いた分は、「削除」の下の端から知らせの下の端まで(入るのに要る最小限)+ 余白 4px まで。知らせの高さを少し超えるのは、削除と知らせの間の余白の分
+      // 画面の上で動いた分は、「削除」の下の端から知らせの下の端まで(知らせを入れるのに要る最小限)+ 5px(知らせの下の余白 4px + 丸め 1px)まで。
+      // 知らせの高さより大きくなるのは、「削除」と知らせの間のすき間の分(すき間を 0 にすると詰まって見える)
       const d = (await docBox(alert)).b - (await docBox(del)).b;
-      for (let i = 0; i < before.length; i++) expect(Math.abs((await docBox(rows.nth(i))).y - before[i]), `行 ${i} の動き`).toBeLessThanOrEqual(d + 5);
+      const after = await tops();
+      expect(after.length, "行の数").toBe(before.length);
+      for (let i = 0; i < before.length; i++) expect(Math.abs(after[i] - before[i]), `行 ${i} の画面の上での動き(削除の下から知らせの下まで ${d})`).toBeLessThanOrEqual(d + 5);
       await noOverflow(page, `一覧 ${w}`);
     });
   }
