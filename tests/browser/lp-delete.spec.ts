@@ -139,7 +139,8 @@ test.describe("一覧から削除", () => {
     dialogs.answer(true);
     await deleteIn(page, "T1 一覧 A").click();
     await expect(row(page, "T1 一覧 A")).toHaveCount(0);
-    await expect(page).toHaveURL(/\/admin\/lp\?deleted=1$/);
+    // 知らせは 1 回だけ。出たあとは URL から ?deleted=1 が消える(再読み込みで出ない: D2 の E1)
+    await expect(page).toHaveURL(/\/admin\/lp$/);
     // 一覧の上に、緑の知らせが 1 つ
     const done = page.locator("[data-lp-deleted]");
     await expect(done).toHaveCount(1);
@@ -179,7 +180,7 @@ test.describe("一覧から削除", () => {
     expect(await exists(id)).toBe(true);
     dialogs.answer(true);
     await btn.click();
-    await page.waitForURL(/\/admin\/lp\?deleted=1$/);
+    await page.waitForURL(/\/admin\/lp$/);
     await expect(page.locator("[data-lp-deleted]")).toHaveText("ページを削除しました。");
     expect(await exists(id)).toBe(false);
   });
@@ -208,7 +209,7 @@ test.describe("一覧から削除", () => {
       await expect(deleteIn(page, "T2 失敗 一覧")).toBeFocused();
       failing = false;
       await deleteIn(page, "T2 失敗 一覧").click();
-      await page.waitForURL(/\/admin\/lp\?deleted=1$/);
+      await expect(page.locator("[data-lp-deleted]")).toHaveCount(1);
       expect(await exists(id)).toBe(false);
     } finally {
       await page.unroute(listUrl, fail).catch(() => {});
@@ -308,7 +309,7 @@ test.describe("編集画面から削除", () => {
     dialogs.answer(true);
     await page.locator("[data-lp-page-menu]").click();
     await page.locator("[data-lp-delete-page]").click();
-    await page.waitForURL(/\/admin\/lp\?deleted=1$/);
+    await page.waitForURL(/\/admin\/lp$/);
     expect(await exists(id)).toBe(false);
     await expect(row(page, "T1 編集 A")).toHaveCount(0);
     await expect(page.locator("[data-lp-deleted]")).toHaveText("ページを削除しました。");
@@ -384,7 +385,7 @@ test.describe("編集画面から削除", () => {
 
     // 返事を返すと、一覧へ
     await deletion!.fallback();
-    await page.waitForURL(/\/admin\/lp\?deleted=1$/);
+    await page.waitForURL(/\/admin\/lp$/);
     expect(await exists(id)).toBe(false);
     await expect(page.getByText("保存できませんでした")).toHaveCount(0);
     // 出たダイアログは、削除の確認 1 つだけ(「このページを離れますか」の確認は出ない)
@@ -428,7 +429,7 @@ test.describe("編集画面から削除", () => {
 
       // 削除の返事を返すと、一覧へ進む
       await deletion!.fallback();
-      await page.waitForURL(/\/admin\/lp\?deleted=1$/);
+      await page.waitForURL(/\/admin\/lp$/);
       expect(await exists(id)).toBe(false);
       expect(dialogs.seen.map((d) => d.type)).toEqual(["confirm"]);
     } finally {
@@ -495,7 +496,7 @@ test.describe("編集画面のあとでよいの直し", () => {
       failing = false;
       await page.locator("[data-lp-page-menu]").click();
       await page.locator("[data-lp-delete-page]").click();
-      await page.waitForURL(/\/admin\/lp\?deleted=1$/);
+      await page.waitForURL(/\/admin\/lp$/);
       expect(await exists(id)).toBe(false);
     } finally {
       await page.unroute(/\/admin\/lp-editor\//, fail).catch(() => {});

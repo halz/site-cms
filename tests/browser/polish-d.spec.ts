@@ -191,13 +191,16 @@ test.describe("設定 → 検索と AI への表示", () => {
       await expect(sw.locator("[id$=-help]")).toHaveText(t.help);
       const more = sw.locator("details[data-switch-more]");
       const summary = more.locator("summary");
-      await expect(summary).toHaveText("詳しく見る");
+      // 開いている間は「閉じる ▴」(D2 の E11)
+      await expect.poll(() => summary.evaluate((el) => (el as HTMLElement).innerText)).toBe("閉じる ▴");
       const b = await boxOf(summary);
       expect(b.h, `${name} の「詳しく見る」の高さ`).toBeGreaterThanOrEqual(43.5);
       expect(b.w).toBeGreaterThanOrEqual(43.5);
       // 閉じている間は文を見せず、キーボードで開ける
       await more.evaluate((d) => ((d as HTMLDetailsElement).open = false));
       await expect(sw.locator("[id$=-more]")).toBeHidden();
+      await expect.poll(() => summary.evaluate((el) => (el as HTMLElement).innerText)).toBe("詳しく見る ▾");
+      expect((await boxOf(summary)).h, `${name} 閉じたときの「詳しく見る」の高さ`).toBeGreaterThanOrEqual(43.5);
       await summary.focus();
       await page.keyboard.press("Enter");
       await expect(more).toHaveJSProperty("open", true);
@@ -493,9 +496,13 @@ test.describe("D9〜D12: 札・一行・折れ・順(公開の前の確認と、
     await expect(dlg.getByText(NOTE)).toHaveCount(1);
     await dlg.getByRole("button", { name: "先に直す(一覧へ)" }).click();
     await expect(page.locator("[data-fix-list]").getByText(NOTE)).toHaveCount(1);
-    const listTop = await boxOf(page.locator("[data-fix-list]").getByText(NOTE));
-    const firstRow = await boxOf(page.getByTestId("fix-list").locator("[data-fix-kind]").first());
-    expect(listTop.bottom).toBeLessThanOrEqual(firstRow.y);
+    // 「先に直す」を押すと 50ms あとに一覧へスクロールする。注意の文と 1 行目を別々の読み取りで測ると
+    // スクロールの前後の位置を比べてしまうので、同じ 1 回の読み取り(ページの中の 1 回)で測る
+    const pos = await page.locator("[data-fix-list]").getByText(NOTE).evaluate((note) => {
+      const row = note.closest("[data-fix-list]")!.querySelector<HTMLElement>('[data-testid="fix-list"] [data-fix-kind]')!;
+      return { noteBottom: note.getBoundingClientRect().bottom, rowTop: row.getBoundingClientRect().top };
+    });
+    expect(pos.noteBottom).toBeLessThanOrEqual(pos.rowTop);
     // 見本の文が 0 件(未入力だけ)
     await install("style", [faqEmpty("fx", 2)], {});
     const d2 = await dlgOpen(page, 1100);

@@ -190,7 +190,7 @@ export function ButtonField({ value, onChange, data }: { value: LpButton; onChan
         <label className="label" htmlFor={id}>
           押したときの行き先
         </label>
-        <select id={id} className="field" value={value.kind} onChange={(e) => onChange("kind", e.target.value)}>
+        <select id={id} className="field max-sm:min-h-11" value={value.kind} onChange={(e) => onChange("kind", e.target.value)}>
           {KIND_GROUPS.map((g) => (
             <optgroup key={g.label} label={g.label}>
               {g.kinds.map((k) => (
@@ -288,12 +288,12 @@ export function ImageField({ pageId, value, onChange, hint, compact = false }: {
         {busy && <span className="absolute inset-0 flex items-center justify-center bg-background/70 text-[13px]">保存中…</span>}
       </div>
       <div className="flex flex-wrap gap-1.5">
-        <button type="button" className="btn-secondary" disabled={busy} onClick={() => input.current?.click()}>
+        <button type="button" className="btn-secondary max-sm:h-11" disabled={busy} onClick={() => input.current?.click()}>
           <ImageIcon />
           {value ? "写真を変える" : "写真を選ぶ"}
         </button>
         {value && (
-          <button type="button" className="btn-ghost" disabled={busy} onClick={() => onChange(null)}>
+          <button type="button" className="btn-ghost max-sm:h-11" disabled={busy} onClick={() => onChange(null)}>
             <TrashIcon />
             写真を外す
           </button>
@@ -437,13 +437,13 @@ export function GalleryField({
             </label>
             <AiDraftButton target={{ kind: "alt", sectionId, altPath: `images.${i}.alt` }} value={im.alt} fieldId={fieldDomId(sectionId, `images.${i}.alt`)} what={`写真 ${i + 1} の写真の説明`} sharedNotes={notes} />
             <div className="flex items-center gap-1">
-              <button type="button" className="btn-icon-ghost" aria-label={`写真 ${i + 1} を前へ`} disabled={i === 0} onClick={() => move(i, -1)}>
+              <button type="button" className="btn-icon-ghost max-sm:size-11" aria-label={`写真 ${i + 1} を前へ`} disabled={i === 0} onClick={() => move(i, -1)}>
                 <ChevronUp />
               </button>
-              <button type="button" className="btn-icon-ghost" aria-label={`写真 ${i + 1} を後ろへ`} disabled={i === images.length - 1} onClick={() => move(i, 1)}>
+              <button type="button" className="btn-icon-ghost max-sm:size-11" aria-label={`写真 ${i + 1} を後ろへ`} disabled={i === images.length - 1} onClick={() => move(i, 1)}>
                 <ChevronDown />
               </button>
-              <button type="button" className="btn-icon-ghost ml-auto text-danger hover:text-danger" aria-label={`写真 ${i + 1} を外す`} onClick={() => onImages(images.filter((_, j) => j !== i))}>
+              <button type="button" className="btn-icon-ghost ml-auto text-danger hover:text-danger max-sm:size-11" aria-label={`写真 ${i + 1} を外す`} onClick={() => onImages(images.filter((_, j) => j !== i))}>
                 <TrashIcon />
               </button>
             </div>

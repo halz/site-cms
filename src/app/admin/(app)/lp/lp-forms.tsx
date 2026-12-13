@@ -88,8 +88,12 @@ export function DeleteLpButton({ id, title, published, inNav = false, label, cla
   const [failed, setFailed] = useState(false);
   const button = useRef<HTMLButtonElement>(null);
   // 失敗したら、押したこのボタンへキーボードの位置を戻す(処理中は無効で、位置が画面の先頭へ落ちるため。また押せるようになってから)
+  const alertEl = useRef<HTMLSpanElement>(null);
   useEffect(() => {
-    if (failed && !pending) button.current?.focus();
+    if (!failed || pending) return;
+    button.current?.focus();
+    // 幅 640 未満は、知らせが「削除」の下に出て、画面の下の外になることがある(一覧の最後の行など)。入る分だけ(最小限)スクロールする
+    if (window.matchMedia("(max-width: 639.98px)").matches) alertEl.current?.scrollIntoView({ block: "nearest" });
   }, [failed, pending]);
   return (
     <>
@@ -118,7 +122,7 @@ export function DeleteLpButton({ id, title, published, inNav = false, label, cla
         削除
       </button>
       {failed && (
-        <span role="alert" className="block basis-full text-[12px] text-danger max-sm:col-span-full sm:absolute sm:top-full sm:right-0 sm:z-10 sm:mt-0.5 sm:w-max sm:max-w-[26rem] sm:basis-auto sm:text-right">
+        <span ref={alertEl} role="alert" className="block basis-full text-[12px] text-danger max-sm:col-span-full max-sm:scroll-mb-1 sm:absolute sm:top-full sm:right-0 sm:z-10 sm:mt-0.5 sm:w-max sm:max-w-[26rem] sm:basis-auto sm:text-right">
           {DELETE_FAILED}
         </span>
       )}

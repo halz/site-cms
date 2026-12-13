@@ -12,8 +12,8 @@ const FIX_TAG_TONE = {
   blue: "border-[var(--tag-blue-border)] bg-[var(--tag-blue-bg)] text-[var(--tag-blue-text)]",
   amber: "border-[var(--tag-amber-border)] bg-[var(--tag-amber-bg)] text-[var(--tag-amber-text)]",
 } as const;
-export function FixTag({ children, tone = "blue" }: { children: React.ReactNode; tone?: keyof typeof FIX_TAG_TONE }) {
-  return <span className={`inline-flex shrink-0 items-center rounded-full border px-2 py-0.5 text-[12px] leading-none font-medium whitespace-nowrap ${FIX_TAG_TONE[tone]}`}>{children}</span>;
+export function FixTag({ children, tone = "blue", className = "" }: { children: React.ReactNode; tone?: keyof typeof FIX_TAG_TONE; className?: string }) {
+  return <span className={`inline-flex shrink-0 items-center rounded-full border px-2 py-0.5 text-[12px] leading-none font-medium whitespace-nowrap ${FIX_TAG_TONE[tone]} ${className}`.trim()}>{children}</span>;
 }
 
 /** 見本の文は、書き換えると一覧・確認から消える(一覧と公開の前の確認の上に、1 行) */
@@ -101,13 +101,17 @@ export function useGoToNextSample() {
 /** 「ページ全体」パネルの一番上の一覧。0 件なら出さない。1 行 = 「セクション名 › 項目名」+ 札。押すとその欄へ移る */
 export function FixListPanel({ rows, onPick }: { rows: FixRow[]; onPick: (key: string) => void }) {
   if (!rows.length) return null;
+  const hasSample = rows.some((r) => r.kind === "sample");
+  const hasEmpty = rows.some((r) => r.kind === "empty");
+  // 見本の文があるときは、下の「見本の文は、1 文字でも書き換えると消えます。」が「書くと消える」を言うので、1 行目は短くする(未入力もあるときだけ、未入力の欄の分を言う)
+  const lead = !hasSample ? "押すと、その欄へ移ります。書くと、この一覧から消えます。" : hasEmpty ? "押すと、その欄へ移ります。未入力の欄は、書くとこの一覧から消えます。" : "押すと、その欄へ移ります。";
   return (
     <section className="space-y-2" data-fix-list aria-labelledby="fix-list-title">
       <h3 id="fix-list-title" tabIndex={-1} data-fix-list-title className="section-title outline-none">
         未入力・見本の文({rows.length})
       </h3>
-      <p className="text-[12px] leading-relaxed text-soft">押すと、その欄へ移ります。書くと、この一覧から消えます。</p>
-      {rows.some((r) => r.kind === "sample") && (
+      <p className="text-[12px] leading-relaxed text-soft">{lead}</p>
+      {hasSample && (
         <p className="text-[12px] leading-relaxed text-soft" data-sample-gone-note>
           {SAMPLE_GONE_NOTE}
         </p>
@@ -201,13 +205,15 @@ export function PublishCheckDialog({ check, rows, onFix, onPublish, onClose, onP
                 <li key={`${r.key}:${r.kind}`} data-fix-kind={r.kind}>
                   {onPick ? (
                     <button type="button" onClick={() => onPick(r.key)} className={`flex min-h-11 w-full items-baseline gap-2 px-3 py-2 text-left hover:bg-hover ${FOCUS_RING}`}>
-                      <span className="shrink-0 font-medium">{r.sectionLabel} › {r.name}</span>
+                      <span className="min-w-0 shrink-0 font-medium max-sm:shrink max-sm:[overflow-wrap:anywhere]">{r.sectionLabel} › {r.name}</span>
                       {r.excerpt && <span className="min-w-0 truncate text-soft">『{r.excerpt}』</span>}
+                      <FixTag tone={r.kind === "empty" ? "amber" : "blue"} className="ml-auto self-center">{FIX_KIND_LABELS[r.kind]}</FixTag>
                     </button>
                   ) : (
                     <p className="flex min-h-11 items-baseline gap-2 px-3 py-2">
-                      <span className="shrink-0 font-medium">{r.sectionLabel} › {r.name}</span>
+                      <span className="min-w-0 shrink-0 font-medium max-sm:shrink max-sm:[overflow-wrap:anywhere]">{r.sectionLabel} › {r.name}</span>
                       {r.excerpt && <span className="min-w-0 truncate text-soft">『{r.excerpt}』</span>}
+                      <FixTag tone={r.kind === "empty" ? "amber" : "blue"} className="ml-auto self-center">{FIX_KIND_LABELS[r.kind]}</FixTag>
                     </p>
                   )}
                 </li>

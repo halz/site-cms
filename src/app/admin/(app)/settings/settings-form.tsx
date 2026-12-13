@@ -27,7 +27,8 @@ export function SettingsForm({ settings }: { settings: ShopSettings }) {
     <KeepForm action={action} className="space-y-4">
       <section className="card space-y-3">
         <h2 className="section-title">店舗情報</h2>
-        <div className="grid grid-cols-2 gap-3">
+        {/* 狭い幅では、電話番号の欄を少し広げる(「090-1234-5678」が欠けない) */}
+        <div className="grid grid-cols-2 gap-3 max-sm:grid-cols-[minmax(0,1fr)_minmax(0,1.5fr)]">
           <div>
             <label className="label" htmlFor="shopName">店舗名</label>
             <input id="shopName" name="shopName" className="field" defaultValue={settings.shopName} placeholder="例: 山田食堂" />

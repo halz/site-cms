@@ -7,6 +7,7 @@ import { lpPublicUrl } from "@/lp/core/routing";
 import { LpSiteSettingsForm } from "@/lp/editor/site-settings-form";
 import { lpHost } from "@/lp/host/server";
 import { EmptyEntry } from "./empty-entry";
+import { DeletedNotice } from "./deleted-notice";
 import { DeleteLpButton } from "./lp-forms";
 import { seoSummaries } from "@/lp/server/seo-check";
 import { requireLpView } from "@/lp/server/guards";
@@ -19,9 +20,7 @@ export const metadata: Metadata = { title: "LP 作成" };
 
 const dateTime = (iso: string) => new Date(iso).toLocaleString("ja-JP", { timeZone: "Asia/Tokyo", month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" });
 
-export default async function LpListPage({ searchParams }: PageProps<"/admin/lp">) {
-  // 削除のあとの知らせ(?deleted=1 のときだけ。値は画面に出さない)
-  const { deleted } = await searchParams;
+export default async function LpListPage() {
   const access = await requireLpView();
   const [pages, urlOpts, settings, god] = await Promise.all([listLpPages(), lpUrlOptions(), getLpSettings(), lpHost.auth.isProvider()]);
   // 削除の前の確認に、ナビに出ているページかを伝える(公開の権限がある人にだけ「削除」を出すので、その人のときだけ読む)
@@ -38,11 +37,7 @@ export default async function LpListPage({ searchParams }: PageProps<"/admin/lp"
 
   return (
     <div className="space-y-4">
-      {deleted === "1" && (
-        <p role="status" className="banner-success" data-lp-deleted>
-          ページを削除しました。
-        </p>
-      )}
+      <DeletedNotice />
       <Toolbar
         action={
           <>

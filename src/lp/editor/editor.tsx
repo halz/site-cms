@@ -620,16 +620,16 @@ export function LpEditor({
         </button>
         <div className="min-w-0 flex-1 lg:flex-initial">
           <p className="truncate text-[14px] leading-tight font-medium">{page.title}</p>
-          <p className="mt-0.5 flex items-center gap-1.5 text-[11px] leading-none whitespace-nowrap text-subtle" aria-live="polite">
+          <p className="mt-0.5 flex items-center gap-x-1.5 gap-y-0.5 text-[11px] leading-none whitespace-nowrap text-subtle max-md:flex-wrap" aria-live="polite">
             {saveLabel}
             {/* 削除を確定したあとは、遅れて届く保存の失敗は出さない(消えるページへの保存なので。削除に失敗したら、また出る) */}
             {phase === "error" && !removing && (
               <>
-                {/* 幅 640 以上: 理由の文を出す(足りない幅は、ここを先に縮める。全部の文は title に残す)。幅 640 未満: 目には短い決まった文だけを出し、全部の理由の文は読み上げ用に残す(くわしい理由は「···」の中の「もう一度保存」の上にも出る) */}
-                <span className="min-w-0 truncate text-danger max-sm:sr-only" title={errorMsg ?? "保存できませんでした"} data-testid="save-error-text">
+                {/* 幅 768 以上: 理由の文を出す(足りない幅は、ここを先に縮める。全部の文は title に残す)。幅 768 未満: 目には短い決まった文だけを出し、全部の理由の文は読み上げ用に残す(くわしい理由は「···」の中の「もう一度保存」の上にも出る)。幅が足りないときは「もう一度保存」を次の行へ回す(帯の高さ 56px の中に収まる) */}
+                <span className="min-w-0 truncate text-danger max-md:sr-only" title={errorMsg ?? "保存できませんでした"} data-testid="save-error-text">
                   {errorMsg ?? "保存できませんでした"}
                 </span>
-                <span className="text-danger sm:hidden" aria-hidden data-testid="save-error-short">
+                <span className="text-danger md:hidden" aria-hidden data-testid="save-error-short">
                   保存できません
                 </span>
                 {/* 幅 640 未満は、ここに入らない(「もう一度保存」は「···」の中の 44px の行) */}
@@ -645,6 +645,7 @@ export function LpEditor({
           <Tag tone={status === "draft" ? "neutral" : status === "published" ? "green" : "amber"}>{LP_STATUS_LABELS[status]}</Tag>
         </span>
 
+        {/* 幅 640 未満は出さない。幅 640〜767 は、絵を外して余白を詰め(約 50px)、ページ名と保存の失敗の知らせ(「もう一度保存」)に幅を譲る(文字の「PC」「スマホ」はそのまま) */}
         <div className="mx-auto hidden shrink-0 items-center rounded-full bg-muted p-0.5 shadow-raised sm:flex" role="group" aria-label="表示の幅">
           {(
             [
@@ -657,9 +658,9 @@ export function LpEditor({
               type="button"
               aria-pressed={device === id}
               onClick={() => setDevice(id)}
-              className={`flex h-7 items-center gap-1.5 rounded-full px-3 text-[12px] whitespace-nowrap transition-colors ${device === id ? "bg-card font-medium text-foreground shadow-raised" : "text-subtle hover:text-foreground"}`}
+              className={`flex h-7 items-center gap-1.5 rounded-full px-3 max-md:px-2.5 text-[12px] whitespace-nowrap transition-colors ${device === id ? "bg-card font-medium text-foreground shadow-raised" : "text-subtle hover:text-foreground"}`}
             >
-              <Icon />
+              <Icon className="max-md:hidden" />
               {label}
             </button>
           ))}
