@@ -45,6 +45,7 @@ export default async function MarketingPage() {
   return (
     <div className="mx-auto max-w-4xl space-y-8">
       <PageHeader title="口コミ・集客" />
+      <Link href="/admin/marketing/publishing" className="btn-secondary inline-flex">SNS予約投稿</Link>
 
 
       <Section title="Google の口コミ" action={google?.locationName ? <Link href="/admin/marketing/reviews" className="btn-secondary">口コミを見る</Link> : undefined}>

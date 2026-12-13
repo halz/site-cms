@@ -835,3 +835,42 @@ export const reservationSources = sqliteTable("reservation_sources", {
   source: text("source").notNull(),
   createdAt: createdAt(),
 });
+
+// 投稿用の認可は、既存の読み取り用 social_connections から独立させる。
+// 管理者が認可を解除しても、投稿の履歴は元の送信先付きで保持する。
+const publishingProvider = () => text("provider", { enum: ["instagram", "facebook", "x"] }).notNull();
+
+export const publishingAccounts = sqliteTable(
+  "publishing_accounts",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    provider: publishingProvider(),
+    accountId: text("account_id").notNull(),
+    displayName: text("display_name").notNull(),
+    expiresAt: integer("expires_at"),
+    ciphertext: text("ciphertext").notNull(),
+  },
+  (t) => [uniqueIndex("publishing_accounts_uq").on(t.provider, t.accountId)],
+);
+
+export const publishingPosts = sqliteTable(
+  "publishing_posts",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    provider: publishingProvider(),
+    accountId: text("account_id").notNull(),
+    text: text("text").notNull(),
+    imageUrl: text("image_url"),
+    status: text("status", { enum: ["draft", "scheduled", "publishing", "published", "review", "cancelled"] })
+      .notNull().default("draft"),
+    scheduledAt: text("scheduled_at"),
+    claimedAt: text("claimed_at"),
+    createdAt: createdAt(),
+    remoteId: text("remote_id"),
+    error: text("error"),
+  },
+  (t) => [
+    index("publishing_due_idx").on(t.status, t.scheduledAt),
+    index("publishing_target_idx").on(t.provider, t.accountId, t.status),
+  ],
+);

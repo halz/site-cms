@@ -11,6 +11,7 @@ Rota Hair（美容室のバックオフィス）の `feature/next-idea` ブラ�
 |---|---|
 | LP 作成 | ページを作る・編集・AI で文章を整える・プレビュー・公開・履歴から戻す |
 | 口コミ・集客 | Google の口コミ・返信（AI の下書き）・実績、Instagram の状況 |
+| SNS予約投稿 | Instagram・Facebookページ・Xの下書き、承認、予約。[設定手順](docs/social-publishing.md) |
 | 店舗情報 | 店舗名・電話・住所・営業時間・定休日・ファビコン、サイトの設定（業種・予約ボタンの行き先） |
 | Instagram 連携・Google 連携 | アカウント名・地図・投稿と口コミの取り込み |
 | AI 連携（オーナーだけ） | AI の接続先と API キー、LP の AI 編集のオン・オフと月の上限 |
