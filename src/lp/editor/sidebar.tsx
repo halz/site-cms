@@ -178,7 +178,7 @@ function PanelHeader({ title, onBack, backLabel, children }: { title: string; on
   return (
     <div className="sticky top-[var(--lp-return-h,0px)] z-10 flex min-h-12 items-center gap-2 border-b border-border bg-card/95 px-3 py-2 backdrop-blur">
       {onBack && (
-        <button type="button" className="btn-icon-ghost" onClick={onBack} aria-label={backLabel ?? "戻る"}>
+        <button type="button" className="btn-icon-ghost max-sm:size-11" onClick={onBack} aria-label={backLabel ?? "戻る"}>
           <ChevronLeft />
         </button>
       )}
@@ -316,10 +316,10 @@ function PagePanel({ doc, device, ops, pageId, publicUrl, isPublished, site, seo
                   <span className={`truncate ${s.hidden ? "text-subtle line-through" : "font-medium"}`}>{LP_SECTIONS[s.type].label}</span>
                   <span className="truncate text-[12px] text-subtle">{variantLabel(s)}</span>
                 </button>
-                <button type="button" className="btn-icon-ghost" aria-label={`${LP_SECTIONS[s.type].label}を上へ`} disabled={i === 0} onClick={() => ops.move(s.id, -1)}>
+                <button type="button" className="btn-icon-ghost max-sm:size-11" aria-label={`${LP_SECTIONS[s.type].label}を上へ`} disabled={i === 0} onClick={() => ops.move(s.id, -1)}>
                   <ChevronUp />
                 </button>
-                <button type="button" className="btn-icon-ghost" aria-label={`${LP_SECTIONS[s.type].label}を下へ`} disabled={i === doc.sections.length - 1} onClick={() => ops.move(s.id, 1)}>
+                <button type="button" className="btn-icon-ghost max-sm:size-11" aria-label={`${LP_SECTIONS[s.type].label}を下へ`} disabled={i === doc.sections.length - 1} onClick={() => ops.move(s.id, 1)}>
                   <ChevronDown />
                 </button>
               </li>
@@ -380,7 +380,7 @@ function BandNotice({ onClose }: { onClose: () => void }) {
     <div ref={ref} className="flex items-start gap-2 border-b border-border bg-muted/50 px-4 py-2 text-[12px] leading-relaxed text-[#555555]" data-lp-band-notice>
       <InfoIcon className="mt-0.5 size-3.5 shrink-0" aria-hidden />
       <p className="flex-1">色の帯が 3 つ以上あります。強調したい所だけに絞ると、ページが引き締まります。</p>
-      <button type="button" className="btn-icon-ghost -my-1 shrink-0" aria-label="この知らせを閉じる" onClick={onClose}>
+      <button type="button" className="btn-icon-ghost -my-1 shrink-0 max-sm:size-11" aria-label="この知らせを閉じる" onClick={onClose}>
         <XIcon className="size-3.5" aria-hidden />
       </button>
     </div>
@@ -468,21 +468,21 @@ function SectionPanel({
       </div>
 
       <div className="sticky bottom-0 flex flex-wrap items-center gap-1 border-t border-border bg-card/95 px-3 py-2 backdrop-blur">
-        <button type="button" className="btn-icon-ghost" aria-label="上へ" title="上へ" disabled={i <= 0} onClick={() => ops.move(s.id, -1)}>
+        <button type="button" className="btn-icon-ghost max-sm:size-11" aria-label="上へ" title="上へ" disabled={i <= 0} onClick={() => ops.move(s.id, -1)}>
           <ChevronUp />
         </button>
-        <button type="button" className="btn-icon-ghost" aria-label="下へ" title="下へ" disabled={i >= doc.sections.length - 1} onClick={() => ops.move(s.id, 1)}>
+        <button type="button" className="btn-icon-ghost max-sm:size-11" aria-label="下へ" title="下へ" disabled={i >= doc.sections.length - 1} onClick={() => ops.move(s.id, 1)}>
           <ChevronDown />
         </button>
-        <button type="button" className="btn-ghost" disabled={doc.sections.length >= LP_MAX_SECTIONS} onClick={() => ops.duplicate(s.id)}>
+        <button type="button" className="btn-ghost max-sm:h-11" disabled={doc.sections.length >= LP_MAX_SECTIONS} onClick={() => ops.duplicate(s.id)}>
           <CopyIcon />
           複製
         </button>
-        <button type="button" className="btn-ghost" onClick={() => ops.setHidden(s.id, !s.hidden)}>
+        <button type="button" className="btn-ghost max-sm:h-11" onClick={() => ops.setHidden(s.id, !s.hidden)}>
           {s.hidden ? <EyeIcon /> : <EyeOffIcon />}
           {s.hidden ? "表示する" : "非表示"}
         </button>
-        <button type="button" className="btn-ghost ml-auto text-danger hover:text-danger" onClick={() => ops.remove(s.id)}>
+        <button type="button" className="btn-ghost ml-auto max-sm:h-11 text-danger hover:text-danger" onClick={() => ops.remove(s.id)}>
           <TrashIcon />
           削除
         </button>

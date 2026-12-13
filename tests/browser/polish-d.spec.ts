@@ -191,13 +191,16 @@ test.describe("設定 → 検索と AI への表示", () => {
       await expect(sw.locator("[id$=-help]")).toHaveText(t.help);
       const more = sw.locator("details[data-switch-more]");
       const summary = more.locator("summary");
-      await expect(summary).toHaveText("詳しく見る");
+      // 開いている間は「閉じる ▴」(D2 の E11)
+      await expect.poll(() => summary.evaluate((el) => (el as HTMLElement).innerText)).toBe("閉じる ▴");
       const b = await boxOf(summary);
       expect(b.h, `${name} の「詳しく見る」の高さ`).toBeGreaterThanOrEqual(43.5);
       expect(b.w).toBeGreaterThanOrEqual(43.5);
       // 閉じている間は文を見せず、キーボードで開ける
       await more.evaluate((d) => ((d as HTMLDetailsElement).open = false));
       await expect(sw.locator("[id$=-more]")).toBeHidden();
+      await expect.poll(() => summary.evaluate((el) => (el as HTMLElement).innerText)).toBe("詳しく見る ▾");
+      expect((await boxOf(summary)).h, `${name} 閉じたときの「詳しく見る」の高さ`).toBeGreaterThanOrEqual(43.5);
       await summary.focus();
       await page.keyboard.press("Enter");
       await expect(more).toHaveJSProperty("open", true);

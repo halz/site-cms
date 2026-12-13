@@ -25,21 +25,21 @@ export default async function SettingsPage({ searchParams }: PageProps<"/admin/s
         {lp.view && (
           <>
             <li>
-              <Link href="/admin/settings/instagram" className="flex h-12 items-center gap-3 px-4 text-[14px] transition-colors hover:bg-hover">
+              <Link href="/admin/settings/instagram" className="flex min-h-12 items-center gap-3 px-4 text-[14px] transition-colors hover:bg-hover max-sm:py-2">
                 <InstagramIcon className="size-3.5 text-subtle" />
                 <span className="flex-1">Instagram 連携（アカウント・投稿の取り込み）</span>
                 <ChevronRight className="size-3 text-subtle" />
               </Link>
             </li>
             <li>
-              <Link href="/admin/settings/google" className="flex h-12 items-center gap-3 px-4 text-[14px] transition-colors hover:bg-hover">
+              <Link href="/admin/settings/google" className="flex min-h-12 items-center gap-3 px-4 text-[14px] transition-colors hover:bg-hover max-sm:py-2">
                 <MapPinIcon className="size-3.5 text-subtle" />
                 <span className="flex-1">Google 連携（地図・口コミ・ビジネスプロフィール）</span>
                 <ChevronRight className="size-3 text-subtle" />
               </Link>
             </li>
             <li>
-              <Link href="/admin/settings/search" className="flex h-12 items-center gap-3 px-4 text-[14px] transition-colors hover:bg-hover">
+              <Link href="/admin/settings/search" className="flex min-h-12 items-center gap-3 px-4 text-[14px] transition-colors hover:bg-hover max-sm:py-2">
                 <SearchIcon className="size-3.5 text-subtle" />
                 <span className="flex-1">検索と AI への表示（検索に載せる・AI の使い方・シェアの画像）</span>
                 <ChevronRight className="size-3 text-subtle" />

@@ -115,7 +115,8 @@ export default async function LpDetailPage({ params, searchParams }: PageProps<"
           {page.isHome && <p>この LP は「ホーム」です。{urlOpts.lpHosts.length ? "独自ドメインのトップに出ます。" : "独自ドメインを設定すると、そのトップに出ます。"}</p>}
         </div>
         {access.publish ? (
-          <div className="flex flex-wrap items-center gap-2">
+          /* 削除に失敗した知らせは、幅 640 以上では「削除」の下に重ねて出す(枠の下の余白に収まるよう、出ている間だけ下に余白を足す。ボタンは動かさない)。640 未満では、削除の行の下に 1 行で出す(ボタンを右端のまま動かさない) */
+          <div className="flex flex-wrap items-center gap-2 sm:has-[[role=alert]]:pb-3">
             {status !== "published" && (
               <PublishForm
                 action={publishLp.bind(null, page.id)}
@@ -133,8 +134,8 @@ export default async function LpDetailPage({ params, searchParams }: PageProps<"
                 {page.isHome ? "ホームの指定を外す" : "ホームに指定"}
               </SubmitButton>
             </form>
-            <span className="relative ml-auto">
-              <DeleteLpButton id={page.id} title={page.title} published={page.published != null} inNav={page.published != null && navLabel !== null} className="max-sm:h-11!" />
+            <span className="relative ml-auto max-sm:contents">
+              <DeleteLpButton id={page.id} title={page.title} published={page.published != null} inNav={page.published != null && navLabel !== null} className="max-sm:ml-auto max-sm:h-11!" />
             </span>
           </div>
         ) : (
