@@ -16,7 +16,7 @@ export const SIGN_SALES: LpTemplate = {
   sections: [
     sec("hero", "center", {
       eyebrow: "FAST ESTIMATE",
-      title: "◯◯ 以内に、看板の見積もりをお届けします。",
+      title: "看板の見積もり、◯◯ 以内にお届けします。",
       lead: "写真と寸法をお送りいただければ、概算をすばやくご案内します。まずは事例をご覧のうえ、イメージに近いものをお知らせください。",
       button: { label: "いますぐ見積もりを依頼", kind: "booking", url: "" },
     }),
