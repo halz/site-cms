@@ -1,7 +1,7 @@
 "use client";
 
-import { type ReactNode, useEffect, useRef, useState } from "react";
-import { AlertIcon, ClockIcon, RedoIcon, TrashIcon } from "@/lp/host/ui";
+import { type ReactNode, useEffect, useId, useRef, useState } from "react";
+import { AlertIcon, ClockIcon, RedoIcon, TrashIcon, UploadIcon } from "@/lp/host/ui";
 
 /** 幅 640 未満で、上の帯から「···」の中へ移すもの。幅 640 以上では帯にそのまま出るので、メニューには出さない */
 export type PageMenuExtras = {
@@ -13,6 +13,8 @@ export type PageMenuExtras = {
   fix: { count: number; onClick: () => void };
   /** 保存に失敗したときだけ「もう一度保存」(帯には、狭い幅では文だけを出す) */
   retrySave: (() => void) | null;
+  /** 保存に失敗した理由の全部の文(「もう一度保存」の行のすぐ上に、折り返して出す。帯には幅 640 未満で短い文しか出ないため) */
+  retryReason?: string;
 };
 
 const ITEM = "flex min-h-11 w-full items-center gap-2 rounded-lg px-3 text-left text-[13px] whitespace-nowrap hover:bg-muted disabled:opacity-50";
@@ -74,8 +76,9 @@ export function PageMenu({
     run();
   };
 
-  const row = (key: string, label: ReactNode, icon: ReactNode, onClick: () => void, disabled = false) => (
-    <button key={key} type="button" role="menuitem" className={`${ITEM} sm:hidden`} disabled={disabled} onClick={pick(onClick)}>
+  const reasonId = useId();
+  const row = (key: string, label: ReactNode, icon: ReactNode, onClick: () => void, disabled = false, describedBy?: string) => (
+    <button key={key} type="button" role="menuitem" className={`${ITEM} sm:hidden`} disabled={disabled} aria-describedby={describedBy} onClick={pick(onClick)}>
       {icon}
       {label}
     </button>
@@ -133,7 +136,12 @@ export function PageMenu({
           aria-label="ページのメニュー"
           className="absolute top-full right-0 z-30 mt-1 min-w-44 rounded-xl border border-border bg-card p-1 shadow-raised max-sm:right-1 max-sm:w-60 max-sm:max-w-[calc(100vw-16px)]"
         >
-          {extras?.retrySave && row("retry", "もう一度保存", null, extras.retrySave)}
+          {extras?.retrySave && extras.retryReason && (
+            <p id={reasonId} className="px-3 pt-2 pb-1 text-[12px] leading-snug text-danger sm:hidden" data-testid="menu-save-error-reason">
+              {extras.retryReason}
+            </p>
+          )}
+          {extras?.retrySave && row("retry", "もう一度保存", <UploadIcon />, extras.retrySave, false, extras.retryReason ? reasonId : undefined)}
           {extras && row("redo", "やり直す", <RedoIcon />, extras.redo.onClick, extras.redo.disabled)}
           {extras && row("history", "履歴", <ClockIcon />, extras.history.onClick)}
           {extras && extras.fix.count > 0 && row("fix", `未入力・見本の文の一覧(${extras.fix.count})`, <AlertIcon />, extras.fix.onClick)}

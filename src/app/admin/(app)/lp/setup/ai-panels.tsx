@@ -213,7 +213,7 @@ export function WaitingView({ slow, committing, hasMark, busy, onCancel, onSampl
         )}
         {slow && !committing && (
           <p className="text-[14px] leading-relaxed" data-testid="ai-slow">
-            時間がかかっています。もう少しお待ちいただくか、「やめる」で材料の画面へ戻るか、「見本の文のまま作る」を押してください。
+            時間がかかっています。もう少しお待ちいただくか、「やめる(何も保存しません)」で材料の画面へ戻るか、「見本の文のまま作る」を押してください。
           </p>
         )}
       </div>

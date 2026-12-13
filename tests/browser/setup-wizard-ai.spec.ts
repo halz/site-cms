@@ -471,7 +471,7 @@ test.describe("待つ画面", () => {
     await page.clock.fastForward(29_000);
     await expect(page.getByTestId("ai-slow")).toHaveCount(0);
     await page.clock.fastForward(1_500);
-    await expect(page.getByTestId("ai-slow")).toHaveText("時間がかかっています。もう少しお待ちいただくか、「やめる」で材料の画面へ戻るか、「見本の文のまま作る」を押してください。");
+    await expect(page.getByTestId("ai-slow")).toHaveText("時間がかかっています。もう少しお待ちいただくか、「やめる(何も保存しません)」で材料の画面へ戻るか、「見本の文のまま作る」を押してください。");
     await expect(page.getByTestId("ai-sample-slow")).toHaveText("見本の文のまま作る");
     // B5: 文に出る操作 = 画面にあるボタン(「やめる」「見本の文のまま作る」)。画面にない「手入力で進める」は書かない
     await expect(page.getByTestId("ai-cancel")).toBeVisible();
@@ -1130,6 +1130,54 @@ test.describe("手順 4 の名前・並び・説明(D1・D2・Q2)", () => {
     await page.waitForURL(new RegExp(`/admin/lp/setup/${id}\\?step=3$`));
     await expect(page.getByTestId("fix-tags")).toBeVisible();
     await expect(page.getByTestId("fix-optional-note")).toHaveCount(0);
+  });
+
+  // T3 直し 1 回目 F2: 幅 390 では「空にした任意の項目」の説明を「札の見かた」の中へ移す(説明の下で 4〜5 行ぶん、最初のカードを押し下げていた)
+  const toStep4 = async (page: Page, width: number, height: number) => {
+    const id = await startWith(page);
+    await paste(page).fill(PASTE);
+    await create(page).click();
+    await page.waitForURL(new RegExp(`/admin/lp/setup/${id}\\?step=3$`));
+    await expect(page.getByTestId("fix-tags")).toBeVisible();
+    await page.setViewportSize({ width, height }); // 手順 1・2 の操作は、いつもの幅で行う(幅 390 ではボタンの名前が違う)
+  };
+  const NOTE = "空にしたところのうち、入れなくても公開できる項目(所要時間や数字など)は、空のままなら公開ページに出ません。編集画面の「未入力」に数えるのは、入れないと困る項目だけです。";
+
+  test("F2(幅 390): 空にした任意の項目の説明が出る状態でも、スクロールなしで「店舗情報」の見出しの上端は上から 440px 以下", async ({ page }) => {
+    await toStep4(page, 390, 844);
+    expect(await page.evaluate(() => window.scrollY)).toBe(0);
+    const y = (await page.getByTestId("shop-info").getByRole("heading").first().boundingBox())!.y;
+    evidence("f2-heading-top-390.txt", `幅 390・スクロールなし: 「店舗情報」の見出しの上端 ${Math.round(y)}px`);
+    expect(y, "「店舗情報」の見出しの上端(px)").toBeLessThanOrEqual(440);
+    await expect(page.getByTestId("fix-optional-note-sm")).toHaveCount(1); // 説明が出る状態(目印あり・空にした欄あり)
+    await expect(page.getByTestId("fix-optional-note")).toBeHidden(); // 帯の下には出さない
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+  });
+
+  test("F2(幅 390): 「札の見かた」を開くと、札の意味の文と、空にした任意の項目の説明の両方が読める(文は同じ)", async ({ page }) => {
+    await toStep4(page, 390, 844);
+    const legend = page.getByTestId("fix-legend");
+    const note = page.getByTestId("fix-optional-note-sm");
+    await expect(note).toBeHidden(); // 閉じているうちは見えない
+    await legend.locator("summary").click();
+    await expect(legend.locator("p").first()).toContainText("「見本の文」は、見本にもとから入っている文章で、お店の内容に書き換えてから公開します。");
+    await expect(note).toBeVisible();
+    await expect(note).toHaveText(NOTE);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+  });
+
+  test("F2(幅 1100): 空にした任意の項目の説明は、これまでと同じ所(札の下・店舗情報の上)に出る。「札の見かた」の中の説明は出ない", async ({ page }) => {
+    await toStep4(page, 1100, 900);
+    const note = page.getByTestId("fix-optional-note");
+    await expect(note).toBeVisible();
+    await expect(note).toHaveText(NOTE);
+    await expect(page.getByTestId("fix-optional-note-sm")).toHaveCount(1);
+    await expect(page.getByTestId("fix-optional-note-sm")).toBeHidden();
+    const nb = (await note.boundingBox())!;
+    const tags = (await page.getByTestId("fix-tags").boundingBox())!;
+    const shop = (await page.getByTestId("shop-info").boundingBox())!;
+    expect(nb.y, "札の下").toBeGreaterThanOrEqual(tags.y + tags.height);
+    expect(nb.y + nb.height, "店舗情報の上").toBeLessThanOrEqual(shop.y);
   });
 });
 

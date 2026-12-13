@@ -931,6 +931,118 @@ test.describe("上の帯(スマホ幅と、640〜1279)", () => {
     await expect(header(page).getByText("下書きに保存済み")).toBeVisible();
   });
 
+  /** 保存を失敗させて(POST の送信を止める)、見出しを 1 字足す。失敗の状態になるまで待つ */
+  async function failSave(page: Page, id: number) {
+    await page.route(/\/admin\/lp-editor\//, async (route) => {
+      const req = route.request();
+      if (req.method() === "POST" && (req.postData() ?? "").includes('"sections"')) return route.abort("failed");
+      return route.fallback();
+    });
+    await page.goto(`/admin/lp-editor/${id}`);
+    await expect(page.locator("[data-lp-canvas]")).toBeVisible();
+    await field(page, "見出しを入力").click();
+    await page.keyboard.press("End");
+    await page.keyboard.type("です");
+    await expect(page.locator("header p[aria-live]")).toContainText("保存できません");
+  }
+  const FULL_ERROR = "保存できませんでした。通信の状態を確かめてください";
+  const PUBLISH_LABELS: { publish: string; opts: Parameters<typeof makePage>[1] }[] = [
+    { publish: "公開する", opts: { kind: "style" } },
+    { publish: "変更を公開", opts: { published: true, kind: "style", publishedKind: "input" } },
+  ];
+
+  for (const w of [320, 390]) {
+    for (const s of PUBLISH_LABELS) {
+      test(`F1(幅 ${w}・「${s.publish}」): 保存に失敗しても、帯の文は切れずに 1 行 / 理由の全部は「···」の中の「もう一度保存」の上にあり、読み上げにも届く`, async ({ page }) => {
+        const id = await makePage(`F1 ${LONG}`, s.opts);
+        await page.setViewportSize({ width: w, height: 700 });
+        await failSave(page, id);
+        await expect(page.getByTestId("menu-save-error-dot")).toBeVisible();
+        // 帯に見えている文(読み上げ専用の 1px の箱は除く)は、どれも切れていない
+        const shown = await header(page)
+          .locator("p[aria-live] span")
+          .evaluateAll((els) =>
+            els
+              .map((e) => ({ text: (e.textContent ?? "").trim(), w: e.getBoundingClientRect().width, scroll: (e as HTMLElement).scrollWidth, client: (e as HTMLElement).clientWidth }))
+              .filter((x) => x.w > 4 && x.text),
+          );
+        expect(shown.length, "見えている文").toBeGreaterThan(0);
+        for (const x of shown) {
+          expect(x.scroll, `${x.text}: 切れていない(scrollWidth ≦ clientWidth)`).toBeLessThanOrEqual(x.client);
+          expect(x.text, "「…」を含まない").not.toContain("…");
+        }
+        expect(shown.map((x) => x.text).filter((t) => t.includes("保存")), "帯に出す文は、短い決まった文").toEqual(["保存できません"]);
+        // 読み上げ(アクセシブルな文)には、全部の理由が届く
+        expect(await header(page).locator("p[aria-live]").evaluate((e) => (e as HTMLElement).innerText + "|" + e.textContent)).toContain(FULL_ERROR);
+        expect(await noOverflow(page)).toBeLessThanOrEqual(0);
+        expect((await header(page).boundingBox())!.height).toBe(56);
+        expect((await header(page).locator("p.truncate").boundingBox())!.width).toBeGreaterThanOrEqual(88);
+        expect((await header(page).locator("p[aria-live]").boundingBox())!.height).toBeLessThanOrEqual(14);
+        await expect(header(page).getByRole("button", { name: s.publish, exact: true })).toBeVisible();
+        for (const b of await visibleControls(page)) expect(b.x + b.w, b.name).toBeLessThanOrEqual(w);
+        // 「···」の中: 理由の全部の文が「もう一度保存」のすぐ上。押すと保存をやり直す
+        await page.unroute(/\/admin\/lp-editor\//);
+        await page.locator("[data-lp-page-menu]").click();
+        const reason = page.getByTestId("menu-save-error-reason");
+        await expect(reason).toHaveText(FULL_ERROR);
+        const retry = page.getByRole("menuitem", { name: "もう一度保存" });
+        const rb = (await reason.boundingBox())!;
+        const tb = (await retry.boundingBox())!;
+        expect(rb.y + rb.height, "理由は「もう一度保存」の上").toBeLessThanOrEqual(tb.y + 1);
+        expect(tb.y - (rb.y + rb.height), "すぐ上(すき間 8px 以内)").toBeLessThanOrEqual(8);
+        expect(rb.x + rb.width, "メニューからはみ出さない").toBeLessThanOrEqual(w);
+        await retry.click();
+        await expect(page.getByTestId("menu-save-error-dot")).toHaveCount(0);
+        await expect(header(page).getByText("下書きに保存済み")).toBeVisible();
+      });
+    }
+  }
+
+  test("F5(幅 390): メニューの「もう一度保存」にも、ほかの行と同じ大きさのアイコンがある(行の高さは 44px)", async ({ page }) => {
+    const id = await makePage("F5 アイコン", { kind: "style" });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await failSave(page, id);
+    await page.locator("[data-lp-page-menu]").click();
+    const size = (name: string) =>
+      page
+        .getByRole("menuitem", { name })
+        .locator("svg")
+        .evaluateAll((els) => els.map((e) => { const r = e.getBoundingClientRect(); return [Math.round(r.width), Math.round(r.height)]; }));
+    const retry = await size("もう一度保存");
+    expect(retry.length, "アイコンが 1 つ").toBe(1);
+    expect(retry[0]).toEqual((await size("やり直す"))[0]);
+    expect((await page.getByRole("menuitem", { name: "もう一度保存" }).boundingBox())!.height).toBe(44);
+  });
+
+  test("F3: 保存に失敗した状態でも、幅 640〜1279 で「スマホ」は 1 行・横にはみ出さず・「もう一度保存」「変更を公開」「···」は画面の中", async ({ page }) => {
+    const id = await makePage(`F3 ${LONG}`, { published: true, kind: "style", publishedKind: "input" });
+    await page.setViewportSize({ width: 1024, height: 800 });
+    await failSave(page, id);
+    for (const w of [1024, 768, 640, 1100, 1279]) {
+      await page.setViewportSize({ width: w, height: 800 });
+      expect(await noOverflow(page), `幅 ${w}: 横にはみ出さない`).toBeLessThanOrEqual(0);
+      const sp = page.getByRole("button", { name: "スマホ", exact: true });
+      const lines = await sp.evaluate((e) => {
+        // 文字だけの行の数(アイコンの箱は数えない)
+        const tops = new Set<number>();
+        const walker = document.createTreeWalker(e, NodeFilter.SHOW_TEXT);
+        for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+          const rg = document.createRange();
+          rg.selectNodeContents(n);
+          for (const r of Array.from(rg.getClientRects())) if (r.width > 0) tops.add(Math.round(r.top));
+        }
+        return tops.size;
+      });
+      expect(lines, `幅 ${w}: 「スマホ」は 1 行`).toBe(1);
+      for (const name of ["もう一度保存", "変更を公開", "ページのメニュー"]) {
+        const b = (await header(page).getByRole("button", { name, exact: true }).boundingBox())!;
+        expect(b.x, `幅 ${w}: ${name} が画面の中(左)`).toBeGreaterThanOrEqual(0);
+        expect(b.x + b.width, `幅 ${w}: ${name} が画面の中(右)`).toBeLessThanOrEqual(w);
+      }
+      expect((await header(page).boundingBox())!.height, `幅 ${w}: 帯の高さ`).toBe(56);
+    }
+  });
+
   test("B16: 幅 640〜1279 でも、「変更を公開」+ 札(未入力と見本の文)+ 「···」が、帯の中に収まって横にはみ出さない / 640 以上では「やり直す」「履歴」が帯に残る", async ({ page }) => {
     const id = await makePage(`B16 ${LONG}`, { published: true, kind: "style", publishedKind: "input" });
     await page.goto(`/admin/lp-editor/${id}`);

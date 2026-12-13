@@ -625,9 +625,15 @@ export function LpEditor({
             {/* 削除を確定したあとは、遅れて届く保存の失敗は出さない(消えるページへの保存なので。削除に失敗したら、また出る) */}
             {phase === "error" && !removing && (
               <>
-                <span className="text-danger max-sm:min-w-0 max-sm:truncate">{errorMsg ?? "保存できませんでした"}</span>
+                {/* 幅 640 以上: 理由の文を出す(足りない幅は、ここを先に縮める。全部の文は title に残す)。幅 640 未満: 目には短い決まった文だけを出し、全部の理由の文は読み上げ用に残す(くわしい理由は「···」の中の「もう一度保存」の上にも出る) */}
+                <span className="min-w-0 truncate text-danger max-sm:sr-only" title={errorMsg ?? "保存できませんでした"} data-testid="save-error-text">
+                  {errorMsg ?? "保存できませんでした"}
+                </span>
+                <span className="text-danger sm:hidden" aria-hidden data-testid="save-error-short">
+                  保存できません
+                </span>
                 {/* 幅 640 未満は、ここに入らない(「もう一度保存」は「···」の中の 44px の行) */}
-                <button type="button" className="underline max-sm:hidden" onClick={() => void saveNow()}>
+                <button type="button" className="shrink-0 underline max-sm:hidden" onClick={() => void saveNow()}>
                   もう一度保存
                 </button>
               </>
@@ -639,7 +645,7 @@ export function LpEditor({
           <Tag tone={status === "draft" ? "neutral" : status === "published" ? "green" : "amber"}>{LP_STATUS_LABELS[status]}</Tag>
         </span>
 
-        <div className="mx-auto hidden items-center rounded-full bg-muted p-0.5 shadow-raised sm:flex" role="group" aria-label="表示の幅">
+        <div className="mx-auto hidden shrink-0 items-center rounded-full bg-muted p-0.5 shadow-raised sm:flex" role="group" aria-label="表示の幅">
           {(
             [
               ["pc", "PC", MonitorIcon],
@@ -651,7 +657,7 @@ export function LpEditor({
               type="button"
               aria-pressed={device === id}
               onClick={() => setDevice(id)}
-              className={`flex h-7 items-center gap-1.5 rounded-full px-3 text-[12px] transition-colors ${device === id ? "bg-card font-medium text-foreground shadow-raised" : "text-subtle hover:text-foreground"}`}
+              className={`flex h-7 items-center gap-1.5 rounded-full px-3 text-[12px] whitespace-nowrap transition-colors ${device === id ? "bg-card font-medium text-foreground shadow-raised" : "text-subtle hover:text-foreground"}`}
             >
               <Icon />
               {label}
@@ -694,6 +700,7 @@ export function LpEditor({
               history: { onClick: toggleHistory },
               fix: { count: fix.empty.length + fix.sample.length, onClick: showFixList },
               retrySave: phase === "error" && !removing ? () => void saveNow() : null,
+              retryReason: errorMsg ?? "保存できませんでした",
             }}
           />
         </div>
