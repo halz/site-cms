@@ -16,7 +16,7 @@ export const SIGN_SALES: LpTemplate = {
   sections: [
     sec("hero", "center", {
       eyebrow: "FAST ESTIMATE",
-      title: "看板の見積もり、最短でお届けします。",
+      title: "看板の見積もり、◯◯ 以内にお届けします。",
       lead: "写真と寸法をお送りいただければ、概算をすばやくご案内します。まずは事例をご覧のうえ、イメージに近いものをお知らせください。",
       button: { label: "いますぐ見積もりを依頼", kind: "booking", url: "" },
     }),
@@ -51,9 +51,9 @@ export const SIGN_SALES: LpTemplate = {
       heading: "選ばれる理由",
       lead: "",
       items: [
-        { title: "見積もりが早い", body: "写真と寸法があれば、概算をすぐにお出しします。比較のための見積もりも歓迎です。" },
-        { title: "納期が読める", body: "製作から取り付けまでの日程を、最初にお伝えします。急ぎの案件も、まずはご相談ください。" },
-        { title: "追加費用の説明が明確", body: "足場や電気工事など、別にかかる費用は、見積書の段階で分けて記載します。" },
+        { title: "見積もりの早さ", body: "写真と寸法があれば、概算を ◯◯ 以内にお出しします。比較のための見積もりも歓迎です。" },
+        { title: "納期の目安", body: "製作から取り付けまでの日程を、◯◯ までにお伝えします。急ぎの案件も、まずはご相談ください。" },
+        { title: "追加費用の説明が明確", body: "◯◯ など、別にかかる費用は、見積書の段階で分けて記載します。" },
       ],
     }),
     sec("service", "cards", {
@@ -63,7 +63,7 @@ export const SIGN_SALES: LpTemplate = {
       footnote: "",
       items: [
         { name: "看板の新設・交換", desc: "袖看板、壁面、立て看板、自立看板まで対応します。", tags: ["新設", "交換", "", ""], image: null, imageAlt: "" },
-        { name: "シート・文字入れ", desc: "窓、シャッター、車両に、短い日数で施工します。", tags: ["短納期", "", "", ""], image: null, imageAlt: "" },
+        { name: "シート・文字入れ", desc: "窓、シャッター、車両に、◯日ほどで施工します。", tags: ["短納期", "", "", ""], image: null, imageAlt: "" },
         { name: "LED への交換", desc: "古い蛍光灯の看板を、省エネの LED に切り替えます。", tags: ["LED", "", "", ""], image: null, imageAlt: "" },
         { name: "撤去・修理", desc: "古い看板の撤去、破損や汚れの修理にも対応します。", tags: ["撤去", "修理", "", ""], image: null, imageAlt: "" },
       ],
@@ -95,7 +95,7 @@ export const SIGN_SALES: LpTemplate = {
         { title: "写真と寸法を送る", body: "設置場所の写真と、おおよその寸法をお送りください。", duration: "約◯分", image: null, imageAlt: "" },
         { title: "概算のご案内", body: "概算の金額と、日程の目安をご連絡します。", duration: "◯日", image: null, imageAlt: "" },
         { title: "現地調査・正式な見積もり", body: "現地を確認し、正式な見積もりと図面をお出しします。", duration: "◯日", image: null, imageAlt: "" },
-        { title: "製作・取り付け", body: "ご注文後、すぐに製作して取り付けます。", duration: "◯日", image: null, imageAlt: "" },
+        { title: "製作・取り付け", body: "ご注文後、◯日ほどで製作して取り付けます。", duration: "◯日", image: null, imageAlt: "" },
       ],
     }),
     sec("clients", "logos", {
@@ -138,7 +138,7 @@ export const SIGN_SALES: LpTemplate = {
       lead: "例: エリアによって、現地調査の費用が変わります。",
       footnote: "",
       groups: [
-        { label: "すぐに伺えるエリア", note: "", places: "◯◯市、◯◯区、◯◯町" },
+        { label: "◯ 時間で伺うエリア", note: "", places: "◯◯市、◯◯区、◯◯町" },
         { label: "日程を調整するエリア", note: "", places: "◯◯市、◯◯郡" },
         { label: "ご相談ください", note: "", places: "上記以外の地域" },
       ],
@@ -159,7 +159,7 @@ export const SIGN_SALES: LpTemplate = {
     sec("contact", "buttons", {
       eyebrow: "CONTACT",
       heading: "いますぐ見積もり",
-      lead: "写真と寸法があれば、すぐにご案内できます。",
+      lead: "写真と寸法があれば、◯◯ 以内にご案内できます。",
       methods: [
         { ref: "auto:booking", label: "見積もりを依頼する", note: "", primary: true },
         { ref: "auto:tel", label: "", note: "受付 ◯:◯◯〜◯◯:◯◯", primary: false },

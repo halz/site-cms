@@ -53,7 +53,7 @@ export const SALON_AIRY: LpTemplate = {
           name: "カラー",
           note: "",
           rows: [
-            { name: "透明感カラー", price: "¥◯,◯◯◯", from: false, unit: "", duration: "約◯分", desc: "赤みを抑えた、くすみのある色合いに。", tag: "人気", photo: null, photoAlt: "" },
+            { name: "透明感カラー", price: "¥◯,◯◯◯", from: false, unit: "", duration: "約◯分", desc: "◯◯ 系の、くすみのある色合いに。", tag: "人気", photo: null, photoAlt: "" },
             { name: "ハイライト", price: "¥◯,◯◯◯", from: true, unit: "", duration: "約◯分", desc: "ふんわりと立体感を出します。", tag: "", photo: null, photoAlt: "" },
           ],
         },
@@ -61,8 +61,8 @@ export const SALON_AIRY: LpTemplate = {
           name: "ケア",
           note: "",
           rows: [
-            { name: "トリートメント", price: "¥◯,◯◯◯", from: false, unit: "", duration: "約◯分", desc: "さらりとした手ざわりに整えます。", tag: "", photo: null, photoAlt: "" },
-            { name: "ヘッドスパ", price: "¥◯,◯◯◯", from: false, unit: "", duration: "約◯分", desc: "頭のこりを、気持ちよくほぐします。", tag: "", photo: null, photoAlt: "" },
+            { name: "トリートメント", price: "¥◯,◯◯◯", from: false, unit: "", duration: "約◯分", desc: "◯◯ を使い、手ざわりを整えます。", tag: "", photo: null, photoAlt: "" },
+            { name: "ヘッドスパ", price: "¥◯,◯◯◯", from: false, unit: "", duration: "約◯分", desc: "頭まわりを、気持ちよくほぐします。", tag: "", photo: null, photoAlt: "" },
           ],
         },
       ],

@@ -9,6 +9,7 @@ import { join } from "node:path";
 import type { Locator, Page } from "@playwright/test";
 import { normalizeLpDoc } from "@/lp/core/doc";
 import { SNS_LOAD_TIMEOUT_MS } from "@/lp/core/sns";
+import { LP_STYLE_IDS } from "@/lp/core/style";
 import { expect, openDb, test } from "./fixtures";
 import { fakeExternals, deletePages, insertPage, item, type Item, SNS_SETTING_KEYS, SPACER, snsDoc, URLS } from "./sns-util";
 import { restoreSteps, type SavedSetting, takeBaseline, writeSetting } from "./settings-baseline";
@@ -748,5 +749,222 @@ test.describe("ページの下の SNS のバッジ", () => {
     await expect(page.locator("footer ul a[aria-label$='（新しいタブで開きます）']")).toHaveCount(0);
     const foot = await page.locator("footer").innerHTML();
     for (const w of ["x.com", "line.me"]) expect(foot, `${w} は登録していないので出ない`).not.toContain(w);
+  });
+});
+
+test.describe("電話番号の行(設定の補足の注意書き・番号の途中で折り返さない)", () => {
+  const PHONES = [
+    "03-1234-5678(受付は午前 10 時から午後 6 時まで・日曜を除く)",
+    "03-1234-5678（平日のみ・祝日はお休みです）",
+    "090-1234-5678 (店長直通・つながらないときは留守電へ)",
+    "03(1234)5678（受付 10 時〜午後 6 時・日曜はお休みです）",
+    "+81 (0)3-1234-5678（受付は午前 10 時から午後 6 時まで）",
+  ];
+  /** 補足が無い電話(番号の中のかっこは、補足ではない): 番号を包む span も、空白も足さない */
+  const PLAIN = ["03(1234)5678", "+81 (0)3-1234-5678"];
+
+  test("設定 → 店舗情報: 電話番号の欄の下に、2 列ぶんの幅の注意書き(欄から読み上げにもつながる)", async ({ page }) => {
+    for (const width of [320, 390, 1100]) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto("/admin/settings");
+      const input = page.locator("#shopPhone");
+      const name = page.locator("#shopName");
+      const note = page.getByText("番号だけを入れてください。受付時間などの補足は、ページの「基本情報の表」に項目を追加して書けます", { exact: true });
+      await expect(note).toBeVisible();
+      await expect(input).toHaveAttribute("aria-describedby", await note.getAttribute("id") ?? "");
+      const [ib, nb, mb] = await Promise.all([input.boundingBox(), note.boundingBox(), name.boundingBox()]);
+      expect(nb!.y, `幅 ${width}: 注意書きは入力欄の下`).toBeGreaterThanOrEqual(ib!.y + ib!.height - 0.5);
+      expect(nb!.x, `幅 ${width}: 注意書きは店舗名の欄と同じ左端(2 列ぶんの幅の左端)`).toBeCloseTo(mb!.x, 0);
+      expect(nb!.x + nb!.width, `幅 ${width}: 注意書きは電話番号の欄の右端まで(2 列ぶんの幅)`).toBeGreaterThanOrEqual(ib!.x + ib!.width - 1);
+      expect(nb!.width, `幅 ${width}: 半分の幅ではない`).toBeGreaterThan(ib!.width * 1.6);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `幅 ${width}: 横にはみ出さない`).toBe(true);
+    }
+    // 入力の検査は変えない: 補足つきの文字も、そのまま入れられる
+    await page.locator("#shopPhone").fill(PHONES[0]);
+    await expect(page.locator("#shopPhone")).toHaveValue(PHONES[0]);
+  });
+
+  test("公開ページの情報の表・アクセス: 補足つきの電話番号でも、番号は途中で折り返さない(幅 320・390)・補足は番号のうしろに流れる・横にはみ出さない", async ({ page }) => {
+    await setLp({});
+    const base = baseline!.shop.value ? (JSON.parse(baseline!.shop.value) as object) : {};
+    const all = [...PHONES, ...PLAIN];
+    try {
+      for (const [i, phone] of all.entries()) {
+        const plain = PLAIN.includes(phone);
+        await writeSetting("shop", { ...base, shopName: "テスト美容室", shopPhone: phone, shopAddress: "東京都千代田区1-1" });
+        // スタイルのあるページでは、電話のリンクが 44px の横並びの箱になる(これまでの 2 列の崩れはここで起きた)。スタイルの無い(従来の)ページも見る
+        for (const style of [null, "natural", "bold"] as const) {
+        const doc = normalizeLpDoc({
+          meta: { title: "", description: "" },
+          ...(style ? { theme: { palette: "linen", font: "style", style, color: { kind: "style" } } } : {}),
+          sections: [
+            { id: "h1", type: "hero", props: { title: "テスト店のご案内" } },
+            { id: "info1", type: "info", variant: "table", props: { heading: "店舗情報", rows: [], shopRows: true } },
+            { id: "acc1", type: "access", props: {} },
+          ],
+        });
+        const pageSlug = slug(`phone${i}-${style ?? "legacy"}`);
+        await insertPage(created, pageSlug, `p10 電話 ${i} ${style ?? "従来"}`, doc);
+        for (const width of [320, 390]) {
+          await page.setViewportSize({ width, height: 900 });
+          await page.goto(`/${pageSlug}`);
+          const result = await page.evaluate(() => {
+            const rows: { where: string; num: string; lines: number; sup: boolean; wrapped: number; flows: boolean }[] = [];
+            for (const a of Array.from(document.querySelectorAll('a[href^="tel:"]'))) {
+              const where = a.closest("section")?.querySelector("h2")?.textContent === "店舗情報" ? "info" : "other";
+              const spans = Array.from(a.querySelectorAll(".whitespace-nowrap"));
+              const nowrap = spans[spans.length - 1];
+              if (!nowrap) { rows.push({ where, num: a.textContent ?? "", lines: 1, sup: false, wrapped: 0, flows: true }); continue; }
+              // 番号は、空白で区切った一つ一つが 1 行(「+81 (0)3-…」は、幅が足りなければ空白のところで折れる。ハイフンの途中では折れない)
+              const head = document.createRange();
+              head.selectNodeContents(nowrap);
+              const lines = Math.max(...spans.map((sp) => new Set(Array.from(sp.getClientRects()).map((r) => Math.round(r.top))).size));
+              // 補足(番号の span のうしろから、リンクの終わりまで)
+              const rest = document.createRange();
+              rest.setStartAfter(nowrap);
+              rest.setEndAfter(a.lastChild!);
+              const headRects = Array.from(head.getClientRects());
+              const last = headRects[headRects.length - 1];
+              const left = (a.firstElementChild ?? a).getBoundingClientRect().left;
+              // 補足の文字の一つ一つの行は、(a) 番号と同じ行なら、番号の右。(b) それ以外の行は、リンクの左端から始まる。
+              // = 番号の右に細く並ぶ 2 列(補足が何行にも折れて、どの行も番号の右の端から始まる)ではなく、文として流れている
+              const lines2 = Array.from(rest.getClientRects()).filter((r) => r.width > 0);
+              const sameLine = (r: DOMRect) => r.top < last.bottom - 1 && r.bottom > last.top + 1;
+              const below = lines2.filter((r) => !sameLine(r));
+              rows.push({
+                where,
+                num: spans.map((sp) => sp.textContent).join(" "),
+                lines,
+                sup: (a.textContent ?? "").length > spans.map((sp) => sp.textContent).join(" ").length,
+                wrapped: below.length,
+                flows: lines2.every((r) => (sameLine(r) ? r.left >= last.right - 1 : Math.abs(r.left - left) <= 2)),
+              });
+            }
+            const over = Array.from(document.querySelectorAll("main *, section *")).filter((e) => e.getBoundingClientRect().right > window.innerWidth + 0.5).slice(0, 4).map((e) => `${e.tagName}.${String(e.className).slice(0, 50)}`);
+            return { rows, fit: document.documentElement.scrollWidth <= window.innerWidth, over };
+          });
+          expect(result.fit, `幅 ${width}・${phone}: 横にはみ出さない(${result.over.join(" | ")})`).toBe(true);
+          expect(result.rows.some((r) => r.where === "info"), `幅 ${width}・${phone}: 情報の表に電話の行がある`).toBe(true);
+          for (const r of result.rows) {
+            // アクセスなど、情報の表の外の電話は、この PR では変えない(HTML も見た目も今のまま)
+            if (r.where !== "info") continue;
+            if (plain) {
+              // 補足が無い: 番号を包む span は無く、文字のまま(電話の文字が全部、リンクの中にある)
+              expect(r.sup, `${r.where}: 補足なし(番号の中のかっこは補足ではない): ${phone}`).toBe(false);
+              continue;
+            }
+            expect(r.sup, `${r.where}: 補足も残っている`).toBe(true);
+            expect(r.lines, `幅 ${width}・${r.where}・${r.num}: 番号は(空白で区切った一つ一つが)1 行`).toBe(1);
+            expect(r.flows, `幅 ${width}・${phone}・${style ?? "従来"}: 補足は番号のうしろに文として流れる(2 列にならない)`).toBe(true);
+          }
+        }
+        }
+      }
+    } finally {
+      await writeSetting("shop", { ...base, shopName: "テスト美容室", shopPhone: "03-1234-5678", shopAddress: "東京都千代田区1-1" });
+    }
+  });
+});
+
+test.describe("同意カードの枠(C5)・編集画面の狭い枠の見出し(C7)", () => {
+  /** スタイルを決めたページ(SNS は YouTube と X。設定「確認する」がオンのとき、どちらも同意カードになる) */
+  const styled = (style: string) =>
+    normalizeLpDoc({
+      meta: { title: "", description: "" },
+      theme: { palette: "linen", font: "style", style, color: { kind: "style" } },
+      sections: [
+        { id: "h1", type: "hero", props: { title: "テスト店のご案内" } },
+        { id: "sns1", type: "sns", variant: "cards", props: { eyebrow: "", heading: "SNS・動画", lead: "", items: [item("youtube", "動画"), item("x", "投稿")] } },
+      ],
+    });
+
+  test("5 つのスタイル × 幅 390・1100: 同意カードに 1px の枠があり、線と(カード・ページの)背景の差は 3:1 以上", async ({ page }) => {
+    await setLp({ confirmEmbeds: true });
+    await fakeExternals(page);
+    for (const style of LP_STYLE_IDS) {
+      const path = `/${slug(`cframe-${style}`)}`;
+      await insertPage(created, slug(`cframe-${style}`), `p10 枠 ${style}`, styled(style));
+      for (const width of [390, 1100]) {
+        await page.setViewportSize({ width, height: 900 });
+        await page.goto(path);
+        const consent = page.locator(".lp-sns-emb[data-state='consent']");
+        await expect(consent).toHaveCount(2);
+        const r = await consent.first().evaluate((el) => {
+          const px = (c: string) => {
+            const cv = document.createElement("canvas");
+            cv.width = cv.height = 1;
+            const g = cv.getContext("2d", { willReadFrequently: true })!;
+            g.fillStyle = "#000";
+            g.clearRect(0, 0, 1, 1);
+            g.fillStyle = c;
+            g.fillRect(0, 0, 1, 1);
+            const d = g.getImageData(0, 0, 1, 1).data;
+            return [d[0], d[1], d[2], d[3]];
+          };
+          const lum = ([r, g, b]: number[]) => {
+            const f = (v: number) => { const x = v / 255; return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; };
+            return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b);
+          };
+          const ratio = (a: string, b: string) => { const [x, y] = [lum(px(a)), lum(px(b))]; return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+          const cs = getComputedStyle(el);
+          const card = getComputedStyle(el.closest(".lp-sns-card")!);
+          const line = cs.outlineStyle !== "none" && parseFloat(cs.outlineWidth) > 0 ? { w: parseFloat(cs.outlineWidth), c: cs.outlineColor, kind: "outline" } : cs.borderTopStyle !== "none" && parseFloat(cs.borderTopWidth) > 0 ? { w: parseFloat(cs.borderTopWidth), c: cs.borderTopColor, kind: "border" } : null;
+          const box = el.getBoundingClientRect();
+          const cardBox = el.closest(".lp-sns-card")!.getBoundingClientRect();
+          return { line, vsEmb: line ? ratio(line.c, cs.backgroundColor) : 0, vsCard: line ? ratio(line.c, card.backgroundColor) : 0, inside: box.left >= cardBox.left - 0.5 && box.right <= cardBox.right + 0.5, fit: document.documentElement.scrollWidth <= window.innerWidth };
+        });
+        const at = `${style}/${width}`;
+        expect(r.line, `${at}: 枠がある`).not.toBeNull();
+        expect(r.line!.w, `${at}: 枠は 1px`).toBe(1);
+        expect(r.vsEmb, `${at}: 線と同意カードの背景の差(3:1 以上)`).toBeGreaterThanOrEqual(3);
+        expect(r.vsCard, `${at}: 線とカードの背景の差(3:1 以上)`).toBeGreaterThanOrEqual(3);
+        expect(r.inside, `${at}: カードの外へはみ出さない(浮かない)`).toBe(true);
+        expect(r.fit, `${at}: 横にはみ出さない`).toBe(true);
+        await shot(page.locator(".lp-sns-card").first(), `consent-frame-${style}-${width}.png`);
+      }
+    }
+  });
+
+  test("3 列の狭い枠(公開ページ 幅 800・編集画面 幅 1280): 見出しは単語の途中で折れない(「Facebook / ページ」)", async ({ page }) => {
+    await setLp({});
+    await fakeExternals(page);
+    const id = await insertPage(created, slug("c7"), "p10 狭い枠の見出し", snsDoc("cards", [{ kind: "facebook", url: URLS.facebook, title: "Facebook ページ" }, item("youtube", "新作のご案内動画"), { kind: "instagram", url: URLS.instagram, title: "Instagram の投稿" }]));
+    const lines = () =>
+      page.evaluate(() =>
+        Array.from(document.querySelectorAll(".lp-sns-card .lp-sns-name")).map((e) => {
+          const t = e.firstChild as Text;
+          const out: string[] = [];
+          let cur = "";
+          let top = -1;
+          const r = document.createRange();
+          for (let i = 0; i < t.length; i++) {
+            r.setStart(t, i);
+            r.setEnd(t, i + 1);
+            const b = r.getClientRects()[0];
+            if (!b) continue;
+            if (Math.round(b.top) !== top) { if (cur) out.push(cur); cur = ""; top = Math.round(b.top); }
+            cur += t.data[i];
+          }
+          if (cur) out.push(cur);
+          return { box: Math.round(e.getBoundingClientRect().width), lines: out.map((l) => l.trim()) };
+        }),
+      );
+    // 公開ページ(幅 800 = 3 列・見出しの枠は 106px)
+    await page.setViewportSize({ width: 800, height: 900 });
+    await page.goto(`/${slug("c7")}`);
+    await expect(page.locator(".lp-sns-card")).toHaveCount(3);
+    let got = await lines();
+    expect(got[0].box, "見出しの枠は狭い(3 列)").toBeLessThan(130);
+    expect(got[0].lines, "公開ページ").toEqual(["Facebook", "ページ"]);
+    expect(got[2].lines, "公開ページ").toEqual(["Instagram", "の投稿"]);
+    // 編集画面(幅 1280 のとき、見出しの枠は 123px)
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto(`/admin/lp-editor/${id}`);
+    await expect(page.locator("[data-lp-canvas] .lp-sns-card")).toHaveCount(3);
+    got = await lines();
+    expect(got[0].box, "見出しの枠は狭い(3 列)").toBeLessThan(130);
+    expect(got[0].lines, "編集画面").toEqual(["Facebook", "ページ"]);
+    expect(got[2].lines, "編集画面").toEqual(["Instagram", "の投稿"]);
+    expect(got[1].lines.join(""), "日本語だけの見出しは、枠に入る長さなら折らない").toBe("新作のご案内動画");
   });
 });

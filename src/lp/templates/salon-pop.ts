@@ -42,7 +42,7 @@ export const SALON_POP: LpTemplate = {
       lead: "",
       items: [
         { title: "色の相談がしやすい", body: "好きな色の写真を見せてもらえれば、実現の仕方を一緒に考えます。" },
-        { title: "ダメージを抑える工夫", body: "髪の状態を見て、色を入れる順番や薬剤をひとつずつ選びます。" },
+        { title: "ダメージへの工夫", body: "髪の状態を見て、色を入れる順番や薬剤をひとつずつ選びます。◯◯ で、ダメージを抑えます。" },
         { title: "色持ちのお手入れ付き", body: "帰ってからのシャンプーや保湿の方法を、その場でお伝えします。" },
       ],
     }),
@@ -72,7 +72,7 @@ export const SALON_POP: LpTemplate = {
           name: "ケア",
           note: "",
           rows: [
-            { name: "カラー用トリートメント", price: "¥◯,◯◯◯", from: false, unit: "", duration: "約◯分", desc: "色持ちとつやを助けます。", tag: "", photo: null, photoAlt: "" },
+            { name: "カラー用トリートメント", price: "¥◯,◯◯◯", from: false, unit: "", duration: "約◯分", desc: "◯◯ を使い、色持ちとつやを助けます。", tag: "", photo: null, photoAlt: "" },
           ],
         },
       ],

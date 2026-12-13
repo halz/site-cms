@@ -40,7 +40,7 @@ export const RESTAURANT_STREET: LpTemplate = {
       lead: "",
       items: [
         { title: "とにかくボリューム", body: "ひと皿がどーんと大盛り。おなかも気持ちも満たされます！" },
-        { title: "お酒の種類が豊富", body: "ビール、ハイボール、サワー、日本酒まで、そろえています。" },
+        { title: "お酒の種類が豊富", body: "ビール、ハイボール、サワー、日本酒まで、◯◯ 種類以上そろえています。" },
         { title: "気軽に入れる", body: "ひとりでも、大人数でも、ふらっとどうぞ。" },
       ],
     }),
@@ -54,7 +54,7 @@ export const RESTAURANT_STREET: LpTemplate = {
           note: "例: 料理名と内容は見本です。",
           rows: [
             { name: "名物 ◯◯の唐揚げ", price: "¥◯◯◯", from: false, unit: "", duration: "", desc: "外はカリッ、中はジューシー！", tag: "人気", photo: null, photoAlt: "" },
-            { name: "◯◯の串盛り", price: "¥◯◯◯", from: false, unit: "", duration: "", desc: "炭火でじっくり焼きました。", tag: "", photo: null, photoAlt: "" },
+            { name: "◯◯の串盛り", price: "¥◯◯◯", from: false, unit: "", duration: "", desc: "◯◯ でじっくり焼きました。", tag: "", photo: null, photoAlt: "" },
             { name: "山盛りポテト", price: "¥◯◯◯", from: false, unit: "", duration: "", desc: "シェアして食べるのがおすすめ。", tag: "", photo: null, photoAlt: "" },
           ],
         },
@@ -85,7 +85,7 @@ export const RESTAURANT_STREET: LpTemplate = {
       items: [
         { name: "店長 ◯◯", role: "焼き場担当", bio: "とにかく焼くのが大好き。串の焼き加減はおまかせください！", facts: ["", "", ""], photo: null, photoAlt: "", links: [...NO_LINKS] },
         { name: "ホール ◯◯", role: "接客担当", bio: "笑顔で声をかけます。気軽に話しかけてください！", facts: ["", "", ""], photo: null, photoAlt: "", links: [...NO_LINKS] },
-        { name: "料理長 ◯◯", role: "厨房担当", bio: "名物の唐揚げは、いつも私が揚げています。", facts: ["", "", ""], photo: null, photoAlt: "", links: [...NO_LINKS] },
+        { name: "料理長 ◯◯", role: "厨房担当", bio: "名物の ◯◯ は、いつも私が担当しています。", facts: ["", "", ""], photo: null, photoAlt: "", links: [...NO_LINKS] },
       ],
     }),
     sec("voices", "bubbles", {

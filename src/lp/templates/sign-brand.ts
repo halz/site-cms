@@ -27,7 +27,7 @@ export const SIGN_BRAND: LpTemplate = {
       items: [
         { value: "◯◯", unit: "年", label: "デザイン歴", caption: "サインとロゴの制作" },
         { value: "◯◯◯", unit: "件", label: "ブランドサイン", caption: "おおよその制作数" },
-        { value: "◯◯", unit: "業種", label: "対応の幅", caption: "飲食から医療まで" },
+        { value: "◯◯", unit: "業種", label: "対応の幅", caption: "◯◯ から ◯◯ まで" },
       ],
     }),
     sec("works", "grid", {
@@ -63,7 +63,7 @@ export const SIGN_BRAND: LpTemplate = {
       items: [
         { name: "サイン計画", desc: "建物全体のサインを、位置や大きさまで含めて設計します。", tags: ["計画", "設計", "", ""], image: null, imageAlt: "" },
         { name: "ロゴ・ブランドデザイン", desc: "看板に展開しやすいロゴや色のルールを、一緒に整えます。", tags: ["ロゴ", "", "", ""], image: null, imageAlt: "" },
-        { name: "製作・施工", desc: "自社と提携の工房で、素材の質感まで丁寧に仕上げます。", tags: ["製作", "施工", "", ""], image: null, imageAlt: "" },
+        { name: "製作・施工", desc: "◯◯ の工房で、素材の質感まで丁寧に仕上げます。", tags: ["製作", "施工", "", ""], image: null, imageAlt: "" },
       ],
     }),
     sec("price", "list", {
@@ -113,7 +113,7 @@ export const SIGN_BRAND: LpTemplate = {
       eyebrow: "",
       heading: "よくある質問",
       items: [
-        { q: "デザインだけの依頼もできますか？", a: "はい。デザインと図面のみのご依頼も承ります。製作や施工は別の会社に依頼されても構いません。" },
+        { q: "デザインだけの依頼もできますか？", a: "例: はい。デザインと図面のみのご依頼も承ります。製作や施工は別の会社に依頼されても構いません。" },
         { q: "ブランドのルールがなくても相談できますか？", a: "もちろんです。ロゴや色の整理から、一緒に進めることもできます。" },
         { q: "遠方でも依頼できますか？", a: "対応エリアの外でも、内容によってはお受けできます。まずはご相談ください。" },
       ],

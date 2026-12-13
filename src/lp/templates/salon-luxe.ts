@@ -23,7 +23,7 @@ export const SALON_LUXE: LpTemplate = {
     sec("concept", "side", {
       eyebrow: "CONCEPT",
       heading: "余白のある時間",
-      body: "急がず、飾らず、髪と向き合う。\nご予約は、お一人ずつ。ゆとりをもって、施術にあたります。\n過ごした時間が、そのまま仕上がりに表れるように。",
+      body: "急がず、飾らず、髪と向き合う。\nご予約は、◯◯ でお受けします。ゆとりをもって、施術にあたります。\n過ごした時間が、そのまま仕上がりに表れるように。",
     }),
     sec("price", "list", {
       eyebrow: "MENU & PRICE",
@@ -60,7 +60,7 @@ export const SALON_LUXE: LpTemplate = {
     sec("people", "feature", {
       eyebrow: "STYLIST",
       heading: "スタイリスト",
-      lead: "少人数で、ていねいにお迎えします。",
+      lead: "◯ 名のスタッフで、ていねいにお迎えします。",
       items: [
         { name: "オーナー ◯◯", role: "オーナー・スタイリスト", bio: "落ち着いた雰囲気のなかで、お客様の「いつもの」を大切にしています。お悩みは、ゆっくりお話しください。", facts: ["経験 ◯ 年", "得意: ◯◯", ""], photo: null, photoAlt: "", links: [...NO_LINKS] },
         { name: "スタイリスト ◯◯", role: "スタイリスト", bio: "ミディアムからロングの、やわらかな質感づくりが得意です。", facts: ["経験 ◯ 年", "", ""], photo: null, photoAlt: "", links: [...NO_LINKS] },
