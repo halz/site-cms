@@ -714,3 +714,159 @@ test.describe("公開ページ", () => {
     expect(b).toBe(a);
   });
 });
+
+// T3(まとめの直し B): かんたん開設の画面と言葉(B2・B3・B7・B8・B9・B10・B12・B13・B15)
+test.describe("まとめの直し B(かんたん開設)", () => {
+  const overflow = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  const box = async (loc: ReturnType<Page["locator"]>) => (await loc.boundingBox())!;
+
+  test("B13: 幅 1100・1280・1440 で、手順の帯と見出しの左端が、手順 1・2・3 で同じ x", async ({ page }) => {
+    const left = async () => ({ stepper: (await box(page.getByTestId("setup-stepper"))).x, heading: (await box(page.getByRole("heading", { name: "かんたん開設" }))).x });
+    const id = await startWith(page, "salon-luxe");
+    for (const w of [1100, 1280, 1440]) {
+      await page.setViewportSize({ width: w, height: 900 });
+      await page.goto("/admin/lp/setup?industry=all&template=salon-luxe");
+      await expect(page.getByTestId("setup-picker")).toBeVisible();
+      const first = await left();
+      await page.goto(`/admin/lp/setup/${id}?step=2`);
+      await expect(page.getByTestId("setup-stepper")).toBeVisible();
+      expect(await left(), `幅 ${w}: 手順 2`).toEqual(first);
+      await page.goto(`/admin/lp/setup/${id}?step=3`);
+      await expect(page.getByTestId("fix-sections")).toBeVisible();
+      expect(await left(), `幅 ${w}: 手順 3`).toEqual(first);
+    }
+  });
+
+  test("B2: 幅 1100 の手順の最後の画面で、名前の列は 200px 以上。名前が 14 字までの行は 1 行(高さ 24px 以下)", async ({ page }) => {
+    const id = await startWith(page, "salon-luxe");
+    await page.getByRole("link", { name: "次へ(下書きを確かめる)" }).click();
+    await page.waitForURL(new RegExp(`/admin/lp/setup/${id}\\?step=3$`));
+    await expect(page.getByTestId("fix-sections")).toBeVisible();
+    await page.setViewportSize({ width: 1100, height: 900 });
+    const names = page.getByTestId("fix-sections").locator("li > span.font-medium");
+    const n = await names.count();
+    expect(n).toBeGreaterThan(5);
+    for (let i = 0; i < n; i++) {
+      const s = names.nth(i);
+      const text = (await s.innerText()).trim();
+      const b = await box(s);
+      expect(b.width, text).toBeGreaterThanOrEqual(200);
+      if (Array.from(text).length <= 14) expect(b.height, `${text}: 1 行`).toBeLessThanOrEqual(24);
+    }
+  });
+
+  test("B3: 幅 390 の手順の最後の画面で、最初の行の見出しは画面の上から 420px 以内。「札の見かた」を開くと、札の意味の文が読める", async ({ page }) => {
+    const id = await startWith(page, "salon-luxe");
+    await page.getByRole("link", { name: "次へ(下書きを確かめる)" }).click();
+    await page.waitForURL(new RegExp(`/admin/lp/setup/${id}\\?step=3$`));
+    await expect(page.getByTestId("fix-sections")).toBeVisible();
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect(page.getByTestId("fix-intro-short")).toContainText("下書きができました。まだ公開されていません。");
+    await expect(page.getByTestId("fix-intro-short")).toContainText("直す所を上から確かめましょう。直すのは、次の編集画面です。");
+    const firstHeading = page.getByTestId("shop-info").getByRole("heading").first(); // 最初の行(店舗情報の枠)の見出し
+    expect((await box(firstHeading)).y, "最初の行の見出し").toBeLessThanOrEqual(420);
+    const legend = page.getByTestId("fix-legend");
+    const text = legend.locator("p");
+    await expect(text).toBeHidden();
+    const summary = legend.locator("summary");
+    expect((await box(summary)).height).toBeGreaterThanOrEqual(44);
+    await summary.click();
+    await expect(text).toContainText("「見本の文」は、見本にもとから入っている文章です。");
+    expect(await overflow(page)).toBeLessThanOrEqual(0);
+    // 幅 1100 では、これまでの長い説明のまま(「札の見かた」は出ない)
+    await page.setViewportSize({ width: 1100, height: 900 });
+    await expect(legend).toBeHidden();
+    await expect(page.getByText("直す所を、上から順に確かめましょう。")).toBeVisible();
+  });
+
+  test("B7: 幅 390 の見本を選ぶ画面の固定の帯は 90px 以下・名前が見える・ボタンは 44px 以上 / 幅 1100 は今のまま", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto("/admin/lp/setup?industry=all&template=salon-luxe");
+    const form = page.getByTestId("setup-picker");
+    await expect(form).toBeVisible();
+    const bar = form.locator("div.sticky");
+    const big = bar.getByRole("button", { name: "大きく見る" });
+    const go = bar.getByRole("button", { name: "これで作る" });
+    await expect(go).toBeVisible();
+    const b = await box(bar);
+    expect(b.height, "帯の高さ").toBeLessThanOrEqual(90);
+    for (const [label, l] of [["大きく見る", big], ["これで作る", go]] as const) expect((await box(l)).height, label).toBeGreaterThanOrEqual(44);
+    await expect(bar.locator("p").first()).toContainText("ラグジュアリー");
+    expect((await box(bar.locator("p").first())).height).toBeLessThanOrEqual(24);
+    expect(await overflow(page)).toBeLessThanOrEqual(0);
+    // 何も選んでいないとき: 「見本を選んでください」が、同じ 1 行
+    await page.goto("/admin/lp/setup?industry=all");
+    await expect(page.getByText("見本を選んでください")).toBeVisible();
+    expect((await box(form.locator("div.sticky"))).height).toBeLessThanOrEqual(90);
+    await page.setViewportSize({ width: 320, height: 700 });
+    expect(await overflow(page)).toBeLessThanOrEqual(0);
+    // 幅 1100: これまでの文・1 行
+    await page.setViewportSize({ width: 1100, height: 900 });
+    await expect(form.getByRole("button", { name: "次へ(材料を集める)" })).toBeVisible();
+    await expect(form.getByRole("button", { name: "これで作る" })).toBeHidden();
+  });
+
+  test("B12: 幅 390 の見本を選ぶ画面で、モノトーンの要約は新しい文・2 行まで", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto("/admin/lp/setup?industry=all");
+    const sum = page.getByText("無彩色で整える、写真が映える静かな一軒", { exact: true });
+    await expect(sum).toBeVisible();
+    expect(Array.from("無彩色で整える、写真が映える静かな一軒").length).toBeLessThanOrEqual(30);
+    const lh = await sum.evaluate((e) => parseFloat(getComputedStyle(e).lineHeight));
+    expect((await box(sum)).height).toBeLessThanOrEqual(lh * 2 + 1);
+    await expect(page.getByText("無彩色と写真が主役の、静かな一軒")).toHaveCount(0);
+  });
+
+  test("B10: 管理画面の上の戻る矢印は、幅 320・390 で押せる範囲が 44×44 以上 / 幅 1280 は今のまま(30px)/ 位置は 4px 以内", async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto("/admin/lp/setup?industry=all");
+    const back = page.getByRole("link", { name: "戻る", exact: true }).first();
+    const pc = await box(back);
+    expect(pc.width).toBe(30);
+    expect(pc.height).toBe(30);
+    for (const w of [390, 320]) {
+      await page.setViewportSize({ width: w, height: 800 });
+      const b = await box(back);
+      expect(b.width, `幅 ${w}`).toBeGreaterThanOrEqual(44);
+      expect(b.height, `幅 ${w}`).toBeGreaterThanOrEqual(44);
+      expect(b.x, `幅 ${w}: 画面の中`).toBeGreaterThanOrEqual(0);
+      // 見出しの文字の位置は動かない(戻る矢印の見た目の中心は、これまでの 36px の丸と同じ所)
+      const h = await box(page.getByRole("heading", { name: "かんたん開設" }));
+      expect(h.x, `幅 ${w}`).toBeLessThanOrEqual(b.x + b.width + 8);
+    }
+    // 設定画面の同じ部品
+    await page.setViewportSize({ width: 390, height: 800 });
+    await page.goto("/admin/settings");
+    const links = page.getByRole("link", { name: "戻る", exact: true });
+    if ((await links.count()) > 0) expect((await box(links.first())).height).toBeGreaterThanOrEqual(44);
+  });
+
+  test("B15: 写真が上限(20 枚)のとき、「N / 20 枚」の行に上限の文が出る。入れられなかった知らせは、写真の並びの上に出る", async ({ page }) => {
+    await startWith(page, "salon-luxe");
+    const count = page.getByTestId("photo-count");
+    await expect(page.getByTestId("photo-full")).toHaveCount(0);
+    await page.getByTestId("photo-input").setInputFiles(Array.from({ length: 19 }, (_, i) => manyPhoto(i + 1)));
+    await expect(count).toContainText("19 / 20 枚");
+    await page.getByTestId("photo-input").setInputFiles(Array.from({ length: 3 }, (_, i) => manyPhoto(i + 40)));
+    await expect(count).toContainText("20 / 20 枚");
+    await expect(page.getByTestId("photo-full")).toHaveText("写真は 20 枚までです");
+    const errors = page.getByTestId("photo-errors");
+    await expect(errors).toContainText("写真は 20 枚までです。2 枚は入れていません");
+    await expect(errors).toHaveAttribute("role", "alert");
+    const e = await box(errors);
+    const list = await box(page.getByTestId("photo-list"));
+    const c = await box(count);
+    expect(e.y + e.height, "知らせは写真の並びの上").toBeLessThanOrEqual(list.y);
+    expect(e.y - (c.y + c.height), "「N / 20 枚」の行の近く").toBeLessThan(120);
+  });
+
+  test("B14: 公開前の確認の文に「要改善」の字が出ない", async ({ page }) => {
+    const id = await startWith(page, "salon-natural");
+    await page.goto(`/admin/lp-editor/${id}`);
+    await page.getByRole("button", { name: "公開する" }).first().click();
+    const dlg = page.getByTestId("publish-check");
+    await expect(dlg).toBeVisible();
+    await expect(dlg).not.toContainText("要改善");
+    await expect(dlg).toContainText("検索で見つかりやすくするために、先に直したい点が");
+  });
+});

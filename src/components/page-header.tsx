@@ -16,7 +16,7 @@ export function PageHeader({
   return (
     <div className="mb-5 flex min-h-[30px] items-center gap-2">
       {back && (
-        <Link href={back} className="btn-icon" aria-label="戻る">
+        <Link href={back} className="btn-icon max-sm:-m-1 max-sm:size-11" aria-label="戻る">
           <ChevronLeft />
         </Link>
       )}

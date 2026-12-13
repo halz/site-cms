@@ -128,11 +128,11 @@ export function FixSummaryButton({ empty, sample, onClick }: { empty: number; sa
       onClick={onClick}
       data-testid="fix-tag"
       aria-label={`${text}。一覧を開く`}
-      className={`inline-flex min-h-11 shrink-0 items-center justify-center rounded-full border border-[var(--tag-blue-border)] bg-[var(--tag-blue-bg)] px-3 text-[12px] font-medium whitespace-nowrap text-[var(--tag-blue-text)] hover:brightness-95 max-md:min-w-11 ${FOCUS_RING}`}
+      className={`inline-flex min-h-11 shrink-0 items-center justify-center rounded-full border border-[var(--tag-blue-border)] bg-[var(--tag-blue-bg)] px-3 text-[12px] font-medium whitespace-nowrap text-[var(--tag-blue-text)] hover:brightness-95 max-sm:hidden max-lg:min-w-11 ${FOCUS_RING}`}
     >
       {/* 狭い画面(上の帯に余白が無い)では、数だけ。文は aria-label と、一覧の見出し「未入力・見本の文(N)」が伝える */}
-      <span className="max-md:hidden">{text}</span>
-      <span className="md:hidden" aria-hidden="true">
+      <span className="max-lg:hidden">{text}</span>
+      <span className="lg:hidden" aria-hidden="true">
         {empty + sample}
       </span>
     </button>
@@ -171,7 +171,7 @@ export function PublishCheckDialog({ check, rows, onFix, onPublish, onClose, onP
           {check.seoHigh > 0 && (
             <li className="flex items-start gap-2">
               <FixTag>検索</FixTag>
-              <span className="leading-snug">優先の要改善が {check.seoHigh} 件あります</span>
+              <span className="leading-snug">検索で見つかりやすくするために、先に直したい点が {check.seoHigh} 件あります</span>
             </li>
           )}
         </ul>

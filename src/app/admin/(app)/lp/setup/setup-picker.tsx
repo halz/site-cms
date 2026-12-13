@@ -166,8 +166,8 @@ export function SetupPicker({
             この見本には写真を並べる場所がないため、追加した写真は並びません
           </p>
         )}
-        <div className="flex min-h-16 flex-wrap items-center gap-x-3 gap-y-2 py-2">
-          <p className="flex min-w-[8rem] flex-1 basis-40 items-center gap-2 text-[14px]" aria-live="polite">
+        <div className="flex min-h-16 flex-wrap items-center gap-x-3 gap-y-2 py-2 max-sm:min-h-0 max-sm:gap-x-2 max-sm:gap-y-1 max-sm:py-1.5">
+          <p className="flex min-w-[8rem] flex-1 basis-40 items-center gap-2 text-[14px] max-sm:h-6 max-sm:basis-full" aria-live="polite">
             {current ? (
               <>
                 <PaletteDots template={current} />
@@ -188,13 +188,21 @@ export function SetupPicker({
               trigger.current = e.currentTarget;
               setPreview(current.id);
             }}
-            className={`btn-secondary h-11! px-4! text-[14px]! ${FOCUS_RING}`}
+            className={`btn-secondary h-11! px-4! text-[14px]! max-sm:bg-transparent max-sm:px-1! max-sm:shadow-none max-sm:underline max-sm:hover:bg-transparent ${FOCUS_RING}`}
           >
             大きく見る
           </button>
           {/* 選ぶ(ラジオ)は、このフォームの template として送られる。送信中は押せない(二重に作らない) */}
-          <button type="submit" disabled={!current || pending} aria-describedby={current ? undefined : "setup-bar-hint"} className={`btn-primary h-11! px-5! text-[14px]! ${FOCUS_RING}`}>
-            {pending ? "作っています…" : "次へ(材料を集める)"}
+          <button type="submit" disabled={!current || pending} aria-describedby={current ? undefined : "setup-bar-hint"} className={`btn-primary h-11! px-5! text-[14px]! max-sm:flex-1 ${FOCUS_RING}`}>
+            {pending ? (
+              "作っています…"
+            ) : (
+              <>
+                {/* 幅 640 未満は短く(帯を低くするため) */}
+                <span className="sm:hidden">これで作る</span>
+                <span className="max-sm:hidden">次へ(材料を集める)</span>
+              </>
+            )}
           </button>
         </div>
       </div>

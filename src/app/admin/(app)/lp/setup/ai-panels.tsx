@@ -79,7 +79,7 @@ export function InstagramCard({ ig, link, selected, onToggle }: { ig: SetupIg; l
         <h3 id="setup-ig-h" className="text-[14px] font-semibold">
           Instagram から選ぶ
         </h3>
-        {ig && <Tag tone="green">接続済み</Tag>}
+        {ig ? <Tag tone="green">接続済み</Tag> : <Tag tone="neutral">未接続</Tag>}
       </div>
       {ig === null ? (
         <div className="space-y-2" data-testid="ig-unset">
@@ -104,7 +104,7 @@ export function InstagramCard({ ig, link, selected, onToggle }: { ig: SetupIg; l
               return (
                 <li key={p.id}>
                   <label className={`relative block aspect-square min-h-11 min-w-11 overflow-hidden rounded-lg border-2 ${on ? "border-primary" : "border-border"} ${!on && full ? "opacity-50" : "cursor-pointer"}`}>
-                    <input type="checkbox" className="peer sr-only" checked={on} disabled={!on && full} onChange={() => onToggle(p.id)} aria-label={`投稿 ${i + 1}${p.alt ? `: ${p.alt}` : p.video ? "(動画)" : ""}`} data-post={p.id} />
+                    <input type="checkbox" className="peer sr-only scroll-mb-64" checked={on} disabled={!on && full} onChange={() => onToggle(p.id)} aria-label={`投稿 ${i + 1}${p.alt ? `: ${p.alt}` : p.video ? "(動画)" : ""}`} data-post={p.id} />
                     {p.src ? (
                       // eslint-disable-next-line @next/next/no-img-element -- 取り込んだ写真を、そのまま小さく見せる
                       <img src={p.src} alt="" loading="lazy" className="size-full object-cover" />
@@ -213,7 +213,7 @@ export function WaitingView({ slow, committing, hasMark, busy, onCancel, onSampl
         )}
         {slow && !committing && (
           <p className="text-[14px] leading-relaxed" data-testid="ai-slow">
-            時間がかかっています。もう少しお待ちいただくか、やめて手入力で進めます。
+            時間がかかっています。もう少しお待ちいただくか、「やめる」で材料の画面へ戻るか、「見本の文のまま作る」を押してください。
           </p>
         )}
       </div>
@@ -256,7 +256,7 @@ type FailCopy = { title: string; text: string; actions: ("retry" | "sample" | "b
 const FAIL_COPY: Record<ViewFail, FailCopy> = {
   comm: { title: "つながりませんでした", text: "もう一度試すか、材料なしで進めます。", actions: ["retry", "sample"] },
   limit: { title: "今月の AI の回数を使い切りました", text: "来月まで AI は使えません。見本の文に、店舗情報だけを入れて作れます。", actions: ["sample"] },
-  off: { title: "AI は使えない設定です", text: "設定 → AI 連携 を確かめてください。見本の文のまま作れます。", actions: ["sample"] },
+  off: { title: "AI は使えない設定です", text: "見本の文のまま作れます。", actions: ["sample"] },
   empty: { title: "材料から、使える内容を読み取れませんでした", text: "文章を足すか、文章を貼らずに進めてください。空の項目は、あとで入れる印がつきます。", actions: ["back", "sample"] },
   posts: { title: "読み込めませんでした", text: "その取り込み元だけを外して、続けられます。貼り付けた文章は使います。", actions: ["dropPosts", "sample"] },
   shape: { title: "下書きを作れませんでした", text: "見本の文のまま作るか、材料を見直してください。", actions: ["sample", "back"] },
