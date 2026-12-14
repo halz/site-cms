@@ -43,8 +43,8 @@ function signedPayload(role: SessionRole, exp: string): string | null {
 }
 
 /** Cookie: 「役割.有効期限.署名」 */
-export async function createSessionToken(role: SessionRole = "staff", now = Date.now()): Promise<string> {
-  const exp = String(Math.floor(now / 1000) + SESSION_TTL_SEC);
+export async function createSessionToken(role: SessionRole = "staff", now = Date.now(), ttlSec = SESSION_TTL_SEC): Promise<string> {
+  const exp = String(Math.floor(now / 1000) + ttlSec);
   const payload = signedPayload(role, exp);
   if (!payload) throw new Error("GOD_PASSWORD が未設定です");
   return `${role}.${exp}.${await hmac(payload)}`;

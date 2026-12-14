@@ -19,21 +19,39 @@ export type ImportOutcome =
  * 何があっても投げない・取り込みの結果は変えない。結果の保存は、設定(URL・世代)が取り込みのときのままのときだけ。ログには種類だけ。
  * LP の機能(@/lp/public)は、ここでだけ後から読み込む(LP のデータの入り口 → この取り込み → LP の入り口、の読み込みの輪を作らないため)
  */
-async function sendStatus(conn: { url: string; gen: string | null }, key: string): Promise<void> {
+async function sendStatus(conn: { url: string; gen: string | null; embed?: boolean }, key: string): Promise<boolean> {
   try {
     const lp = await import("@/lp/public");
     const [pages, settings] = await Promise.all([lp.listLpPageBriefs(), lp.getLpSettings()]);
-    const payload = buildStatusPayload({ pages, lpHosts: lp.lpHosts(), adminOrigin: settings.adminOrigin ?? null, siteEnabled: settings.enabled });
+    const payload = buildStatusPayload({ pages, lpHosts: lp.lpHosts(), adminOrigin: settings.adminOrigin ?? null, siteEnabled: settings.enabled, embed: conn.embed === true });
     const res = await putSiteStatus({ url: conn.url, key }, serializeStatusPayload(payload));
     if (res.ok) {
       await recordStatusResult(conn, { ok: true });
-      return;
+      return true;
     }
     await recordStatusResult(conn, { ok: false, error: { kind: res.kind, ...(res.status ? { status: res.status } : {}), at: new Date().toISOString() } });
     console.warn(`[mycrm] status send failed: ${res.kind}${res.status ? ` (${res.status})` : ""}`);
+    return false;
   } catch {
     // 組み立て・保存の失敗。中身(キーを含みうる)は出さない
     console.warn("[mycrm] status send failed: internal");
+    return false;
+  }
+}
+
+/**
+ * 状態を、いま MyCRM へ送り直す(「MyCRM の中に表示する」を切り替えたとき)。設定が保存できたかどうかは、これの結果に左右されない。
+ * 連携がオフ・キー無しのときは送らない(false)。送れたら true。投げない
+ */
+export async function resendStatus(): Promise<boolean> {
+  try {
+    const conn = await getConn();
+    if (!conn?.enabled || !conn.url) return false;
+    const key = await getKey();
+    if (!key) return false;
+    return await sendStatus(conn, key);
+  } catch {
+    return false;
   }
 }
 
@@ -62,7 +80,7 @@ export async function importMycrm(opts: { force: boolean }): Promise<ImportOutco
     const changed = !imp?.data || JSON.stringify(imp.data) !== JSON.stringify(res.snapshot);
     if (!(await finishImportOk(ticket, res.snapshot))) return { status: "discarded" };
     // 取り込みの結果は、ここで決まっている。状態の通知は、その結果を変えない(失敗しても取り込みは成功のまま)
-    await sendStatus({ url: conn.url, gen: conn.gen }, key);
+    await sendStatus({ url: conn.url, gen: conn.gen, embed: conn.embed }, key);
     return { status: "ok", snapshot: res.snapshot, changed };
   }
   const wrote = await finishImportFail(ticket, { kind: res.kind, status: res.status, at: new Date().toISOString() });

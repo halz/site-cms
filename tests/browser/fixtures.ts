@@ -16,7 +16,7 @@ declare global {
 }
 
 /** localhost 以外へのリクエスト(外へ出る通信)。あれば、テストは失敗にする */
-const isLocal = (url: string) => /^(https?|ws):\/\/(127\.0\.0\.1|localhost)(:\d+)?\//.test(url) || /^(data|blob|about):/.test(url);
+const isLocal = (url: string) => /^(https?|ws):\/\/(127\.0\.0\.1|localhost|[a-z0-9-]+(\.[a-z0-9-]+)*\.localhost)(:\d+)?\//.test(url) || /^(data|blob|about):/.test(url);
 
 export const test = base.extend<{ blocked: string[] }>({
   context: async ({ context }, use) => {

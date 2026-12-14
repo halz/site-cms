@@ -15,6 +15,7 @@ describe("buildStatusPayload: 送る内容", () => {
       version: 1,
       adminUrl: "https://cms.example.com",
       siteEnabled: true,
+      embed: false,
       siteUrl: "https://cms.example.com/",
       pagesTotal: 3,
       pages: [
@@ -84,7 +85,7 @@ describe("buildStatusPayload: 送る内容", () => {
 
   it("本文・お客様の情報になりうる項目(slug 以外の中身)は載らない: 載る項目は決まっている", () => {
     const p = buildStatusPayload({ ...base, pages: [page()] });
-    expect(Object.keys(p).sort()).toEqual(["adminUrl", "pages", "pagesTotal", "siteEnabled", "siteUrl", "version"]);
+    expect(Object.keys(p).sort()).toEqual(["adminUrl", "embed", "pages", "pagesTotal", "siteEnabled", "siteUrl", "version"]);
     expect(Object.keys(p.pages[0]).sort()).toEqual(["home", "published", "title", "updatedAt", "url"]);
   });
 });

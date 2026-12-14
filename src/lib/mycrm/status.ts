@@ -15,6 +15,8 @@ export type StatusPayload = {
   version: typeof STATUS_VERSION;
   adminUrl: string | null;
   siteEnabled: boolean;
+  /** 「MyCRM の中に表示する」がオンか。MyCRM は、これが true のときだけ、画面の中に管理画面を出す */
+  embed: boolean;
   siteUrl: string | null;
   pagesTotal: number;
   pages: { title: string; home: boolean; published: boolean; url: string | null; updatedAt: string }[];
@@ -48,7 +50,7 @@ function httpUrlOrNull(v: string | null | undefined): URL | null {
  *  - siteUrl はホームが公開中のときだけ(それ以外は null)
  *  - pages は 100 件まで。pagesTotal は全体の数
  */
-export function buildStatusPayload(input: { pages: LpPageBrief[]; lpHosts: string[]; adminOrigin: string | null; siteEnabled: boolean }): StatusPayload {
+export function buildStatusPayload(input: { pages: LpPageBrief[]; lpHosts: string[]; adminOrigin: string | null; siteEnabled: boolean; embed?: boolean }): StatusPayload {
   const admin = httpUrlOrNull(input.adminOrigin);
   const origin = admin ? admin.origin : null;
   const urlFor = (p: LpPageBrief): string | null => {
@@ -66,6 +68,7 @@ export function buildStatusPayload(input: { pages: LpPageBrief[]; lpHosts: strin
     version: STATUS_VERSION,
     adminUrl: origin,
     siteEnabled: input.siteEnabled,
+    embed: input.embed === true,
     siteUrl: home ? urlFor(home) : null,
     pagesTotal: input.pages.length,
     pages,

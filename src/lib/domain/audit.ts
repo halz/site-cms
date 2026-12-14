@@ -85,6 +85,8 @@ export const ACTION_LABELS: Record<string, string> = {
   "login.failure": "ログインに失敗（パスワード違い）",
   "login.locked": "ログインをロック（連続失敗）",
   "login.blocked": "ロック中のログインを拒否",
+  "login.mycrm_embed": "MyCRM の画面の中から、管理画面を開いた(通常の権限)",
+  "login.mycrm_embed_failed": "MyCRM の画面の中から、管理画面を開けなかった",
   logout: "管理画面からログアウト",
   "member.login": "お客様が LINE でログイン",
   "member.logout": "お客様がログアウト",
@@ -211,6 +213,7 @@ export const ACTION_LABELS: Record<string, string> = {
   "settings.api_switches": "API のオン・オフを変更",
   "settings.mycrm": "MyCRM 連携の設定を変更",
   "settings.mycrm_disconnect": "MyCRM 連携を解除",
+  "settings.mycrm_embed": "「MyCRM の中に表示する」を変更",
   "settings.lp_feature": "LP 作成の機能をオン・オフ",
   "settings.lp_redirect": "LP がオフの間の転送先を変更",
   // Instagram・Google 連携(LP 作成に含まれる)

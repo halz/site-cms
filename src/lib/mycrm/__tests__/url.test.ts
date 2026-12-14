@@ -32,6 +32,15 @@ describe("checkMycrmUrl: origin だけ・https だけ", () => {
     expect(checkMycrmUrl("http://localhost:3000", prod).ok).toBe(false);
   });
 
+  it("手元の別名(*.localhost・*.test)は、allowLocal のときだけ http で通る。本番では通らない", () => {
+    expect(checkMycrmUrl("http://crm.shop.localhost:3000", dev)).toEqual({ ok: true, origin: "http://crm.shop.localhost:3000" });
+    expect(checkMycrmUrl("http://crm.shop.test:3000", dev)).toEqual({ ok: true, origin: "http://crm.shop.test:3000" });
+    expect(checkMycrmUrl("http://crm.shop.test:3000", prod).ok).toBe(false);
+    expect(checkMycrmUrl("http://crm.shop.localhost:3000", prod).ok).toBe(false);
+    expect(checkMycrmUrl("https://crm.shop.localhost", prod).ok).toBe(false);
+    expect(checkMycrmUrl("http://crm.shop.testing:3000", dev).ok).toBe(false);
+  });
+
   it("本番では localhost・内側の IP・IPv6・社内の名前を断る", () => {
     for (const u of [
       "https://localhost",

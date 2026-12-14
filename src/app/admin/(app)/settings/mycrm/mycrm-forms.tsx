@@ -2,7 +2,7 @@
 
 import { useRef, useState, useTransition } from "react";
 import { FormError } from "@/components/page-header";
-import { disconnectMycrm, importNow, type MycrmFormState, saveMycrm, testMycrm } from "./actions";
+import { disconnectMycrm, importNow, type MycrmFormState, saveMycrm, setMycrmEmbed, testMycrm } from "./actions";
 
 function Result({ state }: { state: MycrmFormState }) {
   if (!state) return null;
@@ -124,6 +124,42 @@ export function MycrmForm({ initial }: { initial: { enabled: boolean; url: strin
           </button>
         </div>
       )}
+    </section>
+  );
+}
+
+/** 「MyCRM の中に表示する」。つないであるときだけ出す(page.tsx)。切り替えると、すぐ保存して MyCRM へ知らせる */
+export function EmbedSwitch({ initial }: { initial: boolean }) {
+  const [pending, start] = useTransition();
+  const [on, setOn] = useState(initial);
+  const [state, setState] = useState<MycrmFormState>(null);
+  return (
+    <section className="card space-y-3" aria-label="MyCRM の中に表示する">
+      <h3 className="text-[15px] font-semibold">MyCRM の中に表示する</h3>
+      <p className="text-[13px] leading-relaxed text-soft">
+        オンにすると、MyCRM の「サイト連携」の画面の中に、この管理画面が表示されます。MyCRM のオーナーは、パスワードなしでここへ入れます(権限は通常のスタッフと同じで、オーナー専用の操作はできません)。
+      </p>
+      <label className="flex min-h-11 items-center gap-2.5 text-[14px]">
+        <input
+          type="checkbox"
+          name="embed"
+          checked={on}
+          disabled={pending}
+          className="size-5 accent-[var(--accent)]"
+          onChange={(e) => {
+            const next = e.target.checked;
+            setOn(next);
+            start(async () => {
+              setState(null);
+              const r = await setMycrmEmbed(next);
+              setState(r);
+              if (r?.error) setOn(!next);
+            });
+          }}
+        />
+        <span>MyCRM の中に表示する</span>
+      </label>
+      <Result state={state} />
     </section>
   );
 }

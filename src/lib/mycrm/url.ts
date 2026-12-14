@@ -2,6 +2,13 @@
 export const SITE_DATA_PATH = "/api/integration/v1/site-data";
 /** 自分の状態を MyCRM へ送る口(PUT) */
 export const STATUS_PATH = "/api/integration/v1/site-status";
+/** MyCRM の画面の中から開くときの「1 回だけ使える印」を、MyCRM に確かめる口(POST) */
+export const EMBED_TOKEN_PATH = "/api/integration/v1/embed-token";
+/** MyCRM の画面の中から、パスワードなしで管理画面へ入る口(MyCRM のフォームがここへ POST する。MyCRM 側も同じ文字を持つ) */
+export const EMBED_ENTRY_PATH = "/api/auth/mycrm/embed";
+
+/** 手元の確認用の別名(RFC 6761 の予約名)。allowLocal のときだけ http と手元への接続が許される */
+export const isLocalAlias = (host: string): boolean => host.endsWith(".localhost") || host.endsWith(".test");
 
 export type UrlCheck = { ok: true; origin: string } | { ok: false; error: string };
 
@@ -49,7 +56,7 @@ export function isPrivateAddress(addr: string): boolean {
 /**
  * MyCRM の URL(origin だけ)を検査する。
  *  - 経路・クエリ・ハッシュ・ユーザー情報は受けない
- *  - https だけ。http は allowLocal のとき localhost / 127.0.0.1 だけ
+ *  - https だけ。http は allowLocal のとき localhost / 127.0.0.1 / *.localhost / *.test だけ
  *  - allowLocal でないとき(本番)は、localhost・内側の IP・IPv6 のリテラル・単一ラベルのホストも断る
  */
 export function checkMycrmUrl(input: string, opts: { allowLocal: boolean }): UrlCheck {
@@ -65,7 +72,7 @@ export function checkMycrmUrl(input: string, opts: { allowLocal: boolean }): Url
   if (u.username || u.password) return { ok: false, error: "URL に、ユーザー名・パスワードは入れられません" };
   if (u.search || u.hash || (u.pathname !== "/" && u.pathname !== "")) return { ok: false, error: "URL は、サイトの入り口だけを入れてください(例: https://example.com。/ のあとは要りません)" };
   const host = u.hostname.toLowerCase();
-  const local = LOCAL_HOSTS.has(host);
+  const local = LOCAL_HOSTS.has(host) || (opts.allowLocal && isLocalAlias(host)); // *.localhost / *.test は、手元の確認(allowLocal)のときだけの別名(同じ親の名前で 2 つのアプリを並べる)。本番の判定は変えない
   if (u.protocol === "http:" && !(opts.allowLocal && local)) return { ok: false, error: "URL は https:// で始めてください(http:// が使えるのは、手元の確認用の localhost だけです)" };
   if (!opts.allowLocal && (local || isInternalHost(host))) return { ok: false, error: "この宛先(手元・社内のアドレス)は使えません" };
   return { ok: true, origin: u.origin };
