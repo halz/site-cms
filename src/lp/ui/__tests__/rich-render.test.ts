@@ -56,11 +56,25 @@ describe("太字とリンクの描き方", () => {
     expect(html.match(/target="_blank"/g)).toHaveLength(1);
   });
   it("使えない行き先は、リンクにならない(文字だけ出る)", () => {
-    for (const bad of ["javascript:alert1", "data:text/html,x", "//evil.example", "vbscript:x", "JaVaScRiPt:x", "foo", "file:///etc/passwd"]) {
+    for (const bad of ["javascript:alert1", "data:text/html,x", "//evil.example", "vbscript:x", "JaVaScRiPt:x", "file:///etc/passwd"]) {
       const html = sec(withBody(`[押す](${bad})`), plainText);
       expect(html, bad).not.toContain("<a ");
       expect(html, bad).not.toContain(bad);
       expect(html, bad).toContain(">押す<");
+    }
+  });
+  it("行き先らしい形でない括弧は、リンクにならず、書いた字のまま出る(HTML としては出さない)", () => {
+    for (const v of ["[押す](foo)", "[注](備考)", "[昼](11:30-14:00)", "[注](1)", "[店](www.example.com)", "[x](foo/bar)"]) {
+      const html = sec(withBody(v), plainText);
+      expect(html, v).not.toContain("<a ");
+      expect(html, v).toContain(`>${v}<`);
+    }
+  });
+  it("文字のままの形の中に、リンクの形が入っていても、リンクにならない(新しいリンクを作らない)", () => {
+    for (const v of ["[x](foo[押す](https://evil.example))", "[x](備考[a](/access))"]) {
+      const html = sec(withBody(v), plainText);
+      expect(html, v).not.toContain("<a ");
+      expect(html, v).not.toContain("href=");
     }
   });
   it("リンクの中の太字・属性の注入", () => {

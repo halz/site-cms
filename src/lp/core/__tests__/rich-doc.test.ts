@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { defaultProps, type LpSection, type LpSectionOf, newSection, normalizeLpDoc, starterDoc } from "../doc";
 import { applyProposal, lpAiPrompt, lpAiSystem } from "../ai";
 import { clampText, setSectionProp, textLimit } from "../edit";
+import { normalizeRich, richPlain } from "../rich";
 import { sampleHash, sampleLeft } from "../sample";
 
 const doc = (sections: LpSection[]) => ({ ...starterDoc(() => "x"), sections });
@@ -26,6 +27,16 @@ describe("保存するときの正規化(normalizeLpDoc)", () => {
   it("何度通しても同じ(正規化済みの文書は変わらない)", () => {
     const once = normalizeLpDoc(doc([concept("見て[ここ](javascript:alert1)ね **太字** [a](/menu)")]));
     expect(normalizeLpDoc(once)).toEqual(once);
+  });
+});
+
+describe("リンクの形に見えるだけの文字(保存で消えない)", () => {
+  it("「[注](備考)」は、保存しても字が減らない。javascript: などは、いまどおり字だけになる", () => {
+    expect(bodyOf(normalizeLpDoc(doc([concept("[注](備考)")])))).toBe("[注](備考)");
+    // 使えない行き先が混ざる文章は書き直される(「\」が入る)。見える字は、「[注](税込)」も含めて減らない
+    const mixed = bodyOf(normalizeLpDoc(doc([concept("料金[注](税込)です **太字** [x](javascript:alert1)")])));
+    expect(richPlain(mixed)).toBe("料金[注](税込)です 太字 x");
+    expect(normalizeRich(mixed)).toBe(mixed);
   });
 });
 
@@ -93,6 +104,10 @@ describe("AI の案(applyProposal)と指示文", () => {
   it("AI が作った行き先のリンクは外れる(文字と太字は残る)", () => {
     const next = applyProposal(section, fields("**ご予約**は [こちら](https://evil.example/x) から"), null) as LpSectionOf<"concept">;
     expect(next.props.body).toBe("**ご予約**は こちら から");
+  });
+  it("元に無い「[こちら](menu)」の形は、リンクではなく文字のまま案に出る(特別な扱いは無い)", () => {
+    const next = applyProposal(section, fields("[こちら](menu) から"), null) as LpSectionOf<"concept">;
+    expect(next.props.body).toBe("[こちら](menu) から");
   });
   it("使えない行き先も外れる", () => {
     const next = applyProposal(section, fields("[こちら](javascript:alert1) から"), null) as LpSectionOf<"concept">;

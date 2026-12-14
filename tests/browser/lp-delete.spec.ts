@@ -191,29 +191,25 @@ test.describe("一覧から削除", () => {
     dialogs.answer(true);
     await page.goto("/admin/lp");
     // 一覧への Server Action の送信(削除)だけを、通信の失敗にする
-    // (途中で unroute すると、通信の途中のものと重なって「Route is already handled」になることがあるので、道は付けたままにして、失敗させるかどうかを旗で切り替える)
+    // (途中で道を外すと、通信の途中のものと重なって「Route is already handled」になることがあるので、道は付けたままにして、失敗させるかどうかを旗で切り替える)
     let failing = true;
     const fail = async (route: Route) => (failing && route.request().method() === "POST" ? route.abort("failed") : route.fallback());
     const listUrl = (u: URL) => u.pathname === "/admin/lp";
     await page.route(listUrl, fail);
-    try {
-      await deleteIn(page, "T2 失敗 一覧").click();
-      const alert = row(page, "T2 失敗 一覧").getByRole("alert");
-      await expect(alert).toHaveText("削除できませんでした。通信の状態を確かめて、もう一度お試しください。");
-      await expect(alert).not.toContainText(/[A-Za-z]{3,}/);
-      await expect(page).toHaveURL(/\/admin\/lp$/);
-      await expect(page.locator("[data-lp-deleted]")).toHaveCount(0);
-      expect(await exists(id)).toBe(true);
-      // ボタンはまた押せる(通信が戻れば消える)。キーボードの位置は、押したこのボタンへ戻っている(画面の先頭へ落ちない)
-      await expect(deleteIn(page, "T2 失敗 一覧")).toBeEnabled();
-      await expect(deleteIn(page, "T2 失敗 一覧")).toBeFocused();
-      failing = false;
-      await deleteIn(page, "T2 失敗 一覧").click();
-      await expect(page.locator("[data-lp-deleted]")).toHaveCount(1);
-      expect(await exists(id)).toBe(false);
-    } finally {
-      await page.unroute(listUrl, fail).catch(() => {});
-    }
+    await deleteIn(page, "T2 失敗 一覧").click();
+    const alert = row(page, "T2 失敗 一覧").getByRole("alert");
+    await expect(alert).toHaveText("削除できませんでした。通信の状態を確かめて、もう一度お試しください。");
+    await expect(alert).not.toContainText(/[A-Za-z]{3,}/);
+    await expect(page).toHaveURL(/\/admin\/lp$/);
+    await expect(page.locator("[data-lp-deleted]")).toHaveCount(0);
+    expect(await exists(id)).toBe(true);
+    // ボタンはまた押せる(通信が戻れば消える)。キーボードの位置は、押したこのボタンへ戻っている(画面の先頭へ落ちない)
+    await expect(deleteIn(page, "T2 失敗 一覧")).toBeEnabled();
+    await expect(deleteIn(page, "T2 失敗 一覧")).toBeFocused();
+    failing = false;
+    await deleteIn(page, "T2 失敗 一覧").click();
+    await expect(page.locator("[data-lp-deleted]")).toHaveCount(1);
+    expect(await exists(id)).toBe(false);
   });
 
   test("390px・320px: 一覧の行の操作は高さが全部 44px で、「削除」だけの行にならない / 1280(PC)は変わらない", async ({ page }) => {
@@ -390,7 +386,6 @@ test.describe("編集画面から削除", () => {
     await expect(page.getByText("保存できませんでした")).toHaveCount(0);
     // 出たダイアログは、削除の確認 1 つだけ(「このページを離れますか」の確認は出ない)
     expect(dialogs.seen.map((d) => d.type)).toEqual(["confirm"]);
-    await page.unroute(/\/admin\/lp-editor\//);
   });
 
   test("保存の返事待ちで削除を OK し、保存が失敗で返っても、削除の返事待ちのあいだ「保存できませんでした」を出さず、そのあと一覧へ", async ({ page }) => {
@@ -408,33 +403,29 @@ test.describe("編集画面から削除", () => {
       else deletion = route;
     };
     await page.route(/\/admin\/lp-editor\//, hold);
-    try {
-      const heading = field(page, "見出しを入力");
-      await heading.click();
-      await page.keyboard.press("End");
-      await page.keyboard.type("です");
-      await expect.poll(() => Boolean(save)).toBe(true);
+    const heading = field(page, "見出しを入力");
+    await heading.click();
+    await page.keyboard.press("End");
+    await page.keyboard.type("です");
+    await expect.poll(() => Boolean(save)).toBe(true);
 
-      // 保存の返事を待っているところで、削除を OK する
-      dialogs.answer(true);
-      await page.locator("[data-lp-page-menu]").click();
-      await page.locator("[data-lp-delete-page]").click();
-      // 保存だけを通信の失敗で返す → 削除は、保存が終わったあとに送られ、その返事を待つ
-      await save!.abort("failed");
-      await expect.poll(() => Boolean(deletion)).toBe(true);
-      // 保存の失敗の結果が画面に反映される時間(描画 2 回分)を待ってから確かめる
-      await page.evaluate(() => new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r()))));
-      await expect(page.getByText("保存できませんでした")).toHaveCount(0);
-      await expect(page.getByRole("button", { name: "もう一度保存" })).toHaveCount(0);
+    // 保存の返事を待っているところで、削除を OK する
+    dialogs.answer(true);
+    await page.locator("[data-lp-page-menu]").click();
+    await page.locator("[data-lp-delete-page]").click();
+    // 保存だけを通信の失敗で返す → 削除は、保存が終わったあとに送られ、その返事を待つ
+    await save!.abort("failed");
+    await expect.poll(() => Boolean(deletion)).toBe(true);
+    // 保存の失敗の結果が画面に反映される時間(描画 2 回分)を待ってから確かめる
+    await page.evaluate(() => new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r()))));
+    await expect(page.getByText("保存できませんでした")).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "もう一度保存" })).toHaveCount(0);
 
-      // 削除の返事を返すと、一覧へ進む
-      await deletion!.fallback();
-      await page.waitForURL(/\/admin\/lp$/);
-      expect(await exists(id)).toBe(false);
-      expect(dialogs.seen.map((d) => d.type)).toEqual(["confirm"]);
-    } finally {
-      await page.unroute(/\/admin\/lp-editor\//, hold).catch(() => {});
-    }
+    // 削除の返事を返すと、一覧へ進む
+    await deletion!.fallback();
+    await page.waitForURL(/\/admin\/lp$/);
+    expect(await exists(id)).toBe(false);
+    expect(dialogs.seen.map((d) => d.type)).toEqual(["confirm"]);
   });
 });
 
@@ -483,24 +474,20 @@ test.describe("編集画面のあとでよいの直し", () => {
       return route.fallback();
     };
     await page.route(/\/admin\/lp-editor\//, fail);
-    try {
-      await page.locator("[data-lp-page-menu]").click();
-      await page.locator("[data-lp-delete-page]").click();
-      await expect(page.locator("[data-lp-notice]")).toHaveText("削除できませんでした。通信の状態を確かめて、もう一度お試しください。");
-      await expect(page).toHaveURL(new RegExp(`/admin/lp-editor/${id}$`));
-      expect(await exists(id)).toBe(true);
-      // キーボードの位置は、押した「ページのメニュー」のボタンへ戻っている(メニューは閉じていて、画面の先頭へ落ちない)
-      await expect(page.locator("[data-lp-page-menu]")).toBeFocused();
-      await expect(page.locator("[data-lp-delete-page]")).toHaveCount(0);
-      // 失敗のあと、保存の失敗の表示も出ず、もう一度消せる(通信が戻れば)
-      failing = false;
-      await page.locator("[data-lp-page-menu]").click();
-      await page.locator("[data-lp-delete-page]").click();
-      await page.waitForURL(/\/admin\/lp$/);
-      expect(await exists(id)).toBe(false);
-    } finally {
-      await page.unroute(/\/admin\/lp-editor\//, fail).catch(() => {});
-    }
+    await page.locator("[data-lp-page-menu]").click();
+    await page.locator("[data-lp-delete-page]").click();
+    await expect(page.locator("[data-lp-notice]")).toHaveText("削除できませんでした。通信の状態を確かめて、もう一度お試しください。");
+    await expect(page).toHaveURL(new RegExp(`/admin/lp-editor/${id}$`));
+    expect(await exists(id)).toBe(true);
+    // キーボードの位置は、押した「ページのメニュー」のボタンへ戻っている(メニューは閉じていて、画面の先頭へ落ちない)
+    await expect(page.locator("[data-lp-page-menu]")).toBeFocused();
+    await expect(page.locator("[data-lp-delete-page]")).toHaveCount(0);
+    // 失敗のあと、保存の失敗の表示も出ず、もう一度消せる(通信が戻れば)
+    failing = false;
+    await page.locator("[data-lp-page-menu]").click();
+    await page.locator("[data-lp-delete-page]").click();
+    await page.waitForURL(/\/admin\/lp$/);
+    expect(await exists(id)).toBe(false);
   });
 
   test("削除の通信が失敗しても、PC の幅(1280・700)では、一覧の行も設定画面も、ボタンと URL の位置・幅が動かない / 知らせは全部読める", async ({ page }) => {
@@ -509,7 +496,7 @@ test.describe("編集画面のあとでよいの直し", () => {
     dialogs.answer(true);
     const MSG = "削除できませんでした。通信の状態を確かめて、もう一度お試しください。";
     // 削除の送信(POST)だけを、通信の失敗にする。一覧は /admin/lp へ、設定画面は /admin/lp/[id] へ送る
-    let failing = false; // 道は付けたままにして、旗で切り替える(途中で unroute すると、通信の途中のものと重なることがある)
+    let failing = false; // 道は付けたままにして、旗で切り替える(途中で道を外すと、通信の途中のものと重なることがある)
     const fail = async (route: Route) => (failing && route.request().method() === "POST" ? route.abort("failed") : route.fallback());
     const listUrl = (u: URL) => u.pathname === "/admin/lp";
     const detailUrl = (u: URL) => u.pathname === `/admin/lp/${id}`;
@@ -619,19 +606,15 @@ test.describe("編集画面のあとでよいの直し", () => {
     await page.goto(`/admin/lp-editor/${id}`);
     await expect(page.locator("[data-lp-canvas]")).toBeVisible();
     await page.route(editorUrl, strip);
-    try {
-      // 開いたときは下書き: ナビには出ていない
-      await page.getByRole("button", { name: "公開する", exact: true }).click();
-      await expect(page.getByRole("button", { name: "公開中", exact: true })).toBeVisible();
-      expect(stripped, "公開の返事から、画面の再描画のデータを抜いた").toBe(1);
-      await page.locator("[data-lp-page-menu]").click();
-      await page.locator("[data-lp-delete-page]").click();
-      await expect.poll(() => dialogs.seen.length).toBe(1);
-      expect(dialogs.seen[0].message).toBe("「T2 公開直後」を削除しますか？\n公開中のページも見られなくなります。\nナビにも出ているページです。ナビからも外れます。\n元に戻せません。");
-      expect(await exists(id)).toBe(true);
-    } finally {
-      await page.unroute(editorUrl, strip).catch(() => {});
-    }
+    // 開いたときは下書き: ナビには出ていない
+    await page.getByRole("button", { name: "公開する", exact: true }).click();
+    await expect(page.getByRole("button", { name: "公開中", exact: true })).toBeVisible();
+    expect(stripped, "公開の返事から、画面の再描画のデータを抜いた").toBe(1);
+    await page.locator("[data-lp-page-menu]").click();
+    await page.locator("[data-lp-delete-page]").click();
+    await expect.poll(() => dialogs.seen.length).toBe(1);
+    expect(dialogs.seen[0].message).toBe("「T2 公開直後」を削除しますか？\n公開中のページも見られなくなります。\nナビにも出ているページです。ナビからも外れます。\n元に戻せません。");
+    expect(await exists(id)).toBe(true);
   });
 });
 
@@ -932,11 +915,15 @@ test.describe("上の帯(スマホ幅と、640〜1279)", () => {
     await expect(header(page).getByText("下書きに保存済み")).toBeVisible();
   });
 
-  /** 保存を失敗させて(POST の送信を止める)、見出しを 1 字足す。失敗の状態になるまで待つ */
-  async function failSave(page: Page, id: number) {
+  /**
+   * 保存を失敗させて(POST の送信を止める)、見出しを 1 字足す。失敗の状態になるまで待つ。
+   * 失敗をやめる切り替え(stopFailing)を返す。道は付けたままにして、旗で切り替える(途中で外すと、通信の途中のものと重なって「Route is already handled」になることがある)
+   */
+  async function failSave(page: Page, id: number): Promise<() => void> {
+    let failing = true;
     await page.route(/\/admin\/lp-editor\//, async (route) => {
       const req = route.request();
-      if (req.method() === "POST" && (req.postData() ?? "").includes('"sections"')) return route.abort("failed");
+      if (failing && req.method() === "POST" && (req.postData() ?? "").includes('"sections"')) return route.abort("failed");
       return route.fallback();
     });
     await page.goto(`/admin/lp-editor/${id}`);
@@ -945,6 +932,9 @@ test.describe("上の帯(スマホ幅と、640〜1279)", () => {
     await page.keyboard.press("End");
     await page.keyboard.type("です");
     await expect(page.locator("header p[aria-live]")).toContainText("保存できません");
+    return () => {
+      failing = false;
+    };
   }
   const FULL_ERROR = "保存できませんでした。通信の状態を確かめてください";
   const PUBLISH_LABELS: { publish: string; opts: Parameters<typeof makePage>[1] }[] = [
@@ -957,7 +947,7 @@ test.describe("上の帯(スマホ幅と、640〜1279)", () => {
       test(`F1(幅 ${w}・「${s.publish}」): 保存に失敗しても、帯の文は切れずに 1 行 / 理由の全部は「···」の中の「もう一度保存」の上にあり、読み上げにも届く`, async ({ page }) => {
         const id = await makePage(`F1 ${LONG}`, s.opts);
         await page.setViewportSize({ width: w, height: 700 });
-        await failSave(page, id);
+        const stopFailing = await failSave(page, id);
         await expect(page.getByTestId("menu-save-error-dot")).toBeVisible();
         // 帯に見えている文(読み上げ専用の 1px の箱は除く)は、どれも切れていない
         const shown = await header(page)
@@ -975,6 +965,22 @@ test.describe("上の帯(スマホ幅と、640〜1279)", () => {
         expect(shown.map((x) => x.text).filter((t) => t.includes("保存")), "帯に出す文は、短い決まった文").toEqual(["保存できません"]);
         // 読み上げ(アクセシブルな文)には、全部の理由が届く
         expect(await header(page).locator("p[aria-live]").evaluate((e) => (e as HTMLElement).innerText + "|" + e.textContent)).toContain(FULL_ERROR);
+        // 全文を持つ箱(save-error-text)は、その親をたどっても、読み上げから隠されていない(aria-hidden="true"・display:none・visibility:hidden・hidden が無い)
+        const full = header(page).getByTestId("save-error-text");
+        await expect(full).toHaveText(FULL_ERROR);
+        const hidden = await full.evaluate((el) => {
+          const found: string[] = [];
+          for (let n: Element | null = el; n; n = n.parentElement) {
+            const cs = getComputedStyle(n);
+            const name = `${n.tagName.toLowerCase()}${n.getAttribute("data-testid") ? `[${n.getAttribute("data-testid")}]` : ""}`;
+            if (n.getAttribute("aria-hidden") === "true") found.push(`${name}: aria-hidden="true"`);
+            if (cs.display === "none") found.push(`${name}: display:none`);
+            if (cs.visibility === "hidden") found.push(`${name}: visibility:hidden`);
+            if (n.hasAttribute("hidden")) found.push(`${name}: hidden`);
+          }
+          return found;
+        });
+        expect(hidden, "全部の理由の文の箱とその親が、読み上げから隠されていない").toEqual([]);
         expect(await noOverflow(page)).toBeLessThanOrEqual(0);
         expect((await header(page).boundingBox())!.height).toBe(56);
         expect((await header(page).locator("p.truncate").boundingBox())!.width).toBeGreaterThanOrEqual(88);
@@ -982,7 +988,7 @@ test.describe("上の帯(スマホ幅と、640〜1279)", () => {
         await expect(header(page).getByRole("button", { name: s.publish, exact: true })).toBeVisible();
         for (const b of await visibleControls(page)) expect(b.x + b.w, b.name).toBeLessThanOrEqual(w);
         // 「···」の中: 理由の全部の文が「もう一度保存」のすぐ上。押すと保存をやり直す
-        await page.unroute(/\/admin\/lp-editor\//);
+        stopFailing();
         await page.locator("[data-lp-page-menu]").click();
         const reason = page.getByTestId("menu-save-error-reason");
         await expect(reason).toHaveText(FULL_ERROR);
