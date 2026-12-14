@@ -2,7 +2,7 @@
 
 import { upsertMember } from "@/lp/core/doc";
 import { setSectionProp } from "@/lp/core/edit";
-import { AdminLink, type FieldsProps } from "@/lp/editor/field-kit";
+import { AdminLink, type FieldsProps, MycrmFixNote } from "@/lp/editor/field-kit";
 import { EyebrowField, ImageField, TextField, Toggle } from "@/lp/editor/fields";
 
 /** 編集画面の「内容」の欄 */
@@ -40,11 +40,15 @@ export function StaffFields({ section, doc, data, ops, pageId, set }: FieldsProp
       })}
       <p className="text-[12px] leading-relaxed text-soft">
         名前・役職・並び順は{" "}
-        <AdminLink to="staff" />{" "}
-        の内容がそのまま出ます。スタッフの Instagram は{" "}
-        <AdminLink to="instagram" />{" "}
-        で入れられます。
+        <AdminLink to="staff" data={data} />{" "}
+        の内容がそのまま出ます。
+        {data.managedBy !== "mycrm" && (
+          <>
+            {" "}スタッフの Instagram は <AdminLink to="instagram" /> で入れられます。
+          </>
+        )}
       </p>
+      <MycrmFixNote data={data} />
     </div>
   );
 }

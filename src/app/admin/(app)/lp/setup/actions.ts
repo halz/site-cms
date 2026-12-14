@@ -57,7 +57,7 @@ export async function startSetup(_: SetupFormState, fd: FormData): Promise<Setup
   try {
     const data = await lpHost.data.load({ live: false });
     title = setupTitle(data.shop.name);
-    const draft = buildTemplateDoc(template, undefined, availableSectionTypes(lpHost.features().sources));
+    const draft = buildTemplateDoc(template, undefined, availableSectionTypes((await lpHost.features()).sources));
     for (let i = 0; i < SLUG_TRIES && id === null; i++) {
       // 作るたびに一覧を読み直す(ほかで同じ URL 名が先に使われたときは、次の名前で作り直す)
       const pages = await listLpPages();
@@ -101,7 +101,7 @@ export async function reselectSetup(_: SetupFormState, fd: FormData): Promise<Se
   if (page.draft.sample?.template !== template.id) {
     const base = text(fd, "base");
     if (base !== page.updatedAt) return { error: CONFLICT };
-    const fresh = buildTemplateDoc(template, undefined, availableSectionTypes(lpHost.features().sources));
+    const fresh = buildTemplateDoc(template, undefined, availableSectionTypes((await lpHost.features()).sources));
     // それまでに足した写真は、新しい見本に写真を並べる場所があるときだけ移す(無いときは並ばない。手順 1 の画面で伝えてある)
     const { doc } = carryPhotos(fresh, galleryPhotos(page.draft));
     const saved = await saveSetupDraft(id, doc, page.updatedAt);

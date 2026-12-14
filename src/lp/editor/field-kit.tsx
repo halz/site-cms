@@ -19,13 +19,21 @@ export type FieldsProps<T extends LpSectionType> = {
 };
 
 /** お店のデータを直す場所(管理画面)へのリンク。行き先と名前は、載っているアプリが決める(src/lp/host/site.ts) */
-export function AdminLink({ to }: { to: LpAdminLink }) {
+export function AdminLink({ to, data }: { to: LpAdminLink; data?: Pick<LpData, "managedBy"> }) {
+  // MyCRM から取り込んでいるデータは、このアプリには直す画面が無い(MyCRM で直す)。リンクではなく名前だけを出す
+  if (data?.managedBy === "mycrm" && (to === "menus" || to === "staff" || to === "promotions")) return <span className="font-medium">MyCRM</span>;
   const { href, label } = lpSite.adminLinks[to];
   return (
     <Link href={href} target="_blank" className="text-foreground underline">
       {label}
     </Link>
   );
+}
+
+/** MyCRM から取り込んでいるデータの「直す場所」の案内(取り込んでいないときは何も出さない) */
+export function MycrmFixNote({ data }: { data: Pick<LpData, "managedBy"> }) {
+  if (data.managedBy !== "mycrm") return null;
+  return <p className="text-[12px] leading-relaxed text-soft">内容を直すときは MyCRM で直してください。取り込み直したあと(最大 10 分ほど)に、この LP にも反映されます。</p>;
 }
 
 /** そのセクションが使うデータの状態(Instagram・Google の接続など)。セクションの追加・内容の欄に出す。状態を持たない種類では何も出さない */

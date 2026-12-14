@@ -1,15 +1,20 @@
 "use client";
 
-import { AdminLink, type FieldsProps } from "@/lp/editor/field-kit";
+import { AdminLink, type FieldsProps, MycrmFixNote } from "@/lp/editor/field-kit";
 import { EyebrowField, TextField, Toggle } from "@/lp/editor/fields";
-import { MENU_CATEGORIES, MENU_CATEGORY_LABELS, yen } from "@/lp/host/format";
+import { groupInReceivedOrder } from "./group";
+import { MENU_CATEGORIES, menuCategoryLabel, yen } from "@/lp/host/format";
 
 /** 編集画面の「内容」の欄 */
 export function MenuFields({ section, doc, data, set }: FieldsProps<"menu">) {
   const p = section.props;
-  const groups = MENU_CATEGORIES.map((c) => ({ c, items: data.menus.filter((m) => m.category === c) })).concat([
-    { c: "other" as const, items: data.menus.filter((m) => !(MENU_CATEGORIES as readonly string[]).includes(m.category)) },
-  ]);
+  // MyCRM とつないでいるときは、届いた順(公開ページと同じ)。つないでいないときは今までの固定の順
+  const groups =
+    data.managedBy === "mycrm"
+      ? groupInReceivedOrder(data.menus).map((g) => ({ c: g.category, items: g.items }))
+      : MENU_CATEGORIES.map((c) => ({ c: c as string, items: data.menus.filter((m) => m.category === c) })).concat([
+          { c: "other", items: data.menus.filter((m) => !(MENU_CATEGORIES as readonly string[]).includes(m.category)) },
+        ]);
   const toggleMenu = (id: number, show: boolean) => set("hiddenMenuIds", show ? p.hiddenMenuIds.filter((x) => x !== id) : [...p.hiddenMenuIds, id], false);
   return (
     <div className="space-y-4">
@@ -25,7 +30,7 @@ export function MenuFields({ section, doc, data, set }: FieldsProps<"menu">) {
           .filter((g) => g.items.length)
           .map((g, gi) => (
             <div key={`${g.c}-${gi}`} className="space-y-1">
-              <p className="text-[11px] font-medium tracking-wide text-subtle">{MENU_CATEGORY_LABELS[g.c] ?? g.c}</p>
+              <p className="text-[11px] font-medium tracking-wide text-subtle">{menuCategoryLabel(g.c)}</p>
               {g.items.map((m) => (
                 <label key={m.id} className="flex items-center gap-2 text-[13px]">
                   <input type="checkbox" checked={!p.hiddenMenuIds.includes(m.id)} onChange={(e) => toggleMenu(m.id, e.target.checked)} className="size-4 accent-[var(--accent)]" />
@@ -37,9 +42,10 @@ export function MenuFields({ section, doc, data, set }: FieldsProps<"menu">) {
           ))}
         <p className="pt-1 text-[12px] leading-relaxed text-soft">
           名前・料金・説明は{" "}
-          <AdminLink to="menus" />{" "}
+          <AdminLink to="menus" data={data} />{" "}
           の内容がそのまま出ます（変えると LP にも反映されます）。
         </p>
+        <MycrmFixNote data={data} />
       </fieldset>
     </div>
   );

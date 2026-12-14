@@ -209,6 +209,8 @@ export const ACTION_LABELS: Record<string, string> = {
   "settings.sms": "SMS 連携の設定を変更",
   "settings.sms_feature": "SMS 送信の機能をオン・オフ",
   "settings.api_switches": "API のオン・オフを変更",
+  "settings.mycrm": "MyCRM 連携の設定を変更",
+  "settings.mycrm_disconnect": "MyCRM 連携を解除",
   "settings.lp_feature": "LP 作成の機能をオン・オフ",
   "settings.lp_redirect": "LP がオフの間の転送先を変更",
   // Instagram・Google 連携(LP 作成に含まれる)

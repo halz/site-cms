@@ -58,6 +58,11 @@ export const MENU_CATEGORY_LABELS: Record<string, string> = {
   other: "その他",
 };
 
+/** カテゴリ名の表示。辞書そのものが持つ項目だけを使い、知らない名前(MyCRM から来た `__proto__` `constructor` など)は、その文字のまま返す */
+export function menuCategoryLabel(category: string): string {
+  return Object.hasOwn(MENU_CATEGORY_LABELS, category) ? MENU_CATEGORY_LABELS[category] : category;
+}
+
 export const MENU_CATEGORIES = ["cut", "color", "perm", "treatment", "other"] as const;
 export type MenuCategory = (typeof MENU_CATEGORIES)[number];
 

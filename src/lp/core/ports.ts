@@ -94,7 +94,7 @@ export interface LpHost {
   /** 載っているアプリについての決まった値 */
   site: LpSite;
   /** このアプリで使える LP の機能(使うたびに読む) */
-  features(): LpFeatures;
+  features(): Promise<LpFeatures>;
 }
 
 /** このアプリで使える LP の機能 */
@@ -103,6 +103,8 @@ export type LpFeatures = {
   alwaysOn: boolean;
   /** このアプリが用意できるお店のデータ。使うデータがそろわない種類のセクションは、追加の画面に出さない */
   sources: readonly LpSourceName[];
+  /** お店のデータを、別のアプリ(MyCRM)から取り込んでいる。画面の「どこで直すか」の案内の言い方が変わる */
+  managedBy?: "mycrm";
   /** このアプリに予約のページがある(予約ボタンの行き先の既定)。無ければ、予約ボタンは外部の予約サイトか電話へ */
   webBooking: boolean;
 };

@@ -1,18 +1,21 @@
 // メニュー・料金(「設定 → メニュー・料金」から自動で反映)
 import type { LpSources } from "@/lp/core/doc";
-import { MENU_CATEGORIES, MENU_CATEGORY_LABELS, yen } from "@/lp/host/format";
+import { MENU_CATEGORIES, menuCategoryLabel, yen } from "@/lp/host/format";
+import { groupInReceivedOrder } from "./group";
 import { LeadHint, Headline, h2, LEGACY_LOOK, sectionPad, type SectionProps, wrap } from "@/lp/ui/section-kit";
 
-function groupMenus(menus: LpSources["menus"], hidden: number[]) {
+export function groupMenus(menus: LpSources["menus"], hidden: number[], receivedOrder = false) {
   const shown = menus.filter((m) => !hidden.includes(m.id));
+  // MyCRM とつないでいるとき: 届いた順のまま(カテゴリは最初に出てきた順)。知らないカテゴリ名もそのまま名前で出す
+  if (receivedOrder) return groupInReceivedOrder(shown).map((g) => ({ ...g, label: menuCategoryLabel(g.category) }));
   const known = MENU_CATEGORIES as readonly string[];
   const order = [...known, ...new Set(shown.map((m) => m.category).filter((c) => !known.includes(c)))];
-  return order.map((c) => ({ category: c, label: MENU_CATEGORY_LABELS[c] ?? c, items: shown.filter((m) => m.category === c) })).filter((g) => g.items.length > 0);
+  return order.map((c) => ({ category: c, label: menuCategoryLabel(c), items: shown.filter((m) => m.category === c) })).filter((g) => g.items.length > 0);
 }
 
 export function Menu({ section: s, data, text, editing, look: k = LEGACY_LOOK }: SectionProps<"menu">) {
   const p = s.props;
-  const groups = groupMenus(data.menus, p.hiddenMenuIds);
+  const groups = groupMenus(data.menus, p.hiddenMenuIds, data.managedBy === "mycrm");
   const duration = (min: number) => (p.showDuration ? <span className="text-[12px] text-(--lp-muted)">約 {min} 分</span> : null);
   return (
     <section className={`${sectionPad} bg-(--lp-surface)`} {...k.at("sec")}>

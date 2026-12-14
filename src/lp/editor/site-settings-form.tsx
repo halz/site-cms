@@ -25,10 +25,13 @@ const newId = () => Array.from(crypto.getRandomValues(new Uint8Array(5)), (b) =>
 export function LpSiteSettingsForm({
   value,
   webBooking,
+  mycrmBooking = false,
   canEdit,
 }: {
   value: { businessKind: string; bookingUrl: string | null; contacts?: LpContactMethod[] };
   webBooking: boolean;
+  /** MyCRM と連携していて、MyCRM の Web 予約がオン(空のときの行き先が MyCRM の予約ページになる) */
+  mycrmBooking?: boolean;
   canEdit: boolean;
 }) {
   const [state, action] = useActionState<LpSiteSettingsState, FormData>(saveLpSiteSettings, null);
@@ -59,7 +62,7 @@ export function LpSiteSettingsForm({
           <input id="bookingUrl" name="bookingUrl" type="url" inputMode="url" className="field" maxLength={500} defaultValue={value.bookingUrl ?? ""} placeholder="https://" />
           <p className="mt-1.5 text-[12px] text-soft">
             ページの「予約」のボタンが、この URL を開きます。
-            {webBooking ? "空のときは、この管理画面の Web 予約のページを開きます。" : "空のときは、電話をかけるボタンになります（電話番号が未設定なら出しません）。"}
+            {webBooking ? "空のときは、この管理画面の Web 予約のページを開きます。" : mycrmBooking ? "空のときは、MyCRM の Web 予約のページを開きます。" : "空のときは、電話をかけるボタンになります（電話番号が未設定なら出しません）。"}
           </p>
         </div>
         <div className="space-y-3" data-contacts>
