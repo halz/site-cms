@@ -318,12 +318,12 @@ export type PutStatusResult = { ok: true } | { ok: false; kind: StatusFailKind; 
  */
 export async function putSiteStatus(
   conn: { url: string; key: string },
-  payload: unknown,
+  body: string,
   deps: Deps = {},
 ): Promise<PutStatusResult> {
   return withGuardedResponse<PutStatusResult>(
     conn,
-    { method: "PUT", path: STATUS_PATH, headers: { "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify(payload) },
+    { method: "PUT", path: STATUS_PATH, headers: { "Content-Type": "application/json", Accept: "application/json" }, body },
     deps,
     async (res) => {
       await res.body?.cancel().catch(() => {}); // 返事の本文は読まない

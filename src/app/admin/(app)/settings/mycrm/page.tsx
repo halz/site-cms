@@ -42,7 +42,7 @@ export default async function MycrmSettingsPage() {
             公開ページには、{hours === null ? "MyCRM の内容はまだ出ていません" : "最後に取り込めた内容を出しています"}。下の「最新の失敗」を確かめてください。
           </p>
         )}
-        <dl className="grid gap-2 text-[13px] sm:grid-cols-[9rem_1fr]">
+        <dl className="grid gap-2 text-[13px] sm:grid-cols-[max-content_1fr] sm:gap-x-6">
           <dt className="text-soft">最後に取り込めた時刻</dt>
           <dd data-mycrm-last-ok>{dt(imp?.fetchedAt ?? null)}</dd>
           <dt className="text-soft">取り込んだ内容</dt>

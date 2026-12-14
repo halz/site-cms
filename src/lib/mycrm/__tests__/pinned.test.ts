@@ -483,7 +483,7 @@ describe("2-1(直し 3 回目): Content-Length が大きすぎて返すときも
 });
 
 describe("S3a: 状態の通知(PUT)も、同じ守りつきの道を通る", () => {
-  const payload = { version: 1, pages: [{ title: "ホーム" }] };
+  const payload = JSON.stringify({ version: 1, pages: [{ title: "ホーム" }] }); // 組み立て済みの文字列
 
   it("確かめた公開のアドレスにだけ繋ぎ、本文を送る(content-length つき)。GET は今までどおり本文なし", async () => {
     const net = fakeNet({ dnsAtConnect: () => INNER_IP, body: '{"ok":true}' });
@@ -498,8 +498,8 @@ describe("S3a: 状態の通知(PUT)も、同じ守りつきの道を通る", () 
     const h = o.headers as Record<string, string>;
     expect(h.authorization).toBe(`Bearer ${KEY}`);
     expect(h["content-type"]).toBe("application/json");
-    expect(h["content-length"]).toBe(String(Buffer.byteLength(JSON.stringify(payload))));
-    expect(net.bodies).toEqual([JSON.stringify(payload)]);
+    expect(h["content-length"]).toBe(String(Buffer.byteLength(payload)));
+    expect(net.bodies).toEqual([payload]);
     // GET(取り込み)は本文なし
     const net2 = fakeNet();
     await fetchSiteData({ url: ORIGIN, key: KEY }, { resolve, allowLocal: false, httpsRequest: net2.request });

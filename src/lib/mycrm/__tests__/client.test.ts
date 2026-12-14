@@ -113,7 +113,8 @@ describe("fetchSiteData: 宛先の制限", () => {
 });
 
 describe("putSiteStatus: 状態の通知(PUT)", () => {
-  const payload = { version: 1, adminUrl: null, siteEnabled: true, siteUrl: null, pagesTotal: 0, pages: [] };
+  const payloadObj = { version: 1, adminUrl: null, siteEnabled: true, siteUrl: null, pagesTotal: 0, pages: [] };
+  const payload = JSON.stringify(payloadObj); // putSiteStatus は、組み立て済みの文字列をそのまま送る
   const put = (f: typeof fetch, extra: Parameters<typeof putSiteStatus>[2] = {}) => putSiteStatus({ url: ORIGIN, key: KEY }, payload, { fetch: f, resolve: publicDns, allowLocal: false, ...extra });
   const status = (n: number) => (async () => new Response('{"secret":"x"}', { status: n })) as unknown as typeof fetch;
 
@@ -129,7 +130,8 @@ describe("putSiteStatus: 状態の通知(PUT)", () => {
     const h = init.headers as Record<string, string>;
     expect(h.Authorization).toBe(`Bearer ${KEY}`);
     expect(h["Content-Type"]).toBe("application/json");
-    expect(JSON.parse(String(init.body))).toEqual(payload);
+    expect(String(init.body)).toBe(payload);
+    expect(JSON.parse(String(init.body))).toEqual(payloadObj);
     expect(url).not.toContain(KEY);
     expect(String(init.body)).not.toContain(KEY);
   });

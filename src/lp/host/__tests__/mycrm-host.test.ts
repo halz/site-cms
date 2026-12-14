@@ -250,6 +250,19 @@ describe("S3a: 取り込みのあと、MyCRM へ状態を送る", () => {
     expect(JSON.stringify(imp)).not.toContain(KEY);
   });
 
+  it("ページが 100 件・日本語 100 字の名前でも、実際に送る本文は 32,000 バイト以下(pagesTotal は全体の数のまま)", async () => {
+    await db.run((await import("drizzle-orm")).sql`DELETE FROM lp_pages`);
+    for (let i = 0; i < 100; i++) await addPage(`p${i}`, "あ".repeat(100), true);
+    expect(await connect()).toMatchObject({ status: "ok" });
+    expect(puts()).toHaveLength(1);
+    const text = String((puts()[0][1] as RequestInit).body);
+    expect(new TextEncoder().encode(text).length).toBeLessThanOrEqual(32_000);
+    const sent = JSON.parse(text);
+    expect(sent.pagesTotal).toBe(100);
+    expect(sent.pages.length).toBeGreaterThanOrEqual(1);
+    expect(sent.pages.length).toBeLessThan(100);
+  });
+
   it("送り先は、取り込みに使った URL だけ(取り込みと同じ宛先・同じ順で 2 回)", async () => {
     await connect();
     expect(fetchMock.mock.calls.map(([u]) => u)).toEqual([SITE_DATA, SITE_STATUS]);

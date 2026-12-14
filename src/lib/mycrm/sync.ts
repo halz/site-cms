@@ -3,7 +3,7 @@ import { fetchSiteData, putSiteStatus } from "./client";
 import type { FailKind } from "./format";
 import { claimImport, finishImportFail, finishImportOk, getConn, getImportRow, getKey, isFreshImport, recordStatusResult } from "./store";
 import type { MycrmSnapshot } from "./schema";
-import { buildStatusPayload } from "./status";
+import { buildStatusPayload, serializeStatusPayload } from "./status";
 
 export type ImportOutcome =
   | { status: "off" } // スイッチがオフ・未設定
@@ -24,7 +24,7 @@ async function sendStatus(conn: { url: string; gen: string | null }, key: string
     const lp = await import("@/lp/public");
     const [pages, settings] = await Promise.all([lp.listLpPageBriefs(), lp.getLpSettings()]);
     const payload = buildStatusPayload({ pages, lpHosts: lp.lpHosts(), adminOrigin: settings.adminOrigin ?? null, siteEnabled: settings.enabled });
-    const res = await putSiteStatus({ url: conn.url, key }, payload);
+    const res = await putSiteStatus({ url: conn.url, key }, serializeStatusPayload(payload));
     if (res.ok) {
       await recordStatusResult(conn, { ok: true });
       return;

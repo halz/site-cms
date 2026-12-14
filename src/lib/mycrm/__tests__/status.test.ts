@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { LpPageBrief } from "@/lp/public";
-import { buildStatusPayload, STATUS_MAX_PAGES, STATUS_MAX_TITLE, truncateTitle } from "../status";
+import { buildStatusPayload, serializeStatusPayload, STATUS_MAX_BYTES, STATUS_MAX_PAGES, STATUS_MAX_TITLE, STATUS_MAX_URL, truncateTitle } from "../status";
 
 const page = (over: Partial<LpPageBrief> = {}): LpPageBrief => ({ slug: "about", title: "会社案内", isHome: false, published: true, updatedAt: "2026-03-04T05:06:07.000Z", ...over });
 const base = { lpHosts: [] as string[], adminOrigin: "https://cms.example.com", siteEnabled: true };
@@ -86,5 +86,59 @@ describe("buildStatusPayload: 送る内容", () => {
     const p = buildStatusPayload({ ...base, pages: [page()] });
     expect(Object.keys(p).sort()).toEqual(["adminUrl", "pages", "pagesTotal", "siteEnabled", "siteUrl", "version"]);
     expect(Object.keys(p.pages[0]).sort()).toEqual(["home", "published", "title", "updatedAt", "url"]);
+  });
+});
+
+describe("serializeStatusPayload: 送る文字列は 32,000 バイト以下(UTF-8)", () => {
+  const bytes = (t: string) => new TextEncoder().encode(t).length;
+  const many = (n: number, title: (i: number) => string, slug: (i: number) => string = (i) => `p${i}`) =>
+    Array.from({ length: n }, (_, i) =>
+      page({ slug: slug(i), title: title(i), isHome: i === 0, updatedAt: new Date(Date.UTC(2026, 0, 1) - i * 60_000).toISOString() }),
+    );
+  const check = (pages: LpPageBrief[], opts: Partial<typeof base> = {}) => {
+    const payload = buildStatusPayload({ ...base, ...opts, pages });
+    const text = serializeStatusPayload(payload);
+    const parsed = JSON.parse(text) as typeof payload;
+    expect(bytes(text)).toBeLessThanOrEqual(STATUS_MAX_BYTES);
+    expect(parsed.pages.length).toBeGreaterThanOrEqual(1);
+    expect(parsed.pagesTotal).toBe(pages.length); // 全体の数のまま
+    expect(parsed.pages).toEqual(payload.pages.slice(0, parsed.pages.length)); // 並びはそのまま・前から残る(ホームが先、新しい順)
+    return { text, parsed, payload };
+  };
+
+  it("100 件 × 日本語 100 字: 41,716 バイトあったものが、上限以下に収まる(件数は減るが、1 件以上残る)", () => {
+    const pages = many(100, () => "あ".repeat(100));
+    const full = buildStatusPayload({ ...base, pages });
+    expect(bytes(JSON.stringify(full))).toBeGreaterThan(STATUS_MAX_BYTES); // 直す前の送る文字列は上限を超えていた
+    const { parsed } = check(pages);
+    expect(parsed.pages.length).toBeLessThan(100);
+    expect(parsed.pages[0].home).toBe(true);
+  });
+
+  it("100 件 × 日本語 200 字・絵文字だけの名前(1 文字 4 バイト・UTF-16 で 2)・長い URL との組み合わせ", () => {
+    check(many(100, () => "あ".repeat(STATUS_MAX_TITLE)));
+    check(many(100, () => "😀".repeat(STATUS_MAX_TITLE / 2)));
+    // 2048 文字に近い公開 URL(ホストの長さと slug の長さで)
+    const longSlug = "s".repeat(1900);
+    const { parsed } = check(many(100, () => "あ".repeat(STATUS_MAX_TITLE), (i) => `${longSlug}${i}`), { lpHosts: ["www.example.org"] });
+    expect(parsed.pages.every((p) => !p.url || p.url.length <= STATUS_MAX_URL)).toBe(true);
+    // 日本語の名前 + 長い URL + 絵文字の混在
+    check(many(100, (i) => (i % 2 ? "😀".repeat(100) : "あ".repeat(200)), (i) => `${"s".repeat(1500)}${i}`));
+  });
+
+  it("小さい一覧は 1 件も減らず、今までと同じ文字列(JSON.stringify と一致)", () => {
+    const payload = buildStatusPayload({ ...base, pages: many(5, (i) => `ページ${i}`) });
+    expect(serializeStatusPayload(payload)).toBe(JSON.stringify(payload));
+    const empty = buildStatusPayload({ ...base, pages: [] });
+    expect(serializeStatusPayload(empty)).toBe(JSON.stringify(empty));
+  });
+
+  it("上限ちょうど・1 バイト超えの境目: 収まる最大の件数まで残す(後ろから減らす)", () => {
+    const payload = buildStatusPayload({ ...base, pages: many(40, (i) => `ページ${i}`) });
+    const full = JSON.stringify(payload);
+    expect(serializeStatusPayload(payload, bytes(full))).toBe(full); // ちょうど: 減らさない
+    const less = JSON.parse(serializeStatusPayload(payload, bytes(full) - 1)) as typeof payload;
+    expect(less.pages).toHaveLength(39); // 1 バイト足りなければ、最後の 1 件だけ減る
+    expect(less.pagesTotal).toBe(40);
   });
 });

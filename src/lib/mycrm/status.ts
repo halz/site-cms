@@ -8,6 +8,8 @@ export const STATUS_VERSION = 1;
 export const STATUS_MAX_PAGES = 100;
 export const STATUS_MAX_TITLE = 200;
 export const STATUS_MAX_URL = 2048;
+/** 送る文字列(UTF-8)の上限。受ける側の上限(32 KiB = 32,768 バイト)より小さくして余裕を持つ */
+export const STATUS_MAX_BYTES = 32_000;
 
 export type StatusPayload = {
   version: typeof STATUS_VERSION;
@@ -68,4 +70,25 @@ export function buildStatusPayload(input: { pages: LpPageBrief[]; lpHosts: strin
     pagesTotal: input.pages.length,
     pages,
   };
+}
+
+const utf8Bytes = (s: string): number => new TextEncoder().encode(s).length;
+
+/**
+ * 送る文字列を 1 回だけ作る(JSON)。実際に送る文字列の UTF-8 のバイト数が STATUS_MAX_BYTES 以下に収まるまで、pages を後ろから減らす
+ * (並びはそのまま = ホームが先・あとは更新の新しい順なので、残るのは新しいページ)。pagesTotal は全体の数のまま。名前は切らない。
+ * 数えたものと送るものが別にならないよう、送る側(putSiteStatus)はこの文字列をそのまま送る
+ */
+export function serializeStatusPayload(payload: StatusPayload, maxBytes = STATUS_MAX_BYTES): string {
+  const text = JSON.stringify(payload);
+  if (utf8Bytes(text) <= maxBytes) return text;
+  // 後ろから減らして、収まる最大の件数を二分探索(件数が増えるほど大きくなる)
+  let lo = 0;
+  let hi = payload.pages.length;
+  while (lo < hi) {
+    const mid = Math.ceil((lo + hi) / 2);
+    if (utf8Bytes(JSON.stringify({ ...payload, pages: payload.pages.slice(0, mid) })) <= maxBytes) lo = mid;
+    else hi = mid - 1;
+  }
+  return JSON.stringify({ ...payload, pages: payload.pages.slice(0, lo) });
 }

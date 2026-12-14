@@ -457,6 +457,16 @@ test("9. スタッフ(Godmode ではない)は、設定の画面を開けない"
 /** 証拠用の画像(MYCRM_SHOTS を渡したときだけ): 幅 320・390、明るい・暗い。はみ出しと、ボタンの高さ 44px 以上も確かめる */
 async function shotSettings(page: Page) {
   await open(page);
+  // 幅 1280: 「状態」の見出し(MyCRM へ状態を送った時刻)が 1 行のまま(「時刻」だけ次の行へ折れない)
+  await page.setViewportSize({ width: 1280, height: 900 });
+  const label = page.locator("dt", { hasText: "MyCRM へ状態を送った時刻" });
+  await expect(label).toBeVisible();
+  if (SHOTS) {
+    mkdirSync(SHOTS, { recursive: true });
+    await page.screenshot({ path: join(SHOTS, "settings-1280-light.png"), fullPage: true });
+  }
+  expect((await label.boundingBox())!.height, "幅 1280: 見出しは 1 行(24px 未満)").toBeLessThan(24);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), "幅 1280: 横にはみ出さない").toBeLessThanOrEqual(0);
   for (const w of [320, 390]) {
     await page.setViewportSize({ width: w, height: 900 });
     for (const theme of ["light", "dark"]) {
