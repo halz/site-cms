@@ -8,6 +8,7 @@ import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import type { Locator, Page } from "@playwright/test";
 import { DEFAULT_LP_HEADER, normalizeLpDoc, siteHeaderOf } from "@/lp/core/doc";
+import { phoneDigits } from "@/lp/core/phone";
 import { SNS_LOAD_TIMEOUT_MS } from "@/lp/core/sns";
 import { LP_STYLE_IDS } from "@/lp/core/style";
 import { expect, openDb, test } from "./fixtures";
@@ -951,6 +952,97 @@ test.describe("電話番号の行(設定の補足の注意書き・番号の途�
         const tels = got.ld.flatMap((t) => { const j = JSON.parse(t) as { telephone?: string } | { telephone?: string }[]; return (Array.isArray(j) ? j : [j]).map((x) => x.telephone).filter((x): x is string => !!x); });
         expect(tels.length, `${phone}: 構造化データに telephone がある`).toBeGreaterThan(0);
         for (const t of tels) expect(t.normalize("NFKC").replace(/\D/g, ""), `${phone}: telephone も番号だけ(全角の数字は、数字として読む)`).toBe(want.slice(4));
+      }
+    } finally {
+      await writeSetting("shop", { ...base, shopName: "テスト美容室", shopPhone: "03-1234-5678", shopAddress: "東京都千代田区1-1" });
+    }
+  });
+
+  // 決め 8(D その 3 の B): かっこでない補足つきの電話。番号の塊(半角の数字・+・かっこ・ハイフンだけで 5〜14 文字)を、途中で折り返さない箱に入れる
+  const NOTE_CHUNK = /^[+\d()-]{5,14}$/;
+  const NOTE_PHONES = ["03-1234-5678 / 090-1234-5678", "TEL 03-1234-5678 平日のみ", "03-1234-5678 受付 10 時〜", "03-1234-5678 10:00〜18:00", "+81 (0)3-1234-5678 受付 10 時〜"];
+  /** 箱を足さない電話(今までどおり文字のまま): 番号だけ・全角の数字・空白のない並び・変わった横線(U+2011)・15 文字と 16 文字の塊(上の限りの外。HTML は main と同じ) */
+  const NO_BOX_PHONES = ["03-1234-5678", "０３−１２３４−５６７８ 受付", "03-1234-5678/090-1234-5678", "03\u20111234\u20115678 受付 10 時〜", "+81-3-1234-5678 受付 10 時〜", "+81-90-1234-5678 受付 10 時〜"];
+
+  test("かっこのない補足つきの電話: 番号の塊は途中で折り返さない・補足は残る・横にはみ出さない・押せる高さは変わらない(幅 320・390 × 従来・ナチュラル・ボールド × 情報の表・「面」・アクセス)。番号だけ・全角・空白なしは箱を足さない。行き先は番号だけ", async ({ page }) => {
+    test.setTimeout(240_000);
+    await setLp({});
+    const base = baseline!.shop.value ? (JSON.parse(baseline!.shop.value) as object) : {};
+    try {
+      for (const [i, phone] of [...NOTE_PHONES, ...NO_BOX_PHONES].entries()) {
+        const noBox = NO_BOX_PHONES.includes(phone);
+        const chunks = phone.split(/\s+/).filter((c) => NOTE_CHUNK.test(c));
+        if (!noBox) expect(chunks.length, `${phone}: 番号の塊がある(この試験の前提)`).toBeGreaterThan(0);
+        await writeSetting("shop", { ...base, shopName: "テスト美容室", shopPhone: phone, shopAddress: "東京都千代田区1-1" });
+        for (const style of [null, "natural", "bold"] as const) {
+          const doc = normalizeLpDoc({
+            meta: { title: "", description: "" },
+            ...(style ? { theme: { palette: "linen", font: "style", style, color: { kind: "style" } } } : {}),
+            sections: [
+              { id: "h1", type: "hero", props: { title: "テスト店のご案内" } },
+              { id: "info1", type: "info", variant: "table", props: { heading: "店舗情報", rows: [], shopRows: true } },
+              { id: "info2", type: "info", variant: "panel", props: { heading: "地図の面", rows: [], shopRows: true } },
+              { id: "acc1", type: "access", props: {} },
+            ],
+          });
+          const pageSlug = slug(`pnote${i}-${style ?? "legacy"}`);
+          await insertPage(created, pageSlug, `p10 電話の塊 ${i} ${style ?? "従来"}`, doc);
+          for (const width of [320, 390]) {
+            await page.setViewportSize({ width, height: 900 });
+            await page.goto(`/${pageSlug}`);
+            // 電話のリンク(情報の表・「面」・アクセス)の、箱・行・高さ・行き先を、今の状態と、箱の「折り返さない」をなくした状態(= 変える前と同じ折れ方)の両方で測る
+            const measure = () =>
+              page.evaluate(() => {
+                return Array.from(document.querySelectorAll('a[href^="tel:"]')).flatMap((a) => {
+                  const heading = a.closest("section")?.querySelector("h2")?.textContent;
+                  const where = heading === "店舗情報" ? "info" : heading === "地図の面" ? "panel" : heading === "アクセス・営業時間" ? "access" : null;
+                  if (!where) return [];
+                  const boxes = Array.from(a.querySelectorAll(".whitespace-nowrap"));
+                  const tops = (e: Element) => new Set(Array.from(e.getClientRects()).map((r) => Math.round(r.top))).size;
+                  return [{
+                    where,
+                    text: a.textContent ?? "",
+                    href: a.getAttribute("href") ?? "",
+                    boxes: boxes.map((b) => b.textContent ?? ""),
+                    boxLines: boxes.map(tops),
+                    linkLines: (() => {
+                      const rg = document.createRange();
+                      rg.selectNodeContents(a);
+                      return new Set(Array.from(rg.getClientRects()).filter((r) => r.width > 0).map((r) => Math.round(r.top))).size;
+                    })(),
+                    height: a.getBoundingClientRect().height,
+                  }];
+                });
+              });
+            const now = await measure();
+            const fit = await page.evaluate(() => ({ ok: document.documentElement.scrollWidth <= window.innerWidth, ld: Array.from(document.querySelectorAll('script[type="application/ld+json"]')).map((x) => x.textContent ?? "") }));
+            const tag = await page.addStyleTag({ content: ".whitespace-nowrap{white-space:normal !important}" });
+            const before = await measure();
+            await tag.evaluate((e) => (e as Element).remove());
+            const key = `幅 ${width}・${phone}・${style ?? "従来"}`;
+            expect(fit.ok, `${key}: 横にはみ出さない`).toBe(true);
+            expect(now.map((r) => r.where).sort(), `${key}: 情報の表・「面」(表の行と大きな電話の 2 つ)・アクセスに電話がある`).toEqual(["access", "info", "panel", "panel"]);
+            for (const [k, r] of now.entries()) {
+              const b = before[k];
+              const at = `${key}・${r.where}`;
+              expect(r.text, `${at}: 電話の文字は、補足も含めて全部残る`).toBe(phone);
+              if (noBox) {
+                expect(r.boxes, `${at}: 箱を足さない(HTML は今までどおり)`).toEqual([]);
+              } else {
+                expect(r.boxes.slice().sort(), `${at}: 番号の塊だけが箱に入る`).toEqual(chunks.slice().sort());
+                for (const [j, n] of r.boxLines.entries()) expect(n, `${at}: 番号の塊「${r.boxes[j]}」は 1 行`).toBe(1);
+                // 押せる箱の高さは、行の数が同じなら変えない(箱を足したことで、押せる範囲が変わらない)
+                if (b.linkLines === r.linkLines) expect(Math.abs(r.height - b.height), `${at}: 押せる高さは今までと同じ`).toBeLessThanOrEqual(0.5);
+              }
+              if (style) expect(r.height, `${at}: 押せる高さは 44px 以上`).toBeGreaterThanOrEqual(44);
+              expect(r.href, `${at}: 行き先は番号だけ`).toBe(`tel:${phoneDigits(phone)}`);
+              expect(r.href, `${at}: 行き先は数字と + だけ`).toMatch(/^tel:\+?\d+$/);
+            }
+            const tels = fit.ld.flatMap((t) => { const j = JSON.parse(t) as { telephone?: string } | { telephone?: string }[]; return (Array.isArray(j) ? j : [j]).map((x) => x.telephone).filter((x): x is string => !!x); });
+            expect(tels.length, `${key}: 構造化データに telephone がある`).toBeGreaterThan(0);
+            for (const t of tels) expect(t.normalize("NFKC").replace(/\D/g, ""), `${key}: telephone は変わらない(番号だけ)`).toBe(phoneDigits(phone).replace(/\D/g, ""));
+          }
+        }
       }
     } finally {
       await writeSetting("shop", { ...base, shopName: "テスト美容室", shopPhone: "03-1234-5678", shopAddress: "東京都千代田区1-1" });
