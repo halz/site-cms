@@ -22,6 +22,7 @@ import {
   type LpSiteHeader,
 } from "@/lp/core/doc";
 import { setHeader, setHeaderLinkLabel, toggleHeaderLink } from "@/lp/core/edit";
+import { phoneDigits } from "@/lp/core/phone";
 import { ButtonField, ImageField, Toggle } from "./fields";
 import { headerFor, isMultiPage, type LpSiteView } from "@/lp/core/site";
 import { resolveTheme } from "@/lp/core/style";
@@ -62,7 +63,7 @@ export function HeaderControls({
   pageId: number;
   linksSlot?: ReactNode;
 }) {
-  const hasPhone = data.shop.phone.replace(/[^\d+]/g, "") !== "";
+  const hasPhone = phoneDigits(data.shop.phone) !== "";
   return (
     <>
       <Toggle label="スクロールしたときに、上にヘッダーを出す" checked={h.enabled} onChange={(v) => set({ enabled: v })} hint="店名・ページ内のリンク・予約のボタンなどを、画面の上にまとめて出します。" />

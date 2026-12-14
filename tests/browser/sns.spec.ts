@@ -958,6 +958,86 @@ test.describe("電話番号の行(設定の補足の注意書き・番号の途�
     }
   });
 
+  // 見た目ではない分 その 3 の A: 全角の数字・ふつうと違う横線の電話も、番号として読む(公開ページの行き先・構造化データ・編集画面の「未設定」)
+  const READ_PHONES = ["０３−１２３４−５６７８", "03—1234—5678", "０３−１２３４−５６７８（受付 １０ 時〜）"];
+
+  test("全角の数字・ふつうと違う横線の電話: 公開ページのどの電話のリンクも tel:0312345678(見える文字は入力のまま)。構造化データの telephone は半角の番号だけ(03-1234-5678)", async ({ page }) => {
+    await setLp({});
+    const base = baseline!.shop.value ? (JSON.parse(baseline!.shop.value) as object) : {};
+    const header = siteHeaderOf({ ...DEFAULT_LP_HEADER, show: "always", phone: true, showButton: true, button: { label: "お電話はこちら", kind: "tel", url: "" } });
+    const doc = normalizeLpDoc({
+      meta: { title: "", description: "" },
+      sections: [
+        { id: "h1", type: "hero", props: { title: "テスト店のご案内" } },
+        { id: "info1", type: "info", variant: "table", props: { heading: "店舗情報", rows: [], shopRows: true } },
+        { id: "info2", type: "info", variant: "panel", props: { heading: "地図の面", rows: [], shopRows: true } },
+        { id: "acc1", type: "access", props: {} },
+        { id: "cta1", type: "cta", props: { heading: "お電話で", body: "", button: { label: "電話する", kind: "tel", url: "" } } },
+      ],
+    });
+    try {
+      await writeSetting("lp-site", { nav: { kind: "pages", homeLabel: "ホーム", items: [], autoAdd: true }, footer: { pages: true, hours: true, sns: false, note: "" }, header });
+      for (const [i, phone] of READ_PHONES.entries()) {
+        await writeSetting("shop", { ...base, shopName: "テスト美容室", shopPhone: phone, shopAddress: "東京都千代田区1-1" });
+        const name = slug(`telread-${i}`);
+        await insertPage(created, name, `p10 電話を読む ${i}`, doc);
+        await page.setViewportSize({ width: 1100, height: 900 });
+        await page.goto(`/${name}`);
+        const got = await page.evaluate(() => {
+          const links = Array.from(document.querySelectorAll('a[href^="tel:"]')).map((a) => {
+            const heading = a.closest("section")?.querySelector("h2")?.textContent ?? "";
+            const where = a.closest("header") ? "header" : a.closest("footer") ? "footer" : heading === "店舗情報" ? "info" : heading === "地図の面" ? "panel" : heading === "お電話で" ? "cta" : heading === "アクセス・営業時間" ? "access" : "other";
+            return { where, href: a.getAttribute("href") };
+          });
+          const ld = Array.from(document.querySelectorAll('script[type="application/ld+json"]')).map((s) => s.textContent ?? "");
+          return { links, ld };
+        });
+        const places = new Set(got.links.map((l) => l.where));
+        for (const w of ["header", "footer", "info", "panel", "access", "cta"]) expect(places.has(w), `${phone}: ${w} に電話のリンクがある`).toBe(true);
+        for (const l of got.links) expect(l.href, `${phone}: ${l.where} の行き先は番号だけ(半角)`).toBe("tel:0312345678");
+        const tels = got.ld.flatMap((t) => { const j = JSON.parse(t) as { telephone?: string } | { telephone?: string }[]; return (Array.isArray(j) ? j : [j]).map((x) => x.telephone).filter((x): x is string => !!x); });
+        expect(tels.length, `${phone}: 構造化データに telephone がある`).toBeGreaterThan(0);
+        for (const t of tels) expect(t, `${phone}: telephone は半角の番号だけ`).toBe("03-1234-5678");
+        // 情報の表に出る電話の文字は、入力のまま(行き先だけ半角)
+        const shown = await page.locator('a[href^="tel:"]').evaluateAll((as) => as.filter((a) => a.closest("section")?.querySelector("h2")?.textContent === "店舗情報").map((a) => a.textContent ?? ""));
+        expect(shown.length, `${phone}: 情報の表に電話のリンクがある`).toBeGreaterThan(0);
+        for (const t of shown) expect(t.replace(/\s/g, ""), `${phone}: 見える文字は入力のまま`).toContain(phone.split("（")[0].replace(/\s/g, ""));
+      }
+    } finally {
+      await writeSetting("shop", { ...base, shopName: "テスト美容室", shopPhone: "03-1234-5678", shopAddress: "東京都千代田区1-1" });
+      await setSite(false);
+    }
+  });
+
+  test("全角の数字・ふつうと違う横線の電話: ヘッダーの設定の画面で、「電話」の説明とボタンの行き先の注意が「未設定」にならない。電話が空なら「未設定」と出る", async ({ page }) => {
+    await setLp({});
+    const base = baseline!.shop.value ? (JSON.parse(baseline!.shop.value) as object) : {};
+    const header = siteHeaderOf({ ...DEFAULT_LP_HEADER, show: "always", phone: true, showButton: true, button: { label: "お電話はこちら", kind: "tel", url: "" } });
+    try {
+      await writeSetting("lp-site", { nav: { kind: "pages", homeLabel: "ホーム", items: [], autoAdd: true }, footer: { pages: true, hours: true, sns: false, note: "" }, header });
+      await page.setViewportSize({ width: 1280, height: 900 });
+      for (const phone of [...READ_PHONES, ""]) {
+        await writeSetting("shop", { ...base, shopName: "テスト美容室", shopPhone: phone, shopAddress: "東京都千代田区1-1" });
+        await page.goto("/admin/lp/site/header");
+        const hint = page.getByText("PC の広い画面では番号も出します");
+        const unset = page.getByText("お店の電話番号が未設定のため出せません");
+        const noteUnset = page.getByText("お店の電話番号が未設定のため、ボタンは表示されません");
+        if (phone) {
+          await expect(hint, `${phone}: 電話の説明は番号を出すと言う`).toBeVisible();
+          await expect(unset, `${phone}: 未設定とは言わない`).toHaveCount(0);
+          await expect(noteUnset, `${phone}: ボタンの注意も未設定とは言わない`).toHaveCount(0);
+        } else {
+          await expect(unset, "空の電話は未設定と言う").toBeVisible();
+          await expect(noteUnset, "空の電話はボタンの注意も出る").toBeVisible();
+          await expect(hint).toHaveCount(0);
+        }
+      }
+    } finally {
+      await writeSetting("shop", { ...base, shopName: "テスト美容室", shopPhone: "03-1234-5678", shopAddress: "東京都千代田区1-1" });
+      await setSite(false);
+    }
+  });
+
   // 決め 8(D その 3 の B): かっこでない補足つきの電話。番号の塊(半角の数字・+・かっこ・ハイフンだけで 5〜14 文字)を、途中で折り返さない箱に入れる
   const NOTE_CHUNK = /^[+\d()-]{5,14}$/;
   const NOTE_PHONES = ["03-1234-5678 / 090-1234-5678", "TEL 03-1234-5678 平日のみ", "03-1234-5678 受付 10 時〜", "03-1234-5678 10:00〜18:00", "+81 (0)3-1234-5678 受付 10 時〜"];

@@ -1,7 +1,7 @@
 // 構造化データ(JSON-LD。P9a)。お店の情報とパンくずを、検索サービスに伝える形にする(純関数)。
 // 決まり(spec/p9a-brief.md): 持っていない事実は書かない(geo・priceRange・servesCuisine は出さない)。店名か住所が空なら店舗情報は出さない。
 // FAQPage・料金・メニューの品・人・評価・Article・ProfessionalService は出さない。
-import { phoneNumberPart } from "./phone";
+import { phoneForData } from "./phone";
 import type { SchemaType } from "./seo-settings";
 
 type Json = string | number | boolean | null | Json[] | { [k: string]: Json };
@@ -55,7 +55,7 @@ export function buildShopJsonLd(i: ShopLdInput): Json | null {
     url: i.url,
   };
   const tel = i.phone.trim();
-  if (tel) out.telephone = phoneNumberPart(tel) ?? tel;
+  if (tel) out.telephone = phoneForData(tel); // 番号が読めるときは番号の部分だけを半角で(読めないときは入力のまま)
   const hours = openingHoursSpec(i.shop);
   if (hours) out.openingHoursSpecification = hours;
   const sameAs = [...new Set(i.sameAs.filter(isHttpUrl))];

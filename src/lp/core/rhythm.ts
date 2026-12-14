@@ -7,6 +7,7 @@
 import type { LpData, LpSection } from "./doc";
 import { staffForLp } from "./doc";
 import { resolveContacts } from "./contacts";
+import { phoneDigits } from "./phone";
 import { richPlain } from "./rich";
 import { planChapters } from "./chapters";
 import { areaShown } from "@/lp/sections/industry/area/def";
@@ -113,7 +114,7 @@ export function sectionMetrics(s: LpSection, data: LpData): LpMetrics {
     }
     case "access": {
       const { shop } = data;
-      const rows = (shop.address.trim() ? 1 : 0) + (shop.phone.replace(/[^\d+]/g, "") ? 1 : 0) + (s.props.showHours ? 1 + (shop.closedWeekdays.length ? 1 : 0) : 0);
+      const rows = (shop.address.trim() ? 1 : 0) + (phoneDigits(shop.phone) !== "" ? 1 : 0) + (s.props.showHours ? 1 + (shop.closedWeekdays.length ? 1 : 0) : 0);
       const map = s.props.showMap && Boolean(data.map.embedUrl || data.map.directionsUrl);
       return m(rows, 0, { media: map, table: rows > 0 });
     }
@@ -126,7 +127,7 @@ export function sectionMetrics(s: LpSection, data: LpData): LpMetrics {
     }
     case "info": {
       // 店舗情報から自動で入る行(住所・電話は空なら出ない / 営業時間はいつも / 定休日は設定があるとき)
-      const shopRows = s.props.shopRows ? (data.shop.address.trim() ? 1 : 0) + (data.shop.phone.replace(/[^\d+]/g, "") ? 1 : 0) + 1 + (data.shop.closedWeekdays.length ? 1 : 0) : 0;
+      const shopRows = s.props.shopRows ? (data.shop.address.trim() ? 1 : 0) + (phoneDigits(data.shop.phone) !== "" ? 1 : 0) + 1 + (data.shop.closedWeekdays.length ? 1 : 0) : 0;
       const n = shopRows + s.props.rows.filter((r) => r.value.trim()).length;
       return n ? m(n, 0, { table: true, media: s.variant === "panel" }) : NONE;
     }
