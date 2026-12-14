@@ -70,6 +70,13 @@ describe("太字とリンクの描き方", () => {
       expect(html, v).toContain(`>${v}<`);
     }
   });
+  it("文字のままの形の中に、リンクの形が入っていても、リンクにならない(新しいリンクを作らない)", () => {
+    for (const v of ["[x](foo[押す](https://evil.example))", "[x](備考[a](/access))"]) {
+      const html = sec(withBody(v), plainText);
+      expect(html, v).not.toContain("<a ");
+      expect(html, v).not.toContain("href=");
+    }
+  });
   it("リンクの中の太字・属性の注入", () => {
     const html = sec(withBody('[**予約**](https://example.com/"onmouseover="x)'), plainText);
     expect(html).not.toContain("onmouseover");

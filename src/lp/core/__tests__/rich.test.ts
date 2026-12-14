@@ -384,3 +384,43 @@ describe("行き先らしい形でない「[表示](行き先)」は、書いた
     expect(keepKnownLinks("元の文", "[こちら](https://evil.example/x) から")).toBe("こちら から");
   });
 });
+
+// ---- 文字のままの形の中から、新しいリンクが生まれない(カード t7b 追記 1 の G1) ----
+describe("文字のままの形「[表示](行き先らしくない)」の範囲の中では、リンクを作らない", () => {
+  const linkCount = (v: string) => parseRich(v).filter((n) => n.t === "link").length;
+  const plainRows: [string, string][] = [
+    ["[x](foo[押す](https://evil.example))", "main では「x)」でリンク 0。「押す」が外部リンクになってはいけない"],
+    ["[x](備考[a](/access))", "「a」が /access へのリンクになってはいけない"],
+    ["[x](foo[a)b](https://evil.example)", "「a)b」がリンクになってはいけない"],
+    ["[注](備**考)と**", "太字の閉じが範囲の外のため、太字にならない"],
+  ];
+  it.each(plainRows)("%j: 見える字・保存し直した値は入力と同じ。リンク 0。%s", (v) => {
+    expect(richPlain(v)).toBe(v);
+    expect(normalizeRich(v)).toBe(v);
+    expect(linkCount(v)).toBe(0);
+    expect(parseRich(v)).toEqual([t(v)]);
+    expect(richChars(v).markup).toBe(false);
+  });
+  it("`[x](備考[a](/access))[b](/menu)`: 範囲のうしろの [b](/menu) だけがリンク(main と同じ)", () => {
+    const v = "[x](備考[a](/access))[b](/menu)";
+    expect(richPlain(v)).toBe("[x](備考[a](/access))b");
+    expect(parseRich(v)).toEqual([t("[x](備考[a](/access))"), link("/menu", t("b"))]);
+    expect(linkCount(v)).toBe(1);
+    expect(normalizeRich(v)).toBe(v);
+  });
+  it("`[x](a**b)c**[y](https://e.com)**`: 「[x](a**b)c」+ 太字の「[y](https://e.com)」。リンク 0", () => {
+    const v = "[x](a**b)c**[y](https://e.com)**";
+    expect(richPlain(v)).toBe("[x](a**b)c[y](https://e.com)");
+    expect(parseRich(v)).toEqual([t("[x](a**b)c"), b("[y](https://e.com)")]);
+    expect(linkCount(v)).toBe(0);
+    expect(normalizeRich(v)).toBe(v);
+  });
+  it.each(["[x](foo[押す](https://evil.example))", "[x](備考[a](/access))"])("%j: 道具を全体に掛けても見える字が同じ。AI の案に入れても入力のまま", (v) => {
+    const bold = toggleBold(v, 0, v.length)!;
+    expect(richPlain(bold.value)).toBe(v);
+    expect(parseRich(bold.value)).toEqual([b(v)]);
+    const linked = setLink(v, 0, v.length, "/menu")!;
+    expect(richPlain(linked.value)).toBe(v);
+    expect(keepKnownLinks("元の文", v)).toBe(v);
+  });
+});

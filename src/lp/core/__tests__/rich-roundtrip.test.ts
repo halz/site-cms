@@ -99,7 +99,7 @@ describe("書き戻しの規則", () => {
 
 // ---- 乱数(同じ種で毎回同じ並び。ズレたら入力を表示する) ----
 const RUNS = 20000;
-const PIECES = ["**", "*", "[", "]", "(", ")", "\\", "\\\\", "\\*", "\\[", "\\]", "a", "あ", "😀", " ", "\n", "https://x.jp", "/p", "#", "#a", "javascript:x", "tel:03", "](", "](/m)", "](#)", "[a](/m)", "**a**", "[**a**](/m)", "\\[b](/m)", "\\*\\*b\\*\\*", "x y", "](備考)", "](1)", "[注](備考)", "[x](foo/bar)", "[**注**](備考)"];
+const PIECES = ["**", "*", "[", "]", "(", ")", "\\", "\\\\", "\\*", "\\[", "\\]", "a", "あ", "😀", " ", "\n", "https://x.jp", "/p", "#", "#a", "javascript:x", "tel:03", "](", "](/m)", "](#)", "[a](/m)", "**a**", "[**a**](/m)", "\\[b](/m)", "\\*\\*b\\*\\*", "x y", "](備考)", "](1)", "[注](備考)", "[x](foo/bar)", "[**注**](備考)", "[x](foo"];
 function rnd(seed: number) {
   let s = seed;
   return () => (s = (s * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff;
@@ -162,6 +162,27 @@ describe(`乱数 ${RUNS} 通り: 書き戻しの往復`, () => {
           same(i === 0 ? after[k].href : after[k].bold, i === 0 ? c.href : c.bold, ctx);
         });
       }
+    }
+  });
+});
+
+// ---- 文字のままの形(「[x](備考…)」)の範囲の中からリンクが生まれない。範囲のうしろの読み方は、うしろの文だけを読んだときと同じ(カード t7b 追記 1) ----
+describe("乱数 5000 通り: 文字のままの形に、うしろの文を足す", () => {
+  // 空白と「)」を含まない材料。形 = `[x](備考` + 材料 + `)`(行き先は「備」で始まるので、使えず、行き先らしくもない)
+  const INNER = ["[押す](https://evil.example", "[a](/access", "](/menu", "**", "\\[", "[", "]", "(", "*", "a", "あ", "😀", "#", "/p", "tel:03", "\\", "[x](foo"];
+  const TAIL = ["[b](/menu)", "[d](https://e.com)", "**c**", "**", "\\*", ")", "(", " ", "\n", "文", "[z](備考)", "[**e**](/access)", "](/menu)"];
+  const pick = (r: () => number, from: string[], max: number) => Array.from({ length: Math.floor(r() * max) }, () => from[Math.floor(r() * from.length)]).join("");
+  it("(a) 形の範囲の中に、行き先を持つ字が 1 つも無い (b) 範囲のうしろの字の行き先は、うしろの文だけを読んだときと同じ", () => {
+    const r = rnd(20261214);
+    for (let n = 0; n < 5000; n++) {
+      const form = `${r() < 0.3 ? "料金" : ""}[x](備考${pick(r, INNER, 6)})`;
+      const tail = pick(r, TAIL, 8);
+      const v = form + tail;
+      const hrefsOf = (s: string, from: number) => richChars(s).chars.filter((c) => c.a >= from && c.href !== null).map((c) => [c.ch, c.href]);
+      const ctx = () => `入力 ${JSON.stringify(v)}(形 ${JSON.stringify(form)})`;
+      const inside = richChars(v).chars.filter((c) => c.a < form.length && c.href !== null);
+      same(inside.length, 0, ctx);
+      eq(hrefsOf(v, form.length), hrefsOf(tail, 0), ctx);
     }
   });
 });
