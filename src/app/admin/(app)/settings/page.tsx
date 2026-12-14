@@ -1,9 +1,11 @@
 import { connection } from "next/server";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ChevronRight, SearchIcon } from "@/components/icons";
+import { ChevronRight, PlugIcon, SearchIcon } from "@/components/icons";
 import { PageHeader } from "@/components/page-header";
 import { InstagramIcon, MapPinIcon } from "@/components/editor-icons";
+import { isGodMode } from "@/lib/auth";
+import { getMycrmActive } from "@/lib/mycrm/store";
 import { getFaviconVersion, getSettings } from "@/lib/settings";
 import { socialAccess } from "@/lib/social/access";
 import { getSocialSettings } from "@/lib/social/store";
@@ -16,12 +18,21 @@ export const metadata: Metadata = { title: "設定" };
 export default async function SettingsPage({ searchParams }: PageProps<"/admin/settings">) {
   // DB の最新状態を毎回表示する(ビルド時に静的生成させない)
   await connection();
-  const [s, lp, iconVersion, lpSettings, sp, social] = await Promise.all([getSettings(), socialAccess(), getFaviconVersion(), getLpSettings(), searchParams, getSocialSettings()]);
+  const [s, lp, iconVersion, lpSettings, sp, social, god, my] = await Promise.all([getSettings(), socialAccess(), getFaviconVersion(), getLpSettings(), searchParams, getSocialSettings(), isGodMode(), getMycrmActive()]);
   return (
     <div className="mx-auto max-w-3xl space-y-4">
       <PageHeader title="設定" />
       <LpFromBack from={sp.from} />
       <ul className="list">
+        {god && (
+          <li>
+            <Link href="/admin/settings/mycrm" className="flex min-h-12 items-center gap-3 px-4 text-[14px] transition-colors hover:bg-hover max-sm:py-2">
+              <PlugIcon className="size-3.5 text-subtle" />
+              <span className="flex-1">MyCRM 連携（メニュー・スタッフ・キャンペーン・Web 予約）</span>
+              <ChevronRight className="size-3 text-subtle" />
+            </Link>
+          </li>
+        )}
         {lp.view && (
           <>
             <li>
@@ -50,7 +61,7 @@ export default async function SettingsPage({ searchParams }: PageProps<"/admin/s
       </ul>
       <FaviconForm current={iconVersion ? `/api/favicon?v=${encodeURIComponent(iconVersion)}` : "/icon.svg"} custom={Boolean(iconVersion)} />
       {/* サイトの設定(業種・予約ボタンの行き先) */}
-      <LpSiteSettingsForm value={lpSettings} webBooking={false} canEdit={lp.manage} />
+      <LpSiteSettingsForm value={lpSettings} webBooking={false} mycrmBooking={Boolean(my?.snapshot.booking)} canEdit={lp.manage} />
       {/* SNS・連絡先(X・YouTube・LINE など。Instagram は連携の設定を読むだけ) */}
       <LpSnsSettingsCard instagramHandle={social.instagramHandle || null} canEdit={lp.manage} />
       <SettingsForm settings={s} />

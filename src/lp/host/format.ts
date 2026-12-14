@@ -2,5 +2,5 @@
 // 公開ページの表示(src/lp/ui)からも使うので、サーバー専用の処理は置かない
 export { yen } from "@/lib/domain/report";
 export { minToHm } from "@/lib/domain/time";
-export { MENU_CATEGORIES, MENU_CATEGORY_LABELS } from "@/lib/labels";
+export { MENU_CATEGORIES, MENU_CATEGORY_LABELS, menuCategoryLabel } from "@/lib/labels";
 export { instagramProfileUrl } from "@/lib/domain/social";

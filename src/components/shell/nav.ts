@@ -27,6 +27,7 @@ export const NAV: NavGroup[] = [
       { href: "/admin/settings/instagram", label: "Instagram 連携", Icon: InstagramIcon, feature: "lp" },
       { href: "/admin/settings/google", label: "Google 連携", Icon: MapPinIcon, feature: "lp" },
       { href: "/admin/settings/ai", label: "AI 連携", Icon: SparkleIcon, feature: "god" },
+      { href: "/admin/settings/mycrm", label: "MyCRM 連携", Icon: PlugIcon, feature: "god" },
       { href: "/admin/settings/api", label: "API", Icon: PlugIcon, feature: "god" },
       { href: "/admin/settings/permissions", label: "権限", Icon: ShieldIcon, feature: "god" },
       { href: "/admin/audit", label: "監査ログ", Icon: ClipboardIcon, feature: "god" },

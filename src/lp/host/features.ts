@@ -8,3 +8,15 @@ const SOURCES: readonly LpSourceName[] = ["shop", "booking", "map", "instagram",
 export function lpFeatures(): LpFeatures {
   return { alwaysOn: true, sources: SOURCES, webBooking: false };
 }
+
+const MYCRM_SOURCES: readonly LpSourceName[] = ["menus", "staff", "promotions"];
+
+/**
+ * MyCRM と連携していて、1 回以上取り込めているとき(connected)は、メニュー・スタッフ・プロモーションも使える。
+ * そうでなければ lpFeatures() と同じ(純関数。DB は読まない。connected を決めるのは差し込み口の features())
+ */
+export function lpFeaturesFor(connected: boolean): LpFeatures {
+  const base = lpFeatures();
+  if (!connected) return base;
+  return { ...base, sources: [...base.sources, ...MYCRM_SOURCES], managedBy: "mycrm" };
+}

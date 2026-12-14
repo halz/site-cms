@@ -35,7 +35,7 @@ export default async function SetupStartPage({ searchParams }: PageProps<"/admin
   // AI を使う道のり(4 つの手順): AI が使える(設定済みで、今月の回数が残っている)か、このページに AI の下書きがあるとき
   const aiFlow = (ai.ready && ai.remaining !== 0) || Boolean(page?.setupAi);
 
-  const allowed = availableSectionTypes(lpHost.features().sources);
+  const allowed = availableSectionTypes((await lpHost.features()).sources);
   const galleryIds = LP_TEMPLATES.filter((t) => firstGallery(buildTemplateDoc(t, undefined, allowed))).map((t) => t.id);
   const fromKind = industryFromBusinessKind(settings.businessKind);
   const template = getTemplate(one(sp.template)) ?? getTemplate(page?.draft.sample?.template);

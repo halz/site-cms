@@ -38,7 +38,7 @@ export default async function LpNewPage({ searchParams }: PageProps<"/admin/lp/n
   // 見本を指定している(?template= / ?industry=)ときも、見本の選択を出す
   const wantsTemplate = one(sp.mode) === "template" || Boolean(one(sp.template)) || Boolean(one(sp.industry));
   if (pages.length > 0 && !wantsTemplate) {
-    const allowed = availableSectionTypes(lpHost.features().sources);
+    const allowed = availableSectionTypes((await lpHost.features()).sources);
     return <PageKindPicker kinds={LP_PAGE_KINDS.map((k) => ({ id: k.id, label: k.label, summary: k.summary, slug: k.slug, chips: pageKindChips(k, allowed) }))} ctx={ctx} />;
   }
 

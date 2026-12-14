@@ -17,7 +17,8 @@ import type { LpHost } from "@/lp/core/ports";
 import { getLpSettings } from "@/lp/server/settings";
 import { fakeAiGenerate, isFakeAiEnabled } from "./ai-fake";
 import { data } from "./data";
-import { lpFeatures } from "./features";
+import { getMycrmActive } from "@/lib/mycrm/store";
+import { lpFeaturesFor } from "./features";
 import { lpSite } from "./site";
 
 // 差し込み口の実装(このアプリに組み込むときのもの)。
@@ -78,5 +79,5 @@ export const lpHost: LpHost = {
 
   site: lpSite,
 
-  features: lpFeatures,
+  features: async () => lpFeaturesFor(await getMycrmActive() !== null),
 };

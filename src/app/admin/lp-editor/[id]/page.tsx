@@ -40,7 +40,7 @@ export default async function LpEditorPage({ params, searchParams }: PageProps<"
       ai={ai.ready ? { remaining: ai.remaining, provider: ai.providerLabel, model: ai.model } : null}
       publicUrl={lpPublicUrl(page, urlOpts)}
       // このアプリで使えるセクションの種類(メニュー・スタッフ・キャンペーンは、サロン時代の保存済みページのためだけに残していて、新しく置けない)
-      allowedTypes={availableSectionTypes(lpHost.features().sources)}
+      allowedTypes={availableSectionTypes((await lpHost.features()).sources)}
       // 見本から作った直後: 見本の文を書き換える案内を出す
       welcome={welcome === "template"}
       seo={seo}
