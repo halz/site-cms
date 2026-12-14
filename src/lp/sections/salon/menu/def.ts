@@ -3,11 +3,11 @@ import { defineSection } from "@/lp/core/section-def";
 
 export type MenuProps = { eyebrow: string; heading: string; lead: string; hiddenMenuIds: number[]; showDuration: boolean; note: string };
 
-/** メニュー・料金: お店のメニューを自動で表示(載せないメニューだけを LP で選ぶ) */
+/** メニュー・料金: MyCRM のメニューを自動で表示(載せないメニューだけを LP で選ぶ。メニューは MyCRM と連携しているときだけ使える) */
 export const menu = defineSection<"menu", MenuProps, "menus">({
   type: "menu",
   label: "メニュー・料金",
-  description: "「設定 → メニュー・料金」の内容を自動で表示",
+  description: "MyCRM に登録したメニュー・料金を自動で表示",
   variants: [
     { id: "list", label: "一覧表" },
     { id: "columns", label: "2 列の一覧" },

@@ -10,7 +10,9 @@ export * from "./public-edge";
 export { lpAccess, type LpAccess } from "./server/guards";
 export { getLpSettings, lpHosts, saveLpSettings } from "./server/settings";
 export { currentAdminOrigin } from "./server/origin";
-export { invalidateLpInAction, invalidateLpInRoute } from "./server/cache";
+export { invalidateLpAfterRender, invalidateLpInAction, invalidateLpInRoute } from "./server/cache";
+// MyCRM に知らせるページの一覧(名前・公開の状態だけ)
+export { listLpPageBriefs, type LpPageBrief } from "./server/store";
 // LP 全体の設定(業種・予約ボタンの行き先)のフォーム。「設定 → 店舗情報」の画面に出す
 export { LpSiteSettingsForm } from "./editor/site-settings-form";
 // 設定のカード「SNS・連絡先」(「サイトの設定」の下に出す)

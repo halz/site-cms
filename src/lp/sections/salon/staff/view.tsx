@@ -1,4 +1,4 @@
-// スタッフ紹介(名前・役職は「設定 → スタッフ」から)
+// スタッフ紹介(名前・役職は MyCRM から)
 import { cardCols } from "@/lp/core/columns";
 import { staffForLp } from "@/lp/core/doc";
 import { instagramProfileUrl } from "@/lp/host/format";
@@ -17,7 +17,7 @@ export function Staff({ section: s, data, text, editing, look: k = LEGACY_LOOK }
           {text({ sectionId: s.id, path: "lead", value: p.lead, as: "p", className: `max-w-2xl text-[15px] text-(--lp-muted)${k.cls("lp-lead")}` })}
           <LeadHint look={k} editing={editing} heading={p.heading} lead={p.lead} />
         </div>
-        {!people.length && <EmptyHint>スタッフは「設定 → スタッフ」で登録すると表示されます</EmptyHint>}
+        {!people.length && <EmptyHint>スタッフは MyCRM で登録すると表示されます</EmptyHint>}
         <ul className={cards ? centeredCards : "flex flex-wrap justify-center gap-x-6 gap-y-10"} {...k.at(cards ? "gap" : "gapy")} {...(cards ? colsAttr(k, cardCols(people.length)) : null)}>
           {people.map((m) => (
             <li

@@ -1,8 +1,9 @@
 import "server-only";
-import { fetchSiteData } from "./client";
+import { fetchSiteData, putSiteStatus } from "./client";
 import type { FailKind } from "./format";
-import { claimImport, finishImportFail, finishImportOk, getConn, getImportRow, getKey, isFreshImport } from "./store";
+import { claimImport, finishImportFail, finishImportOk, getConn, getImportRow, getKey, isFreshImport, recordStatusResult } from "./store";
 import type { MycrmSnapshot } from "./schema";
+import { buildStatusPayload, serializeStatusPayload } from "./status";
 
 export type ImportOutcome =
   | { status: "off" } // スイッチがオフ・未設定
@@ -10,8 +11,31 @@ export type ImportOutcome =
   | { status: "skipped" } // 新しいので、取り込まなかった(強制でないとき)
   | { status: "busy" } // 別の取り込みが進んでいる(同時に来た分は 1 回にまとめる)
   | { status: "discarded" } // 取り込んでいる間に、解除・URL やキーの変更があった(結果は捨てた)
-  | { status: "ok"; snapshot: MycrmSnapshot }
+  | { status: "ok"; snapshot: MycrmSnapshot; changed: boolean } // changed = 前に取り込んだ内容と違う(公開ページの作り直しの目安)
   | { status: "failed"; kind: FailKind; httpStatus?: number };
+
+/**
+ * 取り込みに成功したあと、自分の状態(管理画面の住所・ページの名前と公開の状態)を、同じ URL・同じキーで MyCRM へ 1 回送り、結果を保存する。
+ * 何があっても投げない・取り込みの結果は変えない。結果の保存は、設定(URL・世代)が取り込みのときのままのときだけ。ログには種類だけ。
+ * LP の機能(@/lp/public)は、ここでだけ後から読み込む(LP のデータの入り口 → この取り込み → LP の入り口、の読み込みの輪を作らないため)
+ */
+async function sendStatus(conn: { url: string; gen: string | null }, key: string): Promise<void> {
+  try {
+    const lp = await import("@/lp/public");
+    const [pages, settings] = await Promise.all([lp.listLpPageBriefs(), lp.getLpSettings()]);
+    const payload = buildStatusPayload({ pages, lpHosts: lp.lpHosts(), adminOrigin: settings.adminOrigin ?? null, siteEnabled: settings.enabled });
+    const res = await putSiteStatus({ url: conn.url, key }, serializeStatusPayload(payload));
+    if (res.ok) {
+      await recordStatusResult(conn, { ok: true });
+      return;
+    }
+    await recordStatusResult(conn, { ok: false, error: { kind: res.kind, ...(res.status ? { status: res.status } : {}), at: new Date().toISOString() } });
+    console.warn(`[mycrm] status send failed: ${res.kind}${res.status ? ` (${res.status})` : ""}`);
+  } catch {
+    // 組み立て・保存の失敗。中身(キーを含みうる)は出さない
+    console.warn("[mycrm] status send failed: internal");
+  }
+}
 
 /**
  * MyCRM から取り込んで、成功したら保存する。失敗したら前の内容を残して、失敗だけを記録する。
@@ -35,7 +59,11 @@ export async function importMycrm(opts: { force: boolean }): Promise<ImportOutco
   }
   const res = await fetchSiteData({ url: conn.url, key });
   if (res.ok) {
-    return (await finishImportOk(ticket, res.snapshot)) ? { status: "ok", snapshot: res.snapshot } : { status: "discarded" };
+    const changed = !imp?.data || JSON.stringify(imp.data) !== JSON.stringify(res.snapshot);
+    if (!(await finishImportOk(ticket, res.snapshot))) return { status: "discarded" };
+    // 取り込みの結果は、ここで決まっている。状態の通知は、その結果を変えない(失敗しても取り込みは成功のまま)
+    await sendStatus({ url: conn.url, gen: conn.gen }, key);
+    return { status: "ok", snapshot: res.snapshot, changed };
   }
   const wrote = await finishImportFail(ticket, { kind: res.kind, status: res.status, at: new Date().toISOString() });
   if (!wrote) return { status: "discarded" };

@@ -13,6 +13,8 @@ vi.hoisted(() => {
 });
 vi.mock("server-only", () => ({}));
 vi.mock("next/server", () => ({ after: (f: () => unknown) => void afters.push(f) }));
+const revalidate = vi.hoisted(() => vi.fn());
+vi.mock("next/cache", () => ({ revalidateTag: revalidate, updateTag: vi.fn(), unstable_cache: <T,>(fn: T) => fn }));
 
 const KEY = "mycrm_HOSTKEY0123456789abcdef";
 const URL1 = "http://localhost:4020";
@@ -29,6 +31,8 @@ const body = (over: Record<string, unknown> = {}) => ({
   booking: { enabled: true, url: `${URL1}/book` },
   ...over,
 });
+const SITE_DATA = `${URL1}/api/integration/v1/site-data`;
+const SITE_STATUS = `${URL1}/api/integration/v1/site-status`;
 const ok = (b: unknown = body()) => new Response(JSON.stringify(b), { status: 200, headers: { "content-type": "application/json" } });
 const fetchMock = vi.fn<(url: string, init: RequestInit) => Promise<Response>>();
 
@@ -55,7 +59,8 @@ afterAll(() => {
 beforeEach(async () => {
   afters.length = 0;
   fetchMock.mockReset();
-  fetchMock.mockImplementation(async () => ok());
+  fetchMock.mockImplementation(async (url) => (url === SITE_STATUS ? new Response('{"ok":true}', { status: 200 }) : ok()));
+  revalidate.mockReset();
   vi.stubGlobal("fetch", fetchMock);
   await db.delete(schema.settings);
 });
@@ -166,7 +171,37 @@ describe("afterPublicView", () => {
     data.afterPublicView(["shop", "booking"]);
     expect(afters).toHaveLength(1);
     await Promise.all(afters.map((f) => f()));
-    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(fetchMock.mock.calls.filter(([u]) => u === SITE_DATA)).toHaveLength(1); // 取り込みは 1 回(状態の通知は別に 1 回)
+    expect(fetchMock.mock.calls.filter(([u]) => u === SITE_STATUS)).toHaveLength(1);
+  });
+
+  it("取り込んだ内容が変わったときだけ、公開ページのキャッシュを消す(B3-1)。変わらなければ消さない・消せなくても表示のあとの処理は失敗しない", async () => {
+    const stale = async () => {
+      const { sql } = await import("drizzle-orm");
+      await db.run(sql`UPDATE settings SET value = json_set(value, '$.lastAttemptAt', '2000-01-01T00:00:00.000Z') WHERE key = 'mycrm_import'`);
+    };
+    await connect();
+    // 変わらない
+    await stale();
+    afters.length = 0;
+    data.afterPublicView(["menus"]);
+    await Promise.all(afters.map((f) => f()));
+    expect(revalidate).not.toHaveBeenCalled();
+    // 変わった(価格)
+    fetchMock.mockImplementation(async (url) => (url === SITE_STATUS ? new Response("{}", { status: 200 }) : ok(body({ menus: [menu(1, 7700)] }))));
+    await stale();
+    afters.length = 0;
+    data.afterPublicView(["menus"]);
+    await Promise.all(afters.map((f) => f()));
+    expect(revalidate).toHaveBeenCalledTimes(1);
+    expect(revalidate).toHaveBeenCalledWith("lp", { expire: 0 });
+    // 消すのに失敗しても、投げない
+    revalidate.mockImplementation(() => { throw new Error("Invariant: static generation store missing"); });
+    fetchMock.mockImplementation(async (url) => (url === SITE_STATUS ? new Response("{}", { status: 200 }) : ok(body({ menus: [menu(1, 8800)] }))));
+    await stale();
+    afters.length = 0;
+    data.afterPublicView(["menus"]);
+    await expect(Promise.all(afters.map((f) => f()))).resolves.toBeDefined();
   });
 });
 
@@ -181,5 +216,150 @@ describe("プロモーションの期間(表示のたびに今日で見直す)",
     // 日本時間で 2/1 になった瞬間、キャッシュが古くても、期間の終わったものは出さない
     expect(withToday(cached, new Date("2026-01-31T15:00:00Z")).promotions).toEqual([]);
     expect(withToday(cached, new Date("2026-01-31T14:59:00Z")).promotions).toHaveLength(1);
+  });
+});
+
+describe("S3a: 取り込みのあと、MyCRM へ状態を送る", () => {
+  const puts = () => fetchMock.mock.calls.filter(([u]) => u === SITE_STATUS) as unknown as [string, RequestInit][];
+  const row = async () => (await store.getImportRow())!;
+
+  const addPage = async (slug: string, title: string, published: boolean) => {
+    const { sql } = await import("drizzle-orm");
+    const doc = JSON.stringify({ meta: { title: "", description: "" }, sections: [] });
+    await db.run(sql`INSERT INTO lp_pages (title, slug, is_home, draft, published, updated_at) VALUES (${title}, ${slug}, 0, ${doc}, ${published ? doc : null}, ${new Date().toISOString()})`);
+  };
+
+  it("取り込みが成功すると 1 回送る: 同じ URL・同じキー・PUT・JSON。ページの名前と公開の状態だけ。送れた時刻が残る", async () => {
+    await db.run((await import("drizzle-orm")).sql`DELETE FROM lp_pages`);
+    await addPage("open", "公開中のページ", true);
+    await addPage("closed", "下書きのページ", false);
+    const r = await connect();
+    expect(r).toMatchObject({ status: "ok" });
+    expect(puts()).toHaveLength(1);
+    const [url, init] = puts()[0];
+    expect(url).toBe(SITE_STATUS);
+    expect(init.method).toBe("PUT");
+    expect((init.headers as Record<string, string>).Authorization).toBe(`Bearer ${KEY}`);
+    const sent = JSON.parse(String(init.body));
+    expect(sent).toMatchObject({ version: 1, siteEnabled: true, pagesTotal: 2 });
+    expect(sent.pages.map((p: { title: string; published: boolean }) => [p.title, p.published]).sort()).toEqual([["下書きのページ", false], ["公開中のページ", true]]);
+    expect(String(init.body)).not.toContain(KEY);
+    const imp = await row();
+    expect(imp.statusSentAt).toMatch(/^\d{4}-/);
+    expect(imp.statusError).toBeNull();
+    expect(JSON.stringify(imp)).not.toContain(KEY);
+  });
+
+  it("ページが 100 件・日本語 100 字の名前でも、実際に送る本文は 32,000 バイト以下(pagesTotal は全体の数のまま)", async () => {
+    await db.run((await import("drizzle-orm")).sql`DELETE FROM lp_pages`);
+    for (let i = 0; i < 100; i++) await addPage(`p${i}`, "あ".repeat(100), true);
+    expect(await connect()).toMatchObject({ status: "ok" });
+    expect(puts()).toHaveLength(1);
+    const text = String((puts()[0][1] as RequestInit).body);
+    expect(new TextEncoder().encode(text).length).toBeLessThanOrEqual(32_000);
+    const sent = JSON.parse(text);
+    expect(sent.pagesTotal).toBe(100);
+    expect(sent.pages.length).toBeGreaterThanOrEqual(1);
+    expect(sent.pages.length).toBeLessThan(100);
+  });
+
+  it("送り先は、取り込みに使った URL だけ(取り込みと同じ宛先・同じ順で 2 回)", async () => {
+    await connect();
+    expect(fetchMock.mock.calls.map(([u]) => u)).toEqual([SITE_DATA, SITE_STATUS]);
+  });
+
+  it("取り込みが失敗したときは送らない。スイッチがオフなら、取り込みも送るのもしない(通信ゼロ)", async () => {
+    await store.saveSettings({ enabled: true, url: URL1, key: KEY });
+    fetchMock.mockImplementation(async () => new Response("{}", { status: 401 }));
+    expect(await sync.importMycrm({ force: true })).toMatchObject({ status: "failed" });
+    expect(puts()).toHaveLength(0);
+    fetchMock.mockClear();
+    await store.saveSettings({ enabled: false, url: URL1 });
+    expect(await sync.importMycrm({ force: true })).toEqual({ status: "off" });
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  const failures: { name: string; reply: () => Promise<Response>; kind: string; status?: number }[] = [
+    { name: "404(まだ対応していない)", reply: async () => new Response("{}", { status: 404 }), kind: "unsupported", status: 404 },
+    { name: "405(まだ対応していない)", reply: async () => new Response("{}", { status: 405 }), kind: "unsupported", status: 405 },
+    { name: "401(キーが違う)", reply: async () => new Response("{}", { status: 401 }), kind: "unauthorized", status: 401 },
+    { name: "500", reply: async () => new Response("{}", { status: 500 }), kind: "http_error", status: 500 },
+    { name: "止まっている(接続できない)", reply: async () => { throw new TypeError("fetch failed"); }, kind: "unreachable" },
+    { name: "返事が来ない(打ち切り)", reply: async () => { throw new DOMException("timeout", "TimeoutError"); }, kind: "unreachable" },
+  ];
+  for (const f of failures) {
+    it(`送るのに失敗(${f.name}): 取り込みは成功のまま・内容は保存される・失敗は種類だけ記録される`, async () => {
+      fetchMock.mockImplementation(async (url) => (url === SITE_STATUS ? f.reply() : ok()));
+      const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+      try {
+        const r = await connect();
+        expect(r).toMatchObject({ status: "ok" });
+        const imp = await row();
+        expect(imp.lastError).toBeNull(); // 取り込みの失敗にはならない
+        expect(imp.data?.menus).toHaveLength(1);
+        expect(imp.fetchedAt).not.toBeNull();
+        expect(imp.statusSentAt).toBeNull();
+        expect(imp.statusError).toMatchObject({ kind: f.kind, ...(f.status ? { status: f.status } : {}) });
+        expect(JSON.stringify(imp.statusError)).not.toContain(KEY);
+        expect(JSON.stringify(warn.mock.calls)).not.toContain(KEY);
+        expect(JSON.stringify(warn.mock.calls)).not.toContain(URL1);
+      } finally {
+        warn.mockRestore();
+      }
+    });
+  }
+
+  it("失敗のあと、送れたら失敗の記録は消えて時刻が入る。取り込みが 10 分以内でも「今すぐ取り込む」で送り直せる", async () => {
+    fetchMock.mockImplementation(async (url) => (url === SITE_STATUS ? new Response("{}", { status: 404 }) : ok()));
+    await connect();
+    expect((await row()).statusError).toMatchObject({ kind: "unsupported" });
+    fetchMock.mockImplementation(async (url) => (url === SITE_STATUS ? new Response('{"ok":true}', { status: 200 }) : ok()));
+    await sync.importMycrm({ force: true });
+    const imp = await row();
+    expect(imp.statusError).toBeNull();
+    expect(imp.statusSentAt).not.toBeNull();
+  });
+
+  it("送っている間に設定が変わったら(キー・URL・スイッチ・解除)、結果は書かない(古い結果が新しい設定に残らない)", async () => {
+    // キーの入れ替え
+    fetchMock.mockImplementation(async (url) => {
+      if (url !== SITE_STATUS) return ok();
+      await store.saveSettings({ enabled: true, url: URL1, key: "mycrm_NEWKEY0123456789abcdef" });
+      return new Response('{"ok":true}', { status: 200 });
+    });
+    expect(await connect()).toMatchObject({ status: "ok" }); // 取り込みの結果は変わらない
+    let imp = await row();
+    expect(imp.statusSentAt).toBeNull();
+    expect(imp.statusError).toBeNull();
+    // 失敗の結果も、同じ
+    fetchMock.mockImplementation(async (url) => {
+      if (url !== SITE_STATUS) return ok();
+      await store.saveSettings({ enabled: false, url: URL1 });
+      return new Response("{}", { status: 404 });
+    });
+    await store.saveSettings({ enabled: true, url: URL1, key: KEY });
+    await sync.importMycrm({ force: true });
+    imp = await row();
+    expect(imp.statusSentAt).toBeNull();
+    expect(imp.statusError).toBeNull();
+    // 解除
+    fetchMock.mockImplementation(async (url) => {
+      if (url !== SITE_STATUS) return ok();
+      await store.deleteAll();
+      return new Response('{"ok":true}', { status: 200 });
+    });
+    await store.saveSettings({ enabled: true, url: URL1, key: KEY });
+    await sync.importMycrm({ force: true });
+    expect(await store.getImportRow()).toBeNull();
+  });
+
+  it("キーを入れ替えると、前のキーの送った結果は消える。解除すると全部消える", async () => {
+    fetchMock.mockImplementation(async (url) => (url === SITE_STATUS ? new Response("{}", { status: 401 }) : ok()));
+    await connect();
+    expect((await row()).statusError).toMatchObject({ kind: "unauthorized" });
+    await store.saveSettings({ enabled: true, url: URL1, key: "mycrm_OTHERKEY0123456789abcdef" });
+    expect(await row()).toMatchObject({ statusError: null, statusSentAt: null });
+    await store.deleteAll();
+    expect(await store.getImportRow()).toBeNull();
   });
 });

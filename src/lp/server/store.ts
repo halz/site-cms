@@ -50,6 +50,16 @@ export async function listLpNavPages(): Promise<LpNavPage[]> {
   return rows.map((r) => ({ ...r, isHome: Boolean(r.isHome), published: Boolean(r.published) }));
 }
 
+/** MyCRM に知らせる「ページの一覧」に要る情報だけ(名前・URL 名・ホームか・公開中か・更新日時。中身は読まない)。ホームが先、あとは更新の新しい順 */
+export type LpPageBrief = { slug: string; title: string; isHome: boolean; published: boolean; updatedAt: string };
+export async function listLpPageBriefs(): Promise<LpPageBrief[]> {
+  const rows = await db
+    .select({ slug: lpPages.slug, title: lpPages.title, isHome: lpPages.isHome, published: sql<number>`${lpPages.published} is not null`, updatedAt: lpPages.updatedAt })
+    .from(lpPages)
+    .orderBy(desc(lpPages.isHome), desc(lpPages.updatedAt));
+  return rows.map((r) => ({ ...r, isHome: Boolean(r.isHome), published: Boolean(r.published) }));
+}
+
 /** 公開中のページの、一覧に要る情報だけ(sitemap.xml・llms.txt 用)。publishedAt = 公開した日時(公開中の内容を最後に変えた日時) */
 export type LpPublishedBrief = { id: number; slug: string; title: string; isHome: boolean; publishedAt: string | null };
 export async function listPublishedBriefs(): Promise<LpPublishedBrief[]> {
