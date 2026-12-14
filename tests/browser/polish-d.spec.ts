@@ -389,8 +389,8 @@ test("D7: ギャラリーのヒントは、最初の写真の直前。「説明�
   await resetPage("direct2");
 });
 
-test.describe("D8: 未入力の欄(PC)の破線は、ふだんも重ねたときも、橙の濃い黄土色の 2px 破線で、実際の背景との差が 3:1 以上(強調色の帯の上だけ、今までの橙)", () => {
-  test("地の上・帯の上: rgb(133, 86, 0)・2px・dashed・背景との差 3:1 以上 / 強調色の帯の上: rgb(217, 119, 6) のまま", async ({ page }) => {
+test.describe("D8: 未入力の欄(PC)の破線は、ふだんも重ねたときも、濃い黄土色の 2px 破線で、実際の背景との差が 3:1 以上(強調色の帯の上も同じ)。まわりに白い 5px の縁がある", () => {
+  test("地の上・帯の上・強調色の帯の上: すべて rgb(133, 86, 0)・2px・dashed・白い 5px の縁・背景(縁の白)との差 3:1 以上", async ({ page }) => {
     // 地の上 = 質問の欄(faq)、帯の上 = 見出し(hero の中央寄せ。地が --lp-surface)、強調色の帯の上 = 写真を大きくする形の hero(地が --lp-accent)
     await install("style", [sec("hero", "hc", "center", { title: "" }), faqEmpty("fx", 2), sec("hero", "hp", "photo", { title: "" })], { style: "natural", color: { kind: "style" }, density: "normal", font: "sans" });
     await open(page, 1100);
@@ -425,7 +425,7 @@ test.describe("D8: 未入力の欄(PC)の破線は、ふだんも重ねたとき
           const root = getComputedStyle(document.querySelector("[data-lp-canvas] [style*='--lp-bg']")!);
           const near = (a: { r: number; g: number; b: number }, b: { r: number; g: number; b: number }) => Math.abs(a.r - b.r) + Math.abs(a.g - b.g) + Math.abs(a.b - b.b) < 0.02;
           const kind = el.closest('[class~="bg-(--lp-accent)"]') ? "accent" : near(out, parse(root.getPropertyValue("--lp-bg"))) ? "ground" : near(out, parse(root.getPropertyValue("--lp-surface"))) ? "band" : "other";
-          return { style: c.outlineStyle, width: c.outlineWidth, color: c.outlineColor, hover: el.matches(":hover"), bg: out, kind };
+          return { style: c.outlineStyle, width: c.outlineWidth, color: c.outlineColor, shadow: c.boxShadow, hover: el.matches(":hover"), bg: out, kind };
         });
       const idle = await read();
       await m.hover();
@@ -436,13 +436,11 @@ test.describe("D8: 未入力の欄(PC)の破線は、ふだんも重ねたとき
       for (const [label, o] of [["ふだん", idle], ["重ねたとき", over]] as const) {
         expect(o.style, `${i} ${label}`).toBe("dashed");
         expect(o.width, `${i} ${label}`).toBe("2px");
-        if (idle.kind === "accent") {
-          // 強調色の帯・写真の上: 濃い黄土色では今より見えにくくなるので、今までの橙のまま(3:1 は見ない)
-          expect(o.color, `${i} ${label}(強調色の帯)`).toBe("rgb(217, 119, 6)");
-        } else {
-          expect(o.color, `${i} ${label}`).toBe("rgb(133, 86, 0)");
-          expect(ratio(rgb(o.color), o.bg), `${i} ${label}: ${idle.kind} の実際の背景との差`).toBeGreaterThanOrEqual(3);
-        }
+        // 強調色の帯・写真の上も、同じ濃い黄土色(橙の例外はない)。破線のまわり 5px は白い縁(破線の背景は、いつも白)
+        expect(o.color, `${i} ${label}(${idle.kind})`).toBe("rgb(133, 86, 0)");
+        expect(o.shadow, `${i} ${label}(${idle.kind}): 白い 5px の縁`).toBe("rgb(255, 255, 255) 0px 0px 0px 5px");
+        expect(ratio(rgb(o.color), { r: 1, g: 1, b: 1, a: 1 }), `${i} ${label}: 破線と縁の白との差`).toBeGreaterThanOrEqual(3);
+        if (idle.kind !== "accent") expect(ratio(rgb(o.color), o.bg), `${i} ${label}: ${idle.kind} の実際の背景との差`).toBeGreaterThanOrEqual(3);
       }
     }
     expect(seen.ground, "地の上の欄").toBeGreaterThan(0);

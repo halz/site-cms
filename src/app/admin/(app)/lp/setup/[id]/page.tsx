@@ -153,7 +153,7 @@ export default async function SetupStepPage({ params, searchParams }: PageProps<
       <p className="mb-4 text-[13px] leading-relaxed text-soft max-sm:hidden">{legend}</p>
       <details className="group mb-4 text-[13px] sm:hidden" data-testid="fix-legend">
         <summary className="flex min-h-11 cursor-pointer items-center gap-2 font-medium text-foreground">
-          札の見かた
+          <span className="underline underline-offset-2">札の見かた</span>
           <span aria-hidden className="text-[13px] font-normal text-soft">
             <span className="group-open:hidden">開く ▾</span>
             <span className="hidden group-open:inline">閉じる ▴</span>

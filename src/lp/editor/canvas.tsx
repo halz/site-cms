@@ -121,10 +121,10 @@ const limitOf = (doc: LpDoc, sectionId: string, path: string) => {
  */
 const SAMPLE_MARK_CLASS = "lp-sample-mark underline decoration-dotted decoration-[#b45309] decoration-[1.5px] underline-offset-4 bg-[rgb(255_214_102/0.22)]";
 /**
- * 入れてほしい欄が空のときの目印(編集中だけ): 破線の枠(2px・#855600。未入力の札の文字と同じ色。地・帯の上で 3:1 以上)と、欄の中の琥珀の文「ここを入れてください」(#855600 / 地 #fff6e5 = 5.88:1)。
+ * 入れてほしい欄が空のときの目印(編集中だけ): 破線の枠(2px・#855600。未入力の札の文字と同じ色)と、欄の中の琥珀の文「ここを入れてください」(#855600 / 地 #fff6e5 = 5.88:1)。
  * 灰色の案内文(placeholder)は、このときだけ置き換える。公開ページには出ない。
- * 強調色の帯・写真の上(section に bg-(--lp-accent))だけは、濃い色では見えにくいので、今までの #d97706 に戻す(lp-style.css)
- * 欄の中の文・色と、マウスを乗せたときの枠は、lp-style.css の `.lp-need-mark`(層の外の規則。Tailwind の utility は層の中にあり、層の外の案内文の規則が勝つため、ここには書けない)
+ * 線の色は、どの背景の上でも同じ。濃い線が背景(強調色の帯・写真)に紛れないよう、線の外に白い縁(box-shadow 5px)を回す(lp-style.css)
+ * 欄の中の文・白い縁・マウスを乗せたときの枠は、lp-style.css の `.lp-need-mark`(層の外の規則。Tailwind の utility は層の中にあり、層の外の案内文の規則が勝つため、ここには書けない)
  */
 const NEED_MARK_CLASS = "lp-need-mark outline-2 outline-dashed outline-[#855600] outline-offset-2";
 /** 価格の欄(狭い表の右端に出る)だけは、案内の文を短くする(lp-style.css の `.lp-need-short`)。品名の欄が細くならないように */
@@ -493,7 +493,7 @@ function SectionFrame({
         <span className="opacity-75">・{variant}</span>
         {s.hidden && <span className="ml-1 rounded-full bg-white/25 px-1.5">非表示</span>}
         {samples > 0 && (
-          <span className="ml-1 rounded-full border border-[var(--tag-amber-border)] bg-[var(--tag-amber-bg)] px-1.5 py-0.5 text-[var(--tag-amber-text)]" data-testid="sample-tag">
+          <span className="ml-1 rounded-full border border-[var(--tag-blue-border)] bg-[var(--tag-blue-bg)] px-1.5 py-0.5 text-[var(--tag-blue-text)]" data-testid="sample-tag">
             見本の文 {samples}
           </span>
         )}

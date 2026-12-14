@@ -13,14 +13,17 @@ export function PageHeader({
   action?: React.ReactNode;
   meta?: React.ReactNode;
 }) {
+  // 幅 640 未満で右の操作があるとき(「ページの設定」など、ボタンが 2 つ)だけ、入らない操作を次の行の右端へ送る(折り返す)。タイトルが 0〜40px に潰れないように、最小 88px(「ページを作成」の 320 ではタイトルが 95px で 1 行に入る。最小が 96 だと 1px 足りず、折り返してしまう)。
+  // 操作のない画面は、高さも下の余白も 1px も変えない(クラスを足さない)。操作が 1 行に入る画面(ページを作成など)も、1 行のまま
+  const wrap = !!action;
   return (
-    <div className="mb-5 flex min-h-[30px] items-center gap-2">
+    <div className={`mb-5 flex min-h-[30px] items-center gap-2 ${wrap ? "max-sm:flex-wrap" : ""}`}>
       {back && (
         <Link href={back} className="btn-icon max-sm:-m-1 max-sm:size-11" aria-label="戻る">
           <ChevronLeft />
         </Link>
       )}
-      <h2 className="min-w-0 truncate text-[16px] leading-none font-medium">{title}</h2>
+      <h2 className={`min-w-0 truncate text-[16px] leading-none font-medium ${wrap ? "max-sm:min-w-[88px] max-sm:flex-1" : ""}`}>{title}</h2>
       {meta}
       <div className="ml-auto flex items-center gap-1.5">{action}</div>
     </div>

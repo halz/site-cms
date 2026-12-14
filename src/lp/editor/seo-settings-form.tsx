@@ -31,12 +31,14 @@ function Switch({ name, label, help, more, checked, onChange, disabled, note }: 
       {more ? (
         <details className="group col-start-1 mt-0.5 max-sm:col-span-2" data-switch-more={name}>
           {/* 閉じているときは「詳しく見る ▾」、開いているときは「閉じる ▴」(▾▴ は読み上げない。設定の「札の見かた」と同じ形) */}
-          <summary className="inline-flex min-h-11 min-w-11 cursor-pointer items-center text-[12px] font-medium text-foreground underline">
+          <summary className="inline-flex min-h-11 min-w-11 cursor-pointer items-center text-[12px] font-medium text-foreground">
             <span className="group-open:hidden">
-              詳しく見る<span aria-hidden> ▾</span>
+              <span className="underline underline-offset-2">詳しく見る</span>
+              <span aria-hidden> ▾</span>
             </span>
             <span className="hidden group-open:inline">
-              閉じる<span aria-hidden> ▴</span>
+              <span className="underline underline-offset-2">閉じる</span>
+              <span aria-hidden> ▴</span>
             </span>
           </summary>
           <p id={`${id}-more`} className="pb-1 text-[12px] leading-relaxed text-soft">
