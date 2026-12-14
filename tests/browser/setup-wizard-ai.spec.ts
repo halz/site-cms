@@ -591,15 +591,32 @@ test.describe("失敗の画面(どれも、ページは何も変わらない)", 
 
 // ---- 直し 1(R3・Q1・Q2・R5・D1〜D3) ----
 
-type Hold = { held: Route | null; response: Awaited<ReturnType<Route["fetch"]>> | null; checks: number };
+type Hold = {
+  held: Route | null;
+  response: Awaited<ReturnType<Route["fetch"]>> | null;
+  checks: number;
+  /** false になったあとに来た通信は、預からずに次の道(外へ出さない道)へ渡す */
+  open: boolean;
+  /** 預かった書く操作へ、返事をもう返したか(返事は 1 回だけ) */
+  settled: boolean;
+  /** 書く操作を、サーバーへ送って返事を受け取るまでの仕事(forward のとき) */
+  forwarding: Promise<void> | null;
+};
 /**
  * 「答えを書く操作」(本文に proof が入る呼び出し)だけを預かる。
  * forward = サーバーへは送る(書ける)が、返事はブラウザへ返さない / forward でない = サーバーへも送らない(書けない)。
  * 保存の確かめ(GET /saved)は数えて、そのまま通す(failCheck のときは通信できない形にする)。確かめを Server Action にすると、預かった書く操作の後ろに並んで止まる
+ *
+ * 道は、テストの終わりまで付けたままにして、旗(hold.open)で切り替える。途中で page.unroute すると、通信の途中のもの(画面の遷移で出る
+ * GET /admin/lp/setup/…?_rsc= など)と重なって、「Route is already handled!」になることがある
+ * (unroute は、待っている通信を、サーバー側ではすぐ次の道へ流し、ブラウザ側の道の一覧からは先に外す。そのあいだに届いた通信は、外した道を通らず、
+ *  次の道(fixtures.ts の blocked)の route.continue() に着くが、サーバー側ではもう流し終わっている)
  */
 async function holdApply(page: Page, opts: { forward: boolean; failCheck?: boolean }): Promise<Hold> {
-  const hold: Hold = { held: null, response: null, checks: 0 };
+  const hold: Hold = { held: null, response: null, checks: 0, open: true, settled: false, forwarding: null };
   await page.route("**/admin/lp/setup/**", async (route) => {
+    // 返したあとの通信は、何もせず次の道へ(route.fallback() は、この道では「返事をした」ことにならず、次の道が 1 回だけ返す)
+    if (!hold.open) return route.fallback();
     const req = route.request();
     if (req.method() === "GET" && /\/saved\?/.test(req.url())) {
       // 書けたかの確かめ(何も書かない GET)
@@ -608,16 +625,29 @@ async function holdApply(page: Page, opts: { forward: boolean; failCheck?: boole
     }
     if (req.method() === "POST" && (req.postData() ?? "").includes('"proof"')) {
       hold.held = route;
-      if (opts.forward) hold.response = await route.fetch();
-      return; // 返事は、ここでは返さない(あとで continue / abort で離す)
+      if (opts.forward) {
+        hold.forwarding = route.fetch().then((res) => {
+          hold.response = res;
+        });
+        await hold.forwarding;
+      }
+      return; // 返事は、ここでは返さない(あとで answerHeld で離す)
     }
     return route.continue();
   });
   return hold;
 }
-const release = async (page: Page, hold: Hold) => {
-  await hold.held?.abort().catch(() => {});
-  await page.unroute("**/admin/lp/setup/**").catch(() => {});
+/** 預かった書く操作へ、返事を 1 回だけ返す(返したあとは何もしない)。返事が済むまで待つ */
+const answerHeld = async (hold: Hold, how: "continue" | "abort") => {
+  await hold.forwarding; // サーバーへ送る途中なら、受け取り終わってから
+  if (!hold.held || hold.settled) return;
+  hold.settled = true;
+  await hold.held[how]();
+};
+/** 預かりをやめる: 預かった書く操作は通信が切れた形で離し、以後の通信は預からない。道は外さない */
+const release = async (_page: Page, hold: Hold) => {
+  hold.open = false;
+  await answerHeld(hold, "abort");
 };
 
 test.describe("90 秒は「聞く + 書く」の全体(R3)", () => {
@@ -661,7 +691,7 @@ test.describe("90 秒は「聞く + 書く」の全体(R3)", () => {
       await expectPending(page);
       expect(await rowOf(id)).toEqual(before);
       // 預かっていた書く操作が、いまサーバーへ届く(サーバーの時計では 80 秒より前)。書けたので、失敗の画面から手順 4 へ進む
-      await hold.held!.continue();
+      await answerHeld(hold, "continue");
       await page.waitForURL(new RegExp(`/admin/lp/setup/${id}\\?step=3$`));
       expect((await docOf(id)).setup?.ai).toBeDefined();
     } finally {
