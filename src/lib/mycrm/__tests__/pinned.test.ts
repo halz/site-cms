@@ -195,3 +195,287 @@ describe("1-2: 5 秒の締め切りは、名前を引く所から(終わらな�
   });
 });
 
+
+// ---- 直し 3 回目 ----
+// 1-1: https の返事を受けるコールバックから、例外が外へ抜けない。2-1: 大きすぎる Content-Length で返すときも、本文を閉じる
+function lateRequest() {
+  const state = {
+    callback: undefined as undefined | ((res: unknown) => void),
+    reqDestroyed: 0,
+  };
+  const request = ((_o: RequestOptions, cb: (res: unknown) => void) => {
+    state.callback = cb;
+    const req = new EventEmitter() as EventEmitter & {
+      end: () => void;
+      destroy: () => void;
+    };
+    req.end = () => {};
+    req.destroy = () => void state.reqDestroyed++;
+    return req;
+  }) as unknown as typeof import("node:https").request;
+  return { state, request };
+}
+
+/** 外へ抜けた例外・捕まえていない reject を数える(リスナーは必ず外す) */
+async function countEscapes(body: () => Promise<void>) {
+  const seen: unknown[] = [];
+  const onEx = (e: unknown) => void seen.push(e);
+  process.on("uncaughtException", onEx);
+  process.on("unhandledRejection", onEx);
+  try {
+    await body();
+    await new Promise((r) => setTimeout(r, 20)); // あとから起きる reject を待つ
+  } finally {
+    process.off("uncaughtException", onEx);
+    process.off("unhandledRejection", onEx);
+  }
+  return seen.length;
+}
+
+describe("1-1(直し 3 回目): Response で表せない状態でも、例外は外へ抜けず、連携の失敗として戻る", () => {
+  it.each([600, 1000, 99, 0, undefined, 199, 700, -1, 200.5])(
+    "ステータス %s: 外へ例外が出ない・結果は届かなかった(unreachable)・返事の流れと要求が閉じる",
+    async (status) => {
+      const net = lateRequest();
+      let res!: Readable & {
+        statusCode?: number;
+        headers: Record<string, string>;
+      };
+      let thrown: unknown;
+      let result: unknown;
+      const escapes = await countEscapes(async () => {
+        const p = fetchSiteData(
+          { url: ORIGIN, key: KEY },
+          {
+            resolve: async () => [PUBLIC_IP],
+            allowLocal: false,
+            httpsRequest: net.request,
+            timeoutMs: 2000,
+          },
+        );
+        await new Promise((r) => setTimeout(r, 5)); // request が戻ったあとに、返事のコールバックが呼ばれる(本物の node と同じ)
+        res = Readable.from([Buffer.from("{}")]) as typeof res;
+        res.statusCode = status;
+        res.headers = { "content-type": "application/json" };
+        try {
+          net.state.callback!(res);
+        } catch (e) {
+          thrown = e;
+        }
+        result = await p;
+      });
+      expect(thrown === undefined).toBe(true); // コールバックの外へ例外が出ない
+      expect(result).toEqual({ ok: false, kind: "unreachable" });
+      expect(escapes).toBe(0); // uncaughtException・unhandledRejection は 0 回
+      expect(res.destroyed).toBe(true); // 返事の流れが閉じる
+      expect(net.state.reqDestroyed).toBeGreaterThanOrEqual(1); // 要求も閉じる
+    },
+  );
+
+  it("Response を作る所でほかの例外が出ても(ヘッダーの組み立てなど)、同じく失敗として戻り、流れと要求が閉じる", async () => {
+    const net = lateRequest();
+    const res = Readable.from([Buffer.from("{}")]) as Readable & {
+      statusCode: number;
+      headers: Record<string, string>;
+    };
+    res.statusCode = 200;
+    Object.defineProperty(res, "headers", {
+      get: () => {
+        throw new Error("boom");
+      },
+    });
+    let thrown: unknown;
+    let result: unknown;
+    const escapes = await countEscapes(async () => {
+      const p = fetchSiteData(
+        { url: ORIGIN, key: KEY },
+        {
+          resolve: async () => [PUBLIC_IP],
+          allowLocal: false,
+          httpsRequest: net.request,
+          timeoutMs: 2000,
+        },
+      );
+      await new Promise((r) => setTimeout(r, 5));
+      try {
+        net.state.callback!(res);
+      } catch (e) {
+        thrown = e;
+      }
+      result = await p;
+    });
+    expect(thrown === undefined).toBe(true);
+    expect(result).toEqual({ ok: false, kind: "unreachable" });
+    expect(escapes).toBe(0);
+    expect(res.destroyed).toBe(true);
+    expect(net.state.reqDestroyed).toBeGreaterThanOrEqual(1);
+  });
+
+  it("pinnedHttpsFetch 単体: 表せないステータスは reject(Response を作らない)。200〜599 は、これまでどおり Response", async () => {
+    for (const status of [600, 99, 0, undefined]) {
+      const net = lateRequest();
+      const p = pinnedHttpsFetch(net.request)(
+        `${ORIGIN}/x`,
+        {},
+        { address: PUBLIC_IP, family: 4, hostname: HOST },
+      );
+      const res = Readable.from([]) as Readable & {
+        statusCode?: number;
+        headers: Record<string, string>;
+      };
+      res.statusCode = status;
+      res.headers = {};
+      net.state.callback!(res);
+      await expect(p).rejects.toBeInstanceOf(Error);
+      expect(res.destroyed).toBe(true);
+    }
+    for (const status of [200, 404, 500, 599]) {
+      const net = lateRequest();
+      const p = pinnedHttpsFetch(net.request)(
+        `${ORIGIN}/x`,
+        {},
+        { address: PUBLIC_IP, family: 4, hostname: HOST },
+      );
+      const res = Readable.from([Buffer.from("x")]) as Readable & {
+        statusCode?: number;
+        headers: Record<string, string>;
+      };
+      res.statusCode = status;
+      res.headers = { "x-a": "1" };
+      net.state.callback!(res);
+      expect((await p).status).toBe(status);
+    }
+  });
+
+  it("返事を受け取ったあとに、接続・本文でエラーが出ても、外へ抜けない(本文の読み取りの失敗として戻る)", async () => {
+    const net = lateRequest();
+    let result: unknown;
+    const escapes = await countEscapes(async () => {
+      const p = fetchSiteData(
+        { url: ORIGIN, key: KEY },
+        {
+          resolve: async () => [PUBLIC_IP],
+          allowLocal: false,
+          httpsRequest: net.request,
+          timeoutMs: 2000,
+        },
+      );
+      await new Promise((r) => setTimeout(r, 5));
+      const res = new Readable({ read() {} }) as Readable & {
+        statusCode: number;
+        headers: Record<string, string>;
+      };
+      res.statusCode = 200;
+      res.headers = { "content-type": "application/json" };
+      net.state.callback!(res);
+      res.push(Buffer.from('{"version":'));
+      await new Promise((r) => setTimeout(r, 5));
+      res.destroy(new Error("ECONNRESET")); // 本文の途中で切れる
+      result = await p;
+    });
+    expect(result).toEqual({ ok: false, kind: "unreachable" });
+    expect(escapes).toBe(0);
+  });
+
+  it("本文なし(204)の返事を受け取ったあとに、その流れがエラーになっても、外へ抜けない", async () => {
+    const net = lateRequest();
+    const escapes = await countEscapes(async () => {
+      const f = pinnedHttpsFetch(net.request)(
+        `${ORIGIN}/x`,
+        {},
+        { address: PUBLIC_IP, family: 4, hostname: HOST },
+      );
+      const res = new Readable({ read() {} }) as Readable & {
+        statusCode: number;
+        headers: Record<string, string>;
+      };
+      res.statusCode = 204;
+      res.headers = {};
+      net.state.callback!(res);
+      expect((await f).status).toBe(204);
+      res.destroy(new Error("ECONNRESET"));
+    });
+    expect(escapes).toBe(0);
+  });
+
+  it("名前を引く所が、締め切りのあとで reject しても、捕まえていない reject にならない", async () => {
+    const escapes = await countEscapes(async () => {
+      let fail!: (e: Error) => void;
+      const r = await fetchSiteData(
+        { url: ORIGIN, key: KEY },
+        {
+          resolve: () => new Promise<string[]>((_ok, ng) => (fail = ng)),
+          allowLocal: false,
+          timeoutMs: 20,
+        },
+      );
+      expect(r).toEqual({ ok: false, kind: "unreachable" });
+      fail(new Error("late dns failure"));
+    });
+    expect(escapes).toBe(0);
+  });
+
+  it("通信が、締め切りのあとで reject しても(または返事が届いても)、捕まえていない reject にならない", async () => {
+    const escapes = await countEscapes(async () => {
+      let fail!: (e: Error) => void;
+      const r = await fetchSiteData(
+        { url: ORIGIN, key: KEY },
+        {
+          resolve: async () => [PUBLIC_IP],
+          allowLocal: false,
+          timeoutMs: 20,
+          fetch: () => new Promise<Response>((_ok, ng) => (fail = ng)),
+        },
+      );
+      expect(r).toEqual({ ok: false, kind: "unreachable" });
+      fail(new Error("late transport failure"));
+    });
+    expect(escapes).toBe(0);
+  });
+});
+
+describe("2-1(直し 3 回目): Content-Length が大きすぎて返すときも、本文を閉じる", () => {
+  it("1MB 超の Content-Length と終わらない本文: すぐ失敗(invalid)・cancel は 1 回", async () => {
+    let cancelled = 0;
+    const body = new ReadableStream<Uint8Array>({
+      cancel: () => void cancelled++,
+    }); // 終わらない
+    const f = async () =>
+      new Response(body, {
+        status: 200,
+        headers: {
+          "content-type": "application/json",
+          "content-length": String(2 * 1024 * 1024),
+        },
+      });
+    const t0 = Date.now();
+    const r = await fetchSiteData(
+      { url: ORIGIN, key: KEY },
+      {
+        resolve: async () => [PUBLIC_IP],
+        allowLocal: false,
+        fetch: f,
+        timeoutMs: 3000,
+      },
+    );
+    expect(r).toMatchObject({ ok: false, kind: "invalid", status: 200 });
+    expect(Date.now() - t0).toBeLessThan(1000);
+    expect(cancelled).toBe(1);
+  });
+
+  it("本文がない Response(body が null)でも、Content-Length が大きければ失敗で戻る", async () => {
+    const f = async () =>
+      new Response(null, {
+        status: 200,
+        headers: {
+          "content-type": "application/json",
+          "content-length": String(2 * 1024 * 1024),
+        },
+      });
+    const r = await fetchSiteData(
+      { url: ORIGIN, key: KEY },
+      { resolve: async () => [PUBLIC_IP], allowLocal: false, fetch: f },
+    );
+    expect(r).toMatchObject({ ok: false, kind: "invalid" });
+  });
+});

@@ -84,27 +84,52 @@ export function pinnedHttpsFetch(
         ...(hostIsIp ? {} : { servername: pin.hostname }),
       };
       const req = request(options, (res) => {
-        const outHeaders = new Headers();
-        for (const [k, v] of Object.entries(res.headers)) {
-          if (v === undefined) continue;
-          try {
-            for (const one of Array.isArray(v) ? v : [v])
-              outHeaders.append(k, one);
-          } catch {
-            // 不正なヘッダーは捨てる
+        // あとから(非同期に)呼ばれる所: ここで出た例外は、Promise の外へ出て「捕まえていない例外」になる。全体を守って reject に渡す
+        try {
+          // 返事が終わったあとに流れがエラーになっても、外へ抜けない(本文なしで捨てる場合・読み手がいない場合も)
+          res.on("error", () => {});
+          const status = res.statusCode;
+          // Response で表せないステータス(200〜599 以外・無い)は、Response を作る前に分けて、失敗にする(相手の返事の中身は使わない)
+          if (
+            typeof status !== "number" ||
+            !Number.isInteger(status) ||
+            status < 200 ||
+            status > 599
+          ) {
+            res.destroy();
+            req.destroy();
+            return reject(new Error("unsupported status"));
           }
+          const outHeaders = new Headers();
+          for (const [k, v] of Object.entries(res.headers)) {
+            if (v === undefined) continue;
+            try {
+              for (const one of Array.isArray(v) ? v : [v])
+                outHeaders.append(k, one);
+            } catch {
+              // 不正なヘッダーは捨てる
+            }
+          }
+          const noBody = status === 204 || status === 205 || status === 304;
+          if (noBody) res.resume();
+          resolve(
+            new Response(
+              noBody
+                ? null
+                : (Readable.toWeb(
+                    res,
+                  ) as unknown as ReadableStream<Uint8Array>),
+              {
+                status,
+                headers: outHeaders,
+              },
+            ),
+          );
+        } catch (e) {
+          res.destroy();
+          req.destroy();
+          reject(e);
         }
-        const status = res.statusCode ?? 0;
-        const noBody = status === 204 || status === 205 || status === 304;
-        if (noBody) res.resume();
-        resolve(
-          new Response(
-            noBody
-              ? null
-              : (Readable.toWeb(res) as unknown as ReadableStream<Uint8Array>),
-            { status, headers: outHeaders },
-          ),
-        );
       });
       req.on("error", reject);
       req.end();
@@ -118,7 +143,10 @@ async function readCapped(
   signal?: AbortSignal,
 ): Promise<string | null> {
   const len = Number(res.headers.get("content-length"));
-  if (Number.isFinite(len) && len > max) return null;
+  if (Number.isFinite(len) && len > max) {
+    await res.body?.cancel().catch(() => {}); // 本文を閉じてから返す(期限まで接続を持ち続けない)
+    return null;
+  }
   if (!res.body) return "";
   const reader = res.body.getReader();
   const chunks: Uint8Array[] = [];
