@@ -33,7 +33,24 @@ const HOLLOW_TAGS = new Set(["p", "h1", "h2", "h3", "h4", "h5", "h6", "li", "dd"
 /** 絵として見えるもの(中に入っていれば、空とは言わない) */
 const MEDIA_TAGS = new Set(["img", "svg", "picture", "video", "iframe"]);
 const VOID_TAGS = new Set(["area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source", "track", "wbr"]);
-const SKIP_TEXT_TAGS = new Set(["style", "script", "template"]);
+/** 中を「タグ」として読まず、閉じタグまで飛ばすもの。script・style の中は生の文字、template の中は画面に出ない(外側の「見える中身」に数えない) */
+const SKIP_TAGS = new Set(["style", "script", "template"]);
+/** 見えない幅 0 の文字(U+200B〜U+200D・U+2060・U+FEFF)は、文字として数えない */
+const INVISIBLE = /[\s\u200B-\u200D\u2060\uFEFF]/g;
+
+/** 開きタグの直後(from)から、同じタグの閉じタグの終わりまでの位置。入れ子の template も数える。閉じが無ければ、末尾 */
+function skipUntilClosed(html: string, tag: string, from: number): number {
+  const re = new RegExp(`<(/?)${tag}(?=[\\s/>])(?:"[^"]*"|'[^']*'|[^>"'])*>`, "gi");
+  re.lastIndex = from;
+  let depth = 1;
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(html))) {
+    if (m[1] === "/") depth--;
+    else if (tag === "template") depth++;
+    if (depth === 0) return re.lastIndex;
+  }
+  return html.length;
+}
 
 /**
  * 「中をたどっても、見える文字も、絵も無い」枠(上のタグの一覧)を、HTML の文字列から拾って、その HTML の切り出しを返す。
@@ -52,14 +69,17 @@ function hollowBoxes(html: string): string[] {
   while ((m = re.exec(html))) {
     if (m[0].startsWith("<!--")) continue;
     if (m[4] !== undefined) {
-      // 文字: 空白・改行・&nbsp; だけなら、見える文字ではない。style・script の中も数えない
-      if (stack.some((o) => SKIP_TEXT_TAGS.has(o.tag))) continue;
-      if (/\S/.test(m[4].replace(/&nbsp;|&#160;|&#xA0;|&#x200B;/gi, ""))) seeContent();
+      // 文字: 空白・改行・&nbsp;・幅 0 の文字だけなら、見える文字ではない
+      if (m[4].replace(/&nbsp;|&#160;|&#xA0;|&#x200B;/gi, "").replace(INVISIBLE, "") !== "") seeContent();
       continue;
     }
     const closing = m[1] === "/";
     const tag = m[2].toLowerCase();
     if (!closing) {
+      if (SKIP_TAGS.has(tag) && !m[3].trimEnd().endsWith("/")) {
+        re.lastIndex = skipUntilClosed(html, tag, re.lastIndex); // 中の文字・絵は、外側の中身に数えない
+        continue;
+      }
       if (MEDIA_TAGS.has(tag)) seeContent();
       if (VOID_TAGS.has(tag) || m[3].trimEnd().endsWith("/")) continue;
       stack.push({ tag, start: m.index, seen: MEDIA_TAGS.has(tag) });
@@ -89,6 +109,22 @@ describe("空の枠を拾う小さな読み取り(hollowBoxes)", () => {
     expect(hollowBoxes("<li><picture><source srcset='a'><img src='b' alt=''></picture></li>")).toEqual([]);
     expect(hollowBoxes("<ul><li>a</li><li><span></span></li></ul>")).toEqual(["<li><span></span></li>"]);
     expect(hollowBoxes("<div><span></span></div>")).toEqual([]); // 探すタグ以外は拾わない
+  });
+  it("script・style の文字列の中の <img>、表示されない template の中の絵は、見える中身に数えない(空の枠として拾う)", () => {
+    for (const html of [
+      '<li><script>const x = "<img src=x>";</script></li>',
+      '<li><style>.a::before{content:"<img>"}</style></li>',
+      '<li><template><img src="x"/></template></li>',
+      "<li><template><template><b>あ</b></template><img src='x'></template></li>",
+    ]) expect(hollowBoxes(html), html).toEqual([html]);
+    // 外にある中身は、これまでどおり数える(script・style・template のとなりに文字や絵があれば拾わない)
+    expect(hollowBoxes('<li><script>1</script><img src="x"></li>')).toEqual([]);
+    expect(hollowBoxes("<li><style>a{}</style>あ</li>")).toEqual([]);
+    expect(hollowBoxes('<li><template><b></b></template><svg viewBox="0 0 1 1"></svg></li>')).toEqual([]);
+  });
+  it("幅 0 の文字(U+200B〜U+200D・U+2060・U+FEFF)だけの中身は、空とみなす。ふつうの文字が混ざれば拾わない", () => {
+    for (const ch of ["\u200B", "\u200C", "\u200D", "\u2060", "\uFEFF"]) expect(hollowBoxes(`<li><span>${ch}</span></li>`), `U+${ch.charCodeAt(0).toString(16)}`).toEqual([`<li><span>${ch}</span></li>`]);
+    expect(hollowBoxes("<li><span>\u200B</span>あ</li>")).toEqual([]);
   });
 });
 

@@ -12,7 +12,7 @@ import { sampleLeft } from "./src/lp/core/sample";
 
 const out: Record<string, unknown> = {
   _note:
-    "52f57460783fcd3741f70f6064a8df1593656d1e(PR #35 の直前の main)の buildTemplateDoc で作った見本の文書(sample = 作成時の指紋つき)と、そのコードの sampleLeft で数えた「見本の文のまま」の場所。作り方は gen-template-docs.mts の先頭",
+    "52f57460783fcd3741f70f6064a8df1593656d1e(PR #35 の直前の main)の buildTemplateDoc で作った見本の文書(sample = 作成時の指紋つき)と、そのコードの sampleLeft で数えた「見本の文のまま」の場所。作り方は gen-template-docs.mts.txt の先頭",
   commit: "52f57460783fcd3741f70f6064a8df1593656d1e",
   templates: {},
 };
