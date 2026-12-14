@@ -7,6 +7,9 @@ const NUMBER_CHUNK = /^[+\d()-]{5,14}$/;
 /** 数字・「+」・かっこ・ハイフンだけの塊(長さは問わない) */
 const NUMBERISH = /^[+\d()-]+$/;
 
+/** 全角の数字(０〜９)を 1 つでも含む */
+const FULLWIDTH_DIGIT = /[０-９]/;
+
 /** かっこでない補足つきの電話(「TEL 03-1234-5678 平日のみ」「03-1234-5678 / 090-1234-5678」)。空白で区切り、番号の塊だけ途中で折り返さない(ハイフンの途中で折れない)。
  *  番号の塊があり、かつ、番号ではない字を含む塊(補足)もあるときだけ。それ以外(番号だけ・全角・空白のない並び・変わった横線)は、今までどおり文字のまま(HTML は変えない) */
 function noteText(v: string): ReactNode {
@@ -30,8 +33,9 @@ export function phoneText(v: string): ReactNode {
   if (!sp) return noteText(v);
   return (
     <span>
-      {/* 番号は、空白で区切った一つ一つを途中で折り返さない(「+81 (0)3-1234-5678」は、幅が足りなければ空白のところで折れる。ハイフンの途中では折れない) */}
-      {sp.head.split(/(\s+)/).map((part, i) => (i % 2 || !part ? part : <span key={i} className="whitespace-nowrap">{part}</span>))}
+      {/* 番号は、空白で区切った一つ一つを途中で折り返さない(「+81 (0)3-1234-5678」は、幅が足りなければ空白のところで折れる。ハイフンの途中では折れない)。
+          ただし、全角の数字(０〜９)を含む塊は箱に入れず、文字のまま出す(全角の数字は幅が約 2 倍で、11 字の塊が幅 320 の情報の表の値の列より広くなり、右へはみ出すため) */}
+      {sp.head.split(/(\s+)/).map((part, i) => (i % 2 || !part || FULLWIDTH_DIGIT.test(part) ? part : <span key={i} className="whitespace-nowrap">{part}</span>))}
       {(/^\s/.test(sp.rest) ? "" : " ") + sp.rest}
     </span>
   );

@@ -1001,7 +1001,7 @@ test.describe("電話番号の行(設定の補足の注意書き・番号の途�
         // 情報の表に出る電話の文字は、入力のまま(行き先だけ半角)
         const shown = await page.locator('a[href^="tel:"]').evaluateAll((as) => as.filter((a) => a.closest("section")?.querySelector("h2")?.textContent === "店舗情報").map((a) => a.textContent ?? ""));
         expect(shown.length, `${phone}: 情報の表に電話のリンクがある`).toBeGreaterThan(0);
-        for (const t of shown) expect(t.replace(/\s/g, ""), `${phone}: 見える文字は入力のまま`).toContain(phone.split("（")[0].replace(/\s/g, ""));
+        for (const t of shown) expect(t.replace(/\s/g, ""), `${phone}: 見える文字は入力のまま(補足も残る)`).toBe(phone.replace(/\s/g, ""));
       }
     } finally {
       await writeSetting("shop", { ...base, shopName: "テスト美容室", shopPhone: "03-1234-5678", shopAddress: "東京都千代田区1-1" });
@@ -1035,6 +1035,50 @@ test.describe("電話番号の行(設定の補足の注意書き・番号の途�
     } finally {
       await writeSetting("shop", { ...base, shopName: "テスト美容室", shopPhone: "03-1234-5678", shopAddress: "東京都千代田区1-1" });
       await setSite(false);
+    }
+  });
+
+  // N5: 全角の数字の番号 + かっこの補足は、全角の数字を含む塊を折れない箱に入れない。幅 320 の情報の表・「面」・アクセスで、ページが横にはみ出さない
+  test("全角の数字の電話 + かっこの補足(「０３−１２３４−５６７８（受付 １０ 時〜）」): 幅 320 で、ページが横にはみ出さない(従来・ナチュラル・ボールド × 情報の表・「面」・アクセス)。補足は残る", async ({ page }) => {
+    await setLp({});
+    const base = baseline!.shop.value ? (JSON.parse(baseline!.shop.value) as object) : {};
+    const phone = "０３−１２３４−５６７８（受付 １０ 時〜）";
+    try {
+      await writeSetting("shop", { ...base, shopName: "テスト美容室", shopPhone: phone, shopAddress: "東京都千代田区1-1" });
+      for (const style of [null, "natural", "bold"] as const) {
+        const doc = normalizeLpDoc({
+          meta: { title: "", description: "" },
+          ...(style ? { theme: { palette: "linen", font: "style", style, color: { kind: "style" } } } : {}),
+          sections: [
+            { id: "h1", type: "hero", props: { title: "テスト店のご案内" } },
+            { id: "info1", type: "info", variant: "table", props: { heading: "店舗情報", rows: [], shopRows: true } },
+            { id: "info2", type: "info", variant: "panel", props: { heading: "地図の面", rows: [], shopRows: true } },
+            { id: "acc1", type: "access", props: {} },
+          ],
+        });
+        const name = slug(`pfull-${style ?? "legacy"}`);
+        await insertPage(created, name, `p10 全角の電話と補足 ${style ?? "従来"}`, doc);
+        await page.setViewportSize({ width: 320, height: 900 });
+        await page.goto(`/${name}`);
+        const got = await page.evaluate(() => ({
+          scroll: document.documentElement.scrollWidth,
+          inner: window.innerWidth,
+          links: Array.from(document.querySelectorAll('a[href^="tel:"]')).flatMap((a) => {
+            const heading = a.closest("section")?.querySelector("h2")?.textContent;
+            const where = heading === "店舗情報" ? "info" : heading === "地図の面" ? "panel" : heading === "アクセス・営業時間" ? "access" : null;
+            return where ? [{ where, text: (a.textContent ?? "").replace(/\s/g, ""), href: a.getAttribute("href") }] : [];
+          }),
+        }));
+        const where = new Set(got.links.map((l) => l.where));
+        for (const w of ["info", "panel", "access"]) expect(where.has(w), `${style ?? "従来"}: ${w} に電話のリンクがある`).toBe(true);
+        for (const l of got.links) {
+          expect(l.href, `${style ?? "従来"} ${l.where}: 行き先は番号だけ`).toBe("tel:0312345678");
+          expect(l.text, `${style ?? "従来"} ${l.where}: 補足も残る`).toBe(phone.replace(/\s/g, ""));
+        }
+        expect(got.scroll, `${style ?? "従来"}: 幅 320 でページが横にはみ出さない`).toBeLessThanOrEqual(got.inner);
+      }
+    } finally {
+      await writeSetting("shop", { ...base, shopName: "テスト美容室", shopPhone: "03-1234-5678", shopAddress: "東京都千代田区1-1" });
     }
   });
 
