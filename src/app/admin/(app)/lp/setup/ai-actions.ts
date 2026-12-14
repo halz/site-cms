@@ -101,10 +101,10 @@ async function loadMaterial(input: SetupAiInput): Promise<SetupMaterial | { fail
 }
 
 /** いまの見本から、下書きを作り直す(写真は carryPhotos で移す)。見本が無くなっていれば null */
-function freshDoc(page: LpPage): LpDoc | null {
+async function freshDoc(page: LpPage): Promise<LpDoc | null> {
   const template = getTemplate(page.draft.sample?.template ?? "");
   if (!template) return null;
-  const fresh = buildTemplateDoc(template, undefined, availableSectionTypes(lpHost.features().sources));
+  const fresh = buildTemplateDoc(template, undefined, availableSectionTypes((await lpHost.features()).sources));
   return carryPhotos(fresh, galleryPhotos(page.draft)).doc;
 }
 
@@ -123,7 +123,7 @@ export async function askSetupAi(pageId: number, input: SetupAiInput): Promise<S
     if (!(await proofKeyReady())) return { fail: "comm" };
     const page = await loadPage(pageId, input?.base);
     if ("fail" in page) return page;
-    const doc = freshDoc(page);
+    const doc = await freshDoc(page);
     if (!doc) return { fail: "shape" };
     const material = await loadMaterial(input);
     if ("fail" in material) return material;
@@ -180,7 +180,7 @@ export async function applySetupAi(pageId: number, input: SetupAiInput & { answe
     if ("fail" in page) return page;
     const parsed = setupAiAnswerSchema.safeParse(input.answer);
     if (!parsed.success) return { fail: "shape" };
-    const doc = freshDoc(page);
+    const doc = await freshDoc(page);
     if (!doc) return { fail: "shape" };
     const material = await loadMaterial(input);
     if ("fail" in material) return material;
@@ -213,7 +213,7 @@ export async function resetSetupToSample(pageId: number, base: string): Promise<
     const page = await loadPage(pageId, base);
     if ("fail" in page) return page;
     if (!page.setupAi) return { ok: true, updatedAt: page.updatedAt };
-    const doc = freshDoc(page);
+    const doc = await freshDoc(page);
     if (!doc) return { fail: "shape" };
     const saved = await saveSetupDraft(pageId, doc, page.updatedAt);
     if (saved === "conflict") return { fail: "conflict" };

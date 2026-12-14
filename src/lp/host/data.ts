@@ -11,9 +11,12 @@ import { INSTAGRAM_FETCH_LIMIT, syncInstagram } from "@/lib/social/instagram";
 import { loadSocialLpData } from "@/lib/social/lp-data";
 import { getConnection, getInstagramImage, listInstagramPosts } from "@/lib/social/store";
 import type { LpHost } from "@/lp/core/ports";
+import { inPeriod } from "@/lp/core/today";
 import type { LpSourceName } from "@/lp/core/sources";
 import { getLpSettings } from "@/lp/server/settings";
 import { mapMenu, mapPromotion, mapShop, mapStaff } from "./data-map";
+import { getMycrmActive } from "@/lib/mycrm/store";
+import { importMycrm } from "@/lib/mycrm/sync";
 import { lpFeatures } from "./features";
 
 // お店のデータの差し込み口(管理画面の「設定」から LP に自動で反映する内容)
@@ -22,6 +25,8 @@ export const data: LpHost["data"] = {
   /** 店舗情報・メニュー・スタッフ・Web 予約・プロモーション・Instagram / Google 連携 */
   async load({ live }) {
     // このアプリに無いデータ(メニュー・スタッフ・プロモーション。サロン時代のもの)は読まず、空にする。Web 予約のページも無い
+    // MyCRM と連携して取り込めているときだけ、メニュー・スタッフ・プロモーション・Web 予約の行き先を、取り込んだ内容から出す(オフ・未接続なら null = 今まで通り)
+    const my = await getMycrmActive();
     const has = (n: LpSourceName) => lpFeatures().sources.includes(n);
     const { webBooking } = lpFeatures();
     const [shop, booking, menus, staff, lp, promos] = await Promise.all([
@@ -36,13 +41,16 @@ export const data: LpHost["data"] = {
     const social = await loadSocialLpData({ name: shop.shopName, address: shop.shopAddress });
     return {
       shop: mapShop(shop),
-      menus: menus.map(mapMenu),
-      staff: staff.map((s) => mapStaff(s, social.staffInstagram[String(s.id)] ?? null)),
-      // 予約ボタンの行き先: 外部の予約サイト(LP の設定)があればそこ。無ければ使えない(電話のボタンになる)。
+      menus: my ? my.snapshot.menus : menus.map(mapMenu),
+      // MyCRM のスタッフの Instagram は取り込まない(null)
+      staff: my ? my.snapshot.staff.map((s) => ({ ...s, instagram: null })) : staff.map((s) => mapStaff(s, social.staffInstagram[String(s.id)] ?? null)),
+      // 予約ボタンの行き先: ① 外部の予約サイト(LP の設定)があればそこ ② MyCRM の Web 予約(連携中で、予約がオン) ③ 無ければ使えない(電話のボタンになる)。
       // Web 予約のページはこのアプリには無い(webBooking は常にオフ。下の booking 分岐は、サロン時代の API のため残している)
       booking: lp.bookingUrl
         ? { enabled: true, url: lp.bookingUrl }
-        : booking
+        : my?.snapshot.booking
+          ? my.snapshot.booking
+          : booking
           ? { enabled: booking.enabled, url: withBookingSource(`${lp.adminOrigin ?? ""}/book`, "lp") }
           : { enabled: false, url: "" },
       // サイトの設定の連絡手段(電話・LINE・メールなど)と、今日の日付(編集画面・プレビュー用。公開ページは、キャッシュの外で表示のたびに今日を重ねる = server/store.ts の getPublicLp)
@@ -53,13 +61,18 @@ export const data: LpHost["data"] = {
       instagram: social.instagram,
       googleReviews: social.googleReviews,
       // いま使えるプロモーションだけ(停止中・期間外は出さない)
-      promotions: promos.filter((p) => isPromoAvailable(toRule(p), today)).map((p) => mapPromotion(p, toRule(p).slots)),
+      promotions: my ? my.snapshot.promotions.filter((p) => inPeriod(p, today)) : promos.filter((p) => isPromoAvailable(toRule(p), today)).map((p) => mapPromotion(p, toRule(p).slots)),
+      ...(my ? { managedBy: "mycrm" as const } : {}),
     };
   },
 
   /** Instagram のセクションがあるページなら、1 時間以上たった投稿を表示のあとで取り込み直す(お客様の表示は待たせない) */
   afterPublicView(needed) {
     if (needed.includes("instagram")) after(() => syncInstagram({ staleMinutes: 60 }));
+    // MyCRM: 最後に取り込んでから 10 分以上たっていれば、表示のあとで取り込み直す(同時に来た分は 1 回。失敗しても公開ページには出ない)
+    if (needed.some((n) => n === "menus" || n === "staff" || n === "promotions" || n === "booking")) {
+      after(() => importMycrm({ force: false }).then(() => {}, () => {}));
+    }
   },
 
   /** Instagram から取り込んだ投稿の写真 */

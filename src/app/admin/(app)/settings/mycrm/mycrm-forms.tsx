@@ -1,0 +1,125 @@
+"use client";
+
+import { useRef, useState, useTransition } from "react";
+import { FormError } from "@/components/page-header";
+import { disconnectMycrm, importNow, type MycrmFormState, saveMycrm, testMycrm } from "./actions";
+
+function Result({ state }: { state: MycrmFormState }) {
+  if (!state) return null;
+  return (
+    <div className="space-y-1" aria-live="polite">
+      <FormError message={state.error} />
+      {state.ok && (
+        <p className="text-[13px] text-success" role="status">
+          {state.ok}
+        </p>
+      )}
+      {state.detail && (
+        <p className="min-w-0 break-words text-[13px]" data-mycrm-result-detail>
+          {state.detail}
+        </p>
+      )}
+    </div>
+  );
+}
+
+const BTN = "h-11! px-4!"; // 指で押しやすい高さ(44px 以上)
+
+/** 設定(スイッチ・URL・キー)と、接続テスト・今すぐ取り込む・接続の解除 */
+export function MycrmForm({ initial }: { initial: { enabled: boolean; url: string; keyLast4: string | null; connected: boolean } }) {
+  const formRef = useRef<HTMLFormElement>(null);
+  const [pending, start] = useTransition();
+  const [state, setState] = useState<MycrmFormState>(null);
+  const run = (fn: () => Promise<MycrmFormState>, clearKey = false) =>
+    start(async () => {
+      setState(null);
+      const r = await fn();
+      setState(r);
+      if (clearKey && !r?.error) {
+        const k = formRef.current?.elements.namedItem("key");
+        if (k instanceof HTMLInputElement) k.value = ""; // 保存したあとは、入力欄にキーを残さない
+      }
+    });
+  const data = () => new FormData(formRef.current ?? undefined);
+
+  return (
+    <section className="card space-y-4" aria-label="MyCRM 連携の設定">
+      <h3 className="text-[15px] font-semibold">設定</h3>
+      <form
+        ref={formRef}
+        className="space-y-4"
+        onSubmit={(e) => {
+          e.preventDefault();
+          run(() => saveMycrm(null, data()), true);
+        }}
+      >
+        <label className="flex min-h-11 items-center gap-2.5 text-[14px]">
+          <input type="checkbox" name="enabled" defaultChecked={initial.enabled} className="size-5 accent-[var(--accent)]" />
+          <span>MyCRM 連携を使う</span>
+        </label>
+        <div>
+          <label className="label" htmlFor="mycrm-url">
+            MyCRM の URL
+          </label>
+          <input
+            id="mycrm-url"
+            name="url"
+            type="url"
+            inputMode="url"
+            defaultValue={initial.url}
+            className="field min-w-0 font-mono"
+            placeholder="https://（MyCRM の入り口の URL。/ のあとは要りません）"
+            autoComplete="off"
+            spellCheck={false}
+            maxLength={300}
+          />
+        </div>
+        <div>
+          <label className="label" htmlFor="mycrm-key">
+            API キー{" "}
+            {initial.keyLast4 ? <span className="text-success">設定済み(…末尾 4 文字: {initial.keyLast4})</span> : <span className="text-warning">未設定</span>}
+          </label>
+          <input
+            id="mycrm-key"
+            name="key"
+            type="password"
+            autoComplete="off"
+            spellCheck={false}
+            className="field min-w-0 font-mono"
+            placeholder={initial.keyLast4 ? "変えるときだけ入力" : "mycrm_…"}
+            maxLength={300}
+          />
+          <p className="mt-1.5 text-[12px] leading-relaxed text-subtle">キーは、保存したあと画面に出ません。MyCRM の「サイト連携」で発行します。</p>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <button type="submit" className={`btn-primary ${BTN}`} disabled={pending}>
+            {pending ? "処理中…" : "保存"}
+          </button>
+          <button type="button" className={`btn-secondary ${BTN}`} disabled={pending} onClick={() => run(() => testMycrm(null, data()))}>
+            接続テスト
+          </button>
+        </div>
+      </form>
+      <Result state={state} />
+      {initial.connected && (
+        <div className="flex flex-wrap gap-2 border-t border-border pt-4">
+          <button type="button" className={`btn-secondary ${BTN}`} disabled={pending} onClick={() => run(() => importNow())}>
+            今すぐ取り込む
+          </button>
+          <button
+            type="button"
+            className={`btn-danger ${BTN}`}
+            disabled={pending}
+            onClick={() => {
+              const name = `MyCRM 連携${initial.keyLast4 ? `(キー …${initial.keyLast4})` : ""}`;
+              if (!window.confirm(`「${name}」を解除します。保存したキーと、取り込んだメニュー・スタッフ・キャンペーンを消します(MyCRM 側のデータは変わりません)。よろしいですか?`)) return;
+              run(() => disconnectMycrm());
+            }}
+          >
+            接続を解除
+          </button>
+        </div>
+      )}
+    </section>
+  );
+}

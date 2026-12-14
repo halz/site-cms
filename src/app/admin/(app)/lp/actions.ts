@@ -54,7 +54,7 @@ export async function createLp(_: LpFormState, fd: FormData): Promise<LpFormStat
   const pageKind = kindId ? getPageKind(kindId) : null;
   if (kindId && !pageKind) return { error: "そのページの種類は使えなくなりました。ほかのものを選んでください" };
   if (await findLpPageBySlug(slug)) return { error: `URL 名「${slug}」はすでに使われています` };
-  const allowed = availableSectionTypes(lpHost.features().sources);
+  const allowed = availableSectionTypes((await lpHost.features()).sources);
   let draft;
   if (pageKind) {
     const existing = await listLpPages();

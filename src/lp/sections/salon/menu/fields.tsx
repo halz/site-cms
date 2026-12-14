@@ -1,6 +1,6 @@
 "use client";
 
-import { AdminLink, type FieldsProps } from "@/lp/editor/field-kit";
+import { AdminLink, type FieldsProps, MycrmFixNote } from "@/lp/editor/field-kit";
 import { EyebrowField, TextField, Toggle } from "@/lp/editor/fields";
 import { MENU_CATEGORIES, MENU_CATEGORY_LABELS, yen } from "@/lp/host/format";
 
@@ -37,9 +37,10 @@ export function MenuFields({ section, doc, data, set }: FieldsProps<"menu">) {
           ))}
         <p className="pt-1 text-[12px] leading-relaxed text-soft">
           名前・料金・説明は{" "}
-          <AdminLink to="menus" />{" "}
+          <AdminLink to="menus" data={data} />{" "}
           の内容がそのまま出ます（変えると LP にも反映されます）。
         </p>
+        <MycrmFixNote data={data} />
       </fieldset>
     </div>
   );

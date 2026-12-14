@@ -1,6 +1,6 @@
 "use client";
 
-import { AdminLink, type FieldsProps } from "@/lp/editor/field-kit";
+import { AdminLink, type FieldsProps, MycrmFixNote } from "@/lp/editor/field-kit";
 import { ButtonField, ImageField, PhotoAltField, TextField, Toggle } from "@/lp/editor/fields";
 import { yen } from "@/lp/host/format";
 
@@ -37,9 +37,10 @@ export function CampaignFields({ section, data, pageId, set }: FieldsProps<"camp
         {p.showPromotions && !data.promotions.length && <p className="text-[12px] text-subtle">いま使えるプロモーションはありません。</p>}
         <p className="pt-1 text-[12px] leading-relaxed text-soft">
           停止中・期間外のものは出ません。内容は{" "}
-          <AdminLink to="promotions" />{" "}
+          <AdminLink to="promotions" data={data} />{" "}
           で変えられます。
         </p>
+        <MycrmFixNote data={data} />
       </fieldset>
     </div>
   );

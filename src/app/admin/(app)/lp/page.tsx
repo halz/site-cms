@@ -28,7 +28,7 @@ export default async function LpListPage() {
   // 「検索: 要改善 N」の札(詳細のカード・編集画面のパネルと同じ計算。0 件なら出さない)
   const seo = await seoSummaries(god);
   // サイトの設定(業種・予約ボタンの行き先)。「設定 → 店舗情報」の画面に出す
-  const features = lpHost.features();
+  const features = await lpHost.features();
   const siteSettingsHere = !features.alwaysOn;
   const custom = urlOpts.lpHosts[0];
   const aiStatus = pages.length === 0 ? await lpHost.ai.status() : null;

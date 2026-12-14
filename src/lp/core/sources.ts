@@ -29,7 +29,10 @@ export type LpSources = {
   promotions: { id: number; name: string; setPrice: number; regularPrice: number; menuText: string; startDate: string | null; endDate: string | null }[];
 };
 /** 以前の名前(LpSources と同じ) */
-export type LpData = LpSources;
+export type LpData = LpSources & {
+  /** メニュー・スタッフ・プロモーションを別のアプリ(MyCRM)から取り込んでいるとき。編集画面の「どこで直すか」の案内の言い方が変わる */
+  managedBy?: "mycrm";
+};
 
 /** お店のデータを直す場所(載っているアプリの管理画面)の名前。行き先と名前は、差し込み口(site.adminLinks)が決める */
 export type LpAdminLink = "shop" | "menus" | "staff" | "promotions" | "instagram" | "google" | "sns";

@@ -7,7 +7,18 @@ export function jstToday(now: Date = new Date()): string {
   return new Date(now.getTime() + 9 * 3600_000).toISOString().slice(0, 10);
 }
 
-/** キャッシュから返ったデータの「今日」を、いまの日本時間の日付に差し替える */
-export function withToday<D extends { today: string }>(data: D, now: Date = new Date()): D {
-  return { ...data, today: jstToday(now) };
+type Dated = { startDate: string | null; endDate: string | null };
+
+/** 期間(開始日・終了日。どちらも日を含む。無ければ制限なし)に今日が入っているか */
+export function inPeriod(p: Dated, today: string): boolean {
+  return (!p.startDate || p.startDate <= today) && (!p.endDate || today <= p.endDate);
+}
+
+/**
+ * キャッシュから返ったデータの「今日」を、いまの日本時間の日付に差し替える。
+ * プロモーションも、表示のたびに今日の期間で見直す(期間が終わったものは、作り直しを待たずに出さない)
+ */
+export function withToday<D extends { today: string; promotions?: Dated[] }>(data: D, now: Date = new Date()): D {
+  const today = jstToday(now);
+  return data.promotions ? { ...data, today, promotions: data.promotions.filter((p) => inPeriod(p, today)) } : { ...data, today };
 }
