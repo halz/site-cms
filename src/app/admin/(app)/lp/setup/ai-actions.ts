@@ -9,6 +9,7 @@ import { carryPhotos, galleryPhotos } from "@/lp/core/setup";
 import {
   applySetupAnswer,
   buildMaterial,
+  isRunMark,
   SETUP_AI_SCHEMA_NAME,
   SETUP_AI_TIMEOUT_MS,
   SETUP_POSTS_MAX,
@@ -21,7 +22,7 @@ import {
 import { setupAiAnswerSchema } from "@/lp/sections/setup-ai-schema";
 import { invalidateLpInAction } from "@/lp/server/cache";
 import { editDeniedReason, lpAccess } from "@/lp/server/guards";
-import { checkProof, makeProof, proofKeyReady } from "./ai-proof";
+import { checkProof, makeProof, proofKeyReady, runMarkOf } from "./ai-proof";
 
 // かんたん開設の AI(P11b)のサーバーの操作。画面は「AI に聞く(askSetupAi。答えを返すだけで、ページは書かない)」→
 // 「答えを当てはめて、1 回だけ書く(applySetupAi)」の順に呼ぶ。「やめる」・90 秒・失敗のときは、2 つ目を呼ばない = ページは変わらない。
@@ -42,7 +43,7 @@ export type SetupAiFail =
   | "notSetup"
   | "denied";
 
-export type SetupAiAsked = { ok: true; answer: SetupAiAnswer; proof: string; filled: number; emptied: number; remaining: number | null } | { fail: SetupAiFail; message?: string };
+export type SetupAiAsked = { ok: true; answer: SetupAiAnswer; proof: string; run: string; filled: number; emptied: number; remaining: number | null } | { fail: SetupAiFail; message?: string };
 export type SetupAiApplied = { ok: true; updatedAt: string; filled: number; emptied: number } | { fail: SetupAiFail; message?: string };
 export type SetupAiInput = { base: string; paste: string; postIds: string[] };
 export type SetupAiChecked = { ok: true; saved: boolean } | { fail: SetupAiFail; message?: string };
@@ -160,7 +161,7 @@ export async function askSetupAi(pageId: number, input: SetupAiInput): Promise<S
     });
     if (result.filled === 0) return { fail: "empty" };
     const proof = await makeProof({ pageId, base: page.updatedAt, paste: material.paste, postIds: postIdsOf(input), answer }, startedAt);
-    return { ok: true, answer, proof, filled: result.filled, emptied: result.emptiedCount, remaining: ai.remaining === null ? null : ai.remaining - 1 };
+    return { ok: true, answer, proof, run: runMarkOf(proof), filled: result.filled, emptied: result.emptiedCount, remaining: ai.remaining === null ? null : ai.remaining - 1 };
   } catch {
     return { fail: "comm" };
   }
@@ -191,7 +192,8 @@ export async function applySetupAi(pageId: number, input: SetupAiInput & { answe
 
     const result = applySetupAnswer(doc, parsed.data, material);
     if (result.filled === 0) return { fail: "empty" };
-    const saved = await saveSetupDraft(pageId, result.doc, page.updatedAt, { ai: result.ai });
+    // 回の印は、確かめた証明から作る(askSetupAi が返したものと同じ)。目印に入れて保存する
+    const saved = await saveSetupDraft(pageId, result.doc, page.updatedAt, { ai: { ...result.ai, run: runMarkOf(String(input.proof)) } });
     if (saved === "conflict") return { fail: "conflict" };
     if (saved === "missing") return { fail: "missing" };
     if (saved === "notSetup") return { fail: "notSetup" };
@@ -228,16 +230,17 @@ export async function resetSetupToSample(pageId: number, base: string): Promise<
 
 /**
  * 「保存できたか」を読むだけの確認(何も書かない)。画面が 90 秒で待つのをやめるときに、書き込みの返事が来ていなければ使う。
- * 保存できた = ページの updated_at が、AI に聞く前の値から変わっていて、AI の下書きの目印が付いている
- * (別の画面で、同じ間に AI の下書きを保存したときは、区別できない)
+ * 保存できた = ページの updated_at が、AI に聞く前の値から変わっていて、AI の下書きの目印が付いていて、目印の「回の印」が、今回聞いたときに受け取った run と同じ。
+ * run が無い・形が違う・目印に run が無い(この確かめより前の下書き)は、保存できたと言わない。別の画面での写真の追加・外す・別の回の下書きの保存では、保存できたと言わない
  */
-export async function checkSetupApplied(pageId: number, base: string): Promise<SetupAiChecked> {
+export async function checkSetupApplied(pageId: number, base: string, run: string): Promise<SetupAiChecked> {
   try {
     const denied = editDeniedReason(await lpAccess());
     if (denied) return { fail: "denied", message: denied };
     const page = Number.isInteger(pageId) && pageId > 0 ? await getLpPage(pageId) : null;
     if (!page) return { fail: "missing" };
-    return { ok: true, saved: typeof base === "string" && base !== "" && page.updatedAt !== base && !!page.setupAi };
+    const mine = isRunMark(run) && page.setupAi?.run === run;
+    return { ok: true, saved: typeof base === "string" && base !== "" && page.updatedAt !== base && !!page.setupAi && mine };
   } catch {
     return { fail: "comm" };
   }

@@ -802,6 +802,50 @@ test.describe("90 秒は「聞く + 書く」の全体(R3)", () => {
     await release(page, hold); // 本体が成功したときの後片付け(失敗したらテストも失敗)
   });
 
+  test("前の回の AI の下書きがあるページで、もう一度作る: 書く操作の返事が来ないまま 90 秒・別の画面が先に保存していても、前の回の目印を「今回の保存」とは見ない(失敗・「読み込み直す」だけ)/ 確かめは今回の run を付けて送る", async ({ page }) => {
+    await page.clock.install();
+    const id = await startWith(page);
+    await paste(page).fill(PASTE);
+    await create(page).click(); // 1 回目: 普通に書く(前の回の AI の目印ができる)
+    await page.waitForURL(new RegExp(`/admin/lp/setup/${id}\\?step=3$`));
+    const firstRun = (await docOf(id)).setup?.ai as { run?: string } | undefined;
+    expect(firstRun?.run).toMatch(/^[0-9a-f]{32}$/);
+    await page.goto(`/admin/lp/setup/${id}?step=2`);
+    await paste(page).fill(PASTE);
+    const checkUrls: string[] = [];
+    page.on("request", (r) => {
+      if (r.method() === "GET" && /\/saved\?/.test(r.url())) checkUrls.push(r.url());
+    });
+    const hold = await holdApply(page, { forward: false });
+    try {
+      await create(page).click(); // 2 回目: 書く操作は、サーバーへ届かない
+      await expect.poll(() => hold.held !== null).toBe(true);
+      // 別の画面が先に保存した(写真の追加などと同じ: 更新時刻だけが進み、AI の目印は前の回のまま)
+      const c = await openDb();
+      try {
+        await c.execute({ sql: "update lp_pages set updated_at = ? where id = ?", args: [new Date(Date.now() + 60_000).toISOString(), id] });
+      } finally {
+        c.close();
+      }
+      const bumped = await rowOf(id);
+      await page.clock.fastForward(91_000);
+      await expectPending(page); // 手順 4 へは進まない
+      expect(page.url()).toMatch(/step=2/);
+      expect(await rowOf(id)).toEqual(bumped);
+      expect(hold.checks).toBeGreaterThanOrEqual(1);
+      expect(checkUrls.length).toBeGreaterThanOrEqual(1);
+      for (const u of checkUrls) {
+        const run = new URL(u).searchParams.get("run");
+        expect(run, u).toMatch(/^[0-9a-f]{32}$/);
+        expect(run, "前の回の run ではなく、今回の run").not.toBe(firstRun?.run);
+        expect(new URL(u).searchParams.get("base"), u).toBeTruthy();
+      }
+    } catch (e) {
+      throw await releaseAfterFailure(page, hold, e);
+    }
+    await release(page, hold); // 本体が成功したときの後片付け(失敗したらテストも失敗)
+  });
+
   test("書けたかどうかの確かめもできないまま 90 秒: 「保存できたか確かめられません」画面と「読み込み直す」/ ページは変わらない", async ({ page }) => {
     await page.clock.install();
     const id = await startWith(page);

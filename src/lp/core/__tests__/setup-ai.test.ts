@@ -1,6 +1,6 @@
 // かんたん開設の AI(P11b)の、純粋な部分: 材料・依頼文・答えの当てはめ・事実の検査・出どころの印
 import { describe, expect, it } from "vitest";
-import { availableSectionTypes, newSection, normalizeLpDoc, type LpDoc } from "@/lp/core/doc";
+import { availableSectionTypes, newSection, normalizeLpDoc, sectionDef, type LpDoc } from "@/lp/core/doc";
 import { buildTemplateDoc, getTemplate } from "@/lp/templates";
 import { FULL_DATA } from "./fixtures";
 import {
@@ -483,6 +483,231 @@ describe("事実の検査: 通り抜けの穴をふさぐ(R1)", () => {
     for (const v of ["¥4", "4円", "¥1", "¥5"]) {
       const r = applySetupAnswer(doc, answer(doc, "price", { [PRICE0]: [v, "paste"] }), m);
       expect(priceOf(r.doc), v).toBe("");
+    }
+  });
+});
+
+// ---- 数字と意味の対応(t7d の A): 材料の数字の「印」(¥・数える言葉)と、答えの数字の印が合うこと ----
+// 材料は、項目の並び(1 つの文でもよい)。欄 = 価格(価格の欄: moneyPaths)/ 事実(ほかの事実の欄)/ 文章(ふつうの文章の欄)
+type FigureKindName = "価格" | "事実" | "文章";
+/** main の決まり(数字があるかだけ): 答えの数字の並びが、材料のどこかにあること。新しい決まりが通すものは、これも必ず通す */
+const mainFigureRule = (answerText: string, material: string | string[]): boolean => {
+  const digits = (s: string) => normalizeFigures(s, "strict").match(/\d+/g) ?? [];
+  const have = new Set(digits(([] as string[]).concat(material).join("\n")));
+  return digits(answerText).every((d) => have.has(d));
+};
+function figureVerdict(material: string | string[], value: string, kind: FigureKindName): boolean {
+  const mi = indexMaterial(material);
+  return kind === "文章" ? textAllowed(value, mi) : factInMaterial(value, mi, { money: kind === "価格" });
+}
+const SAMPLE_MATERIAL = "カラーは 4 種類あります。カット 5,500 円";
+/** カードの「期待の形」の表。1 行 = 材料・答え・欄・新しい形(true = 通る)。表のどの行も、main では通る(mainFigureRule) */
+const FIGURE_TABLE: { material: string | string[]; answers: string[]; kind: FigureKindName; ok: boolean }[] = [
+  { material: SAMPLE_MATERIAL, answers: ["¥4", "4円", "4"], kind: "価格", ok: false },
+  { material: SAMPLE_MATERIAL, answers: ["¥5,500", "5500", "五千五百円", "¥5,500〜"], kind: "価格", ok: true },
+  { material: SAMPLE_MATERIAL, answers: ["4 種類", "四種類", "4"], kind: "事実", ok: true },
+  { material: SAMPLE_MATERIAL, answers: ["4人", "5500人"], kind: "事実", ok: false },
+  { material: "カラーは４種類あります。", answers: ["¥4"], kind: "価格", ok: false },
+  { material: "カラーは四種類あります。", answers: ["¥4", "4円"], kind: "価格", ok: false },
+  { material: "カラーは四種類あります。", answers: ["¥4", "4円"], kind: "事実", ok: false },
+  { material: ["カラーは 4 種類あります。", "ミニ 4 円"], answers: ["¥4"], kind: "価格", ok: true },
+  { material: ["カラーは 4 種類あります。", "席は 4 あります"], answers: ["¥4"], kind: "価格", ok: true },
+  { material: ["カラーは 4 種類あります。", "カット 4,000 円"], answers: ["¥4"], kind: "価格", ok: false },
+  { material: "カット 5500", answers: ["¥5,500", "5,500円"], kind: "価格", ok: true },
+  { material: "カット 5,500-", answers: ["¥5,500"], kind: "価格", ok: true },
+  { material: "カット ¥5,500", answers: ["5,500円", "¥5,500"], kind: "価格", ok: true },
+  { material: "カット ￥5,500", answers: ["5,500円", "¥5,500"], kind: "価格", ok: true },
+  { material: "カット 5,500円(税込)", answers: ["5,500円", "¥5,500"], kind: "価格", ok: true },
+  { material: "3万円のコース", answers: ["¥30,000"], kind: "価格", ok: true },
+  { material: "3万円のコース", answers: ["30000人"], kind: "事実", ok: false },
+  { material: "カット 60分 5,500円", answers: ["60分 5,500円"], kind: "価格", ok: true },
+  { material: "所要 60 分", answers: ["約60分"], kind: "事実", ok: true },
+  { material: "所要 60 分", answers: ["60円"], kind: "事実", ok: false },
+  { material: "所要 60 分", answers: ["¥60"], kind: "価格", ok: false },
+  { material: "東京都渋谷区神南1-2-3", answers: ["¥3", "3"], kind: "価格", ok: false },
+  { material: "東京都渋谷区神南1-2-3", answers: ["3円"], kind: "事実", ok: false },
+  { material: "03-1234-5678", answers: ["¥1234"], kind: "価格", ok: false },
+  { material: "営業 10:00-19:00", answers: ["¥10"], kind: "価格", ok: false },
+  { material: "4/1〜4/30 キャンペーン", answers: ["¥30"], kind: "価格", ok: false },
+  { material: "4/1〜4/30 キャンペーン", answers: ["4月1日〜4月30日"], kind: "事実", ok: true },
+  { material: "営業 10:30〜19:00", answers: ["10時30分〜19時"], kind: "事実", ok: true },
+  { material: "創業 10 年", answers: ["10 年"], kind: "事実", ok: true },
+  { material: "創業 10 年", answers: ["10名", "10周年"], kind: "事実", ok: false },
+  { material: "スタッフ 5 名", answers: ["5人"], kind: "事実", ok: true },
+  { material: "スタッフ 5 人", answers: ["5名"], kind: "事実", ok: true },
+  { material: "3ヶ月コース", answers: ["3か月"], kind: "事実", ok: true },
+  { material: "対象は 20 歳から", answers: ["20才"], kind: "事実", ok: true },
+  { material: "全 4 種類・全 4 席", answers: ["4席"], kind: "事実", ok: true },
+  { material: "全 4 種類・全 4 席", answers: ["4台"], kind: "事実", ok: false },
+  { material: "2024年オープン", answers: ["2024", "2024年"], kind: "事実", ok: true },
+  { material: "東京都渋谷区神南1-2-3、2階", answers: ["東京都渋谷区神南1-2-3、2階"], kind: "事実", ok: true },
+  { material: "施工 1.5万円〜", answers: ["1.5万円〜"], kind: "価格", ok: true },
+  { material: "カット 5,500〜6,600", answers: ["¥5,500〜¥6,600"], kind: "価格", ok: true },
+  { material: "東京都渋谷区神南1-2-3", answers: ["1-2-3"], kind: "価格", ok: true },
+  { material: "カラーは 4 種類あります。", answers: ["4 種類のカラーがあります。", "四種類のカラーがあります。"], kind: "文章", ok: true },
+  { material: "カラーは 4 種類あります。", answers: ["¥4 からご利用いただけます。", "4円からご利用いただけます。", "4人のスタッフがお迎えします。"], kind: "文章", ok: false },
+  { material: "スタッフ 5 人でお待ちしています", answers: ["五人のスタッフがお迎えします。"], kind: "文章", ok: true },
+  { material: "創業 10 年", answers: ["創業十年の美容室です。"], kind: "文章", ok: true },
+  { material: "カット 5500", answers: ["カットは 5,500 円です。"], kind: "文章", ok: true },
+];
+
+describe("数字と意味の対応(カードの表): 行ごとに固定", () => {
+  for (const row of FIGURE_TABLE) {
+    for (const answerText of row.answers) {
+      it(`${row.kind}「${answerText}」← ${JSON.stringify(row.material)}: ${row.ok ? "通る" : "通さない"}`, () => {
+        expect(mainFigureRule(answerText, row.material), "表の main の列は、どの行も「通る」").toBe(true);
+        expect(figureVerdict(row.material, answerText, row.kind)).toBe(row.ok);
+      });
+    }
+  }
+
+  it("知っている限界(安全な側 = 通さない): 小数つきの金額の書き方違い・横線でつないだ金額の幅の印なし・近い言葉", () => {
+    expect(figureVerdict("施工 1.5万円〜", "¥1.5万", "価格")).toBe(false);
+    expect(figureVerdict("カット 5,500-6,600", "¥5,500", "価格")).toBe(false);
+    expect(figureVerdict("全 4 種類", "4つ", "事実")).toBe(false);
+    expect(figureVerdict("創業 10 年", "10周年", "事実")).toBe(false);
+  });
+  it("数字の印が無い答えは今のまま(M5)。つながった数字で、お金でない印(4/1 → 4月1日、10:30 → 30分)も今のまま", () => {
+    expect(figureVerdict("営業 10:30〜19:00", "30分", "事実")).toBe(true);
+    expect(figureVerdict("定休日 4/1", "4月1日", "事実")).toBe(true);
+    expect(figureVerdict("定員 4 名", "席は 4", "事実")).toBe(true);
+    expect(figureVerdict("定員 4 名", "5", "事実")).toBe(false);
+  });
+  it("印と数字の間の同じ行の空白は飛ばす。改行はまたがない", () => {
+    expect(figureVerdict("カット 5500 円", "¥ 5,500", "価格")).toBe(true);
+    expect(figureVerdict("カラーは 4\n種類", "4 種類", "事実")).toBe(true); // 材料の「4」は印なし(改行の向こうの「種類」は印にしない)
+    expect(figureVerdict(["カラーは 4", "種類の数"], "¥4", "価格")).toBe(true);
+    expect(figureVerdict("カラーは 4 種類\n", "¥4", "価格")).toBe(false);
+  });
+  it("価格の欄の印なしの数字は、お金として照らす(つながった数字・印のある数字は、それぞれの決まりのまま)", () => {
+    const m = "カラーは 4 種類あります。カット 5,500 円。電話 03-1234-5678";
+    expect(figureVerdict(m, "4", "価格")).toBe(false);
+    expect(figureVerdict(m, "4", "事実")).toBe(true);
+    expect(figureVerdict(m, "5,500", "価格")).toBe(true);
+    expect(figureVerdict(m, "5,500 / 4 種類", "価格")).toBe(true); // 「4 種類」は印つき(価格ではなく種類の意味)。同じ意味が材料にある
+  });
+});
+
+describe("数字と意味の対応: applySetupAnswer まで通す", () => {
+  const m = mat(SAMPLE_MATERIAL);
+  const priceWith = (v: string) => {
+    const doc = fresh();
+    const r = applySetupAnswer(doc, answer(doc, "price", { [PRICE0]: [v, "paste"] }), m);
+    const priceId = doc.sections.find((s) => s.type === "price")!.id;
+    return { r, value: priceOf(r.doc), emptied: r.ai.emptied.some((e) => e.id === priceId && e.path === PRICE0), source: r.ai.sources[priceId]?.[PRICE0] };
+  };
+  it("価格「¥4」「4円」「4」は空になり、空にした印が付く。「¥5,500」は入る", () => {
+    for (const v of ["¥4", "4円", "4"]) {
+      const x = priceWith(v);
+      expect(x.value, v).toBe("");
+      expect(x.emptied, v).toBe(true);
+      expect(x.source, v).toBeUndefined();
+    }
+    const ok = priceWith("¥5,500");
+    expect(ok.value).toBe("¥5,500");
+    expect(ok.emptied).toBe(false);
+    expect(ok.source).toBe("paste");
+  });
+  it("文章の欄「¥4 から…」は見本の文に戻る。意味の合う「4 種類の…」は入る", () => {
+    const doc = fresh();
+    const sample = askableFields(doc).find((s) => s.type === "concept")!.fields.find((f) => f.path === "body")!.value;
+    const body = (v: string) => {
+      const r = applySetupAnswer(doc, answer(doc, "concept", { body: [v, "paste"] }), m);
+      return { text: (r.doc.sections.find((s) => s.type === "concept")!.props as Record<string, string>).body, reverted: r.revertedCount };
+    };
+    for (const v of ["¥4 からご利用いただけます。", "4円からご利用いただけます。", "4人のスタッフがお迎えします。"]) expect(body(v), v).toEqual({ text: sample, reverted: 1 });
+    expect(body("4 種類のカラーがあります。")).toEqual({ text: "4 種類のカラーがあります。", reverted: 0 });
+  });
+  it("場所の名前は、セクションの定義(moneyPaths)に書かれている。factPaths の中の場所だけ", () => {
+    const price = fresh().sections.find((s) => s.type === "price")!;
+    const def = sectionDef(price.type);
+    expect(def.moneyPaths).toEqual(["categories.*.rows.*.price"]);
+    for (const p of def.moneyPaths!) expect(def.factPaths).toContain(p);
+  });
+});
+
+describe("数字と意味の対応: main で通らなかった値は、通るようにならない(性質)", () => {
+  // 種を固定した乱数(mulberry32)
+  function rng(seed: number) {
+    let a = seed >>> 0;
+    return () => {
+      a = (a + 0x6d2b79f5) >>> 0;
+      let t = a;
+      t = Math.imul(t ^ (t >>> 15), t | 1);
+      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+  const NUMBERS = ["4", "5", "10", "30", "60", "100", "1234", "5,500", "5500", "30000", "2024"];
+  const MARKS_AFTER = ["", "", "円", "人", "名", "種類", "席", "台", "分", "年", "か月", "ヶ月", "歳", "才", "階", "周年"];
+  const LINKS = ["-", ":", "/", "."];
+  /** 材料の 1 つの数字: 印なし・印あり(¥・数える言葉)・つながった形 */
+  function materialPiece(r: () => number): string {
+    const n = NUMBERS[Math.floor(r() * NUMBERS.length)];
+    const kind = Math.floor(r() * 4);
+    if (kind === 0) return `席は ${n} あります`;
+    if (kind === 1) return `カット ¥${n}`;
+    if (kind === 2) return `${n}${MARKS_AFTER[Math.floor(r() * MARKS_AFTER.length)]}`;
+    return `${n}${LINKS[Math.floor(r() * LINKS.length)]}${NUMBERS[Math.floor(r() * NUMBERS.length)]}`;
+  }
+  function answerPiece(r: () => number): string {
+    const n = NUMBERS[Math.floor(r() * NUMBERS.length)];
+    const kind = Math.floor(r() * 3);
+    if (kind === 0) return `¥${n}`;
+    if (kind === 1) return `${n}${MARKS_AFTER[Math.floor(r() * MARKS_AFTER.length)]}`;
+    return n;
+  }
+  it("新しい形で通る → main の決まり(数字があるかだけ)でも通る。通る組・通さない組の両方が、たくさんある", () => {
+    const r = rng(20261215);
+    const counts = { total: 0, pass: 0, blocked: 0, byKind: { 価格: [0, 0], 事実: [0, 0], 文章: [0, 0] } as Record<FigureKindName, number[]> };
+    for (let i = 0; i < 4000; i++) {
+      const material = Array.from({ length: 1 + Math.floor(r() * 3) }, () => materialPiece(r));
+      const value = answerPiece(r);
+      for (const kind of ["価格", "事実", "文章"] as const) {
+        const now = figureVerdict(material, value, kind);
+        const before = mainFigureRule(value, material);
+        counts.total++;
+        // 電話らしい並び・住所らしい文字は、この組み立てでは作らない(数字の決まりだけを見る)
+        if (now) {
+          expect(before, `${kind}「${value}」← ${JSON.stringify(material)}`).toBe(true);
+          counts.pass++;
+          counts.byKind[kind][0]++;
+        } else if (before) {
+          counts.blocked++;
+          counts.byKind[kind][1]++;
+        }
+      }
+    }
+    expect(counts.total).toBeGreaterThanOrEqual(500);
+    // 空振りでないこと: 通る組も、main が通すのに新しく通さなくなる組も、欄ごとに見つかる
+    for (const kind of ["価格", "事実", "文章"] as const) {
+      expect(counts.byKind[kind][0], `${kind} 通る`).toBeGreaterThan(50);
+      expect(counts.byKind[kind][1], `${kind} 新しく通さない`).toBeGreaterThan(50);
+    }
+  });
+  it("印のない答えは、価格の欄のほかでは main と同じ(通さないものが増えない)", () => {
+    const r = rng(7);
+    for (let i = 0; i < 1500; i++) {
+      const material = Array.from({ length: 1 + Math.floor(r() * 3) }, () => materialPiece(r));
+      const value = NUMBERS[Math.floor(r() * NUMBERS.length)];
+      expect(figureVerdict(material, value, "事実"), `${value} ← ${JSON.stringify(material)}`).toBe(mainFigureRule(value, material));
+    }
+  });
+});
+
+describe("AI の目印の run(B): 形の合うものだけ残す", () => {
+  const RUN = "0123456789abcdef0123456789abcdef";
+  const read = (mark: Record<string, unknown>) => {
+    const d = fresh();
+    return parseSetupAi(JSON.parse(JSON.stringify(withSetupMarker(d, mark as never))).setup, d);
+  };
+  it("32 文字の 16 進の run は、読み直しても残る", () => {
+    expect(read({ sources: {}, emptied: [], run: RUN })).toEqual({ sources: {}, emptied: [], run: RUN });
+  });
+  it("run が無い(これまでの形)・壊れている(長さ・型・文字)ときは、run だけ落とす。目印そのものは残る", () => {
+    expect(read({ sources: {}, emptied: [] })).toEqual({ sources: {}, emptied: [] });
+    for (const bad of [`${RUN}0`, RUN.slice(1), RUN.toUpperCase(), "zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz", 123, null, { a: 1 }, ""]) {
+      expect(read({ sources: {}, emptied: [], run: bad }), String(bad)).toEqual({ sources: {}, emptied: [] });
     }
   });
 });

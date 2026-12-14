@@ -25,6 +25,10 @@ const canonicalAnswer = (a: SetupAiAnswer) => a.sections.map((s) => [s.n, s.fiel
 
 const digestOf = (b: ProofBinding) => sha([b.pageId, b.base, sha([b.paste, [...b.postIds]]), sha(canonicalAnswer(b.answer))]);
 
+const RUN_PREFIX = "lp-setup-ai-run-v1:";
+/** 「回の印」: 証明から作る、短い決まった形の文字(SHA-256 の先頭 32 文字の 16 進)。証明・鍵・材料は入らない。保存する AI の目印に入れ、「保存できたか」の確かめが、今回の保存だけを見分けるのに使う */
+export const runMarkOf = (proof: string): string => createHash("sha256").update(`${RUN_PREFIX}${proof}`).digest("hex").slice(0, 32);
+
 /** 署名の鍵が使えるか(使えなければ、AI に聞く前に断る = 使った回数だけ減って、書けない、を作らない) */
 export async function proofKeyReady(): Promise<boolean> {
   try {

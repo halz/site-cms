@@ -8,7 +8,7 @@ export const dynamic = "force-dynamic";
 
 export async function GET(req: Request, ctx: { params: Promise<{ id: string }> }) {
   const { id } = await ctx.params;
-  const base = new URL(req.url).searchParams.get("base") ?? "";
-  const res = await checkSetupApplied(Number(id), base);
+  const params = new URL(req.url).searchParams;
+  const res = await checkSetupApplied(Number(id), params.get("base") ?? "", params.get("run") ?? "");
   return Response.json(res, { headers: { "Cache-Control": "no-store" } });
 }

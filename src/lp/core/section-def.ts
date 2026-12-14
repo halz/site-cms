@@ -52,6 +52,11 @@ export type SectionDef<T extends string, P, N extends LpSourceName = never> = {
    * 空にしても、公開ページに空の枠・ラベルが残らない欄だけを入れる(残る欄は recommended にも入れる。保存の検査と公開の表示は変わらない)
    */
   factPaths?: readonly string[];
+  /**
+   * 事実の欄のうち、値が「お金」の場所(factPaths の中の場所だけ。書き方は factPaths と同じ)。かんたん開設の AI は、ここに書かれた数字を、「¥」や「円」が無くても金額として、材料の金額と照らす(core/setup-ai-facts.ts)。
+   * 例: 料金の価格(「¥4」「4」を、材料の「4 種類」の 4 の裏づけにしない)
+   */
+  moneyPaths?: readonly string[];
   /** ヘッダーのページ内リンクの短い名前(既定)。headerLinkDefault = 新しいページのヘッダーに、はじめからリンクを置く */
   headerLinkLabel: string;
   headerLinkDefault?: true;

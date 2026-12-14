@@ -117,6 +117,7 @@ export const price = defineSection<"price", PriceProps>({
   },
   recommended: ["categories.*.rows.*.name", "categories.*.rows.*.price"],
   factPaths: ["categories.*.rows.*.price", "categories.*.rows.*.duration", "categories.*.rows.*.unit"],
+  moneyPaths: ["categories.*.rows.*.price"],
   headerLinkLabel: "料金",
   usesImage: (variant) => variant === "photo",
   ai: {
