@@ -5,6 +5,7 @@ import { ChevronDown, ChevronUp, ImageIcon, PlusIcon, resizeImage, TrashIcon } f
 import { autoEyebrow } from "@/lp/core/chapters";
 import type { LpButton, LpLinkData, LpSectionType } from "@/lp/core/doc";
 import { clipChars, EYEBROW_MAX } from "@/lp/core/kit";
+import { phoneDigits } from "@/lp/core/phone";
 import type { ListDef } from "@/lp/core/section-def";
 import { pageHrefId, parseRich } from "@/lp/core/rich";
 import { ALT_MAX, fieldDomId } from "@/lp/core/seo-alt";
@@ -165,7 +166,7 @@ const KIND_GROUPS: { label: string; kinds: LpButton["kind"][] }[] = [
 /** ボタンの文字と行き先 */
 export function ButtonField({ value, onChange, data }: { value: LpButton; onChange: (path: "label" | "kind" | "url", v: string) => void; data: LpLinkData }) {
   const id = useId();
-  const hasPhone = data.shop.phone.replace(/[^\d+]/g, "") !== "";
+  const hasPhone = phoneDigits(data.shop.phone) !== "";
   const note =
     value.kind === "booking" && !data.booking.enabled
       ? hasPhone

@@ -121,6 +121,21 @@ describe("sectionMetrics: 28 種類の数え方", () => {
     expect(sectionMetrics(sec("access", "a", {}, { showHours: true, showMap: true }), FULL_DATA).media).toBe(true);
   });
 
+  it("info・access: 電話の行は、全角の電話でも半角の電話と同じ数(公開ページに電話の行が出るかと同じ見方)", () => {
+    const withPhone = (phone: string) => ({ ...FULL_DATA, shop: { ...FULL_DATA.shop, phone } });
+    const info = sec("info", "a", {}, { shopRows: true, rows: [] });
+    const access = sec("access", "a", {}, { showHours: true, showMap: false });
+    for (const [half, full] of [["03-1234-5678", "０３−１２３４−５６７８"], ["03-1234-5678", "０３−１２３４−５６７８（受付 １０ 時〜）"], ["03-1234-5678", "03—1234—5678"], ["+81 3-1234-5678", "＋８１ ３−１２３４−５６７８"]]) {
+      expect(sectionMetrics(info, withPhone(full)).items, full).toBe(sectionMetrics(info, withPhone(half)).items);
+      expect(sectionMetrics(access, withPhone(full)).items, full).toBe(sectionMetrics(access, withPhone(half)).items);
+    }
+    // 電話の行は 1 行ぶん(電話が無い店より 1 多い)
+    expect(sectionMetrics(info, withPhone("０３−１２３４−５６７８")).items).toBe(sectionMetrics(info, withPhone("")).items + 1);
+    expect(sectionMetrics(access, withPhone("０３−１２３４−５６７８")).items).toBe(sectionMetrics(access, withPhone("")).items + 1);
+    // 番号として読めない電話(全角の数字だけの文)は、電話の行が出ない = 数えない
+    expect(sectionMetrics(info, withPhone("受付 １０ 時〜")).items).toBe(sectionMetrics(info, withPhone("")).items);
+  });
+
   it("stats・flow・people: 空の項目は数えない。補足・説明・紹介の文字を数える", () => {
     const items = [{ value: "3", unit: "年", label: "a", caption: text(20) }, { value: "", unit: "", label: "x", caption: text(99) }];
     expect(sectionMetrics(sec("stats", "a", {}, { items }), EMPTY_DATA)).toMatchObject({ items: 1, chars: 20 });
