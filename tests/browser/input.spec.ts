@@ -171,9 +171,16 @@ test.describe("日本語入力(変換)", () => {
   // CDP の Input.imeSetComposition で、Chromium に本物の変換イベント(compositionstart・update・end と beforeinput)を出させる。
   // 本物の IME(OS の日本語入力)ではない。変換候補の選択・OS ごとの違いは確かめていない
   async function compose(page: Page, cdp: CDPSession, steps: string[], commit: string) {
+    // 確定の合図(compositionend)を受けてから、画面の更新が 1 回終わる(2 フレーム)まで待つ。決まった時間は待たない
+    await page.evaluate(() => {
+      (window as unknown as { __imeEnded: Promise<void> }).__imeEnded = new Promise<void>((done) => document.addEventListener("compositionend", () => done(), { once: true, capture: true }));
+    });
     for (const t of steps) await cdp.send("Input.imeSetComposition", { text: t, selectionStart: t.length, selectionEnd: t.length });
     await cdp.send("Input.insertText", { text: commit });
-    await page.waitForTimeout(50);
+    await page.evaluate(async () => {
+      await (window as unknown as { __imeEnded: Promise<void> }).__imeEnded;
+      await new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done())));
+    });
   }
 
   test("確定すると文字が入り、保存値にも入る", async ({ page, context }) => {

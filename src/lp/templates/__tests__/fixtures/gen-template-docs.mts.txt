@@ -1,0 +1,26 @@
+// main-52f5746-template-docs.json を作る。アプリのコードではない(試験の固定データを作る道具)。
+// 目的: 見本の文を直した PR #35(マージ 42181813cd527c70e8ddb6d2c933eacc8d24020f)の直前の main = 52f57460783fcd3741f70f6064a8df1593656d1e の
+//       コードが「本当に作った」見本の文書(指紋 sample つき)と、そのコードで数えた「見本の文のまま」の場所の一覧を、固定する。
+// 作り方(古いコミットは、別の一時のフォルダーで動かす。いまのブランチの履歴は変えない):
+//   1. mkdir /tmp/old && git archive 52f57460783fcd3741f70f6064a8df1593656d1e | tar -x -C /tmp/old
+//   2. ln -s <今のフォルダー>/node_modules /tmp/old/node_modules   (道具だけ借りる。52f5746 の package.json と同じ依存)
+//   3. cp <このファイル> /tmp/old/gen-template-docs.mts(拡張子 .txt を外す。型の検査と lint の対象にしないため、このフォルダーでは .txt) && cd /tmp/old && npx tsx gen-template-docs.mts <出力する JSON>
+// 文書の ID は t1, t2, … の連番(見本ごとに 1 から)。見本の ID の順に並べる。
+import { writeFileSync } from "node:fs";
+import { buildTemplateDoc, LP_TEMPLATES } from "./src/lp/templates";
+import { sampleLeft } from "./src/lp/core/sample";
+
+const out: Record<string, unknown> = {
+  _note:
+    "52f57460783fcd3741f70f6064a8df1593656d1e(PR #35 の直前の main)の buildTemplateDoc で作った見本の文書(sample = 作成時の指紋つき)と、そのコードの sampleLeft で数えた「見本の文のまま」の場所。作り方は gen-template-docs.mts の先頭",
+  commit: "52f57460783fcd3741f70f6064a8df1593656d1e",
+  templates: {},
+};
+for (const t of LP_TEMPLATES) {
+  let n = 0;
+  const doc = buildTemplateDoc(t, () => `t${++n}`);
+  const left = sampleLeft(doc);
+  (out.templates as Record<string, unknown>)[t.id] = { doc, total: left.total, left: left.items.map((i) => ({ sectionId: i.sectionId, path: i.path })) };
+}
+writeFileSync(process.argv[2], JSON.stringify(out, null, 1) + "\n");
+console.log(`見本 ${LP_TEMPLATES.length} 件を書きました`);

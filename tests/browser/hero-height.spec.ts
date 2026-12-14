@@ -200,19 +200,53 @@ test.describe("メインビジュアルの高さ(スマホ): 店名・電話・�
         const key = `${sample.id} | ${vp.w}x${vp.h}`;
         const m = await measure(page);
         // 条件が空振りにならないように: 予約ボタン(先頭の中の「予約」のリンク)と、固定の電話の帯(画面の下に出ている)が、本当に出ているかを調べる
-        const shown = await page.evaluate(() => {
-          const root = document.querySelector<HTMLElement>("[data-lp-root]")!;
-          const hero = root.querySelector<HTMLElement>(":scope > section")!;
-          const button = Array.from(hero.querySelectorAll("a")).some((a) => /予約/.test(a.textContent ?? ""));
-          const bar = root.querySelector<HTMLElement>("[data-lp-fixed-cta] .lp-fixed-bar");
-          const r = bar?.getBoundingClientRect();
-          const tel = Array.from(bar?.querySelectorAll(".lp-fixed-label") ?? []).some((e) => e.textContent === "電話");
-          return { button, bar: !!r && r.height >= 50 && r.bottom <= window.innerHeight + 0.5, tel };
-        });
+        const readShown = () =>
+          page.evaluate(() => {
+            const root = document.querySelector<HTMLElement>("[data-lp-root]")!;
+            const hero = root.querySelector<HTMLElement>(":scope > section")!;
+            const button = Array.from(hero.querySelectorAll("a")).some((a) => /予約/.test(a.textContent ?? ""));
+            const bar = root.querySelector<HTMLElement>("[data-lp-fixed-cta] .lp-fixed-bar");
+            const r = bar?.getBoundingClientRect();
+            const tel = Array.from(bar?.querySelectorAll(".lp-fixed-label") ?? []).some((e) => e.textContent === "電話");
+            // 「ある」だけでなく「見えている」こと: 自分と親が display:none・visibility:hidden・opacity:0 でなく、大きさがある(checkVisibility は祖先もたどる)
+            const seen = (el: Element | null | undefined): boolean => {
+              if (!el) return false;
+              for (let n: Element | null = el; n; n = n.parentElement) {
+                const c = getComputedStyle(n);
+                if (c.display === "none" || c.visibility === "hidden" || c.visibility === "collapse" || Number(c.opacity) === 0) return false;
+              }
+              const b = el.getBoundingClientRect();
+              return b.width > 0 && b.height > 0 && el.checkVisibility({ opacityProperty: true, visibilityProperty: true, contentVisibilityAuto: true });
+            };
+            const buttonEl = Array.from(hero.querySelectorAll("a")).find((a) => /予約/.test(a.textContent ?? ""));
+            const telEl = Array.from(bar?.querySelectorAll(".lp-fixed-label") ?? []).find((e) => e.textContent === "電話");
+            return {
+              button,
+              bar: !!r && r.height >= 50 && r.bottom <= window.innerHeight + 0.5,
+              tel,
+              buttonSeen: seen(buttonEl),
+              barSeen: seen(bar),
+              telSeen: seen(telEl),
+            };
+          });
+        // 予約ボタンは、読み込んだあとに少しずつ現れる(動き: opacity 0 → 1)。現れ終わるのを、状態で待つ(固定の待ち時間は使わない)
+        let shown = await readShown();
+        await expect
+          .poll(
+            async () => {
+              shown = await readShown();
+              return shown.buttonSeen && (sample.id === "restaurant-mono" || (shown.barSeen && shown.telSeen));
+            },
+            { message: `${key}: 予約ボタン・固定の電話の帯・電話のバッジが見える状態になる` },
+          )
+          .toBe(true);
         expect(shown.button, `${key}: 予約ボタンが出ている`).toBe(true);
+        expect(shown.buttonSeen, `${key}: 予約ボタンが見えている(自分も親も隠れていない・大きさがある)`).toBe(true);
         // 飲食のモノクロの見本は、固定の電話の帯が出ない設定(測ったとおり)。ほかの 4 つは、帯が出ていることを確かめる
         if (sample.id !== "restaurant-mono") {
           expect(shown.bar && shown.tel, `${key}: 固定の電話の帯が出ている`).toBe(true);
+          expect(shown.barSeen, `${key}: 固定の電話の帯が見えている`).toBe(true);
+          expect(shown.telSeen, `${key}: 電話のバッジが見えている`).toBe(true);
           withBar++;
         }
         expect(m.visible, `${key}: 次のセクションがある`).not.toBeNull();

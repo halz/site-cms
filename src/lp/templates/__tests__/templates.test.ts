@@ -3,14 +3,15 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { defaultProps, LP_SECTION_TYPES, LP_SECTIONS, normalizeLpDoc, normalizeProps, type LpDoc, variantUsesImage } from "@/lp/core/doc";
+import { defaultProps, LP_SECTION_TYPES, LP_SECTIONS, newSection, normalizeLpDoc, normalizeProps, type LpDoc, type LpSection, variantUsesImage } from "@/lp/core/doc";
 import { checkPalette } from "@/lp/core/color";
 import { styledColors } from "@/lp/core/style";
 import { SAMPLE_MIN_LENGTH, sampleHash, sampleLeft, stringLeaves } from "@/lp/core/sample";
 import { setSectionProp } from "@/lp/core/edit";
 import { FULL_DATA, EMPTY_DATA } from "@/lp/core/__tests__/fixtures";
 import { LpView } from "@/lp/ui/lp-view";
-import { buildTemplateDoc, businessKindOf, getTemplate, industryFromBusinessKind, LP_TEMPLATES, LP_TEMPLATE_INDUSTRIES } from "..";
+import { buildPageKindDoc, buildTemplateDoc, businessKindOf, getTemplate, industryFromBusinessKind, LP_PAGE_KINDS, LP_TEMPLATES, LP_TEMPLATE_INDUSTRIES } from "..";
+import pinned from "./fixtures/main-52f5746-template-docs.json";
 
 const counter = () => {
   let n = 0;
@@ -579,5 +580,102 @@ describe("見本の文章: お店の事実かもしれない言い切りは、�
     // 書き換えたら、数えない(今までどおり)
     const rewritten = setSectionProp(withHash, target.id, target.path, "お店の内容に書き換えた文章です。") as LpDoc;
     expect(sampleLeft(rewritten).items.some((i) => i.sectionId === target.id && i.path === target.path)).toBe(false);
+  });
+});
+
+// ─────────────── B3: 見本・ページの種類・初期の文に「](」が無い ───────────────
+// 「](」が入っていると、太字・リンクを使える欄で、リンクの書き方([文字](行き先))に化ける。PR #40 のときは 1 回だけ手で確かめた。これは、いつも動く試験にしたもの
+describe("見本・ページの種類・初期の文に、リンクの記号「](」が入っていない(B3)", () => {
+  const LINK_MARK = "](";
+  /** 文書の中の文字の葉を、全部たどる(内容・ヘッダー・リンク先・写真の場所なども、文字の葉として同じに調べる。「](」は URL にも要らない) */
+  const linkLeaves = (doc: unknown) => stringLeaves(doc).filter((l) => l.value.includes(LINK_MARK));
+  const countLeaves = (doc: unknown) => stringLeaves(doc).length;
+
+  it("調べる道具は、見本の文に「[あ](/x)」を足すと拾う(0 件が、探せていない結果ではない)", () => {
+    const doc = buildTemplateDoc(LP_TEMPLATES[0], counter());
+    expect(linkLeaves(doc)).toEqual([]);
+    const first = doc.sections.find((s) => stringLeaves(s.props).length > 0)!;
+    const target = stringLeaves(first.props)[0];
+    const bad = setSectionProp(doc, first.id, target.path, `${target.value}[あ](/x)`) as LpDoc;
+    expect(linkLeaves(bad).map((l) => l.value)).toEqual([`${target.value}[あ](/x)`]);
+  });
+
+  it.each(LP_TEMPLATES.map((t) => [t.id, t] as const))("見本 %s(buildTemplateDoc で作った文書): 文字の葉に「](」が 0 件", (_id, t) => {
+    const doc = buildTemplateDoc(t, counter());
+    expect(countLeaves(doc), "調べた葉の数").toBeGreaterThan(50);
+    expect(linkLeaves(doc).map((l) => `${l.path}: ${l.value}`)).toEqual([]);
+  });
+
+  it.each(LP_PAGE_KINDS.map((k) => [k.id, k] as const))("ページの種類 %s(buildPageKindDoc で作った文書): 文字の葉に「](」が 0 件", (_id, k) => {
+    const doc = buildPageKindDoc(k, null, counter());
+    expect(countLeaves(doc), "調べた葉の数").toBeGreaterThan(10);
+    expect(linkLeaves(doc).map((l) => `${l.path}: ${l.value}`)).toEqual([]);
+  });
+
+  it("全部の種類・全部のデザイン案の初期の文(newSection で作ったもの): 文字の葉に「](」が 0 件", () => {
+    let leaves = 0;
+    let sections = 0;
+    const hits: string[] = [];
+    for (const type of LP_SECTION_TYPES) {
+      for (const v of LP_SECTIONS[type].variants) {
+        const s = { ...newSection(type, "a1"), variant: v.id } as LpSection;
+        sections++;
+        leaves += countLeaves(s);
+        for (const l of linkLeaves(s)) hits.push(`${type}/${v.id} ${l.path}: ${l.value}`);
+      }
+    }
+    expect(sections, "調べた(種類 × デザイン案)の数").toBeGreaterThan(LP_SECTION_TYPES.length);
+    expect(leaves, "調べた葉の数").toBeGreaterThan(300);
+    expect(hits).toEqual([]);
+  });
+});
+
+// ─────────────── B7: 52f5746(PR #35 の直前の main)が作った文書を固定して比べる ───────────────
+// いまの見本から作った文書に、前の文と指紋を付け直す形(上の試験)ではなく、前のコードが本当に作った文書を、そのまま固定して読む。
+// 作り方は fixtures/gen-template-docs.mts.txt の先頭(52f5746 を別の一時のフォルダーで動かして作った)
+describe("すでにあるページ: 52f5746 が作った見本の文書を固定して、いまのコードで数えた結果が、そのときの一覧と同じ(B7)", () => {
+  type Pinned = { commit: string; templates: Record<string, { doc: LpDoc; total: number; left: { sectionId: string; path: string }[] }> };
+  const P = pinned as unknown as Pinned;
+  const keyOf = (i: { sectionId: string; path: string }) => `${i.sectionId}\t${i.path}`;
+
+  it("固定したもの: 52f5746 の、12 の見本すべて(FACT_FIXED に出てくる見本を含む)。どれも指紋つきで、数えた場所がある", () => {
+    expect(P.commit).toBe("52f57460783fcd3741f70f6064a8df1593656d1e");
+    expect(Object.keys(P.templates).sort()).toEqual([...ID_LIST].sort());
+    for (const [id] of FACT_FIXED) expect(P.templates[id], `FACT_FIXED の見本 ${id}`).toBeDefined();
+    for (const [id, t] of Object.entries(P.templates)) {
+      expect(t.doc.sample?.template, id).toBe(id);
+      expect(Object.keys(t.doc.sample!.hashes).length, `${id}: 指紋`).toBeGreaterThan(0);
+      expect(t.left.length, `${id}: 数えた場所`).toBeGreaterThan(0);
+      expect(t.left.length, `${id}: total と同じ`).toBe(t.total);
+    }
+  });
+
+  it("固定した文書は、本当に前の文書: FACT_FIXED の「前の文」が、文の一部として入っていて、その文が 10 文字以上なら数えた場所にある", () => {
+    for (const [id, before] of FACT_FIXED) {
+      const t = P.templates[id];
+      const hits = t.doc.sections.flatMap((s) => stringLeaves(s.props).filter((l) => l.value.includes(before) && !l.value.includes("◯")).map((l) => ({ sectionId: s.id, path: l.path, len: l.value.length })));
+      expect(hits.length, `${id}: 前の文が入っている「${before}」`).toBeGreaterThan(0);
+      const counted = new Set(t.left.map(keyOf));
+      for (const h of hits) expect(counted.has(keyOf(h)), `${id}: ${h.path}`).toBe(h.len >= SAMPLE_MIN_LENGTH);
+    }
+  });
+
+  it.each(Object.keys(pinned.templates).map((id) => [id] as const))("%s: いまの sampleLeft が数える場所(と総数)は、固定した一覧と同じ", (id) => {
+    const t = P.templates[id];
+    const now = sampleLeft(t.doc);
+    expect(now.total).toBe(t.total);
+    expect(now.items.map(keyOf).sort()).toEqual(t.left.map(keyOf).sort());
+  });
+
+  it.each(Object.keys(pinned.templates).map((id) => [id] as const))("%s: 数えている場所を 1 つずつ書き換えると、その場所は数えない(ほかの場所は変わらない)", (id) => {
+    const t = P.templates[id];
+    const all = new Set(t.left.map(keyOf));
+    for (const item of t.left) {
+      const rewritten = setSectionProp(json(t.doc), item.sectionId, item.path, "お店の内容に書き換えた文章です。") as LpDoc;
+      const left = new Set(sampleLeft(rewritten).items.map(keyOf));
+      const want = new Set(all);
+      want.delete(keyOf(item));
+      expect([...left].sort(), `${id} ${item.path}`).toEqual([...want].sort());
+    }
   });
 });
