@@ -28,7 +28,7 @@ export function SettingsForm({ settings }: { settings: ShopSettings }) {
       <section className="card space-y-3">
         <h2 className="section-title">店舗情報</h2>
         {/* 狭い幅では、電話番号の欄を少し広げる(「090-1234-5678」が欠けない) */}
-        <div className="grid grid-cols-2 gap-3 max-sm:grid-cols-[minmax(0,1fr)_minmax(0,1.5fr)] max-[359px]:grid-cols-1!">
+        <div className="grid grid-cols-2 gap-3 max-sm:grid-cols-[minmax(0,1fr)_minmax(0,1.5fr)] max-[360px]:grid-cols-1!">
           <div>
             <label className="label" htmlFor="shopName">店舗名</label>
             <input id="shopName" name="shopName" className="field" defaultValue={settings.shopName} placeholder="例: 山田食堂" />
@@ -51,7 +51,7 @@ export function SettingsForm({ settings }: { settings: ShopSettings }) {
 
       <section className="card space-y-3">
         <h2 className="section-title">営業時間</h2>
-        <div className="grid grid-cols-2 gap-3 max-[359px]:grid-cols-1">
+        <div className="grid grid-cols-2 gap-3 max-[360px]:grid-cols-1">
           <div>
             <label className="label" htmlFor="open">開店</label>
             <input id="open" name="open" type="time" className="field" defaultValue={minToHm(settings.openMin)} />

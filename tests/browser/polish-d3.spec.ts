@@ -1,7 +1,7 @@
 // まとめの直し D その 3 の A(管理画面・編集画面の色と形。spec/t6c-polish-d3.md の決め 1・2・4・5・10〜14・16)を、本物の Chromium で測る。公開ページは変えない。外(AI・SNS・Google)へは通信しない。
 //  ・D1  未入力の欄の破線(決め 1): 7 つの見た目 × 見出しの 4 つの形で、濃い黄土色・2px・破線・白い 5px の縁
 //  ・D2  管理画面の枠(決め 2): 強調色・2px・離れ 2px。LP の中([data-lp-root])は今までと同じ。自分の枠を持つ部品は、そのまま。枠が切れない
-//  ・D4  削除に失敗した知らせの上の余白(決め 4)  ・D5 「見本の文」の札(決め 5)  ・D10 「もう一度保存」の高さ(決め 10)
+//  ・D4  削除に失敗した知らせの上の余白(決め 4)  ・D5 「見本の文」の札(決め 5)  ・D10 「もう一度保存」の押せる範囲と枠(決め 10)
 //  ・D11 一覧の説明(決め 11)  ・D12 公開の前の確認の行(決め 12)  ・D13 「詳しく見る」「札の見かた」の下線(決め 13)
 //  ・D14 設定の幅 320(決め 14・16a)  ・D16b 見出しの帯(決め 16b)
 // 「今と同じ」は、main(2b61aaa)で測った値を書いてある。作るページは、この spec が作った id だけを消す。共有の「style」ページを入れ替えたら、終わりに初期へ戻す。
@@ -261,7 +261,87 @@ test.describe("D2: 管理画面の枠は、強調色・2px・離れ 2px。LP の
     expect(s.st).toBe("none");
   });
 
-  test("枠が、main より親の overflow で切れない: 一覧・設定・ページの設定・編集画面の上の帯で、Tab で止まる所すべて", async ({ page }) => {
+  // 設定の「オン / オフ」の切り替え(検索と AI・SNS): 自分の色の枠をやめ、管理画面の標準の枠(明るい rgb(65, 36, 251)・暗い rgb(165, 150, 255))
+  for (const theme of ["light", "dark"] as const) {
+    for (const [label, url, pick] of [
+      ["検索と AI", "/admin/settings/search", (p: Page) => p.locator('[data-switch="aiSearch"] button[role="switch"]')],
+      ["SNS", "/admin/settings#sns", (p: Page) => p.getByRole("switch", { name: "外部の表示を出す前に確認する" })],
+    ] as const) {
+      for (const w of [390, 1100]) {
+        test(`${theme}・${label}の切り替え・幅 ${w}: Tab で止めた枠が ${theme === "light" ? "rgb(65, 36, 251)" : "rgb(165, 150, 255)"}・2px・実線・離れ 2px(外側の地との差 3:1 以上)`, async ({ page }) => {
+          await page.addInitScript((t) => localStorage.setItem("theme", t), theme);
+          await size(page, w);
+          await page.goto(url);
+          if (theme === "dark") await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+          const sw = pick(page);
+          await expect(sw).toBeVisible();
+          // 場所は、親の箱からの位置で比べる(止めたときの画面のスクロールで、画面の位置は動くので)
+          const rel = () =>
+            sw.evaluate((el) => {
+              const q = el.getBoundingClientRect();
+              const p = el.parentElement!.getBoundingClientRect();
+              return [q.x - p.x, q.y - p.y, q.width, q.height];
+            });
+          const before = await rel();
+          await page.keyboard.press("Tab"); // キーボードで操作した状態にしてから、止める
+          await sw.focus();
+          const r = await sw.evaluate((el) => {
+            const c = getComputedStyle(el);
+            // 外側の地: 枠の外にある、いちばん近い不透明な背景
+            let bg = "rgb(255, 255, 255)";
+            for (let a: Element | null = el.parentElement; a; a = a.parentElement) {
+              const b = getComputedStyle(a).backgroundColor;
+              if (b !== "rgba(0, 0, 0, 0)" && b !== "transparent") {
+                bg = b;
+                break;
+              }
+            }
+            return { fv: el.matches(":focus-visible"), w: c.outlineWidth, st: c.outlineStyle, color: c.outlineColor, offset: c.outlineOffset, bg };
+          });
+          expect(r.fv).toBe(true);
+          expect([r.w, r.st, r.color, r.offset]).toEqual(["2px", "solid", theme === "light" ? "rgb(65, 36, 251)" : "rgb(165, 150, 255)", "2px"]);
+          expect(ratio(rgb(r.color), rgb(r.bg)), `枠と外側の地(${r.bg})の差`).toBeGreaterThanOrEqual(3);
+          // 切り替えの大きさ・場所は、枠を変えても動かない
+          expect(await rel()).toEqual(before);
+        });
+      }
+    }
+  }
+
+  /**
+   * いま Tab で止まっている要素の枠と、枠を切る親(overflow が visible でない祖先)までの余りを返す。
+   * 前の離れ(main)は決めつけず、同じ実行の中で `--focus-ring-offset` を 1px(main の値)にして測り直す
+   * (自分で離れを持つ部品は、この変数の影響を受けないので、前も今も同じ値になる)
+   */
+  const probeClip = () => {
+    const e = document.activeElement as HTMLElement | null;
+    if (!e || e === document.body || e.closest("[data-lp-root]")) return null;
+    const cs = getComputedStyle(e);
+    if (cs.outlineStyle === "none") return null; // 影の枠の部品は、別
+    const q = e.getBoundingClientRect();
+    if (q.width === 0 || q.height === 0) return null;
+    const w = parseFloat(cs.outlineWidth);
+    const off = parseFloat(cs.outlineOffset);
+    const root = document.documentElement;
+    root.style.setProperty("--focus-ring-offset", "1px");
+    const offOld = parseFloat(getComputedStyle(e).outlineOffset);
+    root.style.removeProperty("--focus-ring-offset");
+    const edges: { anc: string; name: string; room: number }[] = [];
+    for (let a = e.parentElement; a && a !== document.documentElement; a = a.parentElement) {
+      const s = getComputedStyle(a);
+      if (s.overflowX === "visible" && s.overflowY === "visible") continue;
+      const r = a.getBoundingClientRect();
+      const scrollY = s.overflowY !== "visible" && s.overflowY !== "hidden" && s.overflowY !== "clip";
+      const list: [string, number][] = [["左", q.left - r.left], ["右", r.right - q.right]];
+      if (!scrollY) list.push(["上", q.top - r.top], ["下", r.bottom - q.bottom]);
+      for (const [name, room] of list) edges.push({ anc: `${a.tagName}.${(a.className.toString() || "").slice(0, 30)}`, name, room });
+    }
+    return { text: `${e.tagName} ${(e.textContent ?? "").trim().slice(0, 10)}`, w, off, offOld, edges };
+  };
+  // 枠(太さ w・離れ o)が、親の端から room の所で切れたとき、見える太さ
+  const visibleW = (w: number, o: number, room: number) => Math.max(0, Math.min(w, Math.min(o + w, room) - o));
+
+  test("枠が、main より親の overflow で切れない: 一覧・設定・ページの設定・編集画面の上の帯で、Tab で止まる所すべて(main で見えていた辺が 0 になる・0.5px より切れる、のどちらも不可)", async ({ page }) => {
     const id = await makePage("D3 枠", { published: true });
     await install("style", [faqEmpty("fx", 1)], { style: "natural", color: { kind: "style" }, density: "normal", font: "sans" });
     const clipped: string[] = [];
@@ -271,41 +351,60 @@ test.describe("D2: 管理画面の枠は、強調色・2px・離れ 2px。LP の
       await expect(page.locator("body")).toBeVisible();
       await page.keyboard.press("Tab");
       for (let i = 0; i < 40; i++) {
-        const r = await page.evaluate(() => {
-          const e = document.activeElement as HTMLElement | null;
-          if (!e || e === document.body || e.closest("[data-lp-root]")) return null;
-          const cs = getComputedStyle(e);
-          if (cs.outlineStyle === "none") return null; // 影の枠の部品は、別
-          const q = e.getBoundingClientRect();
-          if (q.width === 0 || q.height === 0) return null;
-          const w = parseFloat(cs.outlineWidth);
-          const off = parseFloat(cs.outlineOffset);
-          if (off < 0) return null; // 内側へ入る枠は、切れない
-          // 今までの離れ: 管理画面の標準(いまは 2px)なら main では 1px。自分の離れを持つ部品は、変わっていない
-          const offOld = off === 2 ? 1 : off;
-          // 枠(太さ w・離れ off)が、親の端から room の所で切れたとき、見える太さ(0.5px 未満の差は、見分けられないので数えない)
-          const visible = (o: number, room: number) => Math.max(0, Math.min(w, Math.min(o + w, room) - o));
-          const worse: string[] = [];
-          for (let a = e.parentElement; a && a !== document.documentElement; a = a.parentElement) {
-            const s = getComputedStyle(a);
-            if (s.overflowX === "visible" && s.overflowY === "visible") continue;
-            const r = a.getBoundingClientRect();
-            const scrollY = s.overflowY !== "visible" && s.overflowY !== "hidden" && s.overflowY !== "clip";
-            const edges: [string, number][] = [["左", q.left - r.left], ["右", r.right - q.right]];
-            if (!scrollY) edges.push(["上", q.top - r.top], ["下", r.bottom - q.bottom]);
-            for (const [name, room] of edges) {
-              const was = visible(offOld, room);
-              const now = visible(off, room);
-              if (now < was - 0.5) worse.push(`${name}の端 ${a.tagName}.${(a.className.toString() || "").slice(0, 30)}(余り ${Math.round(room * 100) / 100}px: 見える太さ ${was}px → ${now}px)`);
-            }
+        const r = await page.evaluate(probeClip);
+        if (r && r.off >= 0) {
+          for (const x of r.edges) {
+            const was = visibleW(r.w, r.offOld, x.room);
+            const now = visibleW(r.w, r.off, x.room);
+            const where = `${url}@${w} ${r.text}: ${x.name}の端 ${x.anc}(余り ${Math.round(x.room * 100) / 100}px: 見える太さ ${Math.round(was * 100) / 100}px → ${Math.round(now * 100) / 100}px)`;
+            // main で少しでも見えていた辺が 0 になる(0.5px の許しとは別の条件)・0.5px 以上切れる
+            if (was > 0 && now <= 0) clipped.push(`${where} [見えていた辺が 0 になる]`);
+            else if (now < was - 0.5) clipped.push(where);
           }
-          return { text: `${e.tagName} ${(e.textContent ?? "").trim().slice(0, 10)}`, worse };
-        });
-        if (r) for (const x of r.worse) clipped.push(`${url}@${w} ${r.text}: ${x}`);
+        }
         await page.keyboard.press("Tab");
       }
     }
     expect(clipped, "main より切れる枠").toEqual([]);
+  });
+
+  test("一覧の公開 URL のリンク: 枠は箱の内側(離れ -2px)に描かれ、上・下・左(収まるなら右も)の辺が、親の overflow に切られず 2px 分見える。行の高さ・字の場所は動かない", async ({ page }) => {
+    await makePage("D3 公開 URL", { published: true });
+    for (const w of [1100, 390]) {
+      await size(page, w);
+      await page.goto("/admin/lp");
+      const link = page.locator("main p.truncate a[target=_blank]", { hasText: `d3-${process.pid}-` }).first();
+      await expect(link).toBeVisible();
+      const before = await link.evaluate((el) => {
+        const p = el.closest("p")!;
+        const q = el.getBoundingClientRect();
+        const pq = p.getBoundingClientRect();
+        return { top: q.top - pq.top, left: q.left - pq.left, h: pq.height, w: q.width, fits: p.scrollWidth <= p.clientWidth };
+      });
+      await page.keyboard.press("Tab"); // キーボードで操作した状態にしてから、止める
+      await link.focus();
+      const r = await page.evaluate(probeClip);
+      expect(r, `${w}: 止まる`).not.toBeNull();
+      expect(r!.off, `${w}: 離れは箱の内側(−2px)`).toBe(-2);
+      expect(r!.w, `${w}: 太さ`).toBe(2);
+      const visible = r!.edges.map((x) => ({ ...x, v: visibleW(r!.w, r!.off, x.room) }));
+      expect(visible.length, `${w}: 切る親がある(この検査が空振りでない)`).toBeGreaterThan(0);
+      for (const x of visible) {
+        if (x.name === "右" && !before.fits) continue; // 行に収まらない(…で切れている)ときの右の辺は、数えない
+        expect(x.v, `${w}: ${x.anc} の ${x.name}の辺(余り ${x.room}px)が見える太さ`).toBeGreaterThanOrEqual(r!.w - 0.01);
+      }
+      // 行の高さ・字の場所は、枠を付けても動かない
+      const after = await link.evaluate((el) => {
+        const p = el.closest("p")!;
+        const q = el.getBoundingClientRect();
+        const pq = p.getBoundingClientRect();
+        return { top: q.top - pq.top, left: q.left - pq.left, h: pq.height, w: q.width };
+      });
+      expect(after.h, `${w}: 行の高さ`).toBeCloseTo(before.h, 0);
+      expect(after.top, `${w}: リンクの上の位置`).toBeCloseTo(before.top, 0);
+      expect(after.left, `${w}: リンクの左の位置`).toBeCloseTo(before.left, 0);
+      expect(after.w, `${w}: リンクの幅`).toBeCloseTo(before.w, 0);
+    }
   });
 });
 
@@ -370,7 +469,7 @@ test.describe("D5: 編集画面の「見本の文」の札は、青(一覧の札
 });
 
 // ───────────────────────── D10(決め 10)─────────────────────────
-test.describe("D10: 「もう一度保存」の押す所は高さ 24px 以上。上の帯の高さ・ほかの部品の場所は変わらない", () => {
+test.describe("D10: 「もう一度保存」は、押せる範囲だけ上下に広い(24px 以上)。箱・枠・上の帯・ほかの部品は main と同じ", () => {
   test("幅 640・700・767・1100", async ({ page }) => {
     let failing = true;
     await page.route(/\/admin\/lp-editor\//, async (route) => {
@@ -388,12 +487,9 @@ test.describe("D10: 「もう一度保存」の押す所は高さ 24px 以上。
       const header = page.locator("header").first();
       const retry = header.getByRole("button", { name: "もう一度保存", exact: true });
       await expect(retry).toBeVisible();
-      const hb = (await header.boundingBox())!;
-      const rb = (await retry.boundingBox())!;
-      expect(hb.height, `${w}: 上の帯の高さ`).toBe(56);
-      expect(rb.height, `${w}: 「もう一度保存」の高さ`).toBeGreaterThanOrEqual(24);
-      // 字の幅で決まる数字(幅・x)は固定しない。「ほかの部品の場所は変わらない」は、同じ実行の中で比べる:
-      // 「もう一度保存」にだけ上下の margin・padding を 0 にした状態(= main と同じ箱)と、何も当てない状態(= この PR の形)を測る
+      expect((await header.boundingBox())!.height, `${w}: 上の帯の高さ`).toBe(56);
+
+      // 字の幅で決まる数字(幅・x)は固定しない。比べは、同じ実行の中で行う
       const snap = () =>
         header.evaluate((el) => {
           const r = (e: Element) => {
@@ -403,39 +499,88 @@ test.describe("D10: 「もう一度保存」の押す所は高さ 24px 以上。
           const retryBtn = [...el.querySelectorAll("button")].find((b) => b.textContent?.trim() === "もう一度保存")!;
           const others = [...el.querySelectorAll("button, a")].filter((e) => e !== retryBtn && e.getBoundingClientRect().width > 0);
           const q = retryBtn.getBoundingClientRect();
+          // 押せる範囲: ボタンの中心の上下 11px(= 22px。24px の押せる高さの中)で、その点を押すとボタンに当たるか
+          const cx = q.x + q.width / 2;
+          const cy = q.y + q.height / 2;
+          const hit = (y: number) => {
+            const t = document.elementFromPoint(cx, y);
+            return !!t && (t === retryBtn || retryBtn.contains(t));
+          };
+          const cs = getComputedStyle(retryBtn);
           return {
             header: r(el),
             ps: [...el.querySelectorAll("p")].map(r),
             others: others.map((e) => ({ name: e.getAttribute("aria-label") ?? (e.textContent ?? "").trim(), ...r(e) })),
-            retryX: q.x,
-            retryCenterY: q.y + q.height / 2,
-            retryH: q.height,
+            retry: r(retryBtn),
+            pad: [cs.paddingTop, cs.paddingBottom, cs.marginTop, cs.marginBottom],
+            hitUp: hit(cy - 11),
+            hitDown: hit(cy + 11),
+            hitCenter: hit(cy),
           };
         });
       const now = await snap();
-      await retry.evaluate((el) => {
-        for (const k of ["margin-top", "margin-bottom", "padding-top", "padding-bottom"]) (el as HTMLElement).style.setProperty(k, "0", "important");
+      // (a) 押せる高さ 24px 以上
+      expect(now.hitCenter, `${w}: 中心を押すとボタン`).toBe(true);
+      expect(now.hitUp, `${w}: 中心の 11px 上を押すとボタン(押せる高さ 22px 以上)`).toBe(true);
+      expect(now.hitDown, `${w}: 中心の 11px 下を押すとボタン`).toBe(true);
+      // (b) 箱は main と同じ(字の 1 行分。余白・padding を足していない)
+      expect(now.pad, `${w}: ボタンの padding・margin(上下)は 0`).toEqual(["0px", "0px", "0px", "0px"]);
+      expect(now.retry.h, `${w}: ボタンの箱は字の 1 行分(24px 未満)`).toBeLessThan(24);
+      expect(now.retry.h, `${w}: ボタンの箱は字の 1 行分`).toBeGreaterThan(8);
+
+      // (b2) 見えない広がりを外した状態と、同じ実行の中で比べる(帯・p・ほかの部品・ボタンの箱が動かない)
+      await page.evaluate(() => {
+        const st = document.createElement("style");
+        st.setAttribute("data-d3-nopseudo", "");
+        st.textContent = "header button::before { display: none !important; }";
+        document.head.appendChild(st);
       });
-      const mainLike = await snap();
-      await retry.evaluate((el) => {
-        for (const k of ["margin-top", "margin-bottom", "padding-top", "padding-bottom"]) (el as HTMLElement).style.removeProperty(k);
-      });
-      expect(mainLike.retryH, `${w}: (比べ方の確認) 上下を 0 にすると、ボタンは今より低い`).toBeLessThan(now.retryH - 10);
+      const bare = await snap();
+      await page.evaluate(() => document.querySelector("style[data-d3-nopseudo]")?.remove());
+      // 比べ方が空振りでないこと: 広がりを外すと、中心の 11px 上・下は、ボタンに当たらない
+      expect(bare.hitUp || bare.hitDown, `${w}: (比べ方の確認) 広がりを外すと、箱の外はボタンに当たらない`).toBe(false);
+      expect(bare.hitCenter, `${w}: 広がりを外しても、中心はボタン`).toBe(true);
       const same = (label: string, a: { x: number; y: number; w: number; h: number }, b: { x: number; y: number; w: number; h: number }) => {
         for (const k of ["x", "y", "w", "h"] as const) expect(a[k], `${w}: ${label} の ${k}`).toBeCloseTo(b[k], 0);
       };
-      same("上の帯", now.header, mainLike.header);
-      expect(now.ps.length, `${w}: p の数`).toBe(mainLike.ps.length);
+      same("上の帯", now.header, bare.header);
       expect(now.ps.length, `${w}: p がある(ページ名・保存の知らせ)`).toBeGreaterThanOrEqual(2);
-      for (const [k, q] of now.ps.entries()) same(`p[${k}]`, q, mainLike.ps[k]);
-      expect(now.others.length, `${w}: ほかのボタン・リンクの数`).toBe(mainLike.others.length);
+      expect(now.ps.length, `${w}: p の数`).toBe(bare.ps.length);
+      for (const [k, q] of now.ps.entries()) same(`p[${k}]`, q, bare.ps[k]);
       expect(now.others.length, `${w}: ほかのボタン・リンクがある`).toBeGreaterThan(4);
+      expect(now.others.length, `${w}: ほかのボタン・リンクの数`).toBe(bare.others.length);
       for (const [k, q] of now.others.entries()) {
-        expect(q.name, `${w}: ほかの部品 ${k} の順`).toBe(mainLike.others[k].name);
-        same(`ほかの部品「${q.name}」`, q, mainLike.others[k]);
+        expect(q.name, `${w}: ほかの部品 ${k} の順`).toBe(bare.others[k].name);
+        same(`ほかの部品「${q.name}」`, q, bare.others[k]);
       }
-      expect(now.retryX, `${w}: 「もう一度保存」の x`).toBeCloseTo(mainLike.retryX, 0);
-      expect(now.retryCenterY, `${w}: 見た目の中心の高さは動かない`).toBeCloseTo(mainLike.retryCenterY, 0);
+      same("もう一度保存", now.retry, bare.retry);
+
+      // (c)(e) Tab の枠: 枠の外の端(箱 + 離れ + 太さ)が帯の中に収まり、上の「保存できません」の箱へ入るのは 1px まで
+      await page.keyboard.press("Tab"); // キーボードで操作した状態にしてから、止める
+      await retry.focus();
+      const ring = await header.evaluate((el) => {
+        const retryBtn = [...el.querySelectorAll("button")].find((b) => b.textContent?.trim() === "もう一度保存")!;
+        const cs = getComputedStyle(retryBtn);
+        const q = retryBtn.getBoundingClientRect();
+        const hb = el.getBoundingClientRect();
+        const reds = [...el.querySelectorAll('[data-testid="save-error-text"], [data-testid="save-error-short"]')].map((e) => e.getBoundingClientRect()).filter((r) => r.width > 4);
+        const off = parseFloat(cs.outlineOffset);
+        const ow = parseFloat(cs.outlineWidth);
+        const out = { l: q.left - off - ow, t: q.top - off - ow, r: q.right + off + ow, b: q.bottom + off + ow };
+        // 赤い字の箱と、枠の外の端が重なる量(横にも重なるときだけ縦の重なりを数える)
+        let overlapY = 0;
+        for (const r of reds) {
+          const ox = Math.min(r.right, out.r) - Math.max(r.left, out.l);
+          if (ox > 0) overlapY = Math.max(overlapY, Math.min(r.bottom, out.b) - Math.max(r.top, out.t));
+        }
+        return { fv: retryBtn.matches(":focus-visible"), style: cs.outlineStyle, ow, off, color: cs.outlineColor, out, hTop: hb.top, hBottom: hb.bottom, overlapY, reds: reds.length };
+      });
+      expect(ring.fv, `${w}: キーボードの枠が出る`).toBe(true);
+      expect([ring.style, ring.ow, ring.color], `${w}: 枠は実線・2px・強調色`).toEqual(["solid", 2, "rgb(65, 36, 251)"]);
+      expect(ring.reds, `${w}: 赤い字が見えている`).toBe(1);
+      expect(ring.out.b, `${w}: 枠の下の端が、帯の下の端を越えない`).toBeLessThanOrEqual(ring.hBottom + 0.01);
+      expect(ring.out.t, `${w}: 枠の上の端が、帯の上の端を越えない`).toBeGreaterThanOrEqual(ring.hTop - 0.01);
+      expect(ring.overlapY, `${w}: 枠が上の「保存できません」の箱へ入るのは 1px まで`).toBeLessThanOrEqual(1.01);
     }
     failing = false;
   });
@@ -596,7 +741,7 @@ test.describe("D13: 下線は文字だけ。▾▴ には引かない。押す�
 });
 
 // ───────────────────────── D14・D16a(決め 14・16a)─────────────────────────
-test.describe("D14: 設定の店舗情報は、幅 320 で 1 列(名前・電話・営業時間が 250px 以上)。幅 359 以上は今のまま", () => {
+test.describe("D14: 設定の店舗情報は、幅 359 以下で 1 列(名前・電話・営業時間が 250px 以上)。幅 360 以上は今のまま", () => {
   const read = (page: Page) =>
     page.evaluate(() => {
       const box = (sel: string) => {
@@ -608,9 +753,9 @@ test.describe("D14: 設定の店舗情報は、幅 320 で 1 列(名前・電話
       return { name: box("#shopName"), phone: box("#shopPhone"), note: box("#shopPhoneNote"), times };
     });
   // main で測った幅(入力欄の外の幅): 名前・電話・営業時間 1 つ
-  const MAIN: Record<number, [number, number, number]> = { 359: [112.4, 168.6, 140.5], 360: [112.8, 169.2, 141], 390: [124.8, 187.2, 156], 640: [281, 281, 281], 1100: [361, 361, 361] };
-  test("幅 320: 名前・電話は 250px 以上、営業時間は 150px 以上で時刻の文字が切れない。横にはみ出さない", async ({ page }) => {
-    await size(page, 320);
+  const MAIN: Record<number, [number, number, number]> = { 360: [112.8, 169.2, 141], 390: [124.8, 187.2, 156], 640: [281, 281, 281], 1100: [361, 361, 361] };
+  for (const w of [320, 359]) test(`幅 ${w}: 名前・電話は 250px 以上、営業時間は 150px 以上で時刻の文字が切れない。横にはみ出さない`, async ({ page }) => {
+    await size(page, w);
     await page.goto("/admin/settings");
     await expect(page.locator("#shopName")).toBeVisible();
     const r = await read(page);
@@ -625,9 +770,9 @@ test.describe("D14: 設定の店舗情報は、幅 320 で 1 列(名前・電話
     expect(r.phone.sw).toBeLessThanOrEqual(r.phone.cw);
     expect(r.phone.x, "電話の左端 = 名前の左端(1 列)").toBeCloseTo(r.name.x, 0);
     expect(r.note.w, "電話の補足は行の幅いっぱい").toBeGreaterThanOrEqual(r.phone.w - 1);
-    await noOverflow(page, "320");
+    await noOverflow(page, String(w));
   });
-  for (const w of [359, 360, 390, 640, 1100]) {
+  for (const w of [360, 390, 640, 1100]) {
     test(`幅 ${w}: 今まで通り(名前・電話・営業時間の幅は main と同じ・2 列なら補足は 2 列ぶん)`, async ({ page }) => {
       await size(page, w);
       await page.goto("/admin/settings");

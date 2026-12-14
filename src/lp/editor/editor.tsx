@@ -633,7 +633,7 @@ export function LpEditor({
                   保存できません
                 </span>
                 {/* 幅 640 未満は、ここに入らない(「もう一度保存」は「···」の中の 44px の行) */}
-                <button type="button" className="-my-[7px] shrink-0 py-[7px] underline max-sm:hidden" onClick={() => void saveNow()}>
+                <button type="button" className="relative shrink-0 underline focus-visible:outline-offset-1 before:absolute before:inset-x-0 before:-inset-y-[7px] before:content-[''] max-sm:hidden" onClick={() => void saveNow()}>
                   もう一度保存
                 </button>
               </>

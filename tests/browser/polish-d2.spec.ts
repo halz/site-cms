@@ -364,8 +364,7 @@ test.describe("E5・E6: 編集画面の上の帯(幅 640〜700)", () => {
       expect(reds[0].text, "帯に出す文は短い決まった文").toBe("保存できません");
       // 同じ行なら「もう一度保存」の左・入らない幅なら、その上の行(帯の高さは 56 のまま。下の検査)
       const redBox = await header(page).locator('[data-testid="save-error-short"], [data-testid="save-error-text"]').evaluateAll((els) => els.map((e) => e.getBoundingClientRect()).filter((r) => r.width > 4).map((r) => ({ r: r.right, b: r.bottom })));
-      // 決め10(D その 3): ボタンは上下に 7px ずつ(押せる幅だけ)広がる。文字の上の端 = ボタンの上の端 + 7px
-      expect(redBox[0].r <= rb.x + 0.5 || redBox[0].b <= rb.y + 7 + 1, "赤い文字は「もう一度保存」の左か上").toBe(true);
+      expect(redBox[0].r <= rb.x + 0.5 || redBox[0].b <= rb.y + 1, "赤い文字は「もう一度保存」の左か上").toBe(true);
       // 全部の理由の文は、読み上げに残る
       expect(await header(page).locator("p[aria-live]").evaluate((e) => e.textContent ?? "")).toContain("保存できませんでした。通信の状態を確かめてください");
       expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), "横にはみ出さない").toBeLessThanOrEqual(0);
