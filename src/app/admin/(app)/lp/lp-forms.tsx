@@ -122,7 +122,7 @@ export function DeleteLpButton({ id, title, published, inNav = false, label, cla
         削除
       </button>
       {failed && (
-        <span ref={alertEl} role="alert" className="block basis-full text-[12px] text-danger max-sm:col-span-full max-sm:scroll-mb-1 sm:absolute sm:top-full sm:right-0 sm:z-10 sm:mt-0.5 sm:w-max sm:max-w-[26rem] sm:basis-auto sm:text-right">
+        <span ref={alertEl} role="alert" className="block basis-full text-[12px] text-danger max-sm:col-span-full max-sm:scroll-mb-1 sm:absolute sm:top-full sm:right-0 sm:z-10 sm:mt-1 sm:w-max sm:max-w-[26rem] sm:basis-auto sm:text-right">
           {DELETE_FAILED}
         </span>
       )}

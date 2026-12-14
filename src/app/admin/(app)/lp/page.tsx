@@ -111,7 +111,7 @@ export default async function LpListPage() {
                   </div>
                   <p className="truncate text-[12px] text-subtle">
                     {p.published ? (
-                      <a href={url} target="_blank" rel="noopener noreferrer" className="hover:underline">
+                      <a href={url} target="_blank" rel="noopener noreferrer" className="hover:underline focus-visible:outline-offset-[-2px]">
                         {url}
                       </a>
                     ) : (

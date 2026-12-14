@@ -637,18 +637,18 @@ test.describe("E12: 一覧の 1 行目の文", () => {
     await expect(list.locator("p").first()).toHaveText("押すと、その欄へ移ります。");
     await expect(list.locator("[data-sample-gone-note]")).toHaveText(GONE_NOTE);
   });
-  test("見本の文 + 未入力: 「押すと、その欄へ移ります。未入力の欄は、書くとこの一覧から消えます。」", async ({ page }) => {
+  test("見本の文 + 未入力: 「押すと、その欄へ移ります。未入力の欄は、書くと一覧から外れます。」", async ({ page }) => {
     await installDoc(sampleDoc([faqEmpty("fx", 2)]));
     const list = await showList(page);
     expect(await kinds(list)).toEqual(["empty", "sample"]);
-    await expect(list.locator("p").first()).toHaveText("押すと、その欄へ移ります。未入力の欄は、書くとこの一覧から消えます。");
+    await expect(list.locator("p").first()).toHaveText("押すと、その欄へ移ります。未入力の欄は、書くと一覧から外れます。");
     await expect(list.locator("[data-sample-gone-note]")).toHaveText(GONE_NOTE);
   });
-  test("未入力だけ: 今のまま「押すと、その欄へ移ります。書くと、この一覧から消えます。」(見本の文の注意は出ない)", async ({ page }) => {
+  test("未入力だけ: 「押すと、その欄へ移ります。書くと、この一覧から外れます。」(見本の文の注意は出ない)", async ({ page }) => {
     await install("style", [faqEmpty("fx", 2)], {});
     const list = await showList(page);
     expect(await kinds(list)).toEqual(["empty"]);
-    await expect(list.locator("p").first()).toHaveText("押すと、その欄へ移ります。書くと、この一覧から消えます。");
+    await expect(list.locator("p").first()).toHaveText("押すと、その欄へ移ります。書くと、この一覧から外れます。");
     await expect(list.locator("[data-sample-gone-note]")).toHaveCount(0);
   });
 });

@@ -23,6 +23,9 @@
  */
 [data-lp-root] {
   overflow-wrap: anywhere;
+  /* 公開ページ・プレビュー・編集の見本・見本の一覧の縮小図の枠は、管理画面の枠(:root。紫・2px 離す)にしない: 今までの値のまま */
+  --focus-ring: color-mix(in srgb, var(--ring) 60%, transparent);
+  --focus-ring-offset: 1px;
 }
 /* 編集画面の文字欄(contentEditable)は、ブラウザの標準が break-word なので、上の指定を打ち消してしまう。公開ページと同じ折り返しにそろえる */
 [data-lp-root] [contenteditable] {
@@ -65,6 +68,10 @@
   --primary-foreground: #ffffff;
   --accent: #4124fb; /* 文字用の紫(背景に対して読める明度) */
   --accent-soft: #efecff;
+  /* キーボードで選んだ所の枠(管理画面)。公開ページ・プレビュー・編集の見本は [data-lp-root] が昔の値に戻す(下) */
+  --focus-ring: var(--accent);
+  --focus-ring-width: 2px;
+  --focus-ring-offset: 2px;
 
   --success: #16a34a;
   --warning: #d97706;
@@ -271,9 +278,10 @@
     text-align: left;
     min-height: 1.2em;
   }
+  /* 値は変数から読む(規則は 1 つのまま = 詳細度は上がらない)。管理画面は :root の紫・[data-lp-root] の中は昔の値 */
   :focus-visible {
-    outline: 2px solid color-mix(in srgb, var(--ring) 60%, transparent);
-    outline-offset: 1px;
+    outline: var(--focus-ring-width) solid var(--focus-ring);
+    outline-offset: var(--focus-ring-offset);
   }
   html[data-sidebar-resizing],
   html[data-sidebar-resizing] * {

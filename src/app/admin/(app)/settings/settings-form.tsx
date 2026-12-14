@@ -28,7 +28,7 @@ export function SettingsForm({ settings }: { settings: ShopSettings }) {
       <section className="card space-y-3">
         <h2 className="section-title">店舗情報</h2>
         {/* 狭い幅では、電話番号の欄を少し広げる(「090-1234-5678」が欠けない) */}
-        <div className="grid grid-cols-2 gap-3 max-sm:grid-cols-[minmax(0,1fr)_minmax(0,1.5fr)]">
+        <div className="grid grid-cols-2 gap-3 max-sm:grid-cols-[minmax(0,1fr)_minmax(0,1.5fr)] max-[360px]:grid-cols-1!">
           <div>
             <label className="label" htmlFor="shopName">店舗名</label>
             <input id="shopName" name="shopName" className="field" defaultValue={settings.shopName} placeholder="例: 山田食堂" />
@@ -37,7 +37,7 @@ export function SettingsForm({ settings }: { settings: ShopSettings }) {
             <label className="label" htmlFor="shopPhone">電話番号</label>
             <input id="shopPhone" name="shopPhone" type="tel" className="field" defaultValue={settings.shopPhone} aria-describedby="shopPhoneNote" />
           </div>
-          <p id="shopPhoneNote" className="col-span-2 -mt-1.5 text-[12px] leading-relaxed text-soft [word-break:auto-phrase]">番号だけを入れてください。受付時間などの補足は、ページの「基本情報の表」に項目を追加して書けます</p>
+          <p id="shopPhoneNote" className="col-span-full -mt-1.5 text-[12px] leading-relaxed text-soft [word-break:auto-phrase]">番号だけを入れてください。受付時間などの補足は、ページの「基本情報の表」に項目を追加して書けます</p>
         </div>
         <div>
           <label className="label" htmlFor="shopAddress">住所</label>
@@ -51,7 +51,7 @@ export function SettingsForm({ settings }: { settings: ShopSettings }) {
 
       <section className="card space-y-3">
         <h2 className="section-title">営業時間</h2>
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-2 gap-3 max-[360px]:grid-cols-1">
           <div>
             <label className="label" htmlFor="open">開店</label>
             <input id="open" name="open" type="time" className="field" defaultValue={minToHm(settings.openMin)} />
