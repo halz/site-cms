@@ -41,4 +41,8 @@ export type LpAdminLink = "shop" | "menus" | "staff" | "promotions" | "instagram
 export type LpSourceName = keyof LpSources;
 
 /** ボタンの行き先を決めるのに使う内容(Instagram・地図は無くてもよい = そのボタンは出さない)。どのセクションにも渡す */
-export type LpLinkData = Pick<LpSources, "shop" | "booking"> & Partial<Pick<LpSources, "map" | "instagram" | "contacts" | "today" | "sns">>;
+export type LpLinkData = Pick<LpSources, "shop" | "booking"> &
+  Partial<Pick<LpSources, "map" | "instagram" | "contacts" | "today" | "sns">> & {
+    /** MyCRM から取り込んでいるとき。メニューの並び(MyCRM から届いた順のまま出す)に使う */
+    managedBy?: "mycrm";
+  };

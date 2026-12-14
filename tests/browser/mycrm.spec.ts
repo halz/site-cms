@@ -31,6 +31,7 @@ const fake = {
   authOk: 0,
   price: 5500,
   bookingEnabled: true,
+  treatmentFirst: false, // MyCRM 側でカテゴリの順を変えた(トリートメント → カット → カラー)
 };
 
 const payload = () => ({
@@ -38,6 +39,7 @@ const payload = () => ({
   generatedAt: "2026-01-01T00:00:00.000Z",
   shop: { name: "ignored-shop-name" }, // 取り込まない(shop は MyCMS 自身の設定のまま)
   menus: [
+    ...(fake.treatmentFirst ? [{ id: 3, name: `トリートメントC-${RUN}`, category: "treatment", price: 4400, durationMin: 45, description: null }] : []),
     { id: 1, name: `カットA-${RUN}`, category: "cut", price: fake.price, durationMin: 60, description: "<b>太字にならない</b>" },
     { id: 2, name: `カラーB-${RUN}`, category: "color", price: 8800, durationMin: 90, description: null },
   ],
@@ -171,6 +173,29 @@ test("4. MyCRM 側で価格を変え、「今すぐ取り込む」と、公開�
   const text = await publicText(page);
   expect(text).toContain("6,600");
   expect(text).not.toContain("5,500");
+});
+
+test("4b. MyCRM 側でカテゴリの順を変えて取り込むと、公開ページのカテゴリも、届いた順(最初に出てきた順)になる。戻せば元の順", async ({ page }) => {
+  const headings = async () => {
+    await publicText(page);
+    return page.locator("main h3, body h3").allInnerTexts();
+  };
+  const pick = (hs: string[]) => hs.map((h) => h.trim()).filter((h) => ["カット", "カラー", "トリートメント・スパ"].includes(h));
+  const sync = async () => {
+    await open(page);
+    await page.getByRole("button", { name: "今すぐ取り込む" }).click();
+    await expect(page.locator("[data-mycrm-result-detail], [role=status]").first()).toBeVisible();
+  };
+  expect(pick(await headings())).toEqual(["カット", "カラー"]);
+  fake.treatmentFirst = true;
+  try {
+    await sync();
+    expect(pick(await headings())).toEqual(["トリートメント・スパ", "カット", "カラー"]);
+  } finally {
+    fake.treatmentFirst = false;
+  }
+  await sync();
+  expect(pick(await headings())).toEqual(["カット", "カラー"]);
 });
 
 test("5. MyCRM が止まる・キーが取り消される・連携がオフにされる: 公開ページは最後の内容のまま・遅くならない・失敗は設定の画面に出る", async ({ page }) => {

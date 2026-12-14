@@ -2,14 +2,19 @@
 
 import { AdminLink, type FieldsProps, MycrmFixNote } from "@/lp/editor/field-kit";
 import { EyebrowField, TextField, Toggle } from "@/lp/editor/fields";
+import { groupInReceivedOrder } from "./group";
 import { MENU_CATEGORIES, MENU_CATEGORY_LABELS, yen } from "@/lp/host/format";
 
 /** 編集画面の「内容」の欄 */
 export function MenuFields({ section, doc, data, set }: FieldsProps<"menu">) {
   const p = section.props;
-  const groups = MENU_CATEGORIES.map((c) => ({ c, items: data.menus.filter((m) => m.category === c) })).concat([
-    { c: "other" as const, items: data.menus.filter((m) => !(MENU_CATEGORIES as readonly string[]).includes(m.category)) },
-  ]);
+  // MyCRM とつないでいるときは、届いた順(公開ページと同じ)。つないでいないときは今までの固定の順
+  const groups =
+    data.managedBy === "mycrm"
+      ? groupInReceivedOrder(data.menus).map((g) => ({ c: g.category, items: g.items }))
+      : MENU_CATEGORIES.map((c) => ({ c: c as string, items: data.menus.filter((m) => m.category === c) })).concat([
+          { c: "other", items: data.menus.filter((m) => !(MENU_CATEGORIES as readonly string[]).includes(m.category)) },
+        ]);
   const toggleMenu = (id: number, show: boolean) => set("hiddenMenuIds", show ? p.hiddenMenuIds.filter((x) => x !== id) : [...p.hiddenMenuIds, id], false);
   return (
     <div className="space-y-4">
