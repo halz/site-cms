@@ -378,13 +378,6 @@ test.describe("D10: 「もう一度保存」の押す所は高さ 24px 以上。
       if (failing && req.method() === "POST" && (req.postData() ?? "").includes('"sections"')) return route.abort("failed");
       return route.fallback();
     });
-    // main で測った値: 幅 → [ページ名の行の y・高さ・幅, 保存できません行の y・高さ, 「もう一度保存」の中心の y, 「もう一度保存」の x]
-    const MAIN: Record<number, { name: [number, number, number]; status: [number, number]; centerY: number; x: number }> = {
-      640: { name: [6, 18, 100], status: [25, 24], centerY: 43.75, x: 50 },
-      700: { name: [12, 18, 160], status: [32, 11], centerY: 37.25, x: 133 },
-      767: { name: [12, 18, 227], status: [32, 11], centerY: 37.25, x: 133 },
-      1100: { name: [12, 18, 346], status: [32, 11], centerY: 37.25, x: 329.578125 },
-    };
     for (const w of [640, 700, 767, 1100]) {
       const id = await makePage("D3 ページ", { published: true, kind: "style", publishedKind: "input" });
       await openEd(page, w, id, 800);
@@ -399,22 +392,50 @@ test.describe("D10: 「もう一度保存」の押す所は高さ 24px 以上。
       const rb = (await retry.boundingBox())!;
       expect(hb.height, `${w}: 上の帯の高さ`).toBe(56);
       expect(rb.height, `${w}: 「もう一度保存」の高さ`).toBeGreaterThanOrEqual(24);
-      const want = MAIN[w];
-      expect(rb.y + rb.height / 2, `${w}: 見た目の中心の高さは動かない`).toBeCloseTo(want.centerY, 0);
-      expect(rb.x, `${w}: 左端`).toBeCloseTo(want.x, 0);
-      const ps = await header.evaluate((el) =>
-        [...el.querySelectorAll("p")].map((p) => {
-          const q = p.getBoundingClientRect();
-          return { t: (p.textContent ?? "").trim().slice(0, 4), y: Math.round(q.y), h: Math.round(q.height), w: Math.round(q.width) };
-        }),
-      );
-      const name = ps[0];
-      const status = ps[1];
-      expect([name.y, name.h, name.w], `${w}: ページ名`).toEqual(want.name);
-      expect([status.y, status.h], `${w}: 保存できません行`).toEqual(want.status);
-      // 帯の中の、ほかのボタン(PC・スマホ・履歴・プレビュー・公開)は、今までと同じ高さ
-      const others = await header.evaluate((el) => [...el.querySelectorAll("button, a")].filter((e) => e.textContent?.trim() !== "もう一度保存" && e.getBoundingClientRect().width > 0).map((e) => Math.round(e.getBoundingClientRect().y)));
-      expect(others.length).toBeGreaterThan(4);
+      // 字の幅で決まる数字(幅・x)は固定しない。「ほかの部品の場所は変わらない」は、同じ実行の中で比べる:
+      // 「もう一度保存」にだけ上下の margin・padding を 0 にした状態(= main と同じ箱)と、何も当てない状態(= この PR の形)を測る
+      const snap = () =>
+        header.evaluate((el) => {
+          const r = (e: Element) => {
+            const q = e.getBoundingClientRect();
+            return { x: q.x, y: q.y, w: q.width, h: q.height };
+          };
+          const retryBtn = [...el.querySelectorAll("button")].find((b) => b.textContent?.trim() === "もう一度保存")!;
+          const others = [...el.querySelectorAll("button, a")].filter((e) => e !== retryBtn && e.getBoundingClientRect().width > 0);
+          const q = retryBtn.getBoundingClientRect();
+          return {
+            header: r(el),
+            ps: [...el.querySelectorAll("p")].map(r),
+            others: others.map((e) => ({ name: e.getAttribute("aria-label") ?? (e.textContent ?? "").trim(), ...r(e) })),
+            retryX: q.x,
+            retryCenterY: q.y + q.height / 2,
+            retryH: q.height,
+          };
+        });
+      const now = await snap();
+      await retry.evaluate((el) => {
+        for (const k of ["margin-top", "margin-bottom", "padding-top", "padding-bottom"]) (el as HTMLElement).style.setProperty(k, "0", "important");
+      });
+      const mainLike = await snap();
+      await retry.evaluate((el) => {
+        for (const k of ["margin-top", "margin-bottom", "padding-top", "padding-bottom"]) (el as HTMLElement).style.removeProperty(k);
+      });
+      expect(mainLike.retryH, `${w}: (比べ方の確認) 上下を 0 にすると、ボタンは今より低い`).toBeLessThan(now.retryH - 10);
+      const same = (label: string, a: { x: number; y: number; w: number; h: number }, b: { x: number; y: number; w: number; h: number }) => {
+        for (const k of ["x", "y", "w", "h"] as const) expect(a[k], `${w}: ${label} の ${k}`).toBeCloseTo(b[k], 0);
+      };
+      same("上の帯", now.header, mainLike.header);
+      expect(now.ps.length, `${w}: p の数`).toBe(mainLike.ps.length);
+      expect(now.ps.length, `${w}: p がある(ページ名・保存の知らせ)`).toBeGreaterThanOrEqual(2);
+      for (const [k, q] of now.ps.entries()) same(`p[${k}]`, q, mainLike.ps[k]);
+      expect(now.others.length, `${w}: ほかのボタン・リンクの数`).toBe(mainLike.others.length);
+      expect(now.others.length, `${w}: ほかのボタン・リンクがある`).toBeGreaterThan(4);
+      for (const [k, q] of now.others.entries()) {
+        expect(q.name, `${w}: ほかの部品 ${k} の順`).toBe(mainLike.others[k].name);
+        same(`ほかの部品「${q.name}」`, q, mainLike.others[k]);
+      }
+      expect(now.retryX, `${w}: 「もう一度保存」の x`).toBeCloseTo(mainLike.retryX, 0);
+      expect(now.retryCenterY, `${w}: 見た目の中心の高さは動かない`).toBeCloseTo(mainLike.retryCenterY, 0);
     }
     failing = false;
   });
@@ -632,7 +653,14 @@ test.describe("D16b: 見出しの帯。操作がある画面だけ、幅 640 未
       const q = hd.getBoundingClientRect();
       const act = hd.lastElementChild!.getBoundingClientRect();
       const next = hd.nextElementSibling?.getBoundingClientRect();
-      return { h: q.height, mb: getComputedStyle(hd).marginBottom, titleW: h2!.getBoundingClientRect().width, actW: act.width, actR: act.right, nextGap: next ? next.top - q.bottom : null };
+      // 操作の中のボタン・リンクの字が、途中で折れていないか(字を包む箱の行の数 = 1)
+      const lines = [...hd.lastElementChild!.querySelectorAll("a, button")].map((e) => {
+        const rg = document.createRange();
+        rg.selectNodeContents(e);
+        return new Set([...rg.getClientRects()].filter((c) => c.width > 0).map((c) => Math.round(c.top))).size;
+      });
+      const btnH = [...hd.lastElementChild!.querySelectorAll("a, button")].map((e) => e.getBoundingClientRect().height);
+      return { h: q.height, mb: getComputedStyle(hd).marginBottom, titleW: h2!.getBoundingClientRect().width, actW: act.width, actR: act.right, nextGap: next ? next.top - q.bottom : null, lines, btnH };
     });
   const WIDTHS = [320, 390, 640, 1100];
   // main で測った高さ(幅 320・390・640・1100)。下の余白は、どれも 20px
@@ -666,15 +694,17 @@ test.describe("D16b: 見出しの帯。操作がある画面だけ、幅 640 未
     });
   }
 
-  test("/admin/lp/<id>(「プレビュー」「ページを編集」の 2 つ): 幅 320・390 は操作が次の行の右端へ。タイトル 96px 以上・右端 w-16 以内・横にはみ出さない。幅 640 以上は今まで通り(高さ 30・操作の幅 185)", async ({ page }) => {
+  test("/admin/lp/<id>(「プレビュー」「ページを編集」の 2 つ): 幅 320・390 は操作が次の行の右端へ。タイトル 96px 以上・右端 w-16 以内・横にはみ出さない。幅 640 以上は今まで通り(高さ 30)。操作の幅は字の幅で決まるので、数字では固定せず、幅の違う画面どうしで比べる", async ({ page }) => {
     const id = await makePage("D3 ヘッダ", { published: true });
+    const got: Record<number, NonNullable<Awaited<ReturnType<typeof header>>>> = {};
     for (const w of WIDTHS) {
       await size(page, w);
       await page.goto(`/admin/lp/${id}`);
       await expect(page.locator("main h2").first()).toBeVisible();
       const r = (await header(page))!;
+      got[w] = r;
       expect(r.mb, `${w}: 下の余白`).toBe("20px");
-      expect(r.actW, `${w}: 操作の幅`).toBeCloseTo(w < 640 ? 204 : 185, 0);
+      expect(r.lines, `${w}: 操作のボタン・リンクは 2 つ。字は 1 行のまま`).toEqual([1, 1]);
       if (w < 640) {
         expect(r.titleW, `${w}: タイトルの幅`).toBeGreaterThanOrEqual(96);
         expect(r.actR, `${w}: 操作の右端`).toBeLessThanOrEqual(w - 16);
@@ -684,6 +714,13 @@ test.describe("D16b: 見出しの帯。操作がある画面だけ、幅 640 未
         expect(r.actR, `${w}: 操作の右端`).toBeLessThanOrEqual(w - 16);
       }
       await noOverflow(page, `${w}`);
+    }
+    // 同じ実行の中で比べる: 折り返す幅(320・390)どうし、1 行の幅(640・1100)どうしで、操作の幅・ボタンの高さが同じ(つぶれていない)
+    expect(got[320].actW, "320 と 390 で、操作の幅が同じ").toBeCloseTo(got[390].actW, 0);
+    expect(got[640].actW, "640 と 1100 で、操作の幅が同じ").toBeCloseTo(got[1100].actW, 0);
+    for (const [a, b] of [[320, 390], [640, 1100]] as const) {
+      expect(got[a].btnH.length).toBe(got[b].btnH.length);
+      for (const [k, h] of got[a].btnH.entries()) expect(h, `${a} と ${b} で、ボタン ${k} の高さが同じ`).toBeCloseTo(got[b].btnH[k], 0);
     }
   });
 });
