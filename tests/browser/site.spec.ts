@@ -87,8 +87,10 @@ test.describe("ヘッダーのメニュー(スマホ幅)のフォーカス", () 
     await page.setViewportSize({ width: 390, height: 800 });
     await page.goto(MENU_PAGE);
     // ヘッダーは、少し読み進めて戻ると出る設定の場合がある
+    // 下へ動き終わり(位置が動いた)、ヘッダーがその位置を読み取る(画面の更新 2 回)のを待ってから、上へ戻す。決まった時間は待たない
     await page.mouse.wheel(0, 800);
-    await page.waitForTimeout(300);
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(150);
+    await page.evaluate(() => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))));
     await page.mouse.wheel(0, -150);
   });
   const menuButton = (page: Page) => page.getByRole("button", { name: /^メニューを(開く|閉じる)$/ });

@@ -707,6 +707,9 @@ test.describe("公開ページ", () => {
         .replace(/\b(id|for|aria-controls|aria-labelledby|aria-describedby|href)="(#?)(lp-[a-z0-9-]+|sec-[a-z0-9-]+|s[0-9a-z]+)"/g, '$1="$2ID"')
         .replace(/data-section-id="[^"]*"/g, 'data-section-id="ID"')
         .replace(/data-link="[0-9a-f]{10}"/g, 'data-link="ID"'); // セクションの ID から作る目印
+    // 公開ページの <head> のフォントの先読みの行は、そのページの最初の 1 回だけ無く、2 回め以降は有る(取得の順番の違い。製品の動き)。
+    // 比べる前に、2 つのページを 1 回ずつ取って捨てる(温める)。先読みの行は norm で消さない(あるかないかも比べる)
+    for (const path of ["/p11a-new", `/${setupSlug}`]) await page.request.get(path);
     const a = norm(await (await page.request.get("/p11a-new")).text(), "p11a-new");
     const b = norm(await (await page.request.get(`/${setupSlug}`)).text(), setupSlug);
     expect(b.length).toBeGreaterThan(5000);
