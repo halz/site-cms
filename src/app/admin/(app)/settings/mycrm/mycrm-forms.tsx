@@ -68,11 +68,15 @@ export function MycrmForm({ initial }: { initial: { enabled: boolean; url: strin
             inputMode="url"
             defaultValue={initial.url}
             className="field touch:min-h-11 min-w-0 font-mono"
-            placeholder="https://（MyCRM の入り口の URL。/ のあとは要りません）"
+            placeholder="https://"
+            aria-describedby="mycrm-url-hint"
             autoComplete="off"
             spellCheck={false}
             maxLength={300}
           />
+          <p id="mycrm-url-hint" className="mt-1.5 text-[12px] leading-relaxed text-subtle">
+            MyCRM の入り口の URL を入れます。/ のあとは要りません。
+          </p>
         </div>
         <div>
           <label className="label" htmlFor="mycrm-key">

@@ -3,6 +3,8 @@
 //  ・確かめること: スイッチがオフの間は何も送らない / 接続テストの件数 / メニュー・スタッフ・キャンペーンと Web 予約のボタンが公開ページに出る /
 //    MyCRM 側の価格を変えて取り込み直すと公開ページが変わる / 偽の MyCRM を止めても(キー取り消しでも)公開ページは最後の内容のまま・失敗は設定の画面に出る /
 //    スイッチをオフにすると、元の状態(3 つとも空・予約ボタンなし)に戻る / キーの全文が画面・監査ログ・設定の他の行に出ない / スタッフは設定の画面を開けない
+//  S3a: 取り込みのあとに MyCMS が自分の状態を「偽の MyCRM」へ送る(PUT)。受け取った内容(ページの名前・公開の状態)と、設定の画面の「送った時刻」を確かめる。
+//    MyCRM がまだ対応していない(404・405)・キーが違う(401)ときも、取り込みは成功のまま・警告の帯は出ない。状態の通知が無い MyCRM でも同じ
 // 触るもの: 設定の行 mycrm・mycrm_key・mycrm_import(始める前に控えて、終わりに戻す)・このテストが作ったページ(id で消す)・このテストの監査ログ(id より後の分だけ)。
 //  始める前にこの 3 つの行が既にあれば、控えて戻す(上書きしたまま残さない)。偽のキーは、実行ごとに作る架空の文字
 import { createServer, type IncomingMessage, type Server } from "node:http";
@@ -23,6 +25,8 @@ const KEY = `mycrm_${RUN}${"x".repeat(24)}`; // 架空のキー
 const KEYS = ["mycrm", "mycrm_key", "mycrm_import"] as const;
 
 type Mode = "ok" | "unauthorized" | "off";
+type StatusMode = "ok" | "404" | "405" | "401";
+type Received = { authOk: boolean; contentType: string; body: Record<string, unknown> | null; raw: string };
 const fake = {
   server: null as Server | null,
   origin: "",
@@ -32,6 +36,9 @@ const fake = {
   price: 5500,
   bookingEnabled: true,
   treatmentFirst: false, // MyCRM 側でカテゴリの順を変えた(トリートメント → カット → カラー)
+  longName: false, // 英数字だけで長いメニュー名(スペースが無く、折り返せない)
+  statusMode: "ok" as StatusMode, // 状態の受け口の返事(404・405 = まだ対応していない MyCRM)
+  received: [] as Received[],
 };
 
 const payload = () => ({
@@ -40,7 +47,7 @@ const payload = () => ({
   shop: { name: "ignored-shop-name" }, // 取り込まない(shop は MyCMS 自身の設定のまま)
   menus: [
     ...(fake.treatmentFirst ? [{ id: 3, name: `トリートメントC-${RUN}`, category: "treatment", price: 4400, durationMin: 45, description: null }] : []),
-    { id: 1, name: `カットA-${RUN}`, category: "cut", price: fake.price, durationMin: 60, description: "<b>太字にならない</b>" },
+    { id: 1, name: fake.longName ? `LongCutMenuName${"ABCDEFGHIJ".repeat(7)}-${RUN}` : `カットA-${RUN}`, category: "cut", price: fake.price, durationMin: 60, description: "<b>太字にならない</b>" },
     { id: 2, name: `カラーB-${RUN}`, category: "color", price: 8800, durationMin: 90, description: null },
   ],
   staff: [{ id: 1, name: `山田花子-${RUN}`, role: "スタイリスト" }],
@@ -49,9 +56,25 @@ const payload = () => ({
   futureField: "dropped",
 });
 
-function handle(req: IncomingMessage): { status: number; body: string } {
+function handleStatus(req: IncomingMessage, raw: string): { status: number; body: string } {
+  if (fake.statusMode === "404") return { status: 404, body: "{}" };
+  if (fake.statusMode === "405" || req.method !== "PUT") return { status: 405, body: "{}" };
+  const authOk = req.headers.authorization === `Bearer ${KEY}`;
+  if (fake.statusMode === "401" || !authOk) return { status: 401, body: '{"error":"unauthorized"}' };
+  let body: Record<string, unknown> | null = null;
+  try {
+    body = JSON.parse(raw) as Record<string, unknown>;
+  } catch {
+    /* 読めない内容は null のまま(テストが失敗する) */
+  }
+  fake.received.push({ authOk, contentType: String(req.headers["content-type"] ?? ""), body, raw });
+  return { status: 200, body: '{"ok":true}' };
+}
+
+function handle(req: IncomingMessage, raw = ""): { status: number; body: string } {
   fake.hits += 1;
-  if (req.url !== "/api/integration/v1/site-data") return { status: 404, body: "{}" };
+  if (req.url === "/api/integration/v1/site-status") return handleStatus(req, raw);
+  if (req.url !== "/api/integration/v1/site-data" || req.method !== "GET") return { status: 404, body: "{}" };
   if (fake.mode === "off") return { status: 404, body: '{"error":"not_found"}' };
   if (req.headers.authorization !== `Bearer ${KEY}` || fake.mode === "unauthorized") return { status: 401, body: '{"error":"unauthorized"}' };
   fake.authOk += 1;
@@ -60,9 +83,14 @@ function handle(req: IncomingMessage): { status: number; body: string } {
 
 async function startFake() {
   fake.server = createServer((req, res) => {
-    const r = handle(req);
-    res.writeHead(r.status, { "content-type": "application/json" });
-    res.end(r.body);
+    let raw = "";
+    req.setEncoding("utf8");
+    req.on("data", (c: string) => (raw += c));
+    req.on("end", () => {
+      const r = handle(req, raw);
+      res.writeHead(r.status, { "content-type": "application/json" });
+      res.end(r.body);
+    });
   });
   await new Promise<void>((ok) => fake.server!.listen(0, "127.0.0.1", ok));
   fake.origin = `http://127.0.0.1:${(fake.server!.address() as AddressInfo).port}`;
@@ -111,6 +139,20 @@ test.afterAll(async () => {
   ]);
 });
 
+async function readImportRow(): Promise<Record<string, unknown>> {
+  const c = await openDb();
+  try {
+    const r = await c.execute("select value from settings where key = 'mycrm_import'");
+    return r.rows[0] ? (JSON.parse(String(r.rows[0].value)) as Record<string, unknown>) : {};
+  } finally {
+    c.close();
+  }
+}
+const importNow = async (page: Page) => {
+  await open(page);
+  await page.getByRole("button", { name: "今すぐ取り込む" }).click();
+  await expect(page.locator("[data-mycrm-result-detail], [role=status]").first()).toBeVisible({ timeout: 15_000 });
+};
 const open = (page: Page) => page.goto("/admin/settings/mycrm");
 const fill = async (page: Page, o: { on?: boolean; url?: string; key?: string }) => {
   if (o.url !== undefined) await page.getByLabel("MyCRM の URL").fill(o.url);
@@ -151,6 +193,23 @@ test("2. 接続: 偽の MyCRM へつなぎ、件数が合う。キーは画面�
   await page.reload();
   expect(await page.content(), "画面に、キーの全文が無い").not.toContain(KEY);
   await expect(page.locator("[data-mycrm-stale]")).toHaveCount(0);
+  // 取り込みのあとに、状態が MyCRM へ届いている。画面に「送った時刻」が出る
+  await expect(page.locator("[data-mycrm-status-time]")).not.toHaveText("—");
+  await expect(page.locator("[data-mycrm-status-error]")).toHaveCount(0);
+  const got = fake.received.at(-1);
+  expect(got, "状態が届いている").toBeTruthy();
+  expect(got!.authOk).toBe(true);
+  expect(got!.contentType).toContain("application/json");
+  expect(got!.body).toMatchObject({ version: 1, siteEnabled: true });
+  expect(typeof got!.body!.pagesTotal).toBe("number");
+  const mine = (got!.body!.pages as { title: string; home: boolean; published: boolean; url: string | null; updatedAt: string }[]).find((p) => p.title === `s2 ${RUN}`);
+  expect(mine, "このテストのページ(公開中)が載っている").toMatchObject({ home: false, published: true });
+  expect(mine!.updatedAt).toMatch(/^\d{4}-\d\d-\d\dT[\d:.]+Z$/);
+  if (mine!.url) expect(mine!.url).toMatch(new RegExp(`/${SLUG}$`));
+  expect(got!.raw, "送った内容に、キーの全文・ページの本文が無い").not.toContain(KEY);
+  expect(got!.raw).not.toContain("テスト店のご案内");
+  expect(await readImportRow()).toMatchObject({ statusError: null });
+  expect(String((await readImportRow()).statusSentAt)).toMatch(/^\d{4}-/);
 });
 
 test("3. 公開ページ: MyCRM の内容が出る(HTML にはならない)・予約ボタンは MyCRM の Web 予約へ・shop は取り込まない", async ({ page }) => {
@@ -196,6 +255,104 @@ test("4b. MyCRM 側でカテゴリの順を変えて取り込むと、公開ペ�
   }
   await sync();
   expect(pick(await headings())).toEqual(["カット", "カラー"]);
+});
+
+test("4e. 自動の取り込み(公開ページを開いたあと)で内容が変わったら、公開ページのキャッシュが消え、次に開いたときから新しい内容になる(最長 1 分待たない)", async ({ page }) => {
+  await publicText(page); // キャッシュを温める(いまの価格が入る)
+  fake.price = 7700;
+  try {
+    // 最後に取り込んだ時刻を 1 時間前にして、「10 分以上たった」状態にする
+    const c = await openDb();
+    try {
+      const row = await readImportRow();
+      const old = new Date(Date.now() - 60 * 60_000).toISOString();
+      await c.execute({ sql: "update settings set value = ? where key = 'mycrm_import'", args: [JSON.stringify({ ...row, fetchedAt: old, lastAttemptAt: old })] });
+    } finally {
+      c.close();
+    }
+    await publicText(page); // この表示のあとで、自動の取り込みが走る
+    await expect.poll(async () => (await publicText(page)).includes("7,700"), { timeout: 15_000, intervals: [300, 500, 1000] }).toBe(true);
+  } finally {
+    fake.price = 6600;
+  }
+  await importNow(page);
+  expect(await publicText(page)).toContain("6,600");
+});
+
+test("4f. 英数字だけの長いメニュー名(幅 320・390): 名前は枠の中で折り返し、料金は 1 行のまま・横にはみ出さない", async ({ page }) => {
+  fake.longName = true;
+  try {
+    await importNow(page);
+    for (const w of [320, 390]) {
+      await page.setViewportSize({ width: w, height: 900 });
+      await publicText(page);
+      const longName = page.locator("main p, body p").filter({ hasText: "LongCutMenuName" }).first();
+      await expect(longName).toBeVisible();
+      const row = longName.locator("xpath=ancestor::li[1]");
+      const price = row.getByText("6,600").first();
+      const [nameBox, priceBox] = [await longName.boundingBox(), await price.boundingBox()];
+      expect(priceBox!.height, `幅 ${w}: 料金が縦に割れない(1 行)`).toBeLessThan(28);
+      expect(priceBox!.width, `幅 ${w}: 料金が横に潰れない`).toBeGreaterThan(40);
+      expect(nameBox!.x + nameBox!.width, `幅 ${w}: 名前が画面の外へ出ない`).toBeLessThanOrEqual(w + 0.5);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), `幅 ${w}: 横にはみ出さない`).toBeLessThanOrEqual(0);
+      if (SHOTS) {
+        mkdirSync(SHOTS, { recursive: true });
+        await page.screenshot({ path: join(SHOTS, `menu-longname-${w}.png`), fullPage: true });
+      }
+    }
+  } finally {
+    fake.longName = false;
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await importNow(page);
+  }
+});
+
+test("4c. ページを非公開にして取り込み直すと、MyCRM へ届く内容も変わる(公開 → 非公開。URL は無くなる)", async ({ page }) => {
+  const find = () => (fake.received.at(-1)!.body!.pages as { title: string; published: boolean; url: string | null }[]).find((p) => p.title === `s2 ${RUN}`);
+  const c = await openDb();
+  try {
+    const row = await c.execute({ sql: "select published from lp_pages where slug = ?", args: [SLUG] });
+    const published = String(row.rows[0].published);
+    await c.execute({ sql: "update lp_pages set published = null where slug = ?", args: [SLUG] });
+    try {
+      const n = fake.received.length;
+      await importNow(page);
+      expect(fake.received.length, "取り込みのたびに 1 回送る").toBe(n + 1);
+      expect(find()).toMatchObject({ published: false, url: null });
+    } finally {
+      await c.execute({ sql: "update lp_pages set published = ? where slug = ?", args: [published, SLUG] });
+    }
+  } finally {
+    c.close();
+  }
+  await importNow(page);
+  expect(find()).toMatchObject({ published: true });
+});
+
+test("4d. 状態の受け口が 404・405(まだ対応していない MyCRM)・401: 取り込みは成功のまま・警告の帯は出ない・画面に理由が出る。直ると消える", async ({ page }) => {
+  const cases: { mode: StatusMode; text: string; kind: string }[] = [
+    { mode: "404", text: "MyCRM がこの機能にまだ対応していません", kind: "unsupported" },
+    { mode: "405", text: "MyCRM がこの機能にまだ対応していません", kind: "unsupported" },
+    { mode: "401", text: "キーが違うか", kind: "unauthorized" },
+  ];
+  try {
+    for (const k of cases) {
+      fake.statusMode = k.mode;
+      await importNow(page);
+      await expect(page.locator("[data-mycrm-status-error]")).toContainText(k.text);
+      await expect(page.locator("[data-mycrm-status-error]")).toHaveAttribute("data-mycrm-status-error", k.kind);
+      await expect(page.locator("[data-mycrm-last-error]")).toHaveText("なし"); // 取り込みは成功
+      await expect(page.locator("[data-mycrm-stale]")).toHaveCount(0);
+      await expect(page.locator(".banner-warning")).toHaveCount(0); // 警告の帯なし(role=alert は Next のページ移動の読み上げ用の要素も持つので、帯の class で数える)
+      expect(await readImportRow()).toMatchObject({ lastError: null, statusError: { kind: k.kind } });
+    }
+  } finally {
+    fake.statusMode = "ok";
+  }
+  await importNow(page);
+  await expect(page.locator("[data-mycrm-status-error]")).toHaveCount(0);
+  await expect(page.locator("[data-mycrm-status-time]")).not.toHaveText("—");
+  expect(await readImportRow()).toMatchObject({ statusError: null });
 });
 
 test("5. MyCRM が止まる・キーが取り消される・連携がオフにされる: 公開ページは最後の内容のまま・遅くならない・失敗は設定の画面に出る", async ({ page }) => {
@@ -255,6 +412,7 @@ test("7. キーの全文は、監査ログ・設定の他の行に無い。監�
     expect(audit.rows.length).toBeGreaterThan(0);
     for (const r of audit.rows) expect(JSON.stringify(r)).not.toContain(KEY);
     for (const r of audit.rows) expect(JSON.stringify(r)).not.toContain(fake.origin);
+    expect(JSON.stringify(fake.received.map((x) => x.body)), "送った内容にキーが無い").not.toContain(KEY);
     const rows = await c.execute("select key, value from settings where key <> 'mycrm_key'");
     for (const r of rows.rows) expect(String(r.value), `設定 ${String(r.key)} にキーが無い`).not.toContain(KEY);
   } finally {

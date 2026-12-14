@@ -2,7 +2,7 @@ import { bool, EYEBROW_MAX, image, list, LP_LIST_MAX, str } from "@/lp/core/kit"
 import { defineSection } from "@/lp/core/section-def";
 import type { LpSources } from "@/lp/core/sources";
 
-/** スタッフの名前・役職は「設定 → スタッフ」から。LP では写真・紹介文・表示するかだけを持つ */
+/** スタッフの名前・役職は MyCRM から。LP では写真・紹介文・表示するかだけを持つ */
 export type StaffMember = { staffId: number; hidden: boolean; photo: string | null; bio: string };
 export type StaffProps = { eyebrow: string; heading: string; lead: string; members: StaffMember[] };
 
@@ -10,7 +10,7 @@ export type StaffProps = { eyebrow: string; heading: string; lead: string; membe
 export const staff = defineSection<"staff", StaffProps, "staff">({
   type: "staff",
   label: "スタッフ紹介",
-  description: "「設定 → スタッフ」の名前・役職に、写真と紹介文を添えて表示",
+  description: "MyCRM のスタッフの名前・役職に、写真と紹介文を添えて表示",
   variants: [
     { id: "circle", label: "丸い写真" },
     { id: "cards", label: "大きなカード" },
@@ -43,7 +43,7 @@ export const staff = defineSection<"staff", StaffProps, "staff">({
   },
 });
 
-/** スタッフ紹介に出すスタッフ(「設定 → スタッフ」の並び順。LP で非表示にした人は除く)と、LP で足した写真・紹介文 */
+/** スタッフ紹介に出すスタッフ(MyCRM の並び順。LP で非表示にした人は除く)と、LP で足した写真・紹介文 */
 export function staffForLp(props: StaffProps, staff: LpSources["staff"]): { id: number; name: string; role: string | null; instagram: string | null; photo: string | null; bio: string }[] {
   return staff
     .map((st) => {

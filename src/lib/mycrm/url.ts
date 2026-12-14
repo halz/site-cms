@@ -1,5 +1,7 @@
 // MyCRM の URL の検査(純関数)。保存するのは origin だけ。通信の相手は、ここを通ったものだけ
 export const SITE_DATA_PATH = "/api/integration/v1/site-data";
+/** 自分の状態を MyCRM へ送る口(PUT) */
+export const STATUS_PATH = "/api/integration/v1/site-status";
 
 export type UrlCheck = { ok: true; origin: string } | { ok: false; error: string };
 
