@@ -1,6 +1,7 @@
 // メインビジュアルの高さ(P6a。仕様 3.2)を、本物の Chromium で測る:
-//  ・次のセクションが、最初の画面に何 px 見えるか(目標: すべての組み合わせで 120px 以上)。幅 × 高さ 390×844・390×667・1100×720・1920×1080、
-//    ヘッダーあり・なし、写真あり・なし、見本 4 つ(サロン 2・飲食 2)と、空のページの初期の内容
+//  ・次のセクションが、最初の画面に何 px 見えるか。1 つ目の試験の目標(120px 以上)は、この試験が測っている幅 × 高さ(390×844・390×667・1100×720・1920×1080)・
+//    ヘッダーあり・なし、写真あり・なし、見本と空のページの初期の内容、店の設定なし、の組み合わせについての目標で、「すべての画面の大きさ・すべての店の設定」の約束ではない
+//    (小さな画面や、店名・電話・住所がそろった店の目標は、下の P6b と「店名・電話・住所あり」の試験で別に決めている。決まりは design/design-spec.md 8.3)
 //  ・見本 4 つ × 5 スタイルの、ページ全体の高さ(幅 390・1100)
 // 測った値は、HERO_MEASURE_OUT(ファイルの名前)があれば JSON で書き出す(PR の表に使う。同じ測り方を、変更前のビルドにも使える)
 import { writeFileSync } from "node:fs";
@@ -11,6 +12,8 @@ import { type LpDoc, starterDoc } from "@/lp/core/doc";
 import { expect, openDb, resetPage, test } from "./fixtures";
 import { PAGE_ID } from "./docs";
 import { PIXEL_URL } from "./pixel";
+import { restoreSteps, type SavedSetting, takeBaseline, writeSetting } from "./settings-baseline";
+import { runAll } from "./teardown";
 
 const VIEWPORTS = [
   { w: 390, h: 844 },
@@ -160,3 +163,63 @@ test.describe("メインビジュアルの高さ(スマホ): 5 スタイル", ()
   });
 });
 
+
+// 店名・電話・住所がそろった店(決め 9。design/design-spec.md 8.3)。予約ボタン「ご予約はこちら」と、画面の下に固定の電話の帯(高さ 56px)が出る。
+// 次のセクションの「見える分」は、上の measure() と同じ数え方(先頭が終わったあと、画面の中にある次のセクションの高さ)。固定の帯に隠れる分も数に含める。
+// 決まり: 390×667 で 60px 以上・390×844 で 120px 以上。条件は、デザイナーが測った「左右に分ける + 写真」・ヘッダーあり・ナチュラル・見本 5 つ(サロン 2・飲食 2 + 空のページの初期の内容)。
+// ほかの組み合わせ(看板屋の見本・ほかのスタイル・ほかの先頭の形)は、この試験の対象ではない。目標に届かない組み合わせは、PR の表に書いてある(製品のコードは変えていない)
+const SHOP_FULL = { shopName: "テスト美容室", shopPhone: "03-1234-5678", shopAddress: "東京都千代田区1-1" };
+const SHOP_SAMPLE_IDS = ["salon-airy", "salon-pop", "restaurant-greige", "restaurant-mono", "default"];
+const SHOP_GOALS = [
+  { w: 390, h: 667, goal: 60 },
+  { w: 390, h: 844, goal: 120 },
+] as const;
+test.describe("メインビジュアルの高さ(スマホ): 店名・電話・住所がそろった店", () => {
+  const KEYS = ["shop"] as const;
+  let baseline: Record<(typeof KEYS)[number], SavedSetting> | null = null;
+  test.afterAll(async () => {
+    await runAll(restoreSteps(KEYS, () => baseline));
+  });
+
+  test("店名・電話・住所あり × 「左右に分ける + 写真」・ヘッダーあり・ナチュラル × 見本 5 つ: 390×667 で 60px 以上・390×844 で 120px 以上", async ({ page }) => {
+    test.setTimeout(120_000);
+    baseline = await takeBaseline(KEYS);
+    const shop = baseline.shop.value ? (JSON.parse(baseline.shop.value) as object) : {};
+    await writeSetting("shop", { ...shop, ...SHOP_FULL });
+    const samples = SAMPLES.filter((x) => SHOP_SAMPLE_IDS.includes(x.id));
+    expect(samples.map((x) => x.id).sort(), "見本 5 つが全部ある").toEqual([...SHOP_SAMPLE_IDS].sort());
+    const split = HERO_CASES.find((c) => c.id === "split+photo")!;
+    let withBar = 0;
+    for (const sample of samples) {
+      await resetPage("style");
+      await put(withHero(sample.doc(), split, true, "natural"));
+      for (const vp of SHOP_GOALS) {
+        await page.setViewportSize({ width: vp.w, height: vp.h });
+        await page.goto(`/admin/lp-preview/${PAGE_ID.style}`);
+        await expect(page.locator("[data-lp-root] > section").first()).toBeVisible();
+        const key = `${sample.id} | ${vp.w}x${vp.h}`;
+        const m = await measure(page);
+        // 条件が空振りにならないように: 予約ボタン(先頭の中の「予約」のリンク)と、固定の電話の帯(画面の下に出ている)が、本当に出ているかを調べる
+        const shown = await page.evaluate(() => {
+          const root = document.querySelector<HTMLElement>("[data-lp-root]")!;
+          const hero = root.querySelector<HTMLElement>(":scope > section")!;
+          const button = Array.from(hero.querySelectorAll("a")).some((a) => /予約/.test(a.textContent ?? ""));
+          const bar = root.querySelector<HTMLElement>("[data-lp-fixed-cta] .lp-fixed-bar");
+          const r = bar?.getBoundingClientRect();
+          const tel = Array.from(bar?.querySelectorAll(".lp-fixed-label") ?? []).some((e) => e.textContent === "電話");
+          return { button, bar: !!r && r.height >= 50 && r.bottom <= window.innerHeight + 0.5, tel };
+        });
+        expect(shown.button, `${key}: 予約ボタンが出ている`).toBe(true);
+        // 飲食のモノクロの見本は、固定の電話の帯が出ない設定(測ったとおり)。ほかの 4 つは、帯が出ていることを確かめる
+        if (sample.id !== "restaurant-mono") {
+          expect(shown.bar && shown.tel, `${key}: 固定の電話の帯が出ている`).toBe(true);
+          withBar++;
+        }
+        expect(m.visible, `${key}: 次のセクションがある`).not.toBeNull();
+        expect(m.visible!, `${key}: 次のセクションが ${vp.goal}px 以上見える`).toBeGreaterThanOrEqual(vp.goal);
+        expect(m.overflowX, key).toBeLessThanOrEqual(0);
+      }
+    }
+    expect(withBar, "固定の電話の帯が出ている測定が 8 件(見本 4 つ × 画面 2 つ)ある").toBe(8);
+  });
+});

@@ -63,7 +63,8 @@ describe("公開ページの情報の表: 電話の行", () => {
   const render = (phone: string) => renderToStaticMarkup(createElement(LpView, { doc: doc(), data: { ...FULL_DATA, shop: { ...FULL_DATA.shop, phone } } }));
   const tel = (html: string) => /<a [^>]*href="tel:[^"]*"[^>]*>(.*?)<\/a>/.exec(html)?.[1] ?? "";
 
-  it.each(["03-1234-5678", "03(1234)5678", "(03)1234-5678", "+81 (0)3-1234-5678", "03-1234-5678 受付 10 時〜"])("補足が無い電話「%s」: 文字のまま(番号を包む span も、空白も足さない)", (phone) => {
+  // 「03-1234-5678 受付 10 時〜」(かっこでない補足つき)は、決め 8(D その 3 の B)で番号の塊を包む形になった。包む側は src/lp/ui/__tests__/phone-text.test.ts が持つ
+  it.each(["03-1234-5678", "03(1234)5678", "(03)1234-5678", "+81 (0)3-1234-5678"])("補足が無い電話「%s」: 文字のまま(番号を包む span も、空白も足さない)", (phone) => {
     expect(tel(render(phone))).toBe(phone.replace(/&/g, "&amp;"));
   });
 
