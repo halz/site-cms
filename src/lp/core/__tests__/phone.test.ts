@@ -3,8 +3,8 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { DEFAULT_LP_HEADER, DEFAULT_LP_THEME, type LpDoc, type LpSection } from "@/lp/core/doc";
-import { phoneCallPart, phoneDigits, phoneNumberPart, splitPhone } from "@/lp/core/phone";
-import { contactChoices, resolveContacts, shopTelValue } from "@/lp/core/contacts";
+import { phoneCallPart, phoneCutByLength, phoneDigits, phoneNumberPart, splitPhone } from "@/lp/core/phone";
+import { contactChoices, resolveContacts, shopTelValue, telDigits } from "@/lp/core/contacts";
 import { EMPTY_DATA } from "@/lp/core/__tests__/fixtures";
 import { headerView, resolveButton } from "@/lp/core/doc";
 import { buildShopJsonLd, type ShopLdInput } from "@/lp/core/seo-jsonld";
@@ -361,5 +361,98 @@ describe("お店の電話から作る連絡手段(auto:tel): 補足つきでも�
     expect(canonicalContactValue("tel", "03-1234-5678 10時〜19時")).toBeNull();
     expect(canonicalContactValue("tel", "０３−１２３４−５６７８")).toBe("03-1234-5678");
     expect(contactValueError("tel", "03-1234-5678(受付)")).toBe("電話番号は、数字・「-」・「( )」・先頭の「+」で入力してください。全角でも構いません（例: 03-1234-5678）");
+  });
+});
+
+// 直しの依頼・1 回目(F1・F2): 補足の無い電話は main と同じ / かっこの補足は、空白があってもなくても同じ読み方
+describe("補足の無い電話(telDigits が使える入力)の auto:tel は、main と同じ(行き先も添える文字も)", () => {
+  const data = (phone: string) => ({ ...FULL_DATA, shop: { ...FULL_DATA.shop, phone }, contacts: [] });
+  const tel = (phone: string) => resolveContacts(data(phone)).find((l) => l.id === "auto:tel");
+  /** main の決め方(shopTelValue が無く、入力をそのまま telDigits にかけ、添える文字は入力の前後の空白を除いたもの) */
+  const mainTel = (phone: string) => (telDigits(phone) ? { href: `tel:${telDigits(phone)}`, display: phone.trim() } : undefined);
+
+  // 入力 → main の行き先・添える文字(横に並べた値。main で動かして写したもの)
+  it.each([
+    ["031234—5678", "tel:0312345678", "031234—5678"], // U+2014
+    ["03—1234—5678", "tel:0312345678", "03—1234—5678"],
+    ["03―1234―5678", "tel:0312345678", "03―1234―5678"], // U+2015
+    ["03ｰ1234ｰ5678", "tel:0312345678", "03ｰ1234ｰ5678"], // U+FF70
+    ["0312345678—", "tel:0312345678", "0312345678—"],
+    ["03-1234-5678-", "tel:0312345678", "03-1234-5678-"],
+    ["０３−１２３４−５６７８", "tel:0312345678", "０３−１２３４−５６７８"],
+    ["+81 3-1234-5678", "tel:+81312345678", "+81 3-1234-5678"],
+    ["03 1234 5678", "tel:0312345678", "03 1234 5678"],
+  ])("「%s」→ main と同じ %s・添える文字「%s」", (phone, href, display) => {
+    expect(mainTel(phone)).toEqual({ href, display });
+    expect(tel(phone)).toMatchObject({ href, display, auto: true });
+  });
+
+  it("R2 で番号を切る入力(telDigits が使える 15 桁以内の「番号 + 空白 + 数字」)だけは、番号の部分にする", () => {
+    expect(tel("03-1234-5678 123")).toMatchObject({ href: "tel:0312345678", display: "03-1234-5678" });
+    expect(tel("03-1234-5678 090-1234-5678")).toMatchObject({ href: "tel:0312345678", display: "03-1234-5678" });
+  });
+
+  it("電話のリンク・構造化データ・分け方は、この直しで変わらない(ハイフンの種類を増やしていない)", () => {
+    expect(phoneDigits("031234—5678")).toBe("031234");
+    expect(phoneNumberPart("031234—5678")).toBe("031234");
+    expect(phoneDigits("03—1234—5678")).toBe("03");
+    expect(splitPhone("031234—5678")).toBeNull();
+  });
+
+  it("乱数(固定の種)で作った入力: telDigits が使えて R2 で切れない入力は、auto:tel が main と同じ", () => {
+    let seed = 20260101;
+    const rnd = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 2 ** 32);
+    const pick = <T,>(a: T[]): T => a[Math.floor(rnd() * a.length)];
+    const parts = ["0", "3", "1", "5", "9", "+", "81", "-", "−", "—", "―", "ｰ", "ー", " ", "　", "(", ")", "（", "）", "０", "３", "５", "090", "03", "1234", "5678", "x"];
+    let compared = 0;
+    for (let t = 0; t < 20000; t++) {
+      let phone = "";
+      for (let k = 1 + Math.floor(rnd() * 12); k > 0; k--) phone += pick(parts);
+      if (!telDigits(phone) || phoneCutByLength(phone)) continue;
+      compared++;
+      const want = mainTel(phone)!;
+      expect(tel(phone), JSON.stringify(phone)).toMatchObject({ href: want.href, display: want.display });
+    }
+    expect(compared).toBeGreaterThan(500);
+  });
+});
+
+describe("番号のあとの空白 + かっこの補足: 空白があってもなくても、半角でも全角でも、リンクの数字は main と同じ", () => {
+  const nums: [string, string][] = [
+    ["03-1234-5678", "0312345678"], // 半角: main も 0312345678
+    ["０３−１２３４−５６７８", ""], // 全角: main は空(数字が全角のままのため)
+  ];
+  const spaces = ["", " ", "　", "  ", " 　"];
+  const parens: [string, string][] = [
+    ["(", ")"],
+    ["（", "）"],
+    ["(", "）"],
+    ["（", ")"],
+  ];
+  const notes = ["受付 10 時〜", "受付 １０ 時〜", "10 時〜19 時", "内線 12"];
+
+  it("phoneDigits が main と同じ(全角は空 / 半角は 0312345678)", () => {
+    let n = 0;
+    for (const [num, want] of nums)
+      for (const sp of spaces)
+        for (const [o, c] of parens)
+          for (const note of notes) {
+            const v = `${num}${sp}${o}${note}${c}`;
+            expect(phoneDigits(v), JSON.stringify(v)).toBe(want);
+            n++;
+          }
+    expect(n).toBe(2 * 5 * 4 * 4);
+  });
+
+  it("名指しの入力", () => {
+    expect(phoneDigits("０３−１２３４−５６７８ (受付 10 時〜)")).toBe("");
+    expect(phoneDigits("０３−１２３４−５６７８　（受付 １０ 時〜）")).toBe("");
+    expect(phoneDigits("03-1234-5678 (受付 10 時〜)")).toBe("0312345678");
+  });
+
+  it("かっこの無い補足は、今までどおり(R2 で決め、半角にする)。数字だけのかっこは番号の一部のまま", () => {
+    expect(phoneDigits("０３−１２３４−５６７８　受付")).toBe("0312345678");
+    expect(phoneDigits("０３−１２３４−５６７８　１０時〜")).toBe("0312345678");
+    expect(phoneDigits("03-1234-5678 (03)")).toBe("0312345678");
   });
 });

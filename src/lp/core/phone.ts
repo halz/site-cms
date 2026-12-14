@@ -20,6 +20,17 @@ export type PhoneSplit = { head: string; rest: string };
 const ELEVEN = new Set(["020", "050", "060", "070", "080", "090"]);
 const halfDigit = (c: string) => (c >= "０" && c <= "９" ? String.fromCharCode(c.charCodeAt(0) - 0xfee0) : c);
 
+/** v[at](開きかっこ)から始まるかっこが、数字・ハイフン・空白だけが入って閉じているか(「(03)」「（０３）」)。数字だけではないかっこは補足の始まり */
+function digitsOnlyParen(v: string, at: number): boolean {
+  let j = at + 1;
+  let inner = 0;
+  while (j < v.length && (isDigit(v[j]) || DASH.has(v[j]) || isSpace(v[j]))) {
+    if (isDigit(v[j])) inner++;
+    j++;
+  }
+  return inner > 0 && j < v.length && CLOSE.has(v[j]);
+}
+
 type Scan = { end: number; stop: number; digits: number; cut: boolean };
 
 /** v の start から「番号の部分」を 1 文字ずつ読む。end = 番号の最後の文字の次(読めなければ -1)、stop = 読み進めて止まった位置(番号として読めない文字の手前。最後まで読めたら文字の長さ)、digits = 番号の部分の数字の数、
@@ -37,6 +48,9 @@ function scanFrom(v: string, start: number, rule: boolean): Scan {
   const cutHere = (at: number) => {
     if (!want || digits !== want || at >= n || !isSpace(v[at])) return false;
     let k = at;
+    while (k < n && isSpace(v[k])) k++;
+    // 空白のあとに「数字だけではないかっこ」の補足が続くときは、R2 で終えない(空白があってもなくても、半角でも全角でも、同じ読み方にする。今までどおり)
+    if (k < n && OPEN.has(v[k]) && !digitsOnlyParen(v, k)) return false;
     while (k < n && (isSpace(v[k]) || DASH.has(v[k]))) k++;
     return k < n;
   };
@@ -104,20 +118,20 @@ export function splitPhone(v: string): PhoneSplit | null {
 }
 
 /** 番号の読み方(R1〜R3)で選んだかたまり。start = 番号の最初の位置、via = 今までの読み方(先頭から)と違う決め方をしたとき true(R1 か R2) */
-type Found = { start: number; end: number; stop: number; digits: number; via: boolean };
+type Found = { start: number; end: number; stop: number; digits: number; via: boolean; cut: boolean };
 
 /** v(先頭の空白なし)から、リンクに使う番号のかたまりを探す。無ければ null。1 回の走査で前へ進むだけ(読み終えた所へは戻らない)ので、長い入力でも遅くならない */
 function findNumber(v: string): Found | null {
   const n = v.length;
   const head = scanFrom(v, 0, true);
-  if (head.end >= 0 && head.digits >= 6) return { start: 0, end: head.end, stop: head.stop, digits: head.digits, via: head.cut };
+  if (head.end >= 0 && head.digits >= 6) return { start: 0, end: head.end, stop: head.stop, digits: head.digits, via: head.cut, cut: head.cut };
   // R1: 先頭のかたまりの数字が 6 個に満たない(または読めない)。左から順に、数字が 6 個以上ある最初のかたまりを探す
   let pos = Math.max(head.stop, 1);
   while (pos < n) {
     const c = v[pos];
     if (isDigit(c) || c === "+" || c === "＋" || OPEN.has(c)) {
       const r = scanFrom(v, pos, true);
-      if (r.end >= 0 && r.digits >= 6) return { start: pos, end: r.end, stop: r.stop, digits: r.digits, via: true };
+      if (r.end >= 0 && r.digits >= 6) return { start: pos, end: r.end, stop: r.stop, digits: r.digits, via: true, cut: r.cut };
       pos = Math.max(r.stop, pos + 1);
     } else pos++;
   }
@@ -162,4 +176,9 @@ export function phoneDigits(v: string): string {
   const p = phoneParts(v);
   if (!p) return v.replace(/[^\d+]/g, "");
   return (p.via ? p.part.normalize("NFKC") : p.part).replace(/[^\d+]/g, "");
+}
+
+/** 電話の入力に、R2(決まった桁に達して空白で終える)で番号を途中で切る所があるとき true。補足の無い電話(telDigits が使える入力)を、入力のまま使うか、番号の部分だけにするかの見分けに使う */
+export function phoneCutByLength(raw: string): boolean {
+  return findNumber(raw.trimStart())?.cut === true;
 }

@@ -935,14 +935,19 @@ test.describe("電話番号の行(設定の補足の注意書き・番号の途�
         const want = phone.startsWith("090") ? "tel:09012345678" : "tel:0312345678";
         const got = await page.evaluate(() => ({
           contact: Array.from(document.querySelectorAll('a[href^="tel:"]')).filter((a) => a.closest("section")?.querySelector("h2")?.textContent === "ご連絡").map((a) => a.getAttribute("href")),
+          info: Array.from(document.querySelectorAll('a[href^="tel:"]')).filter((a) => a.closest("section")?.querySelector("h2")?.textContent === "店舗情報").map((a) => a.getAttribute("href")),
           fixed: Array.from(document.querySelectorAll('[data-lp-fixed-cta] a[href^="tel:"]')).map((a) => a.getAttribute("href")),
           all: Array.from(document.querySelectorAll('a[href^="tel:"]')).map((a) => a.getAttribute("href")),
           ld: Array.from(document.querySelectorAll('script[type="application/ld+json"]')).map((x) => x.textContent ?? ""),
         }));
         expect(got.fixed, `${phone}: 固定のボタンに電話が出る`).toEqual([want]);
         expect(got.contact, `${phone}: 連絡手段の電話(電話のリンクだけを足したもの)が出る`).toEqual([want]);
+        // 先に件数(0 件が、中身を調べる繰り返しを素通りして通らないように)。そのあとで中身
+        expect(got.info.length, `${phone}: 情報の表に電話のリンクがある`).toBeGreaterThan(0);
+        for (const h of got.info) expect(h, `${phone}: 情報の表の電話のリンクは番号だけ`).toBe(want);
         for (const h of got.all) expect(h, `${phone}: どの電話のリンクも番号だけ`).toBe(want);
         const tels = got.ld.flatMap((t) => { const j = JSON.parse(t) as { telephone?: string } | { telephone?: string }[]; return (Array.isArray(j) ? j : [j]).map((x) => x.telephone).filter((x): x is string => !!x); });
+        expect(tels.length, `${phone}: 構造化データに telephone がある`).toBeGreaterThan(0);
         for (const t of tels) expect(t.normalize("NFKC").replace(/\D/g, ""), `${phone}: telephone も番号だけ(全角の数字は、数字として読む)`).toBe(want.slice(4));
       }
     } finally {
