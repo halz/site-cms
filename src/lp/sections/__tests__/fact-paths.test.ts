@@ -38,16 +38,28 @@ const SKIP_TAGS = new Set(["style", "script", "template"]);
 /** 見えない幅 0 の文字(U+200B〜U+200D・U+2060・U+FEFF)は、文字として数えない */
 const INVISIBLE = /[\s\u200B-\u200D\u2060\uFEFF]/g;
 
-/** 開きタグの直後(from)から、同じタグの閉じタグの終わりまでの位置。入れ子の template も数える。閉じが無ければ、末尾 */
-function skipUntilClosed(html: string, tag: string, from: number): number {
-  const re = new RegExp(`<(/?)${tag}(?=[\\s/>])(?:"[^"]*"|'[^']*'|[^>"'])*>`, "gi");
+/** script・style の中(開きタグの直後 from から): 最初の閉じタグまでが生の文字。閉じが無ければ、末尾 */
+function skipRawText(html: string, tag: string, from: number): number {
+  const re = new RegExp(`</${tag}(?=[\\s/>])[^>]*>`, "gi");
+  re.lastIndex = from;
+  return re.exec(html) ? re.lastIndex : html.length;
+}
+/** template の中(開きタグの直後 from から): コメント・属性の引用・script と style の生の文字を飛ばしながら、本物の template の開き・閉じだけを数える。閉じが無ければ、末尾 */
+function skipTemplate(html: string, from: number): number {
+  const re = /<!--[\s\S]*?-->|<(\/?)([a-zA-Z][a-zA-Z0-9-]*)((?:"[^"]*"|'[^']*'|[^>"'])*)>/g;
   re.lastIndex = from;
   let depth = 1;
   let m: RegExpExecArray | null;
   while ((m = re.exec(html))) {
-    if (m[1] === "/") depth--;
+    if (m[2] === undefined) continue; // コメント
+    const tag = m[2].toLowerCase();
+    if (m[1] === "/") {
+      if (tag === "template" && --depth === 0) return re.lastIndex;
+      continue;
+    }
+    if (m[3].trimEnd().endsWith("/")) continue;
+    if (tag === "script" || tag === "style") re.lastIndex = skipRawText(html, tag, re.lastIndex);
     else if (tag === "template") depth++;
-    if (depth === 0) return re.lastIndex;
   }
   return html.length;
 }
@@ -77,7 +89,7 @@ function hollowBoxes(html: string): string[] {
     const tag = m[2].toLowerCase();
     if (!closing) {
       if (SKIP_TAGS.has(tag) && !m[3].trimEnd().endsWith("/")) {
-        re.lastIndex = skipUntilClosed(html, tag, re.lastIndex); // 中の文字・絵は、外側の中身に数えない
+        re.lastIndex = tag === "template" ? skipTemplate(html, re.lastIndex) : skipRawText(html, tag, re.lastIndex); // 中の文字・絵は、外側の中身に数えない
         continue;
       }
       if (MEDIA_TAGS.has(tag)) seeContent();
@@ -121,6 +133,40 @@ describe("空の枠を拾う小さな読み取り(hollowBoxes)", () => {
     expect(hollowBoxes('<li><script>1</script><img src="x"></li>')).toEqual([]);
     expect(hollowBoxes("<li><style>a{}</style>あ</li>")).toEqual([]);
     expect(hollowBoxes('<li><template><b></b></template><svg viewBox="0 0 1 1"></svg></li>')).toEqual([]);
+  });
+  it("template の中を読み飛ばすとき、script・style の文字、コメント、属性の値に書かれた <template>・</template> は、本物のタグとして数えない", () => {
+    // 期待: その HTML 全体が 1 件だけ返る(template の中は見える中身ではない)
+    for (const html of [
+      '<li><template><script>const x="<template>";</script></template></li>',
+      "<li><template><!-- <template> --></template></li>",
+      '<li><template><span title="<template>"></span></template></li>',
+      '<li><template><script>const x="</template>";</script><img src="x"></template></li>',
+      '<li><template><style>a::before{content:"</template>"}</style>あ</template></li>',
+      '<li><template><!-- </template> --><img src="x"></template></li>',
+      '<li><template><span title="</template>">あ</span></template></li>',
+    ]) expect(hollowBoxes(html), html).toEqual([html]);
+    // 本物の template の外にある空の枠は、あとに続いても見落とさない
+    expect(hollowBoxes('<li><template><script>"<template>"</script></template>あ</li><li><span></span></li>')).toEqual(["<li><span></span></li>"]);
+    // template の外の script の文字は、見える文字ではないが、となりの文字は数える(いまも正しい。変えない)
+    expect(hollowBoxes('<li><script>"<template>"</script>あ</li>')).toEqual([]);
+  });
+  it("読み飛ばしの意地悪な入力: 大文字・入れ子の template の中の script・自己閉じ・似た名前・閉じ忘れ(止まらず、末尾まで進む)", () => {
+    for (const html of [
+      '<LI><TEMPLATE><SCRIPT>"<TEMPLATE>"</SCRIPT></TEMPLATE></LI>',
+      '<li><template><template><script>"</template>"</script></template><img src="x"></template></li>',
+      "<li><template><template></template><span title='</template>'></span></template></li>",
+    ]) expect(hollowBoxes(html), html).toEqual([html]);
+    // <templatefoo> は template ではない。中の絵は見える
+    expect(hollowBoxes('<li><templatefoo><img src="x"></templatefoo></li>')).toEqual([]);
+    // <template/> は中を持たない。となりの文字は数える
+    expect(hollowBoxes("<li><template/>あ</li>")).toEqual([]);
+    expect(hollowBoxes("<li><template/></li>")).toEqual(["<li><template/></li>"]);
+    // </scriptfoo> は script の閉じではない。本物の </script> まで生の文字
+    expect(hollowBoxes('<li><script>"</scriptfoo><img src=x>"</script></li>')).toEqual(['<li><script>"</scriptfoo><img src=x>"</script></li>']);
+    // 閉じ忘れ: 止まらず、末尾まで読み飛ばす(空の枠は返らない。壊れた HTML の立て直しはしない)
+    expect(hollowBoxes("<li><template><span></span>")).toEqual([]);
+    expect(hollowBoxes('<li><script>"<img src=x>"')).toEqual([]);
+    expect(hollowBoxes('<li><template><script>"</template>')).toEqual([]);
   });
   it("幅 0 の文字(U+200B〜U+200D・U+2060・U+FEFF)だけの中身は、空とみなす。ふつうの文字が混ざれば拾わない", () => {
     for (const ch of ["\u200B", "\u200C", "\u200D", "\u2060", "\uFEFF"]) expect(hollowBoxes(`<li><span>${ch}</span></li>`), `U+${ch.charCodeAt(0).toString(16)}`).toEqual([`<li><span>${ch}</span></li>`]);
