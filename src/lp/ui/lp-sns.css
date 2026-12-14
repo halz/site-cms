@@ -74,6 +74,16 @@
   word-break: keep-all;
   overflow-wrap: anywhere;
 }
+/* 3 列の狭い枠(幅 800 など)で、日本語の見出しの最後の 1〜2 文字だけが次の行に残らないように、行を均等に折る。text-wrap: balance が使えるブラウザだけに当てる
+   (使えないブラウザは、上の決まりのまま = 今までと同じ折れ方)。空白で区切った英語の見出し(「Facebook ページ」)は、今までどおり空白の所で折れる。
+   overflow-wrap: anywhere は、上の決まりのものがそのまま効く(長い英単語の非常口) */
+@supports (text-wrap: balance) {
+  :where(.lp-sns-name) {
+    word-break: normal;
+    line-break: strict;
+    text-wrap: balance;
+  }
+}
 :where(.lp-sns-sub) {
   display: block;
   color: var(--lp-muted);
