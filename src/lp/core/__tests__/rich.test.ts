@@ -10,6 +10,7 @@ import {
   removeLink,
   resolvePageLinks,
   RICH_HREF_MAX,
+  richChars,
   richPlain,
   safeHref,
   serializeRich,
@@ -67,8 +68,12 @@ describe("parseRich: 太字とリンク", () => {
     expect(parseRich("[x](data:text/html,aaa)")).toEqual([t("x")]);
     expect(parseRich("[x](JaVaScRiPt:foo)")).toEqual([t("x")]);
     expect(parseRich("[x](//evil.example/a)")).toEqual([t("x")]);
-    expect(parseRich("[x](foo/bar)")).toEqual([t("x")]);
     expect(parseRich("a[**x**](vbscript:foo)b")).toEqual([t("a"), b("x"), t("b")]);
+  });
+  it("行き先らしい形でない括弧は、リンクの記号と読まず、書いた字をそのまま残す(「[x](foo/bar)」は文字のまま)", () => {
+    expect(parseRich("[x](foo/bar)")).toEqual([t("[x](foo/bar)")]);
+    expect(richPlain("[x](foo/bar)")).toBe("[x](foo/bar)");
+    expect(normalizeRich("[x](foo/bar)")).toBe("[x](foo/bar)");
   });
   it("長すぎる行き先はリンクにしない", () => {
     const ok = "https://example.com/" + "a".repeat(RICH_HREF_MAX - 20);
@@ -307,5 +312,115 @@ describe("このサイトのページへのリンク(page:<ID>)", () => {
     expect(keepKnownLinks(original, "[ご予約](page:3)は **こちら**")).toBe("[ご予約](page:3)は **こちら**");
     expect(keepKnownLinks(original, "[ご予約](page:9)は **こちら**")).toBe("ご予約は **こちら**");
     expect(keepKnownLinks("本文", "[ご予約](page:3)")).toBe("ご予約");
+  });
+});
+
+// ---- 「リンクの形に見えるだけの文字」を消さない(カード t7b の A の表) ----
+describe("行き先らしい形でない「[表示](行き先)」は、書いた字をそのまま残す", () => {
+  const keep = ["[注](備考)", "料金[注](税込)です", "[昼](11:30-14:00)", "[注](1)", "[押す](foo)", "[x](foo/bar)", "[店](www.example.com)"];
+  it.each(keep)("%j: 見える字も保存し直した値も入力と同じ。記号(太字・リンク)としては読まない", (v) => {
+    expect(richPlain(v)).toBe(v);
+    expect(normalizeRich(v)).toBe(v);
+    expect(parseRich(v)).toEqual([t(v)]);
+    expect(richChars(v).markup).toBe(false);
+  });
+  it("太字と並べても、「](備考)」の字は減らない(`**大事** [注](備考)`)", () => {
+    const v = "**大事** [注](備考)";
+    expect(parseRich(v)).toEqual([b("大事"), t(" [注](備考)")]);
+    expect(richPlain(v)).toBe("大事 [注](備考)");
+    const out = normalizeRich(v);
+    expect(richPlain(out)).toBe(richPlain(v));
+    expect(parseRich(out)).toEqual(parseRich(v));
+  });
+  it("表示の字が太字のとき(`[**注**](備考)`): 「[」+ 太字の注 +「](備考)」。読み直しても同じ", () => {
+    const v = "[**注**](備考)";
+    expect(parseRich(v)).toEqual([t("["), b("注"), t("](備考)")]);
+    expect(richPlain(v)).toBe("[注](備考)");
+    const out = normalizeRich(v);
+    expect(richPlain(out)).toBe("[注](備考)");
+    expect(parseRich(out)).toEqual(parseRich(v));
+  });
+  it("行き先らしい形(javascript: data: vbscript: file: 大文字小文字違い // 形の悪い tel: mailto: page: http:)は、いまと同じに表示の字だけ。保存でも字だけ", () => {
+    for (const bad of ["javascript:alert1", "data:text/html,aaa", "vbscript:foo", "file:///etc/passwd", "JaVaScRiPt:foo", "//evil.example/a", "tel:abc", "mailto:a", "page:0", "http:", "#"]) {
+      const v = `[x](${bad})`;
+      expect(parseRich(v), bad).toEqual([t("x")]);
+      expect(richPlain(v), bad).toBe("x");
+      expect(normalizeRich(v), bad).toBe("x");
+    }
+  });
+  it("`[字](#)`(記号のある文章にするための印)は、いまと同じで字だけ", () => {
+    expect(parseRich("[字](#)")).toEqual([t("字")]);
+    expect(richPlain("[字](#)")).toBe("字");
+    expect(parseRich("[A](#) \\[B](/menu)")).toEqual([t("A [B](/menu)")]);
+  });
+  it("使える行き先のリンクは、いまと同じ(リンクのまま)", () => {
+    for (const ok of ["https://example.com", "/access", "tel:03-1234-5678"]) {
+      const v = `[店](${ok})`;
+      expect(parseRich(v)).toEqual([link(ok, t("店"))]);
+      expect(normalizeRich(v)).toBe(v);
+    }
+  });
+  it("文字のままの「[注](備考)」に太字・リンクの道具を掛けても、見える字が減らない", () => {
+    const v = "[注](備考)";
+    const bold = toggleBold(v, 0, v.length)!;
+    expect(richPlain(bold.value)).toBe(v);
+    expect(parseRich(bold.value)).toEqual([b(v)]);
+    const linked = setLink(v, 0, v.length, "/menu")!;
+    expect(richPlain(linked.value)).toBe(v);
+    expect(parseRich(linked.value)).toEqual([link("/menu", t(v))]);
+    expect(richPlain(removeLink(linked.value, 1, 2)!.value)).toBe(v);
+    // 一部だけ(「注」の字)に掛けても、ほかの字は残る
+    const part = toggleBold(v, 1, 2)!;
+    expect(richPlain(part.value)).toBe(v);
+    expect(parseRich(part.value)).toEqual([t("["), b("注"), t("](備考)")]);
+    const l2 = setLink(`**大事** ${v}`, 2, 3, "/a")!;
+    expect(richPlain(l2.value)).toBe(`大事 ${v}`);
+    // リンクが無い文章に removeLink を掛けても、何も起きない
+    expect(removeLink(v, 0, 3)).toBeNull();
+  });
+  it("AI の案: 元に無い「[こちら](menu)」の形は、文字のまま案に出る(リンクにならない)。作った https:// のリンクは、いまどおり外れる", () => {
+    expect(keepKnownLinks("元の文", "[こちら](menu) から")).toBe("[こちら](menu) から");
+    expect(keepKnownLinks("元の文", "**ご予約**は [こちら](menu) から")).toBe("**ご予約**は [こちら](menu) から");
+    expect(keepKnownLinks("元の文", "[こちら](https://evil.example/x) から")).toBe("こちら から");
+  });
+});
+
+// ---- 文字のままの形の中から、新しいリンクが生まれない(カード t7b 追記 1 の G1) ----
+describe("文字のままの形「[表示](行き先らしくない)」の範囲の中では、リンクを作らない", () => {
+  const linkCount = (v: string) => parseRich(v).filter((n) => n.t === "link").length;
+  const plainRows: [string, string][] = [
+    ["[x](foo[押す](https://evil.example))", "main では「x)」でリンク 0。「押す」が外部リンクになってはいけない"],
+    ["[x](備考[a](/access))", "「a」が /access へのリンクになってはいけない"],
+    ["[x](foo[a)b](https://evil.example)", "「a)b」がリンクになってはいけない"],
+    ["[注](備**考)と**", "太字の閉じが範囲の外のため、太字にならない"],
+  ];
+  it.each(plainRows)("%j: 見える字・保存し直した値は入力と同じ。リンク 0。%s", (v) => {
+    expect(richPlain(v)).toBe(v);
+    expect(normalizeRich(v)).toBe(v);
+    expect(linkCount(v)).toBe(0);
+    expect(parseRich(v)).toEqual([t(v)]);
+    expect(richChars(v).markup).toBe(false);
+  });
+  it("`[x](備考[a](/access))[b](/menu)`: 範囲のうしろの [b](/menu) だけがリンク(main と同じ)", () => {
+    const v = "[x](備考[a](/access))[b](/menu)";
+    expect(richPlain(v)).toBe("[x](備考[a](/access))b");
+    expect(parseRich(v)).toEqual([t("[x](備考[a](/access))"), link("/menu", t("b"))]);
+    expect(linkCount(v)).toBe(1);
+    expect(normalizeRich(v)).toBe(v);
+  });
+  it("`[x](a**b)c**[y](https://e.com)**`: 「[x](a**b)c」+ 太字の「[y](https://e.com)」。リンク 0", () => {
+    const v = "[x](a**b)c**[y](https://e.com)**";
+    expect(richPlain(v)).toBe("[x](a**b)c[y](https://e.com)");
+    expect(parseRich(v)).toEqual([t("[x](a**b)c"), b("[y](https://e.com)")]);
+    expect(linkCount(v)).toBe(0);
+    expect(normalizeRich(v)).toBe(v);
+  });
+  it.each(["[x](foo[押す](https://evil.example))", "[x](備考[a](/access))"])("%j: 道具を全体に掛けても見える字が同じ。AI の案に入れても入力のまま", (v) => {
+    const bold = toggleBold(v, 0, v.length)!;
+    expect(richPlain(bold.value)).toBe(v);
+    expect(parseRich(bold.value)).toEqual([b(v)]);
+    const linked = setLink(v, 0, v.length, "/menu")!;
+    expect(richPlain(linked.value)).toBe(v);
+    expect(keepKnownLinks("元の文", v)).toBe(v);
   });
 });
