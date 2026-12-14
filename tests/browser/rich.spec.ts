@@ -446,6 +446,32 @@ test.describe("公開ページでの見え方(同じ parseRich を通る)", () =
   });
 });
 
+test.describe("リンクの形に見えるだけの文字(行き先らしくない括弧)は、消えない", () => {
+  const WRITTEN = "料金[注](備考)です";
+  test("編集画面で打つと、欄の字も保存値も開き直したあとも打ったまま。公開ページにも同じ字が出て、リンク(a)の中には無い", async ({ page, request }) => {
+    const before = await typed(body(page));
+    await select(body(page), 0, before.length);
+    await page.keyboard.type(WRITTEN);
+    await page.keyboard.press("Escape"); // 欄を出る(ここで保存用の整えが掛かる)
+    expect(await body(page).evaluate((el) => el.textContent)).toBe(WRITTEN);
+    await expect(body(page).locator("a, strong")).toHaveCount(0);
+    await waitSaved(page);
+    expect((await savedProps("rich", "r1")).body).toBe(WRITTEN);
+    await page.reload();
+    expect(await body(page).evaluate((el) => el.textContent)).toBe(WRITTEN);
+    expect(await typed(body(page))).toBe(WRITTEN);
+    await expect(body(page).locator("a, strong")).toHaveCount(0);
+    // 公開ページ(このテストだけが t-rich を公開して読む。公開ページは 60 秒キャッシュされる)
+    await publishDirect("rich");
+    const html = await (await request.get(`/${PAGE_SLUG.rich}`)).text();
+    expect(html).toContain(WRITTEN);
+    expect(html).not.toMatch(/<a [^>]*>[^<]*注/);
+    await page.goto(`/${PAGE_SLUG.rich}`);
+    await expect(page.getByText(WRITTEN)).toBeVisible();
+    await expect(page.locator("a", { hasText: "注" })).toHaveCount(0);
+  });
+});
+
 test.describe("スマホ幅・タッチ", () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
   test("道具は選んだ文字の下に出て、押す面は 44px 以上。画面からはみ出さない", async ({ page }) => {

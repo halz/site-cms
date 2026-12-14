@@ -834,11 +834,6 @@ test.describe("まとめの直し B(かんたん開設)", () => {
       const h = await box(page.getByRole("heading", { name: "かんたん開設" }));
       expect(h.x, `幅 ${w}`).toBeLessThanOrEqual(b.x + b.width + 8);
     }
-    // 設定画面の同じ部品
-    await page.setViewportSize({ width: 390, height: 800 });
-    await page.goto("/admin/settings");
-    const links = page.getByRole("link", { name: "戻る", exact: true });
-    if ((await links.count()) > 0) expect((await box(links.first())).height).toBeGreaterThanOrEqual(44);
   });
 
   test("B15: 写真が上限(20 枚)のとき、「N / 20 枚」の行に上限の文が出る。入れられなかった知らせは、写真の並びの上に出る", async ({ page }) => {

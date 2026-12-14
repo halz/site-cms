@@ -10,6 +10,8 @@
 //   - 閉じていない記号・空の太字(****)・空のリンク・対にならない [ ] はただの文字。
 //   - 太字の中身・リンクの表示は、前後が空白の文字・改行をまたぐものは記号にしない(「2 ** 3 ** 4」のような偶然の並びを太字にしない)。
 //   - リンクの行き先は safeHref を通ったものだけ。通らないとき(javascript: ほか)は、リンクにせず表示する文字だけを出す。
+//     ただし、行き先が「行き先らしい形」でないとき(「[注](備考)」「[昼](11:30-14:00)」「[x](foo/bar)」など。形は looksLikeHref)は、
+//     リンクを書こうとしたのではなく、たまたま同じ並びの文字と読む。記号にせず、書いた字をそのまま残す(「[」は 1 文字、次の字から読み続ける)。
 //   - 太字もリンクも使っていない文章は、読み替えを一切しない(「\*」も、そのまま 2 文字)。保存済みの文章の見え方を変えないため。
 //   - 太字かリンクが 1 つでもある文章では、「\」の次の \ * [ ] は、その 1 文字として読む。
 // 文字数の上限(textLimit)は、記号を含めた保存値の長さで数える(上限の仕組みは変えない)。
@@ -69,6 +71,14 @@ export function safeHref(raw: string): SafeHref | null {
   return null;
 }
 
+/**
+ * 「[表示](行き先)」の行き先が、リンクを書こうとした形か。英字 2 字以上 +「:」で始まる(javascript: data: http: tel: page: ほか)・「/」で始まる(「//」も)・「#」で始まる。
+ * これに当たるのに safeHref を通らないものは、リンクにせず表示の字だけを出す(使えない行き先のリンクは字だけ出す、という決まり)。当たらないもの(備考・税込・1・11:30-14:00・foo/bar・www.example.com)は、ただの文字
+ */
+function looksLikeHref(url: string): boolean {
+  return /^[A-Za-z][A-Za-z0-9+.\-]+:/.test(url) || url.startsWith("/") || url.startsWith("#");
+}
+
 // ---------------------------------------------------------------- 読む(保存値 → 1 文字ずつの装飾)
 
 /** 保存値を、見える文字 1 つずつの装飾にする。markup = 太字かリンクの記号が 1 つでもあったか(無ければ、読み替えをせず、文字をそのまま返す) */
@@ -123,10 +133,12 @@ export function richChars(v: string): { chars: RChar[]; markup: boolean } {
       }
       if (allowLink && c === "[") {
         const l = matchLink(i, to);
-        if (l) {
+        // 行き先が使える形、または「行き先らしい形」のとき(リンクを書こうとしたと読む)だけ記号にする。それ以外は、下でただの文字として出す
+        const safe = l ? safeHref(l.url) : null;
+        if (l && (safe || looksLikeHref(l.url))) {
           markup = true;
           // 使えない行き先は、リンクにせず表示する文字だけを出す
-          seg(i + 1, l.labelEnd, bold, safeHref(l.url)?.href ?? null, false, true);
+          seg(i + 1, l.labelEnd, bold, safe?.href ?? null, false, true);
           i = l.end;
           continue;
         }
