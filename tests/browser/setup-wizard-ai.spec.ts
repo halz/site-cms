@@ -591,15 +591,34 @@ test.describe("失敗の画面(どれも、ページは何も変わらない)", 
 
 // ---- 直し 1(R3・Q1・Q2・R5・D1〜D3) ----
 
-type Hold = { held: Route | null; response: Awaited<ReturnType<Route["fetch"]>> | null; checks: number };
+type Hold = {
+  held: Route | null;
+  response: Awaited<ReturnType<Route["fetch"]>> | null;
+  checks: number;
+  /** false になったあとに来た通信は、預からずに次の道(外へ出さない道)へ渡す */
+  open: boolean;
+  /** 預かった書く操作へ、返事をもう返したか(返事は 1 回だけ) */
+  settled: boolean;
+  /** 書く操作を、サーバーへ送って返事を受け取るまでの仕事(forward のとき)。失敗しても reject しない(失敗は forwardError に残す) */
+  forwarding: Promise<void> | null;
+  /** サーバーへ送る途中の失敗(まだ報告していないもの)。answerHeld が、預かった操作へ返事をしたあとに投げる */
+  forwardError: unknown;
+};
 /**
  * 「答えを書く操作」(本文に proof が入る呼び出し)だけを預かる。
  * forward = サーバーへは送る(書ける)が、返事はブラウザへ返さない / forward でない = サーバーへも送らない(書けない)。
  * 保存の確かめ(GET /saved)は数えて、そのまま通す(failCheck のときは通信できない形にする)。確かめを Server Action にすると、預かった書く操作の後ろに並んで止まる
+ *
+ * 道は、テストの終わりまで付けたままにして、旗(hold.open)で切り替える。途中で page.unroute すると、通信の途中のもの(画面の遷移で出る
+ * GET /admin/lp/setup/…?_rsc= など)と重なって、「Route is already handled!」になることがある
+ * (unroute は、待っている通信を、サーバー側ではすぐ次の道へ流し、ブラウザ側の道の一覧からは先に外す。そのあいだに届いた通信は、外した道を通らず、
+ *  次の道(fixtures.ts の blocked)の route.continue() に着くが、サーバー側ではもう流し終わっている)
  */
 async function holdApply(page: Page, opts: { forward: boolean; failCheck?: boolean }): Promise<Hold> {
-  const hold: Hold = { held: null, response: null, checks: 0 };
+  const hold: Hold = { held: null, response: null, checks: 0, open: true, settled: false, forwarding: null, forwardError: null };
   await page.route("**/admin/lp/setup/**", async (route) => {
+    // 返したあとの通信は、何もせず次の道へ(route.fallback() は、この道では「返事をした」ことにならず、次の道が 1 回だけ返す)
+    if (!hold.open) return route.fallback();
     const req = route.request();
     if (req.method() === "GET" && /\/saved\?/.test(req.url())) {
       // 書けたかの確かめ(何も書かない GET)
@@ -608,17 +627,129 @@ async function holdApply(page: Page, opts: { forward: boolean; failCheck?: boole
     }
     if (req.method() === "POST" && (req.postData() ?? "").includes('"proof"')) {
       hold.held = route;
-      if (opts.forward) hold.response = await route.fetch();
-      return; // 返事は、ここでは返さない(あとで continue / abort で離す)
+      if (opts.forward) {
+        hold.forwarding = route.fetch().then(
+          (res) => {
+            hold.response = res;
+          },
+          (e: unknown) => {
+            hold.forwardError = e; // ここでは投げない: 預かった操作への返事を、answerHeld が必ず 1 回試す。失敗は、返事のあとに answerHeld が投げる
+          },
+        );
+        await hold.forwarding;
+      }
+      return; // 返事は、ここでは返さない(あとで answerHeld で離す)
     }
     return route.continue();
   });
   return hold;
 }
-const release = async (page: Page, hold: Hold) => {
-  await hold.held?.abort().catch(() => {});
-  await page.unroute("**/admin/lp/setup/**").catch(() => {});
+/**
+ * 預かった書く操作へ、返事を 1 回だけ返す(返したあとは何もしない)。返事が済むまで待つ。
+ * サーバーへ送る途中で失敗していても、預かった操作への返事は試す(返事が無いまま残さない)。送る途中の失敗と返事の失敗は、どちらも、返事を試したあとに投げる(両方あれば両方を 1 つにまとめる)
+ */
+const answerHeld = async (hold: Hold, how: "continue" | "abort") => {
+  await hold.forwarding; // サーバーへ送る途中なら、終わるまで(失敗しても reject しない)
+  const failures: unknown[] = [];
+  if (hold.forwardError !== null) {
+    failures.push(hold.forwardError);
+    hold.forwardError = null; // 同じ失敗を 2 度報告しない
+  }
+  if (hold.held && !hold.settled) {
+    hold.settled = true; // 返事は 1 回だけ(失敗しても、もう一度は試さない)
+    try {
+      await hold.held[how]();
+    } catch (e) {
+      failures.push(e);
+    }
+  }
+  if (failures.length === 1) throw failures[0];
+  if (failures.length > 1) throw combineFailures(failures[0], failures[1], "預かった操作へ返す前に、サーバーへ送る途中で失敗しており、返事も失敗した");
 };
+/** 預かりをやめる: 預かった書く操作は通信が切れた形で離し、以後の通信は預からない。道は外さない */
+const release = async (_page: Page, hold: Hold) => {
+  hold.open = false;
+  await answerHeld(hold, "abort");
+};
+
+const messageOf = (e: unknown) => (e instanceof Error ? e.stack ?? e.message : String(e));
+/** 2 つの失敗を、1 つのエラーにまとめる。1 つめ(先に起きた方)が先頭に出て、2 つめが続く(テストの報告に、両方が残る) */
+function combineFailures(first: unknown, second: unknown, why: string): Error {
+  const err = new Error(`${first instanceof Error ? first.message : String(first)}\n\n【${why}】\n${messageOf(second)}`, { cause: first });
+  err.stack = `${messageOf(first)}\n\n【${why}】\n${messageOf(second)}`;
+  return err;
+}
+/**
+ * テストの本体が失敗したあとの後片付け(finally の代わり)。後片付け(release)も失敗したら、本体の失敗を先頭に、後片付けの失敗を続けて 1 つにまとめた失敗を返す。
+ * 後片付けが成功したら、本体の失敗をそのまま返す。呼ぶ側は throw する。本体が成功したときの後片付けは、呼ぶ側が release を await する(失敗はそのままテストを失敗にする)
+ */
+const releaseAfterFailure = async (page: Page, hold: Hold, failure: unknown): Promise<unknown> => {
+  try {
+    await release(page, hold);
+  } catch (cleanup) {
+    return combineFailures(failure, cleanup, "テストの本体が失敗したあと、後片付けも失敗した");
+  }
+  return failure;
+};
+
+test.describe("預かった操作の後片付け(answerHeld・releaseAfterFailure): 失敗しても返事は 1 回・失敗は隠れない", () => {
+  /** 返事を数えられる偽の route(本物の route は、この 2 つの呼び方だけ使う) */
+  const fake = (failWith?: Error) => {
+    const calls = { abort: 0, continue: 0 };
+    const route = {
+      abort: async () => {
+        calls.abort++;
+        if (failWith) throw failWith;
+      },
+      continue: async () => {
+        calls.continue++;
+      },
+    } as unknown as Route;
+    return { calls, route };
+  };
+  const holdOf = (route: Route | null, forwardError: unknown = null): Hold => ({ held: route, response: null, checks: 0, open: true, settled: false, forwarding: Promise.resolve(), forwardError });
+
+  test("サーバーへ送る途中で失敗しても、預かった操作へ返事を 1 回だけ返し、その失敗を投げる(2 回目は何もしない)", async ({ page }) => {
+    const { calls, route } = fake();
+    const hold = holdOf(route, new Error("FETCH_FAILURE"));
+    await expect(release(page, hold)).rejects.toThrow("FETCH_FAILURE");
+    expect(calls).toEqual({ abort: 1, continue: 0 });
+    await release(page, hold); // 同じ失敗を 2 度投げず、返事も 2 度しない
+    await answerHeld(hold, "continue");
+    expect(calls).toEqual({ abort: 1, continue: 0 });
+  });
+
+  test("送る途中の失敗と返事の失敗が両方あれば、両方が 1 つのエラーに残る(送る途中の失敗が先)", async ({ page }) => {
+    const { calls, route } = fake(new Error("ABORT_FAILURE"));
+    const hold = holdOf(route, new Error("FETCH_FAILURE"));
+    const err = await release(page, hold).then(
+      () => null,
+      (e: Error) => e,
+    );
+    expect(err?.message).toContain("FETCH_FAILURE");
+    expect(err?.message).toContain("ABORT_FAILURE");
+    expect(err!.message.indexOf("FETCH_FAILURE")).toBeLessThan(err!.message.indexOf("ABORT_FAILURE"));
+    expect(calls.abort).toBe(1);
+  });
+
+  test("本体が失敗して後片付けも失敗したとき、本体の失敗が先頭に残り、後片付けの失敗も続く / 後片付けが成功なら、本体の失敗のまま", async ({ page }) => {
+    const bad = fake(new Error("ABORT_FAILURE"));
+    const body = new Error("BODY_FAILURE");
+    const both = (await releaseAfterFailure(page, holdOf(bad.route), body)) as Error;
+    expect(both.message.startsWith("BODY_FAILURE")).toBe(true);
+    expect(both.message).toContain("ABORT_FAILURE");
+    expect(both.stack).toContain("BODY_FAILURE");
+    expect(both.stack).toContain("ABORT_FAILURE");
+    const ok = fake();
+    expect(await releaseAfterFailure(page, holdOf(ok.route), body)).toBe(body);
+    expect(ok.calls.abort).toBe(1);
+  });
+
+  test("本体が成功して後片付けだけ失敗したときは、その失敗がテストを失敗にする(握りつぶさない)", async ({ page }) => {
+    const { route } = fake(new Error("ABORT_FAILURE"));
+    await expect(release(page, holdOf(route))).rejects.toThrow("ABORT_FAILURE");
+  });
+});
 
 test.describe("90 秒は「聞く + 書く」の全体(R3)", () => {
   test("書く操作の返事が来ないまま 90 秒: すでに書けていれば手順 4 へ(失敗と見せない)/ 保存中は「やめる」を押せない", async ({ page }) => {
@@ -643,9 +774,10 @@ test.describe("90 秒は「聞く + 書く」の全体(R3)", () => {
       await page.waitForURL(new RegExp(`/admin/lp/setup/${id}\\?step=3$`));
       await expect(page.getByTestId("fix-tags")).toBeVisible();
       expect(hold.checks).toBeGreaterThanOrEqual(1);
-    } finally {
-      await release(page, hold);
+    } catch (e) {
+      throw await releaseAfterFailure(page, hold, e);
     }
+    await release(page, hold); // 本体が成功したときの後片付け(失敗したらテストも失敗)
   });
 
   test("書けていないまま 90 秒: 失敗(つながりませんでした・「読み込み直す」だけ)・ページは変わらない / そのあと遅れて書けたら手順 4 へ", async ({ page }) => {
@@ -661,12 +793,13 @@ test.describe("90 秒は「聞く + 書く」の全体(R3)", () => {
       await expectPending(page);
       expect(await rowOf(id)).toEqual(before);
       // 預かっていた書く操作が、いまサーバーへ届く(サーバーの時計では 80 秒より前)。書けたので、失敗の画面から手順 4 へ進む
-      await hold.held!.continue();
+      await answerHeld(hold, "continue");
       await page.waitForURL(new RegExp(`/admin/lp/setup/${id}\\?step=3$`));
       expect((await docOf(id)).setup?.ai).toBeDefined();
-    } finally {
-      await release(page, hold);
+    } catch (e) {
+      throw await releaseAfterFailure(page, hold, e);
     }
+    await release(page, hold); // 本体が成功したときの後片付け(失敗したらテストも失敗)
   });
 
   test("書けたかどうかの確かめもできないまま 90 秒: 「保存できたか確かめられません」画面と「読み込み直す」/ ページは変わらない", async ({ page }) => {
@@ -690,9 +823,10 @@ test.describe("90 秒は「聞く + 書く」の全体(R3)", () => {
       await f.getByRole("button", { name: "読み込み直す" }).click();
       await expect(paste(page)).toBeVisible();
       expect(await rowOf(id)).toEqual(before);
-    } finally {
-      await release(page, hold);
+    } catch (e) {
+      throw await releaseAfterFailure(page, hold, e);
     }
+    await release(page, hold); // 本体が成功したときの後片付け(失敗したらテストも失敗)
   });
 });
 
@@ -758,9 +892,10 @@ test.describe("前の操作の返事が来ていないとき(C1。聞く操作�
       expect((await auditRows("lp.ai_setup")).length).toBe(asked + 2);
       expect(await updates()).toBe(wrote + 1);
       expect((await docOf(id)).setup?.ai).toBeDefined();
-    } finally {
-      await release(page, hold);
+    } catch (e) {
+      throw await releaseAfterFailure(page, hold, e);
     }
+    await release(page, hold); // 本体が成功したときの後片付け(失敗したらテストも失敗)
   });
 
   test("聞く操作が返らないまま「やめる」→ もう一度「下書きを作る」: 90 秒で「読み込み直す」だけ / 前の返事が届いたあとも、2 回目は送らない(回数 1)", async ({ page }) => {
@@ -1020,9 +1155,10 @@ test.describe("AI の下書きがあるときの手順 2(Q1)", () => {
       await expect(page.getByTestId("ai-cancel")).toBeDisabled();
       expect(await rowOf(id)).toEqual(before);
       expect((await docOf(id)).setup?.ai).toBeDefined();
-    } finally {
-      await release(page, hold);
+    } catch (e) {
+      throw await releaseAfterFailure(page, hold, e);
     }
+    await release(page, hold); // 本体が成功したときの後片付け(失敗したらテストも失敗)
   });
 
   test("B1 待つ画面(下書きあり): 確かめで「戻す」を押すと、待つのをやめて見本の文に戻る / 答えが先に届けば、そのまま手順 4 へ(下書きの文は捨てない)", async ({ page }) => {

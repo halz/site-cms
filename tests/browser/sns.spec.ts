@@ -913,6 +913,47 @@ test.describe("電話番号の行(設定の補足の注意書き・番号の途�
       await setSite(false);
     }
   });
+
+  test("かっこのない補足つきの電話(「03-1234-5678 10:00〜18:00」など): 電話のリンク(情報の表・連絡手段・固定のボタン)も構造化データも、番号だけ。連絡手段と固定のボタンに電話が出る", async ({ page }) => {
+    await setLp({});
+    const base = baseline!.shop.value ? (JSON.parse(baseline!.shop.value) as object) : {};
+    const doc = normalizeLpDoc({
+      meta: { title: "", description: "" },
+      fixedCta: { mode: "bottom", items: [] },
+      sections: [
+        { id: "h1", type: "hero", props: { title: "テスト店のご案内" } },
+        { id: "info1", type: "info", variant: "table", props: { heading: "店舗情報", rows: [], shopRows: true } },
+        { id: "ct1", type: "contact", props: { heading: "ご連絡", methods: [{ ref: "auto:tel", label: "", note: "", primary: true }] } },
+      ],
+    });
+    try {
+      for (const [i, phone] of ["03-1234-5678 10:00〜18:00", "03-1234-5678 水曜定休", "090-1234-5678 店長直通", "０３−１２３４−５６７８ 受付 10 時から"].entries()) {
+        await writeSetting("shop", { ...base, shopName: "テスト美容室", shopPhone: phone, shopAddress: "東京都千代田区1-1" });
+        const name = slug(`telnote-${i}`);
+        await insertPage(created, name, `p10 電話の補足 ${i}`, doc);
+        await page.goto(`/${name}`);
+        const want = phone.startsWith("090") ? "tel:09012345678" : "tel:0312345678";
+        const got = await page.evaluate(() => ({
+          contact: Array.from(document.querySelectorAll('a[href^="tel:"]')).filter((a) => a.closest("section")?.querySelector("h2")?.textContent === "ご連絡").map((a) => a.getAttribute("href")),
+          info: Array.from(document.querySelectorAll('a[href^="tel:"]')).filter((a) => a.closest("section")?.querySelector("h2")?.textContent === "店舗情報").map((a) => a.getAttribute("href")),
+          fixed: Array.from(document.querySelectorAll('[data-lp-fixed-cta] a[href^="tel:"]')).map((a) => a.getAttribute("href")),
+          all: Array.from(document.querySelectorAll('a[href^="tel:"]')).map((a) => a.getAttribute("href")),
+          ld: Array.from(document.querySelectorAll('script[type="application/ld+json"]')).map((x) => x.textContent ?? ""),
+        }));
+        expect(got.fixed, `${phone}: 固定のボタンに電話が出る`).toEqual([want]);
+        expect(got.contact, `${phone}: 連絡手段の電話(電話のリンクだけを足したもの)が出る`).toEqual([want]);
+        // 先に件数(0 件が、中身を調べる繰り返しを素通りして通らないように)。そのあとで中身
+        expect(got.info.length, `${phone}: 情報の表に電話のリンクがある`).toBeGreaterThan(0);
+        for (const h of got.info) expect(h, `${phone}: 情報の表の電話のリンクは番号だけ`).toBe(want);
+        for (const h of got.all) expect(h, `${phone}: どの電話のリンクも番号だけ`).toBe(want);
+        const tels = got.ld.flatMap((t) => { const j = JSON.parse(t) as { telephone?: string } | { telephone?: string }[]; return (Array.isArray(j) ? j : [j]).map((x) => x.telephone).filter((x): x is string => !!x); });
+        expect(tels.length, `${phone}: 構造化データに telephone がある`).toBeGreaterThan(0);
+        for (const t of tels) expect(t.normalize("NFKC").replace(/\D/g, ""), `${phone}: telephone も番号だけ(全角の数字は、数字として読む)`).toBe(want.slice(4));
+      }
+    } finally {
+      await writeSetting("shop", { ...base, shopName: "テスト美容室", shopPhone: "03-1234-5678", shopAddress: "東京都千代田区1-1" });
+    }
+  });
 });
 
 test.describe("同意カードの枠(C5)・編集画面の狭い枠の見出し(C7)", () => {

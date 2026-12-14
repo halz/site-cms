@@ -3,6 +3,7 @@
 // ここから ID で選ぶ。お店の電話番号・予約ボタンの行き先(bookingUrl)・Instagram は、設定済みなら自動で選べる(ID は auto:...)。
 // 押したときの行き先(href)は、このファイルが種類ごとに作る安全な形(tel: / mailto: / http(s))だけ。それ以外は作らない
 import { LP_LIST_MAX, obj, safeUrl, str } from "./kit";
+import { phoneCallPart, phoneCutByLength, phoneNumberPart } from "./phone";
 import type { LpLinkData } from "./sources";
 
 export const CONTACT_KINDS = ["tel", "line", "booking", "mail", "instagram", "url"] as const;
@@ -47,6 +48,19 @@ export function telDigits(v: string): string {
   if (!TEL_CHARS.test(s)) return "";
   const d = s.replace(/[^\d+]/g, "");
   return /^\+?\d{6,15}$/.test(d) ? d : "";
+}
+
+/**
+ * お店の電話番号(店舗情報の欄。補足つきでもよい)から、連絡手段 auto:tel に使う「番号の部分」を取り出す。リンク(tel:)・構造化データと同じ決まり(core/phone.ts)。
+ * 補足が無い電話(今までも auto:tel になった = telDigits が使える入力)は、リンクも表示も入力のまま(今までと同じ)。ただし R2(決まった桁で終える)で番号を途切る入力(「03-1234-5678 090-1234-5678」)だけは、番号の部分にする。
+ * 補足があるときは番号の部分だけ(例: 「03-1234-5678(受付 10 時〜)」→「03-1234-5678」)。読めなければ入力のまま(telDigits が使えないと決める)
+ */
+export function shopTelValue(phone: string): string {
+  if (telDigits(phone) && !phoneCutByLength(phone)) return phone;
+  const part = phoneNumberPart(phone);
+  if (part) return part;
+  if (telDigits(phone)) return phone;
+  return phoneCallPart(phone) ?? phone;
 }
 
 /** 入力された値を、種類に合った保存の形にする。使えない値は null(例: tel は「03-1234-5678」、instagram は「@アカウント名」か プロフィールの URL) */
@@ -142,7 +156,7 @@ export function resolveContacts(data: Pick<LpLinkData, "shop" | "booking" | "ins
   const out: LpContactLink[] = [];
   const booking = data.booking.enabled ? httpOnly(data.booking.url) : "";
   if (booking) out.push({ id: "auto:booking", kind: "booking", label: CONTACT_DEFAULT_LABELS.booking, href: booking, external: true, display: "", auto: true });
-  const tel = linkOf("tel", data.shop.phone);
+  const tel = linkOf("tel", shopTelValue(data.shop.phone));
   if (tel) out.push({ id: "auto:tel", kind: "tel", label: CONTACT_DEFAULT_LABELS.tel, ...tel, auto: true });
   const ig = data.instagram?.username ? linkOf("instagram", data.instagram.username) : null;
   if (ig) out.push({ id: "auto:instagram", kind: "instagram", label: CONTACT_DEFAULT_LABELS.instagram, ...ig, auto: true });
