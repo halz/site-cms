@@ -47,3 +47,11 @@ describe("事実の欄(factPaths)", () => {
     }
   }
 });
+
+describe("お金の欄(moneyPaths): 数字の意味の照らし合わせで「お金」とみなす欄", () => {
+  it("moneyPaths を持つのは料金の価格だけ。どれも factPaths の中の場所", () => {
+    const withMoney = Object.entries(SECTION_DEFS).filter(([, d]) => (d as { moneyPaths?: readonly string[] }).moneyPaths?.length);
+    expect(withMoney.map(([t]) => t)).toEqual(["price"]);
+    for (const [, d] of withMoney) for (const p of (d as { moneyPaths: readonly string[] }).moneyPaths) expect(d.factPaths).toContain(p);
+  });
+});

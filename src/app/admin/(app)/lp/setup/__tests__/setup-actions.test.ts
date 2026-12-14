@@ -269,6 +269,22 @@ describe("写真の追加・削除", () => {
     expect(setup.galleryPhotos((await store.getLpPage(id))!.draft)).toEqual([b]);
   });
 
+  it("AI の目印の run(90 秒の確かめが見る印)は、写真の追加・削除のあとも残る", async () => {
+    const id = idOfRedirect(await start("salon-airy"));
+    const [a, b] = await photo(id, 2);
+    const run = "0123456789abcdef0123456789abcdef";
+    const seeded = (await store.getLpPage(id))!;
+    const saved = await store.saveSetupDraft(id, seeded.draft, seeded.updatedAt, { ai: { sources: {}, emptied: [], run } });
+    expect(typeof saved === "string" && !["conflict", "missing", "notSetup"].includes(saved)).toBe(true);
+    expect((await store.getLpPage(id))!.setupAi?.run).toBe(run);
+    const r1 = await m.addSetupPhotos(id, (await store.getLpPage(id))!.updatedAt, [a, b]);
+    if (!("ok" in r1)) throw new Error(r1.error);
+    expect((await store.getLpPage(id))!.setupAi?.run).toBe(run);
+    const r2 = await m.removeSetupPhoto(id, r1.updatedAt, a);
+    if (!("ok" in r2)) throw new Error(r2.error);
+    expect((await store.getLpPage(id))!.setupAi?.run).toBe(run);
+  });
+
   it("上限(20 枚)を超えては足さない。写真でない URL は入れない", async () => {
     const id = idOfRedirect(await start("salon-airy"));
     const urls = await photo(id, 22);

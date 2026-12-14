@@ -37,6 +37,8 @@ type Run = {
   cancelled: boolean;
   /** 答えを書く操作を呼んでいる */
   committing: boolean;
+  /** 聞いたときに受け取った「回の印」(書く操作へ進むとき入る。90 秒の「保存できたか」の確かめに付ける) */
+  run: string;
   /** 画面を離れた */
   gone: boolean;
   /** 90 秒を過ぎた(書く操作の返事を待たずに、画面は結果を決めた) */
@@ -49,11 +51,11 @@ type Run = {
 };
 type Saved = { paste: string; posts: string[] };
 /** 書けたかどうかを読む(何も書かない GET)。10 秒で読めない・形が違うときは null */
-async function readApplied(pageId: number, base: string): Promise<SetupAiChecked | null> {
+async function readApplied(pageId: number, base: string, run: string): Promise<SetupAiChecked | null> {
   const ctl = new AbortController();
   const t = setTimeout(() => ctl.abort(), 10_000);
   try {
-    const res = await fetch(`/admin/lp/setup/${pageId}/saved?base=${encodeURIComponent(base)}`, { cache: "no-store", signal: ctl.signal });
+    const res = await fetch(`/admin/lp/setup/${pageId}/saved?base=${encodeURIComponent(base)}&run=${encodeURIComponent(run)}`, { cache: "no-store", signal: ctl.signal });
     if (!res.ok) return null;
     const j = (await res.json()) as unknown;
     if (typeof j === "object" && j !== null && (("ok" in j && typeof (j as { saved?: unknown }).saved === "boolean") || "fail" in j)) return j as SetupAiChecked;
@@ -199,7 +201,7 @@ export function SetupMaterials({ pageId, initialBase, initialPhotos, hasGallery,
       return;
     }
     // Server Action は 1 つずつしか流れない(返事の来ない書く操作の後ろに並んでしまう)ので、確かめは普通の GET で読む
-    const res = await readApplied(pageId, base0);
+    const res = await readApplied(pageId, base0, r.run);
     if (r.gone || r.decided || r.pushed) return;
     r.decided = true;
     if (res && "ok" in res && res.saved) return go(r);
@@ -213,7 +215,7 @@ export function SetupMaterials({ pageId, initialBase, initialPhotos, hasGallery,
     if (!ai || run.current || moving) return;
     const postIds = opts?.dropPosts ? [] : selected;
     if (opts?.dropPosts) setSelected([]);
-    const r: Run = { cancelled: false, committing: false, gone: false, gaveUp: false, decided: false, pushed: false, timers: [] };
+    const r: Run = { cancelled: false, committing: false, run: "", gone: false, gaveUp: false, decided: false, pushed: false, timers: [] };
     run.current = r;
     const base0 = base;
     setView("wait");
@@ -239,6 +241,7 @@ export function SetupMaterials({ pageId, initialBase, initialPhotos, hasGallery,
       return;
     }
     // 書く操作へ。90 秒の時計は止めない(聞く + 書くの全体で 90 秒)
+    r.run = asked.run;
     r.committing = true;
     clearTimeout(slowTimer);
     setSlow(false);

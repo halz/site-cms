@@ -147,6 +147,9 @@ export function factLeaves(section: LpSection): string[] {
     .filter((p) => shapes.has(shapeOf(p)));
 }
 
+/** 事実の欄のうち、お金の場所か(セクションの定義の moneyPaths。場所の名前は、ここには書かない) */
+const isMoneyPath = (type: LpSection["type"], path: string): boolean => sectionDef(type).moneyPaths?.includes(shapeOf(path)) ?? false;
+
 /** 電話・メール・URL の行の値は、AI に書かせない(押すと発信・送信・移動する欄) */
 const lockedValue = (props: unknown, path: string): boolean => {
   const parent = path.split(".").slice(0, -1).join(".");
@@ -207,8 +210,15 @@ export function setupAiPrompt(input: { doc: LpDoc; material: SetupMaterial; page
 
 export type SetupAiAnswer = { sections: { n: number; fields: { path: string; value: string; source: SetupSource | null }[] }[] };
 
-/** 出どころの印(下書きの目印の中に入れる)。sources = セクション ID → 場所 → 出どころ / emptied = 検査で空にした場所 */
-export type SetupAiMark = { sources: Record<string, Record<string, SetupSource>>; emptied: { id: string; path: string }[] };
+/** 「回の印」の形: 小文字の 16 進 32 文字(答えの証明から作る短い文字。証明・鍵・材料は入れない) */
+const RUN_MARK = /^[0-9a-f]{32}$/;
+export const isRunMark = (v: unknown): v is string => typeof v === "string" && RUN_MARK.test(v);
+
+/**
+ * 出どころの印(下書きの目印の中に入れる)。sources = セクション ID → 場所 → 出どころ / emptied = 検査で空にした場所 /
+ * run = この下書きを書いた「回の印」(AI に聞いた 1 回ごとに違う。90 秒の「保存できたか」の確かめが、今回の保存だけを見分けるために使う。この変更より前の下書きには無い)
+ */
+export type SetupAiMark = { sources: Record<string, Record<string, SetupSource>>; emptied: { id: string; path: string }[]; run?: string };
 
 export type SetupApplyResult = {
   doc: LpDoc;
@@ -272,7 +282,7 @@ export function applySetupAnswer(doc: LpDoc, answer: SetupAiAnswer, material: Se
       const source = f.source && provided.has(f.source) ? f.source : null;
       if (field.fact) {
         if (!value) continue; // 空 = 分からない(下の「見本の値を空にする」で扱う)
-        if (!source || !factInMaterial(value, mat)) {
+        if (!source || !factInMaterial(value, mat, { money: isMoneyPath(ask.type, f.path) })) {
           markEmptied(ask.id, f.path);
           continue;
         }
@@ -368,7 +378,7 @@ export function parseSetupAi(rawSetup: unknown, doc: Pick<LpDoc, "sections">): S
     if (!isObj(e) || typeof e.id !== "string" || typeof e.path !== "string") continue;
     if (paths.get(e.id)?.has(e.path)) emptied.push({ id: e.id, path: e.path });
   }
-  return { sources, emptied };
+  return isRunMark(ai.run) ? { sources, emptied, run: ai.run } : { sources, emptied };
 }
 
 /** 出どころの数(手順 4 の上の札) */

@@ -250,39 +250,129 @@ describe("書けたあとの失敗(R4): 記録・キャッシュが失敗して�
   });
 });
 
-describe("保存できたかの確かめ(R3): 読むだけ", () => {
-  it("書く前は false、書いたあとは true(updated_at が変わり、AI の目印がある)。見本に戻すと false。何も書かない", async () => {
+describe("保存できたかの確かめ(R3): 読むだけ。今回の保存のときだけ「保存済み」", () => {
+  const OTHER_RUN = "0123456789abcdef0123456789abcdef";
+  it("書く前は false、書いたあとは true(updated_at が変わり、AI の目印に今回の run がある)。見本に戻すと false。何も書かない", async () => {
     const page = await newPage();
-    expect(await actions.checkSetupApplied(page.id, page.updatedAt)).toEqual({ ok: true, saved: false });
     const a = await ask(page);
+    expect(await actions.checkSetupApplied(page.id, page.updatedAt, a.run)).toEqual({ ok: true, saved: false });
     await actions.applySetupAi(page.id, { ...input(page.updatedAt), answer: a.answer, proof: a.proof });
     const made = await reload(page.id);
-    expect(await actions.checkSetupApplied(page.id, page.updatedAt)).toEqual({ ok: true, saved: true });
-    expect(await actions.checkSetupApplied(page.id, made.updatedAt)).toEqual({ ok: true, saved: false });
+    expect(await actions.checkSetupApplied(page.id, page.updatedAt, a.run)).toEqual({ ok: true, saved: true });
+    expect(await actions.checkSetupApplied(page.id, made.updatedAt, a.run)).toEqual({ ok: true, saved: false });
     await actions.resetSetupToSample(page.id, made.updatedAt);
-    expect(await actions.checkSetupApplied(page.id, page.updatedAt)).toEqual({ ok: true, saved: false });
+    expect(await actions.checkSetupApplied(page.id, page.updatedAt, a.run)).toEqual({ ok: true, saved: false });
     const calls = audit.mock.calls.length;
-    await actions.checkSetupApplied(page.id, page.updatedAt);
+    await actions.checkSetupApplied(page.id, page.updatedAt, a.run);
     expect(audit.mock.calls.length).toBe(calls);
   });
   it("権限なし・ページなし・値が変: 書けたとは言わない", async () => {
     const page = await newPage();
-    expect(await actions.checkSetupApplied(999_999, page.updatedAt)).toEqual({ fail: "missing" });
-    expect(await actions.checkSetupApplied(page.id, undefined as unknown as string)).toEqual({ ok: true, saved: false });
+    expect(await actions.checkSetupApplied(999_999, page.updatedAt, OTHER_RUN)).toEqual({ fail: "missing" });
+    expect(await actions.checkSetupApplied(page.id, undefined as unknown as string, OTHER_RUN)).toEqual({ ok: true, saved: false });
     state.access = { enabled: true, edit: false, publish: false, view: true };
-    expect(await actions.checkSetupApplied(page.id, page.updatedAt)).toMatchObject({ fail: "denied" });
+    expect(await actions.checkSetupApplied(page.id, page.updatedAt, OTHER_RUN)).toMatchObject({ fail: "denied" });
   });
   it("GET の窓口(Server Action の列に並ばない道): 同じ答えを JSON で返し、キャッシュしない", async () => {
     const { GET } = await import("../[id]/saved/route");
     const page = await newPage();
     const a = await ask(page);
     await actions.applySetupAi(page.id, { ...input(page.updatedAt), answer: a.answer, proof: a.proof });
-    const url = (base: string) => new Request(`http://localhost/admin/lp/setup/${page.id}/saved?base=${encodeURIComponent(base)}`);
+    const url = (base: string, run: string = a.run) => new Request(`http://localhost/admin/lp/setup/${page.id}/saved?base=${encodeURIComponent(base)}&run=${encodeURIComponent(run)}`);
     const ctx = { params: Promise.resolve({ id: String(page.id) }) };
     const res = await GET(url(page.updatedAt), ctx);
     expect(res.headers.get("cache-control")).toBe("no-store");
     expect(await res.json()).toEqual({ ok: true, saved: true });
     expect(await (await GET(new Request(`http://localhost/admin/lp/setup/${page.id}/saved`), ctx)).json()).toEqual({ ok: true, saved: false }); // base が無ければ、書けたとは言わない
+    expect(await (await GET(new Request(`http://localhost/admin/lp/setup/${page.id}/saved?base=${encodeURIComponent(page.updatedAt)}`), ctx)).json()).toEqual({ ok: true, saved: false }); // run が無ければ、書けたとは言わない
+    expect(await (await GET(url(page.updatedAt, OTHER_RUN), ctx)).json()).toEqual({ ok: true, saved: false }); // 別の run
     expect(await (await GET(url(page.updatedAt), { params: Promise.resolve({ id: "x" }) })).json()).toEqual({ fail: "missing" });
+  });
+
+  // ---- カードの B の表 ----
+  /** 別の画面が、AI の目印をそのままに写真を足した形の保存(setup/actions.ts の changePhotos と同じ: 目印は読み直して書き戻す) */
+  async function otherScreenSaves(id: number) {
+    const now = await reload(id);
+    const r = await store.saveSetupDraft(id, now.draft, now.updatedAt, { ai: now.setupAi });
+    if (typeof r !== "string" || r === "conflict" || r === "missing" || r === "notSetup") throw new Error(`save failed: ${String(r)}`);
+    return r;
+  }
+  it("askSetupAi の run は、保存された目印の run と同じ(同じ証明からしか作れない)。形は 32 文字の 16 進", async () => {
+    const page = await newPage();
+    const a = await ask(page);
+    expect(a.run).toMatch(/^[0-9a-f]{32}$/);
+    expect(a.run).toBe(proofMod.runMarkOf(a.proof));
+    await actions.applySetupAi(page.id, { ...input(page.updatedAt), answer: a.answer, proof: a.proof });
+    expect((await reload(page.id)).setupAi?.run).toBe(a.run);
+    const b = await ask(await reload(page.id));
+    expect(b.run).not.toBe(a.run); // 別の問い合わせ = 別の run
+  });
+  it("B1 今回の保存が済んでいる → 保存済み", async () => {
+    const page = await newPage();
+    const a = await ask(page);
+    await actions.applySetupAi(page.id, { ...input(page.updatedAt), answer: a.answer, proof: a.proof });
+    expect(await actions.checkSetupApplied(page.id, page.updatedAt, a.run)).toEqual({ ok: true, saved: true });
+  });
+  it("B2 今回の保存が済み、そのあと別の画面が写真を足した(updated_at がさらに変わった) → 保存済み(目印の run は残る)", async () => {
+    const page = await newPage();
+    const a = await ask(page);
+    await actions.applySetupAi(page.id, { ...input(page.updatedAt), answer: a.answer, proof: a.proof });
+    const made = await reload(page.id);
+    const later = await otherScreenSaves(page.id);
+    expect(later).not.toBe(made.updatedAt);
+    expect((await reload(page.id)).setupAi?.run).toBe(a.run);
+    expect(await actions.checkSetupApplied(page.id, page.updatedAt, a.run)).toEqual({ ok: true, saved: true });
+  });
+  it("B3 今回の保存はまだ。前の回の AI の目印があり、別の画面が写真を足した → 保存済みとは言わない", async () => {
+    const page = await newPage();
+    const first = await ask(page);
+    await actions.applySetupAi(page.id, { ...input(page.updatedAt), answer: first.answer, proof: first.proof });
+    const afterFirst = await reload(page.id); // 前の回の目印(run = first.run)
+    const second = await ask(afterFirst); // もう一度作る。今回の保存は、まだ書かれていない
+    await otherScreenSaves(page.id); // 別の画面の保存で updated_at が変わる
+    expect((await reload(page.id)).updatedAt).not.toBe(afterFirst.updatedAt);
+    expect(await actions.checkSetupApplied(page.id, afterFirst.updatedAt, second.run)).toEqual({ ok: true, saved: false });
+    // 前の回の run で聞けば、その保存は済んでいる(区別は run だけ)
+    expect(await actions.checkSetupApplied(page.id, afterFirst.updatedAt, first.run)).toEqual({ ok: true, saved: true });
+  });
+  it("B3b 今回の保存はまだ。前の回の目印に run が無い(古い形) → 保存済みとは言わない", async () => {
+    const page = await newPage();
+    const base = await store.saveSetupDraft(page.id, page.draft, page.updatedAt, { ai: { sources: {}, emptied: [] } });
+    if (typeof base !== "string" || ["conflict", "missing", "notSetup"].includes(base)) throw new Error("save");
+    expect((await reload(page.id)).setupAi?.run).toBeUndefined();
+    const a = await ask(await reload(page.id));
+    expect(await actions.checkSetupApplied(page.id, page.updatedAt, a.run)).toEqual({ ok: true, saved: false });
+  });
+  it("B4 今回の保存はまだ。別の画面が、別の run の AI の保存をした → 保存済みとは言わない", async () => {
+    const page = await newPage();
+    const mine = await ask(page);
+    const other = await ask(page);
+    await actions.applySetupAi(page.id, { ...input(page.updatedAt), answer: other.answer, proof: other.proof }); // 別の画面の保存
+    expect(await actions.checkSetupApplied(page.id, page.updatedAt, mine.run)).toEqual({ ok: true, saved: false });
+    expect(await actions.checkSetupApplied(page.id, page.updatedAt, other.run)).toEqual({ ok: true, saved: true });
+  });
+  it("B5 別の画面が見本に戻した(目印なし) → 保存済みとは言わない", async () => {
+    const page = await newPage();
+    const a = await ask(page);
+    await actions.applySetupAi(page.id, { ...input(page.updatedAt), answer: a.answer, proof: a.proof });
+    const made = await reload(page.id);
+    await actions.resetSetupToSample(page.id, made.updatedAt);
+    expect((await reload(page.id)).setupAi).toBeNull();
+    expect(await actions.checkSetupApplied(page.id, page.updatedAt, a.run)).toEqual({ ok: true, saved: false });
+  });
+  it("updated_at が変わっていない → 保存済みとは言わない", async () => {
+    const page = await newPage();
+    const a = await ask(page);
+    await actions.applySetupAi(page.id, { ...input(page.updatedAt), answer: a.answer, proof: a.proof });
+    const made = await reload(page.id);
+    expect(await actions.checkSetupApplied(page.id, made.updatedAt, a.run)).toEqual({ ok: true, saved: false });
+  });
+  it("run が無い・壊れている・別の型 → 保存済みとは言わない(エラーにもしない)", async () => {
+    const page = await newPage();
+    const a = await ask(page);
+    await actions.applySetupAi(page.id, { ...input(page.updatedAt), answer: a.answer, proof: a.proof });
+    for (const run of [undefined, null, 0, "", "x", a.run.toUpperCase(), `${a.run}0`, a.run.slice(1), { a: 1 }]) {
+      expect(await actions.checkSetupApplied(page.id, page.updatedAt, run as unknown as string), String(run)).toEqual({ ok: true, saved: false });
+    }
   });
 });

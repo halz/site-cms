@@ -4,6 +4,8 @@
 //   ふつうの文章の欄            : 材料に無い数字・電話らしい並び・住所らしい文字が 1 つでもあれば、使わない(見本の文のまま)
 // 数字は、全角・半角、桁区切り(, ，)、漢数字(〇〜九・十・百・千・万)をそろえてから比べる。読み取れない書き方は「材料に無い」と数える
 // ふつうの文章の欄でも、数える言葉(人・名・回・年…)がすぐ後ろに付く 1 文字の漢数字(「五人」「創業十年」)は数として比べる。「十分」「一番」「一人ひとり」のような言い回しは数にしない(NOT_FIGURE_PHRASES)
+// 数字には「印」(すぐ前の「¥」、すぐ後ろの数える言葉)があるものがある。答えの数字に印があるときは、材料に「同じ数字で、同じ意味の印つき」か「同じ数字で、印なし」があること(「4 種類」の 4 を、「¥4」の裏づけにしない)。
+// 答えが「お金」の印のときは、材料の印なしのうち、つながった数字(番地 1-2-3・時刻 10:00・日付 4/1・電話・小数)は数えない。価格の欄(SectionDef.moneyPaths)では、印のない数字もお金として見る。通さないものを増やすだけで、通るものは増やさない
 // 住所は、都道府県から値の終わりまでを、空白だけを除いて 1 つの候補にし、その全体が材料の 1 つの項目の中にあるときだけ通す(途中の区切り・記号では切らない。町名だけ違う住所・空白や区切りで切って町名を抜かした住所は通さない)。
 // 項目 = 貼った文・投稿 1 件・店名・電話・住所・営業時間・メニュー 1 件。項目をまたいでは照らさない。「番地の続きがあるか」は、項目の元の文字で見る。渡した投稿の番号(「投稿 3」)は、材料ではない
 
@@ -51,6 +53,7 @@ function kanjiRun(run: string): string | null {
 /** 1 文字の漢数字のすぐ後ろに付いていたら「数」と読む、数える言葉(迷うものは数として扱う。材料に無ければ、その欄は見本の文に戻るだけ) */
 export const FIGURE_COUNTERS = ["人", "名", "回", "年", "か月", "ヶ月", "ヵ月", "カ月", "日", "時間", "分", "円", "件", "席", "台", "店", "種類", "周年", "割", "倍", "歳", "才", "個", "枚", "本", "杯", "品", "点", "組", "階", "つ", "度", "週", "秒"] as const;
 const COUNTER_AFTER = new RegExp(`^(?:${[...FIGURE_COUNTERS].sort((a, b) => b.length - a.length).join("|")})`);
+const COUNTER_CAPTURE = new RegExp(`^(${[...FIGURE_COUNTERS].sort((a, b) => b.length - a.length).join("|")})`);
 /**
  * 数にしない言い回し(1 文字の漢数字が入っていても、数として比べない)。テストで固定する。
  * 「十分」は、「二時十分」のように時・数字のすぐ後ろに付くときだけ数(10 分)として読む
@@ -162,10 +165,81 @@ function addressInItems(items: readonly MaterialItem[], key: string): boolean {
   return false;
 }
 
+// ---- 数字の印(意味) ----
+
+const MONEY = "お金";
+/** 同じ意味の印(「円」と「¥」はお金、「人」と「名」、「か月・ヶ月・ヵ月・カ月」、「歳」と「才」)。ほかは言葉ごとに別の意味 */
+const COUNTER_MEANING: Readonly<Record<string, string>> = { 円: MONEY, 名: "人", ヶ月: "か月", ヵ月: "か月", カ月: "か月", 才: "歳" };
+const meaningOf = (counter: string): string => COUNTER_MEANING[counter] ?? counter;
+const BLANK = /[^\S\r\n]/;
+const LINK_CHARS = `${HYPHEN}:/.`;
+const isDigit = (c: string | undefined): boolean => c !== undefined && c >= "0" && c <= "9";
+
+/** 文の中の数字の並び 1 つと、その印。meanings = すぐ前の「¥」・すぐ後ろの数える言葉の意味(同じ行の空白は飛ばす)/ connected = すぐ隣が - : / . で、その向こうが数字 */
+type FigureMark = { digits: string; meanings: readonly string[]; connected: boolean };
+
+/** 数字をそろえたあとの文から、数字の並びごとの印を取り出す(全角の「￥」は、そろえたあとは「¥」) */
+function figureMarks(norm: string): FigureMark[] {
+  const out: FigureMark[] = [];
+  for (const m of norm.matchAll(/[0-9]+/g)) {
+    const start = m.index;
+    const end = start + m[0].length;
+    const meanings = new Set<string>();
+    let b = start;
+    while (b > 0 && BLANK.test(norm[b - 1])) b--;
+    if (b > 0 && (norm[b - 1] === "¥" || norm[b - 1] === "￥")) meanings.add(MONEY);
+    let a = end;
+    while (a < norm.length && BLANK.test(norm[a])) a++;
+    const counter = COUNTER_CAPTURE.exec(norm.slice(a, a + 2));
+    if (counter) meanings.add(meaningOf(counter[1]));
+    const connected = (start >= 2 && LINK_CHARS.includes(norm[start - 1]) && isDigit(norm[start - 2])) || (end + 1 < norm.length && LINK_CHARS.includes(norm[end]) && isDigit(norm[end + 1]));
+    out.push({ digits: m[0], meanings: [...meanings], connected });
+  }
+  return out;
+}
+
+/** 材料の、同じ数字の並びの印をまとめたもの。plain = 印なしで、つながっていない所がある / linked = 印なしで、つながった所がある / meanings = 印の意味(どこかにあるもの) */
+type FigureKind = { plain: boolean; linked: boolean; meanings: ReadonlySet<string> };
+
+function figureKinds(norm: string): ReadonlyMap<string, FigureKind> {
+  const acc = new Map<string, { plain: boolean; linked: boolean; meanings: Set<string> }>();
+  for (const f of figureMarks(norm)) {
+    const k = acc.get(f.digits) ?? acc.set(f.digits, { plain: false, linked: false, meanings: new Set() }).get(f.digits)!;
+    for (const x of f.meanings) k.meanings.add(x);
+    if (!f.meanings.length) {
+      if (f.connected) k.linked = true;
+      else k.plain = true;
+    }
+  }
+  return acc;
+}
+
+/**
+ * 答えの数字の印が、材料の数字の意味と合うか(材料に同じ数字の並びがあることは、別に見る)。通さないものを増やすだけ。
+ * 答えの数字に印があるとき: 材料に「同じ数字・同じ意味の印つき」か「同じ数字・印なし」があること。
+ * ただし、答えの印が「お金」のときは、材料の印なしのうち、つながった数字(番地・時刻・日付・電話・小数)は数えない。
+ * 印が無いときは何も足さない。例外は価格の欄(money = true): 印が無く、つながってもいない数字は、お金として同じに見る
+ */
+function figureMeaningsOk(norm: string, mat: MaterialIndex, money: boolean): boolean {
+  for (const f of figureMarks(norm)) {
+    const need = f.meanings.length ? f.meanings : money && !f.connected ? [MONEY] : [];
+    if (!need.length) continue;
+    const kind = mat.kinds.get(f.digits);
+    if (!kind) return false;
+    for (const meaning of need) {
+      if (kind.meanings.has(meaning) || kind.plain || (meaning !== MONEY && kind.linked)) continue;
+      return false;
+    }
+  }
+  return true;
+}
+
 /** 材料を、検査で使う形にしたもの */
 export type MaterialIndex = {
   /** 数字の並び(桁区切りなどをそろえたあとの、連続する数字) */
   figures: ReadonlySet<string>;
+  /** 数字の並びごとの印(「¥」・数える言葉・つながった数字)。意味の照合に使う */
+  kinds: ReadonlyMap<string, FigureKind>;
   /** 電話らしい並び(数字だけにしたもの) */
   phones: ReadonlySet<string>;
   /** そろえたあとの全文(空白なし・ハイフンをそろえたもの。「投稿 3」の照合に使う) */
@@ -181,7 +255,7 @@ export function indexMaterial(source: string | readonly string[]): MaterialIndex
   const norm = normalizeFigures(text, "strict");
   const phones = new Set<string>();
   for (const m of norm.matchAll(PHONE)) phones.add(digitsOnly(m[0]));
-  return { figures: new Set(norm.match(/\d+/g) ?? []), phones, flat: addressKey(norm), items: parts.map(materialItem) };
+  return { figures: new Set(norm.match(/\d+/g) ?? []), kinds: figureKinds(norm), phones, flat: addressKey(norm), items: parts.map(materialItem) };
 }
 
 /** 場所を指す「電話らしい並び」「住所らしい文字」が 1 つでもあるか(ふつうの文章の欄には入れない) */
@@ -195,8 +269,11 @@ export function cleanAnswerText(v: string, max: number): string {
   return Array.from(v.replace(/<[^>]*>/g, "").trim()).slice(0, max).join("");
 }
 
-/** 事実の欄の値が、材料にあるか。空の文字は常に通る(空は「作らない」ということ) */
-export function factInMaterial(value: string, mat: MaterialIndex): boolean {
+/**
+ * 事実の欄の値が、材料にあるか。空の文字は常に通る(空は「作らない」ということ)。
+ * opts.money = 価格の欄(SectionDef.moneyPaths): 印のない数字も、お金として材料と照らす
+ */
+export function factInMaterial(value: string, mat: MaterialIndex, opts: { money?: boolean } = {}): boolean {
   if (!value.trim()) return true;
   if (value.includes("◯") || mentionsPostNumber(value, mat)) return false;
   let norm = normalizeFigures(value, "strict");
@@ -205,7 +282,7 @@ export function factInMaterial(value: string, mat: MaterialIndex): boolean {
   norm = norm.replace(PHONE, " ");
   // 住所は、都道府県から値の終わりまで(町名も、途中の区切りも)ひと続きで、材料の 1 つの項目にそのまま含まれるときだけ通す(長すぎる候補は通さない)
   for (const key of addressCandidates(norm)) if (key.length > ADDRESS_MAX || !addressInItems(mat.items, key)) return false;
-  return (norm.match(/\d+/g) ?? []).every((d) => mat.figures.has(d));
+  return (norm.match(/\d+/g) ?? []).every((d) => mat.figures.has(d)) && figureMeaningsOk(norm, mat, opts.money === true);
 }
 
 /** ふつうの文章の欄の値を使ってよいか: 材料に無い数字・電話らしい並び・住所らしい文字・「◯」が無いこと */
@@ -214,5 +291,5 @@ export function textAllowed(value: string, mat: MaterialIndex): boolean {
   const norm = normalizeFigures(value, "lenient");
   if (norm.includes(UNREADABLE)) return false;
   if (new RegExp(PHONE.source).test(norm) || addressCandidates(norm).length > 0) return false;
-  return (norm.match(/\d+/g) ?? []).every((d) => mat.figures.has(d));
+  return (norm.match(/\d+/g) ?? []).every((d) => mat.figures.has(d)) && figureMeaningsOk(norm, mat, false);
 }
