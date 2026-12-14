@@ -5,7 +5,7 @@ import { requireGod } from "@/lib/auth";
 import { audit } from "@/lib/data/audit";
 import { allowLocalTargets, fetchSiteData } from "@/lib/mycrm/client";
 import { countsText, FAIL_MESSAGES } from "@/lib/mycrm/format";
-import { deleteAll, deleteImportRow, getConn, getKey, resetImportState, saveConn, saveKey } from "@/lib/mycrm/store";
+import { deleteAll, getConn, getKey, SAVE_FAILED_MESSAGE, saveSettings } from "@/lib/mycrm/store";
 import { importMycrm, type ImportOutcome } from "@/lib/mycrm/sync";
 import { checkMycrmUrl } from "@/lib/mycrm/url";
 import { invalidateLpInAction } from "@/lp/public";
@@ -62,12 +62,12 @@ export async function saveMycrm(_: MycrmFormState, fd: FormData): Promise<MycrmF
   if (keyChanged) changed.push("key");
   if (changed.length === 0) return { ok: "変更はありません" };
 
-  // 宛先が変わったら、前の宛先から取り込んだ内容は使わない(捨てる)
-  if (before && before.url !== url.origin) await deleteImportRow();
-  await saveConn({ enabled, url: url.origin });
-  if (keyChanged) {
-    await saveKey(keyRaw);
-    await resetImportState();
+  // 設定は、全部入るか全部入らないか(1 回の batch)。宛先が変わったら、前の宛先から取り込んだ内容は使わない(捨てる)。
+  // 失敗しても、キーを含みうる DB のエラーは外へ出さない(決まった文だけ返す。ログにも出さない)。失敗したら設定は前のまま
+  try {
+    await saveSettings({ enabled, url: url.origin, key: keyChanged ? keyRaw : undefined });
+  } catch {
+    return { error: SAVE_FAILED_MESSAGE }; // 例外(もとの文・cause)は、使わない・出さない
   }
   // 監査ログには事実だけ(URL・キーの値は書かない)
   await audit("settings.mycrm", { actor: "owner", targetType: "settings", details: { changed, enabled } });

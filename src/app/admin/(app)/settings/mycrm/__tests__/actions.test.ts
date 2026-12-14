@@ -188,7 +188,7 @@ describe("止まっても、前の内容を使い続ける(条件 4)", () => {
     await connect();
     fetchMock.mockImplementation(async () => new Response("{}", { status: 401 }));
     const r = await m.importNow();
-    expect(r?.error).toBe("キーが違うか、MyCRM 側で取り消されています。MyCRM の「サイト連携」でキーを確かめてください");
+    expect(r?.error).toBe("キーが違うか、MyCRM 側で取り消されています。MyCRM の「サイト連携」でキーを確かめてください(URL の間違いでも同じ表示になります)");
     fetchMock.mockImplementation(async () => new Response("{}", { status: 404 }));
     expect((await m.importNow())?.error).toBe("MyCRM 側の連携がオフか、キーがまだ発行されていません(URL の間違いでも同じ表示になります)");
     fetchMock.mockImplementation(async () => ok());

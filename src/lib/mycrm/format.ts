@@ -5,11 +5,11 @@ export type FailKind = "url" | "unauthorized" | "not_found" | "redirect" | "unre
 
 export const FAIL_MESSAGES: Record<FailKind, string> = {
   url: "MyCRM の URL が正しくありません。https:// で始まる、サイトの入り口の URL を入れてください",
-  unauthorized: "キーが違うか、MyCRM 側で取り消されています。MyCRM の「サイト連携」でキーを確かめてください",
+  unauthorized: "キーが違うか、MyCRM 側で取り消されています。MyCRM の「サイト連携」でキーを確かめてください(URL の間違いでも同じ表示になります)",
   not_found: "MyCRM 側の連携がオフか、キーがまだ発行されていません(URL の間違いでも同じ表示になります)",
   redirect: "MyCRM に届きませんでした。URL を確かめてください(別の場所への転送は追いません)",
-  unreachable: "MyCRM に届きませんでした。URL を確かめてください",
-  http_error: "MyCRM に届きませんでした。URL を確かめてください",
+  unreachable: "MyCRM に届きませんでした。URL を確かめて、MyCRM が動いているかも確かめてください",
+  http_error: "MyCRM に届きませんでした。URL を確かめて、MyCRM が動いているかも確かめてください",
   invalid: "MyCRM から受け取った内容を読めませんでした",
 };
 

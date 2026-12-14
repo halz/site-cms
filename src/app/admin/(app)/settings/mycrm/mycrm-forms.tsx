@@ -67,7 +67,7 @@ export function MycrmForm({ initial }: { initial: { enabled: boolean; url: strin
             type="url"
             inputMode="url"
             defaultValue={initial.url}
-            className="field min-w-0 font-mono"
+            className="field touch:min-h-11 min-w-0 font-mono"
             placeholder="https://（MyCRM の入り口の URL。/ のあとは要りません）"
             autoComplete="off"
             spellCheck={false}
@@ -85,7 +85,7 @@ export function MycrmForm({ initial }: { initial: { enabled: boolean; url: strin
             type="password"
             autoComplete="off"
             spellCheck={false}
-            className="field min-w-0 font-mono"
+            className="field touch:min-h-11 min-w-0 font-mono"
             placeholder={initial.keyLast4 ? "変えるときだけ入力" : "mycrm_…"}
             maxLength={300}
           />

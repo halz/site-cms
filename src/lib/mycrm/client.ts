@@ -1,5 +1,8 @@
 import "server-only";
 import { lookup } from "node:dns/promises";
+import { request as httpsRequest, type RequestOptions } from "node:https";
+import { isIP } from "node:net";
+import { Readable } from "node:stream";
 import type { FailKind } from "./format";
 import { parseSiteData, type MycrmSnapshot } from "./schema";
 import { checkMycrmUrl, isPrivateAddress, SITE_DATA_PATH } from "./url";
@@ -7,22 +10,38 @@ import { checkMycrmUrl, isPrivateAddress, SITE_DATA_PATH } from "./url";
 // MyCRM の「サイト連携」を読みに行く(読むだけ。GET 1 本)。
 // 宛先は、保存した URL の origin + SITE_DATA_PATH だけ。リダイレクトは追わない / 5 秒で打ち切る / 1MB まで / JSON 以外は失敗。
 // キーは Authorization ヘッダーにだけ載せる。ログ・エラーの文面には出さない(失敗は種類だけを返す)
+// 本番(公開の宛先)は、確かめた公開のアドレスにそのまま繋ぐ(接続のときに名前を引き直さない)。TLS の名前確認と Host は、元のホスト名のまま。
+// 5 秒の締め切りは 1 つだけ(名前を引く所から本文を読み終わるまで)。締め切りを過ぎたら、通信は始めない
 
 export { FAIL_MESSAGES, type FailKind } from "./format";
 export const FETCH_TIMEOUT_MS = 5000;
 export const MAX_BODY_BYTES = 1024 * 1024;
 
-export type FetchResult = { ok: true; snapshot: MycrmSnapshot } | { ok: false; kind: FailKind; status?: number };
+export type FetchResult =
+  | { ok: true; snapshot: MycrmSnapshot }
+  | { ok: false; kind: FailKind; status?: number };
 
 /** 手元の確認用の宛先(http://localhost)を許すか。本番ではない場合だけ(新しい環境変数は足さない) */
-export function allowLocalTargets(env: Record<string, string | undefined> = process.env): boolean {
+export function allowLocalTargets(
+  env: Record<string, string | undefined> = process.env,
+): boolean {
   // テスト用のサーバー(ブラウザテスト)。LP_AI_FAKE=1 は scripts/browser-test/run.mts がテスト用のサーバーにだけ渡す目印で、Vercel の上では無効(host/ai-fake.ts の isFakeAiEnabled と同じ条件)
   if (env.LP_AI_FAKE === "1" && !env.VERCEL && !env.VERCEL_ENV) return true;
   return env.NODE_ENV !== "production";
 }
 
+/** 確かめた公開のアドレス(接続はこれだけに向ける)と、元のホスト名(TLS の名前確認・Host に使う) */
+export type Pin = { address: string; family: 4 | 6; hostname: string };
+type FetchLike = (
+  url: string,
+  init: RequestInit,
+  pin?: Pin,
+) => Promise<Response>;
+
 type Deps = {
-  fetch?: typeof fetch;
+  fetch?: FetchLike;
+  /** 本番の通信(確かめたアドレスに固定して繋ぐ)の差し替え口。テスト用 */
+  httpsRequest?: typeof httpsRequest;
   resolve?: (host: string) => Promise<string[]>;
   allowLocal?: boolean;
   timeoutMs?: number;
@@ -34,47 +53,169 @@ async function defaultResolve(host: string): Promise<string[]> {
   return r.map((x) => x.address);
 }
 
-/** 本文を、上限を超えたら読むのをやめて文字にする */
-async function readCapped(res: Response, max: number): Promise<string | null> {
+/** https の通信を、確かめたアドレスに固定して行う。名前は引き直さない(lookup はそのアドレスだけを返す)。リダイレクトは追わない。証明書の確認は初期設定のまま */
+export function pinnedHttpsFetch(
+  request: typeof httpsRequest = httpsRequest,
+): FetchLike {
+  return (url, init, pin) =>
+    new Promise<Response>((resolve, reject) => {
+      if (!pin) return reject(new Error("pin required"));
+      const u = new URL(url);
+      const hostIsIp = isIP(u.hostname.replace(/^\[|\]$/g, "")) !== 0;
+      const headers: Record<string, string> = {};
+      new Headers(init.headers).forEach((v, k) => (headers[k] = v));
+      const options: RequestOptions = {
+        method: init.method ?? "GET",
+        host: pin.hostname.replace(/^\[|\]$/g, ""),
+        port: u.port ? Number(u.port) : 443,
+        path: u.pathname + u.search,
+        headers,
+        agent: false,
+        signal: init.signal ?? undefined,
+        // 接続のときに名前を引き直さない: 確かめた公開のアドレスだけを返す
+        lookup: ((
+          _h: string,
+          opts: { all?: boolean },
+          cb: (...a: unknown[]) => void,
+        ) =>
+          opts?.all
+            ? cb(null, [{ address: pin.address, family: pin.family }])
+            : cb(null, pin.address, pin.family)) as RequestOptions["lookup"],
+        ...(hostIsIp ? {} : { servername: pin.hostname }),
+      };
+      const req = request(options, (res) => {
+        const outHeaders = new Headers();
+        for (const [k, v] of Object.entries(res.headers)) {
+          if (v === undefined) continue;
+          try {
+            for (const one of Array.isArray(v) ? v : [v])
+              outHeaders.append(k, one);
+          } catch {
+            // 不正なヘッダーは捨てる
+          }
+        }
+        const status = res.statusCode ?? 0;
+        const noBody = status === 204 || status === 205 || status === 304;
+        if (noBody) res.resume();
+        resolve(
+          new Response(
+            noBody
+              ? null
+              : (Readable.toWeb(res) as unknown as ReadableStream<Uint8Array>),
+            { status, headers: outHeaders },
+          ),
+        );
+      });
+      req.on("error", reject);
+      req.end();
+    });
+}
+
+/** 本文を、上限を超えたら(または締め切りを過ぎたら)読むのをやめて文字にする */
+async function readCapped(
+  res: Response,
+  max: number,
+  signal?: AbortSignal,
+): Promise<string | null> {
   const len = Number(res.headers.get("content-length"));
   if (Number.isFinite(len) && len > max) return null;
   if (!res.body) return "";
   const reader = res.body.getReader();
   const chunks: Uint8Array[] = [];
   let total = 0;
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    total += value.byteLength;
-    if (total > max) {
-      await reader.cancel().catch(() => {});
-      return null;
-    }
-    chunks.push(value);
+  const onAbort = () => void reader.cancel().catch(() => {});
+  signal?.addEventListener("abort", onAbort, { once: true });
+  try {
+    return await readLoop();
+  } finally {
+    signal?.removeEventListener("abort", onAbort);
   }
-  return Buffer.concat(chunks).toString("utf8");
+  async function readLoop(): Promise<string | null> {
+    for (;;) {
+      if (signal?.aborted) throw new Error("timeout");
+      const { done, value } = await reader.read();
+      if (signal?.aborted) throw new Error("timeout");
+      if (done) break;
+      total += value.byteLength;
+      if (total > max) {
+        await reader.cancel().catch(() => {});
+        return null;
+      }
+      chunks.push(value);
+    }
+    return Buffer.concat(chunks).toString("utf8");
+  }
+}
+
+/** 締め切りまでに終わらなければ、待つのをやめる(終わっていない処理は、あとで終わっても何も起こさない) */
+function raceDeadline<T>(p: Promise<T>, signal: AbortSignal): Promise<T> {
+  p.catch(() => {});
+  return new Promise<T>((resolve, reject) => {
+    if (signal.aborted) return reject(new Error("timeout"));
+    const onAbort = () => reject(new Error("timeout"));
+    signal.addEventListener("abort", onAbort, { once: true });
+    p.then(
+      (v) => {
+        signal.removeEventListener("abort", onAbort);
+        resolve(v);
+      },
+      (e) => {
+        signal.removeEventListener("abort", onAbort);
+        reject(e);
+      },
+    );
+  });
 }
 
 /** MyCRM のサイト連携を読む。失敗は種類(kind)だけを返す */
-export async function fetchSiteData(conn: { url: string; key: string }, deps: Deps = {}): Promise<FetchResult> {
+export async function fetchSiteData(
+  conn: { url: string; key: string },
+  deps: Deps = {},
+): Promise<FetchResult> {
   const allowLocal = deps.allowLocal ?? allowLocalTargets();
   const checked = checkMycrmUrl(conn.url, { allowLocal });
   if (!checked.ok) return { ok: false, kind: "url" };
   const origin = checked.origin;
-  const doFetch = deps.fetch ?? fetch;
+  // 締め切りは 1 つ: 名前を引く所から本文を読み終わるまで
+  const signal = AbortSignal.timeout(deps.timeoutMs ?? FETCH_TIMEOUT_MS);
+  const doFetch: FetchLike =
+    deps.fetch ??
+    (allowLocal
+      ? (url, init) => fetch(url, init)
+      : pinnedHttpsFetch(deps.httpsRequest));
   try {
+    let pin: Pin | undefined;
     if (!allowLocal) {
-      // 公開の名前が内側のアドレスを指していないか(DNS の引き直しによる内側への通信を防ぐ)
-      const addrs = await (deps.resolve ?? defaultResolve)(new URL(origin).hostname);
-      if (addrs.length === 0 || addrs.some(isPrivateAddress)) return { ok: false, kind: "url" };
+      // 公開の名前が内側のアドレスを指していないか。確かめたアドレスに、そのまま繋ぐ(DNS の引き直しによる内側への通信を防ぐ)
+      const hostname = new URL(origin).hostname;
+      const addrs = await raceDeadline(
+        (deps.resolve ?? defaultResolve)(hostname),
+        signal,
+      );
+      if (addrs.length === 0 || addrs.some(isPrivateAddress))
+        return { ok: false, kind: "url" };
+      const family = isIP(addrs[0].replace(/^\[|\]$/g, ""));
+      if (family !== 4 && family !== 6) return { ok: false, kind: "url" };
+      pin = { address: addrs[0].replace(/^\[|\]$/g, ""), family, hostname };
     }
-    const res = await doFetch(origin + SITE_DATA_PATH, {
-      method: "GET",
-      headers: { Authorization: `Bearer ${conn.key}`, Accept: "application/json" },
-      redirect: "manual",
-      cache: "no-store",
-      signal: AbortSignal.timeout(deps.timeoutMs ?? FETCH_TIMEOUT_MS),
-    });
+    if (signal.aborted) throw new Error("timeout"); // 締め切りを過ぎたら、通信は始めない
+    const res = await raceDeadline(
+      doFetch(
+        origin + SITE_DATA_PATH,
+        {
+          method: "GET",
+          headers: {
+            Authorization: `Bearer ${conn.key}`,
+            Accept: "application/json",
+          },
+          redirect: "manual",
+          cache: "no-store",
+          signal,
+        },
+        pin,
+      ),
+      signal,
+    );
     if (res.status >= 300 && res.status < 400) {
       await res.body?.cancel().catch(() => {});
       return { ok: false, kind: "redirect", status: res.status };
@@ -96,7 +237,7 @@ export async function fetchSiteData(conn: { url: string; key: string }, deps: De
       await res.body?.cancel().catch(() => {});
       return { ok: false, kind: "invalid", status: 200 };
     }
-    const body = await readCapped(res, deps.maxBytes ?? MAX_BODY_BYTES);
+    const body = await readCapped(res, deps.maxBytes ?? MAX_BODY_BYTES, signal);
     if (body === null) return { ok: false, kind: "invalid", status: 200 };
     let json: unknown;
     try {

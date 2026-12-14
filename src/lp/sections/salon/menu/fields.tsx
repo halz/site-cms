@@ -3,7 +3,7 @@
 import { AdminLink, type FieldsProps, MycrmFixNote } from "@/lp/editor/field-kit";
 import { EyebrowField, TextField, Toggle } from "@/lp/editor/fields";
 import { groupInReceivedOrder } from "./group";
-import { MENU_CATEGORIES, MENU_CATEGORY_LABELS, yen } from "@/lp/host/format";
+import { MENU_CATEGORIES, menuCategoryLabel, yen } from "@/lp/host/format";
 
 /** 編集画面の「内容」の欄 */
 export function MenuFields({ section, doc, data, set }: FieldsProps<"menu">) {
@@ -30,7 +30,7 @@ export function MenuFields({ section, doc, data, set }: FieldsProps<"menu">) {
           .filter((g) => g.items.length)
           .map((g, gi) => (
             <div key={`${g.c}-${gi}`} className="space-y-1">
-              <p className="text-[11px] font-medium tracking-wide text-subtle">{MENU_CATEGORY_LABELS[g.c] ?? g.c}</p>
+              <p className="text-[11px] font-medium tracking-wide text-subtle">{menuCategoryLabel(g.c)}</p>
               {g.items.map((m) => (
                 <label key={m.id} className="flex items-center gap-2 text-[13px]">
                   <input type="checkbox" checked={!p.hiddenMenuIds.includes(m.id)} onChange={(e) => toggleMenu(m.id, e.target.checked)} className="size-4 accent-[var(--accent)]" />

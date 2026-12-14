@@ -62,8 +62,7 @@ beforeEach(async () => {
 afterEach(() => vi.unstubAllGlobals());
 
 async function connect(enabled = true) {
-  await store.saveConn({ enabled, url: URL1 });
-  await store.saveKey(KEY);
+  await store.saveSettings({ enabled, url: URL1, key: KEY });
   return sync.importMycrm({ force: true });
 }
 
@@ -103,7 +102,7 @@ describe("data.load", () => {
 
   it("スイッチをオフにすると、元の状態に戻る(キーと内容は残る)", async () => {
     await connect();
-    await store.saveConn({ enabled: false, url: URL1 });
+    await store.saveSettings({ enabled: false, url: URL1 });
     const d = await data.load({ live: false });
     expect(d.menus).toEqual([]);
     expect(d.booking).toEqual({ enabled: false, url: "" });

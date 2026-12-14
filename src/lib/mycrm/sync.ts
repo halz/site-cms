@@ -20,16 +20,24 @@ export type ImportOutcome =
 export async function importMycrm(opts: { force: boolean }): Promise<ImportOutcome> {
   const conn = await getConn();
   if (!conn?.enabled || !conn.url) return { status: "off" };
-  if (!opts.force && isFreshImport(await getImportRow())) return { status: "skipped" };
+  // 前の宛先の行が残っているとき(まだ作り直していない)は、新しい扱い。10 分の決まりは、いまの宛先の行にだけ使う
+  const imp = await getImportRow();
+  if (!opts.force && imp?.origin === conn.url && isFreshImport(imp)) return { status: "skipped" };
   const key = await getKey();
   if (!key) return { status: "no_key" };
-  const syncId = await claimImport(conn.url, opts.force);
-  if (!syncId) return { status: opts.force ? "busy" : "skipped" };
+  // 印は、読んだ設定(URL・世代)のままのときだけ付く。読んだあとに設定が変わっていたら、印は付かず、何も書かない
+  const ticket = await claimImport({ url: conn.url, gen: conn.gen }, opts.force);
+  if (!ticket) {
+    // 印が付かなかった理由が「読んだあとに設定が変わった」なら、取り込み中ではなく「捨てた」(新しい設定での取り込みは、すぐ始められる)
+    const now = await getConn();
+    if (!now?.enabled || now.url !== conn.url || now.gen !== conn.gen) return { status: "discarded" };
+    return { status: opts.force ? "busy" : "skipped" };
+  }
   const res = await fetchSiteData({ url: conn.url, key });
   if (res.ok) {
-    return (await finishImportOk(syncId, res.snapshot)) ? { status: "ok", snapshot: res.snapshot } : { status: "discarded" };
+    return (await finishImportOk(ticket, res.snapshot)) ? { status: "ok", snapshot: res.snapshot } : { status: "discarded" };
   }
-  const wrote = await finishImportFail(syncId, { kind: res.kind, status: res.status, at: new Date().toISOString() });
+  const wrote = await finishImportFail(ticket, { kind: res.kind, status: res.status, at: new Date().toISOString() });
   if (!wrote) return { status: "discarded" };
   // ログには、種類だけ(キー・URL・応答の中身は出さない)
   console.warn(`[mycrm] import failed: ${res.kind}${res.status ? ` (${res.status})` : ""}`);

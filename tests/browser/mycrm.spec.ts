@@ -305,6 +305,11 @@ async function shotSettings(page: Page) {
       await page.evaluate((t) => { document.documentElement.dataset.theme = t; }, theme);
       const over = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
       expect(over, `幅 ${w}・${theme}: 横にはみ出さない`).toBeLessThanOrEqual(0);
+      // URL・キーの欄も、ほかの設定の欄と同じ高さ(44px 以上)。幅 767px 以下では touch:min-h-11 が効く
+      for (const id of ["#mycrm-url", "#mycrm-key"]) {
+        const box = await page.locator(id).boundingBox();
+        if (box) expect(box.height, `幅 ${w}・${theme}: ${id} は 44px 以上`).toBeGreaterThanOrEqual(43.5);
+      }
       for (const b of await page.locator("main button").all()) {
         const box = await b.boundingBox();
         if (box) expect(box.height, "ボタンは 44px 以上").toBeGreaterThanOrEqual(43.5);

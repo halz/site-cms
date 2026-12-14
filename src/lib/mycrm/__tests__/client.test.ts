@@ -79,9 +79,10 @@ describe("fetchSiteData: 通信のきまり", () => {
   it("失敗の文面は、決まった文(キー・URL・応答の中身を含まない)", async () => {
     const r = await run((async () => json(`{"secret":"${KEY}"`)) as unknown as typeof fetch);
     expect(JSON.stringify(r)).not.toContain(KEY);
-    expect(FAIL_MESSAGES.unauthorized).toBe("キーが違うか、MyCRM 側で取り消されています。MyCRM の「サイト連携」でキーを確かめてください");
+    expect(FAIL_MESSAGES.unauthorized).toBe("キーが違うか、MyCRM 側で取り消されています。MyCRM の「サイト連携」でキーを確かめてください(URL の間違いでも同じ表示になります)");
     expect(FAIL_MESSAGES.not_found).toBe("MyCRM 側の連携がオフか、キーがまだ発行されていません(URL の間違いでも同じ表示になります)");
-    expect(FAIL_MESSAGES.unreachable).toBe("MyCRM に届きませんでした。URL を確かめてください");
+    expect(FAIL_MESSAGES.unreachable).toBe("MyCRM に届きませんでした。URL を確かめて、MyCRM が動いているかも確かめてください");
+    expect(FAIL_MESSAGES.http_error).toBe(FAIL_MESSAGES.unreachable);
     expect(FAIL_MESSAGES.invalid).toBe("MyCRM から受け取った内容を読めませんでした");
   });
 });
