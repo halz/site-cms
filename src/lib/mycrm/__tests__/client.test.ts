@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 
 vi.mock("server-only", () => ({}));
 
-import { FAIL_MESSAGES, fetchSiteData, MAX_BODY_BYTES } from "../client";
+import { FAIL_MESSAGES, fetchSiteData, MAX_BODY_BYTES, putSiteStatus } from "../client";
 
 const ORIGIN = "https://crm.example.com";
 const KEY = "mycrm_TESTKEY0123456789abcdef";
@@ -109,5 +109,70 @@ describe("fetchSiteData: 宛先の制限", () => {
     const r = await fetchSiteData({ url: "http://localhost:4010", key: KEY }, { fetch: f as unknown as typeof fetch, allowLocal: true });
     expect(r.ok).toBe(true);
     expect((f.mock.calls[0] as unknown as [string])[0]).toBe("http://localhost:4010/api/integration/v1/site-data");
+  });
+});
+
+describe("putSiteStatus: 状態の通知(PUT)", () => {
+  const payloadObj = { version: 1, adminUrl: null, siteEnabled: true, siteUrl: null, pagesTotal: 0, pages: [] };
+  const payload = JSON.stringify(payloadObj); // putSiteStatus は、組み立て済みの文字列をそのまま送る
+  const put = (f: typeof fetch, extra: Parameters<typeof putSiteStatus>[2] = {}) => putSiteStatus({ url: ORIGIN, key: KEY }, payload, { fetch: f, resolve: publicDns, allowLocal: false, ...extra });
+  const status = (n: number) => (async () => new Response('{"secret":"x"}', { status: n })) as unknown as typeof fetch;
+
+  it("宛先は origin + /api/integration/v1/site-status。PUT・JSON・キーは Authorization だけ。リダイレクトは追わない・キャッシュしない・打ち切りの合図つき", async () => {
+    const f = vi.fn(async () => json({ ok: true }));
+    expect(await put(f as unknown as typeof fetch)).toEqual({ ok: true });
+    const [url, init] = f.mock.calls[0] as unknown as [string, RequestInit];
+    expect(url).toBe(`${ORIGIN}/api/integration/v1/site-status`);
+    expect(init.method).toBe("PUT");
+    expect(init.redirect).toBe("manual");
+    expect(init.cache).toBe("no-store");
+    expect(init.signal).toBeInstanceOf(AbortSignal);
+    const h = init.headers as Record<string, string>;
+    expect(h.Authorization).toBe(`Bearer ${KEY}`);
+    expect(h["Content-Type"]).toBe("application/json");
+    expect(String(init.body)).toBe(payload);
+    expect(JSON.parse(String(init.body))).toEqual(payloadObj);
+    expect(url).not.toContain(KEY);
+    expect(String(init.body)).not.toContain(KEY);
+  });
+
+  it("返事の本文は読まない(閉じるだけ)", async () => {
+    const cancel = vi.fn(async () => {});
+    const text = vi.fn();
+    const res = { status: 200, headers: new Headers(), body: { cancel }, text, json: text, arrayBuffer: text } as unknown as Response;
+    expect(await put((async () => res) as unknown as typeof fetch)).toEqual({ ok: true });
+    expect(cancel).toHaveBeenCalled();
+    expect(text).not.toHaveBeenCalled();
+  });
+
+  it("200 以外は、決まった種類: 404・405 = unsupported / 401 = unauthorized / 3xx = redirect / 500 = http_error / 届かない = unreachable", async () => {
+    expect(await put(status(404))).toEqual({ ok: false, kind: "unsupported", status: 404 });
+    expect(await put(status(405))).toEqual({ ok: false, kind: "unsupported", status: 405 });
+    expect(await put(status(401))).toEqual({ ok: false, kind: "unauthorized", status: 401 });
+    for (const s of [301, 302, 307, 308]) expect(await put(status(s)), String(s)).toEqual({ ok: false, kind: "redirect", status: s });
+    expect(await put(status(500))).toEqual({ ok: false, kind: "http_error", status: 500 });
+    expect(await put(status(413))).toEqual({ ok: false, kind: "http_error", status: 413 });
+    expect(await put((async () => { throw new TypeError("fetch failed"); }) as unknown as typeof fetch)).toEqual({ ok: false, kind: "unreachable" });
+  });
+
+  it("返事が来なければ打ち切って unreachable", async () => {
+    const f = vi.fn((_u: string, init: RequestInit) => new Promise<Response>((_res, rej) => init.signal?.addEventListener("abort", () => rej(new DOMException("timeout", "TimeoutError")))));
+    expect(await put(f as unknown as typeof fetch, { timeoutMs: 30 })).toEqual({ ok: false, kind: "unreachable" });
+  });
+
+  it("URL の決まりに合わなければ、通信しない(http・内側の IP)。結果にキー・返事の中身は入らない", async () => {
+    for (const url of ["http://crm.example.com", "https://10.0.0.1"]) {
+      const f = vi.fn();
+      const r = await putSiteStatus({ url, key: KEY }, payload, { fetch: f as unknown as typeof fetch, resolve: publicDns, allowLocal: false });
+      expect(r, url).toMatchObject({ ok: false, kind: "url" });
+      expect(f, url).not.toHaveBeenCalled();
+    }
+    expect(JSON.stringify(await put(status(500)))).not.toContain("secret");
+  });
+
+  it("手元の確認用(allowLocal)では、http://localhost に送れる", async () => {
+    const f = vi.fn(async () => json({ ok: true }));
+    expect(await putSiteStatus({ url: "http://localhost:4010", key: KEY }, payload, { fetch: f as unknown as typeof fetch, allowLocal: true })).toEqual({ ok: true });
+    expect((f.mock.calls[0] as unknown as [string])[0]).toBe("http://localhost:4010/api/integration/v1/site-status");
   });
 });

@@ -2,13 +2,14 @@ import "server-only";
 import { eq, inArray, sql } from "drizzle-orm";
 import { db } from "@/db/client";
 import { settings } from "@/db/schema";
-import type { FailKind } from "./format";
+import type { FailKind, StatusFailKind } from "./format";
 import { type MycrmSnapshot, storedSnapshotSchema } from "./schema";
 
 // MyCRM 連携の保存(設定テーブルの 3 行。新しい表は作らない)
 //   mycrm        = { enabled, url(origin), gen }   gen = 「設定の世代」。URL・キー・スイッチが変わるたびに新しい値にする(下の「世代」を見る)
 //   mycrm_key    = { key, last4 }   キーだけ別の行にする(公開ページの経路からは、キーの行を読まない)
-//   mycrm_import = { origin, fetchedAt, data, lastAttemptAt, lastError, syncId, syncStartedAt }
+//   mycrm_import = { origin, fetchedAt, data, lastAttemptAt, lastError, syncId, syncStartedAt, statusSentAt, statusError }
+//     statusSentAt / statusError = 取り込みのあとに MyCRM へ自分の状態を送った結果(送れた時刻 / 最後の失敗の種類だけ)
 // キーは、この行以外のどこにも書かない(画面・ブラウザーへ送る内容・ログ・監査ログに出さない)
 //
 // 世代(gen): 取り込みは「設定を読む → 印を付ける(claim) → 通信する → 結果を書く」の順に進む。この間に設定(URL・キー・スイッチ・解除)が変わったら、
@@ -26,6 +27,8 @@ export type MycrmConn = { enabled: boolean; url: string; gen: string | null };
 /** 取り込みの「印」。この印を持つ取り込みだけが、結果を書ける */
 export type ImportTicket = { id: string; url: string; gen: string | null };
 export type ImportError = { kind: FailKind; status?: number; at: string };
+/** MyCRM へ状態を送ったときの失敗(種類だけ。キー・URL・返事の中身は持たない) */
+export type StatusError = { kind: StatusFailKind; status?: number; at: string };
 export type ImportRow = {
   origin: string;
   fetchedAt: string | null;
@@ -34,6 +37,8 @@ export type ImportRow = {
   lastError: ImportError | null;
   syncId: string | null;
   syncStartedAt: string | null;
+  statusSentAt: string | null;
+  statusError: StatusError | null;
 };
 
 async function readRow(key: string): Promise<unknown> {
@@ -78,7 +83,7 @@ export async function getKeyLast4(): Promise<string | null> {
  * 設定を保存する(スイッチ・URL・キー)。全部入るか、全部入らないか(1 回の batch)。保存のたびに「世代」を新しくする。
  *  - URL が変わったら、前の宛先から取り込んだ内容を消す。
  *  - どの変更でも、取り込み中の印を消す(古い取り込みは結果を書けなくなり、新しい取り込みはすぐ始められる)
- *  - キーが変わったら、前のキーの失敗の記録も消す
+ *  - キーが変わったら、前のキーの失敗の記録(状態を送った結果も)も消す
  * 失敗したら、決まった文の MycrmSaveError を投げる(DB のエラーの文にはキーの全文が入りうるので、もとの例外は捨てる。ログにも出さない)
  */
 export async function saveSettings(input: { enabled: boolean; url: string; key?: string }): Promise<void> {
@@ -88,7 +93,7 @@ export async function saveSettings(input: { enabled: boolean; url: string; key?:
     db.run(sql`DELETE FROM settings WHERE key = ${IMPORT_KEY} AND json_extract(value, '$.origin') IS NOT ${input.url}`),
     input.key
       ? db.run(
-          sql`UPDATE settings SET value = json_set(value, '$.lastError', json('null'), '$.lastAttemptAt', json('null'), '$.syncId', json('null'), '$.syncStartedAt', json('null')) WHERE key = ${IMPORT_KEY}`,
+          sql`UPDATE settings SET value = json_set(value, '$.lastError', json('null'), '$.lastAttemptAt', json('null'), '$.syncId', json('null'), '$.syncStartedAt', json('null'), '$.statusSentAt', json('null'), '$.statusError', json('null')) WHERE key = ${IMPORT_KEY}`,
         )
       : db.run(sql`UPDATE settings SET value = json_set(value, '$.syncId', json('null'), '$.syncStartedAt', json('null')) WHERE key = ${IMPORT_KEY}`),
   ];
@@ -111,6 +116,8 @@ export async function getImportRow(): Promise<ImportRow | null> {
     lastError: v.lastError && typeof v.lastError === "object" ? (v.lastError as ImportError) : null,
     syncId: typeof v.syncId === "string" ? v.syncId : null,
     syncStartedAt: typeof v.syncStartedAt === "string" ? v.syncStartedAt : null,
+    statusSentAt: typeof v.statusSentAt === "string" ? v.statusSentAt : null,
+    statusError: v.statusError && typeof v.statusError === "object" ? (v.statusError as StatusError) : null,
   };
 }
 
@@ -131,7 +138,7 @@ export async function claimImport(conn: { url: string; gen: string | null }, for
   const nowIso = now.toISOString();
   const lockLimit = new Date(now.getTime() - LOCK_MINUTES * 60_000).toISOString();
   const fresh = new Date(now.getTime() - FRESH_MINUTES * 60_000).toISOString();
-  const init: ImportRow = { origin: conn.url, fetchedAt: null, data: null, lastAttemptAt: null, lastError: null, syncId: null, syncStartedAt: null };
+  const init: ImportRow = { origin: conn.url, fetchedAt: null, data: null, lastAttemptAt: null, lastError: null, syncId: null, syncStartedAt: null, statusSentAt: null, statusError: null };
   const current = connMatches(conn.url, conn.gen);
   const results = await db.batch([
     db.run(sql`DELETE FROM settings WHERE key = ${IMPORT_KEY} AND json_extract(value, '$.origin') IS NOT ${conn.url} AND ${current}`),
@@ -160,6 +167,26 @@ export async function finishImportFail(ticket: ImportTicket, error: ImportError)
   const res = await db.run(sql`
     UPDATE settings SET value = json_set(value, '$.lastError', json(${JSON.stringify(error)}), '$.syncId', json('null'), '$.syncStartedAt', json('null'))
     WHERE key = ${IMPORT_KEY} AND json_extract(value, '$.syncId') = ${ticket.id} AND ${connMatches(ticket.url, ticket.gen)}`);
+  return res.rowsAffected === 1;
+}
+
+/**
+ * 状態を MyCRM へ送った結果を書く(成功なら時刻、失敗なら種類だけ)。
+ * 取り込みの印はもう無いので、「いまの設定が、送るときに読んだ設定(URL・世代)のまま」のときだけ書く。
+ * 設定の保存・切り替え・解除のたびに世代が変わるので、キーを変えたあとに古い結果が残ることはない。書いたら true
+ */
+export async function recordStatusResult(
+  conn: { url: string; gen: string | null },
+  result: { ok: true } | { ok: false; error: StatusError },
+  now = new Date(),
+): Promise<boolean> {
+  const res = result.ok
+    ? await db.run(sql`
+        UPDATE settings SET value = json_set(value, '$.statusSentAt', ${now.toISOString()}, '$.statusError', json('null'))
+        WHERE key = ${IMPORT_KEY} AND json_extract(value, '$.origin') = ${conn.url} AND ${connMatches(conn.url, conn.gen)}`)
+    : await db.run(sql`
+        UPDATE settings SET value = json_set(value, '$.statusError', json(${JSON.stringify(result.error)}))
+        WHERE key = ${IMPORT_KEY} AND json_extract(value, '$.origin') = ${conn.url} AND ${connMatches(conn.url, conn.gen)}`);
   return res.rowsAffected === 1;
 }
 

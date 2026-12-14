@@ -14,3 +14,11 @@ export function invalidateLpInAction(): void {
 export function invalidateLpInRoute(): void {
   revalidateTag(LP_CACHE_TAG, "max");
 }
+
+/**
+ * 公開ページの表示のあと(after)に呼ぶ。MyCRM の自動の取り込みで内容が変わったとき、次に開いたページが古い内容を 1 度も出さないようにする
+ * (expire: 0 = 古いキャッシュは返さず、次の 1 回で作り直す)。表示のあとの処理の中で呼ぶので、画面を開いている人には何も起きない
+ */
+export function invalidateLpAfterRender(): void {
+  revalidateTag(LP_CACHE_TAG, { expire: 0 });
+}

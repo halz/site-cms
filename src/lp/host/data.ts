@@ -71,7 +71,22 @@ export const data: LpHost["data"] = {
     if (needed.includes("instagram")) after(() => syncInstagram({ staleMinutes: 60 }));
     // MyCRM: 最後に取り込んでから 10 分以上たっていれば、表示のあとで取り込み直す(同時に来た分は 1 回。失敗しても公開ページには出ない)
     if (needed.some((n) => n === "menus" || n === "staff" || n === "promotions" || n === "booking")) {
-      after(() => importMycrm({ force: false }).then(() => {}, () => {}));
+      after(() =>
+        importMycrm({ force: false }).then(
+          async (r) => {
+            // 取り込んだ内容が変わったときだけ、公開ページのキャッシュを消す(消さないと、最長 1 分は古いメニュー・スタッフのまま)。失敗しても何もしない
+            // (キャッシュ側のファイルは必要になったときだけ読み込む。先頭で読むと、データ層の読み込みの輪が増える)
+            if (r.status === "ok" && r.changed) {
+              try {
+                (await import("@/lp/server/cache")).invalidateLpAfterRender();
+              } catch {
+                /* キャッシュは 1 分で入れ替わる */
+              }
+            }
+          },
+          () => {},
+        ),
+      );
     }
   },
 

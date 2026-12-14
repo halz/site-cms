@@ -1,4 +1,4 @@
-// メニュー・料金(「設定 → メニュー・料金」から自動で反映)
+// メニュー・料金(MyCRM から取り込んだメニューを自動で反映)
 import type { LpSources } from "@/lp/core/doc";
 import { MENU_CATEGORIES, menuCategoryLabel, yen } from "@/lp/host/format";
 import { groupInReceivedOrder } from "./group";
@@ -16,7 +16,7 @@ export function groupMenus(menus: LpSources["menus"], hidden: number[], received
 export function Menu({ section: s, data, text, editing, look: k = LEGACY_LOOK }: SectionProps<"menu">) {
   const p = s.props;
   const groups = groupMenus(data.menus, p.hiddenMenuIds, data.managedBy === "mycrm");
-  const duration = (min: number) => (p.showDuration ? <span className="text-[12px] text-(--lp-muted)">約 {min} 分</span> : null);
+  const duration = (min: number) => (p.showDuration ? <span className="shrink-0 text-[12px] whitespace-nowrap text-(--lp-muted)">約 {min} 分</span> : null);
   return (
     <section className={`${sectionPad} bg-(--lp-surface)`} {...k.at("sec")}>
       <div className={`${wrap} flex flex-col gap-10`} {...k.at("stack")}>
@@ -34,11 +34,11 @@ export function Menu({ section: s, data, text, editing, look: k = LEGACY_LOOK }:
                 <ul className="grid gap-3 @2xl:grid-cols-2 @5xl:grid-cols-3" {...k.at("gap")}>
                   {g.items.map((m) => (
                     <li key={m.id} className="flex flex-col gap-2 rounded-2xl bg-(--lp-bg) p-5" {...k.at("shape")}>
-                      <p className={`text-[16px] leading-snug font-semibold${k.cls("lp-strong")}`}>{m.name}</p>
+                      <p className={`text-[16px] leading-snug font-semibold [overflow-wrap:anywhere]${k.cls("lp-strong")}`}>{m.name}</p>
                       {m.description && <p className="text-[13px] leading-relaxed whitespace-pre-line text-(--lp-muted)">{m.description}</p>}
                       <p className="mt-auto flex items-baseline justify-between gap-3 pt-2">
                         {duration(m.durationMin) ?? <span />}
-                        <span className={`text-[18px] leading-none font-semibold tabular-nums${k.cls("lp-latin")}`}>{yen(m.price)}</span>
+                        <span className={`shrink-0 text-[18px] leading-none font-semibold whitespace-nowrap tabular-nums${k.cls("lp-latin")}`}>{yen(m.price)}</span>
                       </p>
                     </li>
                   ))}
@@ -55,10 +55,10 @@ export function Menu({ section: s, data, text, editing, look: k = LEGACY_LOOK }:
                   {g.items.map((m) => (
                     <li key={m.id} className="border-b border-(--lp-line) py-4" {...k.at("row")}>
                       <div className="flex items-baseline gap-3">
-                        <p className={`text-[15px] leading-snug font-medium @3xl:text-[16px]${k.cls("lp-strong")}`}>{m.name}</p>
+                        <p className={`min-w-0 text-[15px] leading-snug font-medium [overflow-wrap:anywhere] @3xl:text-[16px]${k.cls("lp-strong")}`}>{m.name}</p>
                         <span className="min-w-4 flex-1 border-b border-dotted border-(--lp-muted)/50" aria-hidden />
                         {duration(m.durationMin)}
-                        <p className={`text-[16px] leading-none font-semibold tabular-nums${k.cls("lp-latin")}`}>{yen(m.price)}</p>
+                        <p className={`shrink-0 text-[16px] leading-none font-semibold whitespace-nowrap tabular-nums${k.cls("lp-latin")}`}>{yen(m.price)}</p>
                       </div>
                       {m.description && <p className="mt-1.5 text-[13px] leading-relaxed whitespace-pre-line text-(--lp-muted)">{m.description}</p>}
                     </li>

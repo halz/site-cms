@@ -362,28 +362,28 @@ exports[`セクションの表示(種類 × デザイン案) > map / wide 1`] = 
 
 exports[`セクションの表示(種類 × デザイン案) > menu / cards 1`] = `
 {
-  "editing": "2386 156358eb7e331558",
+  "editing": "2623 9196ba5997330017",
   "emptyEditing": "599 b239f5cb23ee9500",
   "emptyPublic": "599 b239f5cb23ee9500",
-  "public": "2386 156358eb7e331558",
+  "public": "2623 9196ba5997330017",
 }
 `;
 
 exports[`セクションの表示(種類 × デザイン案) > menu / columns 1`] = `
 {
-  "editing": "2429 a35a8ae0106cad58",
+  "editing": "2690 ef0ab136575c8076",
   "emptyEditing": "628 70885d7b870cadc1",
   "emptyPublic": "628 70885d7b870cadc1",
-  "public": "2429 a35a8ae0106cad58",
+  "public": "2690 ef0ab136575c8076",
 }
 `;
 
 exports[`セクションの表示(種類 × デザイン案) > menu / list 1`] = `
 {
-  "editing": "2425 7dc161bde2bcfbd7",
+  "editing": "2686 6bbd70e342f8a698",
   "emptyEditing": "624 33aa9ae036157510",
   "emptyPublic": "624 33aa9ae036157510",
-  "public": "2425 7dc161bde2bcfbd7",
+  "public": "2686 6bbd70e342f8a698",
 }
 `;
 
@@ -597,7 +597,7 @@ exports[`セクションの表示(種類 × デザイン案) > sns / links 1`] =
 exports[`セクションの表示(種類 × デザイン案) > staff / cards 1`] = `
 {
   "editing": "1794 433d7638ec37d197",
-  "emptyEditing": "548 e4b34e8cceeecae1",
+  "emptyEditing": "544 ee096b44855984be",
   "emptyPublic": "0 e3b0c44298fc1c14",
   "public": "1794 433d7638ec37d197",
 }
@@ -606,7 +606,7 @@ exports[`セクションの表示(種類 × デザイン案) > staff / cards 1`]
 exports[`セクションの表示(種類 × デザイン案) > staff / circle 1`] = `
 {
   "editing": "1863 d55fa8bc00442540",
-  "emptyEditing": "559 06beb94d3f6e9627",
+  "emptyEditing": "555 fe4ef3e91b5eebaf",
   "emptyPublic": "0 e3b0c44298fc1c14",
   "public": "1863 d55fa8bc00442540",
 }
@@ -714,16 +714,16 @@ exports[`セクションの表示(種類 × デザイン案) > works / table 1`]
 exports[`ページ全体の表示 > 14 種類を並べたページ(parallax) 1`] = `
 {
   "empty": "13869 e2b00ce7163ebd84",
-  "moving": "28527 9215a81dc6aefa0b",
-  "still": "28503 07577580f9ba6013",
+  "moving": "28788 a14682c31d45a0f2",
+  "still": "28764 21ef8cca650ce492",
 }
 `;
 
 exports[`ページ全体の表示 > 14 種類を並べたページ(standard) 1`] = `
 {
   "empty": "13478 62bde3e2c4403d53",
-  "moving": "28136 bc7f708f07c1b355",
-  "still": "28112 67676f3933b9efd9",
+  "moving": "28397 665367e6eb9eafac",
+  "still": "28373 64a8528e42ccaa8b",
 }
 `;
 

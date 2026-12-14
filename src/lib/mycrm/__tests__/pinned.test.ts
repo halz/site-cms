@@ -7,7 +7,7 @@ import { describe, expect, it, vi } from "vitest";
 
 vi.mock("server-only", () => ({}));
 
-import { fetchSiteData, pinnedHttpsFetch } from "../client";
+import { fetchSiteData, pinnedHttpsFetch, putSiteStatus } from "../client";
 
 const HOST = "crm.example.com";
 const ORIGIN = `https://${HOST}`;
@@ -28,10 +28,12 @@ type LookupFn = (host: string, opts: { all?: boolean }, cb: (...a: unknown[]) =>
 function fakeNet(opts: { dnsAtConnect?: () => string; status?: number; body?: string; headers?: Record<string, string> } = {}) {
   const connectedTo: string[] = [];
   const calls: RequestOptions[] = [];
+  const bodies: unknown[] = [];
   const request = ((o: RequestOptions, cb: (res: unknown) => void) => {
     calls.push(o);
-    const req = new EventEmitter() as EventEmitter & { end: () => void };
-    req.end = () => {
+    const req = new EventEmitter() as EventEmitter & { end: (b?: unknown) => void };
+    req.end = (b?: unknown) => {
+      bodies.push(b);
       const lookup = o.lookup as unknown as LookupFn | undefined;
       const connect = (address: string) => {
         connectedTo.push(address);
@@ -46,7 +48,7 @@ function fakeNet(opts: { dnsAtConnect?: () => string; status?: number; body?: st
     };
     return req;
   }) as unknown as typeof import("node:https").request;
-  return { request, connectedTo, calls };
+  return { request, connectedTo, calls, bodies };
 }
 
 describe("1-1: 確かめた公開のアドレスに固定して繋ぐ", () => {
@@ -477,5 +479,38 @@ describe("2-1(直し 3 回目): Content-Length が大きすぎて返すときも
       { resolve: async () => [PUBLIC_IP], allowLocal: false, fetch: f },
     );
     expect(r).toMatchObject({ ok: false, kind: "invalid" });
+  });
+});
+
+describe("S3a: 状態の通知(PUT)も、同じ守りつきの道を通る", () => {
+  const payload = JSON.stringify({ version: 1, pages: [{ title: "ホーム" }] }); // 組み立て済みの文字列
+
+  it("確かめた公開のアドレスにだけ繋ぎ、本文を送る(content-length つき)。GET は今までどおり本文なし", async () => {
+    const net = fakeNet({ dnsAtConnect: () => INNER_IP, body: '{"ok":true}' });
+    const resolve = vi.fn(async () => [PUBLIC_IP]);
+    const r = await putSiteStatus({ url: ORIGIN, key: KEY }, payload, { resolve, allowLocal: false, httpsRequest: net.request });
+    expect(r).toEqual({ ok: true });
+    expect(resolve).toHaveBeenCalledTimes(1);
+    expect(net.connectedTo).toEqual([PUBLIC_IP]);
+    const o = net.calls[0];
+    expect(o.method).toBe("PUT");
+    expect(o.path).toBe("/api/integration/v1/site-status");
+    const h = o.headers as Record<string, string>;
+    expect(h.authorization).toBe(`Bearer ${KEY}`);
+    expect(h["content-type"]).toBe("application/json");
+    expect(h["content-length"]).toBe(String(Buffer.byteLength(payload)));
+    expect(net.bodies).toEqual([payload]);
+    // GET(取り込み)は本文なし
+    const net2 = fakeNet();
+    await fetchSiteData({ url: ORIGIN, key: KEY }, { resolve, allowLocal: false, httpsRequest: net2.request });
+    expect(net2.bodies).toEqual([undefined]);
+    expect((net2.calls[0].headers as Record<string, string>)["content-length"]).toBeUndefined();
+  });
+
+  it("名前を引いた先が内側のアドレスなら、送らない(url)", async () => {
+    const net = fakeNet();
+    const r = await putSiteStatus({ url: ORIGIN, key: KEY }, payload, { resolve: async () => [INNER_IP], allowLocal: false, httpsRequest: net.request });
+    expect(r).toMatchObject({ ok: false, kind: "url" });
+    expect(net.calls).toHaveLength(0);
   });
 });

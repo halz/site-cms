@@ -3,6 +3,9 @@ import type { MycrmSnapshot } from "./schema";
 
 export type FailKind = "url" | "unauthorized" | "not_found" | "redirect" | "unreachable" | "http_error" | "invalid";
 
+/** 状態の通知(MyCRM へ送る)の失敗の種類。unsupported = MyCRM がこの機能にまだ対応していない(404・405) */
+export type StatusFailKind = Exclude<FailKind, "not_found" | "invalid"> | "unsupported";
+
 export const FAIL_MESSAGES: Record<FailKind, string> = {
   url: "MyCRM の URL が正しくありません。https:// で始まる、サイトの入り口の URL を入れてください",
   unauthorized: "キーが違うか、MyCRM 側で取り消されています。MyCRM の「サイト連携」でキーを確かめてください(URL の間違いでも同じ表示になります)",
@@ -29,3 +32,13 @@ export function isStale(fetchedAt: string | null, now: Date = new Date(), hours 
 export function hoursSince(iso: string | null, now: Date = new Date()): number | null {
   return iso ? Math.max(0, Math.floor((now.getTime() - Date.parse(iso)) / 3600_000)) : null;
 }
+
+/** 状態の通知の失敗の文面(画面の「MyCRM へ状態を送った時刻」の下に出す。キー・URL は含めない) */
+export const STATUS_FAIL_MESSAGES: Record<StatusFailKind, string> = {
+  url: "MyCRM の URL が正しくありません",
+  unauthorized: "キーが違うか、MyCRM 側で取り消されています",
+  redirect: "MyCRM に届きませんでした(別の場所への転送は追いません)",
+  unreachable: "MyCRM に届きませんでした",
+  http_error: "MyCRM が状態を受け取りませんでした",
+  unsupported: "MyCRM がこの機能にまだ対応していません",
+};
