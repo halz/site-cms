@@ -19,6 +19,8 @@ export function FixTag({ children, tone = "blue", className = "" }: { children: 
 /** 見本の文は、書き換えると一覧・確認から消える(一覧と公開の前の確認の上に、1 行) */
 export const SAMPLE_GONE_NOTE = "見本の文は、1 文字でも書き換えると消えます。";
 
+/** 公開の前の確認の行(幅 640 未満・抜粋のある行だけ): 1 段目 = 項目名 + 札、2 段目 = 抜粋(行の幅いっぱい)。名前を、札と抜粋に挟まれた細い 1 列にしない */
+const ROW_2TIER = "max-sm:grid max-sm:grid-cols-[minmax(0,1fr)_auto] max-sm:gap-x-2 max-sm:gap-y-0.5";
 const SAMPLE_BANNER_KEY = (pageId: number) => `lp-sample-banner:${pageId}`;
 
 /**
@@ -103,8 +105,9 @@ export function FixListPanel({ rows, onPick }: { rows: FixRow[]; onPick: (key: s
   if (!rows.length) return null;
   const hasSample = rows.some((r) => r.kind === "sample");
   const hasEmpty = rows.some((r) => r.kind === "empty");
-  // 見本の文があるときは、下の「見本の文は、1 文字でも書き換えると消えます。」が「書くと消える」を言うので、1 行目は短くする(未入力もあるときだけ、未入力の欄の分を言う)
-  const lead = !hasSample ? "押すと、その欄へ移ります。書くと、この一覧から消えます。" : hasEmpty ? "押すと、その欄へ移ります。未入力の欄は、書くとこの一覧から消えます。" : "押すと、その欄へ移ります。";
+  // 見本の文があるときは、下の「見本の文は、1 文字でも書き換えると消えます。」が「書くと消える」を言うので、1 行目は短くする(未入力もあるときだけ、未入力の欄の分を言う)。
+  // 「消えます」は、下の注意の 1 回だけにする(1 行目は「一覧から外れます」)
+  const lead = !hasSample ? "押すと、その欄へ移ります。書くと、この一覧から外れます。" : hasEmpty ? "押すと、その欄へ移ります。未入力の欄は、書くと一覧から外れます。" : "押すと、その欄へ移ります。";
   return (
     <section className="space-y-2" data-fix-list aria-labelledby="fix-list-title">
       <h3 id="fix-list-title" tabIndex={-1} data-fix-list-title className="section-title outline-none">
@@ -204,16 +207,16 @@ export function PublishCheckDialog({ check, rows, onFix, onPublish, onClose, onP
               {shown.map((r) => (
                 <li key={`${r.key}:${r.kind}`} data-fix-kind={r.kind}>
                   {onPick ? (
-                    <button type="button" onClick={() => onPick(r.key)} className={`flex min-h-11 w-full items-baseline gap-2 px-3 py-2 text-left hover:bg-hover ${FOCUS_RING}`}>
-                      <span className="min-w-0 shrink-0 font-medium max-sm:shrink max-sm:[overflow-wrap:anywhere]">{r.sectionLabel} › {r.name}</span>
-                      {r.excerpt && <span className="min-w-0 truncate text-soft">『{r.excerpt}』</span>}
-                      <FixTag tone={r.kind === "empty" ? "amber" : "blue"} className="ml-auto self-center">{FIX_KIND_LABELS[r.kind]}</FixTag>
+                    <button type="button" onClick={() => onPick(r.key)} className={`flex min-h-11 w-full items-baseline gap-2 px-3 py-2 text-left hover:bg-hover ${r.excerpt ? ROW_2TIER : ""} ${FOCUS_RING}`}>
+                      <span className="min-w-0 shrink-0 font-medium max-sm:shrink max-sm:[overflow-wrap:anywhere] max-sm:[word-break:auto-phrase] max-sm:[line-break:strict]">{r.sectionLabel} › {r.name}</span>
+                      {r.excerpt && <span className="min-w-0 truncate text-soft max-sm:col-span-full max-sm:row-start-2">『{r.excerpt}』</span>}
+                      <FixTag tone={r.kind === "empty" ? "amber" : "blue"} className={`ml-auto self-center ${r.excerpt ? "max-sm:col-start-2 max-sm:row-start-1" : ""}`}>{FIX_KIND_LABELS[r.kind]}</FixTag>
                     </button>
                   ) : (
-                    <p className="flex min-h-11 items-baseline gap-2 px-3 py-2">
-                      <span className="min-w-0 shrink-0 font-medium max-sm:shrink max-sm:[overflow-wrap:anywhere]">{r.sectionLabel} › {r.name}</span>
-                      {r.excerpt && <span className="min-w-0 truncate text-soft">『{r.excerpt}』</span>}
-                      <FixTag tone={r.kind === "empty" ? "amber" : "blue"} className="ml-auto self-center">{FIX_KIND_LABELS[r.kind]}</FixTag>
+                    <p className={`flex min-h-11 items-baseline gap-2 px-3 py-2 ${r.excerpt ? ROW_2TIER : ""}`}>
+                      <span className="min-w-0 shrink-0 font-medium max-sm:shrink max-sm:[overflow-wrap:anywhere] max-sm:[word-break:auto-phrase] max-sm:[line-break:strict]">{r.sectionLabel} › {r.name}</span>
+                      {r.excerpt && <span className="min-w-0 truncate text-soft max-sm:col-span-full max-sm:row-start-2">『{r.excerpt}』</span>}
+                      <FixTag tone={r.kind === "empty" ? "amber" : "blue"} className={`ml-auto self-center ${r.excerpt ? "max-sm:col-start-2 max-sm:row-start-1" : ""}`}>{FIX_KIND_LABELS[r.kind]}</FixTag>
                     </p>
                   )}
                 </li>

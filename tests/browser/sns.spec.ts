@@ -776,7 +776,9 @@ test.describe("電話番号の行(設定の補足の注意書き・番号の途�
       expect(nb!.y, `幅 ${width}: 注意書きは入力欄の下`).toBeGreaterThanOrEqual(ib!.y + ib!.height - 0.5);
       expect(nb!.x, `幅 ${width}: 注意書きは店舗名の欄と同じ左端(2 列ぶんの幅の左端)`).toBeCloseTo(mb!.x, 0);
       expect(nb!.x + nb!.width, `幅 ${width}: 注意書きは電話番号の欄の右端まで(2 列ぶんの幅)`).toBeGreaterThanOrEqual(ib!.x + ib!.width - 1);
-      expect(nb!.width, `幅 ${width}: 半分の幅ではない`).toBeGreaterThan(ib!.width * 1.6);
+      // 決め14(D その 3): 幅 320 は 1 列(欄の幅 = 注意書きの幅)。幅 360 以上は、これまでどおり 2 列ぶんの幅
+      if (width === 320) expect(nb!.width, `幅 ${width}: 1 列なので、注意書きは欄と同じ幅`).toBeGreaterThanOrEqual(ib!.width - 1);
+      else expect(nb!.width, `幅 ${width}: 半分の幅ではない`).toBeGreaterThan(ib!.width * 1.6);
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `幅 ${width}: 横にはみ出さない`).toBe(true);
     }
     // 入力の検査は変えない: 補足つきの文字も、そのまま入れられる
