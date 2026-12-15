@@ -13,6 +13,12 @@ vi.hoisted(() => {
   process.env.ADMIN_PASSWORD = "test-admin-password";
 });
 vi.mock("server-only", () => ({}));
+// 本番の Cookie の確認だけのための差し替え(本番では手元の宛先に通信しないため)。ほかのテストは、本物の確かめをそのまま通す
+const gate = vi.hoisted(() => ({ skipVerify: false }));
+vi.mock("@/lib/mycrm/client", async (orig) => {
+  const m = await orig<typeof import("@/lib/mycrm/client")>();
+  return { ...m, verifyEmbedToken: (...a: Parameters<typeof m.verifyEmbedToken>) => (gate.skipVerify ? Promise.resolve({ ok: true as const }) : m.verifyEmbedToken(...a)) };
+});
 
 const KEY = "mycrm_SECRETKEY0123456789abcdef";
 const URL1 = "http://localhost:4010";
@@ -242,8 +248,9 @@ describe("成功", () => {
   it("本番では Secure を付ける", async () => {
     await connect();
     vi.stubEnv("NODE_ENV", "production");
-    vi.stubEnv("LP_AI_FAKE", "1"); // 手元の http://localhost を許す(ブラウザテストと同じ印)。Secure の確認だけが目的
+    gate.skipVerify = true; // 本番は手元の http://localhost に通信しない(別のテストで確かめる)。ここは Secure の確認だけが目的なので、MyCRM への確かめは「通った」ことにする
     const res = await route.POST(req());
+    gate.skipVerify = false;
     vi.unstubAllEnvs();
     expect(res.headers.get("set-cookie") ?? "").toMatch(/Secure/i);
   });

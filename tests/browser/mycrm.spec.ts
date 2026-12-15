@@ -1,5 +1,7 @@
 // S2: MyCRM 連携(設定 → MyCRM 連携)を、本物の Chromium で確かめる。
-//  ・外へは通信しない: 「偽の MyCRM」を、このテストの中で、手元(127.0.0.1)に立てる。サーバーは LP_AI_FAKE=1 の印で、手元(localhost / 127.0.0.1)の http を許す(本番では許さない)
+//  ・外へは通信しない: 「偽の MyCRM」を、このテストの中で、手元(127.0.0.1 の http)に立てる。製品のコードは本番ビルドのまま、手元の宛先を一切許さない(https の公開の名前だけ)。
+//    そのため、このテストは偽の MyCRM を https://mycrm-fake.test:ポート(.test は予約された実在しない名前)として保存する。名前の解決と https の接続だけを、
+//    テスト用サーバーの起動のときに読み込む tests/browser/net-preload.cjs が手元へ差し替える(製品のコード・ビルドには入っていない)
 //  ・確かめること: スイッチがオフの間は何も送らない / 接続テストの件数 / メニュー・スタッフ・キャンペーンと Web 予約のボタンが公開ページに出る /
 //    MyCRM 側の価格を変えて取り込み直すと公開ページが変わる / 偽の MyCRM を止めても(キー取り消しでも)公開ページは最後の内容のまま・失敗は設定の画面に出る /
 //    スイッチをオフにすると、元の状態(3 つとも空・予約ボタンなし)に戻る / キーの全文が画面・監査ログ・設定の他の行に出ない / スタッフは設定の画面を開けない
@@ -93,7 +95,7 @@ async function startFake() {
     });
   });
   await new Promise<void>((ok) => fake.server!.listen(0, "127.0.0.1", ok));
-  fake.origin = `http://127.0.0.1:${(fake.server!.address() as AddressInfo).port}`;
+  fake.origin = `https://mycrm-fake.test:${(fake.server!.address() as AddressInfo).port}`; // 保存する URL(本番と同じ形)。実際の接続先は net-preload.cjs が 127.0.0.1 に替える
 }
 async function stopFake() {
   const s = fake.server;
@@ -177,6 +179,27 @@ test("1. スイッチがオフ(初期): 公開ページは空のまま・MyCRM �
   await expect(page.getByLabel("MyCRM 連携を使う")).not.toBeChecked();
   await expect(page.getByText("未設定")).toBeVisible();
   expect(fake.hits, "オフの間は、MyCRM へ何も送らない").toBe(before);
+});
+
+test("1b. 本番ビルドは、手元の宛先(http://127.0.0.1 など)を使えない。テスト用サーバーに LP_AI_FAKE=1 が付いていても同じ(接続テストも保存も断る・MyCRM へは何も送らない)", async ({ page }) => {
+  const port = new URL(fake.origin).port;
+  const before = fake.hits;
+  await open(page);
+  for (const url of [`http://127.0.0.1:${port}`, `http://localhost:${port}`, `http://crm.shop.localhost:${port}`, `http://mycrm-fake.test:${port}`, `https://127.0.0.1:${port}`, `https://localhost:${port}`]) {
+    await fill(page, { on: true, url, key: KEY });
+    await page.getByRole("button", { name: "接続テスト" }).click();
+    await expect(page.getByText(/https:\/\/ で始めてください|この宛先.*使えません/).first()).toBeVisible({ timeout: 10_000 });
+    await page.getByRole("button", { name: "保存" }).click();
+    await expect(page.getByText(/https:\/\/ で始めてください|この宛先.*使えません/).first()).toBeVisible({ timeout: 10_000 });
+  }
+  const c = await openDb();
+  try {
+    const r = await c.execute("select value from settings where key = 'mycrm'");
+    expect(r.rows.length === 0 || !String(r.rows[0].value).includes("127.0.0.1"), "手元の宛先は保存されない").toBe(true);
+  } finally {
+    c.close();
+  }
+  expect(fake.hits, "手元の偽の MyCRM へは、一度も通信しない").toBe(before);
 });
 
 test("2. 接続: 偽の MyCRM へつなぎ、件数が合う。キーは画面に残らない", async ({ page }) => {

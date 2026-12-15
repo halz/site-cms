@@ -4,6 +4,7 @@
 //  ・入口から MyCRM への問い合わせの量の制限(印の形が合ったものだけを数える)
 // このファイルは、proxy(すべての /admin の応答)からも読まれる。軽く保つ(公開ページの経路では読まない)
 import { getConn } from "./store";
+import { exactOrigin } from "./url";
 
 /** 管理画面の「frame-ancestors」を読み直す間隔。スイッチ・接続の変更は、この時間(と他のサーバーの分)のうちに反映される(数秒。proxy と設定の画面は別々に覚えるので、設定の画面からは捨てられない) */
 export const EMBED_STATE_TTL_MS = 5_000;
@@ -35,7 +36,9 @@ export function invalidateEmbedState(): void {
 
 /** Content-Security-Policy の値(frame-ancestors だけ。ほかの指示は足さない) */
 export function frameAncestorsValue(state: EmbedState): string {
-  return state.on && state.origin ? `frame-ancestors 'self' ${state.origin}` : "frame-ancestors 'self'";
+  // 保存してある宛先を、そのままヘッダーに入れない。「ちょうど 1 つの origin」と確かめられたものだけ。違えば自分だけ('self')
+  const origin = state.on ? exactOrigin(state.origin) : null;
+  return origin ? `frame-ancestors 'self' ${origin}` : "frame-ancestors 'self'";
 }
 
 /** 印の形: base64url の 43 文字(32 バイト)。MyCRM の作る印と同じ形 */

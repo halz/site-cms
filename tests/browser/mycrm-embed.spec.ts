@@ -1,29 +1,33 @@
 // S3b: MyCRM の画面の中(フレーム)に、この管理画面を表示する。本物の Chromium で確かめる。外へは通信しない。
-//  ・「偽の MyCRM」を、このテストの中で手元に立てる(名前は crm.shop.localhost)。この管理画面は、同じ親の名前(site.shop.localhost)で開く。
-//    ログインの印(Cookie)は SameSite=Lax なので、フレームの中で効くのは「同じサイト(同じ親の名前)」のときだけ。localhost と 127.0.0.1 では別のサイトになるため、*.localhost の名前を使う
-//    (*.localhost は手元の別名として、サーバー側でも、LP_AI_FAKE=1 のテスト用サーバーだけが許す。本番では今までどおり断る)
+//  ・「偽の MyCRM」を、このテストの中で手元に立てる(https://crm.shop.test:ポート)。この管理画面は、同じ親の名前(https://site.shop.test:ポート)で開く。
+//    ログインの印(Cookie)は SameSite=Lax なので、フレームの中で効くのは「同じサイト(同じ親の名前)」のときだけ。
+//  ・製品のコードは本番ビルドのまま、手元の宛先・http を一切許さない。だから MyCRM も管理画面も https の名前(.test は予約された実在しない名前)で開く。
+//    ブラウザの通信は tests/browser/test-hosts.ts が手元の同じ番号のポートへ渡し、サーバーから偽の MyCRM への通信は、
+//    テスト用サーバーの起動のときだけ読み込む tests/browser/net-preload.cjs が手元へ渡す(どちらも製品のコード・ビルドには入っていない)
 //  ・確かめること: スイッチがオフの間は入口が 404・フレームはブラウザが止める / オンにすると、つないだ MyCRM の画面の中だけで、パスワードなしで管理画面が開く /
 //    通常(スタッフ)の権限(設定の MyCRM 連携は開けない) / ページを開いて 1 つ保存できる / 同じ印は 2 度使えない / 別の出どころの Origin は断る /
-//    別の出どころのフレームは、オンでも止まる / オフに戻すとまた止まる / 印・キーの全文が、画面・監査ログに残らない
-// 触るもの: 設定の行 mycrm・mycrm_key・mycrm_import・permissions(始める前に控えて、終わりに戻す)・このテストが作ったページ(id で消す)・このテストの監査ログ(id より後の分だけ)
+//    別の出どころのフレームは、オンでも止まる / オフに戻すとまた止まる / 印・キーの全文が、画面・監査ログに残らない /
+//    管理画面の URL を覚えていなくても、スイッチをオンにするだけで MyCRM へ届く(公開ページが無くても開ける)
+// 触るもの: 設定の行 mycrm・mycrm_key・mycrm_import・permissions・lp(始める前に控えて、終わりに戻す)・このテストが作ったページ(id で消す)・このテストの監査ログ(id より後の分だけ)
 import { randomBytes } from "node:crypto";
-import { createServer, type IncomingMessage, type Server } from "node:http";
+import { createServer, request as httpRequest, type IncomingMessage, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
-import { request as pwRequest } from "@playwright/test";
 import { normalizeLpDoc } from "@/lp/core/doc";
 import { expect, openDb, test } from "./fixtures";
-import { type SavedSetting, restoreSteps, takeBaseline, writeSetting } from "./settings-baseline";
+import { type SavedSetting, readSetting, restoreSteps, takeBaseline, writeSetting } from "./settings-baseline";
 import { deletePages, dropAuditRows, insertPage, maxAuditId } from "./sns-util";
 import { runAll } from "./teardown";
+import { bridgeTestHosts, testOrigin } from "./test-hosts";
 
 const RUN = Date.now().toString(36);
 const SLUG = `embed-${RUN}`;
 const KEY = `mycrm_${RUN}${"e".repeat(24)}`; // 架空のキー
-const KEYS = ["mycrm", "mycrm_key", "mycrm_import", "permissions"] as const;
+const KEYS = ["mycrm", "mycrm_key", "mycrm_import", "permissions", "lp"] as const;
 const AUDITS = ["settings.mycrm", "settings.mycrm_disconnect", "settings.mycrm_embed", "login.mycrm_embed", "login.mycrm_embed_failed"] as const;
 const PORT = new URL(process.env.BROWSER_TEST_BASE ?? "http://localhost:3170").port || "3170";
-const CMS = `http://site.shop.localhost:${PORT}`; // フレームに入れる側(同じ親の名前)
-const ENTRY = `${CMS}/api/auth/mycrm/embed`;
+const CMS = testOrigin("site", PORT); // フレームに入れる側(同じ親の名前。https)
+const ENTRY = `${CMS}/api/auth/mycrm/embed`; // 偽の MyCRM のフォームが POST する先(ブラウザが通る道)
+const DIRECT_ENTRY = `http://localhost:${PORT}/api/auth/mycrm/embed`; // 同じ入口を、ブラウザを通さずに直接叩く道(Origin は自分で付ける)
 
 const fake = {
   server: null as Server | null,
@@ -32,9 +36,10 @@ const fake = {
   verified: 0,
   rejected: 0,
   lastTokens: [] as string[], // 渡した印の全文(最後に、画面・監査ログに残っていないか確かめるためだけに持つ)
+  statuses: [] as Record<string, unknown>[], // 状態の通知(PUT)で受け取った内容
 };
-const crm = () => `http://crm.shop.localhost:${fake.port}`;
-const other = () => `http://other.shop.localhost:${fake.port}`;
+const crm = () => testOrigin("crm", fake.port);
+const other = () => testOrigin("other", fake.port);
 const mint = () => {
   const t = randomBytes(32).toString("base64url");
   fake.tokens.add(t);
@@ -57,7 +62,15 @@ function handle(req: IncomingMessage, host: string, raw: string): { status: numb
   const url = new URL(req.url ?? "/", "http://x");
   const auth = req.headers.authorization === `Bearer ${KEY}`;
   if (url.pathname === "/api/integration/v1/site-data" && req.method === "GET") return auth ? json(200, payload()) : json(401, { error: "unauthorized" });
-  if (url.pathname === "/api/integration/v1/site-status") return auth && req.method === "PUT" ? json(200, { ok: true }) : json(405, {});
+  if (url.pathname === "/api/integration/v1/site-status") {
+    if (!(auth && req.method === "PUT")) return json(405, {});
+    try {
+      fake.statuses.push(JSON.parse(raw) as Record<string, unknown>);
+    } catch {
+      /* 読めない内容は記録しない */
+    }
+    return json(200, { ok: true });
+  }
   if (url.pathname === "/api/integration/v1/embed-token" && req.method === "POST") {
     if (!auth) return json(401, { error: "unauthorized" });
     let token = "";
@@ -114,6 +127,9 @@ const created: number[] = [];
 let pageId = 0;
 
 test.describe.configure({ mode: "serial" });
+test.beforeEach(async ({ context }) => {
+  await bridgeTestHosts(context);
+});
 
 test.beforeAll(async () => {
   baseline = await takeBaseline(KEYS);
@@ -146,14 +162,34 @@ const embedFlag = async () => {
     c.close();
   }
 };
-async function post(token: string, origin: string | null, ct = "application/x-www-form-urlencoded") {
-  const ctx = await pwRequest.newContext(); // ログインしていない、まっさらな状態
-  try {
-    const r = await ctx.post(ENTRY, { data: `token=${token}`, headers: { "content-type": ct, ...(origin ? { origin } : {}) }, maxRedirects: 0 });
-    return { status: r.status(), headers: r.headers(), text: await r.text() };
-  } finally {
-    await ctx.dispose();
-  }
+/** LP の設定の「管理画面の URL の記憶(adminOrigin)」だけを消す(ほかの項目はそのまま) */
+async function forgetAdminOrigin() {
+  const saved = await readSetting("lp");
+  const value = saved.value ? (JSON.parse(saved.value) as Record<string, unknown>) : {};
+  delete value.adminOrigin;
+  await writeSetting("lp", value);
+}
+/** ログインしていない状態で、入口へ直接 POST する(ブラウザを通さない。Origin は自分で付ける)。返事のヘッダーは、そのまま読む(Set-Cookie は改行でつなぐ) */
+function post(token: string, origin: string | null, ct = "application/x-www-form-urlencoded") {
+  return new Promise<{ status: number; headers: Record<string, string>; text: string }>((ok, no) => {
+    const body = `token=${token}`;
+    const req = httpRequest(
+      DIRECT_ENTRY,
+      { method: "POST", headers: { "content-type": ct, "content-length": String(Buffer.byteLength(body)), ...(origin ? { origin } : {}) } },
+      (res) => {
+        let text = "";
+        res.setEncoding("utf8");
+        res.on("data", (c: string) => (text += c));
+        res.on("end", () => {
+          const headers: Record<string, string> = {};
+          for (const [k, v] of Object.entries(res.headers)) if (v !== undefined) headers[k] = Array.isArray(v) ? v.join("\n") : v;
+          ok({ status: res.statusCode ?? 0, headers, text });
+        });
+      },
+    );
+    req.on("error", no);
+    req.end(body);
+  });
 }
 
 test("1. スイッチがオフ(初期): 入口は 404・管理画面のフレームはブラウザが止める(自分のサイト以外から)", async ({ page }) => {
@@ -176,8 +212,13 @@ test("2. つないで、スイッチをオンにする(設定の画面)。キー
   await page.getByLabel("MyCRM 連携を使う").setChecked(true);
   await page.getByRole("button", { name: "保存" }).click();
   await expect(page.locator("[data-mycrm-counts]")).toContainText("メニュー 1 件", { timeout: 15_000 });
+  // 管理画面の URL を覚えていない状態にする(公開ページが無いお店と同じ。覚えるのは、公開のときだけだった)。スイッチをオンにするだけで、MyCRM へ届くことを確かめる
+  await forgetAdminOrigin();
+  fake.statuses.length = 0;
   await page.getByRole("checkbox", { name: "MyCRM の中に表示する" }).check();
   await expect.poll(embedFlag).toBe(true);
+  await expect.poll(() => fake.statuses.at(-1)?.embed, { timeout: 15_000 }).toBe(true);
+  expect(fake.statuses.at(-1)?.adminUrl, "同じ呼び出しで MyCRM へ送る状態に、いまの管理画面の URL が載る").toBe(`http://localhost:${PORT}`);
   await settle(page);
   expect(await page.content()).not.toContain(KEY);
 });

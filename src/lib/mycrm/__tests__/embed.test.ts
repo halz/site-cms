@@ -19,6 +19,29 @@ describe("frame-ancestors", () => {
     expect(frameAncestorsValue({ on: true, origin: "https://crm.example.com" })).toBe("frame-ancestors 'self' https://crm.example.com");
     expect(frameAncestorsValue({ on: false, origin: null })).toBe("frame-ancestors 'self'");
     expect(frameAncestorsValue({ on: true, origin: null })).toBe("frame-ancestors 'self'");
+    expect(frameAncestorsValue({ on: true, origin: "https://crm.example.com:8443" })).toBe("frame-ancestors 'self' https://crm.example.com:8443");
+    expect(frameAncestorsValue({ on: true, origin: "http://localhost:4010" })).toBe("frame-ancestors 'self' http://localhost:4010");
+  });
+  it("保存されている宛先が「ちょうど 1 つの origin」でなければ、そのままは入れず、自分だけ('self')にする", () => {
+    for (const origin of [
+      "https://a.example.com https://b.example.com",
+      "https://a.example.com,https://b.example.com",
+      "https://a.example.com;script-src *",
+      "https://*.example.com",
+      "https://*",
+      "*",
+      "https://a.example.com/path",
+      "https://a.example.com?x=1",
+      "https://u:p@a.example.com",
+      "https://a.example.com\r\nX-Evil: 1",
+      "https://a.example.com'",
+      "https://a.example.com\"",
+      "https://a.example.com:443",
+      "",
+    ]) {
+      const v = frameAncestorsValue({ on: true, origin });
+      expect(v, JSON.stringify(origin)).toBe("frame-ancestors 'self'");
+    }
   });
 });
 

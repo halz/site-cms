@@ -9,7 +9,7 @@ import { invalidateEmbedState } from "@/lib/mycrm/embed";
 import { deleteAll, getConn, getKey, SAVE_FAILED_MESSAGE, saveSettings, setEmbedFlag } from "@/lib/mycrm/store";
 import { importMycrm, type ImportOutcome, resendStatus } from "@/lib/mycrm/sync";
 import { checkMycrmUrl } from "@/lib/mycrm/url";
-import { invalidateLpInAction } from "@/lp/public";
+import { invalidateLpInAction, rememberAdminOrigin } from "@/lp/public";
 
 export type MycrmFormState = { error?: string; ok?: string; detail?: string } | null;
 
@@ -20,6 +20,19 @@ function afterChange() {
   revalidatePath("/admin/settings/mycrm");
   revalidatePath("/admin/settings");
   invalidateLpInAction(); // 公開ページ・編集画面の「使えるデータ」が変わる
+}
+
+/**
+ * いま開いている管理画面の URL を覚える(MyCRM へ送る状態の adminUrl になる)。公開ページが 0 件のお店は、公開のときに覚える機会が無いので、
+ * ここ(「MyCRM の中に表示する」をオンにしたとき・取り込むとき)でも覚える。LP の独自ドメインから開いたときは覚えない(rememberAdminOrigin の既存の決まり)。
+ * 覚えるのに失敗しても、もとの操作は失敗させない(中身・エラーは外へ出さない)
+ */
+async function rememberAdmin(): Promise<void> {
+  try {
+    await rememberAdminOrigin();
+  } catch {
+    // 覚えられなかっただけ。もとの操作は続ける
+  }
 }
 
 /** 取り込みの結果を、画面に出す文にする(失敗の文面は、種類ごとに決まっている。キー・URL は含めない) */
@@ -75,6 +88,7 @@ export async function saveMycrm(_: MycrmFormState, fd: FormData): Promise<MycrmF
   await audit("settings.mycrm", { actor: "owner", targetType: "settings", details: { changed, enabled } });
   afterChange();
   if (!enabled) return { ok: "保存しました(連携はオフです。公開ページは今までどおりです)" };
+  await rememberAdmin(); // この取り込みで MyCRM へ送る状態に、いまの管理画面の URL を載せる
   const o = await importMycrm({ force: true });
   afterChange();
   const r = outcomeState(o);
@@ -92,6 +106,7 @@ export async function testMycrm(_: MycrmFormState, fd: FormData): Promise<MycrmF
   const conn = await getConn();
   if (!keyRaw && conn?.enabled && conn.url === url.origin) {
     // 保存済みの設定のまま(連携オン): 取り込みとして実行する(結果は保存される)
+    await rememberAdmin();
     const o = await importMycrm({ force: true });
     afterChange();
     return outcomeState(o);
@@ -106,6 +121,7 @@ export async function testMycrm(_: MycrmFormState, fd: FormData): Promise<MycrmF
 /** 今すぐ取り込む */
 export async function importNow(): Promise<MycrmFormState> {
   await requireGod();
+  await rememberAdmin(); // 公開ページが 0 件でも、この取り込みで送る状態に、いまの管理画面の URL が載る
   const o = await importMycrm({ force: true });
   afterChange();
   return outcomeState(o);
@@ -123,6 +139,7 @@ export async function setMycrmEmbed(on: boolean): Promise<MycrmFormState> {
   if (!(await setEmbedFlag(on))) return { error: SAVE_FAILED_MESSAGE };
   invalidateEmbedState();
   await audit("settings.mycrm_embed", { actor: "owner", targetType: "settings", details: { embed: on } });
+  if (on) await rememberAdmin(); // 公開ページが 0 件でも開けるように。同じ呼び出しで送る状態に載せる
   const sent = await resendStatus();
   afterChange();
   const base = on ? "「MyCRM の中に表示する」をオンにしました" : "「MyCRM の中に表示する」をオフにしました";

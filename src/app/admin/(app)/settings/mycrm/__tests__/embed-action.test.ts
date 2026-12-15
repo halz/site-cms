@@ -15,6 +15,7 @@ vi.mock("@/lp/public", () => ({
   listLpPageBriefs: async () => [],
   getLpSettings: async () => ({ enabled: true, adminOrigin: "http://localhost:3000" }),
   lpHosts: () => [],
+  rememberAdminOrigin: async () => {},
 }));
 vi.mock("@/lib/auth", () => ({
   requireGod: async () => {

@@ -5,7 +5,7 @@ import { isIP } from "node:net";
 import { Readable } from "node:stream";
 import type { FailKind, StatusFailKind } from "./format";
 import { parseSiteData, type MycrmSnapshot } from "./schema";
-import { checkMycrmUrl, EMBED_TOKEN_PATH, isLocalAlias, isPrivateAddress, SITE_DATA_PATH, STATUS_PATH } from "./url";
+import { checkMycrmUrl, EMBED_TOKEN_PATH, isPrivateAddress, SITE_DATA_PATH, STATUS_PATH } from "./url";
 
 // MyCRM の「サイト連携」を読みに行く(読むだけ。GET 1 本)。
 // 宛先は、保存した URL の origin + SITE_DATA_PATH だけ。リダイレクトは追わない / 5 秒で打ち切る / 1MB まで / JSON 以外は失敗。
@@ -21,21 +21,16 @@ export type FetchResult =
   | { ok: true; snapshot: MycrmSnapshot }
   | { ok: false; kind: FailKind; status?: number };
 
-/** 手元の確認用の宛先(http://localhost)を許すか。本番ではない場合だけ(新しい環境変数は足さない) */
+/**
+ * 手元の確認用の宛先(http://localhost)を許すか。開発(development)とテスト(test)のときだけ。
+ * NODE_ENV が production のとき、または決まっていないときは、ほかの環境変数が何であっても(LP_AI_FAKE・VERCEL・VERCEL_ENV を含む)必ず false。
+ * 新しい環境変数・スイッチは足さない。実ブラウザのテスト(本番ビルド)が、手元の偽の MyCRM と話すための差し替えは、このコードではなく、
+ * テスト用のサーバーを起動するときだけ読み込む tests/browser/net-preload.cjs が行う(製品のコードからは読まれず、製品のビルドにも入らない)
+ */
 export function allowLocalTargets(
   env: Record<string, string | undefined> = process.env,
 ): boolean {
-  // テスト用のサーバー(ブラウザテスト)。LP_AI_FAKE=1 は scripts/browser-test/run.mts がテスト用のサーバーにだけ渡す目印で、Vercel の上では無効(host/ai-fake.ts の isFakeAiEnabled と同じ条件)
-  if (env.LP_AI_FAKE === "1" && !env.VERCEL && !env.VERCEL_ENV) return true;
-  return env.NODE_ENV !== "production";
-}
-
-/** 手元の確認用(allowLocal)だけ: *.localhost / *.test の名前は、手元(127.0.0.1)へ繋ぐ(RFC 6761 の予約名。名前が引けないことがあるため)。それ以外はそのまま */
-function loopbackForLocalName(url: string): string {
-  const u = new URL(url);
-  if (!isLocalAlias(u.hostname.toLowerCase())) return url;
-  u.hostname = "127.0.0.1";
-  return u.toString();
+  return env.NODE_ENV === "development" || env.NODE_ENV === "test";
 }
 
 /** 確かめた公開のアドレス(接続はこれだけに向ける)と、元のホスト名(TLS の名前確認・Host に使う) */
@@ -231,7 +226,7 @@ async function withGuardedResponse<T>(
   const doFetch: FetchLike =
     deps.fetch ??
     (allowLocal
-      ? (url, i) => fetch(loopbackForLocalName(url), i)
+      ? (url, i) => fetch(url, i)
       : pinnedHttpsFetch(deps.httpsRequest));
   try {
     let pin: Pin | undefined;
