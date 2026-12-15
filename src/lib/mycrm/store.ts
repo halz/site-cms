@@ -6,7 +6,7 @@ import type { FailKind, StatusFailKind } from "./format";
 import { type MycrmSnapshot, storedSnapshotSchema } from "./schema";
 
 // MyCRM 連携の保存(設定テーブルの 3 行。新しい表は作らない)
-//   mycrm        = { enabled, url(origin), gen }   gen = 「設定の世代」。URL・キー・スイッチが変わるたびに新しい値にする(下の「世代」を見る)
+//   mycrm        = { enabled, url(origin), gen, embed }   embed = 「MyCRM の中に表示する」(既定オフ。世代は変えない)。 gen = 「設定の世代」。URL・キー・スイッチが変わるたびに新しい値にする(下の「世代」を見る)
 //   mycrm_key    = { key, last4 }   キーだけ別の行にする(公開ページの経路からは、キーの行を読まない)
 //   mycrm_import = { origin, fetchedAt, data, lastAttemptAt, lastError, syncId, syncStartedAt, statusSentAt, statusError }
 //     statusSentAt / statusError = 取り込みのあとに MyCRM へ自分の状態を送った結果(送れた時刻 / 最後の失敗の種類だけ)
@@ -23,7 +23,7 @@ export const FRESH_MINUTES = 10; // これより新しい取り込みがあれ�
 export const LOCK_MINUTES = 5; // 5 分たっても終わらない取り込みは、無かったことにする
 export const STALE_WARN_HOURS = 24;
 
-export type MycrmConn = { enabled: boolean; url: string; gen: string | null };
+export type MycrmConn = { enabled: boolean; url: string; gen: string | null; embed: boolean };
 /** 取り込みの「印」。この印を持つ取り込みだけが、結果を書ける */
 export type ImportTicket = { id: string; url: string; gen: string | null };
 export type ImportError = { kind: FailKind; status?: number; at: string };
@@ -55,7 +55,7 @@ const upsertRow = (key: string, value: unknown) =>
 export async function getConn(): Promise<MycrmConn | null> {
   const v = (await readRow(CONN_KEY)) as Partial<MycrmConn> | null;
   if (!v || typeof v.url !== "string") return null;
-  return { enabled: v.enabled === true, url: v.url, gen: typeof v.gen === "string" ? v.gen : null };
+  return { enabled: v.enabled === true, url: v.url, gen: typeof v.gen === "string" ? v.gen : null, embed: v.embed === true };
 }
 
 /** 設定の保存に失敗したときの、決まった文のエラー(もとの例外・SQL・値は持たない。キーの全文が入りうるため) */
@@ -88,7 +88,9 @@ export async function getKeyLast4(): Promise<string | null> {
  */
 export async function saveSettings(input: { enabled: boolean; url: string; key?: string }): Promise<void> {
   const statements = [
-    upsertRow(CONN_KEY, { enabled: input.enabled, url: input.url, gen: crypto.randomUUID() }),
+    // 「MyCRM の中に表示する」(embed)は、この保存では変えない(いまの値を引き継ぐ。行が無ければオフ)
+    db.run(sql`INSERT INTO settings (key, value) VALUES (${CONN_KEY}, ${JSON.stringify({ enabled: input.enabled, url: input.url, gen: crypto.randomUUID(), embed: false })})
+      ON CONFLICT(key) DO UPDATE SET value = json_set(excluded.value, '$.embed', CASE WHEN json_extract(settings.value, '$.embed') = 1 THEN json('true') ELSE json('false') END)`),
     ...(input.key ? [upsertRow(KEY_KEY, { key: input.key, last4: input.key.slice(-4) })] : []),
     db.run(sql`DELETE FROM settings WHERE key = ${IMPORT_KEY} AND json_extract(value, '$.origin') IS NOT ${input.url}`),
     input.key
@@ -102,6 +104,15 @@ export async function saveSettings(input: { enabled: boolean; url: string; key?:
   } catch {
     throw new MycrmSaveError();
   }
+}
+
+/**
+ * 「MyCRM の中に表示する」を保存する。接続の行があるときだけ(無ければ false)。世代は変えない(取り込みの途中の結果は捨てない)。
+ * 1 つの UPDATE(読んでから書くのではない)
+ */
+export async function setEmbedFlag(on: boolean): Promise<boolean> {
+  const res = await db.run(sql`UPDATE settings SET value = json_set(value, '$.embed', json(${on ? "true" : "false"})) WHERE key = ${CONN_KEY}`);
+  return res.rowsAffected === 1;
 }
 
 export async function getImportRow(): Promise<ImportRow | null> {

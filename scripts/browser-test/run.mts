@@ -63,7 +63,14 @@ try {
   c.close();
   if (run("npx", ["tsx", "tests/browser/seed.mts"]).status !== 0) throw new Error("見本のページを入れられませんでした");
   // next を直接(node で)起動する。npx 経由だと、止めるときの SIGTERM が間の npx にしか届かず、next の本体が残ることがある(名前で探して止める操作を使わずに済ませる)
-  server = spawn(process.execPath, [join(root, "node_modules", "next", "dist", "bin", "next"), "start", "-p", String(port), "-H", "localhost"], { cwd: root, env, stdio: ["ignore", "ignore", "inherit"] });
+  // 偽の MyCRM(手元の http)と、本番と同じ守りの経路で話せるように、このサーバーにだけ、名前の解決と https の接続の差し替え(tests/browser/net-preload.cjs)を読み込ませる。
+  // 製品のコード・ビルドには入らない。NODE_ENV=production のままで、手元の宛先を許す設定は、製品のコードには無い
+  const preload = join(root, "tests", "browser", "net-preload.cjs");
+  server = spawn(process.execPath, [join(root, "node_modules", "next", "dist", "bin", "next"), "start", "-p", String(port), "-H", "localhost"], {
+    cwd: root,
+    env: { ...env, NODE_OPTIONS: [process.env.NODE_OPTIONS, `--require=${preload}`].filter(Boolean).join(" ") },
+    stdio: ["ignore", "ignore", "inherit"],
+  });
   server.on("exit", (c) => {
     if (server) console.error(`サーバーが止まりました(コード ${c})`);
   });

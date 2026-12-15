@@ -9,7 +9,7 @@ import { listLpPages } from "./server/store";
 export * from "./public-edge";
 export { lpAccess, type LpAccess } from "./server/guards";
 export { getLpSettings, lpHosts, saveLpSettings } from "./server/settings";
-export { currentAdminOrigin } from "./server/origin";
+export { currentAdminOrigin, rememberAdminOrigin } from "./server/origin";
 export { invalidateLpAfterRender, invalidateLpInAction, invalidateLpInRoute } from "./server/cache";
 // MyCRM に知らせるページの一覧(名前・公開の状態だけ)
 export { listLpPageBriefs, type LpPageBrief } from "./server/store";

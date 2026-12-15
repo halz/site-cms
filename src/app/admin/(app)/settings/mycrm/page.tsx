@@ -6,7 +6,7 @@ import { Tag } from "@/components/ui";
 import { isGodMode } from "@/lib/auth";
 import { countsText, FAIL_MESSAGES, hoursSince, isStale, STATUS_FAIL_MESSAGES } from "@/lib/mycrm/format";
 import { getConn, getImportRow, getKeyLast4 } from "@/lib/mycrm/store";
-import { MycrmForm } from "./mycrm-forms";
+import { EmbedSwitch, MycrmForm } from "./mycrm-forms";
 
 export const metadata: Metadata = { title: "MyCRM 連携" };
 
@@ -68,6 +68,8 @@ export default async function MycrmSettingsPage() {
           )}
         </dl>
       </section>
+
+      {enabled && Boolean(last4) && <EmbedSwitch initial={conn?.embed ?? false} />}
 
       <MycrmForm initial={{ enabled, url: conn?.url ?? "", keyLast4: last4, connected: Boolean(conn) }} />
     </div>

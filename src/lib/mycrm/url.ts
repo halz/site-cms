@@ -2,6 +2,10 @@
 export const SITE_DATA_PATH = "/api/integration/v1/site-data";
 /** 自分の状態を MyCRM へ送る口(PUT) */
 export const STATUS_PATH = "/api/integration/v1/site-status";
+/** MyCRM の画面の中から開くときの「1 回だけ使える印」を、MyCRM に確かめる口(POST) */
+export const EMBED_TOKEN_PATH = "/api/integration/v1/embed-token";
+/** MyCRM の画面の中から、パスワードなしで管理画面へ入る口(MyCRM のフォームがここへ POST する。MyCRM 側も同じ文字を持つ) */
+export const EMBED_ENTRY_PATH = "/api/auth/mycrm/embed";
 
 export type UrlCheck = { ok: true; origin: string } | { ok: false; error: string };
 
@@ -46,6 +50,31 @@ export function isPrivateAddress(addr: string): boolean {
   return !/^[23][0-9a-f]{3}:/.test(a);
 }
 
+/** ホスト名として使える形(英数字とハイフンのラベルを . でつないだもの)。ワイルドカード・空白・記号は入らない */
+const HOSTNAME_RE = /^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)*$/;
+/** 入れてはいけない文字: 空白・制御文字・;・,・引用符・*・\・<>・`・{}・|・^ */
+const BAD_CHARS = /[\s\u0000-\u001f\u007f-\u009f;,'"*\\<>`{}|^]/;
+
+/**
+ * 「ちょうど 1 つの origin」か。そうなら正しい形の origin を返し、そうでなければ null(ヘッダーに入れる直前の最終確認)。
+ * 受けるのは http / https の origin だけ。複数の origin(空白・カンマ区切り)・ワイルドカード・パス・クエリ・ハッシュ・ユーザー情報・
+ * 空白・制御文字・;・引用符を含むものは、すべて null。ホスト名は、英数字とハイフンのラベルだけ(IPv4 のリテラルも通る。IPv6 のリテラルは使わない)
+ */
+export function exactOrigin(input: unknown): string | null {
+  if (typeof input !== "string" || !input || BAD_CHARS.test(input)) return null;
+  let u: URL;
+  try {
+    u = new URL(input);
+  } catch {
+    return null;
+  }
+  if (u.protocol !== "https:" && u.protocol !== "http:") return null;
+  if (u.username || u.password || u.search || u.hash || u.pathname !== "/") return null;
+  if (!HOSTNAME_RE.test(u.hostname)) return null;
+  // 元の文字列が、正しい形の origin と(末尾の / を除いて)ぴったり同じ。ホスト名の大文字・既定のポートの省略などの違いは通さない
+  return input === u.origin ? u.origin : null;
+}
+
 /**
  * MyCRM の URL(origin だけ)を検査する。
  *  - 経路・クエリ・ハッシュ・ユーザー情報は受けない
@@ -62,6 +91,7 @@ export function checkMycrmUrl(input: string, opts: { allowLocal: boolean }): Url
     return { ok: false, error: "URL の形が正しくありません(例: https://example.com)" };
   }
   if (u.protocol !== "https:" && u.protocol !== "http:") return { ok: false, error: "URL は https:// で始めてください" };
+  if (BAD_CHARS.test(raw) || !HOSTNAME_RE.test(u.hostname)) return { ok: false, error: "URL に使えない文字が入っています(空白・記号・* など)。ホスト名は、英数字とハイフンだけで入れてください(例: https://example.com)" };
   if (u.username || u.password) return { ok: false, error: "URL に、ユーザー名・パスワードは入れられません" };
   if (u.search || u.hash || (u.pathname !== "/" && u.pathname !== "")) return { ok: false, error: "URL は、サイトの入り口だけを入れてください(例: https://example.com。/ のあとは要りません)" };
   const host = u.hostname.toLowerCase();

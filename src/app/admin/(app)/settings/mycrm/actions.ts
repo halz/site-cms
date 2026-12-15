@@ -5,10 +5,11 @@ import { requireGod } from "@/lib/auth";
 import { audit } from "@/lib/data/audit";
 import { allowLocalTargets, fetchSiteData } from "@/lib/mycrm/client";
 import { countsText, FAIL_MESSAGES } from "@/lib/mycrm/format";
-import { deleteAll, getConn, getKey, SAVE_FAILED_MESSAGE, saveSettings } from "@/lib/mycrm/store";
-import { importMycrm, type ImportOutcome } from "@/lib/mycrm/sync";
+import { invalidateEmbedState } from "@/lib/mycrm/embed";
+import { deleteAll, getConn, getKey, SAVE_FAILED_MESSAGE, saveSettings, setEmbedFlag } from "@/lib/mycrm/store";
+import { importMycrm, type ImportOutcome, resendStatus } from "@/lib/mycrm/sync";
 import { checkMycrmUrl } from "@/lib/mycrm/url";
-import { invalidateLpInAction } from "@/lp/public";
+import { invalidateLpInAction, rememberAdminOrigin } from "@/lp/public";
 
 export type MycrmFormState = { error?: string; ok?: string; detail?: string } | null;
 
@@ -19,6 +20,19 @@ function afterChange() {
   revalidatePath("/admin/settings/mycrm");
   revalidatePath("/admin/settings");
   invalidateLpInAction(); // 公開ページ・編集画面の「使えるデータ」が変わる
+}
+
+/**
+ * いま開いている管理画面の URL を覚える(MyCRM へ送る状態の adminUrl になる)。公開ページが 0 件のお店は、公開のときに覚える機会が無いので、
+ * ここ(「MyCRM の中に表示する」をオンにしたとき・取り込むとき)でも覚える。LP の独自ドメインから開いたときは覚えない(rememberAdminOrigin の既存の決まり)。
+ * 覚えるのに失敗しても、もとの操作は失敗させない(中身・エラーは外へ出さない)
+ */
+async function rememberAdmin(): Promise<void> {
+  try {
+    await rememberAdminOrigin();
+  } catch {
+    // 覚えられなかっただけ。もとの操作は続ける
+  }
 }
 
 /** 取り込みの結果を、画面に出す文にする(失敗の文面は、種類ごとに決まっている。キー・URL は含めない) */
@@ -70,9 +84,11 @@ export async function saveMycrm(_: MycrmFormState, fd: FormData): Promise<MycrmF
     return { error: SAVE_FAILED_MESSAGE }; // 例外(もとの文・cause)は、使わない・出さない
   }
   // 監査ログには事実だけ(URL・キーの値は書かない)
+  invalidateEmbedState(); // スイッチ・宛先が変わったので、「どこの画面の中に出してよいか」も読み直す
   await audit("settings.mycrm", { actor: "owner", targetType: "settings", details: { changed, enabled } });
   afterChange();
   if (!enabled) return { ok: "保存しました(連携はオフです。公開ページは今までどおりです)" };
+  await rememberAdmin(); // この取り込みで MyCRM へ送る状態に、いまの管理画面の URL を載せる
   const o = await importMycrm({ force: true });
   afterChange();
   const r = outcomeState(o);
@@ -90,6 +106,7 @@ export async function testMycrm(_: MycrmFormState, fd: FormData): Promise<MycrmF
   const conn = await getConn();
   if (!keyRaw && conn?.enabled && conn.url === url.origin) {
     // 保存済みの設定のまま(連携オン): 取り込みとして実行する(結果は保存される)
+    await rememberAdmin();
     const o = await importMycrm({ force: true });
     afterChange();
     return outcomeState(o);
@@ -104,15 +121,36 @@ export async function testMycrm(_: MycrmFormState, fd: FormData): Promise<MycrmF
 /** 今すぐ取り込む */
 export async function importNow(): Promise<MycrmFormState> {
   await requireGod();
+  await rememberAdmin(); // 公開ページが 0 件でも、この取り込みで送る状態に、いまの管理画面の URL が載る
   const o = await importMycrm({ force: true });
   afterChange();
   return outcomeState(o);
+}
+
+/**
+ * 「MyCRM の中に表示する」のオン・オフ。つないであるとき(連携オン・キーあり)だけ変えられる。
+ * 保存できたら、MyCRM へ状態を送り直す(MyCRM の画面が、すぐ切り替わる)。送れなくても、保存は残る(あとで取り込みのたびに送る)
+ */
+export async function setMycrmEmbed(on: boolean): Promise<MycrmFormState> {
+  await requireGod();
+  const conn = await getConn();
+  if (!conn?.enabled || !(await getKey())) return { error: "先に「MyCRM 連携を使う」をオンにして、キーを保存してください" };
+  if (conn.embed === on) return { ok: "変更はありません" };
+  if (!(await setEmbedFlag(on))) return { error: SAVE_FAILED_MESSAGE };
+  invalidateEmbedState();
+  await audit("settings.mycrm_embed", { actor: "owner", targetType: "settings", details: { embed: on } });
+  if (on) await rememberAdmin(); // 公開ページが 0 件でも開けるように。同じ呼び出しで送る状態に載せる
+  const sent = await resendStatus();
+  afterChange();
+  const base = on ? "「MyCRM の中に表示する」をオンにしました" : "「MyCRM の中に表示する」をオフにしました";
+  return sent ? { ok: base } : { ok: `${base}(MyCRM への連絡は、まだ届いていません。「今すぐ取り込む」を押すと、もう一度送ります)` };
 }
 
 /** 接続を解除する(キーと、取り込んだ内容を消す) */
 export async function disconnectMycrm(): Promise<MycrmFormState> {
   await requireGod();
   await deleteAll();
+  invalidateEmbedState();
   await audit("settings.mycrm_disconnect", { actor: "owner", targetType: "settings", details: { disconnected: true } });
   afterChange();
   return { ok: "接続を解除しました(キーと、取り込んだ内容を消しました)" };

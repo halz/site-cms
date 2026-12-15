@@ -5,7 +5,7 @@ import { isIP } from "node:net";
 import { Readable } from "node:stream";
 import type { FailKind, StatusFailKind } from "./format";
 import { parseSiteData, type MycrmSnapshot } from "./schema";
-import { checkMycrmUrl, isPrivateAddress, SITE_DATA_PATH, STATUS_PATH } from "./url";
+import { checkMycrmUrl, EMBED_TOKEN_PATH, isPrivateAddress, SITE_DATA_PATH, STATUS_PATH } from "./url";
 
 // MyCRM の「サイト連携」を読みに行く(読むだけ。GET 1 本)。
 // 宛先は、保存した URL の origin + SITE_DATA_PATH だけ。リダイレクトは追わない / 5 秒で打ち切る / 1MB まで / JSON 以外は失敗。
@@ -21,13 +21,16 @@ export type FetchResult =
   | { ok: true; snapshot: MycrmSnapshot }
   | { ok: false; kind: FailKind; status?: number };
 
-/** 手元の確認用の宛先(http://localhost)を許すか。本番ではない場合だけ(新しい環境変数は足さない) */
+/**
+ * 手元の確認用の宛先(http://localhost)を許すか。開発(development)とテスト(test)のときだけ。
+ * NODE_ENV が production のとき、または決まっていないときは、ほかの環境変数が何であっても(LP_AI_FAKE・VERCEL・VERCEL_ENV を含む)必ず false。
+ * 新しい環境変数・スイッチは足さない。実ブラウザのテスト(本番ビルド)が、手元の偽の MyCRM と話すための差し替えは、このコードではなく、
+ * テスト用のサーバーを起動するときだけ読み込む tests/browser/net-preload.cjs が行う(製品のコードからは読まれず、製品のビルドにも入らない)
+ */
 export function allowLocalTargets(
   env: Record<string, string | undefined> = process.env,
 ): boolean {
-  // テスト用のサーバー(ブラウザテスト)。LP_AI_FAKE=1 は scripts/browser-test/run.mts がテスト用のサーバーにだけ渡す目印で、Vercel の上では無効(host/ai-fake.ts の isFakeAiEnabled と同じ条件)
-  if (env.LP_AI_FAKE === "1" && !env.VERCEL && !env.VERCEL_ENV) return true;
-  return env.NODE_ENV !== "production";
+  return env.NODE_ENV === "development" || env.NODE_ENV === "test";
 }
 
 /** 確かめた公開のアドレス(接続はこれだけに向ける)と、元のホスト名(TLS の名前確認・Host に使う) */
@@ -199,7 +202,7 @@ function raceDeadline<T>(p: Promise<T>, signal: AbortSignal): Promise<T> {
   });
 }
 
-type GuardedInit = { method: "GET" | "PUT"; path: string; headers: Record<string, string>; body?: string };
+type GuardedInit = { method: "GET" | "PUT" | "POST"; path: string; headers: Record<string, string>; body?: string };
 type GuardedFail = { ok: false; kind: "url" | "unreachable" };
 
 /**
@@ -332,6 +335,51 @@ export async function putSiteStatus(
       if (res.status === 401) return { ok: false, kind: "unauthorized", status: 401 };
       if (res.status === 404 || res.status === 405) return { ok: false, kind: "unsupported", status: res.status };
       return { ok: false, kind: "http_error", status: res.status };
+    },
+  );
+}
+
+/** 「1 回だけ使える印」の確かめの結果。失敗は種類だけ(印・キー・返事の中身は持たない) */
+export type EmbedVerifyResult =
+  | { ok: true }
+  | { ok: false; kind: "refused" | "unauthorized" | "unsupported" | "redirect" | "invalid" | "unreachable" | "url" };
+
+const EMBED_REPLY_MAX_BYTES = 256;
+
+/**
+ * MyCRM の画面の中から開かれたとき、渡された「1 回だけ使える印」を MyCRM に確かめる(POST 1 回)。同じ URL・同じキー・同じ守りつきの道。
+ * 通るのは、MyCRM が 200 を返し、本文がちょうど {"ok":true} のときだけ。それ以外(403・404・401・転送・形が違う・時間切れ)は、すべて通らない。
+ * 返事の本文は 256 バイトまで。印はこの本文にだけ入れ、ログ・エラーには出さない
+ */
+export async function verifyEmbedToken(conn: { url: string; key: string }, token: string, deps: Deps = {}): Promise<EmbedVerifyResult> {
+  return withGuardedResponse<EmbedVerifyResult>(
+    conn,
+    { method: "POST", path: EMBED_TOKEN_PATH, headers: { "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify({ token }) },
+    deps,
+    async (res, { signal }) => {
+      if (res.status >= 300 && res.status < 400) {
+        await res.body?.cancel().catch(() => {});
+        return { ok: false, kind: "redirect" };
+      }
+      if (res.status !== 200) {
+        await res.body?.cancel().catch(() => {});
+        if (res.status === 401) return { ok: false, kind: "unauthorized" };
+        if (res.status === 404 || res.status === 405) return { ok: false, kind: "unsupported" };
+        return { ok: false, kind: "refused" };
+      }
+      if (!(res.headers.get("content-type") ?? "").toLowerCase().includes("json")) {
+        await res.body?.cancel().catch(() => {});
+        return { ok: false, kind: "invalid" };
+      }
+      const body = await readCapped(res, EMBED_REPLY_MAX_BYTES, signal);
+      if (body === null) return { ok: false, kind: "invalid" };
+      try {
+        const json = JSON.parse(body) as unknown;
+        const ok = typeof json === "object" && json !== null && !Array.isArray(json) && (json as { ok?: unknown }).ok === true;
+        return ok ? { ok: true } : { ok: false, kind: "invalid" };
+      } catch {
+        return { ok: false, kind: "invalid" };
+      }
     },
   );
 }
