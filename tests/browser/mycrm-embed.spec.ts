@@ -208,7 +208,10 @@ test("1. スイッチがオフ(初期): 入口は 404・管理画面のフレー
 
 test("2. つないで、スイッチをオンにする(設定の画面)。キーの全文は画面に出ない", async ({ page }) => {
   await open(page);
-  await expect(page.getByRole("checkbox", { name: "MyCRM の中に表示する" })).toHaveCount(0); // つなぐ前は出ない
+  // 新しくつなぐ画面では最初からオン。ここでは「オフでつないで、あとでスイッチをオンにする」流れを確かめるので、外してから保存する
+  const connectBox = page.getByRole("checkbox", { name: "MyCRM の中に表示する" });
+  await expect(connectBox).toBeChecked();
+  await connectBox.uncheck();
   await page.getByLabel("MyCRM の URL").fill(crm());
   await page.getByLabel(/API キー/).fill(KEY);
   await page.getByLabel("MyCRM 連携を使う").setChecked(true);
