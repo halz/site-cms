@@ -28,7 +28,7 @@ export default async function MycrmSettingsPage() {
     <div className="mx-auto max-w-3xl space-y-5">
       <PageHeader title="MyCRM 連携" back="/admin/settings" />
       <p className="text-[13px] leading-relaxed text-soft">
-        MyCRM のメニュー・スタッフ・キャンペーン・Web 予約の行き先を読み込んで、LP に出します。はじめはオフで、オフのあいだは MyCRM に通信しません。公開ページは MyCRM を待たず、最後に取り込めた内容を出します。
+        MyCRM の店舗情報・メニュー・スタッフ・キャンペーン・Web 予約の行き先を読み込んで、LP に出します。はじめはオフで、オフのあいだは MyCRM に通信しません。公開ページは MyCRM を待たず、最後に取り込めた内容を出します。
       </p>
 
       <section className="card space-y-4" aria-label="MyCRM 連携の状態">
@@ -69,7 +69,7 @@ export default async function MycrmSettingsPage() {
         </dl>
       </section>
 
-      {enabled && Boolean(last4) && <EmbedSwitch initial={conn?.embed ?? false} />}
+      {enabled && Boolean(last4) && <EmbedSwitch initial={conn?.embed ?? false} edit={conn?.embedEdit ?? false} publish={conn?.embedPublish ?? false} />}
 
       <MycrmForm initial={{ enabled, url: conn?.url ?? "", keyLast4: last4, connected: Boolean(conn) }} />
     </div>

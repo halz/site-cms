@@ -8,10 +8,10 @@ export type { LpAccess };
 /** ログイン中の人が LP でできること(決め方は、載っているアプリの側。src/lp/host/server.ts) */
 export const lpAccess = (): Promise<LpAccess> => lpHost.auth.access();
 
-/** LP の画面の先頭で呼ぶ。開けない人は /admin へ戻す(/admin が、その人の開ける画面へ移す) */
+/** LP の画面の先頭で呼ぶ。開けない人は /admin へ戻す(/admin が、その人の開ける画面へ移す。?denied=lp は、MyCRM の中から入った人への「まだ使えません」の案内の印) */
 export async function requireLpView(): Promise<LpAccess> {
   const a = await lpAccess();
-  if (!a.view) redirect("/admin");
+  if (!a.view) redirect("/admin?denied=lp");
   return a;
 }
 

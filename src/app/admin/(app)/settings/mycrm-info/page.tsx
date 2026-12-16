@@ -4,6 +4,7 @@ import { connection } from "next/server";
 import { PageHeader } from "@/components/page-header";
 import { Tag } from "@/components/ui";
 import { minToHm } from "@/lib/domain/time";
+import { menuCategoryLabel } from "@/lib/labels";
 import { groupMenus, MYCRM_EDIT_PATHS } from "@/lib/mycrm/format";
 import { getConn, getImportRow } from "@/lib/mycrm/store";
 import { RefreshButton } from "./refresh-button";
@@ -20,7 +21,7 @@ function Section({ title, href, children }: { title: string; href: string | null
       <div className="flex items-center gap-2">
         <h3 className="text-[15px] font-semibold">{title}</h3>
         {href && (
-          <a href={href} target="_blank" rel="noopener" className="ml-auto text-[13px] underline">
+          <a href={href} target="_blank" rel="noopener" className="ml-auto inline-flex min-h-11 items-center text-[13px] underline sm:min-h-0">
             MyCRM で変える
           </a>
         )}
@@ -91,7 +92,7 @@ export default async function MycrmInfoPage() {
               <div className="space-y-3" data-info="menus">
                 {groupMenus(data.menus).map((g) => (
                   <div key={g.category}>
-                    <h4 className="mb-1 text-[13px] font-medium text-soft">{g.category || "その他"}</h4>
+                    <h4 className="mb-1 text-[13px] font-medium text-soft">{menuCategoryLabel(g.category) || "その他"}</h4>
                     <ul className="list">
                       {g.items.map((m) => (
                         <li key={m.id} className="flex min-h-11 flex-wrap items-center gap-x-3 gap-y-0.5 px-3 py-2 text-[13px]">
@@ -156,6 +157,9 @@ export default async function MycrmInfoPage() {
           </Section>
         </>
       )}
+      <p className="text-[12px] leading-relaxed text-soft" data-mycrm-info-howto>
+        前に作ったページに出すには、編集で「メニュー・料金」「キャンペーン」のセクションを足します。新しく作るページには、はじめから入ります。
+      </p>
       <p className="text-[12px] text-soft">
         MyCRM とのつなぎ方は、オーナーが <Link href="/admin/settings/mycrm" className="underline">設定 → MyCRM 連携</Link> で変えます。
       </p>

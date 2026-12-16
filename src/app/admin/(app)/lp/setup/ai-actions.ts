@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { lpHost } from "@/lp/host/server";
 import { getLpPage, saveSetupDraft, type LpPage } from "@/lp/server/store";
-import { buildTemplateDoc, getTemplate } from "@/lp/templates";
+import { buildTemplateDoc, getTemplate, mycrmHint, withMycrm } from "@/lp/templates";
 import { availableSectionTypes, type LpDoc } from "@/lp/core/doc";
 import { carryPhotos, galleryPhotos } from "@/lp/core/setup";
 import {
@@ -105,7 +105,7 @@ async function loadMaterial(input: SetupAiInput): Promise<SetupMaterial | { fail
 async function freshDoc(page: LpPage): Promise<LpDoc | null> {
   const template = getTemplate(page.draft.sample?.template ?? "");
   if (!template) return null;
-  const fresh = buildTemplateDoc(template, undefined, availableSectionTypes((await lpHost.features()).sources));
+  const fresh = buildTemplateDoc(withMycrm(template, mycrmHint(await lpHost.data.load({ live: false }))), undefined, availableSectionTypes((await lpHost.features()).sources));
   return carryPhotos(fresh, galleryPhotos(page.draft)).doc;
 }
 

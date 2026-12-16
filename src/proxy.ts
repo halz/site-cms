@@ -25,8 +25,9 @@ function isFramedDocument(request: NextRequest): boolean {
 }
 
 /** 枠の中でログインの印が無い・切れているときの短いページ(ログイン画面へは転送しない。理由は embed.ts) */
-function unsupportedFrame(pathname: string): Promise<NextResponse> {
-  const res = new NextResponse(unsupportedFrameHtml(), { status: 401, headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "Referrer-Policy": "no-referrer" } });
+async function unsupportedFrame(pathname: string): Promise<NextResponse> {
+  const st = await getEmbedState();
+  const res = new NextResponse(unsupportedFrameHtml(st.on ? st.origin : null), { status: 401, headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "Referrer-Policy": "no-referrer" } });
   return withFrameRule(pathname, res);
 }
 

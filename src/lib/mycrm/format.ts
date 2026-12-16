@@ -8,7 +8,7 @@ export type StatusFailKind = Exclude<FailKind, "not_found" | "invalid"> | "unsup
 
 export const FAIL_MESSAGES: Record<FailKind, string> = {
   url: "MyCRM の URL が正しくありません。https:// で始まる、サイトの入り口の URL を入れてください",
-  unauthorized: "キーが違うか、MyCRM 側で取り消されています。MyCRM の「サイト連携」でキーを確かめてください(URL の間違いでも同じ表示になります)",
+  unauthorized: "キーが違うか、MyCRM 側で取り消されています。MyCRM の「連携の設定」でキーを確かめてください(URL の間違いでも同じ表示になります)",
   not_found: "MyCRM 側の連携がオフか、キーがまだ発行されていません(URL の間違いでも同じ表示になります)",
   redirect: "MyCRM に届きませんでした。URL を確かめてください(別の場所への転送は追いません)",
   unreachable: "MyCRM に届きませんでした。URL を確かめて、MyCRM が動いているかも確かめてください",
@@ -17,9 +17,9 @@ export const FAIL_MESSAGES: Record<FailKind, string> = {
 };
 
 
-/** 「メニュー n 件 / スタッフ n 人 / プロモーション n 件 / Web 予約: あり・なし」 */
+/** 「店舗情報: あり・なし / メニュー n 件 / スタッフ n 人 / プロモーション n 件 / Web 予約: あり・なし」 */
 export function countsText(s: MycrmSnapshot): string {
-  return `メニュー ${s.menus.length} 件 / スタッフ ${s.staff.length} 人 / プロモーション ${s.promotions.length} 件 / Web 予約: ${s.booking ? "あり" : "なし"}`;
+  return `店舗情報: ${s.shop ? "あり" : "なし"} / メニュー ${s.menus.length} 件 / スタッフ ${s.staff.length} 人 / プロモーション ${s.promotions.length} 件 / Web 予約: ${s.booking ? "あり" : "なし"}`;
 }
 
 /** 最後に取り込めてから 24 時間以上たったか(取り込めたことが一度もないときも true) */

@@ -35,7 +35,7 @@ export const viewport: Viewport = {
 //  ・<html data-embed="1"> を付ける(メニュー・ヘッダーなどを隠す CSS は globals.css。<html> の属性なので、画面の切り替え・再描画・再読み込みでも消えない)
 //  ・URL の ?embed_theme=light|dark を sessionStorage に移して URL から消す。sessionStorage の値は localStorage の "theme" より優先
 //  ・親(window.parent)からの {type:"mycrm-theme", theme} で見た目を切り替える。送り主が親の window でなければ無視。ancestorOrigins が使えるときは、親の origin とも突き合わせる
-//  ・「新しいタブで開く」管理画面内へのリンクは、枠の中(同じ iframe)で開く(別タブでは、枠の中だけの Cookie が使えない)
+//  ・「新しいタブで開く」管理画面内へのリンクは、枠の中(同じ iframe)で開く(別タブでは、枠の中だけの Cookie が使えない)。data-new-tab を付けたリンクだけは、本当に新しいタブで開く(オーナーのパスワードで入り直すため)
 // 枠の外では何も変わらない
 const bootScript = `(function(){try{
 var d=document.documentElement,t=null,fr=false;
@@ -60,7 +60,7 @@ d.dataset.theme=m.theme;
 });
 addEventListener("click",function(e){
 var a=e.target&&e.target.closest&&e.target.closest("a[target=_blank]");
-if(a&&a.origin===location.origin&&(a.pathname==="/admin"||a.pathname.indexOf("/admin/")===0))a.target="_self";
+if(a&&!a.hasAttribute("data-new-tab")&&a.origin===location.origin&&(a.pathname==="/admin"||a.pathname.indexOf("/admin/")===0))a.target="_self";
 },true);
 }
 var dark=t==="dark"||(t!=="light"&&matchMedia("(prefers-color-scheme: dark)").matches);

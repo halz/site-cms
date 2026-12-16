@@ -7,6 +7,7 @@ import { PageHeader } from "@/components/page-header";
 import { Section, Tag } from "@/components/ui";
 import { lastMonths, METRIC_GROUP_LABELS, reviewMetaUsable, type MetricGroup } from "@/lib/domain/social";
 import { jstDate } from "@/lib/domain/time";
+import { deniedHref } from "@/lib/mycrm/embed-view";
 import { socialAccess } from "@/lib/social/access";
 import { fetchGoogleMetrics } from "@/lib/social/google";
 import { getConnection, reviewSummary } from "@/lib/social/store";
@@ -22,7 +23,7 @@ const monthJa = (m: string) => `${Number(m.slice(0, 4))}年${Number(m.slice(5))}
 export default async function MarketingPage() {
   await connection();
   const access = await socialAccess();
-  if (!access.view) redirect("/admin/settings");
+  if (!access.view) redirect(await deniedHref("marketing", "/admin/settings"));
   const today = jstDate();
   const now = new Date();
   const [google, ig, reviews] = await Promise.all([

@@ -17,7 +17,7 @@ import type { LpHost } from "@/lp/core/ports";
 import { getLpSettings } from "@/lp/server/settings";
 import { fakeAiGenerate, isFakeAiEnabled } from "./ai-fake";
 import { data } from "./data";
-import { getMycrmActive } from "@/lib/mycrm/store";
+import { getConn, getMycrmActive } from "@/lib/mycrm/store";
 import { lpFeaturesFor } from "./features";
 import { lpSite } from "./site";
 
@@ -30,9 +30,18 @@ export const lpHost: LpHost = {
     /** Godmode は機能がオンなら全部。スタッフは「設定 → 権限」で許可されたものだけ */
     async access() {
       const store = await cookies();
-      const [role, p, s] = await Promise.all([readSession((n) => store.get(n)?.value).then((x) => x?.role ?? null), getPermissionSettings(), getLpSettings()]);
-      const edit = mayEditLp(role, p, s.enabled);
-      const publish = mayPublishLp(role, p, s.enabled);
+      const [sess, p, s] = await Promise.all([readSession((n) => store.get(n)?.value), getPermissionSettings(), getLpSettings()]);
+      const role = sess?.role ?? null;
+      let edit = mayEditLp(role, p, s.enabled);
+      let publish = mayPublishLp(role, p, s.enabled);
+      // MyCRM の枠の中から入った人だけに効く許可(Godmode が連携の設定で決める)。共通パスワードのスタッフ(via = session)には効かない。呼ぶたびに、いまの設定を読む
+      if (sess?.via === "embed" && s.enabled) {
+        const c = await getConn();
+        if (c?.enabled && c.embed) {
+          edit = edit || c.embedEdit;
+          publish = publish || c.embedPublish;
+        }
+      }
       return { enabled: s.enabled, edit, publish, view: edit || publish };
     },
     actor: () => auditActor(),

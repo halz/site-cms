@@ -15,6 +15,8 @@ export const MYCRM_LIMITS = {
 } as const;
 
 const text = (max: number) => z.string().max(max);
+/** 店舗情報の文字は、長すぎても全部は捨てず、上限で切って取り込む(ほかの項目を生かす) */
+const clip = (max: number) => z.string().transform((v) => [...v].slice(0, max).join(""));
 const money = z.number().int().min(0).max(MYCRM_LIMITS.price);
 const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 const id = z.number().int().min(1);
@@ -42,12 +44,12 @@ const promotion = z.object({
   endDate: date.nullable().optional(),
 });
 
-/** 店舗情報(MyCRM の設定)。形が合わないときは、これだけ捨てて、ほかの内容は取り込む(.catch)。営業時間と定休日は 1 組として扱う */
+/** 店舗情報(MyCRM の設定)。形が合わないときは(長い文字は上限で切る)、これだけ捨てて、ほかの内容は取り込む(.catch)。営業時間と定休日は 1 組として扱う */
 const shopSchema = z
   .object({
-    name: text(MYCRM_LIMITS.name),
-    phone: text(40),
-    address: text(300),
+    name: clip(MYCRM_LIMITS.name),
+    phone: clip(40),
+    address: clip(300),
     openMin: z.number().int().min(0).max(24 * 60),
     closeMin: z.number().int().min(0).max(24 * 60),
     closedWeekdays: z.array(z.number().int().min(0).max(6)).max(7),

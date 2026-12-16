@@ -137,7 +137,6 @@ test.beforeAll(async () => {
   baseline = await takeBaseline(KEYS);
   auditFloor = await maxAuditId();
   await startFake();
-  await writeSetting("permissions", { staffCanEditLp: true, staffCanPublishLp: false });
   const doc = normalizeLpDoc({ meta: { title: "", description: "" }, sections: [{ id: "h1", type: "hero", props: { title: "埋め込みの確認" } }] });
   pageId = await insertPage(created, SLUG, `s3b ${RUN}`, doc);
 });

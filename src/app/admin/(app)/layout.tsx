@@ -5,7 +5,9 @@ import { CommandMenu } from "@/components/shell/command-menu";
 import { LiveRefresh } from "@/components/shell/live-refresh";
 import { UpdateNotice } from "@/components/shell/update-notice";
 import { Sidebar } from "@/components/shell/sidebar";
+import { EmbedReady } from "@/components/embed-ready";
 import { getConn } from "@/lib/mycrm/store";
+import { exactOrigin } from "@/lib/mycrm/url";
 import { getEffectiveSettings } from "@/lib/shop-info";
 import { lpAccess } from "@/lp/public";
 import { currentVersion } from "@/lib/version";
@@ -17,6 +19,7 @@ export default async function AppLayout({ children }: LayoutProps<"/admin">) {
   const god = await isGodMode();
   const [s, lp, conn] = await Promise.all([getEffectiveSettings(), lpAccess(), getConn()]);
   const features = { god, lp: lp.view, mycrm: conn?.enabled === true }; // mycrm = MyCRM とつながっているときだけ「MyCRM の情報」を出す
+  const readyOrigin = conn?.enabled && conn.embed ? exactOrigin(conn.url) : null; // 枠の中で画面が出たことを、つないである MyCRM の origin にだけ知らせる
   const shopName = s.shopName.trim(); // 店舗名が未設定なら空(表示側で「サイト管理」だけにする)
   return (
     <div className="flex h-dvh overflow-hidden">
@@ -29,6 +32,7 @@ export default async function AppLayout({ children }: LayoutProps<"/admin">) {
       </section>
       <CommandMenu features={features} />
       <LiveRefresh />
+      {readyOrigin && <EmbedReady origin={readyOrigin} />}
       <UpdateNotice version={currentVersion()} />
     </div>
   );

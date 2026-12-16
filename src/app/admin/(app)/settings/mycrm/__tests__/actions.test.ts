@@ -188,7 +188,7 @@ describe("止まっても、前の内容を使い続ける(条件 4)", () => {
     await connect();
     fetchMock.mockImplementation(async () => new Response("{}", { status: 401 }));
     const r = await m.importNow();
-    expect(r?.error).toBe("キーが違うか、MyCRM 側で取り消されています。MyCRM の「サイト連携」でキーを確かめてください(URL の間違いでも同じ表示になります)");
+    expect(r?.error).toBe("キーが違うか、MyCRM 側で取り消されています。MyCRM の「連携の設定」でキーを確かめてください(URL の間違いでも同じ表示になります)");
     fetchMock.mockImplementation(async () => new Response("{}", { status: 404 }));
     expect((await m.importNow())?.error).toBe("MyCRM 側の連携がオフか、キーがまだ発行されていません(URL の間違いでも同じ表示になります)");
     fetchMock.mockImplementation(async () => ok());
@@ -268,7 +268,7 @@ describe("取り込みを 1 回にまとめる(条件 7)", () => {
 describe("接続テスト", () => {
   it("保存前の URL・キーで 1 回だけ問い合わせ、件数を返す。何も保存しない", async () => {
     const r = await m.testMycrm(null, form({ url: URL1, key: KEY }));
-    expect(r).toMatchObject({ ok: expect.stringContaining("つながりました"), detail: "メニュー 1 件 / スタッフ 1 人 / プロモーション 1 件 / Web 予約: あり" });
+    expect(r).toMatchObject({ ok: expect.stringContaining("つながりました"), detail: "店舗情報: なし / メニュー 1 件 / スタッフ 1 人 / プロモーション 1 件 / Web 予約: あり" });
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(await db.select().from(schema.settings)).toHaveLength(0);
   });

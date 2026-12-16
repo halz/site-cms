@@ -18,6 +18,7 @@ import { LP_TEMPLATE_INDUSTRIES, type LpTemplate, type LpTemplateIndustry } from
 
 export { buildTemplateDoc } from "./build";
 export { buildPageKindDoc, getPageKind, LP_PAGE_KINDS, pageKindChips, type LpPageKind, type LpPageKindId } from "./page-kinds";
+export { mycrmHint, withMycrm, type MycrmHint } from "./mycrm";
 export { previewData } from "./preview";
 export { LP_TEMPLATE_INDUSTRIES, templateSection, type LpTemplate, type LpTemplateIndustry, type LpTemplateSection } from "./types";
 

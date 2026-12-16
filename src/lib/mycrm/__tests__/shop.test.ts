@@ -23,7 +23,7 @@ describe("parseSiteData の shop", () => {
     }
   });
   it("shop の形が合わないときは、shop だけ捨てて、ほかは取り込む", () => {
-    for (const shop of ["x", { name: "a" }, { ...SHOP, openMin: 1200, closeMin: 540 }, { ...SHOP, closedWeekdays: [7] }, { ...SHOP, name: "あ".repeat(201) }]) {
+    for (const shop of ["x", { name: "a" }, { ...SHOP, openMin: 1200, closeMin: 540 }, { ...SHOP, closedWeekdays: [7] }]) {
       const r = parseSiteData({ ...base, menus: [{ id: 1, name: "カット", category: "cut", price: 1, durationMin: 30 }], shop }, O);
       expect(r.ok).toBe(true);
       if (r.ok) {
@@ -31,6 +31,10 @@ describe("parseSiteData の shop", () => {
         expect(r.snapshot.menus).toHaveLength(1);
       }
     }
+  });
+  it("長すぎる店名・電話・住所は、上限で切って取り込む(営業時間などほかの項目は残す)", () => {
+    const r = parseSiteData({ ...base, shop: { ...SHOP, name: "あ".repeat(201), phone: "0".repeat(41), address: "い".repeat(301) } }, O);
+    expect(r.ok && r.snapshot.shop).toMatchObject({ name: "あ".repeat(200), phone: "0".repeat(40), address: "い".repeat(300), openMin: 540, closeMin: 1200, closedWeekdays: [1, 3] });
   });
   it("shop 以外が壊れていれば、今までどおり、まるごと失敗", () => {
     expect(parseSiteData({ ...base, menus: "x", shop: SHOP }, O).ok).toBe(false);

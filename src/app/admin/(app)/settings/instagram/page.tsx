@@ -6,6 +6,8 @@ import { PageHeader } from "@/components/page-header";
 import { Tag } from "@/components/ui";
 import { isGodMode } from "@/lib/auth";
 import { instagramProfileUrl } from "@/lib/domain/social";
+import { deniedHref } from "@/lib/mycrm/embed-view";
+import { ReadOnlyNote } from "../../embed-readonly-note";
 import { socialAccess } from "@/lib/social/access";
 import { instagramApp, socialApps } from "@/lib/social/config";
 import { getConnection, getSocialSettings, listInstagramPosts } from "@/lib/social/store";
@@ -26,7 +28,7 @@ export const metadata: Metadata = { title: "Instagram 連携" };
 export default async function InstagramSettingsPage({ searchParams }: PageProps<"/admin/settings/instagram">) {
   await connection();
   const access = await socialAccess();
-  if (!access.view) redirect("/admin/settings");
+  if (!access.view) redirect(await deniedHref("instagram", "/admin/settings"));
   const [sp, s, ig, posts, apps, god, redirectUri] = await Promise.all([
     searchParams,
     getSocialSettings(),
@@ -46,7 +48,7 @@ export default async function InstagramSettingsPage({ searchParams }: PageProps<
       <PageHeader title="Instagram 連携" back="/admin/settings" />
       <LpFromBack from={sp.from} />
       <ConnectBanners sp={sp} name="Instagram " />
-      {ro && <p className="banner-warning text-[13px]">見るだけです。変更は、LP を公開できる人（オーナー、または設定 → 権限で許可されたスタッフ）ができます。</p>}
+      {ro && <ReadOnlyNote />}
 
       <h2 className="section-title">申請・審査なしで使えるもの</h2>
 

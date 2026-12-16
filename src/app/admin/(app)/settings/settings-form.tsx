@@ -32,11 +32,20 @@ function FromMycrm({ url }: { url: string | null }) {
       {url && (
         <>
           {" "}
-          <a href={url} target="_blank" rel="noopener" className="underline">
+          <a href={url} target="_blank" rel="noopener" className="inline-flex min-h-11 items-center underline sm:min-h-0">
             MyCRM で変える
           </a>
         </>
       )}
+    </p>
+  );
+}
+
+/** MyCRM から反映している項目の値。入力欄に見えないよう、ただの文字で出す(長い店名・住所も、折り返して全部読める) */
+function Inherited({ id, children }: { id: string; children: React.ReactNode }) {
+  return (
+    <p id={id} className="min-w-0 whitespace-pre-wrap break-words text-[14px] leading-relaxed" data-inherited>
+      {children}
     </p>
   );
 }
@@ -54,18 +63,18 @@ export function SettingsForm({ settings, inherit }: { settings: ShopSettings; in
         {/* 狭い幅では、電話番号の欄を少し広げる(「090-1234-5678」が欠けない) */}
         <div className="grid grid-cols-2 gap-3 max-sm:grid-cols-[minmax(0,1fr)_minmax(0,1.5fr)] max-[360px]:grid-cols-1!">
           <div>
-            <label className="label" htmlFor="shopName">店舗名</label>
+            {from?.name ? <span className="label">店舗名</span> : <label className="label" htmlFor="shopName">店舗名</label>}
             {from?.name ? (
-              <input id="shopName" className="field" value={v.shopName} readOnly />
+              <Inherited id="shopName">{v.shopName}</Inherited>
             ) : (
               <input id="shopName" name="shopName" className="field" defaultValue={settings.shopName} placeholder="例: 山田食堂" />
             )}
             {from?.name && <FromMycrm url={url} />}
           </div>
           <div>
-            <label className="label" htmlFor="shopPhone">電話番号</label>
+            {from?.phone ? <span className="label">電話番号</span> : <label className="label" htmlFor="shopPhone">電話番号</label>}
             {from?.phone ? (
-              <input id="shopPhone" type="tel" className="field" value={v.shopPhone} readOnly aria-describedby="shopPhoneNote" />
+              <Inherited id="shopPhone">{v.shopPhone}</Inherited>
             ) : (
               <input id="shopPhone" name="shopPhone" type="tel" className="field" defaultValue={settings.shopPhone} aria-describedby="shopPhoneNote" />
             )}
@@ -74,9 +83,9 @@ export function SettingsForm({ settings, inherit }: { settings: ShopSettings; in
           <p id="shopPhoneNote" className="col-span-full -mt-1.5 text-[12px] leading-relaxed text-soft [word-break:auto-phrase]">番号だけを入れてください。受付時間などの補足は、ページの「基本情報の表」に項目を追加して書けます</p>
         </div>
         <div>
-          <label className="label" htmlFor="shopAddress">住所</label>
+          {from?.address ? <span className="label">住所</span> : <label className="label" htmlFor="shopAddress">住所</label>}
           {from?.address ? (
-            <input id="shopAddress" className="field" value={v.shopAddress} readOnly />
+            <Inherited id="shopAddress">{v.shopAddress}</Inherited>
           ) : (
             <input id="shopAddress" name="shopAddress" className="field" maxLength={120} defaultValue={settings.shopAddress} placeholder="例: 東京都渋谷区…" />
           )}
@@ -92,28 +101,28 @@ export function SettingsForm({ settings, inherit }: { settings: ShopSettings; in
         <h2 className="section-title">営業時間</h2>
         <div className="grid grid-cols-2 gap-3 max-[360px]:grid-cols-1">
           <div>
-            <label className="label" htmlFor="open">開店</label>
-            {from?.hours ? <input id="open" type="time" className="field" value={minToHm(v.openMin)} readOnly /> : <input id="open" name="open" type="time" className="field" defaultValue={minToHm(settings.openMin)} />}
+            {from?.hours ? <span className="label">開店</span> : <label className="label" htmlFor="open">開店</label>}
+            {from?.hours ? <Inherited id="open">{minToHm(v.openMin)}</Inherited> : <input id="open" name="open" type="time" className="field" defaultValue={minToHm(settings.openMin)} />}
           </div>
           <div>
-            <label className="label" htmlFor="close">閉店</label>
-            {from?.hours ? <input id="close" type="time" className="field" value={minToHm(v.closeMin)} readOnly /> : <input id="close" name="close" type="time" className="field" defaultValue={minToHm(settings.closeMin)} />}
+            {from?.hours ? <span className="label">閉店</span> : <label className="label" htmlFor="close">閉店</label>}
+            {from?.hours ? <Inherited id="close">{minToHm(v.closeMin)}</Inherited> : <input id="close" name="close" type="time" className="field" defaultValue={minToHm(settings.closeMin)} />}
           </div>
         </div>
         <div>
           <span className="label">定休日</span>
-          <div className="grid max-w-sm grid-cols-7 gap-1.5">
-            {WEEKDAYS.map((w, i) => (
-              <label key={i} className="choice h-10 px-0">
-                {from?.hours ? (
-                  <input type="checkbox" value={i} checked={v.closedWeekdays.includes(i)} disabled readOnly className="sr-only" />
-                ) : (
+          {from?.hours ? (
+            <Inherited id="closedWeekdays">{v.closedWeekdays.length ? v.closedWeekdays.map((d) => WEEKDAYS[d]).join("・") : "なし"}</Inherited>
+          ) : (
+            <div className="grid max-w-sm grid-cols-7 gap-1.5">
+              {WEEKDAYS.map((w, i) => (
+                <label key={i} className="choice h-10 px-0">
                   <input type="checkbox" name="closedWeekdays" value={i} defaultChecked={settings.closedWeekdays.includes(i)} className="sr-only" />
-                )}
-                {w}
-              </label>
-            ))}
-          </div>
+                  {w}
+                </label>
+              ))}
+            </div>
+          )}
         </div>
         {from?.hours && <FromMycrm url={url} />}
         <>

@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { lpHost } from "@/lp/host/server";
 import { createLpPage, deleteLpPage, findLpPageBySlug, getLpPage, listLpPages, publishLpPage, setLpHome, unpublishLpPage, updateLpPage } from "@/lp/server/store";
 import { getLpSettings, saveLpSettings } from "@/lp/server/settings";
-import { buildPageKindDoc, buildTemplateDoc, getPageKind, getTemplate, LP_TEMPLATE_INDUSTRIES } from "@/lp/templates";
+import { buildPageKindDoc, buildTemplateDoc, getPageKind, getTemplate, LP_TEMPLATE_INDUSTRIES, mycrmHint, withMycrm } from "@/lp/templates";
 import { changedFields } from "@/lp/core/history";
 import { clipChars } from "@/lp/core/kit";
 import { availableSectionTypes, normalizeSlug, slugError, starterDoc } from "@/lp/core/doc";
@@ -55,14 +55,15 @@ export async function createLp(_: LpFormState, fd: FormData): Promise<LpFormStat
   if (kindId && !pageKind) return { error: "そのページの種類は使えなくなりました。ほかのものを選んでください" };
   if (await findLpPageBySlug(slug)) return { error: `URL 名「${slug}」はすでに使われています` };
   const allowed = availableSectionTypes((await lpHost.features()).sources);
+  const hint = pageKind || template ? mycrmHint(await lpHost.data.load({ live: false })) : null;
   let draft;
   if (pageKind) {
     const existing = await listLpPages();
     const homeRow = existing.find((p) => p.isHome) ?? existing[0];
     const home = homeRow ? await getLpPage(homeRow.id) : null;
-    draft = buildPageKindDoc(pageKind, home?.draft ?? null, undefined, allowed);
+    draft = buildPageKindDoc(withMycrm(pageKind, hint), home?.draft ?? null, undefined, allowed);
   } else {
-    draft = template ? buildTemplateDoc(template, undefined, allowed) : starterDoc(undefined, allowed);
+    draft = template ? buildTemplateDoc(withMycrm(template, hint), undefined, allowed) : starterDoc(undefined, allowed);
   }
   const id = await createLpPage({ title, slug, draft });
   await lpHost.audit.record("lp.create", { pageId: id, details: { title, slug, ...(template ? { template: template.id } : {}), ...(pageKind ? { kind: pageKind.id } : {}) } });

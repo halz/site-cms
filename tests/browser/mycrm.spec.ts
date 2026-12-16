@@ -206,9 +206,9 @@ test("2. 接続: 偽の MyCRM へつなぎ、件数が合う。キーは画面�
   await open(page);
   await fill(page, { on: true, url: fake.origin, key: KEY });
   await page.getByRole("button", { name: "接続テスト" }).click();
-  await expect(page.locator("[data-mycrm-result-detail]")).toContainText("メニュー 2 件 / スタッフ 1 人 / プロモーション 1 件 / Web 予約: あり");
+  await expect(page.locator("[data-mycrm-result-detail]")).toContainText("店舗情報: なし / メニュー 2 件 / スタッフ 1 人 / プロモーション 1 件 / Web 予約: あり");
   await page.getByRole("button", { name: "保存" }).click();
-  await expect(page.locator("[data-mycrm-counts]")).toContainText("メニュー 2 件", { timeout: 15_000 });
+  await expect(page.locator("[data-mycrm-counts]")).toContainText("店舗情報: なし / メニュー 2 件", { timeout: 15_000 });
   await expect(page.locator("[data-mycrm-last-ok]")).not.toBeEmpty();
   // 入力欄は空に戻り、「設定済み(…末尾 4 文字)」だけが出る
   await expect(page.getByLabel(/API キー/)).toHaveValue("");

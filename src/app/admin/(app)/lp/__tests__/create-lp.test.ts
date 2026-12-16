@@ -22,7 +22,7 @@ vi.mock("next/navigation", () => ({
   },
 }));
 vi.mock("@/lp/host/server", () => ({
-  lpHost: { auth: { access: async () => access.value, actor: async () => "test" }, audit: { record: audit }, features: lpFeatures },
+  lpHost: { auth: { access: async () => access.value, actor: async () => "test" }, audit: { record: audit }, features: lpFeatures, data: { load: async () => ({ menus: [], promotions: [] }) } },
 }));
 
 type Mod = { createLp: typeof import("../actions").createLp };
