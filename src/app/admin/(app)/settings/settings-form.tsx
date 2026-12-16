@@ -80,7 +80,7 @@ export function SettingsForm({ settings, inherit }: { settings: ShopSettings; in
             )}
             {from?.phone && <FromMycrm url={url} />}
           </div>
-          <p id="shopPhoneNote" className="col-span-full -mt-1.5 text-[12px] leading-relaxed text-soft [word-break:auto-phrase]">番号だけを入れてください。受付時間などの補足は、ページの「基本情報の表」に項目を追加して書けます</p>
+          {!from?.phone && <p id="shopPhoneNote" className="col-span-full -mt-1.5 text-[12px] leading-relaxed text-soft [word-break:auto-phrase]">番号だけを入れてください。受付時間などの補足は、ページの「基本情報の表」に項目を追加して書けます</p>}
         </div>
         <div>
           {from?.address ? <span className="label">住所</span> : <label className="label" htmlFor="shopAddress">住所</label>}
