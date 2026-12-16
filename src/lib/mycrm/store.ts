@@ -86,10 +86,10 @@ export async function getKeyLast4(): Promise<string | null> {
  *  - キーが変わったら、前のキーの失敗の記録(状態を送った結果も)も消す
  * 失敗したら、決まった文の MycrmSaveError を投げる(DB のエラーの文にはキーの全文が入りうるので、もとの例外は捨てる。ログにも出さない)
  */
-export async function saveSettings(input: { enabled: boolean; url: string; key?: string }): Promise<void> {
+export async function saveSettings(input: { enabled: boolean; url: string; key?: string; embed?: boolean }): Promise<void> {
   const statements = [
-    // 「MyCRM の中に表示する」(embed)は、この保存では変えない(いまの値を引き継ぐ。行が無ければオフ)
-    db.run(sql`INSERT INTO settings (key, value) VALUES (${CONN_KEY}, ${JSON.stringify({ enabled: input.enabled, url: input.url, gen: crypto.randomUUID(), embed: false })})
+    // 「MyCRM の中に表示する」(embed)は、すでにつないであるお店では変えない(いまの値を引き継ぐ)。新しくつなぐときだけ、画面で選んだ値(input.embed。既定はオン)で作る
+    db.run(sql`INSERT INTO settings (key, value) VALUES (${CONN_KEY}, ${JSON.stringify({ enabled: input.enabled, url: input.url, gen: crypto.randomUUID(), embed: input.embed === true })})
       ON CONFLICT(key) DO UPDATE SET value = json_set(excluded.value, '$.embed', CASE WHEN json_extract(settings.value, '$.embed') = 1 THEN json('true') ELSE json('false') END)`),
     ...(input.key ? [upsertRow(KEY_KEY, { key: input.key, last4: input.key.slice(-4) })] : []),
     db.run(sql`DELETE FROM settings WHERE key = ${IMPORT_KEY} AND json_extract(value, '$.origin') IS NOT ${input.url}`),
@@ -144,11 +144,12 @@ export async function deleteAll(): Promise<void> {
  *  いまの URL と違う宛先の行が残っていたら、置き換えて進む(ずっと「取り込み中」にならない)
  * 始められたら印(ticket)を返す。結果の書き込みは、この印が残っているときだけ
  */
-export async function claimImport(conn: { url: string; gen: string | null }, force: boolean, now = new Date()): Promise<ImportTicket | null> {
+export async function claimImport(conn: { url: string; gen: string | null }, force: boolean, now = new Date(), minGapSec = 0): Promise<ImportTicket | null> {
   const id = crypto.randomUUID();
   const nowIso = now.toISOString();
   const lockLimit = new Date(now.getTime() - LOCK_MINUTES * 60_000).toISOString();
   const fresh = new Date(now.getTime() - FRESH_MINUTES * 60_000).toISOString();
+  const gapLimit = new Date(now.getTime() - minGapSec * 1000).toISOString();
   const init: ImportRow = { origin: conn.url, fetchedAt: null, data: null, lastAttemptAt: null, lastError: null, syncId: null, syncStartedAt: null, statusSentAt: null, statusError: null };
   const current = connMatches(conn.url, conn.gen);
   const results = await db.batch([
@@ -160,6 +161,7 @@ export async function claimImport(conn: { url: string; gen: string | null }, for
         AND json_extract(value, '$.origin') = ${conn.url}
         AND (json_extract(value, '$.syncStartedAt') IS NULL OR json_extract(value, '$.syncStartedAt') < ${lockLimit})
         AND (${force ? 1 : 0} = 1 OR json_extract(value, '$.lastAttemptAt') IS NULL OR json_extract(value, '$.lastAttemptAt') < ${fresh})
+        AND (${minGapSec > 0 ? 0 : 1} = 1 OR json_extract(value, '$.lastAttemptAt') IS NULL OR json_extract(value, '$.lastAttemptAt') < ${gapLimit})
         AND ${current}`),
   ]);
   return results[2].rowsAffected === 1 ? { id, url: conn.url, gen: conn.gen } : null;

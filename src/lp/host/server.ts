@@ -10,7 +10,7 @@ import { countLpAiThisMonth } from "@/lib/data/ai-usage";
 import { audit } from "@/lib/data/audit";
 import { AI_PROVIDER_LABELS, lpAiRemaining } from "@/lib/domain/ai";
 import { mayEditLp, mayPublishLp } from "@/lib/domain/permissions";
-import { getSessionRole, SESSION_COOKIE, signForPurpose } from "@/lib/session";
+import { readSession, signForPurpose } from "@/lib/session";
 import { getFavicon, getFaviconVersion, getPermissionSettings } from "@/lib/settings";
 import { lpPersona } from "@/lp/core/doc";
 import type { LpHost } from "@/lp/core/ports";
@@ -30,7 +30,7 @@ export const lpHost: LpHost = {
     /** Godmode は機能がオンなら全部。スタッフは「設定 → 権限」で許可されたものだけ */
     async access() {
       const store = await cookies();
-      const [role, p, s] = await Promise.all([getSessionRole(store.get(SESSION_COOKIE)?.value), getPermissionSettings(), getLpSettings()]);
+      const [role, p, s] = await Promise.all([readSession((n) => store.get(n)?.value).then((x) => x?.role ?? null), getPermissionSettings(), getLpSettings()]);
       const edit = mayEditLp(role, p, s.enabled);
       const publish = mayPublishLp(role, p, s.enabled);
       return { enabled: s.enabled, edit, publish, view: edit || publish };

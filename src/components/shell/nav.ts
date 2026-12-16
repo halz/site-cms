@@ -1,8 +1,8 @@
 import { ClipboardIcon, GearIcon, MonitorIcon, PlugIcon, ShieldIcon } from "@/components/icons";
 import { InstagramIcon, MapPinIcon, SparkleIcon, StarIcon } from "@/components/editor-icons";
 
-/** god = オーナー(Godmode)だけに出すメニュー。lp = LP 作成と Instagram・Google 連携(権限で見られるときだけ) */
-export type Feature = "god" | "lp";
+/** god = オーナー(Godmode)だけに出すメニュー。lp = LP 作成と Instagram・Google 連携(権限で見られるときだけ)。mycrm = MyCRM とつながっているときだけ */
+export type Feature = "god" | "lp" | "mycrm";
 export type NavItem = {
   href: string;
   label: string;
@@ -26,6 +26,7 @@ export const NAV: NavGroup[] = [
       { href: "/admin/settings", label: "店舗情報", Icon: GearIcon, exact: true },
       { href: "/admin/settings/instagram", label: "Instagram 連携", Icon: InstagramIcon, feature: "lp" },
       { href: "/admin/settings/google", label: "Google 連携", Icon: MapPinIcon, feature: "lp" },
+      { href: "/admin/settings/mycrm-info", label: "MyCRM の情報", Icon: PlugIcon, feature: "mycrm" },
       { href: "/admin/settings/ai", label: "AI 連携", Icon: SparkleIcon, feature: "god" },
       { href: "/admin/settings/mycrm", label: "MyCRM 連携", Icon: PlugIcon, feature: "god" },
       { href: "/admin/settings/api", label: "API", Icon: PlugIcon, feature: "god" },

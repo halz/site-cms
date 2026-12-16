@@ -13,7 +13,7 @@ import {
   toGoogleRegularHours,
 } from "@/lib/domain/social";
 import { addDays, jstDate } from "@/lib/domain/time";
-import { getSettings } from "@/lib/settings";
+import { getEffectiveSettings } from "@/lib/shop-info";
 import { getGoogleHours, listBookingLinks, requireLocation, setBookingLink, updateGoogleHours, type ActionLink } from "./google";
 
 // Google ビジネスプロフィールへの反映(営業時間・臨時休業・予約ボタン)。この管理画面の設定を正とする
@@ -21,7 +21,7 @@ import { getGoogleHours, listBookingLinks, requireLocation, setBookingLink, upda
 export type HoursPreview = { regular: HoursDiffRow[]; special: SpecialDiff; changed: boolean; from: string; to: string };
 
 async function ours() {
-  const shop = await getSettings();
+  const shop = await getEffectiveSettings();
   const from = jstDate();
   const to = addDays(from, SPECIAL_HOURS_DAYS);
   const blocks = await getBlocksInRange(from, to);

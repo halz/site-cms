@@ -22,6 +22,14 @@ export const SAMPLE_GONE_NOTE = "見本の文は、1 文字でも書き換える
 /** 公開の前の確認の行(幅 640 未満・抜粋のある行だけ): 1 段目 = 項目名 + 札、2 段目 = 抜粋(行の幅いっぱい)。名前を、札と抜粋に挟まれた細い 1 列にしない */
 const ROW_2TIER = "max-sm:grid max-sm:grid-cols-[minmax(0,1fr)_auto] max-sm:gap-x-2 max-sm:gap-y-0.5";
 const SAMPLE_BANNER_KEY = (pageId: number) => `lp-sample-banner:${pageId}`;
+/** sessionStorage を安全に読み書きする。他サイトの枠の中でブラウザーが保存を止めていると、触っただけで例外になるため(その場合は「閉じた記録」を残さないだけ) */
+function safeSession(op: "get" | "set", key: string): string | null {
+  try {
+    if (op === "set") window.sessionStorage.setItem(key, "1");
+    else return window.sessionStorage.getItem(key);
+  } catch {}
+  return null;
+}
 
 /**
  * 作成した直後(?welcome=template)の編集画面の上端の帯。残りの数・「次の場所へ」・閉じる。
@@ -35,7 +43,7 @@ export function SampleBanner({ pageId, total, onNext, onShownChange }: { pageId:
   useEffect(() => {
     // 閉じた記録を読む(サーバーの描画と食い違わないよう、描いたあとに読む)
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    if (window.sessionStorage.getItem(SAMPLE_BANNER_KEY(pageId)) === "1") setClosed(true);
+    if (safeSession("get", SAMPLE_BANNER_KEY(pageId)) === "1") setClosed(true);
   }, [pageId]);
   // 0 になったら、2 秒後に帯を消す
   useEffect(() => {
@@ -75,7 +83,7 @@ export function SampleBanner({ pageId, total, onNext, onShownChange }: { pageId:
         type="button"
         aria-label="案内を閉じる"
         onClick={() => {
-          window.sessionStorage.setItem(SAMPLE_BANNER_KEY(pageId), "1");
+          safeSession("set", SAMPLE_BANNER_KEY(pageId));
           setClosed(true);
         }}
         className={`inline-flex size-11 shrink-0 items-center justify-center rounded-full text-soft hover:bg-hover-strong ${FOCUS_RING}`}

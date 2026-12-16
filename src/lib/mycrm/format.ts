@@ -42,3 +42,22 @@ export const STATUS_FAIL_MESSAGES: Record<StatusFailKind, string> = {
   http_error: "MyCRM が状態を受け取りませんでした",
   unsupported: "MyCRM がこの機能にまだ対応していません",
 };
+
+/** MyCRM の中で、取り込んだ内容を直す画面(「MyCRM で変える」のリンク先。MyCRM の URL の後ろにつける) */
+export const MYCRM_EDIT_PATHS = { shop: "/settings", menus: "/settings/menus", staff: "/settings/staff", promotions: "/promotions", booking: "/settings/booking" } as const;
+
+/** メニューをカテゴリごとにまとめる(MyCRM から届いた順のまま。カテゴリの順は、最初に出てきた順) */
+export function groupMenus<T extends { category: string }>(menus: T[]): { category: string; items: T[] }[] {
+  const out: { category: string; items: T[] }[] = [];
+  for (const m of menus) {
+    const g = out.find((x) => x.category === m.category);
+    if (g) g.items.push(m);
+    else out.push({ category: m.category, items: [m] });
+  }
+  return out;
+}
+
+/** 取り込み直後の文: 「店舗情報・メニュー N 件・スタッフ N 人・プロモーション N 件を引き継ぎました」(店舗情報は、取り込んだ内容にあるときだけ) */
+export function inheritedText(s: MycrmSnapshot): string {
+  return `${s.shop ? "店舗情報・" : ""}メニュー ${s.menus.length} 件・スタッフ ${s.staff.length} 人・プロモーション ${s.promotions.length} 件を引き継ぎました`;
+}

@@ -5,7 +5,8 @@ import { CommandMenu } from "@/components/shell/command-menu";
 import { LiveRefresh } from "@/components/shell/live-refresh";
 import { UpdateNotice } from "@/components/shell/update-notice";
 import { Sidebar } from "@/components/shell/sidebar";
-import { getSettings } from "@/lib/settings";
+import { getConn } from "@/lib/mycrm/store";
+import { getEffectiveSettings } from "@/lib/shop-info";
 import { lpAccess } from "@/lp/public";
 import { currentVersion } from "@/lib/version";
 
@@ -14,8 +15,8 @@ export default async function AppLayout({ children }: LayoutProps<"/admin">) {
   // DB の最新状態を毎回表示する(ビルド時に静的生成させない)
   await connection();
   const god = await isGodMode();
-  const [s, lp] = await Promise.all([getSettings(), lpAccess()]);
-  const features = { god, lp: lp.view };
+  const [s, lp, conn] = await Promise.all([getEffectiveSettings(), lpAccess(), getConn()]);
+  const features = { god, lp: lp.view, mycrm: conn?.enabled === true }; // mycrm = MyCRM とつながっているときだけ「MyCRM の情報」を出す
   const shopName = s.shopName.trim(); // 店舗名が未設定なら空(表示側で「サイト管理」だけにする)
   return (
     <div className="flex h-dvh overflow-hidden">
@@ -23,7 +24,7 @@ export default async function AppLayout({ children }: LayoutProps<"/admin">) {
       <section className="flex min-w-0 flex-1 flex-col">
         <AppHeader shopName={shopName} features={features} god={god} />
         <main className="min-h-0 flex-1 overflow-y-auto">
-          <div className="mx-auto max-w-6xl px-4 py-5 lg:px-6">{children}</div>
+          <div data-embed-pad className="mx-auto max-w-6xl px-4 py-5 lg:px-6">{children}</div>
         </main>
       </section>
       <CommandMenu features={features} />

@@ -4,14 +4,14 @@ import { revalidatePath } from "next/cache";
 import { requireGod } from "@/lib/auth";
 import { audit } from "@/lib/data/audit";
 import { allowLocalTargets, fetchSiteData } from "@/lib/mycrm/client";
-import { countsText, FAIL_MESSAGES } from "@/lib/mycrm/format";
+import { countsText, FAIL_MESSAGES, inheritedText } from "@/lib/mycrm/format";
 import { invalidateEmbedState } from "@/lib/mycrm/embed";
 import { deleteAll, getConn, getKey, SAVE_FAILED_MESSAGE, saveSettings, setEmbedFlag } from "@/lib/mycrm/store";
 import { importMycrm, type ImportOutcome, resendStatus } from "@/lib/mycrm/sync";
 import { checkMycrmUrl } from "@/lib/mycrm/url";
 import { invalidateLpInAction, rememberAdminOrigin } from "@/lp/public";
 
-export type MycrmFormState = { error?: string; ok?: string; detail?: string } | null;
+export type MycrmFormState = { error?: string; ok?: string; detail?: string; link?: { href: string; label: string } } | null;
 
 /** キーの形(mycrm_ + 英数字・-・_)。合わないときの文面に、入れられたキーは出さない */
 const KEY_RE = /^mycrm_[A-Za-z0-9_-]{8,200}$/;
@@ -79,7 +79,7 @@ export async function saveMycrm(_: MycrmFormState, fd: FormData): Promise<MycrmF
   // 設定は、全部入るか全部入らないか(1 回の batch)。宛先が変わったら、前の宛先から取り込んだ内容は使わない(捨てる)。
   // 失敗しても、キーを含みうる DB のエラーは外へ出さない(決まった文だけ返す。ログにも出さない)。失敗したら設定は前のまま
   try {
-    await saveSettings({ enabled, url: url.origin, key: keyChanged ? keyRaw : undefined });
+    await saveSettings({ enabled, url: url.origin, key: keyChanged ? keyRaw : undefined, embed: !before && fd.get("embed") === "on" });
   } catch {
     return { error: SAVE_FAILED_MESSAGE }; // 例外(もとの文・cause)は、使わない・出さない
   }
@@ -92,7 +92,9 @@ export async function saveMycrm(_: MycrmFormState, fd: FormData): Promise<MycrmF
   const o = await importMycrm({ force: true });
   afterChange();
   const r = outcomeState(o);
-  return r?.error ? { ok: "保存しました", error: `取り込みはできませんでした。${r.error}` } : { ok: "保存して、取り込みました", detail: r?.detail };
+  if (r?.error) return { ok: "保存しました", error: `取り込みはできませんでした。${r.error}` };
+  // つないだ直後の取り込み: 店舗情報・メニューなどを引き継いだことを知らせ、取り込んだ内容を見られる画面へ案内する
+  return { ok: "保存して、取り込みました", detail: o.status === "ok" ? inheritedText(o.snapshot) : r?.detail, link: { href: "/admin/settings/mycrm-info", label: "取り込んだ内容を見る" } };
 }
 
 /** 接続テスト。フォームの URL・キー(キーが空なら保存済みのキー)で、MyCRM に 1 回だけ問い合わせる。保存済みの設定のままなら、結果を保存する */

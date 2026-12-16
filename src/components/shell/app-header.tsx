@@ -34,7 +34,7 @@ export function AppHeader({
 
   return (
     <>
-      <header className="flex h-[58px] shrink-0 items-center gap-2 border-b border-border px-4">
+      <header data-embed-hide className="flex h-[58px] shrink-0 items-center gap-2 border-b border-border px-4">
         <button type="button" className="btn-icon lg:hidden" aria-label="メニュー" onClick={() => setMenuOpen(true)}>
           <MenuIcon />
         </button>
@@ -73,7 +73,7 @@ export function AppHeader({
       </header>
 
       {menuOpen && (
-        <div className="fixed inset-0 z-50 lg:hidden" role="dialog" aria-modal="true" aria-label="メニュー">
+        <div data-embed-hide className="fixed inset-0 z-50 lg:hidden" role="dialog" aria-modal="true" aria-label="メニュー">
           <div className="animate-fade absolute inset-0 bg-[var(--overlay)] backdrop-blur-[6px]" onClick={() => setMenuOpen(false)} />
           <div className="animate-slide-left absolute inset-y-0 left-0 w-[264px] max-w-[85vw] border-r border-line-strong bg-sidebar shadow-overlay">
             <button

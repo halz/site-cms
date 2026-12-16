@@ -75,6 +75,24 @@ export function resetEmbedLimiter(): void {
   cached = null;
 }
 
+/** 受け取ったリクエストが「自分の origin」から来たか。Host(あれば x-forwarded-host / x-forwarded-proto の先頭)から組み立てて、Origin ヘッダーとちょうど同じかを見る。Origin が無いものは false */
+export function isOwnOrigin(origin: string | null, headers: Headers, fallbackHost: string, fallbackProto: string): boolean {
+  if (!origin) return false;
+  const first = (v: string | null) => v?.split(",")[0]?.trim() || null;
+  const host = first(headers.get("x-forwarded-host")) ?? first(headers.get("host")) ?? fallbackHost;
+  const proto = first(headers.get("x-forwarded-proto")) ?? fallbackProto;
+  return origin === `${proto}://${host}`;
+}
+
+/**
+ * MyCRM の画面の中(iframe)で開かれたのに、ログインの印が無い・切れているときに返す短いページ。
+ * ログイン画面へは転送しない(別サイトの枠の中では、ログインの Cookie が使えないブラウザーがある。パスワードを入れても進めない)。
+ * 理由の違い(ブラウザーの設定か・期限切れか)はここでは区別できないので、両方の案内を出す
+ */
+export function unsupportedFrameHtml(): string {
+  return `<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>このブラウザーでは中に表示できません</title><style>:root{color-scheme:light dark}body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px;box-sizing:border-box;font:15px/1.7 system-ui,-apple-system,"Hiragino Sans","Noto Sans JP",sans-serif;background:#fff;color:#1f2328}main{max-width:30em;text-align:center;overflow-wrap:anywhere}p{margin:0 0 12px}a{color:#0b5fd1}@media(prefers-color-scheme:dark){body{background:#16181c;color:#e6e8eb}a{color:#7db3ff}}</style></head><body><main data-embed-unsupported><p>このブラウザーでは中に表示できません。新しいタブで開いてください。</p><p><a href="/admin" target="_blank" rel="noopener">新しいタブで開く</a></p><p>しばらく使っていなかった場合は、MyCRM のこの画面を開き直してください。</p></main></body></html>`;
+}
+
 /** 入口が「開けませんでした」のときに返す、短いページ(枠の中に出る。理由は書かない) */
 export function refusalHtml(): string {
   return `<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>開けませんでした</title><style>:root{color-scheme:light dark}body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px;box-sizing:border-box;font:15px/1.7 system-ui,-apple-system,"Hiragino Sans","Noto Sans JP",sans-serif;background:#fff;color:#1f2328}p{margin:0;max-width:28em;text-align:center;overflow-wrap:anywhere}@media(prefers-color-scheme:dark){body{background:#16181c;color:#e6e8eb}}</style></head><body><p data-embed-refused>開けませんでした。MyCRM の画面を開き直してください。</p></body></html>`;

@@ -1,11 +1,12 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { ADMIN_BASE, siteRoute } from "@/lib/site-routes";
 import { LP_BASE_PATH, lpRewritePath, parseLpHosts } from "@/lp/public-edge";
-import { SESSION_COOKIE, verifySessionToken } from "@/lib/session";
-import { frameAncestorsValue, getEmbedState } from "@/lib/mycrm/embed";
+import { EMBED_COOKIE, readSession } from "@/lib/session";
+import { frameAncestorsValue, getEmbedState, isOwnOrigin, unsupportedFrameHtml } from "@/lib/mycrm/embed";
 import { EMBED_ENTRY_PATH } from "@/lib/mycrm/url";
 
 const ADMIN_LOGIN = `${ADMIN_BASE}/login`;
+const UNSAFE = new Set(["POST", "PUT", "PATCH", "DELETE"]);
 
 /**
  * 管理画面(/admin 以下)の応答には、「どこの画面の中に出してよいか」を付ける(frame-ancestors)。
@@ -18,8 +19,20 @@ async function withFrameRule(pathname: string, res: NextResponse): Promise<NextR
   return res;
 }
 
+/** iframe の中の「ページ」の読み込み(Sec-Fetch-Dest: iframe。画面の中の部分更新や API は empty なので、対象外) */
+function isFramedDocument(request: NextRequest): boolean {
+  return request.headers.get("sec-fetch-dest") === "iframe" && (request.method === "GET" || request.method === "HEAD");
+}
+
+/** 枠の中でログインの印が無い・切れているときの短いページ(ログイン画面へは転送しない。理由は embed.ts) */
+function unsupportedFrame(pathname: string): Promise<NextResponse> {
+  const res = new NextResponse(unsupportedFrameHtml(), { status: 401, headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "Referrer-Policy": "no-referrer" } });
+  return withFrameRule(pathname, res);
+}
+
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
+  const cookie = (name: string) => request.cookies.get(name)?.value;
 
   // LP の独自ドメイン(環境変数 LP_HOST)では公開 LP だけを出す。管理画面は出さない(それ以外のパスは LP の 404)
   const lpPath = lpRewritePath(request.headers.get("x-forwarded-host") ?? request.headers.get("host"), pathname, parseLpHosts(process.env.LP_HOST));
@@ -44,7 +57,11 @@ export async function proxy(request: NextRequest) {
 
   // cron は CRON_SECRET で個別に認証する。LINE ログイン・予約の写真・LP の写真・SMS の Webhook は管理者ログイン不要
   // (サロン時代から残している API は、設定 → API でオンのときだけ動く。src/lib/api-guard.ts)
-  if (pathname === ADMIN_LOGIN) return withFrameRule(pathname, NextResponse.next());
+  if (pathname === ADMIN_LOGIN) {
+    // 枠の中でログイン画面を開いても、別サイトの枠ではログインの Cookie が使えないことがある。印が無ければ「新しいタブで開いてください」のページ
+    if (isFramedDocument(request) && !(await readSession(cookie).catch(() => null))) return unsupportedFrame(pathname);
+    return withFrameRule(pathname, NextResponse.next());
+  }
   if (
     pathname === EMBED_ENTRY_PATH || // MyCRM の画面の中から開く口(印を MyCRM に確かめる。route.ts の中で、スイッチ・Origin・印の形を確かめる)
     pathname === "/api/favicon" || // 設定で変えたサイトのアイコン
@@ -56,8 +73,17 @@ export async function proxy(request: NextRequest) {
   )
     return NextResponse.next();
 
-  const ok = await verifySessionToken(request.cookies.get(SESSION_COOKIE)?.value);
-  if (ok) return withFrameRule(pathname, NextResponse.next());
+  // 枠の中の Cookie(別サイトの枠に送られる)を持つ書き込みは、自分の origin から来たものだけ。MyCRM など別の origin のページからの書き込み・Origin の無いものは断る。
+  // (Server Action は Next 自身も Origin と Host を突き合わせるが、Origin が無いものは通すので、ここで補う。読み取りの GET は対象外)
+  if (UNSAFE.has(request.method) && request.cookies.has(EMBED_COOKIE)) {
+    if (!isOwnOrigin(request.headers.get("origin"), request.headers, request.nextUrl.host, request.nextUrl.protocol.replace(":", ""))) {
+      return new NextResponse("Forbidden", { status: 403, headers: { "Cache-Control": "no-store" } });
+    }
+  }
+
+  const session = await readSession(cookie);
+  if (session) return withFrameRule(pathname, NextResponse.next());
+  if (isFramedDocument(request) && (pathname === ADMIN_BASE || pathname.startsWith(`${ADMIN_BASE}/`))) return unsupportedFrame(pathname);
 
   if (pathname.startsWith("/api/")) {
     return NextResponse.json({ error: "unauthorized" }, { status: 401 });

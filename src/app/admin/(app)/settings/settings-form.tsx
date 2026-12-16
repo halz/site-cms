@@ -6,6 +6,7 @@ import { FormError } from "@/components/page-header";
 import { SubmitButton } from "@/components/submit-button";
 import { minToHm } from "@/lib/domain/time";
 import type { ShopSettings } from "@/lib/settings";
+import type { ShopFrom } from "@/lib/shop-info";
 import { saveShopSettings, type SettingsState } from "./actions";
 
 const WEEKDAYS = ["日", "月", "火", "水", "木", "金", "土"];
@@ -21,7 +22,30 @@ const TEMPLATE_LABELS = {
 } as const;
 
 /** サロン時代の項目(レシート・予約・連絡文面)は画面に出さず、今の値をそのまま送る(保存の検査を変えないため) */
-export function SettingsForm({ settings }: { settings: ShopSettings }) {
+export type ShopInherit = { from: ShopFrom; values: ShopSettings; mycrmUrl: string | null };
+
+/** MyCRM から反映している項目の札(読むだけ)と、MyCRM で変えるためのリンク */
+function FromMycrm({ url }: { url: string | null }) {
+  return (
+    <p className="mt-1 text-[12px] leading-relaxed text-soft" data-from-mycrm>
+      MyCRM から反映しています
+      {url && (
+        <>
+          {" "}
+          <a href={url} target="_blank" rel="noopener" className="underline">
+            MyCRM で変える
+          </a>
+        </>
+      )}
+    </p>
+  );
+}
+
+/** inherit が無い(連携していない)ときは、いままでどおり全部を直せる。MyCRM から反映している項目は読むだけ(名前を付けず送らない。保存は、サーバーが自分の値のまま残す) */
+export function SettingsForm({ settings, inherit }: { settings: ShopSettings; inherit?: ShopInherit }) {
+  const from = inherit?.from;
+  const v = inherit?.values ?? settings;
+  const url = inherit?.mycrmUrl ?? null;
   const [state, action] = useActionState<SettingsState, FormData>(saveShopSettings, null);
   return (
     <KeepForm action={action} className="space-y-4">
@@ -31,17 +55,32 @@ export function SettingsForm({ settings }: { settings: ShopSettings }) {
         <div className="grid grid-cols-2 gap-3 max-sm:grid-cols-[minmax(0,1fr)_minmax(0,1.5fr)] max-[360px]:grid-cols-1!">
           <div>
             <label className="label" htmlFor="shopName">店舗名</label>
-            <input id="shopName" name="shopName" className="field" defaultValue={settings.shopName} placeholder="例: 山田食堂" />
+            {from?.name ? (
+              <input id="shopName" className="field" value={v.shopName} readOnly />
+            ) : (
+              <input id="shopName" name="shopName" className="field" defaultValue={settings.shopName} placeholder="例: 山田食堂" />
+            )}
+            {from?.name && <FromMycrm url={url} />}
           </div>
           <div>
             <label className="label" htmlFor="shopPhone">電話番号</label>
-            <input id="shopPhone" name="shopPhone" type="tel" className="field" defaultValue={settings.shopPhone} aria-describedby="shopPhoneNote" />
+            {from?.phone ? (
+              <input id="shopPhone" type="tel" className="field" value={v.shopPhone} readOnly aria-describedby="shopPhoneNote" />
+            ) : (
+              <input id="shopPhone" name="shopPhone" type="tel" className="field" defaultValue={settings.shopPhone} aria-describedby="shopPhoneNote" />
+            )}
+            {from?.phone && <FromMycrm url={url} />}
           </div>
           <p id="shopPhoneNote" className="col-span-full -mt-1.5 text-[12px] leading-relaxed text-soft [word-break:auto-phrase]">番号だけを入れてください。受付時間などの補足は、ページの「基本情報の表」に項目を追加して書けます</p>
         </div>
         <div>
           <label className="label" htmlFor="shopAddress">住所</label>
-          <input id="shopAddress" name="shopAddress" className="field" maxLength={120} defaultValue={settings.shopAddress} placeholder="例: 東京都渋谷区…" />
+          {from?.address ? (
+            <input id="shopAddress" className="field" value={v.shopAddress} readOnly />
+          ) : (
+            <input id="shopAddress" name="shopAddress" className="field" maxLength={120} defaultValue={settings.shopAddress} placeholder="例: 東京都渋谷区…" />
+          )}
+          {from?.address && <FromMycrm url={url} />}
         </div>
         <>
           <input type="hidden" name="invoiceNumber" value={settings.invoiceNumber} />
@@ -54,11 +93,11 @@ export function SettingsForm({ settings }: { settings: ShopSettings }) {
         <div className="grid grid-cols-2 gap-3 max-[360px]:grid-cols-1">
           <div>
             <label className="label" htmlFor="open">開店</label>
-            <input id="open" name="open" type="time" className="field" defaultValue={minToHm(settings.openMin)} />
+            {from?.hours ? <input id="open" type="time" className="field" value={minToHm(v.openMin)} readOnly /> : <input id="open" name="open" type="time" className="field" defaultValue={minToHm(settings.openMin)} />}
           </div>
           <div>
             <label className="label" htmlFor="close">閉店</label>
-            <input id="close" name="close" type="time" className="field" defaultValue={minToHm(settings.closeMin)} />
+            {from?.hours ? <input id="close" type="time" className="field" value={minToHm(v.closeMin)} readOnly /> : <input id="close" name="close" type="time" className="field" defaultValue={minToHm(settings.closeMin)} />}
           </div>
         </div>
         <div>
@@ -66,12 +105,17 @@ export function SettingsForm({ settings }: { settings: ShopSettings }) {
           <div className="grid max-w-sm grid-cols-7 gap-1.5">
             {WEEKDAYS.map((w, i) => (
               <label key={i} className="choice h-10 px-0">
-                <input type="checkbox" name="closedWeekdays" value={i} defaultChecked={settings.closedWeekdays.includes(i)} className="sr-only" />
+                {from?.hours ? (
+                  <input type="checkbox" value={i} checked={v.closedWeekdays.includes(i)} disabled readOnly className="sr-only" />
+                ) : (
+                  <input type="checkbox" name="closedWeekdays" value={i} defaultChecked={settings.closedWeekdays.includes(i)} className="sr-only" />
+                )}
                 {w}
               </label>
             ))}
           </div>
         </div>
+        {from?.hours && <FromMycrm url={url} />}
         <>
           <input type="hidden" name="slotStepMin" value={settings.slotStepMin} />
           <input type="hidden" name="defaultCycleDays" value={settings.defaultCycleDays} />

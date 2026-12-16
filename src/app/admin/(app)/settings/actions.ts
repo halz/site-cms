@@ -12,6 +12,7 @@ import { normalizeSteps, type ServiceStep, stepsDuration } from "@/lib/domain/st
 import { isInvoiceNumber } from "@/lib/domain/receipt";
 import { hmToMin } from "@/lib/domain/time";
 import { getFaviconVersion, getSettings, saveFavicon, saveSettings, type ShopSettings } from "@/lib/settings";
+import { getShopInfo } from "@/lib/shop-info";
 import { MENU_CATEGORIES, normalizeCategoryColors, normalizeColor } from "@/lib/labels";
 import { invalidateLpInAction } from "@/lp/public";
 
@@ -19,8 +20,10 @@ export type SettingsState = { error?: string; ok?: boolean } | null;
 
 export async function saveShopSettings(_: SettingsState, fd: FormData): Promise<SettingsState> {
   await requireAuth();
-  const openMin = hmToMin(String(fd.get("open") ?? ""));
-  const closeMin = hmToMin(String(fd.get("close") ?? ""));
+  // MyCRM から使っている項目は、画面の値を受け取らず、保存してある自分の値のまま残す(MyCRM の値を書き込まない・自分の値を消さない)
+  const { raw: current, from } = await getShopInfo();
+  const openMin = from.hours ? current.openMin : hmToMin(String(fd.get("open") ?? ""));
+  const closeMin = from.hours ? current.closeMin : hmToMin(String(fd.get("close") ?? ""));
   if (openMin == null || closeMin == null || openMin >= closeMin) return { error: "営業時間を正しく入力してください" };
 
   const num = z.coerce.number().int();
@@ -32,19 +35,18 @@ export async function saveShopSettings(_: SettingsState, fd: FormData): Promise<
   if (!parallel.success) return { error: "同時施術の上限は1〜5名で入力してください" };
 
   const text = (k: string) => String(fd.get(k) ?? "").trim();
-  const current = await getSettings();
   // 登録番号は全角や空白・ハイフン混じりでも受け付けて T+13 桁にそろえる
   const invoiceNumber = text("invoiceNumber").normalize("NFKC").toUpperCase().replace(/[\s-]/g, "");
   if (invoiceNumber && !isInvoiceNumber(invoiceNumber)) return { error: "登録番号は T から始まる 14 文字（T＋13 桁の数字）で入力してください" };
   const value: ShopSettings = {
-    shopName: text("shopName"),
-    shopPhone: text("shopPhone"),
-    shopAddress: text("shopAddress").slice(0, 120),
+    shopName: from.name ? current.shopName : text("shopName"),
+    shopPhone: from.phone ? current.shopPhone : text("shopPhone"),
+    shopAddress: from.address ? current.shopAddress : text("shopAddress").slice(0, 120),
     invoiceNumber,
     receiptFooter: text("receiptFooter").slice(0, 200),
     openMin,
     closeMin,
-    closedWeekdays: fd.getAll("closedWeekdays").map(Number).filter((n) => n >= 0 && n <= 6),
+    closedWeekdays: from.hours ? current.closedWeekdays : fd.getAll("closedWeekdays").map(Number).filter((n) => n >= 0 && n <= 6),
     slotStepMin: step.data,
     maxParallel: parallel.data,
     defaultCycleDays: cycle.data,

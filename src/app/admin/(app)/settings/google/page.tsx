@@ -13,7 +13,7 @@ import { googleApp, socialApps } from "@/lib/social/config";
 import type { GoogleLocation } from "@/lib/social/google";
 import { getConnection, getSocialSettings, latestReviewsWithText, reviewSummary } from "@/lib/social/store";
 import { socialRedirectUri } from "@/lib/social/urls";
-import { getSettings } from "@/lib/settings";
+import { getEffectiveSettings } from "@/lib/shop-info";
 import { disconnect, syncNow } from "../social/actions";
 import { appFields, ConnectBanners, dt, IntegrationCard, Row } from "../social/parts";
 import { ActionButton, AppSettingsForm, LocationPicker, MapSettingsForm, PlaceSearch } from "../social/social-forms";
@@ -33,7 +33,7 @@ export default async function GoogleSettingsPage({ searchParams }: PageProps<"/a
   const [sp, s, shop, google, apps, god, redirectUri, pages] = await Promise.all([
     searchParams,
     getSocialSettings(),
-    getSettings(),
+    getEffectiveSettings(),
     getConnection("google"),
     socialApps(),
     isGodMode(),

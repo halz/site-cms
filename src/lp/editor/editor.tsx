@@ -565,6 +565,16 @@ export function LpEditor({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  /** プレビュー: 下書きを保存してから開く。MyCRM の画面の中(<html data-embed>)では、別のタブでは使えないので、同じ枠の中で開く(戻るボタンは、プレビューの帯の「管理画面へ戻る」) */
+  const previewClick = (e: React.MouseEvent, href: string) => {
+    if (document.documentElement.dataset.embed !== "1") return void saveNow();
+    e.preventDefault();
+    void saveNow().then(() => {
+      leaving.current = true;
+      router.push(href);
+    });
+  };
+
   const leave = async () => {
     await saveNow();
     leaving.current = true;
@@ -683,7 +693,7 @@ export function LpEditor({
             <ClockIcon />
             <span className="hidden xl:inline">履歴</span>
           </button>
-          <a href={`/admin/lp-preview/${page.id}`} target="_blank" rel="noopener" className="btn-secondary hidden sm:inline-flex" onClick={() => void saveNow()}>
+          <a href={`/admin/lp-preview/${page.id}`} target="_blank" rel="noopener" className="btn-secondary hidden sm:inline-flex" onClick={(e) => previewClick(e, `/admin/lp-preview/${page.id}`)}>
             プレビュー
           </a>
           {canPublish && (

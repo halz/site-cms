@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRef, useState, useTransition } from "react";
 import { FormError } from "@/components/page-header";
 import { disconnectMycrm, importNow, type MycrmFormState, saveMycrm, setMycrmEmbed, testMycrm } from "./actions";
@@ -17,6 +18,13 @@ function Result({ state }: { state: MycrmFormState }) {
       {state.detail && (
         <p className="min-w-0 break-words text-[13px]" data-mycrm-result-detail>
           {state.detail}
+        </p>
+      )}
+      {state.link && (
+        <p className="text-[13px]">
+          <Link href={state.link.href} className="underline" data-mycrm-result-link>
+            {state.link.label}
+          </Link>
         </p>
       )}
     </div>
@@ -57,6 +65,16 @@ export function MycrmForm({ initial }: { initial: { enabled: boolean; url: strin
           <input type="checkbox" name="enabled" defaultChecked={initial.enabled} className="size-5 accent-[var(--accent)]" />
           <span>MyCRM 連携を使う</span>
         </label>
+        {/* 新しくつなぐときだけ選べる(すでにつないであるお店は、下の「MyCRM の中に表示する」のスイッチで変える) */}
+        {!initial.connected && (
+          <label className="flex min-h-11 items-start gap-2.5 text-[14px]">
+            <input type="checkbox" name="embed" defaultChecked className="mt-0.5 size-5 accent-[var(--accent)]" />
+            <span>
+              MyCRM の中に表示する
+              <span className="block text-[12px] leading-relaxed text-subtle">MyCRM の左のメニューから、この管理画面を開けるようになります。あとから切り替えられます。</span>
+            </span>
+          </label>
+        )}
         <div>
           <label className="label" htmlFor="mycrm-url">
             MyCRM の URL
