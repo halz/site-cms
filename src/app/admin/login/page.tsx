@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { getSettings } from "@/lib/settings";
+import { getEffectiveSettings } from "@/lib/shop-info";
 import { LoginForm } from "./login-form";
 
 export const metadata: Metadata = { title: "ログイン" };
@@ -7,7 +7,7 @@ export const metadata: Metadata = { title: "ログイン" };
 export default async function LoginPage({ searchParams }: PageProps<"/admin/login">) {
   const { next } = await searchParams;
   // 「サイト管理」を基本にし、店舗名が設定されていれば店舗名を出す
-  const name = (await getSettings()).shopName.trim() || "サイト管理";
+  const name = (await getEffectiveSettings()).shopName.trim() || "サイト管理";
   return (
     <main className="flex min-h-dvh items-center justify-center px-4">
       <div className="w-full max-w-[360px] overflow-hidden rounded-xl border border-line-strong bg-popover shadow-overlay">

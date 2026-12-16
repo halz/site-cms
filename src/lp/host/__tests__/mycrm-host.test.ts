@@ -147,10 +147,51 @@ describe("data.load", () => {
     expect((await data.load({ live: false })).booking).toEqual({ enabled: false, url: "" });
   });
 
-  it("店舗情報(shop)は、取り込まない(MyCMS の設定のまま)", async () => {
-    fetchMock.mockImplementation(async () => ok(body({ shop: { name: "取り込まない店", phone: "000", address: "x", hours: "x" } })));
+  const MYSHOP = { name: "テスト美容室", phone: "03-0000-0001", address: "東京都テスト区 1-2-3", openMin: 540, closeMin: 1200, closedWeekdays: [1, 3] };
+  const own = { shopName: "自分の店", shopPhone: "090-0000-0000", shopAddress: "自分の住所", openMin: 600, closeMin: 1140, closedWeekdays: [2] };
+  const saveOwn = async () => {
+    const settings = await import("@/lib/settings");
+    await settings.saveSettings({ ...(await settings.getSettings()), ...own });
+    return settings;
+  };
+
+  it("店舗情報: 連携中は MyCRM の値が LP に出る。切ると、MyCMS 自身の値に戻る(自分の値は消えない・書き換わらない)", async () => {
+    const settings = await saveOwn();
+    fetchMock.mockImplementation(async (url) => (url === SITE_STATUS ? new Response("{}", { status: 200 }) : ok(body({ shop: MYSHOP }))));
     await connect();
-    expect(JSON.stringify(await data.load({ live: false }))).not.toContain("取り込まない店");
+    expect((await data.load({ live: false })).shop).toEqual(MYSHOP);
+    expect(await settings.getSettings()).toMatchObject(own); // 保存してある自分の値は、そのまま
+    await store.saveSettings({ enabled: false, url: URL1 });
+    expect((await data.load({ live: false })).shop).toEqual({ name: own.shopName, phone: own.shopPhone, address: own.shopAddress, openMin: 600, closeMin: 1140, closedWeekdays: [2] });
+  });
+
+  it("店舗情報: MyCRM の項目が空なら、その項目だけ自分の値。営業時間と定休日は MyCRM の 1 組", async () => {
+    await saveOwn();
+    fetchMock.mockImplementation(async (url) => (url === SITE_STATUS ? new Response("{}", { status: 200 }) : ok(body({ shop: { ...MYSHOP, phone: "", address: "" } }))));
+    await connect();
+    expect((await data.load({ live: false })).shop).toEqual({ name: MYSHOP.name, phone: own.shopPhone, address: own.shopAddress, openMin: 540, closeMin: 1200, closedWeekdays: [1, 3] });
+  });
+
+  it("店舗情報: MyCRM の内容を変えて取り込み直すと変わる。shop が壊れていても、メニューなどは取り込む(shop だけ捨てる)", async () => {
+    await saveOwn();
+    fetchMock.mockImplementation(async (url) => (url === SITE_STATUS ? new Response("{}", { status: 200 }) : ok(body({ shop: MYSHOP }))));
+    await connect();
+    fetchMock.mockImplementation(async (url) => (url === SITE_STATUS ? new Response("{}", { status: 200 }) : ok(body({ shop: { ...MYSHOP, name: "新しい店名" }, menus: [menu(1, 5100)] }))));
+    const r = await sync.importMycrm({ force: true });
+    expect(r).toMatchObject({ status: "ok", changed: true });
+    expect((await data.load({ live: false })).shop.name).toBe("新しい店名");
+    fetchMock.mockImplementation(async (url) => (url === SITE_STATUS ? new Response("{}", { status: 200 }) : ok(body({ shop: { name: "x", openMin: 900, closeMin: 600 }, menus: [menu(1, 5200)] }))));
+    expect(await sync.importMycrm({ force: true })).toMatchObject({ status: "ok" });
+    const d = await data.load({ live: false });
+    expect(d.menus[0].price).toBe(5200); // ほかの内容は取り込まれている
+    expect(d.shop.name).toBe(own.shopName); // 壊れた shop は使わない(自分の値)
+  });
+
+  it("古い MyCRM(shop が無い)・古い保存(shop の無い取り込み済みの内容)でも、エラーにならず自分の値のまま", async () => {
+    await saveOwn();
+    await connect(); // body() に shop は無い
+    expect((await data.load({ live: false })).shop.name).toBe(own.shopName);
+    expect((await data.load({ live: false })).menus).toHaveLength(1);
   });
 });
 
@@ -161,14 +202,14 @@ describe("afterPublicView", () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it("10 分以上たっていれば、表示のあとに取り込み直す。ページが menus・staff・promotions・booking を使わなければ何もしない", async () => {
+  it("10 分以上たっていれば、表示のあとに取り込み直す。ページが shop・menus・staff・promotions・booking のどれも使わなければ何もしない", async () => {
     await connect();
     fetchMock.mockClear();
     const { sql } = await import("drizzle-orm");
     await db.run(sql`UPDATE settings SET value = json_set(value, '$.lastAttemptAt', '2000-01-01T00:00:00.000Z') WHERE key = 'mycrm_import'`);
-    data.afterPublicView(["shop", "map"]);
+    data.afterPublicView(["map", "contacts"]);
     expect(afters).toHaveLength(0);
-    data.afterPublicView(["shop", "booking"]);
+    data.afterPublicView(["shop"]); // 店舗情報だけを使うページでも、MyCRM の店舗情報を取り込み直す
     expect(afters).toHaveLength(1);
     await Promise.all(afters.map((f) => f()));
     expect(fetchMock.mock.calls.filter(([u]) => u === SITE_DATA)).toHaveLength(1); // 取り込みは 1 回(状態の通知は別に 1 回)

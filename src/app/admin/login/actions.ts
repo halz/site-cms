@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { audit } from "@/lib/data/audit";
 import { LOCK_MS, lockRemaining, MAX_FAILURES, recordFailure, recordSuccess } from "@/lib/domain/login-guard";
 import { getLoginGuard, saveLoginGuard } from "@/lib/settings";
-import { createSessionToken, roleForPassword, SESSION_COOKIE, SESSION_TTL_SEC } from "@/lib/session";
+import { createSessionToken, EMBED_COOKIE, embedCookieOptions, roleForPassword, SESSION_COOKIE, SESSION_TTL_SEC } from "@/lib/session";
 
 export async function login(_: string | null, formData: FormData): Promise<string | null> {
   // 設定漏れ(プレビュー環境など)はエラー画面ではなく、原因が分かる文言で返す
@@ -53,5 +53,6 @@ export async function logout() {
   await audit("logout", { targetType: "session", withRequest: true });
   const store = await cookies();
   store.delete(SESSION_COOKIE);
+  store.set(EMBED_COOKIE, "", embedCookieOptions(0)); // 枠の中の Cookie も、同じ属性で消す(MyCRM の画面の中からは、ログアウトの口は隠している。ここは直接開いたときのため)
   redirect("/admin/login");
 }

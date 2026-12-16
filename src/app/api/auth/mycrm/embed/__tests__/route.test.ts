@@ -13,12 +13,6 @@ vi.hoisted(() => {
   process.env.ADMIN_PASSWORD = "test-admin-password";
 });
 vi.mock("server-only", () => ({}));
-// 本番の Cookie の確認だけのための差し替え(本番では手元の宛先に通信しないため)。ほかのテストは、本物の確かめをそのまま通す
-const gate = vi.hoisted(() => ({ skipVerify: false }));
-vi.mock("@/lib/mycrm/client", async (orig) => {
-  const m = await orig<typeof import("@/lib/mycrm/client")>();
-  return { ...m, verifyEmbedToken: (...a: Parameters<typeof m.verifyEmbedToken>) => (gate.skipVerify ? Promise.resolve({ ok: true as const }) : m.verifyEmbedToken(...a)) };
-});
 
 const KEY = "mycrm_SECRETKEY0123456789abcdef";
 const URL1 = "http://localhost:4010";
@@ -144,14 +138,20 @@ describe("MyCRM に問い合わせず、開けませんでした", () => {
     expect(outbound()).toHaveLength(0);
     expect(await audits()).toHaveLength(0);
   });
-  it("すでに有効なセッション: 印は使わず、ログインは変えず /admin へ(Godmode のまま)", async () => {
+  it("すでに有効なセッション(rota_session・枠の中の Cookie): 印は使わず、ログインは変えず行き先へ(Godmode のまま)", async () => {
     await connect();
-    for (const role of ["god", "staff"] as const) {
-      const cookie = `${session.SESSION_COOKIE}=${await session.createSessionToken(role)}`;
+    const cookies = [
+      `${session.SESSION_COOKIE}=${await session.createSessionToken("god")}`,
+      `${session.SESSION_COOKIE}=${await session.createSessionToken("staff")}`,
+      `${session.EMBED_COOKIE}=${await session.createEmbedSessionToken(embed.EMBED_SESSION_TTL_SEC)}`,
+    ];
+    for (const cookie of cookies) {
       const res = await route.POST(req({ cookie }));
       expect(res.status).toBe(303);
       expect(res.headers.get("location")).toBe("/admin");
       expect(res.headers.get("set-cookie")).toBeNull(); // Cookie を変えない
+      const to = await route.POST(req({ cookie, body: `token=${TOKEN}&to=lp&theme=dark` }));
+      expect(to.headers.get("location")).toBe("/admin/lp?embed_theme=dark"); // すでにログイン中でも、行き先へ
     }
     expect(outbound()).toHaveLength(0);
   });
@@ -206,7 +206,7 @@ describe("MyCRM の返事が通らない・通らなかった", () => {
 });
 
 describe("成功", () => {
-  it("通常(staff)のセッションを出して /admin へ。Cookie の属性・期限・監査ログ・印がどこにも出ない", async () => {
+  it("枠の中専用の Cookie(rota_embed_session)だけを出して /admin へ。属性・期限・監査ログ・印がどこにも出ない", async () => {
     await connect();
     const before = Date.now();
     const res = await route.POST(req());
@@ -221,21 +221,20 @@ describe("成功", () => {
     expect(init.method).toBe("POST");
     expect((init.headers as Record<string, string>).Authorization).toBe(`Bearer ${KEY}`);
     expect(JSON.parse(String(init.body))).toEqual({ token: TOKEN });
-    // Cookie
-    const setCookie = res.headers.get("set-cookie") ?? "";
-    const m = new RegExp(`^${session.SESSION_COOKIE}=([^;]+)`).exec(setCookie);
+    // Cookie: 1 つだけ。rota_session は出さない
+    const cookies = res.headers.getSetCookie();
+    expect(cookies).toHaveLength(1);
+    const setCookie = cookies[0];
+    expect(setCookie).not.toContain(`${session.SESSION_COOKIE}=`);
+    const m = new RegExp(`^${session.EMBED_COOKIE}=([^;]+)`).exec(setCookie);
     expect(m).toBeTruthy();
-    expect(setCookie).toMatch(/HttpOnly/i);
-    expect(setCookie).toMatch(/SameSite=lax/i);
-    expect(setCookie).toMatch(/Path=\//i);
+    for (const attr of [/; Secure/i, /; HttpOnly/i, /; SameSite=none/i, /; Partitioned/i, /; Path=\//i]) expect(setCookie).toMatch(attr);
     expect(setCookie).not.toMatch(/Domain=/i);
-    const age = Number(/Max-Age=(\d+)/i.exec(setCookie)?.[1]);
-    expect(age).toBe(embed.EMBED_SESSION_TTL_SEC);
-    // 役割は通常。Godmode ではない。期限はトークンの中も短い
+    expect(Number(/Max-Age=(\d+)/i.exec(setCookie)?.[1])).toBe(embed.EMBED_SESSION_TTL_SEC);
+    // 役割は staff 固定。期限は短い
     const token = decodeURIComponent(m![1]);
-    expect(await session.getSessionRole(token)).toBe("staff");
-    expect(token.startsWith("staff.")).toBe(true);
-    const exp = Number(token.split(".")[1]) * 1000;
+    expect(await session.readSession((n) => (n === session.EMBED_COOKIE ? token : undefined))).toEqual({ role: "staff", via: "embed" });
+    const exp = Number(token.split(".")[0]) * 1000;
     expect(exp).toBeGreaterThan(before + embed.EMBED_SESSION_TTL_SEC * 1000 - 5000);
     expect(exp).toBeLessThan(Date.now() + embed.EMBED_SESSION_TTL_SEC * 1000 + 5000);
     // 監査ログ: 成功・MyCRM から・通常
@@ -245,20 +244,60 @@ describe("成功", () => {
     expect(JSON.stringify(a[0].details)).toContain("MyCRM");
     await noToken(res);
   });
-  it("本番では Secure を付ける", async () => {
+  it("Secure は NODE_ENV に関係なく付く(Partitioned は Secure が要る)", async () => {
     await connect();
-    vi.stubEnv("NODE_ENV", "production");
-    gate.skipVerify = true; // 本番は手元の http://localhost に通信しない(別のテストで確かめる)。ここは Secure の確認だけが目的なので、MyCRM への確かめは「通った」ことにする
-    const res = await route.POST(req());
-    gate.skipVerify = false;
-    vi.unstubAllEnvs();
-    expect(res.headers.get("set-cookie") ?? "").toMatch(/Secure/i);
+    expect((await route.POST(req())).headers.get("set-cookie") ?? "").toMatch(/Secure/i);
   });
-  it("同じ印の Cookie では Godmode にならない(セッションを作る関数は staff 固定)", async () => {
+  it("枠の中の Cookie では Godmode にならない・rota_session とは署名が別(入れ替えても通らない)", async () => {
     await connect();
     const res = await route.POST(req());
-    const token = decodeURIComponent(new RegExp(`^${session.SESSION_COOKIE}=([^;]+)`).exec(res.headers.get("set-cookie") ?? "")![1]);
-    expect(await session.getSessionRole(token)).not.toBe("god");
+    const token = decodeURIComponent(new RegExp(`^${session.EMBED_COOKIE}=([^;]+)`).exec(res.headers.get("set-cookie") ?? "")![1]);
+    expect(await session.getSessionRole(token)).toBeNull(); // rota_session としては通らない
+    const normal = await session.createSessionToken("staff");
+    expect(await session.readSession((n) => (n === session.EMBED_COOKIE ? normal : undefined))).toBeNull(); // 枠の中の Cookie としても通らない
+    expect(await session.readSession((n) => (n === session.SESSION_COOKIE ? token : undefined))).toBeNull();
+  });
+});
+
+describe("行き先(to)と見た目(theme)", () => {
+  const go = async (body: string) => {
+    const res = await route.POST(req({ body }));
+    expect(res.status).toBe(303);
+    expect(res.headers.getSetCookie()).toHaveLength(1);
+    return res.headers.get("location");
+  };
+  it("表にある 6 つの名前は、決まった画面へ", async () => {
+    await connect();
+    const want = { lp: "/admin/lp", marketing: "/admin/marketing", instagram: "/admin/settings/instagram", google: "/admin/settings/google", search: "/admin/settings/search", settings: "/admin/settings" };
+    for (const [to, path] of Object.entries(want)) expect(await go(`token=${TOKEN}&to=${to}`)).toBe(path);
+  });
+  it("無い・知らない名前・2 つ以上・URL・パスは /admin(自由な行き先は受け取らない)", async () => {
+    await connect();
+    for (const extra of ["", "&to=", "&to=nope", "&to=lp&to=settings", "&to=/admin/lp", "&to=https://evil.example.net/", "&to=//evil.example.net", "&to=__proto__", "&to=constructor", "&to=LP"]) {
+      expect(await go(`token=${TOKEN}${extra}`), extra).toBe("/admin");
+    }
+  });
+  it("theme は light / dark だけ。それ以外・2 つ以上は付けない", async () => {
+    await connect();
+    expect(await go(`token=${TOKEN}&to=lp&theme=dark`)).toBe("/admin/lp?embed_theme=dark");
+    expect(await go(`token=${TOKEN}&theme=light`)).toBe("/admin?embed_theme=light");
+    for (const extra of ["&theme=", "&theme=blue", "&theme=DARK", "&theme=dark&theme=light", "&theme=dark%26x=1", "&theme=%3Cscript%3E"]) {
+      expect(await go(`token=${TOKEN}&to=lp${extra}`), extra).toBe("/admin/lp");
+    }
+  });
+  it("C: to・theme が無い古い MyCRM のフォームでも、入れて /admin へ", async () => {
+    await connect();
+    const res = await route.POST(req({ body: `token=${TOKEN}` }));
+    expect(res.status).toBe(303);
+    expect(res.headers.get("location")).toBe("/admin");
+    expect(res.headers.get("set-cookie") ?? "").toContain(`${session.EMBED_COOKIE}=`);
+    expect(outbound()).toHaveLength(1);
+  });
+  it("to・theme の値は、Location 以外のどこにも出ない・印の確かめに混ぜない", async () => {
+    await connect();
+    const res = await route.POST(req({ body: `token=${TOKEN}&to=lp&theme=dark` }));
+    expect(JSON.parse(String(outbound()[0][1].body))).toEqual({ token: TOKEN });
+    expect(await res.text()).toBe("");
   });
 });
 

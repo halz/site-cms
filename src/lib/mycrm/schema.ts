@@ -15,6 +15,8 @@ export const MYCRM_LIMITS = {
 } as const;
 
 const text = (max: number) => z.string().max(max);
+/** 店舗情報の文字は、長すぎても全部は捨てず、上限で切って取り込む(ほかの項目を生かす) */
+const clip = (max: number) => z.string().transform((v) => [...v].slice(0, max).join(""));
 const money = z.number().int().min(0).max(MYCRM_LIMITS.price);
 const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 const id = z.number().int().min(1);
@@ -42,6 +44,19 @@ const promotion = z.object({
   endDate: date.nullable().optional(),
 });
 
+/** 店舗情報(MyCRM の設定)。形が合わないときは(長い文字は上限で切る)、これだけ捨てて、ほかの内容は取り込む(.catch)。営業時間と定休日は 1 組として扱う */
+const shopSchema = z
+  .object({
+    name: clip(MYCRM_LIMITS.name),
+    phone: clip(40),
+    address: clip(300),
+    openMin: z.number().int().min(0).max(24 * 60),
+    closeMin: z.number().int().min(0).max(24 * 60),
+    closedWeekdays: z.array(z.number().int().min(0).max(6)).max(7),
+  })
+  .refine((s) => s.openMin < s.closeMin, "営業時間が正しくありません");
+export type MycrmShop = z.infer<typeof shopSchema>;
+
 function uniqueIds(rows: { id: number }[]): boolean {
   return new Set(rows.map((r) => r.id)).size === rows.length;
 }
@@ -50,6 +65,7 @@ function uniqueIds(rows: { id: number }[]): boolean {
 export const siteDataSchema = z.object({
   version: z.literal(1),
   generatedAt: z.string().max(64).optional(),
+  shop: shopSchema.nullish().catch(undefined),
   menus: z.array(menu).max(MYCRM_LIMITS.menus).refine(uniqueIds, "id が重複しています"),
   staff: z.array(staff).max(MYCRM_LIMITS.staff).refine(uniqueIds, "id が重複しています"),
   promotions: z.array(promotion).max(MYCRM_LIMITS.promotions).refine(uniqueIds, "id が重複しています"),
@@ -58,6 +74,8 @@ export const siteDataSchema = z.object({
 
 /** 保存する中身(取り込んだ内容。MyCMS の LP がそのまま使える形) */
 export type MycrmSnapshot = {
+  /** 店舗情報。古い取り込み・古い MyCRM・形が合わないときは無い(= MyCMS 自身の値を使う) */
+  shop?: MycrmShop;
   menus: { id: number; name: string; category: string; price: number; durationMin: number; description: string | null }[];
   staff: { id: number; name: string; role: string | null }[];
   promotions: { id: number; name: string; setPrice: number; regularPrice: number; menuText: string; startDate: string | null; endDate: string | null }[];
@@ -90,6 +108,7 @@ export function parseSiteData(raw: unknown, origin: string): ParseResult {
   return {
     ok: true,
     snapshot: {
+      ...(d.shop ? { shop: { ...d.shop, name: d.shop.name.trim(), phone: d.shop.phone.trim(), address: d.shop.address.trim(), closedWeekdays: [...new Set(d.shop.closedWeekdays)].sort((a, b) => a - b) } } : {}),
       menus: d.menus.map((m) => ({ id: m.id, name: m.name, category: m.category, price: m.price, durationMin: m.durationMin, description: m.description ? m.description : null })),
       staff: d.staff.map((s) => ({ id: s.id, name: s.name, role: s.role ? s.role : null })),
       promotions: d.promotions.map((p) => ({ id: p.id, name: p.name, setPrice: p.setPrice, regularPrice: p.regularPrice, menuText: p.menuText, startDate: p.startDate ?? null, endDate: p.endDate ?? null })),
@@ -100,6 +119,7 @@ export function parseSiteData(raw: unknown, origin: string): ParseResult {
 
 /** DB から読み戻したときの検査(壊れていたら使わない = 空の扱い) */
 export const storedSnapshotSchema = z.object({
+  shop: shopSchema.optional().catch(undefined),
   menus: z.array(z.object({ id: z.number(), name: z.string(), category: z.string(), price: z.number(), durationMin: z.number(), description: z.string().nullable() })),
   staff: z.array(z.object({ id: z.number(), name: z.string(), role: z.string().nullable() })),
   promotions: z.array(

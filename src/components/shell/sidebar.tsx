@@ -72,7 +72,7 @@ const DEFAULT = 248;
 /** PC 用サイドバー。右端のつまみで幅を変えられる(200〜400px、保存して次回も反映) */
 export function Sidebar(props: { shopName: string; features: Features }) {
   return (
-    <aside className="relative hidden w-(--sidebar-width) shrink-0 border-r border-border bg-sidebar lg:block">
+    <aside data-embed-hide className="relative hidden w-(--sidebar-width) shrink-0 border-r border-border bg-sidebar lg:block">
       <SidebarContent {...props} />
       <Resizer />
     </aside>

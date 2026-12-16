@@ -3,7 +3,8 @@ import { audit } from "@/lib/data/audit";
 import { getKey, getConn } from "@/lib/mycrm/store";
 import { verifyEmbedToken } from "@/lib/mycrm/client";
 import { acquireEmbedSlot, EMBED_BODY_MAX_BYTES, EMBED_SESSION_TTL_SEC, frameAncestorsValue, isEmbedTokenShape, refusalHtml, releaseEmbedSlot } from "@/lib/mycrm/embed";
-import { createSessionToken, SESSION_COOKIE, verifySessionToken } from "@/lib/session";
+import { createEmbedSessionToken, EMBED_COOKIE, embedCookieOptions, readSession } from "@/lib/session";
+import { embedDestination } from "@/lib/mycrm/url";
 
 // MyCRM の画面の中から、パスワードなしで管理画面へ入る口(POST だけ)。proxy のログイン確認から、このパスだけを外している。
 // 順番(上から。どこかで止まったら、それより下は何もしない):
@@ -11,10 +12,11 @@ import { createSessionToken, SESSION_COOKIE, verifySessionToken } from "@/lib/se
 //   2. メソッドが POST でない → 405
 //   3. Origin が、つないである MyCRM の origin と違う → 開けませんでした(403)。MyCRM への通信はしない
 //   4. 本文が大きすぎる・形式が違う・印の形(43 文字の base64url)が違う → 開けませんでした。MyCRM への通信はしない
-//   5. すでに有効なセッションがある → 印は使わず、ログインは変えず、/admin へ
+//   5. すでに有効なセッション(rota_session か枠の中の Cookie)がある → 印は使わず、ログインは変えず、行き先へ
 //   6. 問い合わせの量の制限(embed.ts)を超えている → 開けませんでした。MyCRM への通信はしない
 //   7. MyCRM に印を確かめる(守りつきの通信)。通るのは、200 かつ本文 {"ok":true} だけ
-//   8. 通ったら、通常(staff)のセッションを出して /admin へ。Godmode は出さない。Cookie に Domain は付けない
+//   8. 通ったら、枠の中専用の Cookie(rota_embed_session。Secure; HttpOnly; SameSite=None; Partitioned。staff 固定・Domain なし)だけを出して行き先へ。rota_session は出さない
+// 行き先: フォームの `to`(src/lib/mycrm/url.ts の表の中の 1 つだけ。無い・違う・2 つ以上なら /admin)。`theme`(light / dark)があれば ?embed_theme= を付ける。`to` `theme` が無い古い MyCRM のフォームでも /admin へ入れる
 // 印は、URL・ログ・監査ログ・エラーの文に書かない。「開けませんでした」の理由は、画面には出さない(MyCRM に確かめて断られたときだけ、監査ログに種類だけ)
 
 export const dynamic = "force-dynamic";
@@ -66,11 +68,13 @@ export async function POST(request: NextRequest) {
     return refused(fa);
   }
   const raw = await readSmallBody(request);
-  const tokens = raw === null ? [] : new URLSearchParams(raw).getAll("token");
+  const form = new URLSearchParams(raw ?? "");
+  const tokens = raw === null ? [] : form.getAll("token");
   const token = tokens.length === 1 ? tokens[0] : null; // 2 つ以上あるものは、どれも使わない
   if (!isEmbedTokenShape(token)) return refused(fa);
-  if (await verifySessionToken(request.cookies.get(SESSION_COOKIE)?.value)) {
-    return new NextResponse(null, { status: 303, headers: { ...baseHeaders(fa), Location: "/admin" } });
+  const dest = embedDestination(form);
+  if (await readSession((n) => request.cookies.get(n)?.value)) {
+    return new NextResponse(null, { status: 303, headers: { ...baseHeaders(fa), Location: dest } });
   }
   if (!acquireEmbedSlot()) return refused(fa, 429);
   let res;
@@ -83,15 +87,9 @@ export async function POST(request: NextRequest) {
     await failed(res.kind);
     return refused(fa);
   }
-  await audit("login.mycrm_embed", { actor: "staff", targetType: "session", details: { via: "MyCRM", role: "通常" }, withRequest: true });
-  const response = new NextResponse(null, { status: 303, headers: { ...baseHeaders(fa), Location: "/admin" } });
-  response.cookies.set(SESSION_COOKIE, await createSessionToken("staff", Date.now(), EMBED_SESSION_TTL_SEC), {
-    httpOnly: true,
-    secure: process.env.NODE_ENV === "production",
-    sameSite: "lax",
-    path: "/",
-    maxAge: EMBED_SESSION_TTL_SEC,
-  });
+  await audit("login.mycrm_embed", { actor: "staff", targetType: "session", details: { via: "MyCRM", role: "通常", to: dest.split("?")[0] }, withRequest: true });
+  const response = new NextResponse(null, { status: 303, headers: { ...baseHeaders(fa), Location: dest } });
+  response.cookies.set(EMBED_COOKIE, await createEmbedSessionToken(EMBED_SESSION_TTL_SEC), embedCookieOptions(EMBED_SESSION_TTL_SEC));
   return response;
 }
 

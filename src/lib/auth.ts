@@ -2,12 +2,12 @@ import "server-only";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { mayEditSale, mayManageSms, mayVoidSale } from "./domain/permissions";
-import { getSessionRole, SESSION_COOKIE, type SessionRole } from "./session";
+import { readSession, type SessionRole } from "./session";
 import { getPermissionSettings, getSmsSettings } from "./settings";
 
 async function currentRole(): Promise<SessionRole | null> {
   const store = await cookies();
-  return getSessionRole(store.get(SESSION_COOKIE)?.value);
+  return (await readSession((n) => store.get(n)?.value))?.role ?? null;
 }
 
 /** Server Action の先頭で呼ぶ。proxy に加えた二重チェック */

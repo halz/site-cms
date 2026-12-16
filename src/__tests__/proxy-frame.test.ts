@@ -12,10 +12,13 @@ vi.mock("@/lib/mycrm/store", () => ({
 
 import { invalidateEmbedState } from "@/lib/mycrm/embed";
 import { proxy } from "@/proxy";
-import { createSessionToken, SESSION_COOKIE } from "@/lib/session";
+import { createEmbedSessionToken, createSessionToken, EMBED_COOKIE, SESSION_COOKIE } from "@/lib/session";
 
 const MYCRM = "http://crm.shop.localhost:3100";
-const req = (path: string, cookie?: string) => new NextRequest(`http://site.shop.localhost:3101${path}`, { headers: cookie ? { cookie } : {} });
+const OWN = "http://site.shop.localhost:3101";
+const req = (path: string, cookie?: string, extra: Record<string, string> = {}, method = "GET") =>
+  new NextRequest(`${OWN}${path}`, { method, headers: { ...(cookie ? { cookie } : {}), ...extra } });
+const passed = (res: Response) => res.headers.get("x-middleware-next") === "1";
 
 beforeEach(() => {
   process.env.SESSION_SECRET = "test-secret-0123456789";
@@ -81,5 +84,102 @@ describe("proxy: 管理画面の frame-ancestors", () => {
     vi.setSystemTime(Date.now() + 60_000);
     expect((await proxy(req("/admin/login"))).headers.get("content-security-policy")).toBe("frame-ancestors 'self'");
     vi.useRealTimers();
+  });
+});
+
+describe("proxy: 枠の中の Cookie への、書き込みの Origin の確認(CSRF)", () => {
+  const embedCookie = async () => `${EMBED_COOKIE}=${await createEmbedSessionToken(3600)}`;
+  const WRITES = ["POST", "PUT", "PATCH", "DELETE"];
+
+  it("MyCRM など別の origin からの書き込みは断る(Server Action の POST も、API の書き込みも)", async () => {
+    const cookie = await embedCookie();
+    for (const method of WRITES) {
+      for (const path of ["/admin/settings", "/admin/lp/3", "/api/export/sales", "/admin/lp/setup"]) {
+        for (const origin of [MYCRM, "https://evil.example.net", "null", OWN.replace("http:", "https:"), `${OWN}:1`]) {
+          const res = await proxy(req(path, cookie, { origin }, method));
+          expect(res.status, `${method} ${path} ${origin}`).toBe(403);
+        }
+      }
+    }
+  });
+  it("Origin が無い書き込みも断る(Next の Server Action の確認は、Origin が無いものを通すため、ここで補う)", async () => {
+    const res = await proxy(req("/admin/settings", await embedCookie(), {}, "POST"));
+    expect(res.status).toBe(403);
+  });
+  it("自分の origin(Host から組み立てたもの・x-forwarded-host / proto)からの書き込みは通す", async () => {
+    const cookie = await embedCookie();
+    for (const method of WRITES) expect(passed(await proxy(req("/admin/settings", cookie, { origin: OWN }, method))), method).toBe(true);
+    // リバースプロキシの後ろ(https で受けて、中は http)
+    const fwd = { "x-forwarded-host": "cms.example.test", "x-forwarded-proto": "https" };
+    expect(passed(await proxy(req("/admin/settings", cookie, { ...fwd, origin: "https://cms.example.test" }, "POST")))).toBe(true);
+    expect((await proxy(req("/admin/settings", cookie, { ...fwd, origin: OWN }, "POST"))).status).toBe(403);
+    expect((await proxy(req("/admin/settings", cookie, { ...fwd, origin: "http://cms.example.test" }, "POST"))).status).toBe(403);
+  });
+  it("読み取り(GET・HEAD)は対象外。入口とログイン不要の口も対象外(入口の Origin は MyCRM のもの)", async () => {
+    const cookie = await embedCookie();
+    expect(passed(await proxy(req("/admin/settings", cookie, { origin: MYCRM })))).toBe(true);
+    expect(passed(await proxy(req("/admin/settings", cookie, {}, "HEAD")))).toBe(true);
+    for (const path of ["/api/auth/mycrm/embed", "/api/cron/daily", "/api/sms/webhook/abc", "/api/auth/line/liff", "/api/book/slots"]) {
+      expect(passed(await proxy(req(path, cookie, { origin: MYCRM }, "POST"))), path).toBe(true);
+    }
+  });
+  it("枠の中の Cookie が無い書き込みには、この確認はしない(いつもどおり: Server Action 自身の確認に任せる)", async () => {
+    const cookie = `${SESSION_COOKIE}=${await createSessionToken("staff")}`;
+    expect(passed(await proxy(req("/admin/settings", cookie, { origin: MYCRM }, "POST")))).toBe(true);
+  });
+});
+
+describe("proxy: 枠の中で、ログインの印が無い・使えないとき", () => {
+  const FRAME = { "sec-fetch-dest": "iframe" };
+  const expectPage = async (res: Response) => {
+    expect(res.status).toBe(401);
+    expect(res.headers.get("location")).toBeNull();
+    expect(res.headers.get("content-type")).toContain("text/html");
+    expect(res.headers.get("cache-control")).toBe("no-store");
+    const html = await res.text();
+    expect(html).toContain("このブラウザーでは中に表示できません");
+    expect(html).toContain("新しいタブで開いてください");
+    expect(html).toContain("MyCRM のこの画面を開き直してください");
+    expect(html).toContain('href="/admin"');
+    expect(html).toMatch(/target="_blank" rel="noopener"/);
+    expect(html).not.toMatch(/<input|<form/); // パスワードの入力は出さない
+  };
+
+  it("印が無い: /admin 以下・ログイン画面とも、転送せず「新しいタブで開いてください」のページ(frame-ancestors 付き)", async () => {
+    h.conn = { enabled: true, url: MYCRM, gen: "g", embed: true };
+    for (const path of ["/admin", "/admin/lp", "/admin/settings/instagram", "/admin/login"]) {
+      const res = await proxy(req(path, undefined, FRAME));
+      await expectPage(res);
+      expect(res.headers.get("content-security-policy"), path).toBe(`frame-ancestors 'self' ${MYCRM}`);
+    }
+  });
+  it("期限切れ・壊れた・別の用途の印も同じ(入れ替えも通らない)", async () => {
+    const expired = `${EMBED_COOKIE}=${await createEmbedSessionToken(-10)}`;
+    const normal = `${EMBED_COOKIE}=${await createSessionToken("staff")}`; // rota_session の値を枠の中の Cookie に入れても通らない
+    const swapped = `${SESSION_COOKIE}=${await createEmbedSessionToken(3600)}`; // 逆も
+    for (const cookie of [expired, normal, swapped, `${EMBED_COOKIE}=garbage`]) await expectPage(await proxy(req("/admin/lp", cookie, FRAME)));
+  });
+  it("有効な印(枠の中の Cookie・rota_session)があれば、そのまま開く", async () => {
+    for (const cookie of [`${EMBED_COOKIE}=${await createEmbedSessionToken(3600)}`, `${SESSION_COOKIE}=${await createSessionToken("god")}`]) {
+      expect(passed(await proxy(req("/admin/lp", cookie, FRAME)))).toBe(true);
+      expect(passed(await proxy(req("/admin/login", cookie, FRAME)))).toBe(true);
+    }
+  });
+  it("Sec-Fetch-Dest が iframe でないとき(無い・document・empty)は、今までどおりログイン画面へ転送", async () => {
+    for (const extra of [{}, { "sec-fetch-dest": "document" }, { "sec-fetch-dest": "empty" }] as Record<string, string>[]) {
+      const res = await proxy(req("/admin/lp", undefined, extra));
+      expect(res.status).toBe(307);
+      expect(res.headers.get("location")).toContain("/admin/login");
+    }
+    expect(passed(await proxy(req("/admin/login")))).toBe(true);
+  });
+  it("管理画面の外(API・公開ページ)は対象外", async () => {
+    expect((await proxy(req("/api/export/sales", undefined, FRAME))).status).toBe(401); // 今までどおり JSON の 401
+    expect((await proxy(req("/api/export/sales", undefined, FRAME))).headers.get("content-type")).toContain("json");
+    expect(passed(await proxy(req("/api/book/slots", undefined, FRAME)))).toBe(true);
+  });
+  it("Godmode(rota_session)と枠の中の Cookie の両方があっても、Godmode の通常のタブは変わらない", async () => {
+    const both = `${SESSION_COOKIE}=${await createSessionToken("god")}; ${EMBED_COOKIE}=${await createEmbedSessionToken(3600)}`;
+    expect(passed(await proxy(req("/admin/settings", both, { origin: OWN }, "POST")))).toBe(true);
   });
 });

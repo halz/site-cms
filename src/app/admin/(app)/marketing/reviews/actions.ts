@@ -9,7 +9,7 @@ import { audit } from "@/lib/data/audit";
 import { countLpAiThisMonth } from "@/lib/data/ai-usage";
 import { lpAiRemaining } from "@/lib/domain/ai";
 import { REVIEW_REPLY_MAX, reviewAiPrompt, reviewAiSystem } from "@/lib/domain/social";
-import { getSettings } from "@/lib/settings";
+import { getEffectiveSettings } from "@/lib/shop-info";
 import { requireSocialManage } from "@/lib/social/access";
 import { replyToReview } from "@/lib/social/google";
 import { SocialApiError } from "@/lib/social/http";
@@ -73,7 +73,7 @@ export async function draftReply(id: string, instruction: string): Promise<{ tex
     if (lpAiRemaining(s, await countLpAiThisMonth()) === 0) return { error: "今月の AI の上限に達しました。翌月から使えます" };
     const review = await getReview(id);
     if (!review) return { error: REVIEW_NOT_FOUND };
-    const shop = await getSettings();
+    const shop = await getEffectiveSettings();
     const answer = await generateJson({
       feature: "lp",
       system: reviewAiSystem(await lpAiPersona()),

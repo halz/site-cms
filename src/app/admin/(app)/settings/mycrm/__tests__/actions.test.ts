@@ -105,7 +105,7 @@ describe("保存と取り込み", () => {
 
   it("オンで保存すると、1 回取り込む(宛先・Bearer・リダイレクトなし)。件数を返す", async () => {
     const r = await connect();
-    expect(r).toMatchObject({ ok: expect.stringContaining("取り込みました"), detail: "メニュー 1 件 / スタッフ 1 人 / プロモーション 1 件 / Web 予約: あり" });
+    expect(r).toMatchObject({ ok: expect.stringContaining("取り込みました"), detail: "メニュー 1 件・スタッフ 1 人・プロモーション 1 件を引き継ぎました", link: { href: "/admin/settings/mycrm-info", label: expect.any(String) } });
     expect(fetchMock).toHaveBeenCalledTimes(1);
     const [url, init] = fetchMock.mock.calls[0];
     expect(url).toBe(`${URL1}/api/integration/v1/site-data`);
@@ -188,7 +188,7 @@ describe("止まっても、前の内容を使い続ける(条件 4)", () => {
     await connect();
     fetchMock.mockImplementation(async () => new Response("{}", { status: 401 }));
     const r = await m.importNow();
-    expect(r?.error).toBe("キーが違うか、MyCRM 側で取り消されています。MyCRM の「サイト連携」でキーを確かめてください(URL の間違いでも同じ表示になります)");
+    expect(r?.error).toBe("キーが違うか、MyCRM 側で取り消されています。MyCRM の「連携の設定」でキーを確かめてください(URL の間違いでも同じ表示になります)");
     fetchMock.mockImplementation(async () => new Response("{}", { status: 404 }));
     expect((await m.importNow())?.error).toBe("MyCRM 側の連携がオフか、キーがまだ発行されていません(URL の間違いでも同じ表示になります)");
     fetchMock.mockImplementation(async () => ok());
@@ -268,7 +268,7 @@ describe("取り込みを 1 回にまとめる(条件 7)", () => {
 describe("接続テスト", () => {
   it("保存前の URL・キーで 1 回だけ問い合わせ、件数を返す。何も保存しない", async () => {
     const r = await m.testMycrm(null, form({ url: URL1, key: KEY }));
-    expect(r).toMatchObject({ ok: expect.stringContaining("つながりました"), detail: "メニュー 1 件 / スタッフ 1 人 / プロモーション 1 件 / Web 予約: あり" });
+    expect(r).toMatchObject({ ok: expect.stringContaining("つながりました"), detail: "店舗情報: なし / メニュー 1 件 / スタッフ 1 人 / プロモーション 1 件 / Web 予約: あり" });
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(await db.select().from(schema.settings)).toHaveLength(0);
   });
@@ -341,5 +341,31 @@ describe("接続を解除する", () => {
     expect(await db.select().from(schema.settings)).toHaveLength(0);
     expect(await store.getMycrmActive()).toBeNull();
     expect(await row("mycrm_key")).toBeUndefined();
+  });
+});
+
+describe("新しくつなぐときの「MyCRM の中に表示する」", () => {
+  it("新しい接続は、画面でオン(既定)にしていればオンで作られる。オフにして保存すればオフ", async () => {
+    await connect({ embed: "on" });
+    expect((await store.getConn())?.embed).toBe(true);
+    await db.delete(schema.settings);
+    await connect();
+    expect((await store.getConn())?.embed).toBe(false);
+  });
+
+  it("すでにつないであるお店は、embed を送っても変わらない(あとからの保存で書き換えない)", async () => {
+    await connect();
+    expect((await store.getConn())?.embed).toBe(false);
+    await m.saveMycrm(null, form({ enabled: "on", url: URL1, key: KEY2, embed: "on" }));
+    expect((await store.getConn())?.embed).toBe(false);
+    await m.setMycrmEmbed(true);
+    await m.saveMycrm(null, form({ enabled: "on", url: URL1, key: KEY, embed: "" }));
+    expect((await store.getConn())?.embed).toBe(true);
+  });
+
+  it("つないだ直後の取り込みで、店舗情報も引き継いだと知らせる(MyCRM が店舗情報を送ったとき)", async () => {
+    fetchMock.mockImplementation(async () => ok(body({ shop: { name: "テスト店", phone: "", address: "", openMin: 600, closeMin: 1140, closedWeekdays: [2] } })));
+    const r = await connect();
+    expect(r?.detail).toBe("店舗情報・メニュー 1 件・スタッフ 1 人・プロモーション 1 件を引き継ぎました");
   });
 });

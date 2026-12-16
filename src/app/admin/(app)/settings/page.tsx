@@ -6,7 +6,9 @@ import { PageHeader } from "@/components/page-header";
 import { InstagramIcon, MapPinIcon } from "@/components/editor-icons";
 import { isGodMode } from "@/lib/auth";
 import { getMycrmActive } from "@/lib/mycrm/store";
-import { getFaviconVersion, getSettings } from "@/lib/settings";
+import { getFaviconVersion } from "@/lib/settings";
+import { getShopInfo } from "@/lib/shop-info";
+import { getConn } from "@/lib/mycrm/store";
 import { socialAccess } from "@/lib/social/access";
 import { getSocialSettings } from "@/lib/social/store";
 import { getLpSettings, LpFromBack, LpSiteSettingsForm, LpSnsSettingsCard } from "@/lp/public";
@@ -18,7 +20,7 @@ export const metadata: Metadata = { title: "設定" };
 export default async function SettingsPage({ searchParams }: PageProps<"/admin/settings">) {
   // DB の最新状態を毎回表示する(ビルド時に静的生成させない)
   await connection();
-  const [s, lp, iconVersion, lpSettings, sp, social, god, my] = await Promise.all([getSettings(), socialAccess(), getFaviconVersion(), getLpSettings(), searchParams, getSocialSettings(), isGodMode(), getMycrmActive()]);
+  const [shopInfo, conn, lp, iconVersion, lpSettings, sp, social, god, my] = await Promise.all([getShopInfo(), getConn(), socialAccess(), getFaviconVersion(), getLpSettings(), searchParams, getSocialSettings(), isGodMode(), getMycrmActive()]);
   return (
     <div className="mx-auto max-w-3xl space-y-4">
       <PageHeader title="設定" />
@@ -64,7 +66,7 @@ export default async function SettingsPage({ searchParams }: PageProps<"/admin/s
       <LpSiteSettingsForm value={lpSettings} webBooking={false} mycrmBooking={Boolean(my?.snapshot.booking)} canEdit={lp.manage} />
       {/* SNS・連絡先(X・YouTube・LINE など。Instagram は連携の設定を読むだけ) */}
       <LpSnsSettingsCard instagramHandle={social.instagramHandle || null} canEdit={lp.manage} />
-      <SettingsForm settings={s} />
+      <SettingsForm settings={shopInfo.raw} inherit={{ from: shopInfo.from, values: shopInfo.effective, mycrmUrl: shopInfo.from.hours && conn ? `${conn.url}/settings` : null }} />
     </div>
   );
 }

@@ -19,12 +19,14 @@ export function CommandMenu({ features }: { features: Record<Feature, boolean> }
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      // MyCRM の画面の中では、この検索は使わない(メニューは MyCRM 側にある)
+      if (document.documentElement.dataset.embed === "1") return;
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
         setOpen((o) => !o);
       }
     };
-    const onOpen = () => setOpen(true);
+    const onOpen = () => document.documentElement.dataset.embed !== "1" && setOpen(true);
     window.addEventListener("keydown", onKey);
     window.addEventListener(OPEN_COMMAND_EVENT, onOpen);
     return () => {

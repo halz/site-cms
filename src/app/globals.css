@@ -478,3 +478,13 @@
   outline: 2px dashed var(--tag-amber-text);
   outline-offset: 2px;
 }
+
+/* MyCRM の画面の中(iframe)で開かれているとき(<html data-embed="1">。app/layout.tsx の最初のスクリプトが付ける)。
+ * メニュー・ヘッダー・検索・ログアウトは MyCRM 側にあるので隠す。<html> の属性なので、最初の描画から効き、画面の切り替え・再描画・再読み込みでも消えない。
+ * 余白は MyCRM の他の画面と同じ(スマホ 16px・広い画面 24px。<main> の中の div が持つ)。高さは枠いっぱい(h-dvh = 枠の高さ)で、スクロールは <main> の 1 か所だけ */
+html[data-embed="1"] [data-embed-hide] {
+  display: none !important;
+}
+html[data-embed="1"] [data-embed-pad] {
+  max-width: none;
+}

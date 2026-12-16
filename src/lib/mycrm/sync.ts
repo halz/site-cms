@@ -59,7 +59,7 @@ export async function resendStatus(): Promise<boolean> {
  * MyCRM から取り込んで、成功したら保存する。失敗したら前の内容を残して、失敗だけを記録する。
  * force = 画面の「接続テスト」「今すぐ取り込む」。force でなければ(公開ページの表示後)、最後に試してから 10 分たったときだけ
  */
-export async function importMycrm(opts: { force: boolean }): Promise<ImportOutcome> {
+export async function importMycrm(opts: { force: boolean; minGapSec?: number }): Promise<ImportOutcome> {
   const conn = await getConn();
   if (!conn?.enabled || !conn.url) return { status: "off" };
   // 前の宛先の行が残っているとき(まだ作り直していない)は、新しい扱い。10 分の決まりは、いまの宛先の行にだけ使う
@@ -68,12 +68,12 @@ export async function importMycrm(opts: { force: boolean }): Promise<ImportOutco
   const key = await getKey();
   if (!key) return { status: "no_key" };
   // 印は、読んだ設定(URL・世代)のままのときだけ付く。読んだあとに設定が変わっていたら、印は付かず、何も書かない
-  const ticket = await claimImport({ url: conn.url, gen: conn.gen }, opts.force);
+  const ticket = await claimImport({ url: conn.url, gen: conn.gen }, opts.force, new Date(), opts.minGapSec ?? 0);
   if (!ticket) {
     // 印が付かなかった理由が「読んだあとに設定が変わった」なら、取り込み中ではなく「捨てた」(新しい設定での取り込みは、すぐ始められる)
     const now = await getConn();
     if (!now?.enabled || now.url !== conn.url || now.gen !== conn.gen) return { status: "discarded" };
-    return { status: opts.force ? "busy" : "skipped" };
+    return { status: opts.force && !opts.minGapSec ? "busy" : "skipped" };
   }
   const res = await fetchSiteData({ url: conn.url, key });
   if (res.ok) {

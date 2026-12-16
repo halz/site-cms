@@ -7,6 +7,29 @@ export const EMBED_TOKEN_PATH = "/api/integration/v1/embed-token";
 /** MyCRM の画面の中から、パスワードなしで管理画面へ入る口(MyCRM のフォームがここへ POST する。MyCRM 側も同じ文字を持つ) */
 export const EMBED_ENTRY_PATH = "/api/auth/mycrm/embed";
 
+/**
+ * 入口が受け取る「どの画面を開くか」(フォームの `to`)。この表に無い値・2 つ以上・無いときは /admin。自由な URL は受け取らない(行き先をすり替えられない)。
+ * MyCRM 側も同じ名前を持つ(左のメニューの項目に対応)
+ */
+export const EMBED_TARGETS = {
+  lp: "/admin/lp",
+  marketing: "/admin/marketing",
+  instagram: "/admin/settings/instagram",
+  google: "/admin/settings/google",
+  search: "/admin/settings/search",
+  settings: "/admin/settings",
+} as const satisfies Record<string, string>;
+export type EmbedTarget = keyof typeof EMBED_TARGETS;
+
+/** フォームの本文(urlencoded)から行き先と見た目を決める。`to` が表の中の 1 つだけならその画面、それ以外は /admin。`theme` は light / dark の 1 つだけ(違えば付けない) */
+export function embedDestination(form: URLSearchParams): string {
+  const tos = form.getAll("to");
+  const to = tos.length === 1 && Object.hasOwn(EMBED_TARGETS, tos[0]) ? EMBED_TARGETS[tos[0] as EmbedTarget] : "/admin";
+  const themes = form.getAll("theme");
+  const theme = themes.length === 1 && (themes[0] === "light" || themes[0] === "dark") ? themes[0] : null;
+  return theme ? `${to}?embed_theme=${theme}` : to;
+}
+
 export type UrlCheck = { ok: true; origin: string } | { ok: false; error: string };
 
 const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1"]);

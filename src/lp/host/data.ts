@@ -7,6 +7,7 @@ import { isPromoAvailable } from "@/lib/domain/promotions";
 import { withBookingSource } from "@/lib/domain/social";
 import { jstDate } from "@/lib/domain/time";
 import { getBookingSettings, getSettings } from "@/lib/settings";
+import { mergeShop } from "@/lib/shop-info";
 import { INSTAGRAM_FETCH_LIMIT, syncInstagram } from "@/lib/social/instagram";
 import { loadSocialLpData } from "@/lib/social/lp-data";
 import { getConnection, getInstagramImage, listInstagramPosts } from "@/lib/social/store";
@@ -29,7 +30,7 @@ export const data: LpHost["data"] = {
     const my = await getMycrmActive();
     const has = (n: LpSourceName) => lpFeatures().sources.includes(n);
     const { webBooking } = lpFeatures();
-    const [shop, booking, menus, staff, lp, promos] = await Promise.all([
+    const [rawShop, booking, menus, staff, lp, promos] = await Promise.all([
       getSettings(),
       webBooking ? getBookingSettings() : null,
       has("menus") ? getActiveMenus() : [],
@@ -37,6 +38,8 @@ export const data: LpHost["data"] = {
       getLpSettings(),
       has("promotions") ? getPromotions() : [],
     ]);
+    // 店舗情報は MyCRM の値を重ねる(shop-info.ts と同じ決まり。メニューなどと同じ取り込みから取るので、食い違わない)
+    const shop = mergeShop(rawShop, my?.snapshot.shop).effective;
     const today = jstDate();
     const social = await loadSocialLpData({ name: shop.shopName, address: shop.shopAddress });
     return {
@@ -70,7 +73,7 @@ export const data: LpHost["data"] = {
   afterPublicView(needed) {
     if (needed.includes("instagram")) after(() => syncInstagram({ staleMinutes: 60 }));
     // MyCRM: 最後に取り込んでから 10 分以上たっていれば、表示のあとで取り込み直す(同時に来た分は 1 回。失敗しても公開ページには出ない)
-    if (needed.some((n) => n === "menus" || n === "staff" || n === "promotions" || n === "booking")) {
+    if (needed.some((n) => n === "shop" || n === "menus" || n === "staff" || n === "promotions" || n === "booking")) {
       after(() =>
         importMycrm({ force: false }).then(
           async (r) => {

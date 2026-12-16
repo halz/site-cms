@@ -70,6 +70,44 @@ export async function verifySessionToken(token: string | undefined, now = Date.n
   return (await getSessionRole(token, now)) != null;
 }
 
+// ---- MyCRM の画面の中(別サイトの iframe)だけで使うセッション ----
+// 入口(/api/auth/mycrm/embed)は rota_session を出さず、この Cookie だけを出す。
+//  ・Secure; HttpOnly; SameSite=None; Partitioned(CHIPS)。Partitioned は、MyCRM の画面の中の枠に限り、Cookie をその枠専用の入れ物へ入れる(MyCRM の別サイトでも動く。ほかの場所の同じサイトの Cookie とは混ざらない)
+//  ・Domain は付けない。役割は staff 固定(Godmode は作れない)。
+//  ・署名は rota_session と別の用途(signForPurpose)なので、片方の値をもう片方の Cookie に入れても通らない。
+// 読む所はどこも readSession を通す(下)。rota_session と両方あれば rota_session(Godmode を含む)が先
+
+export const EMBED_COOKIE = "rota_embed_session";
+const EMBED_PURPOSE = "mycrm-embed-session";
+
+/** 枠の中の Cookie の値: 「有効期限.署名」(役割は staff 固定なので入れない) */
+export async function createEmbedSessionToken(ttlSec: number, now = Date.now()): Promise<string> {
+  const exp = String(Math.floor(now / 1000) + ttlSec);
+  return `${exp}.${await signForPurpose(EMBED_PURPOSE, exp)}`;
+}
+
+async function verifyEmbedSessionToken(token: string | undefined, now: number): Promise<boolean> {
+  if (!token) return false;
+  const parts = token.split(".");
+  if (parts.length !== 2) return false;
+  const [exp, sig] = parts;
+  if (!/^\d{1,12}$/.test(exp) || !sig || Number(exp) * 1000 < now) return false;
+  return timingSafeEqual(sig, await signForPurpose(EMBED_PURPOSE, exp));
+}
+
+/** 枠の中の Cookie の属性(出す・消すで同じ属性にする。Partitioned の Cookie は、同じ属性でないと消せない) */
+export function embedCookieOptions(maxAge: number) {
+  return { httpOnly: true, secure: true, sameSite: "none" as const, partitioned: true, path: "/", maxAge };
+}
+
+/** 今のリクエストの管理画面のセッション。Cookie の読み出しは、ここ 1 か所(rota_session が有効ならそれ。なければ枠の中の Cookie = staff) */
+export async function readSession(getCookie: (name: string) => string | undefined, now = Date.now()): Promise<{ role: SessionRole; via: "session" | "embed" } | null> {
+  const role = await getSessionRole(getCookie(SESSION_COOKIE), now);
+  if (role) return { role, via: "session" };
+  if (await verifyEmbedSessionToken(getCookie(EMBED_COOKIE), now)) return { role: "staff", via: "embed" };
+  return null;
+}
+
 async function samePassword(input: string, expected: string): Promise<boolean> {
   // 長さの違いから推測されないよう、両方をハッシュしてから比較する
   const [a, b] = await Promise.all([hmac(`pw:${input}`), hmac(`pw:${expected}`)]);

@@ -88,7 +88,9 @@ function handle(req: IncomingMessage, host: string, raw: string): { status: numb
   }
   // フレームを持つ(MyCRM の「サイト連携」に当たる)ページ: 印を作り、隠しフォームで入口へ POST する
   if (url.pathname === "/frame") {
-    const form = `<form method="POST" action="${ENTRY}" target="f"><input type="hidden" name="token" value="${mint()}"></form><script>document.forms[0].submit()</script>`;
+    // to・theme(S3c): ?to=lp&theme=dark のように付けたものだけ、フォームに入れる。付けなければ、to・theme の無い古い形のフォーム
+    const extra = ["to", "theme"].flatMap((k) => (url.searchParams.has(k) ? [`<input type="hidden" name="${k}" value="${url.searchParams.get(k)}">`] : [])).join("");
+    const form = `<form method="POST" action="${ENTRY}" target="f"><input type="hidden" name="token" value="${mint()}">${extra}</form><script>document.forms[0].submit()</script>`;
     return { status: 200, type: "text/html", body: `<!doctype html><title>fake crm</title><iframe name="f" style="width:1100px;height:800px"></iframe>${form}` };
   }
   // 印なしで、管理画面(ログインの画面)を、そのままフレームに入れてみるページ(別の出どころからの埋め込みを確かめる)
@@ -135,7 +137,6 @@ test.beforeAll(async () => {
   baseline = await takeBaseline(KEYS);
   auditFloor = await maxAuditId();
   await startFake();
-  await writeSetting("permissions", { staffCanEditLp: true, staffCanPublishLp: false });
   const doc = normalizeLpDoc({ meta: { title: "", description: "" }, sections: [{ id: "h1", type: "hero", props: { title: "埋め込みの確認" } }] });
   pageId = await insertPage(created, SLUG, `s3b ${RUN}`, doc);
 });
@@ -206,7 +207,10 @@ test("1. スイッチがオフ(初期): 入口は 404・管理画面のフレー
 
 test("2. つないで、スイッチをオンにする(設定の画面)。キーの全文は画面に出ない", async ({ page }) => {
   await open(page);
-  await expect(page.getByRole("checkbox", { name: "MyCRM の中に表示する" })).toHaveCount(0); // つなぐ前は出ない
+  // 新しくつなぐ画面では最初からオン。ここでは「オフでつないで、あとでスイッチをオンにする」流れを確かめるので、外してから保存する
+  const connectBox = page.getByRole("checkbox", { name: "MyCRM の中に表示する" });
+  await expect(connectBox).toBeChecked();
+  await connectBox.uncheck();
   await page.getByLabel("MyCRM の URL").fill(crm());
   await page.getByLabel(/API キー/).fill(KEY);
   await page.getByLabel("MyCRM 連携を使う").setChecked(true);
@@ -259,13 +263,39 @@ test("3. MyCRM の画面の中で、パスワードなしで管理画面が開�
     .toBe(true);
 });
 
+test("3b. 行き先(to)と見た目(theme): 指した画面が開き、メニューは隠れ、暗い見た目で、URL に ?embed_theme が残らない", async ({ page }) => {
+  await page.context().clearCookies();
+  await page.goto(`${crm()}/frame?to=lp&theme=dark`);
+  const f = () => page.frame({ name: "f" })!;
+  await expect.poll(() => new URL(f().url()).pathname, { timeout: 15_000 }).toBe("/admin/lp");
+  const html = f().locator("html");
+  await expect(html).toHaveAttribute("data-embed", "1");
+  await expect(html).toHaveAttribute("data-theme", "dark");
+  await expect(f().locator("aside")).toBeHidden(); // MyCRM 側のメニューを使うので、こちらのメニューは出さない
+  await expect(f().locator("header").first()).toBeHidden();
+  expect(f().url()).not.toContain("embed_theme");
+  // 画面を移っても(クライアントの移動・読み込み直し)、隠れたまま・暗いまま
+  await f().goto(`${CMS}/admin/lp-preview/${pageId}`);
+  await expect(f().locator("html")).toHaveAttribute("data-embed", "1");
+  await f().goto(`${CMS}/admin/lp`);
+  await expect(f().locator("aside")).toBeHidden();
+  await expect(f().locator("html")).toHaveAttribute("data-theme", "dark");
+  // 親からの切り替え({type:"mycrm-theme"})は、親の window から来たものだけ受ける
+  await page.evaluate(() => (document.querySelector("iframe") as HTMLIFrameElement).contentWindow!.postMessage({ type: "mycrm-theme", theme: "light" }, "*"));
+  await expect(f().locator("html")).toHaveAttribute("data-theme", "light");
+});
+
 test("4. 同じ印は 2 度使えない・別の出どころ・形の違う印は断る。断った返事に、印の全文は出ない", async () => {
   const t = mint();
   const ok = await post(t, crm());
   expect(ok.status).toBe(303);
   expect(ok.headers.location).toMatch(/\/admin$/);
-  expect(ok.headers["set-cookie"]).toMatch(/HttpOnly/i);
-  expect(ok.headers["set-cookie"]).toMatch(/SameSite=Lax/i);
+  // S3c: 枠の中だけの Cookie(rota_embed_session。別サイトの枠でも動く SameSite=None・Partitioned)。通常のログインの Cookie(rota_session)は出さない
+  const setCookie = ok.headers["set-cookie"];
+  expect(setCookie).toMatch(/^rota_embed_session=/);
+  expect(setCookie).not.toContain("rota_session=");
+  for (const attr of [/HttpOnly/i, /Secure/i, /SameSite=None/i, /Partitioned/i, /Path=\//i]) expect(setCookie).toMatch(attr);
+  expect(setCookie).not.toMatch(/Domain=/i);
   expect(ok.headers["content-security-policy"]).toBe(`frame-ancestors 'self' ${crm()}`);
   const again = await post(t, crm());
   expect(again.status).toBe(403);

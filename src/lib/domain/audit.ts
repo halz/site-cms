@@ -214,6 +214,7 @@ export const ACTION_LABELS: Record<string, string> = {
   "settings.mycrm": "MyCRM 連携の設定を変更",
   "settings.mycrm_disconnect": "MyCRM 連携を解除",
   "settings.mycrm_embed": "「MyCRM の中に表示する」を変更",
+  "settings.mycrm_embed_grant": "MyCRM の中から入った人の許可(ページを作る・直す / 公開する)を変更",
   "settings.lp_feature": "LP 作成の機能をオン・オフ",
   "settings.lp_redirect": "LP がオフの間の転送先を変更",
   // Instagram・Google 連携(LP 作成に含まれる)

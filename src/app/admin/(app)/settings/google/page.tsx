@@ -8,12 +8,14 @@ import { Tag } from "@/components/ui";
 import { isGodMode } from "@/lib/auth";
 import { lpPagesUsingSection, REVIEW_POOL } from "@/lp/public";
 import { directionsUrl, mapsEmbedUrl } from "@/lib/domain/social";
+import { deniedHref } from "@/lib/mycrm/embed-view";
+import { ReadOnlyNote } from "../../embed-readonly-note";
 import { socialAccess } from "@/lib/social/access";
 import { googleApp, socialApps } from "@/lib/social/config";
 import type { GoogleLocation } from "@/lib/social/google";
 import { getConnection, getSocialSettings, latestReviewsWithText, reviewSummary } from "@/lib/social/store";
 import { socialRedirectUri } from "@/lib/social/urls";
-import { getSettings } from "@/lib/settings";
+import { getEffectiveSettings } from "@/lib/shop-info";
 import { disconnect, syncNow } from "../social/actions";
 import { appFields, ConnectBanners, dt, IntegrationCard, Row } from "../social/parts";
 import { ActionButton, AppSettingsForm, LocationPicker, MapSettingsForm, PlaceSearch } from "../social/social-forms";
@@ -29,11 +31,11 @@ export const metadata: Metadata = { title: "Google 連携" };
 export default async function GoogleSettingsPage({ searchParams }: PageProps<"/admin/settings/google">) {
   await connection();
   const access = await socialAccess();
-  if (!access.view) redirect("/admin/settings");
+  if (!access.view) redirect(await deniedHref("google", "/admin/settings"));
   const [sp, s, shop, google, apps, god, redirectUri, pages] = await Promise.all([
     searchParams,
     getSocialSettings(),
-    getSettings(),
+    getEffectiveSettings(),
     getConnection("google"),
     socialApps(),
     isGodMode(),
@@ -56,7 +58,7 @@ export default async function GoogleSettingsPage({ searchParams }: PageProps<"/a
     <div className="mx-auto max-w-3xl space-y-6">
       <PageHeader title="Google 連携" back="/admin/settings" />
       <ConnectBanners sp={sp} name="Google ビジネスプロフィール" />
-      {ro && <p className="banner-warning text-[13px]">見るだけです。変更は、LP を公開できる人（オーナー、または設定 → 権限で許可されたスタッフ）ができます。</p>}
+      {ro && <ReadOnlyNote />}
 
       <section className="card space-y-4" aria-label="Google の口コミを LP に表示するには">
         <div className="space-y-1">

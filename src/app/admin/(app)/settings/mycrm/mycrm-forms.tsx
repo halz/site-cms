@@ -1,8 +1,9 @@
 "use client";
 
+import Link from "next/link";
 import { useRef, useState, useTransition } from "react";
 import { FormError } from "@/components/page-header";
-import { disconnectMycrm, importNow, type MycrmFormState, saveMycrm, setMycrmEmbed, testMycrm } from "./actions";
+import { disconnectMycrm, importNow, type MycrmFormState, saveMycrm, setMycrmEmbed, setMycrmEmbedGrant, testMycrm } from "./actions";
 
 function Result({ state }: { state: MycrmFormState }) {
   if (!state) return null;
@@ -19,10 +20,19 @@ function Result({ state }: { state: MycrmFormState }) {
           {state.detail}
         </p>
       )}
+      {state.link && (
+        <p className="text-[13px]">
+          <Link href={state.link.href} className="underline" data-mycrm-result-link>
+            {state.link.label}
+          </Link>
+        </p>
+      )}
     </div>
   );
 }
 
+const GRANT_LABELS = { edit: "MyCRM の中で、ページを作る・直す(下書きまで)", publish: "MyCRM の中で、ページを公開する" } as const;
+const PUBLISH_NOTE = "お客様に見えるページが変わります";
 const BTN = "h-11! px-4!"; // 指で押しやすい高さ(44px 以上)
 
 /** 設定(スイッチ・URL・キー)と、接続テスト・今すぐ取り込む・接続の解除 */
@@ -57,6 +67,29 @@ export function MycrmForm({ initial }: { initial: { enabled: boolean; url: strin
           <input type="checkbox" name="enabled" defaultChecked={initial.enabled} className="size-5 accent-[var(--accent)]" />
           <span>MyCRM 連携を使う</span>
         </label>
+        {/* 新しくつなぐときだけ選べる(すでにつないであるお店は、下の「MyCRM の中に表示する」の欄のスイッチで変える) */}
+        {!initial.connected && (
+          <div className="space-y-1">
+            <label className="flex min-h-11 items-start gap-2.5 text-[14px]">
+              <input type="checkbox" name="embed" defaultChecked className="mt-0.5 size-5 accent-[var(--accent)]" />
+              <span>
+                MyCRM の中に表示する
+                <span className="block text-[12px] leading-relaxed text-subtle">MyCRM の左のメニューから、この管理画面を開けるようになります。あとから切り替えられます。</span>
+              </span>
+            </label>
+            <label className="ml-7 flex min-h-11 items-start gap-2.5 text-[14px]">
+              <input type="checkbox" name="embedEdit" defaultChecked className="mt-0.5 size-5 accent-[var(--accent)]" />
+              <span>{GRANT_LABELS.edit}</span>
+            </label>
+            <label className="ml-7 flex min-h-11 items-start gap-2.5 text-[14px]">
+              <input type="checkbox" name="embedPublish" className="mt-0.5 size-5 accent-[var(--accent)]" />
+              <span>
+                {GRANT_LABELS.publish}
+                <span className="block text-[12px] leading-relaxed text-subtle">{PUBLISH_NOTE}</span>
+              </span>
+            </label>
+          </div>
+        )}
         <div>
           <label className="label" htmlFor="mycrm-url">
             MyCRM の URL
@@ -93,7 +126,7 @@ export function MycrmForm({ initial }: { initial: { enabled: boolean; url: strin
             placeholder={initial.keyLast4 ? "変えるときだけ入力" : "mycrm_…"}
             maxLength={300}
           />
-          <p className="mt-1.5 text-[12px] leading-relaxed text-subtle">キーは、保存したあと画面に出ません。MyCRM の「サイト連携」で発行します。</p>
+          <p className="mt-1.5 text-[12px] leading-relaxed text-subtle">キーは、保存したあと画面に出ません。MyCRM の「連携の設定」で発行します。</p>
         </div>
         <div className="flex flex-wrap gap-2">
           <button type="submit" className={`btn-primary ${BTN}`} disabled={pending}>
@@ -129,15 +162,25 @@ export function MycrmForm({ initial }: { initial: { enabled: boolean; url: strin
 }
 
 /** 「MyCRM の中に表示する」。つないであるときだけ出す(page.tsx)。切り替えると、すぐ保存して MyCRM へ知らせる */
-export function EmbedSwitch({ initial }: { initial: boolean }) {
+export function EmbedSwitch({ initial, edit, publish }: { initial: boolean; edit: boolean; publish: boolean }) {
   const [pending, start] = useTransition();
   const [on, setOn] = useState(initial);
+  const [grants, setGrants] = useState({ edit, publish });
   const [state, setState] = useState<MycrmFormState>(null);
+  const grant = (kind: "edit" | "publish", next: boolean) => {
+    setGrants((g) => ({ ...g, [kind]: next }));
+    start(async () => {
+      setState(null);
+      const r = await setMycrmEmbedGrant(kind, next);
+      setState(r);
+      if (r?.error) setGrants((g) => ({ ...g, [kind]: !next }));
+    });
+  };
   return (
     <section className="card space-y-3" aria-label="MyCRM の中に表示する">
       <h3 className="text-[15px] font-semibold">MyCRM の中に表示する</h3>
       <p className="text-[13px] leading-relaxed text-soft">
-        オンにすると、MyCRM の「サイト連携」の画面の中に、この管理画面が表示されます。MyCRM のオーナーは、パスワードなしでここへ入れます(権限は通常のスタッフと同じで、オーナー専用の操作はできません)。
+        オンにすると、MyCRM の「ウェブサイト」の画面の中に、この管理画面が表示されます。MyCRM のオーナーは、パスワードなしでここへ入れます(権限は通常のスタッフと同じで、オーナー専用の操作はできません)。
       </p>
       <label className="flex min-h-11 items-center gap-2.5 text-[14px]">
         <input
@@ -159,6 +202,22 @@ export function EmbedSwitch({ initial }: { initial: boolean }) {
         />
         <span>MyCRM の中に表示する</span>
       </label>
+      {on && (
+        <div className="ml-7 space-y-1 border-l border-border pl-3" data-embed-grants>
+          <p className="text-[12px] leading-relaxed text-subtle">ここから下は、MyCRM の中から入った人だけに効きます。共通パスワードで入ったスタッフの権限は、変わりません。</p>
+          <label className="flex min-h-11 items-start gap-2.5 text-[14px]">
+            <input type="checkbox" name="embedEdit" checked={grants.edit} disabled={pending} className="mt-0.5 size-5 accent-[var(--accent)]" onChange={(e) => grant("edit", e.target.checked)} />
+            <span>{GRANT_LABELS.edit}</span>
+          </label>
+          <label className="flex min-h-11 items-start gap-2.5 text-[14px]">
+            <input type="checkbox" name="embedPublish" checked={grants.publish} disabled={pending} className="mt-0.5 size-5 accent-[var(--accent)]" onChange={(e) => grant("publish", e.target.checked)} />
+            <span>
+              {GRANT_LABELS.publish}
+              <span className="block text-[12px] leading-relaxed text-subtle">{PUBLISH_NOTE}</span>
+            </span>
+          </label>
+        </div>
+      )}
       <Result state={state} />
     </section>
   );
