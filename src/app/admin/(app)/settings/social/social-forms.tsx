@@ -12,6 +12,7 @@ import {
   saveAppSettings,
   saveInstagramHandle,
   saveMapSettings,
+  savePlacesReviewsLimit,
   saveStaffInstagram,
   searchPlaces,
   type SocialFormState,
@@ -134,6 +135,25 @@ export function MapSettingsForm({ placeId, disabled }: { placeId: string | null;
         <input name="placeId" defaultValue={placeId ?? ""} className="field mt-0.5 font-mono" placeholder="ChIJ…" disabled={disabled} />
       </label>
       <SubmitButton disabled={disabled}>保存</SubmitButton>
+      <Result state={state} />
+    </KeepForm>
+  );
+}
+
+/** Google マップの口コミ(Places API)の月の上限。提供側(Godmode)だけに出す */
+export function PlacesLimitForm({ limit }: { limit: number }) {
+  const [state, action] = useActionState<SocialFormState, FormData>(savePlacesReviewsLimit, null);
+  return (
+    <KeepForm action={action} className="space-y-2 rounded-lg border border-dashed border-border p-3">
+      <p className="text-[12px] font-medium">月の上限（Godmode だけが見られます）</p>
+      <label className="block text-[12px] text-soft">
+        1 か月に Google から読み込む回数の上限（0 = 使わない）
+        <input name="limit" type="number" inputMode="numeric" min={0} max={1000000} step={1} required defaultValue={limit} className="field mt-0.5 min-h-11 font-mono" />
+      </label>
+      <p className="text-[12px] leading-relaxed text-soft">
+        料金の目安: 毎月 1,000 回までは無料、そのあとは 1,000 回ごとに $25（月 10 万回まで）。無料の枠は Google の請求アカウントごとです。同じキー（請求アカウント）を複数の店で使うときは、各店の上限の合計が請求の対象になります。最新の料金は Google Maps Platform の料金表で確かめてください。
+      </p>
+      <SubmitButton>上限を保存</SubmitButton>
       <Result state={state} />
     </KeepForm>
   );

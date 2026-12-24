@@ -43,7 +43,7 @@ export function buildRobotsTxt(i: RobotsInput): string {
   const blocked: string[] = [];
   if (!i.aiTraining) blocked.push(...AI_TRAINING_BOTS);
   if (!i.aiSearch) blocked.push(...AI_SEARCH_BOTS);
-  const lines = ["User-agent: *", "Allow: /", "Disallow: /admin", "Disallow: /api/"];
+  const lines = ["User-agent: *", "Allow: /", "Disallow: /admin", "Disallow: /api/", "Disallow: /site-data/"];
   if (blocked.length) lines.push("", ...blocked.map((b) => `User-agent: ${b}`), "Disallow: /");
   if (i.sitemapUrl) lines.push("", `Sitemap: ${oneLineText(i.sitemapUrl)}`);
   return `${lines.join("\n")}\n`;

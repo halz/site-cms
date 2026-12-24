@@ -9,6 +9,7 @@ import { isPlaceId, normalizeInstagramHandle, SOCIAL_APP_FIELDS, SOCIAL_APP_KEYS
 import { requireGod } from "@/lib/auth";
 import { requireSocialManage } from "@/lib/social/access";
 import { placesApiKey } from "@/lib/social/config";
+import { PLACES_LIMIT_MAX, savePlacesLimit } from "@/lib/social/places-reviews";
 import { chooseGoogleLocation, syncGoogleReviews } from "@/lib/social/google";
 import { applyGoogleBookingLink, applyGoogleHours } from "@/lib/social/google-sync";
 import { fetchJson, SocialApiError } from "@/lib/social/http";
@@ -107,6 +108,21 @@ export async function saveAppSettings(_: SocialFormState, fd: FormData): Promise
     if (!changed.length) return { ok: "変更はありません" };
     await saveSocialApps(next);
     await audit("social.app_settings", { targetType: "system", details: { changed } });
+    return done("保存しました", true);
+  } catch (e) {
+    return { error: message(e, "保存できませんでした") };
+  }
+}
+
+/** Google マップの口コミ(Places API)の月の上限。0 = 使わない */
+export async function savePlacesReviewsLimit(_: SocialFormState, fd: FormData): Promise<SocialFormState> {
+  try {
+    await requireGod();
+    const raw = String(fd.get("limit") ?? "").trim();
+    const limit = Number(raw);
+    if (!/^\d+$/.test(raw) || limit > PLACES_LIMIT_MAX) return { error: `月の上限は 0〜${PLACES_LIMIT_MAX.toLocaleString()} の整数で入れてください` };
+    await savePlacesLimit(limit);
+    await audit("social.app_settings", { targetType: "system", details: { placesReviewsLimit: limit } });
     return done("保存しました", true);
   } catch (e) {
     return { error: message(e, "保存できませんでした") };

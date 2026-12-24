@@ -525,7 +525,7 @@ exports[`セクションの表示(種類 × デザイン案) > reasons / split 1
 exports[`セクションの表示(種類 × デザイン案) > reviews / cards 1`] = `
 {
   "editing": "2982 e2bc2afa46820bad",
-  "emptyEditing": "596 7ae64bf16393a4c7",
+  "emptyEditing": "600 5dcc6b41a128d844",
   "emptyPublic": "0 e3b0c44298fc1c14",
   "public": "2982 e2bc2afa46820bad",
 }
@@ -534,7 +534,7 @@ exports[`セクションの表示(種類 × デザイン案) > reviews / cards 1
 exports[`セクションの表示(種類 × デザイン案) > reviews / scroll 1`] = `
 {
   "editing": "3031 a6453ffff733c1fb",
-  "emptyEditing": "636 2db8a673ed4f8fa8",
+  "emptyEditing": "640 8ce8437b0066de9a",
   "emptyPublic": "0 e3b0c44298fc1c14",
   "public": "3031 a6453ffff733c1fb",
 }

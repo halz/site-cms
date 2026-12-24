@@ -70,6 +70,7 @@ export async function proxy(request: NextRequest) {
     pathname.startsWith("/api/auth/line/") ||
     pathname.startsWith("/api/book/") ||
     pathname.startsWith("/site-assets/") || // 公開 LP の写真
+    pathname.startsWith("/site-data/") || // 公開 LP がブラウザから読む口(Google の口コミ)
     pathname.startsWith("/api/sms/webhook/") // SMSLINK からの配信結果(URL の秘密の値で確かめる)
   )
     return NextResponse.next();

@@ -80,7 +80,9 @@ describe("使うデータの状態(セクションの追加・内容の欄に出
 
   it("何も設定していないお店: 使えない理由と、直す場所", () => {
     expect(status("instagram", EMPTY_DATA)).toEqual({ ok: false, text: "Instagram が未設定です。アカウント名を入れるか接続すると使えます", fix: "instagram" });
-    expect(status("reviews", EMPTY_DATA)).toEqual({ ok: false, text: "Google ビジネスプロフィールが未接続です（提供側の Google の承認が必要）", fix: "google" });
+    expect(status("reviews", EMPTY_DATA)).toEqual({ ok: false, text: "口コミを出すには、お店の場所と提供側の Places API キーが必要です（Google ビジネスプロフィールを接続しても出せます）", fix: "google" });
+    // 足りないものだけを言う
+    expect(status("reviews", { ...EMPTY_DATA, googleReviewsMissing: ["key"] })).toMatchObject({ ok: false, text: expect.stringContaining("口コミを出すには、提供側の Places API キーが必要です") });
     // 地図は、住所を入れる場所を文面で案内する(リンクは出さない)
     expect(status("map", EMPTY_DATA)).toEqual({ ok: false, text: "住所が未設定です（設定 → 店舗情報）" });
   });
@@ -89,6 +91,8 @@ describe("使うデータの状態(セクションの追加・内容の欄に出
     const ig = { username: "rota_hair", profileUrl: "https://www.instagram.com/rota_hair/", connected: false, posts: [] };
     expect(status("instagram", { ...EMPTY_DATA, instagram: ig })).toMatchObject({ ok: true, text: "@rota_hair へのリンク・フォローのボタンを使えます（投稿を並べるには接続が必要）" });
     expect(status("reviews", { ...EMPTY_DATA, googleReviews: { average: null, total: 0, url: null, items: [] } })).toMatchObject({ ok: false, text: "本文のある口コミがまだありません" });
+    // 未接続でも、Places API の道が使えれば OK
+    expect(status("reviews", { ...EMPTY_DATA, googleReviews: { via: "places", average: null, total: null, url: null, items: [] } })).toEqual({ ok: true, text: "公開ページで、Google マップの口コミが最大 5 件入ります", fix: "google" });
     expect(status("map", { ...EMPTY_DATA, map: { embedUrl: null, directionsUrl: "https://example.com/dir", live: true } })).toMatchObject({ ok: true, text: "経路のボタンを使えます（地図の埋め込みは提供側の設定がまだです）" });
   });
 

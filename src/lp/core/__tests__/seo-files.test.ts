@@ -10,7 +10,7 @@ const blockedBots = (txt: string) => [...txt.matchAll(/^User-agent: (.+)$/gm)].m
 describe("robots.txt", () => {
   it("検索 オン・学習 オン: すべて許可。管理画面と API は拒否。Sitemap が末尾", () => {
     const t = robots(true, true);
-    expect(t).toBe(`User-agent: *\nAllow: /\nDisallow: /admin\nDisallow: /api/\n\nSitemap: ${SITEMAP}\n`);
+    expect(t).toBe(`User-agent: *\nAllow: /\nDisallow: /admin\nDisallow: /api/\nDisallow: /site-data/\n\nSitemap: ${SITEMAP}\n`);
     expect(blockedBots(t)).toEqual([]);
   });
 
@@ -37,7 +37,7 @@ describe("robots.txt", () => {
         const t = robots(a, b);
         expect(t).not.toMatch(/Googlebot|bingbot/i);
         expect(t).toContain("Disallow: /admin\n");
-        expect(t).toContain("Disallow: /api/\n");
+        expect(t).toContain("Disallow: /api/\nDisallow: /site-data/\n");
         // 拒否するボットは 1 つのまとまり(User-agent の行を並べて、Disallow: / が 1 つ)。* の拒否は管理画面と API だけ
         expect(t.match(/^Disallow: \/$/gm)?.length ?? 0).toBe(blockedBots(t).length ? 1 : 0);
       }

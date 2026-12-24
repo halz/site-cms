@@ -296,5 +296,9 @@ const getPublicLpCached = unstable_cache(loadPublicLp, ["lp-public"], { tags: [L
  */
 export async function getPublicLp(slug: string | null, now: Date = new Date()): Promise<PublicLp> {
   const lp = await getPublicLpCached(slug);
-  return lp.kind === "ok" ? { ...lp, data: withToday(lp.data, now) } : lp;
+  if (lp.kind !== "ok") return lp;
+  const data = withToday(lp.data, now);
+  // Places の道の口コミをブラウザが読みに行くのは、公開ページだけ(編集画面・プレビューは目印だけ)
+  const g = data.googleReviews;
+  return { ...lp, data: g?.via === "places" ? { ...data, googleReviews: { ...g, load: true } } : data };
 }

@@ -10,11 +10,14 @@ export type ReviewsProps = { eyebrow: string; heading: string; lead: string; cou
 export const REVIEW_COUNTS = [3, 6] as const;
 /** 「評価の高い順」で選ぶ元にする、新しい口コミの数(古い口コミばかりにならないように) */
 export const REVIEW_POOL = 20;
+/** Places API の道で出せる件数の上限(Google が返すのは最大 5 件) */
+export const PLACES_REVIEW_COUNT = 5;
+const PLACES_NEEDS = { place: "お店の場所", key: "提供側の Places API キー", limit: "月の上限（いまは 0 = 使わない）" } as const;
 
-export const reviews = defineSection<"reviews", ReviewsProps, "googleReviews">({
+export const reviews = defineSection<"reviews", ReviewsProps, "googleReviews" | "googleReviewsMissing">({
   type: "reviews",
   label: "Google の口コミ",
-  description: "Google の口コミを、評価の高い順(または新しい順)にカードで並べる",
+  description: "Google の口コミをカードで並べる",
   variants: [
     { id: "cards", label: "カード" },
     { id: "scroll", label: "横に流す" },
@@ -34,13 +37,16 @@ export const reviews = defineSection<"reviews", ReviewsProps, "googleReviews">({
   rich: ["lead"],
   headerLinkLabel: "口コミ",
   addGroup: "integration",
-  status: ({ googleReviews: g }) => ({
-    ok: Boolean(g?.items.length),
-    text: g
-      ? g.items.length
-        ? `本文のある口コミ ${g.items.length} 件から並べます${g.average != null ? `（平均 ★${g.average.toFixed(1)}）` : ""}`
-        : "本文のある口コミがまだありません"
-      : "Google ビジネスプロフィールが未接続です（提供側の Google の承認が必要）",
+  status: ({ googleReviews: g, googleReviewsMissing: missing = ["place", "key"] }) => ({
+    ok: Boolean(g?.via === "places" || g?.items.length),
+    text:
+      g?.via === "places"
+        ? `公開ページで、Google マップの口コミが最大 ${PLACES_REVIEW_COUNT} 件入ります`
+        : g
+          ? g.items.length
+            ? `本文のある口コミ ${g.items.length} 件から並べます${g.average != null ? `（平均 ★${g.average.toFixed(1)}）` : ""}`
+            : "本文のある口コミがまだありません"
+          : `口コミを出すには、${missing.map((m) => PLACES_NEEDS[m]).join("と")}が必要です（Google ビジネスプロフィールを接続しても出せます）`,
     fix: "google",
   }),
   // Google の口コミの本文は AI に見せない・変えない(見出し・説明・リンクの文字だけ)

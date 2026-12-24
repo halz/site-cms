@@ -1,13 +1,15 @@
 import "server-only";
 import { directionsUrl, googleMapsPlaceUrl, instagramProfileUrl, mapsEmbedUrl, reviewMetaUsable, reviewStatsFresh } from "@/lib/domain/social";
 import { type LpData, REVIEW_POOL } from "@/lp/public-edge";
-import { mapsEmbedKey } from "./config";
+import { socialApps } from "./config";
 import { INSTAGRAM_FETCH_LIMIT } from "./instagram";
+import { getPlacesLimit } from "./places-reviews";
 import { getConnection, getSocialSettings, latestReviewsWithText, listInstagramPosts, reviewSummary } from "./store";
 
 /** LP に自動で入る Instagram・Google の内容(地図・Instagram の投稿・スタッフの Instagram) */
-export async function loadSocialLpData(shop: { name: string; address: string }, now: Date = new Date()): Promise<Pick<LpData, "map" | "instagram" | "googleReviews"> & { staffInstagram: Record<string, string> }> {
-  const [s, ig, google, embedKey] = await Promise.all([getSocialSettings(), getConnection("instagram"), getConnection("google"), mapsEmbedKey()]);
+export async function loadSocialLpData(shop: { name: string; address: string }, now: Date = new Date()): Promise<Pick<LpData, "map" | "instagram" | "googleReviews" | "googleReviewsMissing"> & { staffInstagram: Record<string, string> }> {
+  const [s, ig, google, apps, placesLimit] = await Promise.all([getSocialSettings(), getConnection("instagram"), getConnection("google"), socialApps(), getPlacesLimit()]);
+  const embedKey = apps.mapsEmbedKey.value;
   const placeId = s.placeId ?? ((google?.meta?.placeId as string | null | undefined) ?? null);
   const place = { placeId, name: shop.name, address: shop.address };
   const posts = ig ? await listInstagramPosts(INSTAGRAM_FETCH_LIMIT) : [];
@@ -15,6 +17,8 @@ export async function loadSocialLpData(shop: { name: string; address: string }, 
   const connected = Boolean(google?.locationName);
   const [reviews, summary] = connected ? await Promise.all([latestReviewsWithText(REVIEW_POOL, now), reviewSummary(now)]) : [[], null];
   const meta = google?.meta ?? {};
+  // 未接続のときの Places の道。口コミはここでは取らない(このデータは公開ページのキャッシュに入る)
+  const missing = [!s.placeId && ("place" as const), !apps.placesApiKey.value && ("key" as const), placesLimit <= 0 && ("limit" as const)].filter((x) => x !== false);
   // 最後に取り込めた日時が 30 日より前なら、連携に残っている平均・件数は古いので渡さない(口コミの文は、読む側で 30 日以内に絞ってある)
   const fresh = reviewStatsFresh(google?.lastSyncAt, now);
   // Google 全体の平均・件数(meta)を使うのは、最後に取り込めた日時が 30 日以内のときだけ。それ以外は 30 日以内の行の集計
@@ -39,7 +43,10 @@ export async function loadSocialLpData(shop: { name: string; address: string }, 
           url: (meta.mapsUri as string | null | undefined) ?? googleMapsPlaceUrl(place),
           items: reviews.map((r) => ({ id: r.id, stars: r.stars, text: r.comment ?? "", name: r.reviewerName, date: r.createTime })),
         }
-      : null,
+      : missing.length
+        ? null
+        : { via: "places", average: null, total: null, url: googleMapsPlaceUrl(place), items: [] },
+    ...(!connected && missing.length ? { googleReviewsMissing: missing } : {}),
     staffInstagram: s.staffInstagram,
   };
 }

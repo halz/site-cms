@@ -10,7 +10,7 @@ describe("管理画面のドメインの URL の振り分け", () => {
   });
 
   it("管理画面・API・予約ページ・LP の写真は、そのまま", () => {
-    for (const p of ["/admin", "/admin/", "/admin/reservations/12", "/admin/login", "/api/cron/daily", "/api/book/slots", "/book", "/book/form", "/site-assets/0123abcd", "/site-assets/ig/1"]) {
+    for (const p of ["/admin", "/admin/", "/admin/reservations/12", "/admin/login", "/api/cron/daily", "/api/book/slots", "/book", "/book/form", "/site-assets/0123abcd", "/site-assets/ig/1", "/site-data/reviews"]) {
       expect(siteRoute(p)).toEqual({ kind: "app" });
     }
   });
@@ -41,7 +41,7 @@ describe("管理画面のドメインの URL の振り分け", () => {
   });
 
   it("以前の管理画面の名前と、アプリが使う名前は、URL 名に使えない", () => {
-    for (const r of [...LEGACY_ADMIN_ROOTS, "admin", "api", "book", "site", "site-assets"]) expect(LP_RESERVED_SLUGS).toContain(r);
+    for (const r of [...LEGACY_ADMIN_ROOTS, "admin", "api", "book", "site", "site-assets", "site-data"]) expect(LP_RESERVED_SLUGS).toContain(r);
   });
 });
 

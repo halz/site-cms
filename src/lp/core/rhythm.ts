@@ -18,7 +18,7 @@ import { timelineChars, timelineFilled } from "@/lp/sections/industry/timeline/d
 import { worksFilled } from "@/lp/sections/industry/works/def";
 import { visibleNews } from "@/lp/sections/core/news/def";
 import { shownPriceCategories } from "@/lp/sections/core/price/def";
-import { pickReviews } from "@/lp/sections/social/reviews/def";
+import { PLACES_REVIEW_COUNT, pickReviews } from "@/lp/sections/social/reviews/def";
 import { showableSnsItems } from "./sns";
 
 // ---- 数え方 ----
@@ -97,6 +97,8 @@ export function sectionMetrics(s: LpSection, data: LpData): LpMetrics {
     }
     case "reviews": {
       const g = data.googleReviews;
+      // Places の道: 中身はブラウザがあとで取る。見出しとリンクはいつも出るので、「出る」と数える
+      if (g?.via === "places") return m(Math.min(s.props.count, PLACES_REVIEW_COUNT), 0);
       const xs = g ? pickReviews(g.items, s.props.sort, s.props.count) : [];
       return xs.length ? m(xs.length, sumLiteral(xs.map((x) => x.text))) : NONE;
     }
