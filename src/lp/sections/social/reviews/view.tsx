@@ -58,7 +58,7 @@ export function GoogleReviews({ section: s, data, text, editing, look: k = LEGAC
         </div>
         {!items.length && !places && (
           <EmptyHint>
-            {g ? "本文のある Google の口コミがまだありません。口コミが届くと、ここに並びます" : "設定 → Google 連携 で、お店の場所を選ぶ（提供側の API キーが必要）か、Google ビジネスプロフィールを接続すると、口コミが並びます"}
+            {g ? "本文のある Google の口コミがまだありません。口コミが届くと、ここに並びます" : "設定 → Google 連携 で、お店の場所を選ぶ（提供側の API キーと、この方式をオンにすることが必要）か、Google ビジネスプロフィールを接続すると、口コミが並びます"}
           </EmptyHint>
         )}
         {places &&
@@ -77,7 +77,7 @@ export function GoogleReviews({ section: s, data, text, editing, look: k = LEGAC
             />
           ) : (
             <p className={`rounded-2xl border border-dashed border-(--lp-line) p-6 text-center text-[13px] text-(--lp-muted) ${scroll ? "mx-6" : ""}`}>
-              公開ページで、Google マップの口コミが最大 {PLACES_REVIEW_COUNT} 件入ります
+              {g.paused ? "公開ページには、Google へのリンクだけが出ます（口コミは出ません）" : `公開ページで、Google マップの口コミが最大 ${PLACES_REVIEW_COUNT} 件入ります`}
             </p>
           ))}
         {items.length > 0 &&
@@ -101,9 +101,10 @@ export function GoogleReviews({ section: s, data, text, editing, look: k = LEGAC
         {/* Places の道の公開ページでは、リンクと出どころは PlacesReviews が出す */}
         {!live && (
           <div className={`flex flex-col items-center gap-2 ${scroll ? wrap : ""}`}>
-            {g?.url && (editing || p.linkLabel.trim()) && (
+            {g?.url && (editing || places || p.linkLabel.trim()) && (
               <a href={g.url} target="_blank" rel="noopener noreferrer" className="text-[14px] font-semibold text-(--lp-accent) underline decoration-(--lp-line) underline-offset-4">
-                {text({ sectionId: s.id, path: "linkLabel", value: p.linkLabel, as: "span" })}
+                {/* Places の道は、空でも公開ページにリンクが出る。プレビューにも同じ文字を出す */}
+                {places && !editing && !p.linkLabel.trim() ? "Google で口コミを見る" : text({ sectionId: s.id, path: "linkLabel", value: p.linkLabel, as: "span" })}
               </a>
             )}
             {/* 出どころの表示(Google の口コミであること) */}

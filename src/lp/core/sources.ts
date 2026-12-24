@@ -8,8 +8,8 @@ export type LpReview = { id: string; stars: number; text: string; name: string |
 /** Places API の口コミ 1 件。表示するときにだけブラウザへ渡す(保存しない。LpSources には入れない) */
 export type LpPlaceReview = { stars: number; text: string; author: string; photo: string | null; profile: string | null; url: string | null; time: string; flag: string | null; translated: boolean };
 export type LpPlaceReviews = { average: number | null; total: number | null; url: string | null; items: LpPlaceReview[] };
-/** Places の道が使えないときに足りないもの(limit = 月の上限が 0) */
-export type LpPlacesMissing = "place" | "key" | "limit";
+/** Places の道が使えないときに足りないもの(off = 提供側がオンにしていない) */
+export type LpPlacesMissing = "off" | "place" | "key";
 
 /** 「設定」から自動で反映する内容(公開ページを出すときに読む)。名前つきのデータの集まり */
 export type LpSources = {
@@ -24,8 +24,9 @@ export type LpSources = {
   instagram: { username: string; profileUrl: string; connected: boolean; posts: { id: string; src: string | null; permalink: string; alt: string; video?: boolean }[] } | null;
   // Google の口コミ。ビジネスプロフィール接続: 取り込んだもの(新しい順に REVIEW_POOL 件まで、本文のあるものだけ)。
   // via = "places": 未接続で Places API を使う道。items は常に空(口コミは保存せず、公開ページのブラウザが表示のときに取る)。load = 公開ページだけ true。
+  // paused = 月の上限が 0(zero)・今月の上限に達した(reached)。公開ページはリンクだけになる(編集画面の説明に使う)。
   // どちらも使えなければ null
-  googleReviews: { average: number | null; total: number | null; url: string | null; items: LpReview[]; via?: "places"; load?: boolean } | null;
+  googleReviews: { average: number | null; total: number | null; url: string | null; items: LpReview[]; via?: "places"; load?: boolean; paused?: "zero" | "reached" } | null;
   googleReviewsMissing?: LpPlacesMissing[];
   // いま使える「プロモーション」(期間内・有効)。regularPrice = 通常価格の合計(対象メニューの最大)
   // サイトの設定の連絡手段(電話・LINE・メールなど。お店の電話・予約ボタンの行き先・Instagram は、ここには含めず設定済みなら自動で選べる)

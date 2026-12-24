@@ -507,7 +507,6 @@ export const LP_RESERVED_SLUGS = [
   "book",
   "site",
   "site-assets",
-  "site-data",
   "login",
   "lp",
   "lp-editor",

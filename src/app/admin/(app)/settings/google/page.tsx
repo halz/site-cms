@@ -13,13 +13,13 @@ import { ReadOnlyNote } from "../../embed-readonly-note";
 import { socialAccess } from "@/lib/social/access";
 import { googleApp, socialApps } from "@/lib/social/config";
 import type { GoogleLocation } from "@/lib/social/google";
-import { getPlacesLimit, PLACES_REVIEW_MAX, placesUsage } from "@/lib/social/places-reviews";
+import { getPlacesEnabled, getPlacesLimit, PLACES_REVIEW_MAX, placesUsage } from "@/lib/social/places-reviews";
 import { getConnection, getSocialSettings, latestReviewsWithText, reviewSummary } from "@/lib/social/store";
 import { socialRedirectUri } from "@/lib/social/urls";
 import { getEffectiveSettings } from "@/lib/shop-info";
 import { disconnect, syncNow } from "../social/actions";
 import { appFields, ConnectBanners, dt, IntegrationCard, Row } from "../social/parts";
-import { ActionButton, AppSettingsForm, LocationPicker, MapSettingsForm, PlaceSearch, PlacesLimitForm } from "../social/social-forms";
+import { ActionButton, AppSettingsForm, LocationPicker, MapSettingsForm, PlaceSearch, PlacesEnabledForm, PlacesLimitForm } from "../social/social-forms";
 
 export const metadata: Metadata = { title: "Google 連携" };
 
@@ -33,7 +33,7 @@ export default async function GoogleSettingsPage({ searchParams }: PageProps<"/a
   await connection();
   const access = await socialAccess();
   if (!access.view) redirect(await deniedHref("google", "/admin/settings"));
-  const [sp, s, shop, google, apps, god, redirectUri, pages, placesLimit, placesUsed] = await Promise.all([
+  const [sp, s, shop, google, apps, god, redirectUri, pages, placesOn, placesLimit, placesUsed] = await Promise.all([
     searchParams,
     getSocialSettings(),
     getEffectiveSettings(),
@@ -42,6 +42,7 @@ export default async function GoogleSettingsPage({ searchParams }: PageProps<"/a
     isGodMode(),
     socialRedirectUri("google"),
     lpPagesUsingSection("reviews"),
+    getPlacesEnabled(),
     getPlacesLimit(),
     placesUsage(),
   ]);
@@ -54,15 +55,17 @@ export default async function GoogleSettingsPage({ searchParams }: PageProps<"/a
   // Places の道の状態(公開ページが使うのは、設定で選んだお店の Place ID だけ)
   const placesState = connected
     ? { tone: "blue" as const, text: "ビジネスプロフィールを使用中" }
-    : !s.placeId
-      ? { tone: "neutral" as const, text: "お店の場所が未設定" }
-      : !apps.placesApiKey.value
-        ? { tone: "orange" as const, text: "提供側のキーがまだ" }
-        : placesLimit === 0
-          ? { tone: "neutral" as const, text: "使わない設定（上限 0）" }
-          : placesUsed >= placesLimit
-            ? { tone: "yellow" as const, text: "今月は上限に達した" }
-            : { tone: "green" as const, text: "使える" };
+    : !placesOn
+      ? { tone: "neutral" as const, text: "オフ" }
+      : !s.placeId
+        ? { tone: "neutral" as const, text: "お店の場所が未設定" }
+        : !apps.placesApiKey.value
+          ? { tone: "orange" as const, text: "提供側のキーがまだ" }
+          : placesLimit === 0
+            ? { tone: "neutral" as const, text: "リンクだけ（上限 0）" }
+            : placesUsed >= placesLimit
+              ? { tone: "yellow" as const, text: "今月は上限に達した" }
+              : { tone: "green" as const, text: "使える" };
   const embed = mapsEmbedUrl(apps.mapsEmbedKey.value, place);
   const directions = directionsUrl(place);
   // 「Google の口コミ」セクションを置いている LP(公開中 / 下書きだけ)
@@ -83,6 +86,9 @@ export default async function GoogleSettingsPage({ searchParams }: PageProps<"/a
             件です。口コミの取り込みには Google の承認が必要なため、次の順に進めます。
           </p>
         </div>
+        <p className="text-[13px] leading-relaxed text-soft">
+          申請なしで出す方法もあります: 下の「Google マップの口コミ（最大 {PLACES_REVIEW_MAX} 件）」（提供側がオンにします）。次の手順は、ビジネスプロフィールで出す場合のものです。
+        </p>
         <ol className="space-y-3">
           <Step
             n={1}
@@ -138,7 +144,6 @@ export default async function GoogleSettingsPage({ searchParams }: PageProps<"/a
             </span>
           </Step>
         </ol>
-        <p className="text-[13px] leading-relaxed text-soft">承認を待たずに出したいときは、下の「Google マップの口コミ（最大 {PLACES_REVIEW_MAX} 件）」を使えます。</p>
         <p className="text-[12px] leading-relaxed text-subtle">
           口コミは Google から取り込んだまま表示し、書き換えません（AI も口コミの本文は変えません）。LP には「口コミは Google より」の表示と、Google ですべての口コミを見るリンクが付きます。
         </p>
@@ -179,14 +184,21 @@ export default async function GoogleSettingsPage({ searchParams }: PageProps<"/a
           "ビジネスプロフィールを接続していないお店だけで使う（接続すると、自動でそちらに切り替わる）",
         ]}
         data={["Google に送るのはお店の ID（Place ID）だけ（お客様の情報は送りません）", "口コミは保存しません。公開ページが表示されるときに、毎回 Google から読み込みます"]}
-        prep={["お店: 下の「お店の場所」で、Google マップ上のお店を選ぶ", "提供側: Places API (New) の API キー（下の「お店の場所」と同じキー）", "LP に「Google の口コミ」セクションを追加して公開"]}
+        prep={["提供側: この方式をオンにする（お店のサイトの利用規約の記載を確かめてから）", "お店: 下の「お店の場所」で、Google マップ上のお店を選ぶ", "提供側: Places API (New) の API キー（下の「お店の場所」と同じキー）", "LP に「Google の口コミ」セクションを追加して公開"]}
         status={<Tag tone={placesState.tone}>{placesState.text}</Tag>}
       >
         <p className="text-[13px] text-soft">
           今月の読み込み: <span className="tabular-nums">{placesUsed.toLocaleString()}</span> 回 / 上限 <span className="tabular-nums">{placesLimit.toLocaleString()}</span> 回
-          {placesUsed >= placesLimit && placesLimit > 0 && "（今月は口コミを出さず、Google へのリンクだけになります）"}
+          {placesOn && placesUsed >= placesLimit && `（${placesLimit === 0 ? "上限が 0 のため" : "今月は"}口コミを出さず、Google へのリンクだけになります）`}
         </p>
-        {god && <PlacesLimitForm limit={placesLimit} />}
+        {god ? (
+          <>
+            <PlacesEnabledForm on={placesOn} />
+            <PlacesLimitForm limit={placesLimit} />
+          </>
+        ) : (
+          !placesOn && <p className="text-[13px] text-soft">この方式はオフです。使うには、サービスの提供元がオンにする必要があります。</p>
+        )}
       </IntegrationCard>
 
       <IntegrationCard

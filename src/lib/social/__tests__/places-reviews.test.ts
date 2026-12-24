@@ -4,11 +4,13 @@ import { rmSync } from "node:fs";
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { sql } from "drizzle-orm";
 
-const hoisted = vi.hoisted(() => ({ dir: "", lpEnabled: true, pages: [] as { state: "published" | "draft" }[], cached: vi.fn() }));
+const hoisted = vi.hoisted(() => ({ dir: "", lpEnabled: true, pages: [] as { state: "published" | "draft" }[], cached: vi.fn(), god: vi.fn(), audit: vi.fn() }));
 
 vi.mock("server-only", () => ({}));
-vi.mock("@/lp/public", () => ({ getLpSettings: async () => ({ enabled: hoisted.lpEnabled }), lpPagesUsingSection: async () => hoisted.pages }));
-vi.mock("next/cache", () => ({ unstable_cache: hoisted.cached }));
+vi.mock("@/lp/public", () => ({ getLpSettings: async () => ({ enabled: hoisted.lpEnabled }), lpPagesUsingSection: async () => hoisted.pages, invalidateLpInAction: () => {} }));
+vi.mock("next/cache", () => ({ unstable_cache: hoisted.cached, revalidatePath: () => {} }));
+vi.mock("@/lib/auth", () => ({ requireGod: hoisted.god }));
+vi.mock("@/lib/data/audit", () => ({ audit: hoisted.audit }));
 vi.mock("@/db/client", async () => {
   const { mkdtempSync } = await import("node:fs");
   const { tmpdir } = await import("node:os");
@@ -23,10 +25,11 @@ vi.mock("@/db/client", async () => {
   return { db };
 });
 
+import { savePlacesReviewsEnabled } from "@/app/admin/(app)/settings/social/actions";
 import { GET, HEAD } from "@/app/site-data/reviews/route";
 import { db } from "@/db/client";
 import { loadSocialLpData } from "../lp-data";
-import { fetchPlaceReviews, getPlacesLimit, placesUsage, savePlacesLimit } from "../places-reviews";
+import { fetchPlaceReviews, getPlacesEnabled, getPlacesLimit, placesUsage, reservePlacesCall, savePlacesEnabled, savePlacesLimit } from "../places-reviews";
 import { deleteConnection, saveConnection, saveSocialSettings } from "../store";
 
 const PLACE = "ChIJfake_place_id_0001";
@@ -61,6 +64,9 @@ beforeEach(async () => {
   hoisted.lpEnabled = true;
   hoisted.pages = [{ state: "published" }];
   await db.run(sql`delete from settings`);
+  await savePlacesEnabled(true);
+  hoisted.god.mockReset();
+  hoisted.audit.mockReset();
   await deleteConnection("google");
   await saveSocialSettings({ placeId: PLACE, instagramHandle: null, staffInstagram: {}, gbpAutoSync: false });
   vi.stubEnv("GOOGLE_PLACES_API_KEY", "fake-places-key");
@@ -70,7 +76,6 @@ beforeEach(async () => {
   vi.stubGlobal("fetch", fetchMock);
 });
 afterEach(() => {
-  vi.useRealTimers();
   vi.unstubAllEnvs();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
@@ -83,7 +88,7 @@ describe("fetchPlaceReviews", () => {
     expect(fetchMock).toHaveBeenCalledTimes(1);
     const [url, init] = fetchMock.mock.calls[0];
     expect(url).toBe(`https://places.googleapis.com/v1/places/${PLACE}?languageCode=ja&regionCode=JP`);
-    expect(init).toMatchObject({ cache: "no-store", headers: { "x-goog-api-key": "fake-places-key", "x-goog-fieldmask": "rating,userRatingCount,googleMapsUri,reviews" } });
+    expect(init).toMatchObject({ cache: "no-store", redirect: "error", headers: { "x-goog-api-key": "fake-places-key", "x-goog-fieldmask": "rating,userRatingCount,googleMapsUri,reviews" } });
     expect(r).toMatchObject({ average: 4.6, total: 128, url: "https://maps.google.com/?cid=1" });
     expect(r?.items[0]).toEqual({ stars: 5, text: `${SECRET.text} 1`, author: `${SECRET.author} 1`, photo: `${SECRET.photo}-1`, profile: "https://www.google.com/maps/contrib/1", url: "https://maps.google.com/review/1", time: "1 週間前", flag: "https://www.google.com/local/review/report/1", translated: false });
   });
@@ -141,6 +146,8 @@ describe("公開の読み取り口 /site-data/reviews", () => {
   });
 
   it.each<[string, () => unknown]>([
+    ["オフ(初めの値。設定の行が無い)", () => db.run(sql`delete from settings where key = 'places_reviews_enabled'`)],
+    ["オフにした", () => savePlacesEnabled(false)],
     ["ビジネスプロフィール接続中", googleConnection],
     ["お店の場所なし", noPlace],
     ["キーなし", () => vi.stubEnv("GOOGLE_PLACES_API_KEY", "")],
@@ -156,19 +163,13 @@ describe("公開の読み取り口 /site-data/reviews", () => {
     expect(await placesUsage()).toBe(0);
   });
 
-  it("月の上限に達したら呼ばない。月が変わると 0 から(区切りは日本時間)", async () => {
-    vi.useFakeTimers({ toFake: ["Date"] });
-    vi.setSystemTime(new Date("2026-12-31T23:59:00+09:00"));
+  it("月の上限に達したら呼ばない", async () => {
     await savePlacesLimit(2);
     expect(await items()).not.toBeNull();
     expect(await items()).not.toBeNull();
     expect(await items()).toBeNull();
     expect(fetchMock).toHaveBeenCalledTimes(2);
     expect(await placesUsage()).toBe(2);
-    vi.setSystemTime(new Date("2027-01-01T00:00:00+09:00"));
-    expect(await placesUsage()).toBe(0);
-    expect(await items()).not.toBeNull();
-    expect(await placesUsage()).toBe(1);
   });
 
   it("上限の初めの値は 1,000。失敗した呼び出しも 1 回と数える", async () => {
@@ -176,6 +177,85 @@ describe("公開の読み取り口 /site-data/reviews", () => {
     answer({}, 500);
     expect(await items()).toBeNull();
     expect(await placesUsage()).toBe(1);
+  });
+});
+
+const usageRow = async () => (await db.all<{ value: string }>(sql`select value from settings where key = 'places_reviews_usage'`)).map((r) => JSON.parse(r.value) as { month: string; count: number })[0];
+
+describe("月の上限の数え方(1 文。月・オン・上限は DB から読む)", () => {
+  it("月の区切りは日本時間。月が変わると 1 から", async () => {
+    await savePlacesLimit(1);
+    expect(await reservePlacesCall("2026-12-31T14:59:00Z")).toBe(true); // 日本時間 12/31 23:59
+    expect(await reservePlacesCall("2026-12-31T14:59:30Z")).toBe(false);
+    expect(await reservePlacesCall("2026-12-31T15:00:00Z")).toBe(true); // 日本時間 1/1 0:00
+    expect(await usageRow()).toEqual({ month: "2027-01", count: 1 });
+    expect(await placesUsage(new Date("2027-01-01T00:00:00+09:00"))).toBe(1);
+    expect(await placesUsage(new Date("2027-02-01T00:00:00+09:00"))).toBe(0);
+  });
+
+  it("逆順(新 → 旧 → 新): 行は古い月へ戻らず、上限を超えて数えない", async () => {
+    await savePlacesLimit(2);
+    expect(await reservePlacesCall("2027-01-01T00:00:00Z")).toBe(true);
+    expect(await reservePlacesCall("2026-12-01T00:00:00Z")).toBe(true); // 新しい月の回数に数える
+    expect(await reservePlacesCall("2027-01-02T00:00:00Z")).toBe(false);
+    expect(await reservePlacesCall("2026-12-02T00:00:00Z")).toBe(false);
+    expect(await usageRow()).toEqual({ month: "2027-01", count: 2 });
+  });
+
+  it("同時の呼び出しでも、上限の回数だけ通る", async () => {
+    await savePlacesLimit(2);
+    const got = await Promise.all(Array.from({ length: 6 }, () => reservePlacesCall()));
+    expect(got.filter(Boolean)).toHaveLength(2);
+    expect(await placesUsage()).toBe(2);
+  });
+
+  it("上限を変えた直後から、新しい値で数える。0 は新しい月の行でも断る", async () => {
+    await savePlacesLimit(0);
+    expect(await reservePlacesCall()).toBe(false);
+    expect(await usageRow()).toBeUndefined();
+    await savePlacesLimit(1);
+    expect(await reservePlacesCall()).toBe(true);
+    expect(await reservePlacesCall()).toBe(false);
+    await savePlacesLimit(2);
+    expect(await reservePlacesCall()).toBe(true);
+    await savePlacesLimit(0);
+    expect(await reservePlacesCall("2099-01-01T00:00:00Z")).toBe(false);
+  });
+
+  it("上限の行が無いときは 1,000", async () => {
+    await db.run(sql`insert into settings (key, value) values ('places_reviews_usage', json_object('month', strftime('%Y-%m', 'now', '+9 hours'), 'count', 999))`);
+    expect(await reservePlacesCall()).toBe(true);
+    expect(await reservePlacesCall()).toBe(false);
+  });
+});
+
+describe("オン・オフの設定(Godmode だけ。オンには利用規約の確認)", () => {
+  const form = (values: Record<string, string>) => {
+    const fd = new FormData();
+    for (const [k, v] of Object.entries(values)) fd.set(k, v);
+    return fd;
+  };
+
+  beforeEach(() => savePlacesEnabled(false));
+
+  it("確認のチェックが無ければオンにできない", async () => {
+    expect((await savePlacesReviewsEnabled(null, form({ on: "1" })))?.error).toContain("利用規約");
+    expect(await getPlacesEnabled()).toBe(false);
+    expect(hoisted.audit).not.toHaveBeenCalled();
+  });
+
+  it("チェックがあればオン。オフは確認なし。監査には項目名だけ", async () => {
+    expect(await savePlacesReviewsEnabled(null, form({ on: "1", terms: "on" }))).toEqual({ ok: "保存しました" });
+    expect(await getPlacesEnabled()).toBe(true);
+    expect(await savePlacesReviewsEnabled(null, form({ on: "0" }))).toEqual({ ok: "保存しました" });
+    expect(await getPlacesEnabled()).toBe(false);
+    expect(hoisted.audit.mock.calls).toEqual(Array(2).fill(["social.app_settings", { targetType: "system", details: { changed: ["Google マップの口コミ（申請なしの方式）"] } }]));
+  });
+
+  it("Godmode でなければ変えられない", async () => {
+    hoisted.god.mockRejectedValue(new Error("権限がありません"));
+    expect(await savePlacesReviewsEnabled(null, form({ on: "1", terms: "on" }))).toEqual({ error: "権限がありません" });
+    expect(await getPlacesEnabled()).toBe(false);
   });
 });
 
@@ -210,9 +290,27 @@ describe("口コミを残さない・道の選び方", () => {
   it("どちらも使えなければ null と、足りないもの", async () => {
     await noPlace();
     vi.stubEnv("GOOGLE_PLACES_API_KEY", "");
-    await savePlacesLimit(0);
+    await savePlacesEnabled(false);
     const d = await loadSocialLpData(shop);
     expect(d.googleReviews).toBeNull();
-    expect(d.googleReviewsMissing).toEqual(["place", "key", "limit"]);
+    expect(d.googleReviewsMissing).toEqual(["off", "place", "key"]);
+  });
+
+  it("オフなら、そろっていてもセクションは出ない(main と同じ)", async () => {
+    await savePlacesEnabled(false);
+    const d = await loadSocialLpData(shop);
+    expect(d.googleReviews).toBeNull();
+    expect(d.googleReviewsMissing).toEqual(["off"]);
+  });
+
+  it("オンなら、上限 0 でも上限に達しても、リンクの分は残る(編集画面向けの印つき)", async () => {
+    await savePlacesLimit(0);
+    expect((await loadSocialLpData(shop)).googleReviews).toMatchObject({ via: "places", paused: "zero", items: [] });
+    await savePlacesLimit(1);
+    expect((await loadSocialLpData(shop)).googleReviews?.paused).toBeUndefined();
+    expect(await reservePlacesCall()).toBe(true);
+    const d = await loadSocialLpData(shop);
+    expect(d.googleReviews).toMatchObject({ via: "places", paused: "reached" });
+    expect(d.googleReviews?.url).toContain(PLACE);
   });
 });

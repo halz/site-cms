@@ -35,6 +35,8 @@ describe("LP の独自ドメイン", () => {
   it("独自ドメインでも LP の写真はそのまま出す", () => {
     expect(lpRewritePath("rota-hair.jp", "/site-assets/0123abcd", HOSTS)).toBe("/site-assets/0123abcd");
     expect(lpRewritePath("rota-hair.jp", "/site-data/reviews", HOSTS)).toBe("/site-data/reviews"); // 公開ページが読む口
+    expect(lpRewritePath("rota-hair.jp", "/site-data", HOSTS)).toBe("/site/site-data"); // ふつうの LP の URL 名
+    expect(lpRewritePath("rota-hair.jp", "/site-data/other", HOSTS)).toBe("/site/not-found/404");
     expect(lpRewritePath("rota-hair.jp", "/site-assets", HOSTS)).toBe("/site/site-assets"); // 「site-assets」は URL 名に使えないので 404
   });
 

@@ -15,6 +15,11 @@ describe("管理画面のドメインの URL の振り分け", () => {
     }
   });
 
+  it("アプリに渡すのは /site-data/reviews だけ。1 階層の /site-data は LP の URL 名", () => {
+    expect(siteRoute("/site-data")).toEqual({ kind: "lp", to: "/site/site-data" });
+    for (const p of ["/site-data/other", "/site-data/reviews/x"]) expect(siteRoute(p)).toEqual({ kind: "lp", to: "/site/not-found/404" });
+  });
+
   it("管理画面の以前の URL は /admin/… へ(下の階層もそのまま)", () => {
     expect(siteRoute("/login")).toEqual({ kind: "redirect", to: "/admin/login" });
     expect(siteRoute("/reservations")).toEqual({ kind: "redirect", to: "/admin/reservations" });
@@ -41,7 +46,7 @@ describe("管理画面のドメインの URL の振り分け", () => {
   });
 
   it("以前の管理画面の名前と、アプリが使う名前は、URL 名に使えない", () => {
-    for (const r of [...LEGACY_ADMIN_ROOTS, "admin", "api", "book", "site", "site-assets", "site-data"]) expect(LP_RESERVED_SLUGS).toContain(r);
+    for (const r of [...LEGACY_ADMIN_ROOTS, "admin", "api", "book", "site", "site-assets"]) expect(LP_RESERVED_SLUGS).toContain(r);
   });
 });
 

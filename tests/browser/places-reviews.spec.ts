@@ -1,7 +1,7 @@
 // Google の口コミ(Places API の道)を、本物の Chromium で確かめる。
 //  ・読み取り口 /site-data/reviews は page.route で偽の応答にする(サーバーは Google へ行かない)。顔の画像の URL(googleusercontent)も偽の応答
-//  ・確かめること: 近づくまで呼ばない・呼ぶのは 1 回 / 顔の画像・名前・リンク・時期と、下の 3 つの表示 / 6 件を選んでも 5 件 / 上限・失敗はリンクだけ / 320px ではみ出さない・390px で押せる大きさ / 編集画面は呼ばない
-// 触るもの: 設定(settings)の social・social_apps は、始める前の値を控えて戻す。ページは、作った id だけを消す
+//  ・確かめること: 近づくまで呼ばない・呼ぶのは 1 回 / 顔の画像・名前・リンク・時期と、下の 3 つの表示 / 6 件を選んでも 5 件 / 上限・上限 0・失敗はリンクだけ / 読み込みの前後で高さが大きく変わらない / 320px ではみ出さない・390px で押せる大きさ / 編集画面は呼ばない / オン・オフと上限の設定
+// 触るもの: 設定(settings)の social・social_apps・places_reviews_* は、始める前の値を控えて戻す。ページは、作った id だけを消す
 import type { Locator, Page } from "@playwright/test";
 import { normalizeLpDoc } from "@/lp/core/doc";
 import { expect, openDb, test } from "./fixtures";
@@ -16,7 +16,7 @@ const shot = async (target: Locator, name: string) => {
 const RUN = Date.now().toString(36);
 const slug = (name: string) => `places-${name}-${RUN}`;
 const created: number[] = [];
-const KEYS = ["social", "social_apps"] as const;
+const KEYS = ["social", "social_apps", "places_reviews_enabled", "places_reviews_limit", "places_reviews_usage"] as const;
 const before = new Map<string, string | null>();
 
 const doc = (variant: "cards" | "scroll", opts: { spacer?: boolean } = {}) =>
@@ -39,6 +39,8 @@ test.beforeAll(async () => {
     const put = (key: string, value: object) => c.execute({ sql: "insert into settings (key, value) values (?, ?) on conflict(key) do update set value = excluded.value", args: [key, JSON.stringify(value)] });
     await put("social", { placeId: "ChIJfake_place_id_browser", instagramHandle: null, staffInstagram: {}, gbpAutoSync: false });
     await put("social_apps", { placesApiKey: "fake-places-key-for-browser-test" });
+    await put("places_reviews_enabled", { on: true });
+    await c.execute("delete from settings where key in ('places_reviews_limit', 'places_reviews_usage')");
   } finally {
     c.close();
   }
@@ -89,6 +91,77 @@ async function fake(page: Page, body: object, status = 200) {
 }
 const noOverflow = async (page: Page) => expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
 
+const sql = async (query: string) => {
+  const c = await openDb();
+  try {
+    return await c.execute(query);
+  } finally {
+    c.close();
+  }
+};
+const setLimit = (limit: number) => sql(`insert into settings (key, value) values ('places_reviews_limit', '{"limit":${limit}}') on conflict(key) do update set value = excluded.value`);
+const clearLimit = () => sql("delete from settings where key = 'places_reviews_limit'");
+
+// ほかの試験より先に置く(この spec の公開ページのキャッシュが空の状態から)。読み取り口は本物(上限 0 なので、Google へは行かない)
+test("公開ページ(上限 0): セクションは残り、リンクだけ。編集画面にはそのことを出す", async ({ page }) => {
+  await setLimit(0);
+  try {
+    const id = await insertPage(created, slug("zero"), "口コミ", doc("cards"));
+    const answered = page.waitForResponse("**/site-data/reviews");
+    await page.goto(`/${slug("zero")}`);
+    const box = page.locator("[data-lp-places]");
+    await box.scrollIntoViewIfNeeded();
+    expect(await (await answered).json()).toEqual({ reviews: null });
+    await expect(box).toHaveAttribute("data-lp-places", "none");
+    await expect(box.locator("article")).toHaveCount(0);
+    await expect(box.getByRole("link", { name: "Google で口コミを見る" })).toHaveAttribute("href", /ChIJfake_place_id_browser/);
+    expect((await sql("select 1 from settings where key = 'places_reviews_usage'")).rows).toHaveLength(0);
+
+    await page.goto(`/admin/lp-preview/${id}`);
+    await expect(page.getByText("公開ページには、Google へのリンクだけが出ます（口コミは出ません）")).toBeVisible();
+  } finally {
+    await clearLimit();
+  }
+});
+
+// ふつうの長さ(名前は短く、本文は 60〜200 字)の 5 件
+const NORMAL = {
+  ...REVIEWS,
+  items: [200, 60, 120, 200, 90].map((n, k) => ({ ...review(k + 4), text: "カットもカラーもとても丁寧で、仕上がりに満足しています。店内も落ち着いた雰囲気でした。".repeat(6).slice(0, n), translated: false })),
+};
+
+for (const variant of ["cards", "scroll"] as const) {
+  for (const width of [390, 1100]) {
+    test(`読み込みの前後の高さの差(${variant}・幅 ${width})`, async ({ page }) => {
+      const path = slug(`height-${variant}-${width}`);
+      await insertPage(created, path, "口コミ", doc(variant, { spacer: true }));
+      await fake(page, { reviews: NORMAL });
+      let release = () => {};
+      const gate = new Promise<void>((r) => (release = r));
+      await page.route("**/site-data/reviews", async (route) => {
+        await gate;
+        await route.fallback();
+      });
+      await page.setViewportSize({ width, height: 800 });
+      await page.goto(`/${path}`);
+      const box = page.locator("[data-lp-places]");
+      const height = () => box.evaluate((el) => (el.closest("section") as HTMLElement).offsetHeight);
+      await box.scrollIntoViewIfNeeded();
+      await expect(box).toHaveAttribute("data-lp-places", "loading");
+      const loading = await height();
+      await shot(box, `loading-${variant}-${width}.png`);
+      release();
+      await expect(box).toHaveAttribute("data-lp-places", "ready");
+      const ready = await height();
+      await shot(box, `ready-${variant}-${width}.png`);
+      console.log(`section height ${variant} ${width}: loading=${loading} ready=${ready} diff=${ready - loading}`);
+      expect(ready - loading).toBeLessThanOrEqual(80); // 下の内容を大きく押し下げない
+      // 縮む向きの目安も 80px。縦積みの狭い画面だけは、短い口コミのカードが枠(本文 8 行)より低くなる分、大きく縮む
+      if (!(variant === "cards" && width < 768)) expect(loading - ready).toBeLessThanOrEqual(80);
+    });
+  }
+}
+
 for (const variant of ["cards", "scroll"] as const) {
   test(`公開ページ(${variant}): 近づいたときに 1 回呼び、決まりの表示がそろう`, async ({ page }) => {
     await insertPage(created, slug(variant), "口コミ", doc(variant, { spacer: true }));
@@ -127,6 +200,7 @@ for (const variant of ["cards", "scroll"] as const) {
     await expect(maps).toHaveCSS("white-space", "nowrap");
     await expect(maps).toHaveCSS("font-size", "14px");
     await expect(maps).toHaveCSS("color", "rgb(94, 94, 94)");
+    await expect(maps).toHaveCSS("background-color", "rgba(0, 0, 0, 0)"); // 白い札にしない(ボタンに見えないように)
     await expect(box.getByText("本文のある口コミを、Google の関連度順に表示しています")).toBeVisible();
     await expect(box.getByText("口コミは、Google が確認したものではありません")).toBeVisible();
 
@@ -180,5 +254,27 @@ test("編集画面とプレビューは Google を呼ばず、目印だけ。設
   await expect(card.getByText("使える", { exact: true })).toBeVisible();
   await expect(card.getByText(/今月の読み込み: 0 回 \/ 上限 1,000 回/)).toBeVisible();
   await shot(card, "settings-320.png");
+  await noOverflow(page);
+
+  // オン・オフと上限の設定(Godmode)。押す所は 44px 以上
+  await page.setViewportSize({ width: 390, height: 800 });
+  const tall = async (target: Locator) => expect((await target.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  await tall(card.getByRole("button", { name: "上限を保存" }));
+  await tall(card.getByRole("button", { name: "オフにする" }));
+  for (const link of await card.locator("form a").all()) await tall(link);
+  await card.getByRole("button", { name: "オフにする" }).click();
+  await expect(card.getByText("オフ", { exact: true })).toBeVisible();
+
+  const agree = card.getByRole("checkbox", { name: "このお店のサイトの利用規約に、上の 2 点が書いてあることを確かめた" });
+  const turnOn = card.getByRole("button", { name: "オンにする" });
+  await tall(turnOn);
+  await tall(card.locator("label").filter({ has: page.getByRole("checkbox") }));
+  await shot(card, "settings-off-390.png");
+  await turnOn.click(); // チェックが無いので送られない
+  expect(await agree.evaluate((el: HTMLInputElement) => el.validity.valueMissing)).toBe(true);
+  await expect(card.getByText("オフ", { exact: true })).toBeVisible();
+  await agree.check();
+  await turnOn.click();
+  await expect(card.getByText("使える", { exact: true })).toBeVisible();
   await noOverflow(page);
 });

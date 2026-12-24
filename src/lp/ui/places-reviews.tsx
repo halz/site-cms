@@ -4,15 +4,14 @@
 // サーバーの HTML には口コミを入れない: 画面に近づいたとき(200px 手前)に /site-data/reviews を 1 回呼んで描く。失敗・なし・上限のときは、リンクだけ。
 // 表示の決まり(Google): 投稿者の画像・名前・リンク、もとの口コミへのリンク、「Google Maps」の表示、並びの説明
 import { type ReactNode, useEffect, useRef, useState } from "react";
+import { LP_REVIEWS_PATH } from "@/lp/core/routing";
 import type { LpPlaceReview, LpPlaceReviews } from "@/lp/core/sources";
-
-const ENDPOINT = "/site-data/reviews";
 
 // 同じページにセクションが 2 つあっても呼ぶのは 1 回。画面からセクションがなくなったら捨てる
 let request: Promise<LpPlaceReviews | null> | null = null;
 let mounted = 0;
 const load = () =>
-  (request ??= fetch(ENDPOINT, { cache: "no-store" })
+  (request ??= fetch(LP_REVIEWS_PATH, { cache: "no-store" })
     .then((r) => (r.ok ? r.json() : null))
     .then((j: { reviews?: LpPlaceReviews | null } | null) => j?.reviews ?? null)
     .catch(() => null));
@@ -126,13 +125,17 @@ export function PlacesReviews({ count, showSummary, wrapClass, listClass, listAt
     </ul>
   );
   const href = d?.url ?? url;
+  // 読み込み中は、平均の行と下の表示を見えない形で置いて、出たあとの高さを先に取る(下の内容が大きく動かないように)
+  const loading = data === "loading";
+  const average = loading ? 5 : d?.average;
+  const total = loading ? 100 : d?.total;
   return (
     <div ref={box} className="flex flex-col gap-6" data-lp-places={data === "loading" ? "loading" : items.length ? "ready" : "none"}>
-      {showSummary && d?.average != null && (
-        <p className={`flex flex-wrap items-center justify-center gap-2 text-[15px] ${wrapClass}`}>
-          <Stars n={Math.round(d.average)} />
-          <span className={`font-semibold tabular-nums${textClass.number}`}>{d.average.toFixed(1)}</span>
-          {d.total != null && <span className="text-(--lp-muted)">（Google の口コミ {d.total.toLocaleString()} 件）</span>}
+      {showSummary && average != null && (
+        <p className={`flex flex-wrap items-center justify-center gap-2 text-[15px] ${wrapClass}${loading ? " invisible" : ""}`}>
+          <Stars n={Math.round(average)} />
+          <span className={`font-semibold tabular-nums${textClass.number}`}>{average.toFixed(1)}</span>
+          {total != null && <span className="text-(--lp-muted)">（Google の口コミ {total.toLocaleString()} 件）</span>}
         </p>
       )}
       {data === "loading" && (
@@ -140,7 +143,8 @@ export function PlacesReviews({ count, showSummary, wrapClass, listClass, listAt
           <p role="status" className="sr-only">
             口コミを読み込んでいます
           </p>
-          <div aria-hidden>{list(count, () => <div className="h-72 rounded-2xl bg-(--lp-surface)" {...cardAttrs} />)}</div>
+          <div aria-hidden>{/* 本文 8 行のカードの高さ */}
+            {list(count, () => <div className="h-97 rounded-2xl bg-(--lp-surface)" {...cardAttrs} />)}</div>
         </>
       )}
       {items.length > 0 && list(items.length, (i) => <Card r={items[i]} attrs={cardAttrs} textClass={textClass} />)}
@@ -150,15 +154,16 @@ export function PlacesReviews({ count, showSummary, wrapClass, listClass, listAt
             {linkLabel}
           </a>
         )}
-        {items.length > 0 && (
-          <>
-            {/* Google の決まり: 訳さない・折り返さない・12〜16px・白の上の #5E5E5E(背景の色に関わらず読める) */}
-            <span translate="no" data-lp-google-maps className="rounded bg-white px-2 py-1 text-[14px] leading-none font-normal tracking-normal whitespace-nowrap text-[#5e5e5e] normal-case not-italic" style={{ fontFamily: "Roboto, sans-serif" }}>
+        {(loading || items.length > 0) && (
+          <div className={`flex flex-col items-center gap-2${loading ? " invisible" : ""}`}>
+            {/* Google の決まり: 訳さない・折り返さない・12〜16px・#5E5E5E。配色の地はどれも明るいので地の色の上で読める。
+                カードを透かした背景・写真の上だけは、白い地を敷く */}
+            <span translate="no" data-lp-google-maps className="rounded px-2 py-1 text-[14px] leading-none font-normal tracking-normal whitespace-nowrap text-[#5e5e5e] normal-case not-italic in-data-lp-card-clear:bg-white [[data-lp-backdrop=photo]>section:first-of-type_&]:bg-white [[data-lp-backdrop=photo]>[data-lp-card=first]_&]:bg-white" style={{ fontFamily: "Roboto, sans-serif" }}>
               Google Maps
             </span>
             <p className="text-[12px] text-(--lp-muted)">本文のある口コミを、Google の関連度順に表示しています</p>
             <p className="text-[12px] text-(--lp-muted)">口コミは、Google が確認したものではありません</p>
-          </>
+          </div>
         )}
       </div>
     </div>

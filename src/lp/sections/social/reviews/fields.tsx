@@ -45,15 +45,16 @@ export function ReviewsFields({ section, doc, data, set }: FieldsProps<"reviews"
           </label>
         ))}
       </fieldset>
-      <Toggle label="平均の評価と件数を出す" checked={p.showSummary} onChange={(v) => set("showSummary", v, false)} hint="評価の高い順に並べるときは、全体の評価も一緒に出すと、見る人に公平です。" />
+      <Toggle label="平均の評価と件数を出す" checked={p.showSummary} onChange={(v) => set("showSummary", v, false)} hint={places ? "Google 全体の平均の評価と件数を、口コミの上に出します。" : "評価の高い順に並べるときは、全体の評価も一緒に出すと、見る人に公平です。"} />
       {places ? (
-        <fieldset disabled className="opacity-50">
+        // 薄くするのはチェック欄だけ(わけの文は読める濃さのまま)
+        <fieldset disabled className="[&_input]:opacity-50">
           <Toggle label="投稿者の名前を出す" checked onChange={() => {}} hint="いまは選べません。Google の決まりで、投稿者の画像・名前・リンクはいつも出します。" />
         </fieldset>
       ) : (
         <Toggle label="投稿者の名前を出す" checked={p.showNames} onChange={(v) => set("showNames", v, false)} hint="出さないときは「Google のユーザー」と表示します。" />
       )}
-      <TextField label="Google へのリンクの文字" value={p.linkLabel} maxLength={40} onChange={(v) => set("linkLabel", v)} hint="空にするとリンクを出しません。" />
+      <TextField label="Google へのリンクの文字" value={p.linkLabel} maxLength={40} onChange={(v) => set("linkLabel", v)} hint={places ? "空にすると「Google で口コミを見る」と出します。" : "空にするとリンクを出しません。"} />
       <p className="text-[12px] leading-relaxed text-soft">口コミの本文はそのまま出します（AI でも書き換えません）。{places ? "口コミは、公開ページが表示されるときに Google から読み込みます（保存しません）。" : "新しい口コミは毎朝取り込まれます。"}</p>
     </div>
   );

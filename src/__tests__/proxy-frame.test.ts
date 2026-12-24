@@ -183,3 +183,21 @@ describe("proxy: 枠の中で、ログインの印が無い・使えないとき
     expect(passed(await proxy(req("/admin/settings", both, { origin: OWN }, "POST")))).toBe(true);
   });
 });
+
+describe("proxy: ログインなしで通す口コミの読み取り口", () => {
+  it("GET・HEAD の /site-data/reviews だけを通す", async () => {
+    for (const method of ["GET", "HEAD"]) expect(passed(await proxy(req("/site-data/reviews", undefined, {}, method))), method).toBe(true);
+    for (const method of ["POST", "PUT", "DELETE", "OPTIONS"]) {
+      const res = await proxy(req("/site-data/reviews", undefined, {}, method));
+      expect(passed(res), method).toBe(false);
+      expect(res.headers.get("location"), method).toContain("/admin/login");
+    }
+  });
+
+  it("ほかの /site-data は、公開 LP(またはその 404)として出す", async () => {
+    for (const [path, to] of [["/site-data", "/site/site-data"], ["/site-data/other", "/site/not-found/404"]]) {
+      const res = await proxy(req(path));
+      expect(res.headers.get("x-middleware-rewrite"), path).toBe(`${OWN}${to}`);
+    }
+  });
+});

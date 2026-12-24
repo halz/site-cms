@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { ADMIN_BASE, siteRoute } from "@/lib/site-routes";
-import { LP_BASE_PATH, lpRewritePath, parseLpHosts } from "@/lp/public-edge";
+import { LP_BASE_PATH, LP_REVIEWS_PATH, lpRewritePath, parseLpHosts } from "@/lp/public-edge";
 import { EMBED_COOKIE, readSession } from "@/lib/session";
 import { frameAncestorsValue, getEmbedState, isOwnOrigin, unsupportedFrameHtml } from "@/lib/mycrm/embed";
 import { EMBED_ENTRY_PATH } from "@/lib/mycrm/url";
@@ -70,7 +70,7 @@ export async function proxy(request: NextRequest) {
     pathname.startsWith("/api/auth/line/") ||
     pathname.startsWith("/api/book/") ||
     pathname.startsWith("/site-assets/") || // 公開 LP の写真
-    pathname.startsWith("/site-data/") || // 公開 LP がブラウザから読む口(Google の口コミ)
+    (pathname === LP_REVIEWS_PATH && (request.method === "GET" || request.method === "HEAD")) || // 公開 LP がブラウザから読む口(Google の口コミ)。読むだけ
     pathname.startsWith("/api/sms/webhook/") // SMSLINK からの配信結果(URL の秘密の値で確かめる)
   )
     return NextResponse.next();

@@ -1,5 +1,5 @@
 import { placesApiKey } from "@/lib/social/config";
-import { fetchPlaceReviews, getPlacesLimit, reservePlacesCall } from "@/lib/social/places-reviews";
+import { fetchPlaceReviews, getPlacesEnabled, getPlacesLimit, reservePlacesCall } from "@/lib/social/places-reviews";
 import { getConnection, getSocialSettings } from "@/lib/social/store";
 import { getLpSettings, lpPagesUsingSection } from "@/lp/public";
 import type { LpPlaceReviews } from "@/lp/public-edge";
@@ -15,12 +15,12 @@ let inflight: Promise<LpPlaceReviews | null> | null = null;
 
 /** 条件を満たさないときは、Google を呼ばず、数えもしない */
 async function load(): Promise<LpPlaceReviews | null> {
-  const [lp, s, google, key, limit] = await Promise.all([getLpSettings(), getSocialSettings(), getConnection("google"), placesApiKey(), getPlacesLimit()]);
+  const [lp, s, google, key, on, limit] = await Promise.all([getLpSettings(), getSocialSettings(), getConnection("google"), placesApiKey(), getPlacesEnabled(), getPlacesLimit()]);
   const placeId = s.placeId;
-  if (!lp.enabled || google?.locationName || !placeId || !key || limit <= 0) return null;
+  if (!on || !lp.enabled || google?.locationName || !placeId || !key || limit <= 0) return null;
   if (!(await lpPagesUsingSection("reviews")).some((p) => p.state === "published")) return null;
   // 数えるのは、実際に Google を呼ぶ直前だけ
-  inflight ??= (async () => ((await reservePlacesCall(limit, new Date())) ? fetchPlaceReviews(placeId, key) : null))().finally(() => {
+  inflight ??= (async () => ((await reservePlacesCall()) ? fetchPlaceReviews(placeId, key) : null))().finally(() => {
     inflight = null;
   });
   return inflight;

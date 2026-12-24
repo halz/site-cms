@@ -9,7 +9,7 @@ import { isPlaceId, normalizeInstagramHandle, SOCIAL_APP_FIELDS, SOCIAL_APP_KEYS
 import { requireGod } from "@/lib/auth";
 import { requireSocialManage } from "@/lib/social/access";
 import { placesApiKey } from "@/lib/social/config";
-import { PLACES_LIMIT_MAX, savePlacesLimit } from "@/lib/social/places-reviews";
+import { getPlacesEnabled, PLACES_LIMIT_MAX, savePlacesEnabled, savePlacesLimit } from "@/lib/social/places-reviews";
 import { chooseGoogleLocation, syncGoogleReviews } from "@/lib/social/google";
 import { applyGoogleBookingLink, applyGoogleHours } from "@/lib/social/google-sync";
 import { fetchJson, SocialApiError } from "@/lib/social/http";
@@ -108,6 +108,21 @@ export async function saveAppSettings(_: SocialFormState, fd: FormData): Promise
     if (!changed.length) return { ok: "変更はありません" };
     await saveSocialApps(next);
     await audit("social.app_settings", { targetType: "system", details: { changed } });
+    return done("保存しました", true);
+  } catch (e) {
+    return { error: message(e, "保存できませんでした") };
+  }
+}
+
+/** Google マップの口コミ(Places API)のオン・オフ。オンには、お店のサイトの利用規約の確認が必要(Google Maps Platform 利用規約 3.2.2(a)) */
+export async function savePlacesReviewsEnabled(_: SocialFormState, fd: FormData): Promise<SocialFormState> {
+  try {
+    await requireGod();
+    const on = fd.get("on") === "1";
+    if (on && fd.get("terms") !== "on") return { error: "オンにするには、利用規約の記載を確かめたチェックが必要です" };
+    if (on === (await getPlacesEnabled())) return { ok: "変更はありません" };
+    await savePlacesEnabled(on);
+    await audit("social.app_settings", { targetType: "system", details: { changed: ["Google マップの口コミ（申請なしの方式）"] } });
     return done("保存しました", true);
   } catch (e) {
     return { error: message(e, "保存できませんでした") };

@@ -8,15 +8,26 @@ import { fetchJson } from "./http";
 
 // Google マップの口コミ(Places API (New) の Place Details)。ビジネスプロフィールが未接続の店の道。
 // Google の決まり: 保存してよいのは Place ID だけ。口コミの文・名前・画像の URL は、DB・キャッシュ・ログ・エラーの文に入れない。
-// ここで残すのは「年月と呼び出しの回数」と、提供側が決めた月の上限だけ
+// ここで残すのは「年月と呼び出しの回数」と、提供側が決めたオン・オフと月の上限だけ
 
 export const PLACES_REVIEW_MAX = 5;
 /** 月の上限の初めの値(Google の無料の枠と同じ) */
 export const PLACES_LIMIT_DEFAULT = 1000;
 export const PLACES_LIMIT_MAX = 1_000_000;
 
+const ENABLED_KEY = "places_reviews_enabled";
 const LIMIT_KEY = "places_reviews_limit";
 const USAGE_KEY = "places_reviews_usage";
+
+/** 提供側(Godmode)がオンにしたときだけ true(初めはオフ。お店のサイトの利用規約の記載を確かめてからオンにする) */
+export async function getPlacesEnabled(): Promise<boolean> {
+  const row = await db.query.settings.findFirst({ where: eq(settings.key, ENABLED_KEY) });
+  return (row?.value as { on?: unknown } | undefined)?.on === true;
+}
+
+export async function savePlacesEnabled(on: boolean): Promise<void> {
+  await db.insert(settings).values({ key: ENABLED_KEY, value: { on } }).onConflictDoUpdate({ target: settings.key, set: { value: { on } } });
+}
 
 export async function getPlacesLimit(): Promise<number> {
   const row = await db.query.settings.findFirst({ where: eq(settings.key, LIMIT_KEY) });
@@ -37,20 +48,27 @@ export async function placesUsage(now: Date = new Date()): Promise<number> {
   return v?.month === jstMonth(now) && typeof v.count === "number" ? v.count : 0;
 }
 
-/** 呼び出し 1 回分を数える。上限に達していれば数えずに false。1 文で書くので、同時に来ても上限を超えない */
-export async function reservePlacesCall(limit: number, now: Date): Promise<boolean> {
-  const month = jstMonth(now);
-  const same = sql`ifnull(json_extract(${settings.value}, '$.month') = ${month}, 0)`;
-  const used = sql`json_extract(${settings.value}, '$.count')`;
-  const rows = await db
-    .insert(settings)
-    .values({ key: USAGE_KEY, value: { month, count: 1 } })
-    .onConflictDoUpdate({
-      target: settings.key,
-      set: { value: sql`json_object('month', ${month}, 'count', case when ${same} then ${used} + 1 else 1 end)` },
-      setWhere: sql`not ${same} or ${used} < ${limit}`,
-    })
-    .returning({ key: settings.key });
+/**
+ * 呼び出し 1 回分を数える。オフ・上限 0・上限に達した後は、数えずに false。
+ * 全部を 1 文で行う: 月(日本時間)は DB の時刻から決め、オン・上限も同じ文の中で読む(先に読んだ古い値では数えない)。
+ * 行の月は前へ戻さない(前の月の時刻で遅れて届いた呼び出しは、新しい月の回数に数える)。
+ * at は試験だけが指定する(アプリは指定しない = DB の今の時刻)
+ */
+export async function reservePlacesCall(at: string = "now"): Promise<boolean> {
+  const limit = sql`coalesce((select json_extract(value, '$.limit') from settings where key = ${LIMIT_KEY} and json_type(value, '$.limit') = 'integer' and json_extract(value, '$.limit') between 0 and ${PLACES_LIMIT_MAX}), ${PLACES_LIMIT_DEFAULT})`;
+  const on = sql`exists (select 1 from settings where key = ${ENABLED_KEY} and json_type(value, '$.on') = 'true')`;
+  const stored = sql`ifnull(json_extract(settings.value, '$.month'), '')`;
+  const month = sql`json_extract(excluded.value, '$.month')`;
+  const used = sql`json_extract(settings.value, '$.count')`;
+  const rows = await db.all(sql`
+    insert into settings (key, value)
+    select ${USAGE_KEY}, json_object('month', strftime('%Y-%m', ${at}, '+9 hours'), 'count', 1)
+    where ${on} and ${limit} > 0
+    on conflict (key) do update
+    set value = json_object('month', max(${stored}, ${month}), 'count', case when ${stored} >= ${month} then ${used} + 1 else 1 end)
+    where ${stored} < ${month} or ${used} < ${limit}
+    returning key
+  `);
   return rows.length > 0;
 }
 
@@ -95,6 +113,8 @@ export async function fetchPlaceReviews(placeId: string, key: string): Promise<L
     const r = await fetchJson<ApiPlace>(`https://places.googleapis.com/v1/places/${encodeURIComponent(placeId)}?languageCode=ja&regionCode=JP`, {
       headers: { "x-goog-api-key": key, "x-goog-fieldmask": "rating,userRatingCount,googleMapsUri,reviews" },
       timeoutMs: 4000,
+      // 思わぬ転送先へキーを渡さない
+      redirect: "error",
     });
     const items = (r.reviews ?? []).flatMap(toReview).slice(0, PLACES_REVIEW_MAX);
     if (!items.length) return null;

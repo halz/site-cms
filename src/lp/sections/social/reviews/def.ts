@@ -12,7 +12,17 @@ export const REVIEW_COUNTS = [3, 6] as const;
 export const REVIEW_POOL = 20;
 /** Places API の道で出せる件数の上限(Google が返すのは最大 5 件) */
 export const PLACES_REVIEW_COUNT = 5;
-const PLACES_NEEDS = { place: "お店の場所", key: "提供側の Places API キー", limit: "月の上限（いまは 0 = 使わない）" } as const;
+const PLACES_NEEDS = { place: "お店の場所", key: "提供側の Places API キー" } as const;
+const PLACES_PAUSED = {
+  zero: "月の上限が 0（使わない）になっています。公開ページには、Google へのリンクだけが出ます",
+  reached: "今月は読み込みの上限に達しました。今月の公開ページには、Google へのリンクだけが出ます",
+} as const;
+
+function missingText(missing: ("off" | keyof typeof PLACES_NEEDS)[]) {
+  const needs = missing.flatMap((m) => (m === "off" ? [] : [PLACES_NEEDS[m]])).join("と");
+  const off = missing.includes("off") ? "提供側がオンにする必要があります" : "";
+  return `口コミを出すには、${needs && off ? `${needs}が必要で、${off}` : off || `${needs}が必要です`}（Google ビジネスプロフィールを接続しても出せます）`;
+}
 
 export const reviews = defineSection<"reviews", ReviewsProps, "googleReviews" | "googleReviewsMissing">({
   type: "reviews",
@@ -38,15 +48,17 @@ export const reviews = defineSection<"reviews", ReviewsProps, "googleReviews" | 
   headerLinkLabel: "口コミ",
   addGroup: "integration",
   status: ({ googleReviews: g, googleReviewsMissing: missing = ["place", "key"] }) => ({
-    ok: Boolean(g?.via === "places" || g?.items.length),
+    ok: g?.via === "places" ? !g.paused : Boolean(g?.items.length),
     text:
       g?.via === "places"
-        ? `公開ページで、Google マップの口コミが最大 ${PLACES_REVIEW_COUNT} 件入ります`
+        ? g.paused
+          ? PLACES_PAUSED[g.paused]
+          : `公開ページで、Google マップの口コミが最大 ${PLACES_REVIEW_COUNT} 件入ります`
         : g
           ? g.items.length
             ? `本文のある口コミ ${g.items.length} 件から並べます${g.average != null ? `（平均 ★${g.average.toFixed(1)}）` : ""}`
             : "本文のある口コミがまだありません"
-          : `口コミを出すには、${missing.map((m) => PLACES_NEEDS[m]).join("と")}が必要です（Google ビジネスプロフィールを接続しても出せます）`,
+          : missingText(missing),
     fix: "google",
   }),
   // Google の口コミの本文は AI に見せない・変えない(見出し・説明・リンクの文字だけ)
