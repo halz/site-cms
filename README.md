@@ -61,7 +61,7 @@ npm run typecheck
 npm run lint
 npm test
 npm run build
-npm run test:browser  # 実ブラウザ(Chromium)での自動テスト。先に npm run build。初回だけ npx playwright install chromium
+npm run test:browser  # 実ブラウザ(Chromium)での自動テスト。先に npm run build。初回だけ npx playwright install chromium webkit
 npm run new-site  # 新しいお店を Vercel に立ち上げる（docs/cms-deploy.md）
 ```
 

@@ -187,11 +187,22 @@ describe("proxy: 枠の中で、ログインの印が無い・使えないとき
 describe("proxy: ログインなしで通す口コミの読み取り口", () => {
   it("GET・HEAD の /site-data/reviews だけを通す", async () => {
     for (const method of ["GET", "HEAD"]) expect(passed(await proxy(req("/site-data/reviews", undefined, {}, method))), method).toBe(true);
-    for (const method of ["POST", "PUT", "DELETE", "OPTIONS"]) {
+    for (const method of ["POST", "PUT", "PATCH", "DELETE", "OPTIONS"]) {
       const res = await proxy(req("/site-data/reviews", undefined, {}, method));
       expect(passed(res), method).toBe(false);
-      expect(res.headers.get("location"), method).toContain("/admin/login");
+      expect([res.status, res.headers.get("allow")], method).toEqual([405, "GET, HEAD"]);
     }
+  });
+
+  it("独自ドメイン(LP_HOST)でも同じ: GET・HEAD は届き、ほかは rewrite せず 405", async () => {
+    process.env.LP_HOST = "lp.shop.localhost";
+    const send = (path: string, method: string) => proxy(req(path, undefined, { host: "lp.shop.localhost" }, method));
+    for (const method of ["GET", "HEAD"]) expect((await send("/site-data/reviews", method)).headers.get("x-middleware-rewrite"), method).toBe(`${OWN}/site-data/reviews`);
+    for (const method of ["POST", "PUT", "PATCH", "DELETE", "OPTIONS"]) {
+      const res = await send("/site-data/reviews", method);
+      expect([res.status, res.headers.get("allow"), res.headers.get("x-middleware-rewrite"), passed(res)], method).toEqual([405, "GET, HEAD", null, false]);
+    }
+    expect((await send("/site-data", "GET")).headers.get("x-middleware-rewrite")).toBe(`${OWN}/site/site-data`);
   });
 
   it("ほかの /site-data は、公開 LP(またはその 404)として出す", async () => {

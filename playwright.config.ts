@@ -23,6 +23,10 @@ export default defineConfig({
     trace: process.env.BROWSER_TEST_TRACE === "1" ? "retain-on-failure" : "off",
     screenshot: "only-on-failure",
   },
-  // Chromium だけ(CI もこれ)。Firefox・WebKit は、入力の形を dom-text.test.ts に写して固定している(クリップボード・CDP の変換入力は Chromium だけで使える)
-  projects: [{ name: "chromium", use: { browserName: "chromium" } }],
+  // ふだんは Chromium だけ。Firefox・WebKit は、入力の形を dom-text.test.ts に写して固定している(クリップボード・CDP の変換入力は Chromium だけで使える)
+  // WebKit は、口コミが出たときの画面の位置だけ(Safari 系はスクロール位置を自分で保たないため)
+  projects: [
+    { name: "chromium", use: { browserName: "chromium" } },
+    { name: "webkit", testMatch: "**/places-reviews.spec.ts", grep: /次の見出しは動かない/, use: { browserName: "webkit" } },
+  ],
 });

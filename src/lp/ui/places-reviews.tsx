@@ -3,7 +3,7 @@
 // 「Google の口コミ」の Places API の道。公開ページだけで使う。
 // サーバーの HTML には口コミを入れない: 画面に近づいたとき(200px 手前)に /site-data/reviews を 1 回呼んで描く。失敗・なし・上限のときは、リンクだけ。
 // 表示の決まり(Google): 投稿者の画像・名前・リンク、もとの口コミへのリンク、「Google Maps」の表示、並びの説明
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { LP_REVIEWS_PATH } from "@/lp/core/routing";
 import type { LpPlaceReview, LpPlaceReviews } from "@/lp/core/sources";
 
@@ -85,11 +85,17 @@ type Props = { count: number; showSummary: boolean; wrapClass: string; listClass
 export function PlacesReviews({ count, showSummary, wrapClass, listClass, listAttrs, itemClass, cardAttrs, textClass, url, linkLabel }: Props) {
   const [data, setData] = useState<LpPlaceReviews | null | "loading">("loading");
   const box = useRef<HTMLDivElement>(null);
+  const before = useRef<DOMRect | null>(null); // 読み込み中の箱の位置
 
   useEffect(() => {
     mounted++;
     let alive = true;
-    const go = () => void load().then((d) => alive && setData(d));
+    const go = () =>
+      void load().then((d) => {
+        if (!alive) return;
+        before.current = box.current?.getBoundingClientRect() ?? null;
+        setData(d);
+      });
     const el = box.current;
     let io: IntersectionObserver | null = null;
     let timer = 0;
@@ -112,6 +118,17 @@ export function PlacesReviews({ count, showSummary, wrapClass, listClass, listAt
       if (--mounted === 0) request = null;
     };
   }, []);
+
+  // 中身が入れ替わると箱の高さが変わる。Safari 系は位置を保たないので、描く前に自分で戻す(ブラウザが保っていれば、差は 0)。
+  // 箱を読み終えた人(上が画面の外・下が画面の中か上)には下の端を、それ以外は上の端を、同じ所に置く
+  useLayoutEffect(() => {
+    const a = before.current;
+    if (!a || !box.current) return;
+    before.current = null;
+    const edge = a.top < 0 && a.bottom < window.innerHeight ? "bottom" : "top";
+    const moved = box.current.getBoundingClientRect()[edge] - a[edge];
+    if (moved) window.scrollBy({ top: moved, behavior: "instant" });
+  }, [data]);
 
   const d = data === "loading" ? null : data;
   const items = d?.items.slice(0, count) ?? [];

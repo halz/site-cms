@@ -234,6 +234,51 @@ for (const [name, body, status] of [
   });
 }
 
+// 読み込み中に次のセクションまで進んだ人の画面が、口コミが出た瞬間に飛ばないこと。Chromium と WebKit の両方で流す(playwright.config.ts)
+const NEXT = { id: "nx", type: "faq", props: { heading: "次の見出し", items: Array.from({ length: 4 }, (_, i) => ({ q: `質問 ${i + 1}`, a: "ご案内します。" })) } };
+const answers = [
+  ["口コミあり", { reviews: NORMAL }, 200, "ready"],
+  ["なし・上限", { reviews: null }, 200, "none"],
+  ["失敗", {}, 500, "none"],
+] as const;
+
+for (const variant of ["cards", "scroll"] as const) {
+  for (const width of [390, 1100]) {
+    for (const long of [false, true]) {
+      for (const [name, body, status, state] of answers) {
+        test(`口コミが出ても次の見出しは動かない(${name}・${variant}・幅 ${width}・下が${long ? "長い" : "短い"})`, async ({ page, browserName }) => {
+          const path = slug(`jump-${browserName}-${variant}-${width}-${long ? "l" : "s"}-${state}-${status}`);
+          const base = doc(variant, { spacer: true });
+          await insertPage(created, path, "口コミ", normalizeLpDoc({ ...base, sections: [...base.sections, NEXT, ...(long ? [SPACER("sp3"), SPACER("sp4")] : [])] }));
+          await fake(page, body, status);
+          let release = () => {};
+          const gate = new Promise<void>((r) => (release = r));
+          await page.route("**/site-data/reviews", async (route) => {
+            await gate;
+            await route.fallback();
+          });
+          await page.emulateMedia({ reducedMotion: "reduce" });
+          await page.setViewportSize({ width, height: 800 });
+          await page.goto(`/${path}`);
+          const box = page.locator("[data-lp-places]");
+          const asked = page.waitForRequest("**/site-data/reviews");
+          await box.scrollIntoViewIfNeeded();
+          await asked;
+          const heading = page.getByRole("heading", { name: "次の見出し" });
+          await heading.evaluate((el) => window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - 590, behavior: "instant" }));
+          const top = () => heading.evaluate((el) => new Promise<number>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r(el.getBoundingClientRect().top)))));
+          const loading = await top();
+          release();
+          await expect(box).toHaveAttribute("data-lp-places", state);
+          const after = await top();
+          console.log(`next heading ${browserName} ${name} ${variant} ${width} ${long ? "long" : "short"}: ${Math.round(loading)} -> ${Math.round(after)}`);
+          expect(Math.abs(after - loading)).toBeLessThanOrEqual(20);
+        });
+      }
+    }
+  }
+}
+
 test("編集画面とプレビューは Google を呼ばず、目印だけ。設定の画面にカードが出る", async ({ page }) => {
   const id = await insertPage(created, slug("editor"), "口コミ", doc("cards"));
   const calls = await fake(page, { reviews: REVIEWS });
