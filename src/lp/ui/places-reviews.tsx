@@ -3,7 +3,8 @@
 // 「Google の口コミ」の Places API の道。公開ページだけで使う。
 // サーバーの HTML には口コミを入れない: 画面に近づいたとき(200px 手前)に /site-data/reviews を 1 回呼んで描く。失敗・なし・上限のときは、リンクだけ。
 // 表示の決まり(Google): 投稿者の画像・名前・リンク、もとの口コミへのリンク、「Google Maps」の表示、並びの説明
-import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { LP_REVIEWS_PATH } from "@/lp/core/routing";
 import type { LpPlaceReview, LpPlaceReviews } from "@/lp/core/sources";
 
@@ -15,6 +16,24 @@ const load = () =>
     .then((r) => (r.ok ? r.json() : null))
     .then((j: { reviews?: LpPlaceReviews | null } | null) => j?.reviews ?? null)
     .catch(() => null));
+
+/** 画面の動きが 150ms 止まるまで待つ(長くても 2 秒)。ヘッダーのリンクなどで移動している途中には、中身を入れ替えない */
+const still = () =>
+  new Promise<void>((ok) => {
+    let quiet = window.setTimeout(done, 150);
+    const max = window.setTimeout(done, 2000);
+    function moved() {
+      window.clearTimeout(quiet);
+      quiet = window.setTimeout(done, 150);
+    }
+    function done() {
+      window.clearTimeout(quiet);
+      window.clearTimeout(max);
+      window.removeEventListener("scroll", moved);
+      ok();
+    }
+    window.addEventListener("scroll", moved, { passive: true });
+  });
 
 const linkClass = "inline-flex min-h-11 items-center underline decoration-(--lp-line) underline-offset-4";
 const out = { target: "_blank", rel: "noopener noreferrer" } as const;
@@ -85,16 +104,24 @@ type Props = { count: number; showSummary: boolean; wrapClass: string; listClass
 export function PlacesReviews({ count, showSummary, wrapClass, listClass, listAttrs, itemClass, cardAttrs, textClass, url, linkLabel }: Props) {
   const [data, setData] = useState<LpPlaceReviews | null | "loading">("loading");
   const box = useRef<HTMLDivElement>(null);
-  const before = useRef<DOMRect | null>(null); // 読み込み中の箱の位置
 
   useEffect(() => {
     mounted++;
     let alive = true;
     const go = () =>
-      void load().then((d) => {
-        if (!alive) return;
-        before.current = box.current?.getBoundingClientRect() ?? null;
-        setData(d);
+      void load().then(async (d) => {
+        await still();
+        const e = box.current;
+        if (!alive || !e) return;
+        // Safari 系は、中身の高さが変わるとき画面の位置を保たないので、自分で戻す。戻すのは、箱を読み終えた人に、箱の高さが変わった分だけ。
+        // その場で描く(flushSync)ので、利用者の動きは混ざらない。行き先はページの終わりまで。ブラウザが保っていれば、もう合っていて何もしない
+        const a = e.getBoundingClientRect();
+        const y = window.scrollY;
+        flushSync(() => setData(d));
+        const grown = e.getBoundingClientRect().height - a.height;
+        const passed = a.top < 0 && a.bottom <= window.innerHeight;
+        const to = Math.max(0, Math.min(y + (passed ? grown : 0), document.documentElement.scrollHeight - window.innerHeight));
+        if (Math.abs(window.scrollY - to) > 1) window.scrollTo({ top: to, behavior: "instant" });
       });
     const el = box.current;
     let io: IntersectionObserver | null = null;
@@ -118,17 +145,6 @@ export function PlacesReviews({ count, showSummary, wrapClass, listClass, listAt
       if (--mounted === 0) request = null;
     };
   }, []);
-
-  // 中身が入れ替わると箱の高さが変わる。Safari 系は位置を保たないので、描く前に自分で戻す(ブラウザが保っていれば、差は 0)。
-  // 箱を読み終えた人(上が画面の外・下が画面の中か上)には下の端を、それ以外は上の端を、同じ所に置く
-  useLayoutEffect(() => {
-    const a = before.current;
-    if (!a || !box.current) return;
-    before.current = null;
-    const edge = a.top < 0 && a.bottom < window.innerHeight ? "bottom" : "top";
-    const moved = box.current.getBoundingClientRect()[edge] - a[edge];
-    if (moved) window.scrollBy({ top: moved, behavior: "instant" });
-  }, [data]);
 
   const d = data === "loading" ? null : data;
   const items = d?.items.slice(0, count) ?? [];

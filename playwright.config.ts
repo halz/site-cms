@@ -27,6 +27,6 @@ export default defineConfig({
   // WebKit は、口コミが出たときの画面の位置だけ(Safari 系はスクロール位置を自分で保たないため)
   projects: [
     { name: "chromium", use: { browserName: "chromium" } },
-    { name: "webkit", testMatch: "**/places-reviews.spec.ts", grep: /次の見出しは動かない/, use: { browserName: "webkit" } },
+    { name: "webkit", testMatch: "**/places-reviews.spec.ts", grep: /次の見出しは動かない|位置の戻し/, use: { browserName: "webkit" } },
   ],
 });

@@ -279,6 +279,130 @@ for (const variant of ["cards", "scroll"] as const) {
   }
 }
 
+/** 口コミの下に長い内容がある(または無い)ページを開く。answer() を呼ぶまで(delay を指定すれば、その時間だけ)読み取り口の返事を止める */
+async function openPage(page: Page, name: string, variant: "cards" | "scroll", opts: { long?: boolean; width?: number; body?: object; status?: number; delay?: number; twice?: boolean; smooth?: boolean } = {}) {
+  const path = slug(name);
+  const base = doc(variant, { spacer: true });
+  const second = { id: "rv2", type: "reviews", variant, props: { heading: "もう一つの口コミ", count: 3, showSummary: false, showNames: false, linkLabel: "Google で見る" } };
+  const links = [{ sectionId: "nx", label: "次へ" }, { sectionId: "sp3", label: "遠く" }];
+  // long: false = 下が短い(次のセクションは質問 1 つだけ)
+  const tail = opts.long === false ? [{ ...NEXT, props: { ...NEXT.props, items: NEXT.props.items.slice(0, 1) } }] : [NEXT, SPACER("sp3"), SPACER("sp4")];
+  const sections = [...base.sections, ...(opts.twice ? [second] : []), ...tail];
+  await insertPage(created, path, "口コミ", normalizeLpDoc({ ...base, header: { ...base.header, show: "always", links }, sections }));
+  await fake(page, opts.body ?? { reviews: NORMAL }, opts.status);
+  let answer = () => {};
+  const gate = new Promise<void>((r) => (answer = r));
+  await page.route("**/site-data/reviews", async (route) => {
+    if (opts.delay === undefined) await gate;
+    else await new Promise((r) => setTimeout(r, opts.delay));
+    await route.fallback();
+  });
+  if (!opts.smooth) await page.emulateMedia({ reducedMotion: "reduce" }); // 出てくる動きで位置がずれないように(ヘッダーのリンクは、なめらかな移動を残す)
+  await page.setViewportSize({ width: opts.width ?? 390, height: 800 });
+  await page.goto(`/${path}`);
+  return { box: page.locator("[data-lp-places]").first(), answer: () => answer() };
+}
+/** el の上端が画面の上から top の所に来るまで動かし、読み取り口を呼んだのを待つ */
+async function readAt(page: Page, el: Locator, top: number) {
+  const asked = page.waitForRequest("**/site-data/reviews");
+  await page.locator("[data-lp-places]").first().scrollIntoViewIfNeeded();
+  await asked;
+  await el.evaluate((node, t) => window.scrollTo({ top: node.getBoundingClientRect().top + window.scrollY - t, behavior: "instant" }), top);
+}
+const settled = (page: Page) => page.evaluate(() => new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r()))));
+
+for (const variant of ["cards", "scroll"] as const) {
+  for (const delay of [0, 200]) {
+    for (const [to, label] of [["nx", "近い"], ["sp3", "遠い"]] as const) {
+      test(`位置の戻し: ヘッダーのリンクで移動中に口コミが届いても着く(${variant}・返事 ${delay}ms・${label})`, async ({ page, browserName }) => {
+        const { box } = await openPage(page, `link-${browserName}-${variant}-${delay}-${to}`, variant, { delay, smooth: true });
+        await expect(box).toHaveAttribute("data-lp-places", "loading");
+        const link = page.locator(".lp-header-nav a").filter({ hasText: to === "nx" ? "次へ" : "遠く" });
+        const id = (await link.getAttribute("href"))!.slice(1);
+        await link.evaluate((a: HTMLElement) => a.click());
+        await expect(box).toHaveAttribute("data-lp-places", "ready");
+        const at = () => page.evaluate((i) => { const t = document.getElementById(i)!; return { top: t.getBoundingClientRect().top, want: parseFloat(getComputedStyle(t).scrollMarginTop) }; }, id);
+        await expect.poll(async () => { const p = await at(); return Math.abs(p.top - p.want); }).toBeLessThanOrEqual(20);
+        await page.waitForTimeout(500); // 着いたあとに、ずれないこと
+        const p = await at();
+        console.log(`header link ${browserName} ${variant} ${delay}ms ${label}: top=${Math.round(p.top)} want=${p.want}`);
+        expect(Math.abs(p.top - p.want)).toBeLessThanOrEqual(20);
+      });
+    }
+  }
+
+  for (const ms of [1000, 2800]) {
+    // 1000 = 動きが止まってから入れ替わる / 2800 = 2 秒の上限で、動いている最中に入れ替わる
+    test(`位置の戻し: 動かし続けても押し戻されない(${variant}・${ms}ms 動かす)`, async ({ page, browserName }) => {
+      const { box, answer } = await openPage(page, `keep-${browserName}-${variant}-${ms}`, variant);
+      const heading = page.getByRole("heading", { name: "次の見出し" });
+      await readAt(page, heading, 590);
+      answer();
+      const r = await heading.evaluate(async (h, total) => {
+        const state = () => document.querySelector("[data-lp-places]")!.getAttribute("data-lp-places");
+        const start = h.getBoundingClientRect().top;
+        let last = start;
+        let back = 0;
+        let steps = 0;
+        let during = false;
+        const t0 = performance.now();
+        while (performance.now() - t0 < total) {
+          window.scrollBy({ top: 10, behavior: "instant" });
+          steps++;
+          await new Promise((ok) => setTimeout(ok, 30));
+          const now = h.getBoundingClientRect().top;
+          back = Math.max(back, now - last);
+          last = now;
+          during ||= state() === "ready";
+        }
+        return { back, lost: last - (start - steps * 10), during };
+      }, ms);
+      await expect(box).toHaveAttribute("data-lp-places", "ready");
+      await settled(page);
+      console.log(`keep scrolling ${browserName} ${variant} ${ms}ms: back=${Math.round(r.back)} lost=${Math.round(r.lost)} swappedWhileMoving=${r.during}`);
+      if (ms > 2000) expect(r.during).toBe(true); // 上限で、動いている最中に入れ替わったこと
+      expect(r.back).toBeLessThanOrEqual(1); // 逆へ動かない
+      expect(Math.abs(r.lost)).toBeLessThanOrEqual(20); // 動かした分が打ち消されない
+    });
+  }
+
+  for (const [at, offset] of [["次を見ている", null], ["口コミの途中", -100], ["口コミの手前", 300]] as const) {
+    test(`位置の戻し: 下が短いページがリンクだけになっても、ページの終わりを超えない(${variant}・${at})`, async ({ page, browserName }) => {
+      // WebKit の白い帯は、先に欄を画面へ出さず、1 回で目的の位置へ動いてから返事が届くと出る(返事は 1 秒後)
+      const { box } = await openPage(page, `end-${browserName}-${variant}-${offset === null ? "next" : offset < 0 ? "mid" : "above"}`, variant, { long: false, body: {}, status: 500, delay: 1000 });
+      const el = offset === null ? page.getByRole("heading", { name: "次の見出し" }) : box;
+      await el.evaluate((n, t) => window.scrollTo({ top: n.getBoundingClientRect().top + window.scrollY - t, behavior: "instant" }), offset ?? 590);
+      await expect(box).toHaveAttribute("data-lp-places", "none");
+      await settled(page);
+      const over = await page.evaluate(() => window.scrollY - (document.documentElement.scrollHeight - window.innerHeight));
+      console.log(`page end ${browserName} ${variant} ${at}: past end=${Math.round(over)}`);
+      expect(over).toBeLessThanOrEqual(1);
+    });
+  }
+}
+
+// 2 つの欄の試験は横に流す型だけ(縦に積む型は 1 つめが画面より高く、2 つめが近づくころには 1 つめを読み終えている)
+for (const width of [390, 1100]) {
+  for (const [name, body] of [["口コミあり", { reviews: NORMAL }], ["なし", { reviews: null }]] as const) {
+    test(`位置の戻し: 口コミの欄が 2 つでも、1 つめを読んでいる画面は動かない(幅 ${width}・${name})`, async ({ page, browserName }) => {
+      const { box, answer } = await openPage(page, `two-${browserName}-${width}-${body.reviews ? "ok" : "none"}`, "scroll", { twice: true, body, width });
+      const second = page.locator("[data-lp-places]").nth(1);
+      await readAt(page, box, 40);
+      const at = () => box.evaluate((el) => ({ top: el.getBoundingClientRect().top, y: window.scrollY }));
+      const before = await at();
+      answer();
+      const state = body.reviews ? "ready" : "none";
+      await expect(box).toHaveAttribute("data-lp-places", state);
+      await expect(second).toHaveAttribute("data-lp-places", state);
+      await settled(page);
+      const after = await at();
+      console.log(`two boxes ${browserName} ${width} ${name}: first top ${Math.round(before.top)} -> ${Math.round(after.top)}, scroll ${Math.round(before.y)} -> ${Math.round(after.y)}`);
+      expect(Math.abs(after.top - before.top)).toBeLessThanOrEqual(1);
+      expect(Math.abs(after.y - before.y)).toBeLessThanOrEqual(1);
+    });
+  }
+}
+
 test("編集画面とプレビューは Google を呼ばず、目印だけ。設定の画面にカードが出る", async ({ page }) => {
   const id = await insertPage(created, slug("editor"), "口コミ", doc("cards"));
   const calls = await fake(page, { reviews: REVIEWS });
