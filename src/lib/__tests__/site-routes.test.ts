@@ -10,9 +10,14 @@ describe("管理画面のドメインの URL の振り分け", () => {
   });
 
   it("管理画面・API・予約ページ・LP の写真は、そのまま", () => {
-    for (const p of ["/admin", "/admin/", "/admin/reservations/12", "/admin/login", "/api/cron/daily", "/api/book/slots", "/book", "/book/form", "/site-assets/0123abcd", "/site-assets/ig/1"]) {
+    for (const p of ["/admin", "/admin/", "/admin/reservations/12", "/admin/login", "/api/cron/daily", "/api/book/slots", "/book", "/book/form", "/site-assets/0123abcd", "/site-assets/ig/1", "/site-data/reviews"]) {
       expect(siteRoute(p)).toEqual({ kind: "app" });
     }
+  });
+
+  it("アプリに渡すのは /site-data/reviews だけ。1 階層の /site-data は LP の URL 名", () => {
+    expect(siteRoute("/site-data")).toEqual({ kind: "lp", to: "/site/site-data" });
+    for (const p of ["/site-data/other", "/site-data/reviews/x"]) expect(siteRoute(p)).toEqual({ kind: "lp", to: "/site/not-found/404" });
   });
 
   it("管理画面の以前の URL は /admin/… へ(下の階層もそのまま)", () => {

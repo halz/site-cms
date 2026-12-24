@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { ADMIN_BASE, siteRoute } from "@/lib/site-routes";
-import { LP_BASE_PATH, lpRewritePath, parseLpHosts } from "@/lp/public-edge";
+import { LP_BASE_PATH, LP_REVIEWS_PATH, lpRewritePath, parseLpHosts } from "@/lp/public-edge";
 import { EMBED_COOKIE, readSession } from "@/lib/session";
 import { frameAncestorsValue, getEmbedState, isOwnOrigin, unsupportedFrameHtml } from "@/lib/mycrm/embed";
 import { EMBED_ENTRY_PATH } from "@/lib/mycrm/url";
@@ -34,6 +34,9 @@ async function unsupportedFrame(pathname: string): Promise<NextResponse> {
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
   const cookie = (name: string) => request.cookies.get(name)?.value;
+
+  // ログインなしで通す口コミの読み取り口は GET・HEAD だけ。独自ドメインの rewrite より前に断る(どのドメインでも同じ結果にする)
+  if (pathname === LP_REVIEWS_PATH && request.method !== "GET" && request.method !== "HEAD") return new NextResponse(null, { status: 405, headers: { Allow: "GET, HEAD" } });
 
   // LP の独自ドメイン(環境変数 LP_HOST)では公開 LP だけを出す。管理画面は出さない(それ以外のパスは LP の 404)
   const lpPath = lpRewritePath(request.headers.get("x-forwarded-host") ?? request.headers.get("host"), pathname, parseLpHosts(process.env.LP_HOST));
@@ -70,6 +73,7 @@ export async function proxy(request: NextRequest) {
     pathname.startsWith("/api/auth/line/") ||
     pathname.startsWith("/api/book/") ||
     pathname.startsWith("/site-assets/") || // 公開 LP の写真
+    pathname === LP_REVIEWS_PATH || // 公開 LP がブラウザから読む口(Google の口コミ)。読むだけ
     pathname.startsWith("/api/sms/webhook/") // SMSLINK からの配信結果(URL の秘密の値で確かめる)
   )
     return NextResponse.next();

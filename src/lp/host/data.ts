@@ -63,6 +63,7 @@ export const data: LpHost["data"] = {
       map: { ...social.map, live },
       instagram: social.instagram,
       googleReviews: social.googleReviews,
+      googleReviewsMissing: social.googleReviewsMissing,
       // いま使えるプロモーションだけ(停止中・期間外は出さない)
       promotions: my ? my.snapshot.promotions.filter((p) => inPeriod(p, today)) : promos.filter((p) => isPromoAvailable(toRule(p), today)).map((p) => mapPromotion(p, toRule(p).slots)),
       ...(my ? { managedBy: "mycrm" as const } : {}),

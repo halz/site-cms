@@ -12,6 +12,8 @@ import {
   saveAppSettings,
   saveInstagramHandle,
   saveMapSettings,
+  savePlacesReviewsEnabled,
+  savePlacesReviewsLimit,
   saveStaffInstagram,
   searchPlaces,
   type SocialFormState,
@@ -134,6 +136,60 @@ export function MapSettingsForm({ placeId, disabled }: { placeId: string | null;
         <input name="placeId" defaultValue={placeId ?? ""} className="field mt-0.5 font-mono" placeholder="ChIJ…" disabled={disabled} />
       </label>
       <SubmitButton disabled={disabled}>保存</SubmitButton>
+      <Result state={state} />
+    </KeepForm>
+  );
+}
+
+/** Google マップの口コミ(Places API)の月の上限。提供側(Godmode)だけに出す */
+export function PlacesLimitForm({ limit }: { limit: number }) {
+  const [state, action] = useActionState<SocialFormState, FormData>(savePlacesReviewsLimit, null);
+  return (
+    <KeepForm action={action} className="space-y-2 rounded-lg border border-dashed border-border p-3">
+      <p className="text-[12px] font-medium">月の上限（Godmode だけが見られます）</p>
+      <label className="block text-[12px] text-soft">
+        1 か月に Google から読み込む回数の上限（0 = 使わない）
+        <input name="limit" type="number" inputMode="numeric" min={0} max={1000000} step={1} required defaultValue={limit} className="field mt-0.5 min-h-11 font-mono" />
+      </label>
+      <p className="text-[12px] leading-relaxed text-soft">
+        料金の目安: 毎月 1,000 回までは無料、そのあとは 1,000 回ごとに $25（月 10 万回まで）。無料の枠は Google の請求アカウントごとです。同じキー（請求アカウント）を複数の店で使うときは、各店の上限の合計が請求の対象になります。最新の料金は Google Maps Platform の料金表で確かめてください。
+      </p>
+      <SubmitButton className="btn-primary min-h-11">上限を保存</SubmitButton>
+      <Result state={state} />
+    </KeepForm>
+  );
+}
+
+const TERMS_URLS = ["https://maps.google.com/help/terms_maps/", "https://policies.google.com/privacy"];
+
+/** Google マップの口コミ(申請なしの方式)のオン・オフ。提供側(Godmode)だけに出す */
+export function PlacesEnabledForm({ on }: { on: boolean }) {
+  const [state, action] = useActionState<SocialFormState, FormData>(savePlacesReviewsEnabled, null);
+  return (
+    <KeepForm action={action} className="space-y-2 rounded-lg border border-dashed border-border p-3">
+      <p className="text-[13px] font-medium">Google マップの口コミ（申請なしの方式）を使う: いまは{on ? "オン" : "オフ"}（Godmode だけが変えられます）</p>
+      <p className="text-[12px] leading-relaxed text-soft">
+        この方式を使うお店のサイトの利用規約には、次の 2 点を書いておく必要があります（Google Maps Platform 利用規約 3.2.2(a)）。
+      </p>
+      <ol className="list-decimal space-y-1 pl-5 text-[12px] leading-relaxed text-soft">
+        <li>このサイトは、Google マップの機能と内容を含むこと</li>
+        <li>その利用は、Google Maps End User Additional Terms of Service と Google Privacy Policy に従うこと</li>
+      </ol>
+      <p className="text-[12px]">
+        {TERMS_URLS.map((url) => (
+          <a key={url} href={url} target="_blank" rel="noopener noreferrer" className="flex min-h-11 items-center break-all underline">
+            {url}
+          </a>
+        ))}
+      </p>
+      <input type="hidden" name="on" value={on ? "0" : "1"} />
+      {!on && (
+        <label className="flex min-h-11 items-center gap-2 text-[13px]">
+          <input type="checkbox" name="terms" required className="size-5 shrink-0 accent-[var(--accent)]" />
+          このお店のサイトの利用規約に、上の 2 点が書いてあることを確かめた
+        </label>
+      )}
+      <SubmitButton className={`${on ? "btn-secondary" : "btn-primary"} min-h-11`}>{on ? "オフにする" : "オンにする"}</SubmitButton>
       <Result state={state} />
     </KeepForm>
   );

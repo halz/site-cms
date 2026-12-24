@@ -4489,7 +4489,7 @@ exports[`セクションの種類ごとの決まり > reasons: 名前・デザ�
 exports[`セクションの種類ごとの決まり > reviews: 名前・デザイン案・既定値・ヘッダーの名前・AI に直してもらえる場所 1`] = `
 {
   "def": {
-    "description": "Google の口コミを、評価の高い順(または新しい順)にカードで並べる",
+    "description": "Google の口コミをカードで並べる",
     "label": "Google の口コミ",
     "variants": [
       {

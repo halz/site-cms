@@ -8,6 +8,8 @@
 export const LP_BASE_PATH = "/site";
 /** LP の写真(src/app/site-assets/[id])。独自ドメインでも管理画面のドメインでも、ログインなしで開ける */
 export const LP_ASSET_PATH = "/site-assets";
+/** 公開 LP がブラウザから読む口(src/app/site-data/reviews)。ログイン不要・どのドメインでも開ける。このパスだけ(/site-data は LP の URL 名として使える) */
+export const LP_REVIEWS_PATH = "/site-data/reviews";
 /**
  * サイトのアイコン(ファビコン)の URL。設定で変えていれば、写真と同じ /site-assets/ の下の公開用の URL(src/app/site-assets/icon/[v]。
  * ログイン不要・どのドメインでも 200。管理画面の /api/favicon は robots.txt で拒否していて、独自ドメインでは開けないので、公開ページには使わない)。
@@ -54,6 +56,7 @@ export function lpRewritePath(host: string | null | undefined, pathname: string,
   if (!isLpHost(host, lpHosts)) return null;
   if (pathname === "/" || pathname === "") return LP_BASE_PATH;
   if (pathname.startsWith(`${LP_ASSET_PATH}/`)) return pathname; // LP の写真はそのまま出す
+  if (pathname === LP_REVIEWS_PATH) return pathname; // 公開ページが読む口
   const seo = seoRewritePath(pathname);
   if (seo) return seo;
   const slug = slugInPath(pathname);
