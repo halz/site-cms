@@ -152,7 +152,7 @@ function PhotoToolView({ t, actions, touch }: { t: PhotoTool; actions: DirectAct
         <img src={t.upload.preview} alt="" className="absolute inset-0 size-full rounded-[inherit] object-cover" onError={(e) => (e.currentTarget.hidden = true)} />
       )}
       {showCurtain && <div className="absolute inset-0 bg-[rgb(22_24_29/0.45)]" />}
-      {t.empty && !busy && <div className="absolute inset-1 rounded-lg border-2 border-dashed border-[rgb(65_36_251/0.6)]" />}
+      {t.empty && !busy && <div className="absolute inset-1 rounded-lg border-2 border-dashed border-primary/60" />}
       {selected && <div className="absolute inset-0 outline-2 -outline-offset-2 outline-primary" style={{ boxShadow: "inset 0 0 0 4px #fff" }} />}
       {t.dropping && (
         <div className="absolute inset-0 flex items-center justify-center bg-[rgb(22_24_29/0.45)] outline-2 -outline-offset-4 outline-white [outline-style:dashed]">
@@ -223,7 +223,7 @@ function ItemToolView({ t, actions }: { t: ItemTool; actions: DirectActions }) {
   const { ref } = t;
   const full = t.count >= t.max;
   const b = t.box;
-  const frame = `absolute rounded-[6px] ${t.selected ? "outline-[1.5px] outline-[#4124fb]" : "outline-[1.5px] outline-[rgb(65_36_251/0.55)]"} [outline-style:dashed] outline-offset-[3px]`;
+  const frame = `absolute rounded-[6px] ${t.selected ? "outline-[1.5px] outline-primary" : "outline-[1.5px] outline-primary/55"} [outline-style:dashed] outline-offset-[3px]`;
   return (
     <>
       <div className={frame} style={css(b)} />
@@ -298,7 +298,7 @@ function AddChipView({ c, actions, touch }: { c: AddChip; actions: DirectActions
         e.stopPropagation(); // keep の stopPropagation を上書きしているので、ここでも止める(キャンバスの「選択を外す」へ伝えない)
         actions.addItem(c);
       }}
-      className={`pointer-events-auto absolute inline-flex -translate-x-1/2 items-center gap-1.5 rounded-full border-[1.5px] border-dashed border-[#4124fb] bg-white/95 px-4 text-[13px] font-medium whitespace-nowrap text-[#16181d] max-w-[calc(100%-16px)] shadow-raised hover:bg-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-60 ${touch ? "h-11" : "h-8"}`}
+      className={`pointer-events-auto absolute inline-flex -translate-x-1/2 items-center gap-1.5 rounded-full border-[1.5px] border-dashed border-primary bg-white/95 px-4 text-[13px] font-medium whitespace-nowrap text-[#16181d] max-w-[calc(100%-16px)] shadow-raised hover:bg-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-60 ${touch ? "h-11" : "h-8"}`}
       style={{ left: c.cx, top: c.y }}
     >
       <PlusIcon className="size-3 shrink-0" />

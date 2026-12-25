@@ -42,7 +42,7 @@ export default async function SetupStartPage({ searchParams }: PageProps<"/admin
   const industry = initialIndustry({ industryParam: one(sp.industry), templateIndustry: template?.industry ?? null, siteIndustry: fromKind, knownIndustries: LP_TEMPLATE_INDUSTRIES.map((i) => i.id) });
 
   return (
-    <div className="mx-auto max-w-[1120px]">
+    <div className="mx-auto ab-flow">
       <PageHeader title="かんたん開設" back="/admin/lp" />
       <SetupStepper current={1} ai={aiFlow} />
       <SetupPicker

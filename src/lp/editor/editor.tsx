@@ -622,10 +622,10 @@ export function LpEditor({
     phase === "conflict" ? null : phase === "error" ? null : phase === "saving" ? "保存中…" : dirty ? "編集中…" : "下書きに保存済み";
 
   return (
-    <div className="flex h-dvh flex-col bg-background text-foreground">
+    <div className="ab-app flex h-dvh flex-col bg-background text-foreground">
       {/* 幅 320 でも横にはみ出さないよう、狭い画面では余白と札・ボタンの横の余白を詰める(ページ名が縮められる所は、もう 0 まで縮んでいる。「変更を公開」は「公開する」より幅が広いので、その分も見込む) */}
-      <header className="relative z-50 flex h-14 shrink-0 items-center gap-0.5 border-b border-border bg-background px-1 sm:gap-2 sm:px-3">
-        <button type="button" className="btn-icon max-sm:size-11" aria-label="LP の画面に戻る" onClick={() => void leave()}>
+      <header className="relative z-50 flex h-14 shrink-0 items-center gap-0.5 border-b border-border bg-background px-1 sm:gap-2 sm:px-3 sm:max-md:px-2">
+        <button type="button" className="btn-icon max-sm:size-11 sm:max-md:min-w-7!" aria-label="LP の画面に戻る" onClick={() => void leave()}>
           <ChevronLeft />
         </button>
         <div className="min-w-0 flex-1 lg:flex-initial">
@@ -643,7 +643,7 @@ export function LpEditor({
                   保存できません
                 </span>
                 {/* 幅 640 未満は、ここに入らない(「もう一度保存」は「···」の中の 44px の行) */}
-                <button type="button" className="relative shrink-0 underline focus-visible:outline-offset-1 before:absolute before:inset-x-0 before:-inset-y-[7px] before:content-[''] max-sm:hidden" onClick={() => void saveNow()}>
+                <button type="button" className="relative shrink-0 underline focus-visible:outline-2! focus-visible:outline-offset-1! before:absolute before:inset-x-0 before:-inset-y-[7px] before:content-[''] max-sm:hidden" onClick={() => void saveNow()}>
                   もう一度保存
                 </button>
               </>
@@ -677,10 +677,10 @@ export function LpEditor({
         </div>
 
         <div className="flex items-center gap-0.5 sm:gap-1">
-          <button type="button" className="btn-icon-ghost max-sm:size-11" aria-label="元に戻す" title="元に戻す（⌘/Ctrl + Z）" disabled={!hist.past.length} onClick={() => update(undo)}>
+          <button type="button" className="btn-icon-ghost max-sm:size-11 sm:max-md:min-w-7!" aria-label="元に戻す" title="元に戻す（⌘/Ctrl + Z）" disabled={!hist.past.length} onClick={() => update(undo)}>
             <UndoIcon />
           </button>
-          <button type="button" className="btn-icon-ghost max-sm:hidden" aria-label="やり直す" title="やり直す（⌘/Ctrl + Shift + Z）" disabled={!hist.future.length} onClick={() => update(redo)}>
+          <button type="button" className="btn-icon-ghost max-sm:hidden sm:max-md:min-w-7!" aria-label="やり直す" title="やり直す（⌘/Ctrl + Shift + Z）" disabled={!hist.future.length} onClick={() => update(redo)}>
             <RedoIcon />
           </button>
           <button
@@ -844,7 +844,7 @@ export function LpEditor({
               <button
                 key={a.label}
                 type="button"
-                className="min-h-11 shrink-0 rounded-full px-3 text-[13px] font-medium text-background underline decoration-background/50 underline-offset-2 hover:bg-background/15 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-background"
+                className="min-h-11 shrink-0 rounded-full px-3 text-[13px] font-medium text-background underline decoration-background/50 underline-offset-2 hover:bg-background/15 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-background!"
                 onClick={() => {
                   a.run();
                   setNotice(null);
@@ -857,7 +857,7 @@ export function LpEditor({
             {!notice.actions && notice.undoOf && notice.undoOf === hist.present && (
               <button
                 type="button"
-                className="min-h-11 shrink-0 rounded-full px-3 text-[13px] font-medium text-background underline decoration-background/50 underline-offset-2 hover:bg-background/15 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-background"
+                className="min-h-11 shrink-0 rounded-full px-3 text-[13px] font-medium text-background underline decoration-background/50 underline-offset-2 hover:bg-background/15 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-background!"
                 onClick={() => {
                   update(undo);
                   setNotice(null);

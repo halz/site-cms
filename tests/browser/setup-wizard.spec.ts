@@ -820,13 +820,13 @@ test.describe("まとめの直し B(かんたん開設)", () => {
     await expect(page.getByText("無彩色と写真が主役の、静かな一軒")).toHaveCount(0);
   });
 
-  test("B10: 管理画面の上の戻る矢印は、幅 320・390 で押せる範囲が 44×44 以上 / 幅 1280 は今のまま(30px)/ 位置は 4px 以内", async ({ page }) => {
+  test("B10: 管理画面の上の戻る矢印は、幅 320・390 で押せる範囲が 44×44 以上 / 幅 1280 も 44px / 位置は 4px 以内", async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 800 });
     await page.goto("/admin/lp/setup?industry=all");
     const back = page.getByRole("link", { name: "戻る", exact: true }).first();
     const pc = await box(back);
-    expect(pc.width).toBe(30);
-    expect(pc.height).toBe(30);
+    expect(pc.width).toBe(44);
+    expect(pc.height).toBe(44);
     for (const w of [390, 320]) {
       await page.setViewportSize({ width: w, height: 800 });
       const b = await box(back);

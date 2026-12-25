@@ -34,11 +34,11 @@ export function TemplateCard({ template: t, data, selected, onSelect, onPreview 
       <label className="group flex min-w-0 flex-1 cursor-pointer">
         <input type="radio" name="template" value={t.id} checked={selected} onChange={onSelect} className="peer sr-only" />
         <span
-          className={`relative flex min-w-0 flex-1 flex-col gap-2 rounded-xl border bg-card p-3 transition-shadow duration-[120ms] ease-out group-hover:border-line-strong group-hover:shadow-card ${
-            // 選択中の枠(太い青の線)とフォーカスの枠が重なっても見分けがつくよう、選択中のフォーカスは、白い隙間をあけた外側の枠にする
+          className={`relative flex min-w-0 flex-1 flex-col gap-2 rounded-xl border bg-card p-3 transition-shadow duration-[120ms] ease-out group-hover:border-line-strong group-hover:shadow-card peer-focus-visible:outline-[3px] peer-focus-visible:outline-offset-2 peer-focus-visible:outline-ring peer-focus-visible:outline-solid ${
+            // 選択中の枠(主の色の 2px の線)とフォーカスの枠は、離れ 2px の隙間で見分ける
             selected
-              ? "border-primary shadow-[0_0_0_1px_var(--primary),0_0_0_2px_#fff] peer-focus-visible:shadow-[0_0_0_2px_#fff,0_0_0_4px_#4124fb]"
-              : "border-border peer-focus-visible:shadow-[0_0_0_2px_#4124fb,0_0_0_3px_#fff]"
+              ? "border-primary shadow-[0_0_0_1px_var(--primary)]"
+              : "border-border"
           }`}
         >
           <TemplateThumb template={t} data={data} />
@@ -59,7 +59,7 @@ export function TemplateCard({ template: t, data, selected, onSelect, onPreview 
             <PaletteDots template={t} />
           </span>
           {selected && (
-            <span className="absolute top-5 right-5 flex size-6 items-center justify-center rounded-full bg-white text-primary shadow-raised" aria-hidden>
+            <span className="absolute top-5 right-5 flex size-6 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-raised" aria-hidden>
               <CheckIcon className="size-3.5" />
             </span>
           )}

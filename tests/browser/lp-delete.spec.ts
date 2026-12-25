@@ -212,7 +212,7 @@ test.describe("一覧から削除", () => {
     expect(await exists(id)).toBe(false);
   });
 
-  test("390px・320px: 一覧の行の操作は高さが全部 44px で、「削除」だけの行にならない / 1280(PC)は変わらない", async ({ page }) => {
+  test("390px・320px: 一覧の行の操作は高さが全部 44px で、「削除」だけの行にならない / 1280(PC)も 44px", async ({ page }) => {
     await makePage("T2 行");
     for (const w of [390, 320]) {
       await page.setViewportSize({ width: w, height: 844 });
@@ -233,11 +233,12 @@ test.describe("一覧から削除", () => {
       expect(boxes.slice(0, 3).some((b) => Math.abs(b.y - del.y) < 4), `幅 ${w}: 「削除」と同じ行にほかの操作がある`).toBe(true);
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `幅 ${w}: 横にはみ出さない`).toBe(true);
     }
-    // 幅 1280(PC)は、いままでの大きさ(30px)のまま
+    // 幅 1280(PC)も、管理画面のボタンは 44px(MyCRM と同じ)
     await page.setViewportSize({ width: 1280, height: 800 });
     await page.goto("/admin/lp");
     for (const o of [row(page, "T2 行").getByRole("link", { name: "編集" }), deleteIn(page, "T2 行")]) {
-      expect((await o.boundingBox())!.height).toBeLessThan(36);
+      expect((await o.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+      expect((await o.boundingBox())!.height).toBeLessThan(45);
     }
   });
 

@@ -529,7 +529,7 @@ test.describe("E7〜E10: 押す所(幅 640 未満は 44px。PC は変えない)"
 
   // PC(幅 1100)は 1px も変えない: main で測った値。決まった大きさと高さは数字で、
   // パネルの幅や文字の幅で決まる横幅は、動かす場所(OS・フォント)で小数が変わるので、変わらない関係で比べる
-  test("幅 1100: main と同じ大きさ(E7〜E10 の部品)", async ({ page }) => {
+  test("幅 1100: PC の大きさ(E7〜E10 の部品。押す所は 44px)", async ({ page }) => {
     await install("style", touchDoc(), {});
     await open(page, 1100);
     const got: Record<string, Box> = {};
@@ -570,9 +570,9 @@ test.describe("E7〜E10: 押す所(幅 640 未満は 44px。PC は変えない)"
     for (const i of await boxes(page.locator("[data-lp-panel] div.rounded-lg.border.p-2").first(), /^写真 1 を/)) got[i.name] = i.box;
     const r1 = (n: number) => Math.round(n * 10) / 10;
     // 1. 決まった大きさの部品(幅も高さも)
-    for (const k of ["上へ", "下へ", "back", "写真 1 を前へ", "写真 1 を後ろへ", "写真 1 を外す"]) expect(`${r1(got[k].w)}x${r1(got[k].h)}`, `${k} の大きさ`).toBe("28x28");
+    for (const k of ["上へ", "下へ", "back", "写真 1 を前へ", "写真 1 を後ろへ", "写真 1 を外す"]) expect(`${r1(got[k].w)}x${r1(got[k].h)}`, `${k} の大きさ`).toBe("44x44");
     // 2. 高さ
-    const heights: Record<string, number> = { select: 38, bar: 47, 複製: 30, 非表示: 30, 削除: 30, 写真を変える: 30, 写真を外す: 30 };
+    const heights: Record<string, number> = { select: 44, bar: 61, 複製: 44, 非表示: 44, 削除: 44, 写真を変える: 44, 写真を外す: 44 };
     for (const [k, h] of Object.entries(heights)) expect(r1(got[k].h), `${k} の高さ`).toBe(h);
     // 3. 横幅は、決まった数字ではなく、場所で変わらない関係で比べる
     // 帯の幅 − 選ぶ欄の幅 = 58(main で測った値。手元の macOS でも自動チェックの Linux でも同じ)

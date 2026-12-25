@@ -95,7 +95,7 @@ function Switch({ name, label, help, checked, onChange }: { name: string; label:
         className="flex min-h-11 min-w-[6rem] shrink-0 items-center gap-2 rounded-full px-1 text-[13px]"
       >
         <span aria-hidden className={`relative inline-block h-[26px] w-11 shrink-0 rounded-full transition-colors ${checked ? "bg-primary" : "bg-soft"}`}>
-          <span className={`absolute top-[3px] size-5 rounded-full bg-white shadow transition-[left] ${checked ? "left-[21px]" : "left-[3px]"}`} />
+          <span className={`absolute top-[3px] size-5 rounded-full shadow transition-[left] ${checked ? "left-[21px] bg-primary-foreground" : "left-[3px] bg-white"}`} />
         </span>
         <span className="min-w-7 whitespace-nowrap text-foreground">{checked ? "オン" : "オフ"}</span>
       </button>

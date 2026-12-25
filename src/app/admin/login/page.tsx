@@ -9,7 +9,7 @@ export default async function LoginPage({ searchParams }: PageProps<"/admin/logi
   // 「サイト管理」を基本にし、店舗名が設定されていれば店舗名を出す
   const name = (await getEffectiveSettings()).shopName.trim() || "サイト管理";
   return (
-    <main className="flex min-h-dvh items-center justify-center px-4">
+    <main className="ab-app flex min-h-dvh items-center justify-center px-4">
       <div className="w-full max-w-[360px] overflow-hidden rounded-xl border border-line-strong bg-popover shadow-overlay">
         <div className="flex items-center gap-3 border-b border-line-strong px-6 py-5">
           <span className="flex size-9 items-center justify-center rounded-lg bg-muted text-[16px] font-semibold shadow-raised">{name.slice(0, 1)}</span>

@@ -12,7 +12,7 @@ import { withSetupMarker } from "@/lp/core/setup";
 import { buildTemplateDoc, getTemplate } from "@/lp/templates";
 import { type PageKind, PAGE_ID, PAGE_SLUG, pageDoc } from "./docs";
 import { expect, field, openDb, publishDirect, resetPage, test } from "./fixtures";
-import { type Rgba, ratio } from "./polish-util";
+import { BROWSER_COLOR, measurePage, type Rgba, ratio } from "./polish-util";
 import { install, sec } from "./rhythm-docs";
 import { runAll } from "./teardown";
 
@@ -92,6 +92,10 @@ const rgb = (s: string): Rgba => {
   return { r: r / 255, g: g / 255, b: b / 255, a };
 };
 const WHITE: Rgba = { r: 1, g: 1, b: 1, a: 1 };
+/** 管理画面のフォーカスの輪の色(MyCRM の oklch(0.46 0.025 262)・暗い画面は oklch(0.75 0.02 262)。ビルドした CSS は lab() で出る) */
+const RING = { light: "lab(37.2492 -0.667423 -9.22355)", dark: "lab(70.921 -0.705272 -7.45719)" };
+/** どの書き方の色(oklch も)も、画面で出る RGB にする */
+const toRgb = (page: Page, color: string) => measurePage<Rgba>(page, `(c) => { ${BROWSER_COLOR} return parse(c); }`, color);
 const noOverflow = async (page: Page, label: string) => {
   const d = await page.evaluate(() => ({ sw: document.documentElement.scrollWidth, cw: document.documentElement.clientWidth }));
   expect(d.sw, `${label}: 横にはみ出す`).toBeLessThanOrEqual(d.cw);
@@ -143,7 +147,7 @@ test.describe("D1: 未入力の欄の破線は、どの見た目・どの形で�
     });
   }
 
-  test("書いている最中(フォーカス): 縁は付かず、いつもの枠(rgb(65, 36, 251))になる。縁の白が、書いている欄に重ならない", async ({ page }) => {
+  test("書いている最中(フォーカス): 縁は付かず、編集の印の紺の枠になる。縁の白が、書いている欄に重ならない", async ({ page }) => {
     await install("style", [faqEmpty("fx", 1)], { style: "natural", color: { kind: "style" }, density: "normal", font: "sans" });
     await openEd(page, 1100);
     const m = page.locator("[data-lp-canvas] .lp-need-mark").first();
@@ -154,13 +158,13 @@ test.describe("D1: 未入力の欄の破線は、どの見た目・どの形で�
     });
     expect(o.focused).toBe(true);
     expect(o.shadow, "書いている最中は縁なし").toBe("none");
-    expect(o.color).toBe("rgb(65, 36, 251)");
+    expect(await toRgb(page, o.color), "編集の印の紺(--ab-mark)").toEqual(await toRgb(page, "oklch(0.27 0.04 262)"));
     expect(o.w).toBe("2px");
   });
 });
 
 // ───────────────────────── D2(決め 2)─────────────────────────
-test.describe("D2: 管理画面の枠は、強調色・2px・離れ 2px。LP の中は今までと同じ", () => {
+test.describe("D2: 管理画面の枠は、MyCRM の色・3px・離れ 2px。LP の中は今までと同じ", () => {
   /** いま Tab で止まっている要素の枠 */
   const ringOf = (page: Page) =>
     page.evaluate(() => {
@@ -169,17 +173,17 @@ test.describe("D2: 管理画面の枠は、強調色・2px・離れ 2px。LP の
       return { tag: e.tagName, text: (e.textContent ?? "").trim().slice(0, 12), fv: e.matches(":focus-visible"), inRoot: !!e.closest("[data-lp-root]"), w: c.outlineWidth, st: c.outlineStyle, color: c.outlineColor, offset: c.outlineOffset, bg: getComputedStyle(document.body).backgroundColor };
     });
 
-  test("明るい管理画面: 最初に止まるリンクの枠が rgb(65, 36, 251)・2px・実線・離れ 2px(白との差 3:1 以上)", async ({ page }) => {
+  test("明るい管理画面: 最初に止まるリンクの枠が灰みの紺・3px・実線・離れ 2px(地との差 3:1 以上)", async ({ page }) => {
     await size(page, 1100);
     await page.goto("/admin/lp");
     await page.keyboard.press("Tab");
     const r = await ringOf(page);
     expect(r.fv).toBe(true);
-    expect([r.w, r.st, r.color, r.offset]).toEqual(["2px", "solid", "rgb(65, 36, 251)", "2px"]);
-    expect(ratio(rgb(r.color), rgb(r.bg))).toBeGreaterThanOrEqual(3);
+    expect([r.w, r.st, r.color, r.offset]).toEqual(["3px", "solid", RING.light, "2px"]);
+    expect(ratio(await toRgb(page, r.color), await toRgb(page, r.bg))).toBeGreaterThanOrEqual(3);
   });
 
-  test("暗い管理画面: 枠が rgb(165, 150, 255)・2px・離れ 2px(地との差 3:1 以上)", async ({ page }) => {
+  test("暗い管理画面: 枠が明るい灰色・3px・離れ 2px(地との差 3:1 以上)", async ({ page }) => {
     await page.addInitScript(() => localStorage.setItem("theme", "dark"));
     await size(page, 1100);
     await page.goto("/admin/lp");
@@ -187,8 +191,8 @@ test.describe("D2: 管理画面の枠は、強調色・2px・離れ 2px。LP の
     await page.keyboard.press("Tab");
     const r = await ringOf(page);
     expect(r.fv).toBe(true);
-    expect([r.w, r.st, r.color, r.offset]).toEqual(["2px", "solid", "rgb(165, 150, 255)", "2px"]);
-    expect(ratio(rgb(r.color), rgb(r.bg))).toBeGreaterThanOrEqual(3);
+    expect([r.w, r.st, r.color, r.offset]).toEqual(["3px", "solid", RING.dark, "2px"]);
+    expect(ratio(await toRgb(page, r.color), await toRgb(page, r.bg))).toBeGreaterThanOrEqual(3);
   });
 
   /** LP の中に、リンクを 1 つ足して、キーボードで止める(Tab を 1 回押したあとの focus()) */
@@ -234,41 +238,46 @@ test.describe("D2: 管理画面の枠は、強調色・2px・離れ 2px。LP の
     expect(r.color).toBe(r.refColor);
   });
 
-  test("自分の枠を持つ部品は、そのまま: スタイル選びのボタンは 2px・離れ 1px・自分の色 rgb(22, 24, 29)(main と同じ)。影の枠(FOCUS_RING)の部品は outline なし(管理画面の枠が重ならない)", async ({ page }) => {
+  test("自分の枠を持っていた部品(スタイル選びのボタン・ダイアログのボタン)も、管理画面の枠(3px・離れ 2px)になる", async ({ page }) => {
     await install("style", [faqEmpty("fx", 1)], { style: "natural", color: { kind: "style" }, density: "normal", font: "sans" });
     await openEd(page, 1100);
     await page.keyboard.press("Tab");
     const opt = page.locator('[data-color-kind="brand"]');
     await opt.focus();
-    const b = await opt.evaluate((el) => {
-      const c = getComputedStyle(el);
-      return { fv: el.matches(":focus-visible"), w: c.outlineWidth, st: c.outlineStyle, offset: c.outlineOffset, color: c.outlineColor };
-    });
-    expect(b.fv).toBe(true);
-    expect([b.w, b.st, b.offset, b.color]).toEqual(["2px", "solid", "1px", "rgb(22, 24, 29)"]);
-    // 影の枠: 公開の前の確認の「先に直す」ボタン
+    // 色は移り変わるので、落ち着いた色になるまで待つ
+    await expect
+      .poll(() =>
+        opt.evaluate((el) => {
+          const c = getComputedStyle(el);
+          return [el.matches(":focus-visible"), c.outlineWidth, c.outlineStyle, c.outlineOffset, c.outlineColor];
+        }),
+      )
+      .toEqual([true, "3px", "solid", "2px", RING.light]);
+    // 公開の前の確認の「先に直す」ボタン
     await page.getByRole("button", { name: "公開する" }).first().click();
     const dlg = page.getByTestId("publish-check");
     await expect(dlg).toBeVisible();
     const fix = dlg.getByRole("button", { name: "先に直す(一覧へ)" });
     await page.keyboard.press("Tab"); // キーボードで操作した状態にしてから、止める
     await fix.focus();
-    const s = await fix.evaluate((el) => {
-      const c = getComputedStyle(el);
-      return { fv: el.matches(":focus-visible"), st: c.outlineStyle };
-    });
-    expect(s.fv).toBe(true);
-    expect(s.st).toBe("none");
+    await expect
+      .poll(() =>
+        fix.evaluate((el) => {
+          const c = getComputedStyle(el);
+          return [el.matches(":focus-visible"), c.outlineWidth, c.outlineStyle, c.outlineColor];
+        }),
+      )
+      .toEqual([true, "3px", "solid", RING.light]);
   });
 
-  // 設定の「オン / オフ」の切り替え(検索と AI・SNS): 自分の色の枠をやめ、管理画面の標準の枠(明るい rgb(65, 36, 251)・暗い rgb(165, 150, 255))
+  // 設定の「オン / オフ」の切り替え(検索と AI・SNS): 自分の色の枠をやめ、管理画面の標準の枠
   for (const theme of ["light", "dark"] as const) {
     for (const [label, url, pick] of [
       ["検索と AI", "/admin/settings/search", (p: Page) => p.locator('[data-switch="aiSearch"] button[role="switch"]')],
       ["SNS", "/admin/settings#sns", (p: Page) => p.getByRole("switch", { name: "外部の表示を出す前に確認する" })],
     ] as const) {
       for (const w of [390, 1100]) {
-        test(`${theme}・${label}の切り替え・幅 ${w}: Tab で止めた枠が ${theme === "light" ? "rgb(65, 36, 251)" : "rgb(165, 150, 255)"}・2px・実線・離れ 2px(外側の地との差 3:1 以上)`, async ({ page }) => {
+        test(`${theme}・${label}の切り替え・幅 ${w}: Tab で止めた枠が管理画面の色・3px・実線・離れ 2px(外側の地との差 3:1 以上)`, async ({ page }) => {
           await page.addInitScript((t) => localStorage.setItem("theme", t), theme);
           await size(page, w);
           await page.goto(url);
@@ -299,8 +308,9 @@ test.describe("D2: 管理画面の枠は、強調色・2px・離れ 2px。LP の
             return { fv: el.matches(":focus-visible"), w: c.outlineWidth, st: c.outlineStyle, color: c.outlineColor, offset: c.outlineOffset, bg };
           });
           expect(r.fv).toBe(true);
-          expect([r.w, r.st, r.color, r.offset]).toEqual(["2px", "solid", theme === "light" ? "rgb(65, 36, 251)" : "rgb(165, 150, 255)", "2px"]);
-          expect(ratio(rgb(r.color), rgb(r.bg)), `枠と外側の地(${r.bg})の差`).toBeGreaterThanOrEqual(3);
+          await expect.poll(() => sw.evaluate((el) => getComputedStyle(el).outlineColor)).toBe(RING[theme]);
+          expect([r.w, r.st, r.offset]).toEqual(["3px", "solid", "2px"]);
+          expect(ratio(await toRgb(page, RING[theme]), await toRgb(page, r.bg)), `枠と外側の地(${r.bg})の差`).toBeGreaterThanOrEqual(3);
           // 切り替えの大きさ・場所は、枠を変えても動かない
           expect(await rel()).toEqual(before);
         });
@@ -576,7 +586,7 @@ test.describe("D10: 「もう一度保存」は、押せる範囲だけ上下に
         return { fv: retryBtn.matches(":focus-visible"), style: cs.outlineStyle, ow, off, color: cs.outlineColor, out, hTop: hb.top, hBottom: hb.bottom, overlapY, reds: reds.length };
       });
       expect(ring.fv, `${w}: キーボードの枠が出る`).toBe(true);
-      expect([ring.style, ring.ow, ring.color], `${w}: 枠は実線・2px・強調色`).toEqual(["solid", 2, "rgb(65, 36, 251)"]);
+      expect([ring.style, ring.ow, ring.color], `${w}: 枠は実線・2px・管理画面の色`).toEqual(["solid", 2, RING.light]);
       expect(ring.reds, `${w}: 赤い字が見えている`).toBe(1);
       expect(ring.out.b, `${w}: 枠の下の端が、帯の下の端を越えない`).toBeLessThanOrEqual(ring.hBottom + 0.01);
       expect(ring.out.t, `${w}: 枠の上の端が、帯の上の端を越えない`).toBeGreaterThanOrEqual(ring.hTop - 0.01);
@@ -808,25 +818,25 @@ test.describe("D16b: 見出しの帯。操作がある画面だけ、幅 640 未
       return { h: q.height, mb: getComputedStyle(hd).marginBottom, titleW: h2!.getBoundingClientRect().width, actW: act.width, actR: act.right, nextGap: next ? next.top - q.bottom : null, lines, btnH };
     });
   const WIDTHS = [320, 390, 640, 1100];
-  // main で測った高さ(幅 320・390・640・1100)。下の余白は、どれも 20px
+  // 帯の高さ(幅 320・390・640・1100)。戻る矢印がある画面の幅 640 以上は、矢印が 44px(MyCRM と同じ)なので 44px。下の余白は、どれも 20px
   const NO_ACTION: Record<string, number[]> = {
     "/admin/settings": [30, 30, 30, 30],
     "/admin/marketing": [30, 30, 30, 30],
-    "/admin/settings/google": [36, 36, 30, 30],
-    "/admin/settings/permissions": [36, 36, 30, 30],
-    "/admin/settings/search": [36, 36, 30, 30],
-    "/admin/settings/ai": [36, 36, 30, 30],
-    "/admin/settings/api": [36, 36, 30, 30],
-    "/admin/settings/instagram": [36, 36, 30, 30],
-    "/admin/lp/setup": [36, 36, 30, 30],
-    "/admin/lp/site": [36, 36, 30, 30],
-    "/admin/marketing/reviews": [36, 36, 30, 30],
+    "/admin/settings/google": [36, 36, 44, 44],
+    "/admin/settings/permissions": [36, 36, 44, 44],
+    "/admin/settings/search": [36, 36, 44, 44],
+    "/admin/settings/ai": [36, 36, 44, 44],
+    "/admin/settings/api": [36, 36, 44, 44],
+    "/admin/settings/instagram": [36, 36, 44, 44],
+    "/admin/lp/setup": [36, 36, 44, 44],
+    "/admin/lp/site": [36, 36, 44, 44],
+    "/admin/marketing/reviews": [36, 36, 44, 44],
     // 操作が 1 行に入る画面(幅 320 でも、タイトルは 95px で 1 行のまま)
     "/admin/lp/new": [44, 44, 44, 44],
     "/admin/lp/new?mode=template": [44, 44, 44, 44],
   };
   for (const [url, hs] of Object.entries(NO_ACTION)) {
-    test(`${url}: 高さ ${hs.join("・")}(幅 ${WIDTHS.join("・")})・下の余白 20px。main と同じ`, async ({ page }) => {
+    test(`${url}: 高さ ${hs.join("・")}(幅 ${WIDTHS.join("・")})・下の余白 20px`, async ({ page }) => {
       for (const [i, w] of WIDTHS.entries()) {
         await size(page, w);
         await page.goto(url);
@@ -839,7 +849,7 @@ test.describe("D16b: 見出しの帯。操作がある画面だけ、幅 640 未
     });
   }
 
-  test("/admin/lp/<id>(「プレビュー」「ページを編集」の 2 つ): 幅 320・390 は操作が次の行の右端へ。タイトル 96px 以上・右端 w-16 以内・横にはみ出さない。幅 640 以上は今まで通り(高さ 30)。操作の幅は字の幅で決まるので、数字では固定せず、幅の違う画面どうしで比べる", async ({ page }) => {
+  test("/admin/lp/<id>(「プレビュー」「ページを編集」の 2 つ): 幅 320・390 は操作が次の行の右端へ。タイトル 96px 以上・右端 w-16 以内・横にはみ出さない。幅 640 以上は 1 行(高さ 44)。操作の幅は字の幅で決まるので、数字では固定せず、幅の違う画面どうしで比べる", async ({ page }) => {
     const id = await makePage("D3 ヘッダ", { published: true });
     const got: Record<number, NonNullable<Awaited<ReturnType<typeof header>>>> = {};
     for (const w of WIDTHS) {
@@ -855,7 +865,7 @@ test.describe("D16b: 見出しの帯。操作がある画面だけ、幅 640 未
         expect(r.actR, `${w}: 操作の右端`).toBeLessThanOrEqual(w - 16);
         expect(r.h, `${w}: 2 行`).toBeGreaterThan(60);
       } else {
-        expect(r.h, `${w}: 帯の高さ`).toBe(30);
+        expect(r.h, `${w}: 帯の高さ`).toBe(44);
         expect(r.actR, `${w}: 操作の右端`).toBeLessThanOrEqual(w - 16);
       }
       await noOverflow(page, `${w}`);

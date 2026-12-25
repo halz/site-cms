@@ -183,12 +183,12 @@ export default async function SetupStepPage({ params, searchParams }: PageProps<
 }
 
 /**
- * 手順 2〜4 の外側。手順 1(setup/page.tsx)と同じ外側の幅(1120px・中央)に入れ、中身は 860px で左に寄せる
+ * 手順 2〜4 の外側。手順 1(setup/page.tsx)と同じ外側の幅(.ab-flow・中央)に入れ、中身は 860px で左に寄せる
  * (4 つの手順で、手順の帯と見出しの左端が同じ位置になる)
  */
 function Wide({ children }: { children: React.ReactNode }) {
   return (
-    <div className="mx-auto max-w-[1120px]">
+    <div className="mx-auto ab-flow">
       <div className="max-w-[860px]">{children}</div>
     </div>
   );

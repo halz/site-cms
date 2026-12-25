@@ -38,7 +38,7 @@ export function AppHeader({
         <button type="button" className="btn-icon lg:hidden" aria-label="メニュー" onClick={() => setMenuOpen(true)}>
           <MenuIcon />
         </button>
-        <h1 className="min-w-0 truncate text-[16px] leading-none font-medium">{titleFor(pathname)}</h1>
+        <h1 className="min-w-0 truncate text-[18px] leading-tight font-semibold">{titleFor(pathname)}</h1>
 
         <div className="ml-auto flex items-center gap-2">
           {god && (
@@ -78,7 +78,7 @@ export function AppHeader({
           <div className="animate-slide-left absolute inset-y-0 left-0 w-[264px] max-w-[85vw] border-r border-line-strong bg-sidebar shadow-overlay">
             <button
               type="button"
-              className="btn-icon-ghost absolute top-3.5 right-3 z-10"
+              className="btn-icon-ghost absolute top-1.5 right-3 z-10"
               aria-label="閉じる"
               onClick={() => setMenuOpen(false)}
             >

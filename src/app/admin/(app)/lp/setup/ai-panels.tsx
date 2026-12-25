@@ -113,10 +113,10 @@ export function InstagramCard({ ig, link, selected, onToggle }: { ig: SetupIg; l
                         {p.video ? "リール" : "投稿"}
                       </span>
                     )}
-                    <span aria-hidden className={`absolute top-1 right-1 grid size-6 place-items-center rounded-full border-2 border-white ${on ? "bg-primary text-white" : "bg-black/40 text-transparent"}`}>
+                    <span aria-hidden className={`absolute top-1 right-1 grid size-6 place-items-center rounded-full border-2 border-white ${on ? "bg-primary text-primary-foreground" : "bg-black/40 text-transparent"}`}>
                       <CheckIcon className="size-3.5" />
                     </span>
-                    <span className="pointer-events-none absolute inset-0 rounded-md peer-focus-visible:shadow-[inset_0_0_0_3px_#4124fb]" aria-hidden />
+                    <span className="pointer-events-none absolute inset-0 rounded-md peer-focus-visible:shadow-[inset_0_0_0_3px_var(--ring)]" aria-hidden />
                   </label>
                 </li>
               );

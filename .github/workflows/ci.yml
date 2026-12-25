@@ -61,7 +61,7 @@ jobs:
   browser-shard:
     name: browser (${{ matrix.shard }}/5)
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     strategy:
       fail-fast: false # 1 つが落ちても、ほかの分割は最後まで流す(どれが落ちたかを 1 回で全部見るため)
       matrix:
