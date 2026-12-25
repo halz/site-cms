@@ -6,6 +6,7 @@ import type { Locator, Page } from "@playwright/test";
 import { normalizeLpDoc } from "@/lp/core/doc";
 import { expect, openDb, test } from "./fixtures";
 import { PIXEL_PNG } from "./pixel";
+import { restoreSteps, type SavedSetting, takeBaseline } from "./settings-baseline";
 import { deletePages, insertPage, SPACER } from "./sns-util";
 import { runAll } from "./teardown";
 
@@ -17,7 +18,7 @@ const RUN = Date.now().toString(36);
 const slug = (name: string) => `places-${name}-${RUN}`;
 const created: number[] = [];
 const KEYS = ["social", "social_apps", "places_reviews_enabled", "places_reviews_limit", "places_reviews_usage"] as const;
-const before = new Map<string, string | null>();
+let before: Record<(typeof KEYS)[number], SavedSetting> | null = null;
 
 const doc = (variant: "cards" | "scroll", opts: { spacer?: boolean } = {}) =>
   normalizeLpDoc({
@@ -30,12 +31,9 @@ const doc = (variant: "cards" | "scroll", opts: { spacer?: boolean } = {}) =>
   });
 
 test.beforeAll(async () => {
+  before = await takeBaseline(KEYS);
   const c = await openDb();
   try {
-    for (const key of KEYS) {
-      const r = await c.execute({ sql: "select value from settings where key = ?", args: [key] });
-      before.set(key, r.rows.length ? String(r.rows[0].value) : null);
-    }
     const put = (key: string, value: object) => c.execute({ sql: "insert into settings (key, value) values (?, ?) on conflict(key) do update set value = excluded.value", args: [key, JSON.stringify(value)] });
     await put("social", { placeId: "ChIJfake_place_id_browser", instagramHandle: null, staffInstagram: {}, gbpAutoSync: false });
     await put("social_apps", { placesApiKey: "fake-places-key-for-browser-test" });
@@ -47,23 +45,7 @@ test.beforeAll(async () => {
 });
 
 test.afterAll(async () => {
-  await runAll([
-    ["作ったページの削除", () => deletePages(created)],
-    [
-      "設定を戻す",
-      async () => {
-        const c = await openDb();
-        try {
-          for (const [key, value] of before) {
-            if (value === null) await c.execute({ sql: "delete from settings where key = ?", args: [key] });
-            else await c.execute({ sql: "update settings set value = ? where key = ?", args: [value, key] });
-          }
-        } finally {
-          c.close();
-        }
-      },
-    ],
-  ]);
+  await runAll([["作ったページの削除", () => deletePages(created)], ...restoreSteps(KEYS, () => before)]);
 });
 
 const review = (i: number) => ({

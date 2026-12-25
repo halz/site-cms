@@ -107,7 +107,7 @@ function toReview(r: ApiReview): LpPlaceReview[] {
   ];
 }
 
-/** Place Details を 1 回呼ぶ。失敗・時間切れ(4 秒)は null(公開ページを壊さない)。順は Google が返したまま */
+/** Place Details を 1 回呼ぶ。失敗・時間切れ(4 秒)は null(公開ページを壊さない)。本文のある口コミが 0 件のときは items が空(失敗と分ける)。順は Google が返したまま */
 export async function fetchPlaceReviews(placeId: string, key: string): Promise<LpPlaceReviews | null> {
   try {
     const r = await fetchJson<ApiPlace>(`https://places.googleapis.com/v1/places/${encodeURIComponent(placeId)}?languageCode=ja&regionCode=JP`, {
@@ -117,7 +117,6 @@ export async function fetchPlaceReviews(placeId: string, key: string): Promise<L
       redirect: "error",
     });
     const items = (r.reviews ?? []).flatMap(toReview).slice(0, PLACES_REVIEW_MAX);
-    if (!items.length) return null;
     return { average: typeof r.rating === "number" ? r.rating : null, total: typeof r.userRatingCount === "number" ? r.userRatingCount : null, url: https(r.googleMapsUri), items };
   } catch {
     return null;

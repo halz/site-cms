@@ -7,7 +7,7 @@ import { sql } from "drizzle-orm";
 const hoisted = vi.hoisted(() => ({ dir: "", lpEnabled: true, pages: [] as { state: "published" | "draft" }[], cached: vi.fn(), god: vi.fn(), audit: vi.fn() }));
 
 vi.mock("server-only", () => ({}));
-vi.mock("@/lp/public", () => ({ getLpSettings: async () => ({ enabled: hoisted.lpEnabled }), lpPagesUsingSection: async () => hoisted.pages, invalidateLpInAction: () => {} }));
+vi.mock("@/lp/public", () => ({ getLpSettings: async () => ({ enabled: hoisted.lpEnabled }), lpPagesShowingGoogleReviews: async () => hoisted.pages, invalidateLpInAction: () => {} }));
 vi.mock("next/cache", () => ({ unstable_cache: hoisted.cached, revalidatePath: () => {} }));
 vi.mock("@/lib/auth", () => ({ requireGod: hoisted.god }));
 vi.mock("@/lib/data/audit", () => ({ audit: hoisted.audit }));

@@ -30,8 +30,13 @@ export const lpAiPersona = (): Promise<string> => lpHost.ai.persona();
  * state: published = 公開中のページに出ている / draft = 下書きにだけある(公開すると出る)
  */
 export type LpPageUse = { id: number; title: string; state: "published" | "draft" };
-export async function lpPagesUsingSection(type: LpSectionType): Promise<LpPageUse[]> {
-  const has = (doc: { sections: { type: string; hidden: boolean }[] } | null) => Boolean(doc?.sections.some((s) => s.type === type && !s.hidden));
+export const lpPagesUsingSection = (type: LpSectionType): Promise<LpPageUse[]> => lpPagesWith((s) => s.type === type);
+
+/** Google の口コミを出す LP(「Google の口コミ」か、引用を選んだ「お客様の声」がある)。読み取り口 /site-data/reviews が、Google を呼んでよいかを決める */
+export const lpPagesShowingGoogleReviews = (): Promise<LpPageUse[]> => lpPagesWith((s) => s.type === "reviews" || (s.type === "voices" && s.props?.source === "google"));
+
+async function lpPagesWith(match: (s: { type: string; props?: { source?: unknown } }) => boolean): Promise<LpPageUse[]> {
+  const has = (doc: { sections: { type: string; hidden: boolean; props?: object }[] } | null) => Boolean(doc?.sections.some((s) => !s.hidden && match(s)));
   const out: LpPageUse[] = [];
   for (const p of await listLpPages()) {
     if (has(p.published)) out.push({ id: p.id, title: p.title, state: "published" });

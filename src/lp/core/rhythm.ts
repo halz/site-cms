@@ -18,7 +18,7 @@ import { timelineChars, timelineFilled } from "@/lp/sections/industry/timeline/d
 import { worksFilled } from "@/lp/sections/industry/works/def";
 import { visibleNews } from "@/lp/sections/core/news/def";
 import { shownPriceCategories } from "@/lp/sections/core/price/def";
-import { PLACES_REVIEW_COUNT, pickReviews } from "@/lp/sections/social/reviews/def";
+import { PLACES_REVIEW_COUNT, pickReviews, type ReviewsProps } from "@/lp/sections/social/reviews/def";
 import { showableSnsItems } from "./sns";
 
 // ---- 数え方 ----
@@ -55,6 +55,15 @@ const sumLiteral = (xs: readonly string[]): number => xs.reduce((n, v) => n + li
 
 const NONE: LpMetrics = { rendered: false, items: 0, chars: 0, media: false, table: false };
 const m = (items: number, chars: number, extra: Partial<Pick<LpMetrics, "media" | "table">> = {}): LpMetrics => ({ rendered: true, items, chars, media: false, table: false, ...extra });
+
+/** Google の口コミを出すセクション(「Google の口コミ」・引用を選んだ「お客様の声」)の内容の量 */
+function googleMetrics(data: LpData, sort: ReviewsProps["sort"], count: number): LpMetrics {
+  const g = data.googleReviews;
+  // Places の道: 中身はブラウザがあとで取る。見出しとリンクはいつも出るので、「出る」と数える
+  if (g?.via === "places") return m(Math.min(count, PLACES_REVIEW_COUNT), 0);
+  const xs = g ? pickReviews(g.items, sort, count) : [];
+  return xs.length ? m(xs.length, sumLiteral(xs.map((x) => x.text))) : NONE;
+}
 
 /**
  * 内容の量を数える(27 種類)。数え方の表は src/lp/README.md「余白と帯」。
@@ -95,16 +104,12 @@ export function sectionMetrics(s: LpSection, data: LpData): LpMetrics {
       const xs = showableSnsItems(s.props.items, data.sns, data.contacts);
       return xs.length ? m(xs.length, 0, { media: s.variant !== "links" && xs.some((x) => x.embed !== null) }) : NONE;
     }
-    case "reviews": {
-      const g = data.googleReviews;
-      // Places の道: 中身はブラウザがあとで取る。見出しとリンクはいつも出るので、「出る」と数える
-      if (g?.via === "places") return m(Math.min(s.props.count, PLACES_REVIEW_COUNT), 0);
-      const xs = g ? pickReviews(g.items, s.props.sort, s.props.count) : [];
-      return xs.length ? m(xs.length, sumLiteral(xs.map((x) => x.text))) : NONE;
-    }
+    case "reviews":
+      return googleMetrics(data, s.props.sort, s.props.count);
     case "map":
       return data.map.embedUrl || data.map.directionsUrl ? m(1, 0, { media: Boolean(data.map.embedUrl) }) : NONE;
     case "voices": {
+      if (s.props.source === "google") return googleMetrics(data, "rating", s.props.googleCount ?? 3);
       const xs = s.props.items.filter((x) => x.text.trim());
       return xs.length ? m(xs.length, sum(xs.map((x) => x.text))) : NONE;
     }

@@ -1,6 +1,6 @@
 "use client";
 
-// 「Google の口コミ」の Places API の道。公開ページだけで使う。
+// Google の口コミの Places API の道(「Google の口コミ」と、引用を選んだ「お客様の声」)。公開ページだけで使う。
 // サーバーの HTML には口コミを入れない: 画面に近づいたとき(200px 手前)に /site-data/reviews を 1 回呼んで描く。失敗・なし・上限のときは、リンクだけ。
 // 表示の決まり(Google): 投稿者の画像・名前・リンク、もとの口コミへのリンク、「Google Maps」の表示、並びの説明
 import { type ReactNode, useEffect, useRef, useState } from "react";
@@ -9,12 +9,14 @@ import { LP_REVIEWS_PATH } from "@/lp/core/routing";
 import type { LpPlaceReview, LpPlaceReviews } from "@/lp/core/sources";
 
 // 同じページにセクションが 2 つあっても呼ぶのは 1 回。画面からセクションがなくなったら捨てる
-let request: Promise<LpPlaceReviews | null> | null = null;
+// "empty" = 呼べたが、本文のある口コミが 0 件(上限・失敗の null と分ける。引用の「お客様の声」はセクションごと隠れる = voices/view.tsx)
+type Answer = LpPlaceReviews | "empty" | null;
+let request: Promise<Answer> | null = null;
 let mounted = 0;
 const load = () =>
   (request ??= fetch(LP_REVIEWS_PATH, { cache: "no-store" })
     .then((r) => (r.ok ? r.json() : null))
-    .then((j: { reviews?: LpPlaceReviews | null } | null) => j?.reviews ?? null)
+    .then((j: { reviews?: LpPlaceReviews | null; empty?: boolean } | null): Answer => (j?.empty ? "empty" : (j?.reviews ?? null)))
     .catch(() => null));
 
 /** 画面の動きが 150ms 止まるまで待つ(長くても 2 秒)。ヘッダーのリンクなどで移動している途中には、中身を入れ替えない */
@@ -64,9 +66,9 @@ function Avatar({ src, name }: { src: string | null; name: string }) {
 type Attrs = Record<string, unknown>;
 type TextClass = { body: string; time: string; number: string };
 
-function Card({ r, attrs, textClass }: { r: LpPlaceReview; attrs: Attrs; textClass: TextClass }) {
+function Card({ r, attrs, textClass, bg }: { r: LpPlaceReview; attrs: Attrs; textClass: TextClass; bg: string }) {
   return (
-    <article className="flex h-full min-w-0 flex-col gap-2 rounded-2xl bg-(--lp-surface) p-6" {...attrs}>
+    <article className={`flex h-full min-w-0 flex-col gap-2 rounded-2xl ${bg} p-6`} {...attrs}>
       <div className="flex min-w-0 items-center gap-3">
         <Avatar src={r.photo} name={r.author} />
         {r.profile ? (
@@ -99,10 +101,10 @@ function Card({ r, attrs, textClass }: { r: LpPlaceReview; attrs: Attrs; textCla
   );
 }
 
-type Props = { count: number; showSummary: boolean; wrapClass: string; listClass: string; listAttrs: Attrs; itemClass: string; cardAttrs: Attrs; textClass: TextClass; url: string | null; linkLabel: ReactNode };
+type Props = { count: number; showSummary: boolean; wrapClass: string; listClass: string; listAttrs: Attrs; itemClass: string; cardAttrs: Attrs; textClass: TextClass; url: string | null; linkLabel: ReactNode; /** カードの地の色(省略 = 面の色) */ cardBg?: string };
 
-export function PlacesReviews({ count, showSummary, wrapClass, listClass, listAttrs, itemClass, cardAttrs, textClass, url, linkLabel }: Props) {
-  const [data, setData] = useState<LpPlaceReviews | null | "loading">("loading");
+export function PlacesReviews({ count, showSummary, wrapClass, listClass, listAttrs, itemClass, cardAttrs, textClass, url, linkLabel, cardBg = "bg-(--lp-surface)" }: Props) {
+  const [data, setData] = useState<Answer | "loading">("loading");
   const box = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -115,10 +117,13 @@ export function PlacesReviews({ count, showSummary, wrapClass, listClass, listAt
         if (!alive || !e) return;
         // Safari 系は、中身の高さが変わるとき画面の位置を保たないので、自分で戻す。戻すのは、箱を読み終えた人に、箱の高さが変わった分だけ。
         // その場で描く(flushSync)ので、利用者の動きは混ざらない。行き先はページの終わりまで。ブラウザが保っていれば、もう合っていて何もしない
-        const a = e.getBoundingClientRect();
+        const sec = e.closest("section") ?? e;
+        const before = [e.getBoundingClientRect(), sec.getBoundingClientRect()];
         const y = window.scrollY;
         flushSync(() => setData(d));
-        const grown = e.getBoundingClientRect().height - a.height;
+        // 0 件の引用はセクションごと隠れるので、そのときはセクションの高さで測る
+        const [m, a] = sec.getClientRects().length ? [e, before[0]] : [sec, before[1]];
+        const grown = m.getBoundingClientRect().height - a.height;
         const passed = a.top < 0 && a.bottom <= window.innerHeight;
         const to = Math.max(0, Math.min(y + (passed ? grown : 0), document.documentElement.scrollHeight - window.innerHeight));
         if (Math.abs(window.scrollY - to) > 1) window.scrollTo({ top: to, behavior: "instant" });
@@ -146,7 +151,7 @@ export function PlacesReviews({ count, showSummary, wrapClass, listClass, listAt
     };
   }, []);
 
-  const d = data === "loading" ? null : data;
+  const d = typeof data === "string" ? null : data;
   const items = d?.items.slice(0, count) ?? [];
   const list = (n: number, child: (i: number) => ReactNode) => (
     <ul className={listClass} {...listAttrs}>
@@ -163,7 +168,7 @@ export function PlacesReviews({ count, showSummary, wrapClass, listClass, listAt
   const average = loading ? 5 : d?.average;
   const total = loading ? 100 : d?.total;
   return (
-    <div ref={box} className="flex flex-col gap-6" data-lp-places={data === "loading" ? "loading" : items.length ? "ready" : "none"}>
+    <div ref={box} className="flex flex-col gap-6" data-lp-places={data === "loading" || data === "empty" ? data : items.length ? "ready" : "none"}>
       {showSummary && average != null && (
         <p className={`flex flex-wrap items-center justify-center gap-2 text-[15px] ${wrapClass}${loading ? " invisible" : ""}`}>
           <Stars n={Math.round(average)} />
@@ -177,10 +182,10 @@ export function PlacesReviews({ count, showSummary, wrapClass, listClass, listAt
             口コミを読み込んでいます
           </p>
           <div aria-hidden>{/* 本文 8 行のカードの高さ */}
-            {list(count, () => <div className="h-97 rounded-2xl bg-(--lp-surface)" {...cardAttrs} />)}</div>
+            {list(count, () => <div className={`h-97 rounded-2xl ${cardBg}`} {...cardAttrs} />)}</div>
         </>
       )}
-      {items.length > 0 && list(items.length, (i) => <Card r={items[i]} attrs={cardAttrs} textClass={textClass} />)}
+      {items.length > 0 && list(items.length, (i) => <Card r={items[i]} attrs={cardAttrs} textClass={textClass} bg={cardBg} />)}
       <div className={`flex flex-col items-center gap-2 text-center ${wrapClass}`}>
         {href && (
           <a href={href} {...out} className={`${linkClass} text-[14px] font-semibold text-(--lp-accent)`}>
