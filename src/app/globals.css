@@ -196,6 +196,8 @@
  * 印 .ab-app を付けた所(管理画面の枠・LP の編集の道具・ログイン)だけに効く。body にも色を置くのは、印の外に出る地の色・文字色のため。
  * LP の中([data-lp-root])には当てない(公開ページ・見本・プレビュー・縮小図は変えない) */
 body:has(.ab-app) {
+  /* 編集画面の見本に重ねる印の紺(明暗とも同じ)。LP の中でも戻されないので、印だけがこれを使う */
+  --ab-mark: oklch(0.27 0.04 262);
   --sidebar: oklch(0.96 0.006 262);
   --sidebar-accent: oklch(0.93 0.009 262);
   --popover: oklch(0.985 0.003 262);
@@ -293,7 +295,7 @@ body:has(.ab-app) {
   color: var(--muted-foreground);
 }
 /* 暗い画面は主の色が黄なので、チェックの印は白ではなく濃い色にする */
-:root[data-theme="dark"] .ab-app .checkbox:checked {
+:root[data-theme="dark"] .ab-app .checkbox:checked:not([data-lp-root] *) {
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10' fill='none' stroke='%23111827' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m2 5.2 2 2 4-4.4'/%3E%3C/svg%3E");
 }
 @media (prefers-reduced-motion: reduce) {
@@ -324,6 +326,18 @@ body:has(.ab-app) {
   top: 50%;
   height: max(100%, 44px);
   transform: translateY(-50%);
+}
+/* 段の間が 6px の小さい部品(.chip・.ab-tight)は、44px に広げると上下の段にかぶる。広げる高さは段の間の分(上下 3px)だけにする */
+.ab-app :is(a, button):is(.chip, .ab-tight)::after {
+  height: calc(100% + 6px);
+}
+/* 編集画面の見本に重ねる印(枠・線・札・「ここに追加」)。LP の中では色が公開ページの値に戻るので、印にだけ紺を置き直す。
+   LP の中身を子に持つ要素には付けない(色の変数が中身へ伝わるため) */
+.ab-mark {
+  --primary: var(--ab-mark);
+  --primary-hover: oklch(0.34 0.045 262);
+  --primary-foreground: #fff;
+  --ring: var(--ab-mark);
 }
 /* 上の広げた範囲が、ラベルの中のチェック欄・ラジオ自体にかぶさらないように、欄を上に置く(重なりの順は、ラベルの中だけ) */
 .ab-app :where(label:has(input:is([type="checkbox"], [type="radio"]):not(.sr-only, [class*="absolute"])):not([data-lp-root] *, .ab-on-lp *)) {
@@ -623,6 +637,14 @@ body:has(.ab-app) {
 .seo-hl {
   outline: 2px dashed var(--tag-amber-text);
   outline-offset: 2px;
+}
+
+/* ページの作成とかんたん開設の外側の幅。見本の縮小図を前と同じ大きさにする(1104 = 前の 72rem − 左右の余白 48px。埋め込みは 1120) */
+.ab-flow {
+  max-width: 1104px;
+}
+html[data-embed="1"] .ab-flow {
+  max-width: 1120px;
 }
 
 /* MyCRM の画面の中(iframe)で開かれているとき(<html data-embed="1">。app/layout.tsx の最初のスクリプトが付ける)。

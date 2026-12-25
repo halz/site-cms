@@ -147,7 +147,7 @@ test.describe("D1: 未入力の欄の破線は、どの見た目・どの形で�
     });
   }
 
-  test("書いている最中(フォーカス): 縁は付かず、いつもの枠(rgb(65, 36, 251))になる。縁の白が、書いている欄に重ならない", async ({ page }) => {
+  test("書いている最中(フォーカス): 縁は付かず、編集の印の紺の枠になる。縁の白が、書いている欄に重ならない", async ({ page }) => {
     await install("style", [faqEmpty("fx", 1)], { style: "natural", color: { kind: "style" }, density: "normal", font: "sans" });
     await openEd(page, 1100);
     const m = page.locator("[data-lp-canvas] .lp-need-mark").first();
@@ -158,7 +158,7 @@ test.describe("D1: 未入力の欄の破線は、どの見た目・どの形で�
     });
     expect(o.focused).toBe(true);
     expect(o.shadow, "書いている最中は縁なし").toBe("none");
-    expect(o.color).toBe("rgb(65, 36, 251)");
+    expect(await toRgb(page, o.color), "編集の印の紺(--ab-mark)").toEqual(await toRgb(page, "oklch(0.27 0.04 262)"));
     expect(o.w).toBe("2px");
   });
 });

@@ -327,7 +327,8 @@ export function EditableText({
       data-placeholder={placeholder}
       data-lp-rich={rich ? "" : undefined}
       onFocus={onFocus}
-      className={`${withEyebrowJa(className, value)} cursor-text rounded-[3px] whitespace-pre-wrap outline-offset-4 empty:inline-block empty:min-w-[6em] empty:before:opacity-40 empty:before:content-[attr(data-placeholder)] hover:outline-1 hover:outline-primary/60 hover:outline-dashed focus:outline-2 focus:outline-primary focus:outline-solid`}
+      // 枠は紺(LP の中では --primary が公開ページの色なので --ab-mark を使う)。白い影は、地が暗い所でも枠が見えるための細い線(空の必須欄は、書いている間は縁なし)
+      className={`${withEyebrowJa(className, value)} cursor-text rounded-[3px] whitespace-pre-wrap outline-offset-2 empty:inline-block empty:min-w-[6em] empty:before:opacity-40 empty:before:content-[attr(data-placeholder)] hover:outline-1 hover:outline-(--ab-mark)/60 hover:outline-dashed [&:not(.lp-need-mark)]:hover:shadow-[0_0_0_2px_rgb(255_255_255/0.9)] focus:outline-2 focus:outline-(--ab-mark) focus:outline-solid [&:not(.lp-need-mark)]:focus:shadow-[0_0_0_2px_rgb(255_255_255/0.9)]`}
       // 見た目どおりに描いているとき: 押した場所に当たる記号の位置へカーソルを置いて、記号の形に戻す
       onMouseDown={(e: React.MouseEvent<HTMLElement>) => {
         const el = e.currentTarget;

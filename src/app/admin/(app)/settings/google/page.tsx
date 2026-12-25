@@ -138,7 +138,7 @@ export default async function GoogleSettingsPage({ searchParams }: PageProps<"/a
               </span>
             )}
             <span className="mt-1.5 block">
-              <Link href="/admin/lp" className="underline">
+              <Link href="/admin/lp" className="ab-tight underline">
                 LP 作成を開く
               </Link>
             </span>
@@ -357,7 +357,7 @@ function Step({ n, title, who, done, status, children }: { n: number; title: str
 function LpLink({ id, title, note }: { id: number; title: string; note: string }) {
   return (
     <span className="mr-3 inline-block">
-      <Link href={`/admin/lp/${id}`} className="underline">
+      <Link href={`/admin/lp/${id}`} className="ab-tight underline">
         {title}
       </Link>
       <span className="text-subtle">（{note}）</span>

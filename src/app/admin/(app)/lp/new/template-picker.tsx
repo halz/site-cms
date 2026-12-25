@@ -95,7 +95,7 @@ export function TemplatePicker({
   );
 
   return (
-    <div className="mx-auto max-w-[1120px] @container">
+    <div className="mx-auto ab-flow @container">
       <PageHeader
         title="ページを作成"
         back="/admin/lp"

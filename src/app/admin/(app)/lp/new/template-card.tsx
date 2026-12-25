@@ -59,7 +59,7 @@ export function TemplateCard({ template: t, data, selected, onSelect, onPreview 
             <PaletteDots template={t} />
           </span>
           {selected && (
-            <span className="absolute top-5 right-5 flex size-6 items-center justify-center rounded-full bg-white text-primary shadow-raised" aria-hidden>
+            <span className="absolute top-5 right-5 flex size-6 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-raised" aria-hidden>
               <CheckIcon className="size-3.5" />
             </span>
           )}

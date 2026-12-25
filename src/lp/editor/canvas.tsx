@@ -376,7 +376,7 @@ export function Canvas({
             {doc.sections.length === 0 && (
               <div className="flex flex-col items-center gap-3 px-6 py-24 text-center font-sans">
                 <p className="text-[14px] text-(--lp-muted)">セクションがありません</p>
-                <button type="button" className="btn-primary" onClick={(e) => (e.stopPropagation(), ops.openAdd(0))}>
+                <button type="button" className="ab-mark btn-primary shadow-none! ring-1 ring-white/80" onClick={(e) => (e.stopPropagation(), ops.openAdd(0))}>
                   <PlusIcon className="size-3" />
                   セクションを追加
                 </button>
@@ -485,9 +485,10 @@ function SectionFrame({
     >
       <div className={s.hidden ? "opacity-35 saturate-50" : ""}>{children}</div>
       {/* 選択中・マウスを乗せたときの枠 */}
-      <div className={`pointer-events-none absolute inset-0 z-20 ring-inset ${selected ? "ring-2 ring-primary" : "ring-primary/50 group-hover/sec:ring-1"}`} />
+      {/* 白い線は、地が暗いセクションでも紺の枠が見えるように、すぐ内側に引く */}
+      <div className={`ab-mark pointer-events-none absolute inset-0 z-20 ring-inset outline-white/90 ${selected ? "ring-2 ring-primary outline-1 -outline-offset-3" : "ring-primary/50 group-hover/sec:ring-1 group-hover/sec:outline-1 group-hover/sec:-outline-offset-2"}`} />
       <span
-        className={`pointer-events-none absolute top-2 left-2 z-20 items-center gap-1 rounded-full px-2.5 py-1 font-sans text-[11px] leading-none font-medium text-primary-foreground shadow-primary ${selected ? "flex bg-primary" : "hidden bg-primary/80 group-hover/sec:flex"}`}
+        className={`ab-mark pointer-events-none absolute top-2 left-2 z-20 items-center gap-1 rounded-full px-2.5 py-1 font-sans text-[11px] leading-none font-medium text-primary-foreground ring-1 ring-white/80 ${selected ? "flex bg-primary" : "hidden bg-primary/80 group-hover/sec:flex"}`}
       >
         {def.label}
         <span className="opacity-75">・{variant}</span>
@@ -552,8 +553,8 @@ function InsertSlot({ index, ops, persist = false }: { index: number; ops: Edito
     <div className="group/slot relative z-30 h-0" onClick={(e) => e.stopPropagation()}>
       {/* ホバーのない端末(タッチ)では、選んでいるセクションの直下だけ、いつも出す */}
       <div className={`absolute inset-x-0 -top-3 flex h-6 items-center justify-center opacity-0 transition-opacity duration-150 group-hover/slot:opacity-100 focus-within:opacity-100 ${persist ? "[@media(hover:none)]:opacity-100" : ""}`}>
-        <span className="absolute inset-x-0 top-1/2 h-0.5 -translate-y-1/2 bg-primary/70" aria-hidden />
-        <button type="button" className="relative flex items-center gap-1 rounded-full bg-primary px-3 py-1 font-sans text-[12px] leading-none text-primary-foreground shadow-primary touch:min-h-11" onClick={() => ops.openAdd(index)}>
+        <span className="ab-mark absolute inset-x-0 top-1/2 h-0.5 -translate-y-1/2 bg-primary/70 ring-1 ring-white/80" aria-hidden />
+        <button type="button" className="ab-mark relative flex items-center gap-1 rounded-full bg-primary px-3 py-1 font-sans text-[12px] leading-none text-primary-foreground ring-1 ring-white/80 touch:min-h-11" onClick={() => ops.openAdd(index)}>
           <PlusIcon className="size-3" />
           ここに追加
         </button>

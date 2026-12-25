@@ -729,12 +729,14 @@
   cursor: pointer;
 }
 .lp-header[data-editing]:hover {
-  outline: 2px solid color-mix(in srgb, var(--primary, #4124fb) 50%, transparent);
+  outline: 2px solid color-mix(in srgb, var(--ab-mark, #4124fb) 50%, transparent);
   outline-offset: -2px;
+  box-shadow: 0 0 0 1px #fff;
 }
 .lp-header[data-selected] {
-  outline: 2px solid var(--primary, #4124fb);
+  outline: 2px solid var(--ab-mark, #4124fb);
   outline-offset: -2px;
+  box-shadow: 0 0 0 1px #fff;
 }
 @media print {
   .lp-header-wrap {

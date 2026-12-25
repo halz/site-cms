@@ -1,8 +1,9 @@
 // MyCRM と同じ見た目の層(globals.css の .ab-app): 公開ページ・見本・プレビューは変わらないこと、管理画面の色・角・高さ・幅、編集の道具が動かないこと
-import type { Page } from "@playwright/test";
-import { expect, openEditor, publishDirect, resetPage, test } from "./fixtures";
-import { PAGE_ID, PAGE_SLUG } from "./docs";
+import type { Locator, Page } from "@playwright/test";
+import { expect, openDb, openEditor, publishDirect, resetPage, restorePage, snapshotPage, test, type PageSnapshot } from "./fixtures";
+import { PAGE_ID, PAGE_SLUG, pageDoc } from "./docs";
 import { BROWSER_COLOR, measurePage, ratio, type Rgba } from "./polish-util";
+import { restoreSetting, type SavedSetting, takeBaseline, writeSetting } from "./settings-baseline";
 
 const THEMES = ["light", "dark"] as const;
 /** 主の色(MyCRM の値)。明るい画面は紺 oklch(0.27 0.04 262)、暗い画面は黄 oklch(0.85 0.155 88)。ビルドした CSS は lab() で出る */
@@ -165,4 +166,195 @@ test.describe("管理画面の見た目", () => {
       expect(await rects(), `幅 ${width}`).toEqual(after);
     }
   });
+});
+
+const rgba = (page: Page, colors: string[]) => measurePage<Rgba[]>(page, `(list) => { ${BROWSER_COLOR} return list.map((c) => parse(c)); }`, colors);
+/** 紺か(暗くて、青が赤より強い)。紫 #4124fb は青が 251 なので外れる */
+const isNavy = (c: Rgba) => c.r < 70 && c.g < 70 && c.b < 110 && c.b > c.r;
+
+/** 部品の高さの中の各点(横の中央)のうち、上に別の部品が乗っている点 */
+const covered = (el: Locator) =>
+  el.evaluate((e) => {
+    e.scrollIntoView({ block: "center" });
+    const r = e.getBoundingClientRect();
+    const bad: number[] = [];
+    for (let y = Math.ceil(r.top) + 1; y < r.bottom - 1; y++) {
+      const t = document.elementFromPoint(r.left + r.width / 2, y);
+      if (t !== e && !e.contains(t)) bad.push(Math.round(y - r.top));
+    }
+    return bad;
+  });
+
+test.describe("選んだひな形の印と、縮小図", () => {
+  for (const theme of THEMES)
+    test(`${theme}: 選んだひな形の印は、地と ✓ の濃さの差が 3:1 以上`, async ({ page }) => {
+      await useTheme(page, theme);
+      for (const url of ["/admin/lp/new?mode=template&template=salon-luxe", "/admin/lp/setup?industry=all&template=salon-luxe"]) {
+        await page.goto(url);
+        const mark = page.locator('input[name="template"]:checked + span > span.absolute');
+        await expect(mark).toBeVisible();
+        const [bg, fg] = await rgba(page, await mark.evaluate((e) => [getComputedStyle(e).backgroundColor, getComputedStyle(e.querySelector("svg")!).color]));
+        expect(bg.a, url).toBe(1);
+        expect(ratio(fg, bg), url).toBeGreaterThanOrEqual(3);
+      }
+    });
+
+  // 期待の値は、この層を入れる前(main)で測った、縮小図の枠の幅(埋め込みでないとき / MyCRM の枠の中)
+  const THUMB = { 390: [332, 332], 1100: [368, 311.33], 1440: [328.66, 334] } as const;
+  test("縮小図の実寸は、層を入れる前と同じ(幅 390・1100・1440)", async ({ page }) => {
+    test.setTimeout(90_000);
+    for (const width of [390, 1100, 1440] as const) {
+      await page.setViewportSize({ width, height: 900 });
+      for (const url of ["/admin/lp/new?mode=template", "/admin/lp/setup?industry=all"]) {
+        await page.goto(url);
+        const thumb = page.locator('input[name="template"] + span > div:first-child').first();
+        await expect(thumb).toBeVisible();
+        for (const embed of [0, 1]) {
+          await page.evaluate((e) => (document.documentElement.dataset.embed = String(e)), embed);
+          await expect.poll(async () => (await thumb.boundingBox())!.width, { message: `${url} 幅 ${width} embed=${embed}` }).toBeCloseTo(THUMB[width][embed], 0);
+        }
+      }
+    }
+  });
+});
+
+test.describe("段の間が狭い小さい部品は、となりの段にかぶらない", () => {
+  let ai: Record<"ai", SavedSetting> | null = null;
+  const pages: PageSnapshot[] = [];
+  test.beforeAll(async () => {
+    ai = await takeBaseline(["ai"] as const);
+    await writeSetting("ai", { lpAi: { enabled: true, monthlyLimit: null } });
+  });
+  test.afterAll(async () => {
+    if (ai) await restoreSetting("ai", ai.ai);
+  });
+
+  for (const width of [390, 1100])
+    test(`幅 ${width}: 「AI に頼む」の「もっと短く」の下のほうを押すと「もっと短く」が送られる`, async ({ page }) => {
+      await resetPage("direct");
+      await page.setViewportSize({ width, height: 900 });
+      await openEditor(page, "direct");
+      await page.locator("[data-lp-canvas] [contenteditable]").nth(3).click();
+      if (width < 768) {
+        const open = page.getByRole("button", { name: /デザイン・内容|編集する|開く|詳しく/ }).filter({ visible: true }).first();
+        if (await open.count()) await open.click();
+      }
+      await page.getByRole("tab", { name: /AI/ }).filter({ visible: true }).first().click();
+      const chips = page.locator("button.chip").filter({ visible: true });
+      const short = chips.filter({ hasText: "もっと短く" }).first();
+      await expect(short).toBeVisible();
+      for (const chip of await chips.all()) expect(await covered(chip), await chip.innerText()).toEqual([]);
+      await short.scrollIntoViewIfNeeded();
+      const box = (await short.boundingBox())!;
+      // すぐ上の入力欄の下の端は、入力欄のまま
+      const ins = page.locator("textarea[id$='-ins']").filter({ visible: true }).first();
+      const i = (await ins.boundingBox())!;
+      expect(await ins.evaluate((e, [x, y]) => document.elementFromPoint(x, y) === e, [i.x + 20, i.y + i.height - 2])).toBe(true);
+      const sent = page.waitForRequest((r) => r.method() === "POST" && (r.postData() ?? "").includes('"instruction"'));
+      await page.mouse.click(box.x + box.width / 2, box.y + box.height - 3);
+      expect((await sent).postData()).toContain('"instruction":"もっと短く"');
+      await expect(ins).toHaveValue("もっと短く");
+      await expect(short).toBeEnabled({ timeout: 15_000 }); // 偽の AI の答えが返るまで
+    });
+
+  test("Google 連携の小さいリンクは、下の「LP 作成を開く」にかぶらない", async ({ page }) => {
+    const c = await openDb();
+    try {
+      for (const kind of ["direct", "style"] as const) {
+        pages.push(await snapshotPage(kind));
+        const doc = pageDoc(kind);
+        const section = { id: "crmrv", type: "reviews", variant: "cards", props: { heading: "お客様の声", count: 3, showSummary: false, showNames: false, linkLabel: "Google で見る" } };
+        await c.execute({ sql: "update lp_pages set draft = ? where id = ?", args: [JSON.stringify({ ...doc, sections: [...doc.sections, section] }), PAGE_ID[kind]] });
+      }
+      await publishDirect("direct");
+      for (const width of [390, 1100]) {
+        await page.setViewportSize({ width, height: 900 });
+        await page.goto("/admin/settings/google");
+        const links = page.locator("main a.ab-tight").filter({ visible: true });
+        await expect.poll(() => links.count()).toBeGreaterThanOrEqual(3);
+        for (const link of await links.all()) expect(await covered(link), `${width} ${await link.innerText()}`).toEqual([]);
+      }
+    } finally {
+      c.close();
+      for (const [n, kind] of (["direct", "style"] as const).entries()) if (pages[n]) await restorePage(kind, pages[n]);
+      pages.length = 0;
+    }
+  });
+});
+
+test.describe("編集の印と、LP の中のチェック", () => {
+  test("暗い管理画面でも、LP の中のチェックの見た目は、層がないときと同じ", async ({ page }) => {
+    await resetPage("style");
+    await useTheme(page, "dark");
+    await openEditor(page, "style");
+    await page.addStyleTag({ content: "*{transition:none!important}" });
+    const read = () =>
+      page.evaluate(() => {
+        const box = document.createElement("div");
+        box.innerHTML = '<input type="checkbox" class="checkbox" checked><input type="checkbox" class="checkbox">';
+        document.querySelector("[data-lp-canvas] [data-lp-root]")!.appendChild(box);
+        const looks = [...box.children].map((el) => {
+          const c = getComputedStyle(el);
+          return [c.backgroundImage, c.backgroundColor, c.borderTopColor, c.width, c.height, c.borderTopLeftRadius];
+        });
+        box.remove();
+        return looks;
+      });
+    const withLayer = await read();
+    await removeLayer(page);
+    expect(await read()).toEqual(withLayer);
+  });
+
+  for (const theme of THEMES)
+    test(`${theme}: 選んだ枠・札・「ここに追加」・文字の欄の枠は紺。選んでも乗せても、見本の中身の見た目は変わらない`, async ({ page }) => {
+      test.setTimeout(90_000);
+      await resetPage("direct");
+      await useTheme(page, theme);
+      await page.setViewportSize({ width: 1100, height: 900 });
+      await openEditor(page, "direct");
+      await page.addStyleTag({ content: "*{transition:none!important}" });
+      const root = page.locator("[data-lp-canvas] [data-lp-root]");
+      // 印そのもの(.ab-mark・操作の帯・「ここに追加」)を除いた、見本の中身の計算後の見た目。欄とヘッダーの枠(outline・box-shadow)は印なので読まない
+      const contents = () =>
+        root.evaluate((r) => {
+          const o = r.getBoundingClientRect();
+          return [...r.querySelectorAll("*")]
+            .filter((e) => !e.closest(".ab-mark, [data-lp-opsbar], [class~='group/slot']") && !e.matches(":has(> [data-lp-opsbar])"))
+            .map((e) => {
+              const s = getComputedStyle(e);
+              const b = e.getBoundingClientRect();
+              return [e.tagName, s.color, s.backgroundColor, s.borderTopColor, s.fontSize, s.getPropertyValue("--primary"), ...[b.x - o.x, b.y - o.y, b.width, b.height].map(Math.round)].join("|");
+            });
+        });
+      const style = (el: Locator, prop: "backgroundColor" | "outlineColor" | "boxShadow") => el.evaluate((e, p) => getComputedStyle(e)[p], prop);
+      const navy = async (el: Locator, prop: "backgroundColor" | "outlineColor", name: string) => expect(isNavy((await rgba(page, [await style(el, prop)]))[0]), `${name}: ${await style(el, prop)}`).toBe(true);
+
+      const before = await contents();
+      const section = page.locator("[data-lp-canvas] [data-section-id]").nth(1);
+      await section.hover({ position: { x: 4, y: 40 } });
+      await navy(section.locator(":scope > span.ab-mark"), "backgroundColor", "乗せた札");
+      expect(await contents()).toEqual(before);
+      await section.click({ position: { x: 4, y: 40 } });
+      await expect(section).toHaveAttribute("data-selected", "true");
+      await navy(section.locator(":scope > span.ab-mark"), "backgroundColor", "選んだ札");
+      const frame = await style(section.locator(":scope > div.ab-mark"), "boxShadow");
+      expect(frame, "選んだ枠").toContain(await style(section.locator(":scope > span.ab-mark"), "backgroundColor"));
+      await navy(root.locator("button.ab-mark").first(), "backgroundColor", "ここに追加");
+      await navy(root.locator("span.ab-mark.h-0\\.5").first(), "backgroundColor", "追加の線");
+      expect(await contents()).toEqual(before);
+
+      const text = root.locator('[contenteditable="plaintext-only"]:not([data-lp-rich])').first();
+      await text.hover();
+      await navy(text, "outlineColor", "欄(乗せた)");
+      await text.focus();
+      await navy(text, "outlineColor", "欄(選んだ)");
+      expect(await style(text, "boxShadow"), "暗い地のための白い線").toContain("255, 255, 255");
+      expect(await contents()).toEqual(before);
+
+      await openEditor(page, "direct"); // ヘッダーの設定を開くボタンは、何も選んでいないときのパネルにある
+      await page.locator("[data-open-header]").click();
+      const header = root.locator(".lp-header[data-selected]");
+      await expect(header).toHaveCount(1);
+      await navy(header, "outlineColor", "ヘッダーの枠");
+    });
 });

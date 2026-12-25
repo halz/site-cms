@@ -18,7 +18,7 @@ export function PageKindPicker({ kinds, ctx }: { kinds: PageKindCard[]; ctx: Cre
   const trigger = useRef<HTMLElement | null>(null);
   const current = kinds.find((k) => k.id === open) ?? null;
   return (
-    <div className="mx-auto max-w-[1120px] @container">
+    <div className="mx-auto ab-flow @container">
       <PageHeader
         title="ページを作成"
         back="/admin/lp"

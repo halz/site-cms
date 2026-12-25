@@ -152,8 +152,12 @@
 }
 .lp-fixed-wrap[data-selected] .lp-fixed-bar,
 .lp-fixed-wrap[data-selected] .lp-fixed-side {
-  outline: 2px solid var(--primary, #4124fb);
+  outline: 2px solid var(--ab-mark, #4124fb);
   outline-offset: -2px;
+}
+/* 右端のタブは強調色の地(暗いことがある)なので、1px 離して、間に下の地を見せる */
+.lp-fixed-wrap[data-selected] .lp-fixed-side {
+  outline-offset: 1px;
 }
 
 @media print {
