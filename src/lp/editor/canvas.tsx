@@ -341,7 +341,7 @@ export function Canvas({
           ref={setWrapper}
           // overflow-clip: 角を丸く切りつつ、パララックスの背景(sticky)がこの枠ではなく、外のスクロールに合わせて止まるように。
           // relative: 重ね描きの層(直接編集の道具)の基準
-          className="relative overflow-clip rounded-xl bg-white shadow-card"
+          className="ab-on-lp relative overflow-clip rounded-xl bg-white shadow-card"
           // 編集中はボタン・リンクを押しても移動しない(文字を直すためにクリックするので)
           onClickCapture={(e) => {
             if ((e.target as Element).closest("a")) e.preventDefault();

@@ -49,7 +49,7 @@ const OPTIONS: { mode: Mode; label: string; Icon: typeof SunIcon }[] = [
 export function ThemeToggle() {
   const mode = useSyncExternalStore(subscribe, read, () => "system" as Mode);
   return (
-    <div role="radiogroup" aria-label="表示テーマ" className="flex rounded-full bg-muted p-0.5">
+    <div role="radiogroup" aria-label="表示テーマ" className="flex rounded-lg bg-muted p-0.5">
       {OPTIONS.map(({ mode: m, label, Icon }) => (
         <button
           key={m}
@@ -58,7 +58,7 @@ export function ThemeToggle() {
           aria-checked={mode === m}
           title={label}
           onClick={() => setMode(m)}
-          className={`flex h-6 flex-1 items-center justify-center rounded-full transition-colors duration-150 ${
+          className={`flex min-h-11 flex-1 items-center justify-center rounded-md transition-colors duration-150 ${
             mode === m ? "bg-secondary text-foreground shadow-raised" : "text-subtle hover:text-icon"
           }`}
         >

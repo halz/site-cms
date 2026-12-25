@@ -333,7 +333,7 @@ function Step({ n, title, who, done, status, children }: { n: number; title: str
   return (
     <li className="flex gap-3">
       <span
-        className={`flex size-6 shrink-0 items-center justify-center rounded-full text-[12px] font-semibold ${done ? "bg-success text-white" : "border border-line-strong text-soft"}`}
+        className={`flex size-6 shrink-0 items-center justify-center rounded-full text-[12px] font-semibold ${done ? "bg-success text-background" : "border border-line-strong text-soft"}`}
         aria-hidden
       >
         {done ? "✓" : n}

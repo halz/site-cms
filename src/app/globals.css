@@ -37,7 +37,10 @@
  * Linear / Attio 系の高密度 UI を手本に、ほぼ無彩色の段階 + 紫の1色で構成する。
  * html[data-theme] で切替。初回描画前のスクリプト(app/layout.tsx)が保存値か端末設定から決める。
  */
-:root {
+/* 2 つ目の選択子: 管理画面の印(.ab-app)の中でも、LP の中([data-lp-root]。公開ページと同じ見た目を出す所)には、この下の値をもう一度置いて、管理画面の色・角を伝えない。
+   :where は優先度 0 なので、[data-lp-root] 自身の指定と LP の色(--lp-*)が勝つ */
+:root,
+:where(body:has(.ab-app) [data-lp-root]) {
   color-scheme: light;
   --radius: 0.5rem;
 
@@ -117,7 +120,8 @@
   --sidebar-width: 248px;
 }
 
-:root[data-theme="dark"] {
+:root[data-theme="dark"],
+:where(:root[data-theme="dark"] body:has(.ab-app) [data-lp-root]) {
   color-scheme: dark;
   --background: #161616;
   --sidebar: #171717;
@@ -186,6 +190,148 @@
   --tag-neutral-bg: #2a2a2a;
   --tag-neutral-border: #363636;
   --tag-neutral-text: #cfcfcf;
+}
+
+/* ========== 管理画面の見た目(MyCRM の「A+B」の層と同じ値) ==========
+ * 印 .ab-app を付けた所(管理画面の枠・LP の編集の道具・ログイン)だけに効く。body にも色を置くのは、印の外に出る地の色・文字色のため。
+ * LP の中([data-lp-root])には当てない(公開ページ・見本・プレビュー・縮小図は変えない) */
+body:has(.ab-app) {
+  --sidebar: oklch(0.96 0.006 262);
+  --sidebar-accent: oklch(0.93 0.009 262);
+  --popover: oklch(0.985 0.003 262);
+  --track: oklch(0.86 0.012 262);
+  --warning: oklch(0.5 0.13 65);
+  --background: oklch(0.985 0.003 262);
+  --card: oklch(0.94 0.008 262);
+  --secondary: oklch(0.985 0.003 262);
+  --muted: oklch(0.91 0.01 262);
+  --muted-hover: oklch(0.87 0.012 262);
+  --border: oklch(0.85 0.012 262);
+  --line-strong: oklch(0.72 0.02 262);
+  --ring: oklch(0.46 0.025 262);
+  --foreground: oklch(0.22 0.03 262);
+  --icon: oklch(0.3 0.03 262);
+  --soft: oklch(0.36 0.028 262);
+  --muted-foreground: oklch(0.46 0.025 262);
+  --subtle: oklch(0.46 0.025 262);
+  --faint: oklch(0.5 0.025 262);
+  --primary: oklch(0.27 0.04 262);
+  --primary-hover: oklch(0.34 0.045 262);
+  --primary-foreground: oklch(0.985 0.003 262);
+  --accent: oklch(0.27 0.04 262);
+  --accent-soft: oklch(0.89 0.155 92 / 0.4);
+  --now: oklch(0.55 0.2 27);
+  --success: oklch(0.42 0.11 150);
+  --danger: oklch(0.45 0.2 27);
+  --shadow-raised: 0 0 0 1px var(--line-strong);
+  --shadow-primary: none;
+  --shadow-card: 0 0 0 1px var(--border);
+  --radius: 4px;
+  --focus-ring: var(--ring);
+  --focus-ring-width: 3px;
+}
+:root[data-theme="dark"] body:has(.ab-app) {
+  --sidebar: oklch(0.23 0.024 262);
+  --sidebar-accent: oklch(0.26 0.026 262);
+  --popover: oklch(0.255 0.026 262);
+  --track: oklch(0.36 0.026 262);
+  --warning: oklch(0.85 0.14 85);
+  --background: oklch(0.2 0.022 262);
+  --card: oklch(0.255 0.026 262);
+  --secondary: oklch(0.255 0.026 262);
+  --muted: oklch(0.3 0.026 262);
+  --muted-hover: oklch(0.34 0.026 262);
+  --border: oklch(0.37 0.026 262);
+  --line-strong: oklch(0.47 0.026 262);
+  --ring: oklch(0.75 0.02 262);
+  --foreground: oklch(0.96 0.006 262);
+  --icon: oklch(0.9 0.01 262);
+  --soft: oklch(0.84 0.014 262);
+  --muted-foreground: oklch(0.75 0.02 262);
+  --subtle: oklch(0.75 0.02 262);
+  --faint: oklch(0.66 0.02 262);
+  --primary: oklch(0.85 0.155 88);
+  --primary-hover: oklch(0.89 0.155 88);
+  --primary-foreground: oklch(0.2 0.022 262);
+  --accent: oklch(0.85 0.155 88);
+  --accent-soft: oklch(0.3 0.05 88);
+  --now: oklch(0.85 0.155 88);
+  --success: oklch(0.84 0.15 150);
+  --danger: oklch(0.8 0.13 27);
+}
+/* 編集画面の見本の枠は、暗い管理画面でも白い LP の上に選択の線・道具を重ねるので、そこだけ明るい側の色を使う(黄は白の上で読めない) */
+:root[data-theme="dark"] .ab-app .ab-on-lp {
+  --ring: oklch(0.46 0.025 262);
+  --focus-ring: var(--ring);
+  --primary: oklch(0.27 0.04 262);
+  --primary-hover: oklch(0.34 0.045 262);
+  --primary-foreground: oklch(0.985 0.003 262);
+  --accent: oklch(0.27 0.04 262);
+}
+/* 角は 4px にそろえる(丸いつまみや点 rounded-full は残す) */
+.ab-app :is(.rounded-xl, .rounded-lg, .rounded-md, .rounded-2xl, .btn, .btn-primary, .btn-secondary, .btn-muted, .btn-ghost, .btn-danger, .btn-line, .btn-icon, .btn-icon-ghost, .field, .choice):not([data-lp-root] *) {
+  border-radius: var(--radius);
+}
+/* ボタン・欄の高さは 44px 以上 */
+.ab-app :is(.btn, .btn-primary, .btn-secondary, .btn-muted, .btn-ghost, .btn-danger, .btn-line, .field, .choice):not([data-lp-root] *),
+.ab-app :where(input:not([type="checkbox"], [type="radio"], [type="hidden"], [type="file"], [type="range"]), select):not([data-lp-root] *) {
+  min-height: 44px;
+}
+.ab-app :is(.btn-icon, .btn-icon-ghost, input[type="color"]):not([data-lp-root] *) {
+  min-width: 44px;
+  min-height: 44px;
+}
+/* 見本に重ねる道具(.ab-on-lp の中)は、それぞれの枠の形(内側の枠など)を残す */
+.ab-app :is(a, button, summary, input, select, textarea):focus-visible:not([data-lp-root] *, .ab-on-lp *) {
+  outline: 3px solid var(--ring);
+  outline-offset: 2px;
+}
+.ab-app :is(.eyebrow, .section-title):not([data-lp-root] *) {
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  color: var(--muted-foreground);
+}
+/* 暗い画面は主の色が黄なので、チェックの印は白ではなく濃い色にする */
+:root[data-theme="dark"] .ab-app .checkbox:checked {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10' fill='none' stroke='%23111827' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m2 5.2 2 2 4-4.4'/%3E%3C/svg%3E");
+}
+@media (prefers-reduced-motion: reduce) {
+  .ab-app *:not([data-lp-root], [data-lp-root] *) {
+    transition: none !important;
+    animation: none !important;
+  }
+}
+/* 押せる範囲: 文字だけのリンク・開閉・チェック欄は、見た目と行の高さを変えずに、押せる範囲だけ 44px 以上に広げる。
+ * 除くもの: 位置を決めて置いたもの(absolute・fixed・sticky。ここでの position: relative が打ち消すため)、
+ * LP の中、編集画面の見本に重ねる道具(重ねる位置と、下の文字の押しやすさを変えないため) */
+.ab-app
+  :where(a:not([class*="btn"], .choice, [class*="absolute"], [class*="fixed"], [class*="sticky"]), button:not([class*="btn"], .choice, [class*="absolute"], [class*="fixed"], [class*="sticky"]), summary, label:has(input[type="checkbox"], input[type="radio"]):not([class*="absolute"], [class*="fixed"], [class*="sticky"])):not(
+    [data-lp-root] *,
+    .ab-on-lp *
+  ) {
+  position: relative;
+}
+.ab-app
+  :where(a:not([class*="btn"], .choice, [class*="absolute"], [class*="fixed"], [class*="sticky"]), button:not([class*="btn"], .choice, [class*="absolute"], [class*="fixed"], [class*="sticky"]), summary, label:has(input[type="checkbox"], input[type="radio"]):not([class*="absolute"], [class*="fixed"], [class*="sticky"])):not(
+    [data-lp-root] *,
+    .ab-on-lp *
+  )::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  height: max(100%, 44px);
+  transform: translateY(-50%);
+}
+/* 上の広げた範囲が、ラベルの中のチェック欄・ラジオ自体にかぶさらないように、欄を上に置く(重なりの順は、ラベルの中だけ) */
+.ab-app :where(label:has(input:is([type="checkbox"], [type="radio"]):not(.sr-only, [class*="absolute"])):not([data-lp-root] *, .ab-on-lp *)) {
+  isolation: isolate;
+}
+.ab-app :where(label input:is([type="checkbox"], [type="radio"]):not(.sr-only, [class*="absolute"], [data-lp-root] *, .ab-on-lp *)) {
+  position: relative;
+  z-index: 1;
 }
 
 @theme inline {
@@ -484,7 +630,4 @@
  * 余白は MyCRM の他の画面と同じ(スマホ 16px・広い画面 24px。<main> の中の div が持つ)。高さは枠いっぱい(h-dvh = 枠の高さ)で、スクロールは <main> の 1 か所だけ */
 html[data-embed="1"] [data-embed-hide] {
   display: none !important;
-}
-html[data-embed="1"] [data-embed-pad] {
-  max-width: none;
 }

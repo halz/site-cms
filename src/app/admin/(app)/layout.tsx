@@ -22,12 +22,12 @@ export default async function AppLayout({ children }: LayoutProps<"/admin">) {
   const readyOrigin = conn?.enabled && conn.embed ? exactOrigin(conn.url) : null; // 枠の中で画面が出たことを、つないである MyCRM の origin にだけ知らせる
   const shopName = s.shopName.trim(); // 店舗名が未設定なら空(表示側で「サイト管理」だけにする)
   return (
-    <div className="flex h-dvh overflow-hidden">
+    <div className="ab-app flex h-dvh overflow-hidden bg-background text-foreground">
       <Sidebar shopName={shopName} features={features} />
       <section className="flex min-w-0 flex-1 flex-col">
         <AppHeader shopName={shopName} features={features} god={god} />
         <main className="min-h-0 flex-1 overflow-y-auto">
-          <div data-embed-pad className="mx-auto max-w-6xl px-4 py-5 lg:px-6">{children}</div>
+          <div className="px-4 py-5 lg:px-6">{children}</div>
         </main>
       </section>
       <CommandMenu features={features} />

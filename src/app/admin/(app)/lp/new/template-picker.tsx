@@ -127,7 +127,7 @@ export function TemplatePicker({
                 <label key={c.id} className="cursor-pointer">
                   <input type="radio" name="industry" value={c.id} checked={on} onChange={() => pickFilter(c.id)} className="peer sr-only" />
                   <span
-                    className={`inline-flex min-h-11 items-center gap-2 rounded-full border px-4 text-[14px] font-medium peer-focus-visible:shadow-[0_0_0_2px_#4124fb,0_0_0_3px_#fff] ${
+                    className={`inline-flex min-h-11 items-center gap-2 rounded-full border px-4 text-[14px] font-medium peer-focus-visible:outline-[3px] peer-focus-visible:outline-offset-2 peer-focus-visible:outline-ring peer-focus-visible:outline-solid ${
                       on ? "border-primary bg-accent-soft text-accent shadow-[inset_0_0_0_1px_var(--primary)]" : "border-line-strong bg-secondary text-foreground hover:bg-hover"
                     }`}
                   >

@@ -33,7 +33,7 @@ export function FilterMenu({ label, options }: { label: string; options: FilterO
         aria-expanded={open}
         onClick={() => setOpen((o) => !o)}
         data-open={open}
-        className="flex h-9 items-stretch overflow-hidden rounded-full bg-secondary text-[13px] leading-none shadow-raised transition-colors hover:bg-muted data-[open=true]:bg-muted sm:h-[30px] sm:text-[12px]"
+        className="flex min-h-11 items-stretch overflow-hidden rounded-lg bg-secondary text-[13px] leading-none shadow-raised transition-colors hover:bg-muted data-[open=true]:bg-muted sm:text-[12px]"
       >
         <span className="flex items-center px-[10px] text-subtle">{label}</span>
         <span className="w-px bg-border" />
@@ -49,7 +49,7 @@ export function FilterMenu({ label, options }: { label: string; options: FilterO
               key={o.href}
               href={o.href}
               onClick={() => setOpen(false)}
-              className={`relative flex items-center rounded-md py-2 pr-2 pl-6 text-[13px] leading-none hover:bg-hover-strong sm:text-[12px] ${
+              className={`relative flex min-h-11 items-center rounded-md py-2 pr-2 pl-6 text-[13px] leading-none hover:bg-hover-strong sm:text-[12px] ${
                 o.active ? "text-foreground" : "text-soft"
               }`}
             >

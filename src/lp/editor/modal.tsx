@@ -3,7 +3,7 @@
 import { type ReactNode, type RefObject, useEffect, useRef } from "react";
 
 /** フォーカスの輪(0.2 の共通の規則) */
-export const FOCUS_RING = "focus-visible:shadow-[0_0_0_2px_#4124fb,0_0_0_3px_#fff] focus-visible:outline-none";
+export const FOCUS_RING = "focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-ring focus-visible:outline-solid";
 
 /**
  * <dialog> を showModal() で開く入れ物(フォーカスの閉じ込めと、後ろを操作できなくすることはブラウザ任せ)。

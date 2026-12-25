@@ -18,7 +18,7 @@ export function SetupStepper({ current, ai = false }: { current: 1 | 2 | 3 | 4; 
               <span
                 aria-hidden
                 className={`inline-flex size-6 shrink-0 items-center justify-center rounded-full border text-[12px] tabular-nums ${
-                  state === "now" ? "border-primary bg-primary text-white" : state === "done" ? "border-primary bg-accent-soft text-accent" : "border-line-strong bg-card text-soft"
+                  state === "now" ? "border-primary bg-primary text-primary-foreground" : state === "done" ? "border-primary bg-accent-soft text-accent" : "border-line-strong bg-card text-soft"
                 }`}
               >
                 {state === "done" ? <CheckIcon className="size-3" /> : s.n}

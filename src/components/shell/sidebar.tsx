@@ -21,16 +21,16 @@ export function SidebarContent({ shopName, features, onNavigate }: { shopName: s
         </span>
         {/* 店名が未設定のときは、同じ言葉を重ねずに「サイト管理」だけを出す */}
         <span className="min-w-0">
-          <span className="block truncate text-[14px] leading-none font-medium tracking-[-0.01em]">{shopName || "サイト管理"}</span>
-          {shopName && <span className="mt-1 block text-[12px] leading-none text-subtle">サイト管理</span>}
+          <span className="block truncate text-[15px] leading-none font-semibold tracking-[-0.01em]">{shopName || "サイト管理"}</span>
+          {shopName && <span className="mt-1.5 block text-[12px] leading-none text-muted-foreground">サイト管理</span>}
         </span>
       </Link>
 
       <nav className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
         {nav.map((g) => (
           <div key={g.title} className="flex flex-col gap-1 border-b border-border p-3">
-            <p className="eyebrow px-2 pt-1 pb-1.5">{g.title}</p>
-            <ul className="flex flex-col gap-0.5">
+            <p className="eyebrow px-2.5 pt-1 pb-1">{g.title}</p>
+            <ul className="flex flex-col">
               {g.items.map((item) => {
                 const active = isActive(item, pathname);
                 return (
@@ -39,9 +39,9 @@ export function SidebarContent({ shopName, features, onNavigate }: { shopName: s
                       href={item.href}
                       onClick={onNavigate}
                       data-active={active}
-                      className="group flex h-[30px] items-center gap-2 rounded-lg px-2 text-[14px] leading-none text-muted-foreground transition-colors duration-150 hover:text-foreground data-[active=true]:bg-muted data-[active=true]:text-foreground data-[active=true]:shadow-raised"
+                      className="group flex min-h-11 items-center gap-2.5 rounded-lg px-2.5 text-[15px] leading-none text-muted-foreground transition-colors duration-150 hover:bg-hover-strong hover:text-foreground data-[active=true]:bg-muted data-[active=true]:font-semibold data-[active=true]:text-foreground data-[active=true]:shadow-[inset_3px_0_0_var(--primary)]"
                     >
-                      <item.Icon className="size-3.5 text-subtle transition-colors group-hover:text-icon group-data-[active=true]:text-icon" />
+                      <item.Icon className="size-4 text-subtle transition-colors group-hover:text-icon group-data-[active=true]:text-icon" />
                       <span className="flex-1 truncate">{item.label}</span>
                     </Link>
                   </li>
@@ -55,7 +55,7 @@ export function SidebarContent({ shopName, features, onNavigate }: { shopName: s
       <div className="flex flex-col gap-2 border-t border-border bg-sidebar-accent p-3">
         <ThemeToggle />
         <form action={logout}>
-          <button className="flex h-[30px] w-full items-center gap-2 rounded-lg px-2 text-[14px] text-subtle transition-colors hover:text-foreground">
+          <button className="flex min-h-11 w-full items-center gap-2.5 rounded-lg px-2.5 text-[15px] text-muted-foreground transition-colors hover:bg-hover-strong hover:text-foreground">
             <LogoutIcon />
             ログアウト
           </button>

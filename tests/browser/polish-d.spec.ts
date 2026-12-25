@@ -114,11 +114,11 @@ test.describe("D16: ページの設定の「削除」", () => {
     expect((await boxOf(del(page))).h).toBeGreaterThanOrEqual(43.5);
     await noOverflow(page, "ページの設定 390");
   });
-  test("幅 1100: 変えない(PC の高さのまま)", async ({ page }) => {
+  test("幅 1100: PC も 44px(MyCRM と同じ)", async ({ page }) => {
     await size(page, 1100);
     await page.goto(`/admin/lp/${PAGE_ID.input}`);
     await expect(del(page)).toBeVisible();
-    expect((await boxOf(del(page))).h).toBeLessThan(40);
+    expect((await boxOf(del(page))).h).toBeCloseTo(44, 0);
   });
 });
 
@@ -257,8 +257,8 @@ const pickContent = async (page: Page, id: string) => {
   await expect(page.getByRole("tab", { name: "内容" })).toHaveAttribute("aria-selected", "true");
 };
 
-/** main の SelectField の高さ(幅 1100) */
-const PC_SELECT_H = 38;
+/** SelectField の高さ(幅 1100。管理画面の欄は 44px) */
+const PC_SELECT_H = 44;
 
 test.describe("D14: 編集画面の共通部品(上へ・下へ・削除・選ぶ欄)", () => {
   const TYPES = ["faq", "contact", "info", "price", "reasons", "news", "people", "stats", "flow"] as const;
@@ -324,8 +324,8 @@ test.describe("D14: 編集画面の共通部品(上へ・下へ・削除・選�
     await noOverflow(page, "編集画面 320");
   });
 
-  // PC(幅 1100)は変えない: main で測った値
-  test("幅 1100: main と同じ大きさ(ボタン 28×28・選ぶ欄の高さ)", async ({ page }) => {
+  // PC(幅 1100)も、管理画面のボタン・欄は 44px(MyCRM と同じ)
+  test("幅 1100: ボタン 44×44・選ぶ欄の高さ", async ({ page }) => {
     await install("style", docSections(), {});
     await open(page, 1100);
     let selects = 0;
@@ -333,8 +333,8 @@ test.describe("D14: 編集画面の共通部品(上へ・下へ・削除・選�
       await pickContent(page, `s-${t}`);
       const m = await measure(page, `s-${t}`);
       for (const b of m.btn) {
-        expect(b.w, `${t} ${b.name}`).toBeCloseTo(28, 0);
-        expect(b.h, `${t} ${b.name}`).toBeCloseTo(28, 0);
+        expect(b.w, `${t} ${b.name}`).toBeCloseTo(44, 0);
+        expect(b.h, `${t} ${b.name}`).toBeCloseTo(44, 0);
       }
       for (const h of m.selects) expect(h, `${t}: 選ぶ欄の高さ`).toBeCloseTo(PC_SELECT_H, 0);
       selects += m.selects.length;
