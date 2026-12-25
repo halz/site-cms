@@ -1,9 +1,15 @@
 // お客様の声(実際のご感想だけ。見本の声は入れない)
 import { cardCols } from "@/lp/core/columns";
+import { GoogleReviewsSection } from "@/lp/ui/google-reviews";
 import { Headline, centeredCards, EmptyHint, h2, Initial, itemAttrs, LEGACY_LOOK, sectionPad, type SectionProps, shownItems, wrap, cardWidthN, colsAttr, shownCount } from "@/lp/ui/section-kit";
 
-export function Voices({ section: s, text, editing, look: k = LEGACY_LOOK }: SectionProps<"voices">) {
+export function Voices({ section: s, data, text, editing, look: k = LEGACY_LOOK }: SectionProps<"voices">) {
   const p = s.props;
+  // Google の口コミを引用: カードと必ず出す表示は「Google の口コミ」の初めの設定と同じ。手で入れた声と注記は出さない(使えないときも、代わりに出さない)
+  if (p.source === "google") {
+    const label = "Google で口コミを見る";
+    return <GoogleReviewsSection section={s} data={data} text={text} editing={editing} look={k} count={p.googleCount ?? 3} sort="rating" showSummary showNames linkLabel={label} linkNode={label} className={`${sectionPad} bg-(--lp-surface)`} cardBg="bg-(--lp-bg)" />;
+  }
   const items = shownItems(p.items, editing, (x) => Boolean(x.text.trim()));
   if (!items.length && !editing) return null;
   // 列数を決める個数(nc): 新方式は「公開ページに出る個数」(core/rhythm.ts の counts。編集画面で打っている間は固定)

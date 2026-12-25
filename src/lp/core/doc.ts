@@ -558,6 +558,8 @@ export function lpStatus(page: { draft: unknown; published: unknown | null }): L
 export function neededSources(doc: Pick<LpDoc, "sections">): LpSourceName[] {
   const names = new Set<LpSourceName>(["shop", "booking"]);
   for (const s of doc.sections) if (!s.hidden) for (const n of sectionDef(s.type).needs) names.add(n);
+  // 「お客様の声」は、Google の口コミを引用するときだけ使う
+  if (doc.sections.some((s) => !s.hidden && s.type === "voices" && s.props.source === "google")) names.add("googleReviews");
   return [...names];
 }
 

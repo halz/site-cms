@@ -1,10 +1,10 @@
 import { placesApiKey } from "@/lib/social/config";
 import { fetchPlaceReviews, getPlacesEnabled, getPlacesLimit, reservePlacesCall } from "@/lib/social/places-reviews";
 import { getConnection, getSocialSettings } from "@/lib/social/store";
-import { getLpSettings, lpPagesUsingSection } from "@/lp/public";
+import { getLpSettings, lpPagesShowingGoogleReviews } from "@/lp/public";
 import type { LpPlaceReviews } from "@/lp/public-edge";
 
-// 公開 LP の「Google の口コミ」(Places API の道)が、画面に近づいたときにブラウザから 1 回呼ぶ。ログイン不要(proxy の認証対象外)。
+// 公開 LP の Google の口コミ(Places API の道。「Google の口コミ」と、引用を選んだ「お客様の声」)が、画面に近づいたときにブラウザから 1 回呼ぶ。ログイン不要(proxy の認証対象外)。
 // 返事は保存させない(Google の決まり)
 export const dynamic = "force-dynamic";
 
@@ -18,7 +18,7 @@ async function load(): Promise<LpPlaceReviews | null> {
   const [lp, s, google, key, on, limit] = await Promise.all([getLpSettings(), getSocialSettings(), getConnection("google"), placesApiKey(), getPlacesEnabled(), getPlacesLimit()]);
   const placeId = s.placeId;
   if (!on || !lp.enabled || google?.locationName || !placeId || !key || limit <= 0) return null;
-  if (!(await lpPagesUsingSection("reviews")).some((p) => p.state === "published")) return null;
+  if (!(await lpPagesShowingGoogleReviews()).some((p) => p.state === "published")) return null;
   // 数えるのは、実際に Google を呼ぶ直前だけ
   inflight ??= (async () => ((await reservePlacesCall()) ? fetchPlaceReviews(placeId, key) : null))().finally(() => {
     inflight = null;

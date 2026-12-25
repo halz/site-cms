@@ -1,6 +1,6 @@
 "use client";
 
-// 「Google の口コミ」の Places API の道。公開ページだけで使う。
+// Google の口コミの Places API の道(「Google の口コミ」と、引用を選んだ「お客様の声」)。公開ページだけで使う。
 // サーバーの HTML には口コミを入れない: 画面に近づいたとき(200px 手前)に /site-data/reviews を 1 回呼んで描く。失敗・なし・上限のときは、リンクだけ。
 // 表示の決まり(Google): 投稿者の画像・名前・リンク、もとの口コミへのリンク、「Google Maps」の表示、並びの説明
 import { type ReactNode, useEffect, useRef, useState } from "react";
@@ -64,9 +64,9 @@ function Avatar({ src, name }: { src: string | null; name: string }) {
 type Attrs = Record<string, unknown>;
 type TextClass = { body: string; time: string; number: string };
 
-function Card({ r, attrs, textClass }: { r: LpPlaceReview; attrs: Attrs; textClass: TextClass }) {
+function Card({ r, attrs, textClass, bg }: { r: LpPlaceReview; attrs: Attrs; textClass: TextClass; bg: string }) {
   return (
-    <article className="flex h-full min-w-0 flex-col gap-2 rounded-2xl bg-(--lp-surface) p-6" {...attrs}>
+    <article className={`flex h-full min-w-0 flex-col gap-2 rounded-2xl ${bg} p-6`} {...attrs}>
       <div className="flex min-w-0 items-center gap-3">
         <Avatar src={r.photo} name={r.author} />
         {r.profile ? (
@@ -99,9 +99,9 @@ function Card({ r, attrs, textClass }: { r: LpPlaceReview; attrs: Attrs; textCla
   );
 }
 
-type Props = { count: number; showSummary: boolean; wrapClass: string; listClass: string; listAttrs: Attrs; itemClass: string; cardAttrs: Attrs; textClass: TextClass; url: string | null; linkLabel: ReactNode };
+type Props = { count: number; showSummary: boolean; wrapClass: string; listClass: string; listAttrs: Attrs; itemClass: string; cardAttrs: Attrs; textClass: TextClass; url: string | null; linkLabel: ReactNode; /** カードの地の色(省略 = 面の色) */ cardBg?: string };
 
-export function PlacesReviews({ count, showSummary, wrapClass, listClass, listAttrs, itemClass, cardAttrs, textClass, url, linkLabel }: Props) {
+export function PlacesReviews({ count, showSummary, wrapClass, listClass, listAttrs, itemClass, cardAttrs, textClass, url, linkLabel, cardBg = "bg-(--lp-surface)" }: Props) {
   const [data, setData] = useState<LpPlaceReviews | null | "loading">("loading");
   const box = useRef<HTMLDivElement>(null);
 
@@ -177,10 +177,10 @@ export function PlacesReviews({ count, showSummary, wrapClass, listClass, listAt
             口コミを読み込んでいます
           </p>
           <div aria-hidden>{/* 本文 8 行のカードの高さ */}
-            {list(count, () => <div className="h-97 rounded-2xl bg-(--lp-surface)" {...cardAttrs} />)}</div>
+            {list(count, () => <div className={`h-97 rounded-2xl ${cardBg}`} {...cardAttrs} />)}</div>
         </>
       )}
-      {items.length > 0 && list(items.length, (i) => <Card r={items[i]} attrs={cardAttrs} textClass={textClass} />)}
+      {items.length > 0 && list(items.length, (i) => <Card r={items[i]} attrs={cardAttrs} textClass={textClass} bg={cardBg} />)}
       <div className={`flex flex-col items-center gap-2 text-center ${wrapClass}`}>
         {href && (
           <a href={href} {...out} className={`${linkClass} text-[14px] font-semibold text-(--lp-accent)`}>
