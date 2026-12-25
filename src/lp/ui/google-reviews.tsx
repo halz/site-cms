@@ -125,7 +125,7 @@ export function GoogleReviewsSection({ section: s, data, text, editing, look: k,
         {!live && (
           <div className={`flex flex-col items-center gap-2 ${scroll ? wrap : ""}`}>
             {g?.url && (editing || places || linkLabel.trim()) && (
-              <a href={g.url} target="_blank" rel="noopener noreferrer" className="text-[14px] font-semibold text-(--lp-accent) underline decoration-(--lp-line) underline-offset-4">
+              <a href={g.url} target="_blank" rel="noopener noreferrer" className={`${s.type === "voices" ? "inline-flex min-h-11 items-center " : ""}text-[14px] font-semibold text-(--lp-accent) underline decoration-(--lp-line) underline-offset-4`}>
                 {/* Places の道は、空でも公開ページにリンクが出る。プレビューにも同じ文字を出す */}
                 {places && !editing && !linkLabel.trim() ? "Google で口コミを見る" : linkNode}
               </a>

@@ -4,8 +4,9 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 import { applyProposal, currentFields, lpAiPrompt, textParts } from "@/lp/core/ai";
-import { availableSectionTypes, type LpData, type LpSectionOf, neededSources, newSection, normalizeLpDoc } from "@/lp/core/doc";
+import { availableSectionTypes, type LpData, type LpSectionOf, newSection, normalizeLpDoc } from "@/lp/core/doc";
 import { sectionMetrics } from "@/lp/core/rhythm";
+import { sampleLeft } from "@/lp/core/sample";
 import { EMPTY_DATA, FULL_DATA } from "@/lp/core/__tests__/fixtures";
 import { plainText } from "@/lp/ui/section-kit";
 import { proposalSchema } from "../ai-schemas";
@@ -47,11 +48,11 @@ describe("使えるセクションと、必要なデータ", () => {
     expect(availableSectionTypes(["shop", "booking"])).toContain("voices");
   });
 
-  it("引用を選んだ、表示中の「お客様の声」があるときだけ googleReviews が要る", () => {
-    expect(neededSources({ sections: [voices()] })).not.toContain("googleReviews");
-    expect(neededSources({ sections: [voices({ source: "google" })] })).toContain("googleReviews");
-    expect(neededSources({ sections: [{ ...voices({ source: "google" }), hidden: true }] })).not.toContain("googleReviews");
-    expect(neededSources({ sections: [voices({ source: "google" }), newSection("reviews", "r")] }).filter((x) => x === "googleReviews")).toHaveLength(1);
+  it("引用のときは、隠れている手入力の声と注記を「見本の文のまま」に数えない", () => {
+    const props = { heading: "◯◯の声", note: "◯◯の注記", items: [{ text: "◯◯の声です", name: "◯ 様", attribute: "" }] };
+    const paths = (p: Parameters<typeof voices>[0]) => sampleLeft({ sections: [voices(p)], sample: undefined }).items.map((i) => i.path).sort();
+    expect(paths(props)).toEqual(["heading", "items.0.name", "items.0.text", "note"]);
+    expect(paths({ ...props, source: "google" })).toEqual(["heading"]);
   });
 });
 

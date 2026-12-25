@@ -27,7 +27,7 @@ import { db } from "@/db/client";
 import { lpPages } from "@/db/schema";
 import type { LpDoc } from "@/lp/public-edge";
 import { loadSocialLpData } from "../lp-data";
-import { placesUsage, savePlacesEnabled } from "../places-reviews";
+import { placesUsage, savePlacesEnabled, savePlacesLimit } from "../places-reviews";
 import { saveSocialSettings } from "../store";
 
 const SECRET = ["架空の口コミの本文です", "架空の投稿者", "https://lh3.googleusercontent.com/a/fake-photo"];
@@ -79,6 +79,17 @@ describe("口コミを引用する「お客様の声」と読み取り口", () =
     expect(await (await GET()).json()).toEqual({ reviews: null });
     expect(fetchMock).not.toHaveBeenCalled();
     expect(await placesUsage()).toBe(0);
+  });
+
+  it("本文のある口コミが 0 件のときだけ empty。上限・失敗とは分ける", async () => {
+    await page("a", doc("google"), doc("google"));
+    fetchMock.mockImplementation(async () => new Response(JSON.stringify({ ...answer, reviews: [{ rating: 5 }] })));
+    expect(await (await GET()).json()).toEqual({ reviews: null, empty: true });
+    fetchMock.mockImplementation(async () => new Response("", { status: 500 }));
+    expect(await (await GET()).json()).toEqual({ reviews: null });
+    await savePlacesLimit(await placesUsage());
+    expect(await (await GET()).json()).toEqual({ reviews: null });
+    expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
   it("口コミは、公開ページのキャッシュに入るデータにも DB にも入らない", async () => {

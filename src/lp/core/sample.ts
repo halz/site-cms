@@ -91,7 +91,10 @@ export function sampleLeft(doc: Pick<LpDoc, "sections" | "sample">): SampleLeft 
   for (const s of doc.sections) {
     if (s.hidden) continue;
     const rich = SECTION_DEFS[s.type]?.rich;
+    // 口コミを引用する「お客様の声」では、手で入れた声と注記は出ない(直す欄も無い)ので数えない
+    const quoted = s.type === "voices" && s.props.source === "google";
     for (const { path, value } of stringLeaves(s.props)) {
+      if (quoted && (path === "note" || path.startsWith("items."))) continue;
       // 太字・リンクを使える欄は、記号を外した見える文字で見る: 「**◯**」も「◯」だけ。見本の文章との照合も、見える文字で(太字・リンクを付けただけでは、サンプルのままでなくならない。
       // 文字を書き換えたら外れる)。指紋は、保存値そのもの(見本に記号がある場合)でも照合する。太字・リンクを使えない欄は、これまでどおり保存値で見る
       const isRich = Boolean(rich && isRichPath(rich, path));

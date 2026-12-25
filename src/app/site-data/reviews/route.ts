@@ -28,7 +28,8 @@ async function load(): Promise<LpPlaceReviews | null> {
 
 export async function GET() {
   const reviews = await load().catch(() => null);
-  return Response.json({ reviews }, { headers: HEADERS });
+  // 0 件(呼べたが本文のある口コミがない)は、上限・失敗と分けて知らせる
+  return Response.json(reviews && !reviews.items.length ? { reviews: null, empty: true } : { reviews }, { headers: HEADERS });
 }
 
 // HEAD は、書かないと GET が実行されて 1 回分を数えてしまう

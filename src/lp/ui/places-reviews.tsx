@@ -9,12 +9,14 @@ import { LP_REVIEWS_PATH } from "@/lp/core/routing";
 import type { LpPlaceReview, LpPlaceReviews } from "@/lp/core/sources";
 
 // 同じページにセクションが 2 つあっても呼ぶのは 1 回。画面からセクションがなくなったら捨てる
-let request: Promise<LpPlaceReviews | null> | null = null;
+// "empty" = 呼べたが、本文のある口コミが 0 件(上限・失敗の null と分ける。引用の「お客様の声」はセクションごと隠れる = voices/view.tsx)
+type Answer = LpPlaceReviews | "empty" | null;
+let request: Promise<Answer> | null = null;
 let mounted = 0;
 const load = () =>
   (request ??= fetch(LP_REVIEWS_PATH, { cache: "no-store" })
     .then((r) => (r.ok ? r.json() : null))
-    .then((j: { reviews?: LpPlaceReviews | null } | null) => j?.reviews ?? null)
+    .then((j: { reviews?: LpPlaceReviews | null; empty?: boolean } | null): Answer => (j?.empty ? "empty" : (j?.reviews ?? null)))
     .catch(() => null));
 
 /** 画面の動きが 150ms 止まるまで待つ(長くても 2 秒)。ヘッダーのリンクなどで移動している途中には、中身を入れ替えない */
@@ -102,7 +104,7 @@ function Card({ r, attrs, textClass, bg }: { r: LpPlaceReview; attrs: Attrs; tex
 type Props = { count: number; showSummary: boolean; wrapClass: string; listClass: string; listAttrs: Attrs; itemClass: string; cardAttrs: Attrs; textClass: TextClass; url: string | null; linkLabel: ReactNode; /** カードの地の色(省略 = 面の色) */ cardBg?: string };
 
 export function PlacesReviews({ count, showSummary, wrapClass, listClass, listAttrs, itemClass, cardAttrs, textClass, url, linkLabel, cardBg = "bg-(--lp-surface)" }: Props) {
-  const [data, setData] = useState<LpPlaceReviews | null | "loading">("loading");
+  const [data, setData] = useState<Answer | "loading">("loading");
   const box = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -115,10 +117,13 @@ export function PlacesReviews({ count, showSummary, wrapClass, listClass, listAt
         if (!alive || !e) return;
         // Safari 系は、中身の高さが変わるとき画面の位置を保たないので、自分で戻す。戻すのは、箱を読み終えた人に、箱の高さが変わった分だけ。
         // その場で描く(flushSync)ので、利用者の動きは混ざらない。行き先はページの終わりまで。ブラウザが保っていれば、もう合っていて何もしない
-        const a = e.getBoundingClientRect();
+        const sec = e.closest("section") ?? e;
+        const before = [e.getBoundingClientRect(), sec.getBoundingClientRect()];
         const y = window.scrollY;
         flushSync(() => setData(d));
-        const grown = e.getBoundingClientRect().height - a.height;
+        // 0 件の引用はセクションごと隠れるので、そのときはセクションの高さで測る
+        const [m, a] = sec.getClientRects().length ? [e, before[0]] : [sec, before[1]];
+        const grown = m.getBoundingClientRect().height - a.height;
         const passed = a.top < 0 && a.bottom <= window.innerHeight;
         const to = Math.max(0, Math.min(y + (passed ? grown : 0), document.documentElement.scrollHeight - window.innerHeight));
         if (Math.abs(window.scrollY - to) > 1) window.scrollTo({ top: to, behavior: "instant" });
@@ -146,7 +151,7 @@ export function PlacesReviews({ count, showSummary, wrapClass, listClass, listAt
     };
   }, []);
 
-  const d = data === "loading" ? null : data;
+  const d = typeof data === "string" ? null : data;
   const items = d?.items.slice(0, count) ?? [];
   const list = (n: number, child: (i: number) => ReactNode) => (
     <ul className={listClass} {...listAttrs}>
@@ -163,7 +168,7 @@ export function PlacesReviews({ count, showSummary, wrapClass, listClass, listAt
   const average = loading ? 5 : d?.average;
   const total = loading ? 100 : d?.total;
   return (
-    <div ref={box} className="flex flex-col gap-6" data-lp-places={data === "loading" ? "loading" : items.length ? "ready" : "none"}>
+    <div ref={box} className="flex flex-col gap-6" data-lp-places={data === "loading" || data === "empty" ? data : items.length ? "ready" : "none"}>
       {showSummary && average != null && (
         <p className={`flex flex-wrap items-center justify-center gap-2 text-[15px] ${wrapClass}${loading ? " invisible" : ""}`}>
           <Stars n={Math.round(average)} />
